@@ -118,7 +118,8 @@ test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   await reunion().getByRole('tab', { name: 'Tenue' }).click();
-  await expect(reunion().locator('.meetings-recovered').first()).toBeVisible();
+  // Proposée à la date où elle a été écrite, pas à celle de sa reprise.
+  await expect(reunion().locator('.meetings-recovered').first()).toContainText('01/12/2026');
   await app.close();
   expect(lisibleDans(profil, texte)).toEqual([]);
 });

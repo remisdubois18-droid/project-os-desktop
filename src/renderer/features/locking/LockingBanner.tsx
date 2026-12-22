@@ -102,7 +102,7 @@ function Recovered({ copy, person, old, onGone }: { copy: UnsavedCopy; person?: 
     const question = person
       ? { title: `Supprimer le texte de « ${person} » ?`, message: 'Il sera effacé pour de bon : cette personne ne le retrouvera pas. Le Journal notera la suppression, sans le texte.' }
       : old
-        ? { title: 'Supprimer cette ancienne note ?', message: 'C’est le seul exemplaire : elle sera effacée pour de bon. Vérifiez que vous l’avez copiée si vous voulez la garder.' }
+        ? { title: 'Supprimer cette ancienne note ?', message: `Elle sera effacée pour de bon : copiez d’abord ce que vous voulez garder. ${old.why}` }
         : { title: 'Supprimer cette saisie ?', message: 'Le texte retrouvé sera effacé pour de bon. Vérifiez que vous l’avez repris.' };
     if (!(await askConfirm({ ...question, confirmLabel: 'Supprimer', cancelLabel: 'Garder' }))) return;
     if (old) {
@@ -293,8 +293,8 @@ function OldNotes() {
         <p>
           <strong>{many ? `${shown.length} anciennes notes de réunion attendent sur ce poste.` : 'Une ancienne note de réunion attend sur ce poste.'}</strong>{' '}
           {many
-            ? 'Gardées en clair par une version précédente, elles ne peuvent pas être reprises dans cet espace. Copiez ce qui vous sert, puis supprimez-les une à une.'
-            : 'Gardée en clair par une version précédente, elle ne peut pas être reprise dans cet espace. Copiez ce qui vous sert, puis supprimez-la.'}{' '}
+            ? 'Gardées en clair par une version précédente, elles ne peuvent pas être reprises ici pour l’instant. Copiez ce qui vous sert, et supprimez celles dont vous n’avez plus besoin.'
+            : 'Gardée en clair par une version précédente, elle ne peut pas être reprise ici pour l’instant. Copiez ce qui vous sert, et supprimez-la si vous n’en avez plus besoin.'}{' '}
           Tant qu’il en reste une, le texte des anciennes notes reste lisible dans les fichiers de l’application.
         </p>
         <p className="unsaved-copy-actions">
@@ -320,7 +320,7 @@ function OldNotes() {
           <Recovered
             key={n.key}
             old={n}
-            copy={{ id: n.key, place: `Ancienne note de réunion${n.at ? ` du ${moment(n.at)}` : ''}`, route: null, about: null, fields: n.fields, at: n.at ?? '', authorKnown: true }}
+            copy={{ id: n.key, place: `Ancienne note de réunion${n.at ? `, écrite le ${moment(n.at)}` : ''}`, route: null, about: null, fields: n.fields, at: n.at ?? '', authorKnown: true }}
             onGone={() => gone(n.key)}
           />
         ))}

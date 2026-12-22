@@ -289,7 +289,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
    * demande à l'IA. `value` nul : la copie est retirée (toujours permis). Écriture refusée comme une note privée : projet
    * clôturé, archivé ou supprimé (`FORBIDDEN`), réunion annulée (`IMMUTABLE`).
    */
-  saveRecovery(p: { key: string; value: string | null }): MeetingRecoveryCopy | null {
+  saveRecovery(p: { key: string; value: string | null; at?: string | undefined }): MeetingRecoveryCopy | null {
     return this.s.tx(() => {
       const meetingId = this.recoveryMeeting(p.key);
       if (p.value === null) {
@@ -301,7 +301,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       const refusal = projectWriteRefusal(c.project);
       if (refusal) throw new PosError('FORBIDDEN', refusal);
       if (c.category === 'cancelled') throw new PosError('IMMUTABLE', 'Cette réunion est annulée : son contenu n’est plus modifiable.');
-      const at = this.s.now();
+      const now = this.s.now();
+      const at = p.at !== undefined && p.at < now ? p.at : now;
       this.s.db.run(
         `INSERT INTO meeting_unsaved_copies (copy_key, meeting_id, value, updated_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (copy_key) DO UPDATE SET meeting_id = excluded.meeting_id, value = excluded.value, updated_at = excluded.updated_at`,

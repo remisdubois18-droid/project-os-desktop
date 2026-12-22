@@ -76,6 +76,10 @@ describe('copie de secours d’une saisie de réunion (SAP-01)', () => {
     // Une copie vide est une vraie saisie (texte effacé sans enregistrer) : gardée telle quelle.
     expect(await call('meetings.saveRecovery', { key: `notes:${pointId}`, value: '' })).toMatchObject({ value: '' });
     expect(await call('meetings.recovery', { key: `notes:${pointId}` })).toMatchObject({ value: '' });
+    // Reprise d'une copie d'une version précédente : gardée à la date de sa saisie ; une date à venir devient « maintenant ».
+    const reprise = { key: `notes:${pointId}`, value: '' };
+    expect(await call('meetings.saveRecovery', { ...reprise, at: '2026-12-01T08:00:00.000Z' })).toMatchObject({ at: '2026-12-01T08:00:00.000Z' });
+    expect((await call('meetings.saveRecovery', { ...reprise, at: '2999-01-01T00:00:00.000Z' })).at < '2999').toBe(true);
     // Rattachée à la réunion, même pour la clé d'un point.
     expect(db().all<{ copy_key: string; meeting_id: string }>('SELECT copy_key, meeting_id FROM meeting_unsaved_copies ORDER BY copy_key')).toEqual([
       { copy_key: `general:${meetingId}`, meeting_id: meetingId },

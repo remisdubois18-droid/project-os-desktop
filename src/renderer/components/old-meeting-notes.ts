@@ -70,36 +70,58 @@ function oldKeys(): string[] {
   }
 }
 
+/** Corrections d'un compte rendu : vrai si chacune est un texte et vise une partie qu'il a encore ; sinon l'écran ne pourrait pas les proposer. */
+async function sectionsKnown(meetingId: string, value: string): Promise<boolean> {
+  let parts: [string, unknown][];
+  try {
+    parts = Object.entries(JSON.parse(value) as object);
+  } catch {
+    return false;
+  }
+  const sections = (await call('meetings.get', { meetingId })).minutesDraft?.sections ?? [];
+  return parts.every(([k, v]) => typeof v === 'string' && sections.some((x) => x.key === k));
+}
+
+const codeOf = (e: unknown): string => (e instanceof ApiError ? e.code : 'INTERNAL');
+
 /**
- * Lit la copie de la base ; une copie laissée en clair est reprise : la plus récente des deux est gardée dans la base chiffrée, puis
- * l'ancienne est retirée, seulement une fois la copie écrite dans la base. `refused` : la base ne l'a pas prise, elle reste en clair.
+ * Lit la copie de la base ; une copie laissée en clair est reprise à sa date dans la base chiffrée, puis retirée du poste, seulement une
+ * fois la copie écrite (ou déjà là, identique). `refused` : elle reste en clair, et dit pourquoi (code du refus, ou un des deux d'ici).
+ * Rien d'autre ne la retire que cette reprise et le geste de la personne.
  */
-export async function readAndAdopt(key: string): Promise<{ copy: LocalCopy | null; refused?: unknown }> {
+export async function readAndAdopt(key: string): Promise<{ copy: LocalCopy | null; refused?: string }> {
   const raw = rawNote(key);
   const old = parsed(raw);
   let stored: LocalCopy | null;
   try {
     stored = await call('meetings.recovery', { key });
-  } catch (refused) {
-    return { copy: old, refused };
+  } catch (e) {
+    return { copy: old, refused: codeOf(e) };
   }
   if (!old) {
     // Clé vide : rien à perdre. Valeur illisible : gardée, la personne la verra telle quelle.
     if (raw === '') removeOldNote(key);
     return { copy: stored };
   }
-  if (stored && stored.at >= old.at) {
+  if (stored) {
+    if (stored.value !== old.value) return { copy: stored.at >= old.at ? stored : old, refused: 'OTHER_COPY' };
     removeOldNote(key);
     return { copy: stored };
   }
   try {
-    const written = await call('meetings.saveRecovery', { key, value: old.value });
+    const [kind, id] = key.split(':');
+    // Pas rendue à l'écran de la réunion : il ne saurait pas la montrer, et elle bloquerait la rédaction d'un nouveau compte rendu.
+    if (kind === 'minutes' && !(await sectionsKnown(id!, old.value))) return { copy: null, refused: 'UNKNOWN_SECTION' };
+    const at = isDate(old.at) ? new Date(old.at).toISOString() : undefined;
+    const written = await call('meetings.saveRecovery', { key, value: old.value, ...(at ? { at } : {}) });
     removeOldNote(key);
-    return { copy: written ? { value: written.value, at: old.at } : old };
-  } catch (refused) {
-    return { copy: old, refused };
+    return { copy: written ?? old };
+  } catch (e) {
+    return { copy: old, refused: codeOf(e) };
   }
 }
+
+const isDate = (at: string): boolean => !Number.isNaN(Date.parse(at));
 
 /** Ancienne note que l'espace ouvert ne peut pas reprendre. */
 export interface OldNote {
@@ -113,10 +135,13 @@ export interface OldNote {
 const UNREADABLE = 'Elle est abîmée : elle est montrée telle quelle.';
 /** Refus qui tiennent à la note elle-même ; tout autre échec (espace fermé ou repris) ne dit rien d'elle : elle n'est pas montrée. */
 const REASONS: Record<string, string> = {
-  IMMUTABLE: 'Sa réunion est annulée ou supprimée.',
-  FORBIDDEN: 'Son projet est clôturé, archivé ou supprimé.',
-  NOT_FOUND: 'Sa réunion n’est pas dans cet espace : elle a été supprimée, ou elle est dans un autre espace. Ouvrez alors cet autre espace : la note y sera reprise.',
+  IMMUTABLE: 'Sa réunion est annulée ou supprimée. Si vous la rétablissez, la note sera reprise à la prochaine ouverture de l’espace.',
+  FORBIDDEN: 'Son projet est clôturé, archivé ou supprimé. Si vous le rouvrez, la note sera reprise à la prochaine ouverture de l’espace.',
+  NOT_FOUND: 'Sa réunion n’est pas dans cet espace. Si vous avez un autre espace, ouvrez-le d’abord : la note y sera peut-être reprise.',
+  POINT_NOT_FOUND: 'Son point de l’ordre du jour n’est pas dans cet espace. Si vous avez un autre espace, ouvrez-le d’abord : la note y sera peut-être reprise.',
   VALIDATION: 'Elle n’a pas la forme attendue.',
+  OTHER_COPY: 'L’espace garde déjà un autre texte non enregistré au même endroit : ouvrez la réunion pour comparer.',
+  UNKNOWN_SECTION: 'Le compte rendu de sa réunion n’a plus, ou pas encore, les parties que vous aviez corrigées.',
 };
 
 const LABELS: Record<string, string> = { general: 'Notes générales de la réunion', notes: 'Notes d’un point de l’ordre du jour' };
@@ -145,8 +170,8 @@ export async function takeOldNotes(): Promise<OldNote[]> {
       left.push({ key, at: null, fields: [{ label: 'Note', value: raw }], why: UNREADABLE });
       continue;
     }
-    const why = refused instanceof ApiError ? REASONS[refused.code] : undefined;
-    if (why) left.push({ key, at: Number.isNaN(Date.parse(old.at)) ? null : old.at, fields: fieldsOf(key, old.value), why });
+    const why = REASONS[refused === 'NOT_FOUND' && key.startsWith('notes:') ? 'POINT_NOT_FOUND' : (refused ?? '')];
+    if (why) left.push({ key, at: isDate(old.at) ? old.at : null, fields: fieldsOf(key, old.value), why });
   }
   return left.sort((a, b) => (a.at ?? '').localeCompare(b.at ?? ''));
 }
