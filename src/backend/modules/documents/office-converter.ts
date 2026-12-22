@@ -187,6 +187,9 @@ export function protectedPresentation(ext: string, streams: readonly string[] | 
 
 const APP_NAMES: Record<OfficeFamily, string> = { text: 'Word', spreadsheet: 'Excel', presentation: 'PowerPoint' };
 
+/** Ce qui manque sans convertisseur, en une phrase courte (NOV-22 : 25 mots au plus). */
+const OFFICE_TODO = 'L’aperçu fidèle, l’export PDF et l’import des formats binaires anciens sont à faire.';
+
 /** État du convertisseur Office d'après la sortie du mode `detect` (fonction pure). */
 export function officeStatusFrom(path: string, stdout: string): ConverterStatus {
   const families: Record<ConverterFamily, boolean> = { text: false, spreadsheet: false, presentation: false, drawing: false };
@@ -200,13 +203,13 @@ export function officeStatusFrom(path: string, stdout: string): ConverterStatus 
     /* sortie illisible : aucune application retenue */
   }
   if (!stdout.trim()) {
-    return { state: 'absent', name: null, version: null, path: null, families, detail: 'Aucun LibreOffice sur ce poste, et Word, Excel ou PowerPoint n’ont pas pu être interrogés (Windows PowerShell bloqué ou automation d’Office interdite par une règle de l’organisation ?) : l’aperçu fidèle, l’export PDF et l’import des formats binaires anciens sont à faire. Voyez avec votre service informatique, ou installez LibreOffice.' };
+    return { state: 'absent', name: null, version: null, path: null, families, detail: `LibreOffice est absent de ce poste, et Word, Excel ou PowerPoint n’ont pas répondu. Une règle de l’organisation bloque peut-être Windows PowerShell ou l’automation d’Office. ${OFFICE_TODO} Voyez avec votre service informatique, ou installez LibreOffice.` };
   }
   const present = OFFICE_FAMILIES.filter((f) => families[f]);
   const version = versions.length ? `${versions[0]}.0` : null;
   const name = OFFICE_CONVERTER_NAME;
   if (!present.length) {
-    return { state: 'absent', name: null, version: null, path: null, families, detail: 'Aucun convertisseur n’a été trouvé sur ce poste (ni LibreOffice, ni Word, Excel ou PowerPoint) : l’aperçu fidèle, l’export PDF et l’import des formats binaires anciens sont à faire.' };
+    return { state: 'absent', name: null, version: null, path: null, families, detail: `Aucun convertisseur n’a été trouvé sur ce poste : ni LibreOffice, ni Word, Excel ou PowerPoint. ${OFFICE_TODO}` };
   }
   const apps = present.map((f) => APP_NAMES[f]).join(', ');
   const missing = OFFICE_FAMILIES.filter((f) => !families[f]).map((f) => APP_NAMES[f]);
@@ -216,6 +219,6 @@ export function officeStatusFrom(path: string, stdout: string): ConverterStatus 
     version,
     path,
     families,
-    detail: `Convertisseur : ${name} du poste (${apps}) ; les dessins, diagrammes et publications restent à faire sans LibreOffice${missing.length ? ` ; ${missing.join(', ')} absent${missing.length > 1 ? 's' : ''} : ces conversions sont à faire` : ''}.`,
+    detail: `Convertisseur : ${name} du poste (${apps}).${missing.length ? ` ${missing.join(', ')} absent${missing.length > 1 ? 's' : ''} : ces conversions sont à faire.` : ''} Les dessins, diagrammes et publications restent à faire sans LibreOffice.`,
   };
 }

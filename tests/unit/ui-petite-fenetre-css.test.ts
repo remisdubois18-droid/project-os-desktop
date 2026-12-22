@@ -33,6 +33,7 @@ function mediaBlock(marker: string): string {
 
 describe('UI-12 — menu repliable au clavier', () => {
   it('les styles du repli n’existent que sous ~720 px : barre fixe, voile, bouton visible et ciblé', () => {
+    // Le bouton « Menu » est montré à toute largeur depuis ERG-04 (accessibilite.css) ; le voile reste propre à la petite fenêtre.
     expect(css).toContain('.nav-toggle, .nav-scrim { display: none; }');
     const narrow = mediaBlock('@media (max-width: 720px)');
     expect(narrow).toContain('.layout { grid-template-columns: 1fr; }');
@@ -51,7 +52,7 @@ describe('UI-12 — menu repliable au clavier', () => {
     expect(layoutSource).toContain("e.key !== 'Escape' || !navOpenRef.current"); // D-348 : écouteur du DOM (le menu du projet est posé par un portail)
     expect(layoutSource).toContain('navToggleRef.current?.focus()');
     expect(layoutSource).toContain('aria-controls="workspace-menu"');
-    expect(layoutSource).toContain('aria-expanded={navOpen}');
+    expect(layoutSource).toContain('aria-expanded={menuVisible}'); // ERG-04 : montré à côté de la page, ou ouvert par-dessus en petite fenêtre
     expect(layoutSource).toContain('id="workspace-menu"');
     expect(layoutSource).toContain('nav-scrim');
     expect(layoutSource).toContain('setNavOpen(false)');

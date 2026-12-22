@@ -53,7 +53,7 @@ function Settings({ ids, settings, busy, onSettings }: Pick<ReviewViewProps, 'id
             </option>
           ))}
         </select>{' '}
-        <Button type="submit" size="sm" disabled={busy || !changed}>
+        <Button data-shortcut="save" type="submit" size="sm" disabled={busy || !changed}>
           Enregistrer le réglage
         </Button>
       </fieldset>

@@ -248,6 +248,8 @@ export interface CreateArchiveInput {
   createdBy: { id: string; name: string } | null;
   reason: BackupReason;
   pendingMigrations?: string[];
+  /** Empreinte du fichier de la base au moment de la copie (V-11), écrite dans le manifeste. */
+  sourceDatabase?: string | undefined;
   now?: Date;
   /** Contrôle de compatibilité : structures ZIP64 même pour une petite archive. */
   forceZip64?: boolean;
@@ -486,6 +488,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         migrations,
         pendingMigrations: input.pendingMigrations ?? [],
         summary,
+        ...(input.sourceDatabase !== undefined ? { sourceDatabase: input.sourceDatabase } : {}),
         entries,
       };
       yield* (function* () {

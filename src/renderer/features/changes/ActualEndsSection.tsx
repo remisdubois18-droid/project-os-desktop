@@ -63,7 +63,7 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
           {unread === 'partial' ? PARTIAL_HISTORY_NOTE : NO_HISTORY_NOTE}
         </p>
       )}
-      {comparison.data === null && <p className="small muted">Aucune référence lue : la colonne « Prévu (référence) » reste vide.</p>}
+      {comparison.data === null && rows.length > 0 && <p className="small muted">Aucune référence lue : la colonne « Prévu (référence) » reste vide.</p>}
       {rows.length === 0 ? (
         <p className="muted">Aucun élément terminé.</p>
       ) : (

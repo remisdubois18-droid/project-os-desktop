@@ -4,7 +4,7 @@
  * limites saisis. Aucun appel réseau sans clic sur « Tester la connexion ».
  */
 import { checkEndpoint } from '../../../core/providers/endpoint';
-import { ProcessingPlace } from './ProcessingPlace';
+import { ProcessingPlace } from '../../components/processing-place';
 import { useId, useRef, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig, ProviderModelEntry, ProvidersCatalog, ProviderTestResult } from '../../../core/contracts/api/providers';
 import { MODEL_CAPABILITY_KEYS, type ModelCapabilityKey } from '../../../core/providers/protocols';

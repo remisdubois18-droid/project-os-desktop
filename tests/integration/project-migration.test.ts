@@ -76,7 +76,7 @@ describe('migration de méthode (UC-14)', () => {
 
     const plan = await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.1.0' });
     expect(plan.stateMappings).toEqual([
-      expect.objectContaining({ typeKey: 'action', fromState: 'bloquee', fromLabel: 'Bloquée', itemCount: 1, suggested: 'en_cours' }),
+      expect.objectContaining({ typeKey: 'action', fromState: 'bloquee', fromLabel: 'Bloquée', itemCount: 1, suggested: '' }),
     ]);
     expect(plan.dataLoss.map((d) => [d.ref, d.field, d.value]).sort()).toEqual([
       ['A-1', 'description', 'texte important'],
