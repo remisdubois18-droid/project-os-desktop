@@ -9,8 +9,8 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { ErrorBanner, Spinner } from '../../components/ui';
 import { plural } from '../../components/text';
 
-/** Version lisible : une empreinte de révision est raccourcie. */
-const shortVersion = (v: string): string => (/^[0-9a-f]{40}$/.test(v) ? `révision ${v.slice(0, 9)}` : v);
+/** Version lisible : une empreinte de révision est raccourcie ; un modèle sans numéro est nommé par l'empreinte du fichier. */
+const shortVersion = (v: string): string => (/^[0-9a-f]{40}$/.test(v) ? `révision ${v.slice(0, 9)}` : v.replace(/^sha256-/, 'sans numéro, empreinte '));
 
 function ComponentsTable({ caption, components, roles }: { caption: string; components: readonly ShippedComponent[]; roles: boolean }) {
   return (
@@ -34,7 +34,8 @@ function ComponentsTable({ caption, components, roles }: { caption: string; comp
               {roles && (
                 <td>
                   {c.role}
-                  {c.parts > 0 && ` Contient ${plural(c.parts, 'bibliothèque', 'bibliothèques')}.`}
+                  {c.parts > 0 && ` Réunit ${plural(c.parts, 'autre composant', 'autres composants')}.`}
+                  {c.note && ` ${c.note}`}
                 </td>
               )}
             </tr>
