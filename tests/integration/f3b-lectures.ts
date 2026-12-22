@@ -250,6 +250,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'ui.getPreferences',
   'ui.listTemplates',
   'ui.unsaved',
+  'ui.unsavedWaiting',
   'vault.status',
   'workcal.get',
   'workcal.people',
