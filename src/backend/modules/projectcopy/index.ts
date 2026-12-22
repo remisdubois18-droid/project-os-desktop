@@ -16,6 +16,7 @@ import { withdraw } from './clear';
 import { COPY_TIMES, ProjectCopies } from './deposit';
 import { ProjectKeys } from './keys';
 import { projectcopyMigrations } from './migrations';
+import { ProjectTakeOver } from './take-over';
 
 export const projectKeysOf = (s: WorkspaceSession): ProjectKeys => s.service('projectcopy', () => new ProjectKeys(s, projectFolderService(s).access));
 
@@ -42,6 +43,9 @@ export function projectCopiesOf(s: WorkspaceSession, ctx: ModuleContext): Projec
   });
 }
 
+const takeOverOf = (s: WorkspaceSession, ctx: ModuleContext): ProjectTakeOver =>
+  s.service('projectcopy-take-over', () => new ProjectTakeOver(s, { modules: ctx.app.modules, secrets: ctx.secrets, profile: () => ctx.app.profile(), account: accountOf(ctx) }, projectFolderService(s), projectKeysOf(s), projectCopiesOf(s, ctx)));
+
 function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof ProjectcopyApi & string> {
   const copies = () => projectCopiesOf(ctx.requireSession(), ctx);
   /** Un dépôt attend la fin d'une opération en plusieurs étapes : demandé par elle, il l'attendrait sans fin. */
@@ -60,6 +64,12 @@ function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof Projectco
     'projectcopy.adoptKey': (p) => outside().answer(p.projectId, copies().adoptKey(p.projectId)),
     'projectcopy.restoreKey': (p) => outside().answer(p.projectId, copies().restoreKey(p.projectId)),
     'projectcopy.clearFormer': (p) => awayFromQueue(() => outside().clearFormer(p.projectId)),
+    'projectcopy.look': (p) => takeOverOf(ctx.requireSession(), ctx).look(p.folderPath),
+    'projectcopy.open': (p) => takeOverOf(ctx.requireSession(), ctx).open(p),
+    'projectcopy.take': (p) => {
+      outside();
+      return takeOverOf(ctx.requireSession(), ctx).take(p);
+    },
   };
 }
 
