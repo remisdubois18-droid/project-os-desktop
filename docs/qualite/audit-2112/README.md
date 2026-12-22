@@ -111,6 +111,7 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `corrections-verification` | session_01FeHsbkCygiVY2DGjFY125M | 17 h 06 | 9cef1e5d7 |
 | `corrections-donnees`, `corrections-ecrans` | un fil chacun | 17 h 27 | 345be767c |
 | `dossiers-projet-1`, `essai-dossier-partage` | un fil chacun | 18 h 02 | 1605a58e3 et 432ed8df1 |
+| `cle-secours` | session_01FeHsbjdKd4WgjiUQSDHwrp | 18 h 53 | 4b29c8982 |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
@@ -236,6 +237,9 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 187 | Données et sauvegardes (V-04, 07, 08, 11, 13, essais de V-22, suite de V-09) | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai Windows ni sur un vrai partage réseau | D-487 |
 | n° 190 | Suite de V-01 : anciennes notes de réunion que rien ne peut reprendre, montrées, copiées ou supprimées une à une par la personne | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai Windows | D-486 (choix de la coordination, que le propriétaire peut changer) |
 | n° 186, étape A | Dossier propre à un projet : contrat, fiche d'identité, états, choix et reprise du dossier, sans écran | Assemblée le 22/12, code relu en entier, contrat accepté ; l'étape B continue sur la même demande | D-485 |
+| n° 186, étape B | Documents d'un projet dans son dossier : déplacement contrôlé, retour, carte « Dossier du projet », sauvegarde, effacement ; dossiers acceptés sur le poste seulement | Assemblée le 22/12, code relu en entier, cinq corrections demandées puis relues. Non essayé sur un vrai Windows. L'étape C (pièces jointes, comptes rendus) continue | D-485 |
+| n° 191 | Apparence et cohérence visuelle (DSA-06, 07, 13, 18, 19, 21, 22 ; ERG-13, 21 ; NOV-20 ; STU-19 ; RCI-12) | Assemblée le 22/12, code et captures avant et après relus par la coordination. Non essayé sur un vrai Windows | D-488 |
+| n° 192 | Clé de secours à imprimer (FDP-11) | Assemblée le 22/12, chiffrement et code relus par la coordination, après deux relectures d'un relecteur distinct. Ni vraie imprimante ni vrai Windows | D-489 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
