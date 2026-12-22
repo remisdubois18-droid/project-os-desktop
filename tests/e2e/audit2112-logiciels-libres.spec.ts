@@ -22,8 +22,9 @@ test('aide › Logiciels libres : composants, versions, licences et textes', asy
   await rubrique(page, 'Aide');
   await page.getByRole('tab', { name: 'Logiciels libres' }).click();
   const panel = page.getByTestId('help-logiciels-libres');
-  await expect(panel.getByRole('row', { name: /^LibreOffice 26\.8\.3\.1 MPL-2\.0 / })).toBeVisible();
-  await expect(panel.getByRole('row', { name: /^eSpeak NG .* GPL-3\.0-or-later / })).toBeVisible();
+  await expect(panel.getByRole('row', { name: /^mpxj .* LGPL-2\.1-or-later / })).toBeVisible();
+  // Plus livrés depuis le 2026-12-22 (choix du propriétaire).
+  await expect(panel.getByRole('row', { name: /^(LibreOffice|eSpeak NG) / })).toHaveCount(0);
 
   await panel.getByRole('button', { name: /^Voir les \d+ bibliothèques/ }).click();
   await expect(panel.getByRole('row', { name: `react ${react} MIT`, exact: true })).toBeVisible();
