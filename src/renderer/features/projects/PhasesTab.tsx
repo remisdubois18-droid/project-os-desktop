@@ -387,7 +387,7 @@ function MilestonePlanning({ ctx, overview, reload }: { ctx: ProjectContext; ove
       </div>
       <ErrorBanner error={error} />
       <div className="table-wrap">
-        <table className="table milestone-planning">
+        <table aria-label="Planning des jalons" className="table milestone-planning">
           <thead>
             <tr>
               <th scope="col">Étape</th>
@@ -491,7 +491,7 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
       <p className="small muted">Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.</p>
       <ErrorBanner error={error} />
       <div className="table-wrap">
-        <table className="table">
+        <table aria-label="Rôles du projet" className="table">
           <thead>
             <tr>
               <th scope="col">Rôle</th>

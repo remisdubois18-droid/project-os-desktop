@@ -7,6 +7,7 @@ import type { ChangeNotice } from '../../../core/contracts/entities';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
+import { useFoldAlerts } from '../../components/fold-alerts';
 import type { ProjectContext } from '../types';
 import { LevelTag } from './RaidRiskMatrix';
 import { plural } from '../../components/text';
@@ -17,6 +18,9 @@ export function RaidRisksCard({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   const reg = useQuery(() => call('risks.register', { projectId: ctx.project.id, scope: 'open' }), [ctx.project.id], concerns);
   const r = reg.data;
+  // V-19 : un risque ouvert au niveau le plus élevé est l'alerte de cet encart.
+  const highest = r?.legend.at(-1)?.key ?? null;
+  useFoldAlerts('risques', r?.configured && highest !== null ? r.rows.filter((row) => row.level?.key === highest).length : 0, true);
   if (!r) {
     return (
       <DashboardCard title="Risques principaux" testId="risques">

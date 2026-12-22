@@ -66,7 +66,7 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
       onClose={onClose}
       footer={
         <>
-          <Button variant="primary" onClick={() => void save()} disabled={busy || !check.ok} data-resources="enregistrer-affectations">
+          <Button data-shortcut="save" variant="primary" onClick={() => void save()} disabled={busy || !check.ok} data-resources="enregistrer-affectations">
             Enregistrer
           </Button>
           <Button onClick={onClose} disabled={busy}>
@@ -165,7 +165,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
           <p className="muted small">Aucun élément d’un type qui porte une charge.</p>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table aria-label="Affectations des éléments" className="table">
               <thead>
                 <tr>
                   <th scope="col">Élément</th>
@@ -211,7 +211,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
           <p className="muted small">Aucune personne ne porte de charge dans ce projet.</p>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table aria-label="Personnes du projet" className="table">
               <thead>
                 <tr>
                   <th scope="col">Personne</th>
@@ -291,7 +291,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {r.cost.items.length > 0 && (
             <div className="table-wrap">
-              <table className="table" data-resources="cout-elements">
+              <table aria-label="Coût prévu des ressources" className="table" data-resources="cout-elements">
                 <thead>
                   <tr>
                     <th scope="col">Élément</th>

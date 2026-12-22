@@ -146,11 +146,14 @@ export interface RenewalInput {
   password: string;
   keys: StationKeyStore;
   now: string;
+  /** Refuse (exception) si l'espace a été repris ailleurs : appelé avant la première écriture, puis juste avant la bascule (V-02). */
+  requireOwned: () => void;
 }
 
 /**
  * Renouvelle la clé des données de l'espace ouvert (voir l'en-tête). Rend le fichier de clé neuf. Une erreur avant la
- * bascule laisse l'espace tel qu'avant (restes retirés) ; une erreur après la bascule (fichier de clé non réécrit) rend
+ * bascule laisse l'espace tel qu'avant (restes retirés), y compris quand un autre poste reprend l'espace pendant la copie de
+ * la base (`requireOwned`) ; une erreur après la bascule (fichier de clé non réécrit) rend
  * `INTERNAL` en le disant : la prochaine ouverture termine le renouvellement.
  */
 export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
@@ -158,18 +161,23 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
   if (db.inTransaction) throw new PosError('CONFLICT', 'Une modification est en cours d’enregistrement : réessayez dans un instant. Rien n’a été changé.');
   const dbPath = db.path;
   const temp = `${dbPath}${RENEW_DB_SUFFIX}`;
+  const key = randomBytes(DB_KEY_BYTES);
+  const file = sealKeyFile(key, input.password, input.now);
+  // Après le calcul du fichier neuf, qui dure : rien n'est encore écrit ni retiré.
+  input.requireOwned();
   // Restes d'un essai abandonné avant sa bascule : la base s'ouvre avec la clé actuelle, ils ne servent plus.
   const stale = readRenewKeyFile(directory);
   if (stale && stale.keyId !== oldFile.keyId) forgetStationKey(keys, stale.keyId);
   removeRenewKeyFile(directory);
   removeRenewalCopy(dbPath);
 
-  const key = randomBytes(DB_KEY_BYTES);
-  const file = sealKeyFile(key, input.password, input.now);
   const abandon = () => {
+    forgetStationKey(keys, file.keyId);
+    // Le poste qui a repris l'espace renouvelle peut-être la clé à son tour : ses fichiers, aux mêmes noms, ne sont pas à nous.
+    const present = readRenewKeyFile(directory);
+    if (present && present.keyId !== file.keyId) return;
     removeRenewalCopy(dbPath);
     removeRenewKeyFile(directory);
-    forgetStationKey(keys, file.keyId);
   };
   try {
     // 1. Fichier de clé neuf à part, clé neuve gardée comme l'ancienne.
@@ -194,6 +202,8 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
     }
     if (keyOpensDatabase(temp, oldKey) !== 'no') throw new Error('La copie s’ouvre encore avec l’ancienne clé.');
     syncFile(temp);
+    // La copie dure (toute la base) : un autre poste a pu reprendre l'espace et y écrire depuis.
+    input.requireOwned();
   } catch (e) {
     abandon();
     throw notRenewed(e);

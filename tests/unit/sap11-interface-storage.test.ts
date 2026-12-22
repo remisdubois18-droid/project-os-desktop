@@ -2,7 +2,7 @@
  * SAP-11 : reprise de ce que l'interface gardait sous `file:` (`src/main/interface-storage.ts`). Ordre des écritures joué sur deux
  * stockages en mémoire ; le parcours réel, profil d'avant compris, est dans `tests/e2e/sap11-interface-app.spec.ts`.
  */
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -22,7 +22,7 @@ vi.mock('electron', () => ({
   },
 }));
 import type { Session } from 'electron';
-import { adoptFileStorage, adoptionDone, adoptStep, COPIED_MARK, hasBrowserStorage, ORIGIN_STATE_FILE, RECOVERY_PREFIX, type StoragePage } from '../../src/main/interface-storage';
+import { adoptFileStorage, adoptionDone, adoptStep, CLEANED_MARK, cleanupDone, cleanupPort, cleanupStep, COPIED_MARK, hasBrowserStorage, KEPT_FILE, ORIGIN_STATE_FILE, RECOVERY_PREFIX, type CleanupPort, type StoragePage } from '../../src/main/interface-storage';
 
 /** `localStorage` d'une origine : clés en propriétés propres, méthodes héritées (comme dans le navigateur). */
 class Store {
@@ -179,7 +179,8 @@ describe('état gardé dans le profil', () => {
     await adoptFileStorage(ses, dir, dir, false);
     expect(adoptionDone(dir)).toBe(true);
     expect(readdirSync(dir)).toEqual([ORIGIN_STATE_FILE]);
-    await adoptFileStorage(ses, dir, dir, true); // déjà close : aucune page
+    expect(cleanupDone(dir)).toBe(true);
+    await adoptFileStorage(ses, dir, dir, true); // déjà close et nettoyée : aucune page
     for (const texte of ['', '{', '[]', 'null', '{"reprise":"copiee"}']) {
       writeFileSync(join(dir, ORIGIN_STATE_FILE), texte);
       expect(adoptionDone(dir), texte).toBe(false);
@@ -206,6 +207,164 @@ describe('état gardé dans le profil', () => {
     } finally {
       vi.useRealTimers();
       dit.mockRestore();
+      rmSync(profil, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('nettoyage des fichiers du stockage, une fois la reprise close (V-01)', () => {
+  const PREFS = { 'projectos.ui.theme': 'sombre', 'project-os.meetings.cloture.r1': '{"step":"drafting"}' };
+  const NOTE = { 'project-os.meetings.unsaved.notes:p1': '{"value":"texte de réunion","at":"2026-12-01"}' };
+
+  /** Poste dont la reprise est close : fichier à part en mémoire, effacement global compté comme une étape de plus. */
+  function nettoyage(valeurs: Record<string, string>, ancienne: Record<string, string> = {}) {
+    const p = poste(ancienne);
+    Object.assign(p.stores.nouvelle, valeurs);
+    const etat = { garde: null as string | null, ecrits: [] as string[], resteSurDisque: false, efface: 0 };
+    const port = (failAt = Infinity, compte = { n: 0 }): CleanupPort => {
+      const etape = () => {
+        if (++compte.n >= failAt) throw new Error('arrêt');
+      };
+      return {
+        clearAll: async () => {
+          etape();
+          p.stores.ancienne.clear();
+          p.stores.nouvelle.clear();
+          etat.efface++;
+        },
+        leftOnDisk: () => etat.resteSurDisque,
+        kept: {
+          read: () => (etat.garde === null ? null : (JSON.parse(etat.garde) as [string, string][])),
+          write: (e) => {
+            etape();
+            etat.garde = JSON.stringify(e);
+            etat.ecrits.push(etat.garde);
+          },
+          remove: () => {
+            etape();
+            etat.garde = null;
+          },
+        },
+      };
+    };
+    return { ...p, etat, port };
+  }
+
+  it('valeurs écrites à part, stockage vidé, valeurs remises ; confirmé au lancement suivant', async () => {
+    const p = nettoyage(PREFS);
+    expect(await cleanupStep(p.page(), p.port())).toBe('a-prouver');
+    expect({ ...p.stores.nouvelle }).toEqual({ ...PREFS, [CLEANED_MARK]: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect(p.etat).toMatchObject({ efface: 1, garde: expect.stringContaining('sombre') });
+    // Entre-temps, une préférence change et une autre est retirée : la confirmation n'y revient pas.
+    p.stores.nouvelle.setItem('projectos.ui.theme', 'clair');
+    p.stores.nouvelle.removeItem('project-os.meetings.cloture.r1');
+    expect(await cleanupStep(p.page(), p.port())).toBe('fait');
+    expect({ ...p.stores.nouvelle }).toEqual({ 'projectos.ui.theme': 'clair' });
+    expect(p.etat).toMatchObject({ efface: 1, garde: null });
+  });
+
+  it('une ancienne copie attend encore : rien n’est effacé ni écrit à part, autant de lancements qu’il faut', async () => {
+    const p = nettoyage({ ...PREFS, ...NOTE });
+    for (let i = 0; i < 3; i++) expect(await cleanupStep(p.page(), p.port())).toBe('attend');
+    expect({ ...p.stores.nouvelle }).toEqual({ ...PREFS, ...NOTE });
+    expect(p.etat).toMatchObject({ efface: 0, ecrits: [] });
+    p.stores.nouvelle.removeItem(Object.keys(NOTE)[0]!);
+    expect(await cleanupStep(p.page(), p.port())).toBe('a-prouver');
+    expect(p.etat.ecrits.join()).not.toContain('texte de réunion');
+  });
+
+  it('version d’avant relancée après la reprise : ses valeurs ne sont pas effacées, la reprise est rejouée', async () => {
+    const p = nettoyage(PREFS, NOTE);
+    expect(await cleanupStep(p.page(), p.port())).toBe('reprendre');
+    expect({ ...p.stores.ancienne }).toEqual(NOTE);
+    expect(p.etat.efface).toBe(0);
+  });
+
+  it('version d’avant relancée entre l’effacement et sa confirmation : le nettoyage repart de zéro, sa note comprise', async () => {
+    const p = nettoyage(PREFS);
+    expect(await cleanupStep(p.page(), p.port())).toBe('a-prouver');
+    Object.assign(p.stores.ancienne, NOTE);
+    expect(await cleanupStep(p.page(), p.port())).toBe('reprendre');
+    expect(await adoptStep(p.page())).toBe(false);
+    expect(await adoptStep(p.page())).toBe(true);
+    // La note attend d'être reprise dans l'espace : jamais « fait » avant un nouvel effacement.
+    expect(await cleanupStep(p.page(), p.port())).toBe('attend');
+    expect({ ...p.stores.nouvelle }).toEqual({ ...PREFS, ...NOTE });
+    p.stores.nouvelle.removeItem(Object.keys(NOTE)[0]!);
+    expect(await cleanupStep(p.page(), p.port())).toBe('a-prouver');
+    expect(p.etat.efface).toBe(2);
+    expect(await cleanupStep(p.page(), p.port())).toBe('fait');
+    expect({ ...p.stores.nouvelle }).toEqual(PREFS);
+  });
+
+  it('arrêt à n’importe quelle étape : aucune préférence perdue au lancement suivant, et le nettoyage aboutit', async () => {
+    for (const lancement of [1, 2]) {
+      for (let failAt = 1; ; failAt++) {
+        const p = nettoyage(PREFS);
+        if (lancement === 2) await cleanupStep(p.page(), p.port());
+        // Un seul compte pour la page et le port : chaque étape, de l'une ou de l'autre, est coupée à son tour.
+        const compte = { n: 0 };
+        const page = p.page();
+        const coupe = <T extends unknown[], R>(f: (...a: T) => Promise<R>) => async (...a: T) => {
+          if (++compte.n >= failAt) throw new Error('arrêt');
+          return f(...a);
+        };
+        const fini = await cleanupStep({ ...page, open: coupe(page.open), run: coupe(page.run) }, p.port(failAt, compte)).catch(() => null);
+        let r: string | null = null;
+        for (let i = 0; i < 4 && r !== 'fait'; i++) {
+          r = await cleanupStep(p.page(), p.port());
+          expect({ ...p.stores.nouvelle }, `lancement ${lancement}, étape ${failAt}`).toMatchObject(PREFS);
+        }
+        expect(r).toBe('fait');
+        expect({ ...p.stores.nouvelle }).toEqual(PREFS);
+        expect(p.etat.garde).toBeNull();
+        if (fini !== null) {
+          expect(failAt).toBeGreaterThan(5);
+          break;
+        }
+      }
+    }
+  });
+
+  it('fichiers non réécrits par Chromium : les préférences reviennent, l’échec est dit, et tout est refait ensuite', async () => {
+    const p = nettoyage(PREFS);
+    p.etat.resteSurDisque = true;
+    await expect(cleanupStep(p.page(), p.port())).rejects.toThrow('non réécrits');
+    expect({ ...p.stores.nouvelle }).toEqual(PREFS);
+    p.etat.resteSurDisque = false;
+    expect(await cleanupStep(p.page(), p.port())).toBe('a-prouver');
+    expect(await cleanupStep(p.page(), p.port())).toBe('fait');
+    expect({ ...p.stores.nouvelle }).toEqual(PREFS);
+  });
+
+  it('fichier à part et recherche dans tous les fichiers du stockage ; fichier abîmé : ignoré', () => {
+    const profil = mkdtempSync(join(tmpdir(), 'pos-nettoyage-'));
+    try {
+      const port = cleanupPort(profil, () => Promise.resolve());
+      expect([port.kept.read(), port.leftOnDisk()]).toEqual([null, false]);
+      port.kept.write([['a', 'é’']]);
+      expect(port.kept.read()).toEqual([['a', 'é’']]);
+      for (const abime of ['', '{', '{}', '[["a"]]', '[["a",1]]']) {
+        writeFileSync(join(profil, KEPT_FILE), abime);
+        expect(port.kept.read(), abime).toBeNull();
+      }
+      port.kept.remove();
+      expect(existsSync(join(profil, KEPT_FILE))).toBe(false);
+      // Présent mais illisible (ici, un dossier à sa place) : ne passe jamais pour absent, il serait remplacé.
+      mkdirSync(join(profil, KEPT_FILE));
+      expect(() => port.kept.read()).toThrow();
+      const leveldb = join(profil, 'Local Storage', 'leveldb');
+      mkdirSync(leveldb, { recursive: true });
+      writeFileSync(join(leveldb, '000003.log'), 'projectos.ui.theme');
+      expect(port.leftOnDisk()).toBe(false);
+      for (const codage of ['latin1', 'utf16le'] as const) {
+        // Clé entière, puis clé dont LevelDB a abrégé le début, commun avec la précédente.
+        for (const cle of [`..${RECOVERY_PREFIX}notes:p1`, 'project-os.meetings.cloture.r1..unsaved.notes:p1']) {
+          writeFileSync(join(leveldb, '000005.ldb'), Buffer.from(cle, codage));
+          expect(port.leftOnDisk(), `${codage} ${cle}`).toBe(true);
+        }
+      }
+    } finally {
       rmSync(profil, { recursive: true, force: true });
     }
   });

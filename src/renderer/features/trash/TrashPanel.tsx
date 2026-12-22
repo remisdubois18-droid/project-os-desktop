@@ -100,7 +100,7 @@ export function TrashTable({
                   </div>
                 )}
                 <div className="table-wrap">
-                  <table className="trash-table">
+                  <table aria-label={`Éléments supprimés du projet ${g.project.name}`} className="trash-table">
                     <thead>
                       <tr>
                         <th scope="col">Élément</th>

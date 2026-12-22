@@ -68,6 +68,8 @@ const TABLES_FIGEES = [
   'timesheets_review_settings', 'timesheets_visas',
   // FDP-09 (D-469) : durées de conservation et fichiers d'un effacement interrompu, propres au poste.
   'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_pending_files',
+  // D-485 : dossier de chaque projet sur ce poste.
+  'project_folders',
 ];
 
 /**
@@ -88,6 +90,7 @@ const HORS_EXPORT: Record<string, string> = {
   retention_announcements: 'effacements annoncés sur ce poste (FDP-09) : la prévenance se fait devant la personne du poste',
   retention_holds: 'projets gelés sur ce poste, avec leur motif saisi (FDP-09)',
   retention_reports: 'comptes rendus d’effacement de ce poste, nombres seuls (FDP-09)',
+  project_folders: 'chemin du dossier de chaque projet sur ce poste (D-485) : il ne vaut pas ailleurs et peut porter un nom de compte',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
 };
 

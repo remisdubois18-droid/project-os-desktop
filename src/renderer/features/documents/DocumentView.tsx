@@ -8,6 +8,7 @@ import { canOpenDirectly } from '../../../core/documents/program-files';
 import { activeContentWarning, NOT_OPENABLE_SHOWN } from './open-warning';
 import { plural } from '../../components/text';
 import { useQuery } from '../../api/hooks';
+import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -115,7 +116,7 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
             données.
           </p>
           <div className="table-wrap">
-            <table className="table documents-divergences">
+            <table aria-label="Écarts avec les données de référence" className="table documents-divergences">
               <thead>
                 <tr>
                   <th scope="col">Emplacement</th>
@@ -415,7 +416,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
 
 
   return (
-    <article className="documents-document" data-document-ref={d.item.ref}>
+    <article className="documents-document" data-document-ref={d.item.ref} {...typingRecord('document', documentId)}>
       <header className="documents-header">
         <div>
           <h2>
@@ -550,7 +551,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
           <p className="muted">Aucune version : générez ce document depuis un modèle ou importez un fichier.</p>
         ) : (
           <div className="table-wrap">
-            <table className="table documents-versions">
+            <table aria-label="Versions du document" className="table documents-versions">
               <thead>
                 <tr>
                   <th scope="col">Version</th>

@@ -192,7 +192,7 @@ function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home:
         ))}
       </ul>
       <div className="my-work-customize-actions">
-        <Button variant="primary" disabled={!canSave} onClick={() => onSave({ ...home, encarts: encartsToSave(home, list) })}>
+        <Button data-shortcut="save" variant="primary" disabled={!canSave} onClick={() => onSave({ ...home, encarts: encartsToSave(home, list) })}>
           Enregistrer la disposition
         </Button>
         <Button disabled={!canSave} onClick={onReset}>

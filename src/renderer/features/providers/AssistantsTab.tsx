@@ -4,7 +4,7 @@
  * destination, confirme l'envoi ; l'assistant ne crée que des **propositions**, validées ou rejetées ici par un humain
  * (`proposals.accept` / `proposals.reject` du noyau, D-08). Rien n'est créé sans validation.
  */
-import { ProcessingPlace } from './ProcessingPlace';
+import { ProcessingPlace } from '../../components/processing-place';
 import { useId, useState } from 'react';
 import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import type { AssistantPreview, AssistantRunResult } from '../../../core/contracts/api/providers';
@@ -418,7 +418,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
         ) : (runs.data ?? []).length === 0 ? (
           <p className="muted small">Aucun envoi.</p>
         ) : (
-          <table className="table providers-table">
+          <table aria-label="Envois" className="table providers-table">
             <thead>
               <tr>
                 <th>Date</th>
