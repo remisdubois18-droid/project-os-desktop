@@ -22,6 +22,7 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => {
 });
 
 const { keepLowering, KeepLoweringConfirm } = await import('../../src/renderer/features/backup/BackupPage');
+const { FolderReport, HeldCopies } = await import('../../src/renderer/features/backup/FolderReport');
 
 beforeEach(() => {
   S.calls = [];
@@ -58,6 +59,38 @@ function buttons(node: ReactNode, out: ReactElement<{ onClick?: () => void; chil
   return out;
 }
 const label = (b: ReactElement<{ children?: ReactNode }>) => [b.props.children].flat().join('');
+
+describe('dernière copie des fichiers d’un projet (D-485)', () => {
+  it('sauvegardes retenues : le nombre annoncé vient du calcul de la rotation, pas de la formule', () => {
+    const held = view(10, 12, { erasedByKeep: [10, 9, 8] });
+    expect(keepLowering(held, 1)).toMatchObject({ toDelete: 10 });
+    expect(keepLowering(held, 3)).toMatchObject({ toDelete: 8 });
+    expect(keepLowering(view(2, 2, { erasedByKeep: [0, 0] }), 1)).toBeNull();
+  });
+
+  it('compte rendu : une phrase par projet, rien n’est dit sauvegardé sans l’être', () => {
+    const html = renderToStaticMarkup(
+      createElement(FolderReport, {
+        others: 2,
+        folders: [
+          { projectId: 'a', name: 'École', taken: true, message: null, missing: [] },
+          { projectId: 'b', name: 'Gymnase', taken: false, message: 'Son dossier ne répond pas.', missing: [] },
+          { projectId: 'c', name: 'Mairie', taken: true, message: null, missing: ['1', '2', '3', '4', '5', '6', '7'] },
+        ],
+      }),
+    );
+    expect(html).toContain('École : les fichiers de son dossier sont sauvegardés.');
+    expect(html).toContain('Gymnase : les fichiers de son dossier ne sont pas dans cette sauvegarde. Son dossier ne répond pas.');
+    expect(html).toContain('donc pas sauvegardés : 1, 2, 3, 4, 5 et 2 autres.');
+    expect(html).toContain('Les 2 autres projets sont rangés dans l’Espace de travail : leurs fichiers sont sauvegardés.');
+    expect(html).not.toMatch(/(Gymnase|Mairie) : les fichiers de son dossier sont/);
+  });
+
+  it('sauvegarde retenue : nommée, avec la raison', () => {
+    const html = renderToStaticMarkup(createElement(HeldCopies, { copies: [{ fileName: 'a.posbackup', createdAt: '2026-12-02T11:00:00.000Z', projects: [{ name: 'École', files: null }, { name: 'Gymnase', files: ['plan.txt'] }] }] }));
+    expect(html).toContain('c’est la dernière qui contient les fichiers de École ; c’est la dernière qui contient plan.txt (Gymnase)');
+  });
+});
 
 describe('décision : quand confirmer (keepLowering)', () => {
   it('de « tout garder » à « garder 2 » avec 5 présentes : 4 effacées annoncées', () => {

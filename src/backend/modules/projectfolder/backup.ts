@@ -44,9 +44,10 @@ async function collectBackup(access: FolderAccess): Promise<FolderBackup> {
       control?.onProject?.(name);
       const limit = Date.now() + BACKUP_FOLDER_LIMIT.ms;
       const bounded = async <T>(work: Promise<T>): Promise<T> => {
-        let timer: NodeJS.Timeout | undefined;
-        const late = new Promise<never>((_, fail) => void (timer = setTimeout(() => fail(tooSlow()), Math.max(0, limit - Date.now()))));
         work.catch(() => undefined);
+        if (Date.now() >= limit) throw tooSlow();
+        let timer: NodeJS.Timeout | undefined;
+        const late = new Promise<never>((_, fail) => void (timer = setTimeout(() => fail(tooSlow()), limit - Date.now())));
         try {
           return await Promise.race([work, late]);
         } finally {

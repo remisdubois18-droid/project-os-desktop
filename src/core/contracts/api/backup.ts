@@ -577,6 +577,20 @@ export interface ScheduleView {
    * inconnu (le producteur ne le calcule pas encore).
    */
   trackedCount?: number;
+  /**
+   * Nombre de sauvegardes effacées au prochain passage pour chaque « garder N » (rang 0 : N = 1), quand la dernière copie des fichiers d'un
+   * projet en retient (D-485) ; absent : `trackedCount` suffit.
+   */
+  erasedByKeep?: number[];
+  /**
+   * Sauvegardes gardées au-delà des N choisies, parce qu'elles sont les dernières à contenir des fichiers d'un projet (D-485) ; `files` :
+   * noms de ces fichiers, `null` : tous. Absent : aucune.
+   */
+  heldCopies?: { fileName: string; createdAt: string; projects: { name: string; files: string[] | null }[] }[];
+  /** Ce que la dernière sauvegarde programmée a pris de chaque dossier de projet ; absent : aucun projet n'a son dossier. */
+  lastFolders?: ProjectFolderBackupReport[];
+  /** Avec `lastFolders` : nombre des autres projets, dont les fichiers sont dans l'Espace de travail. */
+  lastOthers?: number;
   /** Le minuteur interne tourne (application de bureau) ; sinon seul « Sauvegarder maintenant » exécute. */
   automatic: boolean;
   /** Le dossier est synchronisé par un service de nuage : à dire (jamais un refus). */
@@ -605,6 +619,8 @@ export interface BackupCopiesBefore {
     outside: number;
     /** Parmi `before`, celles d'un dossier injoignable maintenant (clé débranchée, dossier absent) : peut-être encore là, sans date. */
     unreachable: number;
+    /** Parmi `before`, celles gardées au-delà du nombre choisi pour les fichiers d'un projet (D-485), sans date ; absent : aucune. */
+    held?: number;
     /** Liste suivie pleine : des sauvegardes plus anciennes, sorties de la liste, peuvent encore être dans le dossier. */
     listFull: boolean;
   } | null;
@@ -638,6 +654,11 @@ export interface BackupFreshness {
    * l'heure prévue), à dire en tête de l'écran ; `null` ou absent : rien en retard.
    */
   missed?: BackupMissedSlot | null;
+  /**
+   * Projets dont le dossier manque aux sauvegardes depuis plus de `thresholdDays` jours, même si la dernière est récente (D-485) ;
+   * `never` : jamais pris, `days` compte alors depuis le choix du dossier. Absent : aucun.
+   */
+  folders?: { projectId: string; name: string; days: number; never: boolean }[];
 }
 
 /** Échéance de la sauvegarde programmée manquée (FSE-02). Une seule sauvegarde rattrape toutes les échéances manquées. */
