@@ -33,8 +33,11 @@ import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { LOCK_CALM_WAIT_MS, lockedError, type LockOutcome, type LockReadiness, type LockReason } from './workspace-lock';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
-import { storeStationFolder } from '../workspace/station-folder';
-import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher } from '../workspace/keys';
+import { stationProjectFolders, storeStationFolder } from '../workspace/station-folder';
+import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher, type WorkspaceKeyFile } from '../workspace/keys';
+import { recoveryReference, requireSameRecovery, sealRecoveryFor, storeRecoveryReference } from '../workspace/recovery-file';
+import { readRecoveryKey, type RecoverySecret } from '../workspace/recovery-key';
+import { WorkspaceRecovery } from './recovery';
 import { readRenewKeyFile, renewWorkspaceKey } from '../workspace/key-renewal';
 import { attemptsDelayedMessage, attemptsKey, PasswordAttempts } from '../workspace/password-attempts';
 import { readManifest } from '../workspace/layout';
@@ -201,6 +204,7 @@ export class BackendApp {
       ...(vault ? { vaultInfo: () => vault.state() } : {}),
       documentsFolderOf: (workspaceId) => this.settings.get().documentsFolders[workspaceId] ?? null,
       storeDocumentsFolder: (workspaceId, folder) => storeStationFolder(this.settings, workspaceId, folder),
+      acceptedProjectFolders: (workspaceId) => stationProjectFolders(this.settings, workspaceId),
       verifiedFiles: new VerifiedFiles(join(opts.settingsDir, VERIFIED_FILES_FILE)),
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
@@ -473,6 +477,7 @@ export class BackendApp {
   }
 
   private detach(): void {
+    this.recovery.forget();
     this.batches.reset();
     this.unsubscribeSession?.();
     this.unsubscribeSession = null;
@@ -642,14 +647,21 @@ export class BackendApp {
    * attendre), puis juste avant la première écriture, une fois faits les calculs du mot de passe, qui durent.
    */
   setWorkspacePassword(current: string | undefined, next: string, renewKey = false): { passwordSet: true; remembered: boolean; protection: 'os' | 'none' } {
+    return this.changePassword(current, next, renewKey, false);
+  }
+
+  /** `bySheet` : espace ouvert avec sa feuille de secours (`setPasswordAfterRecovery`), l'ancien mot de passe n'est pas demandé. */
+  private changePassword(current: string | undefined, next: string, renewKey: boolean, bySheet: boolean): { passwordSet: true; remembered: boolean; protection: 'os' | 'none' } {
     const session = this.requireSession();
     session.requireLockOwned();
     const directory = session.info.directory;
     const file = readKeyFile(directory);
     const kept = file ? this.keys.get(file.keyId) : null;
     if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    // D-485 : jamais une enveloppe fermée d'après un fichier de clé dont la clé de secours n'est pas celle de la base.
+    requireSameRecovery(session.db, file, session.info.id);
     const attempts = attemptsKey(directory, session.info.id);
-    if (file.password) {
+    if (file.password && !bySheet) {
       if (current !== undefined) this.requirePasswordAttemptAllowed(attempts, directory, 'VALIDATION');
       const opened = current === undefined ? null : openKeyFile(file, current);
       if (!opened || !Buffer.from(opened).equals(Buffer.from(kept.key))) {
@@ -659,12 +671,14 @@ export class BackendApp {
       this.passwordAttempts.succeeded(attempts);
     }
     let remembered = kept.remembered;
+    let renewedFile: WorkspaceKeyFile | null = null;
     if (renewKey) {
       if (!(session.db instanceof SqliteDb)) throw new PosError('UNSUPPORTED', 'Le renouvellement de la clé n’est pas possible pour cet espace.');
       let renewed: ReturnType<typeof renewWorkspaceKey>;
+      const sheet = recoveryReference(session.db);
       try {
         // Clé neuve écrite sur ce poste seulement s'il sait la protéger (D-396, SEC-N10), même si l'ancienne y était gardée.
-        renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered && this.stationProtection().canRemember, password: next, keys: this.keys, now: new Date().toISOString(), requireOwned: () => session.requireLockOwned() });
+        renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered && this.stationProtection().canRemember, password: next, keys: this.keys, now: new Date().toISOString(), sealRecovery: sheet && ((key, keyId) => sealRecoveryFor(sheet, key, keyId, session.info.id)), requireOwned: () => session.requireLockOwned() });
       } catch (e) {
         // Échec après la bascule (fichier de clé non réécrit, base non rouverte) : l'espace est fermé, pour qu'aucune
         // sauvegarde ne joigne l'ancien fichier de clé à la base rechiffrée ; la prochaine ouverture termine le renouvellement.
@@ -681,21 +695,26 @@ export class BackendApp {
       }
       if (this.sessionKeyId === file.keyId) this.sessionKeyId = renewed.keyId;
       remembered = this.keys.remembered(renewed.keyId);
+      renewedFile = renewed;
     }
-    const record = () =>
+    const record = () => {
+      if (renewedFile) storeRecoveryReference(session.db, recoveryReference(session.db), renewedFile);
       session.record({
         projectId: null,
         entityKind: 'workspace',
         entityId: session.info.id,
-        action: renewKey ? 'key_renewed' : file.password ? 'password_changed' : 'password_set',
+        action: renewKey ? 'key_renewed' : file.password || bySheet ? 'password_changed' : 'password_set',
         data: {
           summary: renewKey
             ? 'Mot de passe de l’espace changé et clé des données renouvelée : une ancienne copie du fichier de clé n’ouvre plus la base'
-            : file.password
-              ? 'Mot de passe de l’espace changé'
-              : 'Mot de passe de l’espace choisi',
+            : bySheet
+              ? 'Nouveau mot de passe de l’espace choisi après son ouverture avec la clé de secours'
+              : file.password
+                ? 'Mot de passe de l’espace changé'
+                : 'Mot de passe de l’espace choisi',
         },
       });
+    };
     if (renewKey) {
       try {
         session.tx(record);
@@ -723,6 +742,49 @@ export class BackendApp {
     return { passwordSet: true, remembered, protection: this.keys.protection() };
   }
 
+  /** Mot de passe exigé par la création, la réfection et le retrait de la clé de secours ; même délai après des essais manqués. */
+  private provePassword(session: WorkspaceSession, file: WorkspaceKeyFile, password: string): void {
+    const { directory, id } = session.info;
+    const attempts = attemptsKey(directory, id);
+    this.requirePasswordAttemptAllowed(attempts, directory, 'VALIDATION');
+    const opened = openKeyFile(file, password);
+    const kept = this.keys.get(file.keyId);
+    if (!opened || !kept || !Buffer.from(opened).equals(Buffer.from(kept.key))) {
+      this.passwordAttempts.failed(attempts);
+      throw new PosError('VALIDATION', 'Ce mot de passe n’ouvre pas cet espace : rien n’a été changé.', { wrongPassword: true });
+    }
+    this.passwordAttempts.succeeded(attempts);
+  }
+
+  /** Clé de secours de l'espace ouvert (D-485) : état, création, réfection, retrait. */
+  readonly recovery = new WorkspaceRecovery({
+    session: () => this.requireSession(),
+    keys: { get: (keyId) => this.keys.get(keyId) },
+    provePassword: (session, file, password) => this.provePassword(session, file, password),
+  });
+
+  /**
+   * Ouvre un espace avec sa feuille de secours (« J'ai ma clé de secours »). La saisie est contrôlée avant tout : une faute de recopie ne
+   * ferme pas l'espace courant et ne compte pas comme un essai. L'espace s'ouvre pour choisir un nouveau mot de passe
+   * (`setPasswordAfterRecovery`) ; refermé sans cela, il garde l'ancien.
+   */
+  async openWorkspaceWithRecovery(directory: string, words: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; withoutMissingDocuments?: boolean } = {}): Promise<WorkspaceInfo> {
+    const recovery = readRecoveryKey(words);
+    if (this.session && resolve(this.session.info.directory) === resolve(requireFullPath(directory))) {
+      throw new PosError('CONFLICT', 'Cet espace est déjà ouvert : la clé de secours ne sert qu’à le rouvrir.');
+    }
+    return this.openWorkspace(directory, { ...opts, recovery });
+  }
+
+  /** Nouveau mot de passe d'un espace que la feuille de secours vient d'ouvrir : l'ancien n'est pas demandé, une seule fois. */
+  setPasswordAfterRecovery(password: string): { passwordSet: true; remembered: boolean; protection: 'os' | 'none' } {
+    const session = this.requireSession();
+    if (!session.openedWithRecovery) throw new PosError('FORBIDDEN', 'Cet espace n’a pas été ouvert avec sa clé de secours : changez son mot de passe dans le Coffre à mots de passe.');
+    const changed = this.changePassword(undefined, password, false, true);
+    session.openedWithRecovery = null;
+    return changed;
+  }
+
   /** Clés des espaces gardées sur ce poste (D-315) : réservé aux modules du socle (sauvegarde, restauration). */
   readonly keys: StationKeyStore;
 
@@ -747,14 +809,15 @@ export class BackendApp {
    * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
-  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; withoutMissingDocuments?: boolean; protectWithPassword?: string } = {}): Promise<WorkspaceInfo> {
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; withoutMissingDocuments?: boolean; protectWithPassword?: string; recovery?: RecoverySecret } = {}): Promise<WorkspaceInfo> {
     // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
     const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
     this.refuseWhileOpening();
     if (opts.rememberOnStation) this.requireRememberAllowed();
     const attempts = this.attemptsKeyOf(target);
-    if (opts.password !== undefined) this.requirePasswordAttemptAllowed(attempts, target, 'WORKSPACE_KEY_NEEDED');
+    const proves = opts.password !== undefined || opts.recovery !== undefined;
+    if (proves) this.requirePasswordAttemptAllowed(attempts, target, 'WORKSPACE_KEY_NEEDED');
     this.closeWorkspace();
     this.forgetReopenError();
     let settle!: () => void;
@@ -769,15 +832,17 @@ export class BackendApp {
         ...(opts.rememberOnStation ? { rememberOnStation: true } : {}),
         ...(opts.withoutMissingDocuments ? { withoutMissingDocuments: true } : {}),
         ...(opts.protectWithPassword !== undefined ? { protectWithPassword: opts.protectWithPassword } : {}),
+        ...(opts.recovery ? { recovery: opts.recovery } : {}),
         signal: opening.controller.signal,
         onProgress: (step) => this.reportOpening(opening, step),
       });
-      if (opts.password !== undefined) this.passwordAttempts.succeeded(attempts);
+      if (proves) this.passwordAttempts.succeeded(attempts);
       return this.attach(session);
     } catch (e) {
       // Mot de passe saisi qui n'ouvre pas l'espace : compté pour le délai croissant (D-396, SEC-N08).
-      if (opts.password !== undefined && PosError.is(e) && e.code === 'WORKSPACE_KEY_NEEDED' && (e.details as { wrongPassword?: unknown } | undefined)?.wrongPassword === true) {
-        this.passwordAttempts.failed(attempts);
+      if (proves && PosError.is(e) && e.code === 'WORKSPACE_KEY_NEEDED') {
+        const d = e.details as { wrongPassword?: unknown; wrongRecovery?: unknown } | undefined;
+        if (d?.wrongPassword === true || d?.wrongRecovery === true) this.passwordAttempts.failed(attempts);
       }
       throw e;
     } finally {
@@ -901,13 +966,14 @@ export class BackendApp {
     // « Avant de fermer » : seul point d'appel pour ce qui devra se faire avant un verrouillage (étude n° 167, rien à y faire
     // aujourd'hui). Une étape qui attend devra refaire les contrôles ci-dessus : plus rien ne doit attendre jusqu'à la fermeture.
     const info = { ...session.info };
+    const { sheet } = this.recovery.status();
     try {
       this.detach();
     } catch (e) {
       // Session détachée et clé oubliée quoi qu'il arrive : l'espace n'est plus accessible, l'échec est dit au journal du poste.
       console.error('[app] fermeture incomplète au verrouillage', e instanceof Error ? e.message : e);
     }
-    this.startup = { lastWorkspace: info.directory, reopenError: lockedError(info, reason) };
+    this.startup = { lastWorkspace: info.directory, reopenError: lockedError(info, reason, sheet) };
     for (const l of this.workspaceListeners) l(null);
     // L'écran relit `app.startup` à cet avis, comme à la fin de la réouverture du démarrage : il montre l'écran de reprise.
     this.emitOpening(null);

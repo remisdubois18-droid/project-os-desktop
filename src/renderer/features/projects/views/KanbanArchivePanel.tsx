@@ -9,6 +9,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { BoardArchivedCardRecord, BoardArchivedColumnRecord } from '../../../../core/contracts/api/boards';
 import { restoreTarget } from '../../../../core/domain/board-archive';
 import { toApiError } from '../../../api/client';
+import { Sign } from '../../../components/icons';
 import { Button, Modal, formatDateTime } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import { useProjectActive } from '../CardComments';
@@ -74,7 +75,7 @@ export function ArchiveUndoBar({ itemRef, title, busy, onUndo, onClose, many }: 
         {CARD_ARCHIVED_BAR_UNDO}
       </Button>
       <Button size="sm" onClick={onClose} aria-label={CARD_ARCHIVED_BAR_CLOSE} data-testid="kanban-archive-bar-close">
-        ×
+        <Sign kind="no" />
       </Button>
     </div>
   );

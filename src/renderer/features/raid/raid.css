@@ -1,18 +1,20 @@
+@layer ecrans {
 /* Module RAID (BAO-11) : onglet « RAID » et emplacement du Studio. */
-.raid-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); align-items: flex-end; margin-bottom: var(--space-3, 12px); }
-.raid-block { margin-bottom: var(--space-4, 16px); }
-.raid-block h2 { font-size: 1.05rem; margin: 0 0 var(--space-2, 8px); }
+.raid-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; margin-bottom: var(--space-3); }
+.raid-block { margin-bottom: var(--space-4); }
+.raid-block h2 { font-size: var(--size-lead); margin: 0 0 var(--space-2); }
 .raid-level { display: inline-flex; align-items: center; gap: 6px; }
-.raid-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--border, #999); }
-.raid-studio { border: 1px solid var(--border, #ccc); border-radius: 6px; padding: var(--space-3, 12px); margin-top: var(--space-3, 12px); }
-.raid-studio fieldset { border: none; padding: 0; margin: var(--space-2, 8px) 0; }
+.raid-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--border); }
+.raid-studio { border: 1px solid var(--border); border-radius: 6px; padding: var(--space-3); margin-top: var(--space-3); }
+.raid-studio fieldset { border: none; padding: 0; margin: var(--space-2) 0; }
 .raid-check { display: block; }
-.raid-late { color: var(--danger, #b91c1c); font-weight: 600; }
-.raid-soon { color: var(--warning, #92400e); font-weight: 600; }
+.raid-late { color: var(--danger); font-weight: var(--weight-strong); }
+.raid-soon { color: var(--warning); font-weight: var(--weight-strong); }
 /* Mandat D-288, X-Q : colonne « Traitement » et gestes de chaîne (geste commun `components/linked-create.tsx`). */
 .raid-treatment { display: grid; gap: 4px; min-width: 14rem; }
 .raid-treatment-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .raid .linked-create { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 @media print {
   .raid .linked-create button { display: none; }
+}
 }

@@ -19,6 +19,9 @@
  *    passe (créé par l'API sans lui, ou chiffré à la conversion d'un espace antérieur) ne s'ouvre que sur ce poste tant
  *    qu'aucun mot de passe n'est choisi ; l'interface le dit.
  *
+ * Clé de secours à imprimer (D-485, question 4) : facultative, elle ajoute au fichier de clé une enveloppe que seule la feuille
+ * ouvre (`recovery-key.ts`, `recovery-file.ts`). Le fichier est alors écrit en version 2 ; sans elle, la version 1 reste écrite.
+ *
  * Le mot de passe n'est jamais gardé, ni sur le poste ni dans l'espace. Sans chiffrement du système (Linux sans
  * trousseau), la clé de données est gardée sur le poste sans protection supplémentaire (fichier privé au compte) et
  * l'interface le dit (`protection: 'none'`) : la base reste illisible hors du poste, mais un programme du même compte
@@ -33,11 +36,15 @@ import { workspacePasswordProblem } from '../../core/domain/workspace-password';
 import { DB_KEY_BYTES, isPlainDatabaseHeader } from '../db/sqlite';
 import { hardenFile } from '../util/acl';
 import { renameWithRetrySync, writeFileAtomic, writePrivateFileDurable } from '../util/files';
+import { PublicKeySchema, RecoveryEnvelopeSchema, recoveryMark } from './recovery-key';
+import type { RecoverySheet } from '../../core/domain/recovery-key';
 
 /** Fichier de la clé de l'espace, dans son dossier, à côté du manifeste. */
 export const KEY_FILE = 'project-os-key.json';
 export const KEY_FORMAT = 'project-os/workspace-key' as const;
 export const KEY_FORMAT_VERSION = 1;
+/** Version écrite seulement quand le fichier porte une clé de secours : une application plus ancienne le refuse sans y toucher. */
+export const KEY_FORMAT_VERSION_RECOVERY = 2;
 /**
  * Fichier de clé d'une conversion en cours (SEC-N02) : écrit avant le chiffrement de la base d'un espace antérieur, renommé
  * en `project-os-key.json` juste après. Un fichier de clé définitif à côté d'une base en clair ne peut donc venir que d'une
@@ -74,20 +81,50 @@ const WrapSchema = z.strictObject({
   tag: z.string().max(32),
 });
 
-const KeyFileSchema = z.strictObject({
+/**
+ * Clé de secours du fichier de clé : partie publique de la feuille, et la clé de données fermée pour elle. `workspaceId` : espace pour
+ * lequel l'enveloppe a été fermée ; une copie restaurée sous une nouvelle identité garde l'ancien jusqu'à sa première ouverture.
+ */
+const RecoveryBlockSchema = z.strictObject({ publicKey: PublicKeySchema, createdAt: z.string().max(64), workspaceId: z.string().max(256), envelope: RecoveryEnvelopeSchema });
+export type RecoveryBlock = z.infer<typeof RecoveryBlockSchema>;
+
+const KeyFileV1Schema = z.strictObject({
   format: z.literal(KEY_FORMAT),
-  formatVersion: z.number().int().positive(),
+  formatVersion: z.literal(KEY_FORMAT_VERSION),
   keyId: z.string().regex(/^[0-9a-f-]{36}$/),
   cipher: z.literal('sqlcipher-4'),
   createdAt: z.string().max(64),
   /** Clé de données chiffrée par le mot de passe de l'espace ; `null` : aucun mot de passe choisi. */
   password: WrapSchema.nullable(),
 });
-export type WorkspaceKeyFile = z.infer<typeof KeyFileSchema>;
+const KeyFileSchema = z.union([
+  KeyFileV1Schema,
+  z.strictObject({ ...KeyFileV1Schema.shape, formatVersion: z.literal(KEY_FORMAT_VERSION_RECOVERY), recovery: RecoveryBlockSchema }),
+]);
+export type WorkspaceKeyFile = Omit<z.infer<typeof KeyFileV1Schema>, 'formatVersion'> & {
+  formatVersion: typeof KEY_FORMAT_VERSION | typeof KEY_FORMAT_VERSION_RECOVERY;
+  /** Présente si et seulement si `formatVersion` vaut 2. */
+  recovery?: RecoveryBlock;
+};
 
-/** Données associées du chiffrement par mot de passe : identité du fichier et paramètres de dérivation. */
-function aad(file: Pick<WorkspaceKeyFile, 'format' | 'formatVersion' | 'keyId' | 'cipher'>, wrap: { kdf: string; N: number; r: number; p: number; salt: string }): Buffer {
-  return Buffer.from(JSON.stringify([file.format, file.formatVersion, file.keyId, file.cipher, wrap.kdf, wrap.N, wrap.r, wrap.p, wrap.salt]), 'utf8');
+/** Même fichier avec la clé de secours `recovery` (version 2), ou sans (`null` : version 1). L'enveloppe du mot de passe ne change pas. */
+export function withRecovery(file: WorkspaceKeyFile, recovery: RecoveryBlock | null): WorkspaceKeyFile {
+  const { recovery: _previous, ...rest } = file;
+  return recovery ? { ...rest, formatVersion: KEY_FORMAT_VERSION_RECOVERY, recovery } : { ...rest, formatVersion: KEY_FORMAT_VERSION };
+}
+
+/** Feuille de secours du fichier de clé (repère et date), ou `null`. */
+export function recoverySheetOf(file: WorkspaceKeyFile): RecoverySheet | null {
+  return file.recovery ? { mark: recoveryMark(file.recovery.publicKey), createdAt: file.recovery.createdAt } : null;
+}
+
+/**
+ * Données associées du chiffrement par mot de passe : identité du fichier et paramètres de dérivation. La version y reste celle de
+ * l'enveloppe du mot de passe (1), dans les deux versions du fichier : ajouter, refaire ou retirer la clé de secours, ou la remettre
+ * d'après la base à l'ouverture, ne demande donc pas de refaire cette enveloppe.
+ */
+function aad(file: Pick<WorkspaceKeyFile, 'format' | 'keyId' | 'cipher'>, wrap: { kdf: string; N: number; r: number; p: number; salt: string }): Buffer {
+  return Buffer.from(JSON.stringify([file.format, KEY_FORMAT_VERSION, file.keyId, file.cipher, wrap.kdf, wrap.N, wrap.r, wrap.p, wrap.salt]), 'utf8');
 }
 
 function passwordKek(password: string, salt: Buffer, params: { N: number; r: number; p: number }): Buffer {
@@ -105,16 +142,16 @@ export function requireWorkspacePassword(password: string): void {
 
 /** Fichier de clé neuf pour la clé `key`, chiffrée par `password` (ou sans mot de passe : `null`). */
 export function sealKeyFile(key: Uint8Array, password: string | null, now: string, keyId: string = randomUUID()): WorkspaceKeyFile {
-  const head = { format: KEY_FORMAT, formatVersion: KEY_FORMAT_VERSION, keyId, cipher: 'sqlcipher-4' as const, createdAt: now };
+  const head = { format: KEY_FORMAT, formatVersion: KEY_FORMAT_VERSION as typeof KEY_FORMAT_VERSION, keyId, cipher: 'sqlcipher-4' as const, createdAt: now };
   return { ...head, password: password === null ? null : wrapKey(head, key, password) };
 }
 
-/** Même fichier, mot de passe remplacé (ou retiré : `null`) ; la clé de données ne change pas. */
+/** Même fichier, mot de passe remplacé (ou retiré : `null`) ; la clé de données et la clé de secours ne changent pas. */
 export function rewrapKeyFile(file: WorkspaceKeyFile, key: Uint8Array, password: string | null): WorkspaceKeyFile {
   return { ...file, password: password === null ? null : wrapKey(file, key, password) };
 }
 
-function wrapKey(head: Pick<WorkspaceKeyFile, 'format' | 'formatVersion' | 'keyId' | 'cipher'>, key: Uint8Array, password: string): z.infer<typeof WrapSchema> {
+function wrapKey(head: Pick<WorkspaceKeyFile, 'format' | 'keyId' | 'cipher'>, key: Uint8Array, password: string): z.infer<typeof WrapSchema> {
   requireWorkspacePassword(password);
   const salt = randomBytes(16);
   const iv = randomBytes(12);
@@ -270,7 +307,7 @@ export function parseKeyFile(raw: Uint8Array, where: string): WorkspaceKeyFile {
     throw invalidKeyFile(where);
   }
   const head = parsed as { format?: unknown; formatVersion?: unknown } | null;
-  if (head?.format === KEY_FORMAT && typeof head.formatVersion === 'number' && head.formatVersion > KEY_FORMAT_VERSION) {
+  if (head?.format === KEY_FORMAT && typeof head.formatVersion === 'number' && head.formatVersion > KEY_FORMAT_VERSION_RECOVERY) {
     throw new PosError('WORKSPACE_TOO_NEW', 'La clé de cet espace a été créée par une version plus récente du logiciel : mettez le logiciel à jour pour l’ouvrir.', { directory: where });
   }
   const r = KeyFileSchema.safeParse(parsed);
@@ -555,16 +592,19 @@ export class StationKeyStore {
 /**
  * Erreur « mot de passe de l'espace demandé » : l'interface affiche la saisie puis rappelle avec `password`.
  * `passwordSet` faux : l'espace n'a pas de mot de passe, il ne peut être ouvert que sur le poste qui garde sa clé.
+ * `recoverySheet` : feuille de secours de l'espace, s'il en a une (repère et date) ; l'accueil propose alors de s'en servir.
  */
-export const workspacePasswordNeededError = (directory: string, state: 'needed' | 'wrong' | 'none') =>
+export const workspacePasswordNeededError = (directory: string, state: 'needed' | 'wrong' | 'none', sheet: RecoverySheet | null = null) =>
   new PosError(
     'WORKSPACE_KEY_NEEDED',
     state === 'wrong'
       ? 'Ce mot de passe n’ouvre pas cet espace. Vérifiez-le (majuscules, accents) et réessayez.'
       : state === 'none'
-        ? 'Cet espace est chiffré, sa clé n’est pas sur ce poste et aucun mot de passe n’a été choisi pour lui : il ne peut être ouvert que sur le poste qui l’a créé. Ouvrez-le là-bas pour lui choisir un mot de passe, ou restaurez une de ses sauvegardes.'
+        ? sheet
+          ? 'Cet espace est chiffré, sa clé n’est pas sur ce poste et il n’a pas de mot de passe : il s’ouvre ici avec sa clé de secours imprimée.'
+          : 'Cet espace est chiffré, sa clé n’est pas sur ce poste et aucun mot de passe n’a été choisi pour lui : il ne peut être ouvert que sur le poste qui l’a créé. Ouvrez-le là-bas pour lui choisir un mot de passe, ou restaurez une de ses sauvegardes.'
         : 'Cet espace est chiffré et sa clé n’est pas encore sur ce poste : saisissez le mot de passe de l’espace pour l’ouvrir ici.',
-    { directory, wrongPassword: state === 'wrong', passwordSet: state !== 'none' },
+    { directory, wrongPassword: state === 'wrong', passwordSet: state !== 'none', ...(sheet ? { recoverySheet: sheet } : {}) },
   );
 
 /**
@@ -586,10 +626,10 @@ export function resolveWorkspaceKey(
   // poste (`keepWorkspaceKey`) qu'une fois la base ouverte avec elle (revue indépendante, I2 : une archive fabriquée
   // ne doit pas inscrire une fausse clé sur le poste).
   if (archived) return { key: archived, fromPassword: false, keep: true };
-  if (!file.password) throw workspacePasswordNeededError(where, 'none');
-  if (password === undefined) throw workspacePasswordNeededError(where, 'needed');
+  if (!file.password) throw workspacePasswordNeededError(where, 'none', recoverySheetOf(file));
+  if (password === undefined) throw workspacePasswordNeededError(where, 'needed', recoverySheetOf(file));
   const key = openKeyFile(file, password);
-  if (!key) throw workspacePasswordNeededError(where, 'wrong');
+  if (!key) throw workspacePasswordNeededError(where, 'wrong', recoverySheetOf(file));
   return { key, fromPassword: true, keep: true };
 }
 

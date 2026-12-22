@@ -6,6 +6,7 @@
  */
 import { useId, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../../core/contracts/entities';
+import type { ProjectFolderRemovalReport } from '../../../core/contracts/project-folder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import {
@@ -156,8 +157,8 @@ export function TrashedProjects({
         <PurgeProjectDialog
           project={purging}
           onClose={() => setPurging(null)}
-          onDone={() => {
-            announce(projectPurgedMessage(purging.name));
+          onDone={(folder) => {
+            announce(projectPurgedMessage(purging.name, folder));
             onErased?.(new Date().toISOString());
             setPurging(null);
             window.setTimeout(focusTitle, 200);
@@ -169,7 +170,7 @@ export function TrashedProjects({
 }
 
 /** Fenêtre d'effacement définitif (D-379) : le bouton n'agit que si le nom tapé est exactement celui du projet. */
-function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSummary; onClose: () => void; onDone: () => void }) {
+function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSummary; onClose: () => void; onDone: (folder?: ProjectFolderRemovalReport) => void }) {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -180,8 +181,8 @@ function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSumm
     setBusy(true);
     setError(null);
     try {
-      await call('trash.purgeProject', { projectId: project.id, confirmName: typed });
-      onDone();
+      const result = await call('trash.purgeProject', { projectId: project.id, confirmName: typed });
+      onDone(result.projectFolder);
     } catch (e) {
       setError(toApiError(e));
       setBusy(false);

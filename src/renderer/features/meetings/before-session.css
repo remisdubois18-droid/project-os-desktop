@@ -1,4 +1,5 @@
-/* « Avant la séance » et modalité de la réunion (mandat D-288, r3-avant) — feuille nouvelle de la tranche, jetons de styles.css
+@layer ecrans {
+/* « Avant la séance » et modalité de la réunion (mandat D-288, r3-avant) — feuille nouvelle de la tranche, jetons de jetons.css
    seulement, aucune couleur en dur ; classes préfixées « before-session », « meetings-private » (notes privées) et « meetings-console-access »
    (ligne de la console). La liste « prêt / à faire » est dans `components/ready-line.css` (relance 2). */
 .before-session { display: grid; gap: 6px; }
@@ -15,5 +16,6 @@
 /* Notes privées de l'animateur (RD-2g, D-299) : zone à part, bordure pointillée, distincte des notes du compte rendu. */
 .meetings-private { display: grid; gap: 4px; margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); }
 .meetings-private p { margin: 0; }
-.meetings-private-label { font-weight: 600; }
+.meetings-private-label { font-weight: var(--weight-strong); }
 .meetings-private textarea { width: 100%; }
+}

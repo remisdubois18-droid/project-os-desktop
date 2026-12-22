@@ -7,7 +7,7 @@
  * L6 — le panneau est monté avec `key={itemId}` par la fiche : aucun état (renommage en cours, confirmation) ne passe d'une
  * carte à l'autre. L5 — le focus est rendu à un contrôle visible après un retrait ou un déplacement.
  */
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { isCaseLate } from '../../../core/domain/checklist-cases';
@@ -26,7 +26,9 @@ import { ChecklistCaseConvert } from './ChecklistCaseConvert';
 import type { ConvertResult } from './views/case-convert-run';
 import {
   ADD_CASE,
+  ADD_CASE_WAIT,
   ADD_LIST,
+  ADD_LIST_WAIT,
   CASE_DUE_LABEL,
   CASE_LATE,
   CASE_WHO_LABEL,
@@ -329,6 +331,23 @@ function ListHead({ list, index, last, editable, busy, run, onAskRemove }: { lis
   );
 }
 
+/** Bouton d'ajout ; tant que le champ est vide, il est indisponible et dit pourquoi (DSA-21). */
+function AddButton({ label, wait, empty, busy }: { label: string; wait: string; empty: boolean; busy: boolean }) {
+  const whyId = useId();
+  return (
+    <>
+      <Button size="sm" type="submit" disabled={busy || empty} aria-describedby={empty ? whyId : undefined}>
+        {label}
+      </Button>
+      {empty && (
+        <span id={whyId} className="sr-only">
+          {wait}
+        </span>
+      )}
+    </>
+  );
+}
+
 function ListSection({ itemId, list, index, last, editable, canAddCase, busy, run, single, ctx }: { itemId: string; list: ChecklistList; index: number; last: boolean; editable: boolean; canAddCase: boolean; busy: boolean; run: Run; single: boolean; ctx: CaseContext }) {
   const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
@@ -371,9 +390,7 @@ function ListSection({ itemId, list, index, last, editable, canAddCase, busy, ru
             {newCaseLabel(single ? null : list.title)}
           </label>
           <input id={`checklist-new-${list.id}`} data-focus={`new-case-${list.id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
-          <Button size="sm" type="submit" disabled={busy || !text.trim()}>
-            {ADD_CASE}
-          </Button>
+          <AddButton label={ADD_CASE} wait={ADD_CASE_WAIT} empty={!text.trim()} busy={busy} />
         </form>
       )}
     </section>
@@ -521,9 +538,7 @@ export function ChecklistPanel({
             Nouvelle case
           </label>
           <input id={`checklist-new-${itemId}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
-          <Button size="sm" type="submit" disabled={busy || !text.trim()}>
-            {ADD_CASE}
-          </Button>
+          <AddButton label={ADD_CASE} wait={ADD_CASE_WAIT} empty={!text.trim()} busy={busy} />
         </form>
       )}
       {lists.map((l, i) => (
@@ -541,9 +556,7 @@ export function ChecklistPanel({
             {NEW_LIST_LABEL}
           </label>
           <input id={`checklist-new-list-${itemId}`} data-focus="new-list" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={CHECKLIST_LIST_TITLE_MAX_LENGTH} placeholder={NEW_LIST_PLACEHOLDER} />
-          <Button size="sm" type="submit" disabled={busy || !title.trim()}>
-            {ADD_LIST}
-          </Button>
+          <AddButton label={ADD_LIST} wait={ADD_LIST_WAIT} empty={!title.trim()} busy={busy} />
         </form>
       )}
       {editable && lists.length >= CHECKLIST_MAX_LISTS && <p className="small muted">{LISTS_LIMIT}</p>}

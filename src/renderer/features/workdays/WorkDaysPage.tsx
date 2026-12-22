@@ -13,7 +13,8 @@ import { useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { toIsoDate } from '../../../core/domain/dates';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
-import { PART_LABELS, WEEKDAY_LABELS, frDate } from './people-workdays-messages';
+import { formatDate } from '../../components/dates';
+import { PART_LABELS, WEEKDAY_LABELS } from './people-workdays-messages';
 import {
   RHYTHM_FROM_LABEL,
   RHYTHM_HINT,
@@ -200,7 +201,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
                   onChange={(e) => p.onDraft(toggleHoliday(draft, p.year, h.key, e.target.checked))}
                 />{' '}
                 <span>
-                  {h.label} — {frDate(h.date)}
+                  {h.label} — {formatDate(h.date)}
                 </span>
               </label>
             </li>
@@ -257,7 +258,7 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
           <li key={`${l.kind}-${l.from ?? ''}`} className="workdays-row">
             <span>{l.text}</span>
             {l.kind === 'dated' && l.from !== null && (
-              <Button size="sm" disabled={disabled} aria-label={`${RHYTHM_REMOVE} le rythme à partir du ${frDate(l.from)}`} onClick={() => onDraft(removeRhythm(draft, l.from!))}>
+              <Button size="sm" disabled={disabled} aria-label={`${RHYTHM_REMOVE} le rythme à partir du ${formatDate(l.from)}`} onClick={() => onDraft(removeRhythm(draft, l.from!))}>
                 {RHYTHM_REMOVE}
               </Button>
             )}
@@ -266,10 +267,10 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
         {removed.map((r) => (
           <li key={`removed-${r.from}`} className="workdays-row">
             <span>
-              À partir du {frDate(r.from)} : {rhythmText(r.rhythm)}
+              À partir du {formatDate(r.from)} : {rhythmText(r.rhythm)}
               {RHYTHM_REMOVED}
             </span>
-            <Button size="sm" disabled={disabled} aria-label={`${RHYTHM_RESTORE} le rythme à partir du ${frDate(r.from)}`} onClick={() => onDraft(restoreRhythm(draft, r))}>
+            <Button size="sm" disabled={disabled} aria-label={`${RHYTHM_RESTORE} le rythme à partir du ${formatDate(r.from)}`} onClick={() => onDraft(restoreRhythm(draft, r))}>
               {RHYTHM_RESTORE}
             </Button>
           </li>

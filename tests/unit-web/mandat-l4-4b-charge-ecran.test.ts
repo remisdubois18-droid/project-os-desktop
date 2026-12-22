@@ -118,7 +118,7 @@ describe('mandat-l4-4b — fenêtre « Simuler un glissement » : charge de chaq
     // Semaine du 27/10 : 4 j → 6 j, ▲ surcharge (cellules telles que le noyau les rend).
     const week = part.split('data-scenario-period="2031-10-27"')[1]!.split('</tr>')[0]!;
     expect(week).toContain('<td class="portfolio-num " data-scenario-col="0">4 j</td>');
-    expect(week).toContain('<td class="portfolio-num portfolio-overload" data-scenario-col="1">6 j<span class="portfolio-overload-mark"> ▲ surcharge</span></td>');
+    expect(week).toMatch(/<td class="portfolio-num portfolio-overload" data-scenario-col="1">6 j<span class="portfolio-overload-mark"> <svg.*?<\/svg> surcharge<\/span><\/td>/);
     const p27 = after.result.persons[0]!.periods.find((p) => p.period === '2031-10-27')!;
     expect(p27.loads).toEqual([4, 6]);
     // Semaine en cours (synthèse) et périodes en surcharge, avant et après.

@@ -23,6 +23,7 @@ import {
   ADD_FAVORITE,
   favoriteLabel,
 } from './project-marks-messages';
+import { Sign } from '../../components/icons';
 import './project-marks.css';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
@@ -55,7 +56,7 @@ export function FavoriteStar({
       data-mark-star={project.id}
       onClick={onToggle}
     >
-      <span aria-hidden="true">{pressed ? '★' : '☆'}</span> {pressed ? REMOVE_FAVORITE : ADD_FAVORITE}
+      <Sign kind={pressed ? 'starred' : 'star'} /> {pressed ? REMOVE_FAVORITE : ADD_FAVORITE}
     </button>
   );
 }

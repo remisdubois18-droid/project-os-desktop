@@ -62,9 +62,9 @@ describe('liste des problèmes (ProblemSummary)', () => {
     expect(text).toContain('À vérifier : le document « Planning » n’est demandé par aucun point ni aucune règle de la méthode.');
     expect(text).not.toMatch(/⛔|⚠/);
   });
-  it('l’icône est un élément masqué aux lecteurs d’écran, vide dans le DOM (affichée par le style)', () => {
-    expect((html.match(/<span[^>]*aria-hidden="true"[^>]*data-icon="⛔"[^>]*><\/span>/g) ?? []).length).toBe(1);
-    expect((html.match(/<span[^>]*aria-hidden="true"[^>]*data-icon="⚠"[^>]*><\/span>/g) ?? []).length).toBe(5);
+  it('l’icône est un élément masqué aux lecteurs d’écran, jamais dans le texte', () => {
+    expect((html.match(/<svg[^>]*sign-no[^>]*aria-hidden="true"/g) ?? []).length).toBe(1);
+    expect((html.match(/<svg[^>]*sign-warning[^>]*aria-hidden="true"/g) ?? []).length).toBe(5);
     expect(withoutTags(html)).not.toMatch(/⛔|⚠/);
   });
   it('chaque problème a un bouton qui mène à l’élément, au nom accessible unique', () => {

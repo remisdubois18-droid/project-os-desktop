@@ -47,7 +47,7 @@ describe('étoile', () => {
     expect(on).toContain('aria-pressed="true"');
     expect(on).toContain('aria-label="Retirer des favoris : Alpha — déménagement"');
     expect(on).toContain('Retirer des favoris');
-    expect(on).toContain('<span aria-hidden="true">★</span>'); // le glyphe est décoratif, jamais seul
+    expect(on).toMatch(/<svg[^>]*aria-hidden="true"[^>]*sign-starred|<svg[^>]*sign-starred[^>]*aria-hidden="true"/); // le signe est décoratif, jamais seul
   });
 
   it('inactive : bouton désactivé relié à sa raison', () => {

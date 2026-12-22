@@ -32,6 +32,7 @@ import { readClosedLessons, type ClosedLesson, type LessonReads } from './closed
 export { isLessonDocument, LESSONS_MAX, readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
 import { latestPublishedMethods } from './method-choices';
 import { askConfirm } from '../../components/confirm-dialog';
+import { Sign } from '../../components/icons';
 
 /** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
 export const WIZARD_LIBRARY_NOTE =
@@ -790,7 +791,7 @@ export function NewProjectWizard({
               ))}
           </details>
           <button type="button" className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
-            {advanced ? '▾' : '▸'} Paramètres avancés
+            <Sign kind={advanced ? 'open' : 'closed'} /> Paramètres avancés
           </button>
           <div hidden={!advanced} className="advanced">
             <div className="form-grid">
