@@ -6,13 +6,12 @@
  * disparaît ; un fichier dont l'empreinte diffère est refusé et rien ne change ; une base réellement abîmée reste refusée, avec
  * la marche à suivre ; pièces de cartes comprises.
  */
-import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, openSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DAMAGED_DATABASE_MESSAGE } from '../../src/backend/workspace/manager';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
-import { readdirSync } from 'node:fs';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -128,6 +127,15 @@ describe('D-372 : ouverture tolérante', () => {
     await expect(app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'file', source: wrong })).rejects.toMatchObject({ code: 'VALIDATION', details: { mismatch: true } });
     expect(existsSync(join(directory, damagedPath))).toBe(false);
     expect(await app.call('backup.filesToCheck')).toHaveLength(1);
+
+    // V-09 : espace repris par un autre poste : rien n'est posé dans son dossier ; verrou revenu, le remplacement passe.
+    const lock = join(directory, '.project-os.lock');
+    const token = join(lock, readdirSync(lock)[0]!);
+    const other = join(lock, '01234567-89ab-cdef-0123-456789abcdef.json');
+    renameSync(token, other);
+    await expect(app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'file', source: copy })).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED', details: { lockLost: true } });
+    expect(existsSync(join(directory, damagedPath))).toBe(false);
+    renameSync(other, token);
 
     await app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'file', source: copy });
     expect(await app.call('backup.filesToCheck')).toEqual([]);

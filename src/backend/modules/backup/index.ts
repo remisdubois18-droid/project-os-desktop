@@ -40,6 +40,7 @@ import { documentsFolderOf } from '../../workspace/integrity';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
 import { formatBytesFr } from '../../../core/backup/errors';
+import { recordAfterCopy } from './copy-journal';
 import { BEFORE_UPDATE_KEEP, databaseFingerprint, deleteBeforeUpdateCopy, pruneBeforeUpdateCopies, statesOfCopies } from './auto-copies';
 import { backupPort } from './port';
 import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/backup/port';
@@ -419,17 +420,7 @@ export const backupModule: BackendModule = {
             ctl,
           );
           // L'espace a pu être fermé ou repris ailleurs pendant la copie : la sauvegarde reste valable, sans inscription au journal.
-          if (ctx.app.currentSession === s && !s.isClosed && !s.lockLost) {
-            s.tx(() =>
-              s.record({
-                projectId: null,
-                entityKind: 'workspace',
-                entityId: s.info.id,
-                action: 'backup.created',
-                data: { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted },
-              }),
-            );
-          }
+          recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted });
           return info;
         }).catch((e: unknown) => {
           logBackupFailure(e, 'backup.create');
@@ -500,28 +491,18 @@ export const backupModule: BackendModule = {
             throw new PosError('VALIDATION', 'Un export en clair ne peut pas porter l’extension d’un fichier chiffré (.posexport, .posbackup) : choisissez par exemple un nom en « .json ».', { path: target.path });
           }
           const r = await exportData(s, target, ctl, p.privacy, p.password !== undefined ? { password: p.password } : null);
-          if (ctx.app.currentSession === s && !s.isClosed && !s.lockLost) {
-            s.tx(() =>
-              s.record({
-                projectId: null,
-                entityKind: 'workspace',
-                entityId: s.info.id,
-                action: 'data.exported',
-                data: {
-                  // Export en clair : le Journal, lisible par tout compte qui lit l'espace, n'indique pas où trouver
-                  // le fichier lisible (nom seul ; relecture SAV-1, demande D-8 à SEC pour le reste du Journal).
-                  ...(r.encrypted ? { path: r.path } : {}),
-                  fileName: basename(r.path),
-                  counts: r.counts,
-                  // REV-DE-2 : forme de l'export tracée dans les deux cas.
-                  encrypted: r.encrypted,
-                  ...(r.replaced ? { replaced: true } : {}),
-                  // EC-61 bis : l'export anonymisé est tracé comme tel (les pseudonymes ne livrent rien).
-                  ...(r.anonymized ? { anonymized: true } : {}),
-                },
-              }),
-            );
-          }
+          recordAfterCopy(ctx, s, 'data.exported', {
+            // Export en clair : le Journal, lisible par tout compte qui lit l'espace, n'indique pas où trouver
+            // le fichier lisible (nom seul ; relecture SAV-1, demande D-8 à SEC pour le reste du Journal).
+            ...(r.encrypted ? { path: r.path } : {}),
+            fileName: basename(r.path),
+            counts: r.counts,
+            // REV-DE-2 : forme de l'export tracée dans les deux cas.
+            encrypted: r.encrypted,
+            ...(r.replaced ? { replaced: true } : {}),
+            // EC-61 bis : l'export anonymisé est tracé comme tel (les pseudonymes ne livrent rien).
+            ...(r.anonymized ? { anonymized: true } : {}),
+          });
           return r;
         }),
       // Mandat D-288, s36a1 (S36-a ; D-302, D-303) : dossier complet d'un projet, chiffré par défaut ou en clair au choix.
@@ -547,27 +528,17 @@ export const backupModule: BackendModule = {
             throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
           }
           const r = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl });
-          if (ctx.app.currentSession === s && !s.isClosed && !s.lockLost) {
-            // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).
-            s.tx(() =>
-              s.record({
-                projectId: null,
-                entityKind: 'workspace',
-                entityId: s.info.id,
-                action: 'dossier.exported',
-                data: {
-                  projectId: r.project.id,
-                  projectName: r.project.name,
-                  // Comme `data.exported` : en clair, le Journal ne dit pas où trouver le fichier lisible (nom seul).
-                  ...(r.encrypted ? { path: r.path } : {}),
-                  fileName: basename(r.path),
-                  encrypted: r.encrypted,
-                  counts: r.counts,
-                  ...(r.replaced ? { replaced: true } : {}),
-                },
-              }),
-            );
-          }
+          // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).
+          recordAfterCopy(ctx, s, 'dossier.exported', {
+            projectId: r.project.id,
+            projectName: r.project.name,
+            // Comme `data.exported` : en clair, le Journal ne dit pas où trouver le fichier lisible (nom seul).
+            ...(r.encrypted ? { path: r.path } : {}),
+            fileName: basename(r.path),
+            encrypted: r.encrypted,
+            counts: r.counts,
+            ...(r.replaced ? { replaced: true } : {}),
+          });
           return r;
         }),
       // Mandat D-288, s36a2 (S36-a, suite) : ouvrir et vérifier un dossier exporté, sans espace ouvert comme avec ; aucune trace.
