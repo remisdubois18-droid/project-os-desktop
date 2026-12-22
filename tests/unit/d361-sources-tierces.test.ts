@@ -182,8 +182,8 @@ describe('avis des logiciels libres livré (LOGICIELS-LIBRES.txt)', () => {
       expect(f.path.startsWith(`electron/electron-v${ELECTRON_VERSION}/`)).toBe(true);
       expect(f.url).toContain(`/electron/electron/v${ELECTRON_VERSION}/`);
     }
-    // Correctifs publiés avec les sources : 8 pour Electron 44.13.2 (liste `.patches`) ; à relever à chaque montée.
-    expect(electronFiles.filter((f) => f.path.endsWith('.patch')).length).toBe(8);
+    // Correctifs publiés avec les sources : 9 pour Electron 44.13.3 (liste `.patches`) ; à relever à chaque montée.
+    expect(electronFiles.filter((f) => f.path.endsWith('.patch')).length).toBe(9);
   });
 
   it('contrôle du paquet : exigé sous Windows, au contenu exact du dépôt', () => {

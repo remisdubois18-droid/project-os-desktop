@@ -123,7 +123,7 @@ test('favoris et récents : mettre, retirer, relancer, ordre, vider, supprimer e
   await shot(page, 't9-favoris-02-recents', { hideNotifications: true });
   const before = await prefsRev(page);
   await open(page, 'Gamma');
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(800); // attente voulue : vérification négative : rouvrir n'écrit rien
   expect(await prefsRev(page)).toBe(before);
   await goProjects(page);
   await expect(recents(page).locator('.project-card-title')).toHaveText(['Gamma', 'Bêta', 'Alpha']);

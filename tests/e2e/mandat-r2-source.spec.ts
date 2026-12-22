@@ -104,7 +104,7 @@ async function record(page: Page, meetingId: string, during?: () => Promise<void
   await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
   await expect.poll(async () => (await caps())[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
   if (during) await during();
-  await page.waitForTimeout(3_000);
+  await page.waitForTimeout(3_000); // attente voulue : quelques secondes d'enregistrement avant l'arrêt
   await panel.getByRole('button', { name: 'Arrêter et conserver' }).click();
   await expect.poll(async () => (await caps())[0]?.status, { timeout: 15_000 }).toBe('finished');
   return r1;
@@ -138,7 +138,7 @@ test('(a) RD-3c : source exacte d’une proposition faite pendant la projection,
       await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 1 sur 3', { timeout: 30_000 });
       await r.getByRole('button', { name: 'Diapositive suivante' }).click();
       await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 2 sur 3');
-      await page.waitForTimeout(2_000);
+      await page.waitForTimeout(2_000); // attente voulue : temps d'enregistrement sur la diapositive 2
       await r.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Nature de l’élément proposé').selectOption('action');
@@ -250,7 +250,7 @@ test('(c) panne : application fermée pendant la transcription → au retour « 
     await expect(block.getByRole('heading', { name: 'Préparer le compte rendu' })).toBeFocused();
     await expect(block.locator('[data-step="transcription"]')).toContainText(/Transcription : en cours/, { timeout: 30_000 });
     await expect(block.getByRole('button', { name: 'Annuler la transcription' })).toBeVisible();
-    await page.waitForTimeout(1_000);
+    await page.waitForTimeout(1_000); // attente voulue : transcription en cours un moment avant la fermeture (aucun signe sûr)
 
     // Fermeture de l'application pendant la transcription.
     await app.close();
@@ -266,7 +266,7 @@ test('(c) panne : application fermée pendant la transcription → au retour « 
     await expect(block2.getByRole('button', { name: 'Relancer' })).toBeVisible();
     await shot(page, 'r2-source-05-interrompue-relancer');
     // Rien n'est relancé seul.
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // attente voulue : vérification négative : rien n'est relancé seul
     const recs = await api<{ id: string; transcripts: unknown[] }[]>(page, 'recordings.list', { meetingId: meeting.id });
     expect(recs.flatMap((r) => r.transcripts)).toEqual([]);
     expect(await api(page, 'recordings.transcriptionProgress', { recordingId: recs[0]!.id })).toBeNull();
