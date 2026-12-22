@@ -6,8 +6,8 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
-import { SHARED_FOLDER_RULES } from '../../src/backend/modules/projectfolder/shared-folder-rules';
+import { COPY_HOOKS } from '../../src/backend/shared/files-io';
+import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

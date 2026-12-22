@@ -71,8 +71,10 @@ const hook = vi.hoisted(() => ({
   hashError: false,
   /** Chemins surveillés dont l'ouverture a été tentée (espion : rien n'est ouvert hors de sa place avant le verdict). */
   opened: [] as string[],
-  /** Création d'un dossier refusée : son chemin ; `recursive` : seulement la création en bloc de `copyFileAtomic`. */
-  mkdirError: null as { path: string; recursive?: boolean } | null,
+  /** Création d'un dossier refusée : son chemin. */
+  mkdirError: null as string | null,
+  /** Mise en place d'une copie refusée dans ce dossier (publication de `copyFileAtomic`). */
+  publishError: null as string | null,
   /** Relevé du genre d'un élément listé refusé (élément disparu entre la liste de son dossier et son relevé) : son chemin. */
   lstatError: null as string | null,
 }));
@@ -120,8 +122,7 @@ vi.mock('node:fs', async (importOriginal) => {
   }) as typeof orig.readdirSync;
   const mkdirSync = ((path: Parameters<typeof orig.mkdirSync>[0], options?: Parameters<typeof orig.mkdirSync>[1]) => {
     const text = String(path);
-    const recursive = typeof options === 'object' && options !== null && options.recursive === true;
-    if (hook.mkdirError !== null && hook.mkdirError.path === text && (hook.mkdirError.recursive ?? false) === recursive) {
+    if (hook.mkdirError === text) {
       throw Object.assign(new Error(`EACCES: création refusée (essai), mkdir '${text}'`), { code: 'EACCES', syscall: 'mkdir', path: text });
     }
     return orig.mkdirSync(path, options);
@@ -133,7 +134,13 @@ vi.mock('node:fs', async (importOriginal) => {
     }
     return orig.lstatSync(path, options);
   }) as typeof orig.lstatSync;
-  return { ...orig, openSync, readdirSync, mkdirSync, lstatSync, default: { ...orig, openSync, readdirSync, mkdirSync, lstatSync } };
+  const linkSync = ((from: Parameters<typeof orig.linkSync>[0], to: Parameters<typeof orig.linkSync>[1]) => {
+    if (hook.publishError !== null && dirname(String(to)) === hook.publishError) {
+      throw Object.assign(new Error(`EACCES: mise en place refusée (essai), link '${String(from)}' -> '${String(to)}'`), { code: 'EACCES', syscall: 'link', path: String(from) });
+    }
+    return orig.linkSync(from, to);
+  }) as typeof orig.linkSync;
+  return { ...orig, openSync, readdirSync, mkdirSync, lstatSync, linkSync, default: { ...orig, openSync, readdirSync, mkdirSync, lstatSync, linkSync } };
 });
 
 const linkRefusal = ((): string | null => {
@@ -318,7 +325,7 @@ afterEach(() => {
   FOLDER_CHANGE.reads = REAL_READS;
   for (const key of ['platform', 'beforeSource', 'beforeCopy', 'beforeRecheck', 'afterCreate', 'betweenFiles'] as const) delete FOLDER_CHANGE[key];
   NO_FOLLOW_OPEN.flag = REAL_FLAG;
-  Object.assign(hook, { watch: [], beforeOpen: null, openError: null, openErrorTimes: null, afterLastOpenError: null, listError: null, hashError: false, opened: [], mkdirError: null, lstatError: null });
+  Object.assign(hook, { watch: [], beforeOpen: null, openError: null, openErrorTimes: null, afterLastOpenError: null, listError: null, hashError: false, opened: [], mkdirError: null, publishError: null, lstatError: null });
   for (const f of restoreRights.splice(0).reverse()) {
     try {
       f();
@@ -1410,12 +1417,13 @@ describe('D234 — relectures de l’étape b (décisions d’ORCH, D-235)', () 
 
   it.each([
     ['d’un dossier (marche avec création)', false],
-    ['par copyFileAtomic (dossier de la cible)', true],
+    ['par copyFileAtomic (mise en place de la copie)', true],
   ] as const)('(R5) écriture impossible %s : INTERNAL, ni chemin ni identifiant dans le message ni dans les détails, l’élément dit par son libellé', async (...args) => {
     await intoA();
-    hook.mkdirError = args[1] ? { path: dirname(inRoot(B, d1.version)), recursive: true } : { path: join(B, d1.id) };
+    if (args[1]) hook.publishError = dirname(inRoot(B, d1.version));
+    else hook.mkdirError = join(B, d1.id);
     const f = await failureOf(setFolder(B));
-    hook.mkdirError = null;
+    Object.assign(hook, { mkdirError: null, publishError: null });
     expect(f?.code).toBe('INTERNAL');
     expect(f?.message).toMatch(
       args[1]

@@ -10,22 +10,24 @@
  * d'historique, les comptes et le schéma viennent du corps recoupé. Aucun sceau n'est créé s'il n'y a rien à refaire ; coffre
  * verrouillé ou inutilisable : rien n'est fait, sans invite.
  */
-import { readFileSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { ProjectFileRefreshed } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
 import { PROJECT_FILE_FORMAT, PROJECT_FILE_FORMAT_VERSION, PROJECT_FILE_LIMITS, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import { parseProjectFileBody } from '../../../core/domain/project-file';
 import type { SecretStore } from '../../app/secrets';
-import { removeQuietly } from '../../util/files';
+import { sharedFolders } from '../../shared/folders';
+import { locationOf } from '../../shared/location';
+import { documentsFolderOf } from '../../workspace/integrity';
+import { withPassage } from '../../workspace/passage';
 import type { WorkspaceSession } from '../../workspace/session';
+import { readFromShare } from './from-share';
 import { listProjectFiles } from './list';
 import { readProjectFile, readProjectFileHeader } from './read';
 import { ensureOwnSigner, readOwnSigner, signHeader } from './signature';
-import { writeNewFile } from './write';
 import { DEPOSIT_MODE } from './shared';
 import { sha256 } from '../../util/hash';
 
-const REFRESH_SUFFIX = '.project-os-refresh';
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Ce poste a-t-il déposé ce projet avec ce corps ? (enregistrement propre au poste, écrit par le dépôt.) */
@@ -40,7 +42,16 @@ function depositedHere(session: WorkspaceSession, projectId: string, bodySha256:
   });
 }
 
-async function refreshOne(session: WorkspaceSession, secrets: SecretStore, profile: Actor, path: string): Promise<'refreshed' | 'left' | 'skipped'> {
+type Refresh = 'refreshed' | 'left' | 'skipped';
+
+const refreshOne = (session: WorkspaceSession, secrets: SecretStore, profile: Actor, target: string): Promise<Refresh> =>
+  readFromShare(session, target, (path, brought) => refreshBrought(session, secrets, profile, path, { target, stamp: brought?.stamp ?? null }));
+
+/** `path` : le fichier tel qu'il a été apporté ; `to` : sa place dans le dossier partagé, remplacée seulement s'il n'y a pas changé. */
+async function refreshBrought(session: WorkspaceSession, secrets: SecretStore, profile: Actor, path: string, to: { target: string; stamp: string | null }): Promise<Refresh> {
+  const folder = documentsFolderOf(session.db);
+  if (folder === null || to.stamp === null) return 'skipped';
+  const { target, stamp } = to;
   const head = await readProjectFileHeader(path);
   const h = head.header;
   // Seul un ancien fichier ordinaire (version 1, sans signature, sans offre) de ce profil et de cet espace est candidat.
@@ -84,15 +95,11 @@ async function refreshOne(session: WorkspaceSession, secrets: SecretStore, profi
   next.signature = signHeader(next, signer);
   const headerBytes = Buffer.from(JSON.stringify(next), 'utf8');
   if (headerBytes.length > PROJECT_FILE_LIMITS.headerBytes) return 'left';
-  const temp = `${path}${REFRESH_SUFFIX}`;
-  try {
-    writeNewFile(temp, Buffer.concat([headerBytes, Buffer.from('\n'), bodyBytes]), {}, DEPOSIT_MODE);
-    renameSync(temp, path);
-  } catch {
-    removeQuietly(temp);
-    return 'left';
-  }
-  return 'refreshed';
+  const done = await withPassage(session.info.directory, async (source) => {
+    writeFileSync(source, Buffer.concat([headerBytes, Buffer.from('\n'), bodyBytes]), { mode: 0o600 });
+    return sharedFolders.ask(locationOf(folder), folder, 'putBack', { source, target, stamp, mode: DEPOSIT_MODE });
+  });
+  return done === 'replaced' ? 'refreshed' : 'left';
 }
 
 export async function refreshOwnFiles(session: WorkspaceSession, secrets: SecretStore, profile: Actor): Promise<ProjectFileRefreshed> {

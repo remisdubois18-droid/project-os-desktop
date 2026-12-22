@@ -19,7 +19,7 @@ import type { LockOutcome, LockReadiness, LockReason } from '../backend/app/work
 import type { ExtensionHost, HostCall, HostReply, HostRunRequest, RunClock } from '../backend/modules/extensions/host-port';
 import type { HandlerTable } from '../backend/modules/types';
 import type { NodeChild, NodeProcessHost } from '../backend/util/node-process';
-import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeOut, SettingsPatch } from '../backend/process/protocol';
+import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeMessage, NodeOut, SettingsPatch } from '../backend/process/protocol';
 import { RpcClosedError, type RpcPeer } from '../backend/process/rpc';
 
 export interface BackendClientDeps {
@@ -254,6 +254,7 @@ function serveNodeHost(peer: RpcPeer, host: NodeProcessHost): () => void {
       peer.emit('node.out', { id, stream, chunk: typeof chunk === 'string' ? Buffer.from(chunk) : chunk } satisfies NodeOut);
     child.stdout.on('data', out('stdout'));
     child.stderr.on('data', out('stderr'));
+    child.on('message', (message) => peer.emit('node.message', { id, message } satisfies NodeMessage));
     child.on('exit', (code) => {
       children.delete(id);
       peer.emit('node.exit', { id, code });
@@ -264,6 +265,7 @@ function serveNodeHost(peer: RpcPeer, host: NodeProcessHost): () => void {
     });
   });
   peer.on<{ id: number }>('node.kill', ({ id }) => children.get(id)?.kill());
+  peer.on<NodeMessage>('node.send', ({ id, message }) => children.get(id)?.send(message));
   return () => {
     for (const child of children.values()) child.kill();
     children.clear();
