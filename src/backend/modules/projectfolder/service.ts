@@ -325,6 +325,14 @@ export class ProjectFolderService {
     }
   }
 
+  /**
+   * Ce que l'écran cache sur un projet clôturé, supprimé ou rendu est refusé ici aussi. Restent permis : « Retrouver le dossier… »,
+   * « Remettre la fiche » et « Utiliser ce dossier » (sans eux, ses documents ne se lisent plus), et finir un déplacement commencé.
+   */
+  private refuseReadOnly(projectId: string): void {
+    this.s.projects.assertWritable(this.s.projects.get(projectId));
+  }
+
   /** Après une attente : l'Espace de travail est encore ouvert, et le dossier connu du projet n'a pas changé. */
   private stillSame(projectId: string, before: FolderRow | null): void {
     this.requireOpen();
@@ -409,10 +417,12 @@ export class ProjectFolderService {
   /** « Choisir le dossier de ce projet… » : prépare le dossier, copie, contrôle, bascule. */
   move(projectId: string, folderPath: string): Promise<ProjectFolderState> {
     return this.exclusive(projectId, async () => {
+      this.refuseReadOnly(projectId);
       this.refuseStartedMove(projectId);
       this.refuseSecondFolder(projectId);
       await this.moves.refuseOpened(this.moves.openable(projectId, 'out'));
       const { folder, real, marker, created } = await this.prepare(projectId, folderPath);
+      this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
       this.moves.begin({ project_id: projectId, direction: 'out', rebind: 0, folder_id: marker.folderId, folder, real_folder: real, created_dirs: JSON.stringify(created) });
       await this.moves.run(projectId);
       return this.state(projectId);
@@ -422,6 +432,7 @@ export class ProjectFolderService {
   /** « Ramener dans l'Espace de travail ». */
   bringBack(projectId: string): Promise<ProjectFolderState> {
     return this.exclusive(projectId, async () => {
+      this.refuseReadOnly(projectId);
       this.refuseStartedMove(projectId);
       const row = this.row(projectId);
       if (row === null) throw new PosError('NOT_FOUND', `Ce projet est déjà rangé dans l’Espace de travail. ${UNCHANGED}`);
@@ -475,6 +486,7 @@ export class ProjectFolderService {
     const place = found === undefined ? null : this.access.placeOf(found.rel);
     if (found === undefined || row === null || place === null) throw new PosError('NOT_FOUND', 'Ce document n’est pas rangé dans le dossier de son projet.');
     return this.exclusive(found.projectId, async () => {
+      this.refuseReadOnly(found.projectId);
       this.refuseStartedMove(found.projectId);
       const cause = await this.access.probe(row, false);
       if (blocksReading(cause)) throw refuseCause(cause, row.folder);
@@ -586,6 +598,7 @@ export class ProjectFolderService {
       const marker = known ? found : this.marker(projectId, newId());
       if (!known) await this.putMarker(folder, marker, found, ALL_DIRS);
       this.stillSame(projectId, before);
+      this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
       if (before === null) {
         this.moves.begin({ project_id: projectId, direction: 'out', rebind: 1, folder_id: marker.folderId, folder, real_folder: real, created_dirs: JSON.stringify(ALL_DIRS) });
         await this.moves.run(projectId);
@@ -610,10 +623,13 @@ export class ProjectFolderService {
    */
   recover(projectId: string): Promise<ProjectFolderState> {
     return this.exclusive(projectId, async () => {
+      this.refuseReadOnly(projectId);
       this.refuseStartedMove(projectId);
       const row = this.row(projectId);
       if (row === null) throw new PosError('NOT_FOUND', `Ce projet est déjà rangé dans l’Espace de travail. ${UNCHANGED}`);
       const cause = await this.access.probe(row, false);
+      // Jamais contacté : on ne sait pas s'il est perdu, et ses dernières modifications y sont peut-être.
+      if (cause === 'otherStation') throw refuseCause(cause, row.folder);
       if (!blocksReading(cause)) throw new PosError('CONFLICT', 'Le dossier de ce projet répond. Choisissez « Ramener dans l’Espace de travail » : vos dernières modifications y seront gardées.');
       this.stillSame(projectId, row);
       this.s.tx(() => {
@@ -623,6 +639,19 @@ export class ProjectFolderService {
       });
       this.access.forget(projectId);
       return this.state(projectId);
+    });
+  }
+
+  /** « Utiliser ce dossier » : la personne reconnaît, sur ce poste, le dossier écrit dans la base. Il est ensuite contrôlé comme un autre. */
+  accept(projectId: string): Promise<ProjectFolderState> {
+    return this.exclusive(projectId, async () => {
+      const row = this.row(projectId) ?? this.moves.row(projectId);
+      if (row === null) throw new PosError('NOT_FOUND', `Ce projet est rangé dans l’Espace de travail : il n’a pas de dossier à accepter. ${UNCHANGED}`);
+      this.access.accept(row);
+      this.access.forget(projectId);
+      // Retraits demandés avant cet accord.
+      void this.access.finishRemovals().catch(() => undefined);
+      return this.state(projectId, true);
     });
   }
 

@@ -33,7 +33,7 @@ import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { LOCK_CALM_WAIT_MS, lockedError, type LockOutcome, type LockReadiness, type LockReason } from './workspace-lock';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
-import { storeStationFolder } from '../workspace/station-folder';
+import { stationProjectFolders, storeStationFolder } from '../workspace/station-folder';
 import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher } from '../workspace/keys';
 import { readRenewKeyFile, renewWorkspaceKey } from '../workspace/key-renewal';
 import { attemptsDelayedMessage, attemptsKey, PasswordAttempts } from '../workspace/password-attempts';
@@ -201,6 +201,7 @@ export class BackendApp {
       ...(vault ? { vaultInfo: () => vault.state() } : {}),
       documentsFolderOf: (workspaceId) => this.settings.get().documentsFolders[workspaceId] ?? null,
       storeDocumentsFolder: (workspaceId, folder) => storeStationFolder(this.settings, workspaceId, folder),
+      acceptedProjectFolders: (workspaceId) => stationProjectFolders(this.settings, workspaceId),
       verifiedFiles: new VerifiedFiles(join(opts.settingsDir, VERIFIED_FILES_FILE)),
       ...(opts.clock ? { clock: opts.clock } : {}),
     });

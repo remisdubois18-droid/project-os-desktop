@@ -42,6 +42,8 @@ export const projectfolderParams = {
    * `reason = 'otherFolder'` quand c'est un autre dossier de ce projet que le dernier choisi.
    */
   'projectfolder.relocate': z.strictObject({ projectId: idSchema, folderPath, takeOver: z.boolean().optional() }),
+  /** « Utiliser ce dossier » : accepte sur ce poste le dossier déjà écrit dans la base (choisi sur un autre ordinateur), puis le contrôle. */
+  'projectfolder.accept': z.strictObject({ projectId: idSchema }),
   /** « Remettre la fiche » dans le dossier connu du projet, quand elle a été effacée ou renommée. Ne remplace jamais une fiche. */
   'projectfolder.restoreMarker': z.strictObject({ projectId: idSchema }),
   /**
@@ -64,6 +66,7 @@ export interface ProjectfolderResults {
   'projectfolder.findFile': { fileName: string };
   'projectfolder.settle': { settled: true };
   'projectfolder.relocate': ProjectFolderState;
+  'projectfolder.accept': ProjectFolderState;
   'projectfolder.restoreMarker': ProjectFolderState;
   'projectfolder.recover': ProjectFolderState;
 }
