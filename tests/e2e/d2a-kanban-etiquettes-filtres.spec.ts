@@ -512,7 +512,7 @@ test('filtre et dépôt : une carte déposée entre deux cartes affichées reste
   const reorders = await eventsOf(page, projectId, 'items.reordered');
   const before = await eventsOf(page, projectId);
   await dragCardToPosition(page, 'A-6', { name: 'À faire', before: 'A-1' });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(500); // attente voulue : vérification négative : dépôt à sa place, rien n'est écrit
   expect(await eventsOf(page, projectId, 'items.reordered')).toBe(reorders);
   expect(await eventsOf(page, projectId)).toBe(before);
   expect(await shownRefs(page)).toEqual(['A-4', 'A-6', 'A-1']);

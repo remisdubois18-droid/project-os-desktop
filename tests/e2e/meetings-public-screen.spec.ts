@@ -110,7 +110,7 @@ async function project(app: ElectronApplication, r1: ReturnType<Page['locator']>
 
     // Rien ne bouge sans le principal : navigation et ouverture de fenêtre refusées.
     await pub.evaluate(() => { const w = globalThis as unknown as { location: { href: string }; open(u: string): void }; w.location.href = 'https://example.org/'; w.open('https://example.org/'); });
-    await pub.waitForTimeout(300);
+    await pub.waitForTimeout(300); // attente voulue : vérification négative : navigation et fenêtre refusées
     expect(pub.url()).toMatch(/public\.html$/);
     expect(app.windows()).toHaveLength(2);
 

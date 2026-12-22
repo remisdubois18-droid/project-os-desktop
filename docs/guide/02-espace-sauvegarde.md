@@ -84,6 +84,10 @@ fonctionne sans réseau.
   Les **3 plus récentes** sont gardées : les plus anciennes sont effacées après une mise à jour réussie (jamais une copie
   mise en lecture seule). **Supprimer…** en retire une, après confirmation. Elles ne s’ouvrent que sur ce PC : elles ne
   remplacent pas une sauvegarde gardée hors du PC.
+- **Revenir à la version précédente** : un espace mis à jour ne se rouvre plus avec une version plus ancienne. Pour revenir
+  en arrière, réinstallez la version précédente, puis, avec elle et sur ce même PC, **Restaurer une sauvegarde** dans un
+  dossier vide en choisissant la sauvegarde de sécurité « avant-migration-… » ou votre dernière sauvegarde faite avant la
+  mise à jour. Ce qui a été saisi depuis la mise à jour n’y est pas.
 
 ![Mise à jour d’un espace ancien](images/ec25-mise-a-jour-espace.webp)
 

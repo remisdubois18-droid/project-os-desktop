@@ -165,7 +165,7 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await expect(refusal(page)).toContainText('T-1 ne peut pas passer de « Terminée » à « Annulée »');
   await expect(page.locator('.kanban-card[data-item-ref="T-1"] .kanban-card-open')).toBeFocused();
   expect(await stateOf(page, t1.id)).toBe('terminee');
-  await page.waitForTimeout(3000); // au-delà du focus en attente du geste au clavier (2,5 s) : c'est « Fermer » qui rend le focus
+  await page.waitForTimeout(3000); // attente voulue : au-delà du focus en attente du geste au clavier (2,5 s) : c'est « Fermer » qui rend le focus
   await refusal(page).getByRole('button', { name: 'Fermer' }).click();
   await expect(refusal(page)).toBeHidden();
   await expect(page.locator('.kanban-card[data-item-ref="T-1"] .kanban-card-open')).toBeFocused();
@@ -203,7 +203,7 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await expect(refusal(page)).toContainText('La carte reste dans « En cours ».');
   await expect(live(page)).toHaveText(/T-4 n’a pas changé de statut/);
   expect(await stateOf(page, t4.id)).toBe('en_cours');
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(500); // attente voulue : vérification négative : aucun rangement après un refus
   expect(await boardEvents()).toBe(nBoardBeforeFailure); // après un refus, rien d'autre n'est appelé (aucun rangement)
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click().catch(() => undefined);
   await refusal(page).getByRole('button', { name: 'Fermer' }).click();

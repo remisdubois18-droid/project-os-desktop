@@ -113,7 +113,7 @@ test('archiver une carte : elle quitte le tableau, le focus passe à un contrôl
   await expect(header(page, todo)).toHaveText(/4 cartes sur 5/);
   await expect(openBtn(page, 'C-3')).toBeFocused();
   await shot(page, 't4-message-annuler');
-  // Le message reste affiché (plus de 10 secondes ne le ferment pas seul).
+  // attente voulue : le message reste affiché (plus de 10 secondes ne le ferment pas seul)
   await page.waitForTimeout(1500);
   await expect(bar(page)).toBeVisible();
 
