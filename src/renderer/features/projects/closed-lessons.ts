@@ -1,8 +1,7 @@
 /**
  * Enseignements des projets clos (mandat D-288, tranche x-e, EXT-E4) — règle pure de l'encart de l'assistant « Nouveau projet »
- * (`NewProjectWizard.tsx`) : bilans et retours d'expérience des projets clos ou archivés de la même méthode que le compte peut lire.
- * Aucune lecture ici : l'appelant fournit les lectures (`LessonReads`). Le filtre par droits est celui du noyau : `projects.list` ne
- * rend que les projets que le compte voit ; les documents d'un projet ne sont listés qu'avec le droit de les lister.
+ * (`NewProjectWizard.tsx`) : bilans et retours d'expérience des projets clos ou archivés de la même méthode.
+ * Aucune lecture ici : l'appelant fournit les lectures (`LessonReads`).
  */
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
 import type { ProjectSummary } from '../../../core/contracts/entities';
@@ -18,10 +17,10 @@ export interface ClosedLesson {
   version: number;
 }
 
-/** Lectures de l'encart : projets (déjà filtrés par droits par le noyau) ; documents d'un projet, `null` sans le droit de les lister. */
+/** Lectures de l'encart : projets clos ou archivés ; documents d'un projet. */
 export interface LessonReads {
   projects(): Promise<ProjectSummary[]>;
-  documents(projectId: string): Promise<DocumentSummary[] | null>;
+  documents(projectId: string): Promise<DocumentSummary[]>;
 }
 
 /** Pliage du noyau (`foldText` : accents et casse), apostrophes lues comme une espace. */
@@ -39,9 +38,7 @@ export function isLessonDocument(d: Pick<DocumentSummary, 'item' | 'templateName
 export const LESSONS_MAX = 10;
 
 /**
- * Enseignements des projets clos ou archivés de la méthode `methodKey`, toutes versions, projets supprimés exclus. Un projet dont le
- * compte ne peut pas lister les documents (`documents` rend `null`) n'apparaît pas ; aucune lecture n'est tentée sans droit, donc
- * aucun refus inscrit. Lecture seule : rien n'est recopié.
+ * Enseignements des projets clos ou archivés de la méthode `methodKey`, toutes versions, projets supprimés exclus. Lecture seule : rien n'est recopié.
  */
 export async function readClosedLessons(methodKey: string, reads: LessonReads, max = LESSONS_MAX): Promise<ClosedLesson[]> {
   const projects = (await reads.projects())
@@ -51,7 +48,6 @@ export async function readClosedLessons(methodKey: string, reads: LessonReads, m
   for (const pr of projects) {
     if (out.length >= max) break;
     const docs = await reads.documents(pr.id);
-    if (!docs) continue;
     for (const d of [...docs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
       if (out.length >= max) break;
       if (d.archived || d.currentVersion === null || !isLessonDocument(d)) continue;

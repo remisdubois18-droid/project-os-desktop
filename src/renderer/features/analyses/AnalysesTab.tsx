@@ -1,7 +1,7 @@
 /**
  * Onglet « Analyses » d'un projet (BAO-22) : liste des analyses, création (sortes livrées), éditeur par sorte, archivage et
- * restauration (jamais de suppression). Lecture seule sans bouton si le compte n'a pas le droit d'écrire ou si le projet
- * n'est pas modifiable ; aucune lecture « pour voir » (voir `data.ts`).
+ * restauration (jamais de suppression). Lecture seule sans bouton si le projet
+ * n'est pas modifiable.
  */
 import { useId, useState } from 'react';
 import { ANALYSIS_KIND_LABELS, type AnalysisKind } from '../../../core/analyses/model';
@@ -10,7 +10,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { ANALYSES_EMPTY, ANALYSES_INTRO, ANALYSES_NO_READ, ANALYSES_READ_ONLY, creatableKinds, defaultTitle, localDayText } from './analyses-text';
+import { ANALYSES_EMPTY, ANALYSES_INTRO, ANALYSES_READ_ONLY, creatableKinds, defaultTitle, localDayText } from './analyses-text';
 import { loadAnalyses } from './data';
 import { AnalysisEditor } from './editors';
 
@@ -20,7 +20,7 @@ export function AnalysesTab({ ctx }: { ctx: ProjectContext }) {
   const view = useQuery(
     () => loadAnalyses(project, showArchived),
     [project.id, project.status, project.copy, project.handedBack?.at, showArchived],
-    (n) => n.some((x) => x.entityKind === 'analysis' || x.entityKind.startsWith('access_') || x.entityKind === 'workspace' || x.entityKind === 'project'),
+    (n) => n.some((x) => x.entityKind === 'analysis' || x.entityKind === 'workspace' || x.entityKind === 'project'),
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const creatable = creatableKinds();
@@ -30,19 +30,8 @@ export function AnalysesTab({ ctx }: { ctx: ProjectContext }) {
   const kindId = useId();
 
   if (view.loading && !view.data) return <Spinner />;
-  if (view.error && !view.data) return <ErrorBanner error={view.error} />;
-  const records = view.data?.records ?? null;
-  const canWrite = view.data?.canWrite === true;
-
-  if (records === null) {
-    return (
-      <div className="analyses" data-analyses="racine">
-        <p className="muted" role="note" data-analyses="sans-lecture">
-          {ANALYSES_NO_READ}
-        </p>
-      </div>
-    );
-  }
+  if (!view.data) return <ErrorBanner error={view.error} />;
+  const { records, canWrite } = view.data;
 
   const selected: AnalysisRecord | null = records.find((r) => r.id === selectedId) ?? null;
 

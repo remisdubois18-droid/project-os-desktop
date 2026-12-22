@@ -1,7 +1,7 @@
 /**
  * T12a — l'écran « Règles automatiques », vérifié sur les sources (les essais du projet web n'ont pas les types de Node ; aucun .tsx importé) : l'entrée du menu
  * n'ouvre jamais la clôture (la clé `rules` a sa branche avant `closure.start`), le libellé « (en pause) » est calculé, aucun bouton n'est ajouté au tableau, l'état
- * « À corriger » est relié à la règle (`aria-describedby`), aucun stockage navigateur ni minuterie, un seul lecteur de droits par chargement.
+ * « À corriger » est relié à la règle (`aria-describedby`), aucun stockage navigateur ni minuterie.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -37,11 +37,6 @@ describe('T12a : écran « Règles automatiques » (sources)', () => {
     expect(code).not.toMatch(/localStorage|sessionStorage|indexedDB/);
     expect(code).not.toMatch(/\bsetInterval\b|\bsetTimeout\b/);
   });
-  it('un seul lecteur de droits par chargement et par événement (`readProjectRights`), jamais un appel pour voir', () => {
-    expect(src('use-rules-state.ts').match(/readProjectRights\(/g)!.length).toBe(1);
-    expect(src('use-rules-engine.ts').match(/readProjectRights\(/g)!.length).toBe(1);
-    expect(src('use-rules-state.ts')).toContain("if (!ok('rule.list') || !ok('board.get')) return EMPTY");
-  });
 });
 
 describe('T12b : plafond (sources de l’écran)', () => {
@@ -51,8 +46,8 @@ describe('T12b : plafond (sources de l’écran)', () => {
     expect(dialog).toContain('aria-describedby={`${id}-h ${id}-e`}');
     expect(dialog).toContain('<CapBlock key={state.capPerHour}');
   });
-  it('le champ n’est offert qu’à qui peut régler (aucun bouton qui échoue) ; les nombres de l’heure sont un texte d’information', () => {
-    expect(dialog).toContain('{ui.canSetCap && (');
+  it('le champ n’est offert que sur un projet qui se modifie (aucun bouton qui échoue) ; les nombres de l’heure sont un texte d’information', () => {
+    expect(dialog).toContain('{ui.writable && (');
     expect(dialog).toContain('data-testid="rules-used"');
   });
   it('les règles sautées sont listées avec leur raison de la liste fermée, jamais de titre', () => {

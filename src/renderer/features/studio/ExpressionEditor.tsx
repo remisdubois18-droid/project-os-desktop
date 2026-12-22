@@ -318,7 +318,7 @@ function ExpressionNode({ expr, onChange, ctx, name, path, expected, issues, idB
   );
 }
 
-/** Aperçu du résultat sur des valeurs d'exemple saisies par l'administrateur. */
+/** Aperçu du résultat sur des valeurs d'exemple saisies à l'écran. */
 function FormulaPreviewPanel({ formula, ctx, idBase }: { formula: Expression; ctx: ExpressionContext; idBase: string }) {
   const [sample, setSample] = useState<FieldValues>({});
   const [title, setTitle] = useState('Élément d’exemple');

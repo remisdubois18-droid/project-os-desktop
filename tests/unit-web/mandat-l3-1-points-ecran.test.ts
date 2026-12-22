@@ -1,6 +1,6 @@
 /**
  * MANDAT-AUTONOMIE, tranche l3-1 (D-288) — onglet « Points d'avancement », rendu statique (`react-dom/server`, sans DOM), sur le
- * harnais de `bao-7-meteo-ecrans.test.ts` : lectures (`useQuery`) et droits (`useReportRights`) remplacés par des valeurs données.
+ * harnais de `bao-7-meteo-ecrans.test.ts` : lectures (`useQuery`) remplacées par des valeurs données.
  * Relecture du 2026-12-07, R3 : le badge et la phrase « Historique incomplet » (L3.8-h) n'étaient prouvés que côté serveur.
  * - un point sans valeurs figées (`historyIncomplete: true`) porte le badge et la phrase, et seulement lui ;
  * - L3.8-a : « Préparer le rapport » est offert sur chaque point, avec la date du point dans son nom accessible.
@@ -12,16 +12,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
-const state: { data: unknown; rights: unknown } = { data: undefined, rights: null };
+const state: { data: unknown } = { data: undefined };
 vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => ({ data: state.data, error: null, loading: false, reload: () => undefined }) }));
-vi.mock('../../src/renderer/features/reports/data', () => ({ useReportRights: () => state.rights, concernsReports: () => () => false }));
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { ReportsTab } = await import('../../src/renderer/features/reports/ReportsTab');
 
-const ctx = { project: { id: 'p', status: 'active' }, showTab: () => undefined } as never;
+const ctxOf = (status: string) => ({ project: { id: 'p', status }, showTab: () => undefined }) as never;
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '’').replace(/\s+/g, ' ');
-const tab = () => renderToStaticMarkup(createElement(ToastProvider, null, createElement(ReportsTab, { ctx })));
+const tab = (status = 'active') => renderToStaticMarkup(createElement(ToastProvider, null, createElement(ReportsTab, { ctx: ctxOf(status) })));
 const summary = (over: Record<string, unknown> = {}) => ({
   id: 'r1',
   projectId: 'p',
@@ -44,7 +43,6 @@ const entryOf = (html: string, date: string) => {
 
 beforeEach(() => {
   state.data = undefined;
-  state.rights = { create: true, update: true, remove: true };
 });
 
 describe('mandat-l3-1 — « Historique incomplet » dans la liste des points (R3, L3.8-h)', () => {
@@ -68,10 +66,9 @@ describe('mandat-l3-1 — « Historique incomplet » dans la liste des points (R
 });
 
 describe('mandat-l3-1 — « Préparer le rapport » sur chaque point (L3.8-a)', () => {
-  it('deux points : deux boutons, chacun nommé par la date de son point, même sans droit d’écrire', () => {
+  it('deux points : deux boutons, chacun nommé par la date de son point, même sur un projet clôturé', () => {
     state.data = [summary(), summary({ id: 'r0', reportDate: '2026-11-01', weather: 'good', weatherNote: '' })];
-    state.rights = { create: false, update: false, remove: false };
-    const html = tab();
+    const html = tab('closed');
     expect((html.match(/>Préparer le rapport</g) ?? []).length).toBe(2);
     expect(entryOf(html, '2026-11-19')).toContain('aria-label="Préparer le rapport du point du 19/11/2026"');
     expect(entryOf(html, '2026-11-01')).toContain('aria-label="Préparer le rapport du point du 01/11/2026"');

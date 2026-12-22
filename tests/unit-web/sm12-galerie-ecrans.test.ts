@@ -356,17 +356,16 @@ describe('sources', () => {
     expect(studioPageSource).not.toContain('Catalogue des méthodes');
     for (const old of ['Créer ma méthode\n', 'Importer un pack…', '>Nouvelle méthode<']) expect(studioPageSource, old).not.toContain(old);
   });
-  it('StudioPage : le tableau et la page d’une version lisent le droit de « Copier », « Nouvelle version », « Exporter », « Modifier »', () => {
-    expect(studioPageSource).toContain('useGalleryRights(');
+  it('StudioPage : le tableau et la page d’une version offrent « Copier », « Nouvelle version », « Exporter », « Modifier »', () => {
     // Tableau « Toutes les versions ».
-    expect(studioPageSource).toMatch(/canCreate && \(\s*<Button size="sm" aria-label=\{`Copier \$\{label\}`\}/);
-    expect(studioPageSource).toMatch(/canCreate && m\.origin !== 'builtin' && !isLibraryKey\(m\.key\) && \(\s*<Button size="sm" aria-label=\{`Nouvelle version de \$\{label\}`\}/);
-    expect(studioPageSource).toMatch(/canExport && \(\s*<Button size="sm" aria-label=\{`Exporter \$\{label\}`\}/);
-    expect(studioPageSource).toMatch(/aria-label=\{`\$\{canEdit \? 'Modifier' : 'Ouvrir'\} \$\{label\}`\}/);
+    expect(studioPageSource).toContain('<Button size="sm" aria-label={`Copier ${label}`}');
+    expect(studioPageSource).toMatch(/\{m\.origin !== 'builtin' && !isLibraryKey\(m\.key\) && \(\s*<Button size="sm" aria-label=\{`Nouvelle version de \$\{label\}`\}/);
+    expect(studioPageSource).toContain('<Button size="sm" aria-label={`Exporter ${label}`}');
+    expect(studioPageSource).toMatch(/m\.status === 'draft' \? \(\s*<>\s*<Button size="sm" variant="primary" aria-label=\{`Modifier \$\{label\}`\}/);
     // Page d'une version.
-    expect(studioPageSource).toMatch(/rights\.createDraft && <Button onClick=\{\(\) => onCreate\(\{ kind: 'copy', from: summary \}\)\}>Copier<\/Button>/);
-    expect(studioPageSource).toMatch(/rights\.createDraft && summary\.origin !== 'builtin' && !isLibraryKey\(summary\.key\) && <Button/);
-    expect(studioPageSource).toMatch(/rights\.exportPack && summary\.status !== 'draft' && <Button onClick=\{\(\) => onExport\(summary\)\}>Exporter…<\/Button>/);
+    expect(studioPageSource).toContain("<Button onClick={() => onCreate({ kind: 'copy', from: summary })}>Copier</Button>");
+    expect(studioPageSource).toMatch(/\{summary\.origin !== 'builtin' && !isLibraryKey\(summary\.key\) && <Button/);
+    expect(studioPageSource).toMatch(/\{summary\.status !== 'draft' && <Button onClick=\{\(\) => onExport\(summary\)\}>Exporter…<\/Button>/);
   });
   it('StudioPage garde le tableau, ses noms et ses attributs (les essais existants les lisent)', () => {
     expect(studioPageSource).toContain('data-method={`${m.key}@${m.version}`}');
@@ -378,7 +377,7 @@ describe('sources', () => {
   });
   it('extension-origins : lecture directe (V1 locale sans droits, D-428), relue aux changements d’extension', () => {
     expect(extensionOriginsSource).toMatch(/[^A-Za-z]call\('extensions\.origins', \{\}\)/);
-    expect(extensionOriginsSource).toMatch(/entityKind\.startsWith\('access'\)/);
+    expect(extensionOriginsSource).toMatch(/entityKind === 'extension'/);
     expect(extensionOriginsSource).toContain('export function extensionOriginText(');
   });
 });

@@ -1,7 +1,7 @@
 /**
  * BAO-7, étape 3, résultat 12 (UC-21) — colonne « Météo » de « Détails par projet » (`IndicatorsPanel.tsx`, passage CH-259 ;
  * cellule et lecture dans `src/renderer/features/portfolio/PortfolioWeather.tsx`). La météo d'un projet est celle de son dernier
- * point, **posée par une personne** : un projet sans point, ou que le compte ne lit pas, montre « — », jamais un niveau inventé.
+ * point, **posée par une personne** : un projet sans point montre « — », jamais un niveau inventé.
  * Lecture : `call('report.latestByProject', { projectIds })` sur les projets affichés, coupés à `REPORT_PROJECTS_MAX`
  * (au-delà : « — » et une phrase). Rendu statique par `react-dom/server`.
  */
@@ -73,7 +73,7 @@ beforeEach(() => {
 });
 
 describe('BAO-7 — météo au portefeuille : lecture', () => {
-  it('un seul appel, sur les projets affichés (V1 sans comptes ni droits, D-428)', async () => {
+  it('un seul appel, sur les projets affichés', async () => {
     served.value = [{ projectId: 'p-A', reportId: 'r', reportDate: '2026-11-19', weather: 'watch' }];
     const got = await loadPortfolioWeather(['p-A', 'p-B']);
     expect(log).toEqual([{ method: 'report.latestByProject', params: { projectIds: ['p-A', 'p-B'] }, via: 'call' }]);
@@ -115,13 +115,10 @@ describe('BAO-7 — météo au portefeuille : colonne', () => {
     expect(cell).not.toContain('data-weather');
     expect(cell).not.toContain('<button');
   });
-  it('météo non lue (sans droit) ou pas encore chargée : « — » partout', () => {
-    for (const data of [{ asked: ['p-A'], weather: null }, undefined]) {
-      state.data = data;
-      const cell = weatherCell(render([row('A')]), 'A');
-      expect(plain(cell)).toBe('—');
-      expect(cell).not.toContain('data-weather');
-    }
+  it('météo pas encore chargée : « — » partout', () => {
+    const cell = weatherCell(render([row('A')]), 'A');
+    expect(plain(cell)).toBe('—');
+    expect(cell).not.toContain('data-weather');
   });
   it(`projet au-delà des ${REPORT_PROJECTS_MAX} premiers affichés : « — » et la phrase`, () => {
     state.data = { asked: ['p-A'], weather: [{ projectId: 'p-A', reportId: 'r', reportDate: '2026-11-19', weather: 'bad' }] };

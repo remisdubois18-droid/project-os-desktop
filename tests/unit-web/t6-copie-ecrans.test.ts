@@ -12,7 +12,7 @@ import * as copy from '../../src/renderer/features/projects/views/kanban-copy-me
 import { COLUMN_ENTRY } from '../../src/renderer/features/projects/views/kanban-menu-messages';
 
 const fenetre = (over: Partial<Parameters<typeof KanbanCopyColumnDialog>[0]> = {}) =>
-  renderToStaticMarkup(createElement(KanbanCopyColumnDialog, { label: 'À faire', cardCount: 4, canCopyCards: true, filtering: false, busy: false, onConfirm: () => undefined, onClose: () => undefined, ...over }));
+  renderToStaticMarkup(createElement(KanbanCopyColumnDialog, { label: 'À faire', cardCount: 4, filtering: false, busy: false, onConfirm: () => undefined, onClose: () => undefined, ...over }));
 
 describe('la fenêtre « Copier la colonne »', () => {
   it('le nom proposé « Copie de X » au champ du nom, qui a le focus initial ; « Seulement la colonne » d’abord et coché', () => {
@@ -24,14 +24,13 @@ describe('la fenêtre « Copier la colonne »', () => {
     expect(html).toContain('>Copier<');
     expect(html).toContain('>Annuler<');
   });
-  it('« avec ses cartes » est actif jusqu’à la borne de T5 (25), inactif avec sa raison au-delà, sans carte, ou sans droit de créer', () => {
+  it('« avec ses cartes » est actif jusqu’à la borne de T5 (25), inactif avec sa raison au-delà, ou sans carte', () => {
     expect(fenetre({ cardCount: 25 })).not.toMatch(/<input[^>]*disabled=""[^>]*data-testid="kanban-copy-with"|<input[^>]*data-testid="kanban-copy-with"[^>]*disabled=""/);
     const trop = fenetre({ cardCount: 26 });
     expect(trop).toMatch(/<input[^>]*data-testid="kanban-copy-with"[^>]*disabled=""|<input[^>]*disabled=""[^>]*data-testid="kanban-copy-with"/);
     expect(trop).toContain('Cette colonne a plus de 25 cartes : la copie de cartes en compte 25 au plus.');
     expect(trop).toContain('aria-describedby="kanban-copy-why"');
     expect(fenetre({ cardCount: 0 })).toContain('Cette colonne n’a aucune carte à copier.');
-    expect(fenetre({ canCopyCards: false })).toContain('Vous ne pouvez pas créer de cartes.');
   });
   it('les promesses : place, limite copiée, cartes archivées non copiées ; filtre ignoré seulement quand un filtre est actif', () => {
     const html = fenetre();

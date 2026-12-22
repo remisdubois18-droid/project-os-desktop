@@ -183,12 +183,12 @@ export function reachesOutside(activeContent: readonly string[]): boolean {
 
 /**
  * Pièce reçue (pièce d'une carte, pièce jointe d'une réunion ou de sa copie invitée ; lot G3 de l'audit du 17/12, SEC-N17) :
- * fichier de l'espace ouvert seulement (refus sinon). Une pièce n'est jamais produite par Project OS : elle est traitée comme
+ * fichier de l'espace ouvert ou du dossier d'un de ses projets seulement (refus sinon). Une pièce n'est jamais produite par Project OS : elle est traitée comme
  * venue d'Internet (zone 3, même prudence qu'un document reçu sans origine relevée) ; la marque est posée sur Windows, et le
  * contenu actif est rendu pour l'avis avant l'ouverture.
  */
-export function prepareReceivedFileOpen(workspaceDir: string, path: string, io: ZoneMarkIo = zoneMarkIo): { protectedView: boolean; activeContent: string[] } {
-  if (!isAbsolute(path) || !isWithinDirectory(workspaceDir, path, { strict: true })) {
+export function prepareReceivedFileOpen(roots: string | readonly string[], path: string, io: ZoneMarkIo = zoneMarkIo): { protectedView: boolean; activeContent: string[] } {
+  if (!isAbsolute(path) || ![roots].flat().some((root) => isWithinDirectory(root, path, { strict: true }))) {
     throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert peuvent être préparés pour l’ouverture.');
   }
   return { protectedView: writeZoneMark(path, INTERNET_ZONE, io), activeContent: activeContentOf(path) };

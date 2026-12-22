@@ -15,7 +15,7 @@ import { DISTINCT_BUTTON, distinctHint, distinctToast, mergeConfirmText, mergedT
 
 /** Fenêtre de confirmation : le nom gardé se choisit ici ; « Ne rien fusionner » a le focus. */
 /** `listed` : noms des personnes inscrites dans la liste — la fenêtre dit si la personne gardée sera inscrite et si l'écriture absorbée quitte la liste. */
-/** `refusable` : la paire est une proposition de fusion en cours (écritures voisines, pas déjà refusée) — le refus mémorisé est alors offert, avec le droit. */
+/** `refusable` : la paire est une proposition de fusion en cours (écritures voisines, pas déjà refusée) — le refus mémorisé est alors offert. */
 export function MergeDialog({
   names,
   listed,
@@ -31,7 +31,6 @@ export function MergeDialog({
   onDone: () => void;
   onClose: () => void;
 }) {
-  const canRefuse = usePeopleRight('people.markDistinct') === true && refusable;
   const toast = useToast();
   const group = useId();
   const [keep, setKeep] = useState(() => preferredKeep(names, known));
@@ -75,7 +74,7 @@ export function MergeDialog({
           <Button variant="primary" onClick={confirm} disabled={busy} data-people="confirmer-fusion">
             Fusionner
           </Button>
-          {canRefuse && (
+          {refusable && (
             <Button onClick={refuse} disabled={busy} data-people="personnes-differentes">
               {DISTINCT_BUTTON}
             </Button>
@@ -95,7 +94,7 @@ export function MergeDialog({
         ))}
       </fieldset>
       <p data-people="texte-fusion">{mergeConfirmText(keep, absorb, { keepListed: listed.includes(keep), absorbListed: listed.includes(absorb) })}</p>
-      {canRefuse && (
+      {refusable && (
         <p className="small muted" data-people="texte-refus">
           {distinctHint(names)}
         </p>
@@ -103,18 +102,4 @@ export function MergeDialog({
       <ErrorBanner error={error} />
     </Modal>
   );
-}
-
-/**
- * Écriture de la liste des personnes : toujours permise sur le poste (V1 sans comptes ni droits, D-428) ; le serveur reste
- * seul juge à l'appel.
- */
-export type PeopleWrite = 'people.add' | 'people.rename' | 'people.remove' | 'people.merge' | 'people.unmerge' | 'people.markDistinct' | 'people.unmarkDistinct';
-export function usePeopleRight(_method: PeopleWrite): boolean {
-  return true;
-}
-
-/** Droit de fusionner du compte courant (voir `usePeopleRight`). */
-export function useCanMerge(): boolean {
-  return usePeopleRight('people.merge');
 }

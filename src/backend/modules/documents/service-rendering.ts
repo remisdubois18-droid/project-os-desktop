@@ -1,7 +1,6 @@
 /**
  * Documents — rendu : données d'un projet pour un modèle, aperçus, comptes rendus et contrôle des lectures (US-053).
  */
-import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,6 +25,7 @@ import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { type TemplateRow, type TemplateVersionRow } from './service-support';
 import { macroNotices, reproducibleZip } from './copy-io';
 import { DocumentTemplates } from './service-templates';
+import { sha256 } from '../../util/hash';
 
 /** Couche du rendu du service des documents (voir `service.ts`). */
 export abstract class DocumentRendering extends DocumentTemplates {
@@ -131,7 +131,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
       extension,
       templateName: t.name,
       templateVersion: Number(v.version),
-      digest: createHash('sha256').update(bytes).digest('hex').slice(0, 8),
+      digest: sha256(bytes).slice(0, 8),
       report: this.report(t, v, null, rendered, [], built.rows, built.missing),
     };
   }

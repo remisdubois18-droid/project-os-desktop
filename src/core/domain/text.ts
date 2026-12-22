@@ -44,6 +44,19 @@ export function plural(n: number, one: string, many: string, zero?: string): str
   return `${n} ${n > 1 ? many : one}`;
 }
 
+/** Taille d'un fichier en mots : « 512 o », « 1,5 Ko », « 20 Mo » ; seule règle du logiciel (RCI-09). */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  const units = ['Ko', 'Mo', 'Go', 'To'];
+  let v = bytes / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${(Math.round(v * 10) / 10).toString().replace('.', ',')} ${units[i]}`;
+}
+
 /**
  * Vrai si le texte n'a rien de visible : vide, espaces de toute sorte, caractères de format (espace sans chasse, liant, BOM, trait d'union
  * conditionnel) et remplisseurs. Un nom ainsi fait ne se distingue pas d'un nom vide (AUD-2) ; un nom visible entouré de tels signes n'est pas touché.

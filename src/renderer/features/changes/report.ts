@@ -12,7 +12,7 @@
  *   n'écrit rien.
  *
  * Trace : après les écritures, un lien `changes.reported` de la demande vers chaque élément repoussé (`links.create`) ; « Annuler » les retire
- * (`links.delete`) **seulement si ce droit est lu permis** (relance 1) : sans lui, aucun appel, aucun refus au Journal, les traces restent et c'est dit. Un second report de la même demande est refusé à l'écran tant que ces liens existent (limite écrite : deux postes peuvent reporter
+ * (`links.delete`). Un second report de la même demande est refusé à l'écran tant que ces liens existent (limite écrite : deux postes peuvent reporter
  * la même demande avant synchronisation).
  */
 import { compareOptions, planChangeReport, type OptionApprover, type OptionsComparison, type ReportInput, type ReportPlan, type ReportStep } from '../../../core/changes/report-plan';
@@ -37,8 +37,7 @@ import { budgetReportSetup, envelopeValueOf } from './report-budget';
 export interface ReportData {
   def: MethodDefinition;
   items: readonly Item[];
-  /** Dépendances lues (`null` : non lues, aucun successeur suivi). */
-  dependencies: readonly Link[] | null;
+  dependencies: readonly Link[];
   team: { calendar: WorkCalendar; origin: WorkcalOrigin } | null;
   /** Jours des personnes (`loadDueDays`) ; `undefined` : pas encore lus (l'équipe, sans mention, comme le Gantt). */
   dueDays: DueDaysOf | null | undefined;
@@ -66,20 +65,19 @@ export function reportPlanOf(d: ReportData, change: { approved: boolean; delay: 
 /** Genre du lien « A » de la matrice RACI (règle existante BAO-12 : « Approuve et rend compte »). */
 export const APPROVER_LINK = RACI_KINDS.A;
 
-/** Liens « A » de la matrice RACI du projet, lus sans trace ; `null` sans le droit de les lire (rien n'est appelé, aucun refus inscrit). */
-export function loadApproverLinks(projectId: string): Promise<Link[] | null> {
+/** Liens « A » de la matrice RACI du projet. */
+export function loadApproverLinks(projectId: string): Promise<Link[]> {
   return call('links.list', { projectId, kind: APPROVER_LINK });
 }
 
 /**
  * Rôle qui approuve une demande : la lettre « A » de la matrice RACI (`computeRaciMatrix`, règle existante, jamais recopiée) — les parties
  * prenantes qui portent « A » sur la demande ; `not_covered` si la méthode n'a pas de matrice ou si elle ne couvre pas ce type de demande ;
- * `unread` sans les liens ; `none` sans « A ».
+ * `none` sans « A ».
  */
-export function approverOf(def: MethodDefinition, items: readonly Item[], links: readonly Link[] | null | undefined, change: Pick<Item, 'id' | 'typeKey'>): OptionApprover {
+export function approverOf(def: MethodDefinition, items: readonly Item[], links: readonly Link[], change: Pick<Item, 'id' | 'typeKey'>): OptionApprover {
   const config = resolveStakeholdersConfig(def).config;
   if (!config?.raci || !config.raci.activityTypes.includes(change.typeKey)) return { kind: 'not_covered' };
-  if (!links) return { kind: 'unread' };
   const matrix = computeRaciMatrix(def, config, items, links, { scope: 'all' });
   const row = matrix.rows.find((r) => r.activity.id === change.id);
   if (!row) return { kind: 'not_covered' };
@@ -96,11 +94,10 @@ export function approveLabelOf(def: MethodDefinition, typeKey: string): string |
   return t?.label ?? done.find((s) => s.key === t?.to)?.label ?? done[0]?.label ?? null;
 }
 
-/** Ce que la comparaison lit en plus de l'aperçu seul : fiche du projet (enveloppe), droit de la relever, liens « A » de la matrice RACI. */
+/** Ce que la comparaison lit en plus de l'aperçu seul : fiche du projet (enveloppe), liens « A » de la matrice RACI. */
 export interface CompareData extends ReportData {
   project: { fields: Readonly<Record<string, FieldValue>> };
-  canRaise: boolean;
-  approvers: readonly Link[] | null | undefined;
+  approvers: readonly Link[];
 }
 
 /**
@@ -123,7 +120,7 @@ export function compareOf(d: CompareData, rows: readonly [ChangeRow, ChangeRow],
   return compareOptions({
     ...planInputOf(d, reportRowDays(d)),
     options: [option(rows[0]), option(rows[1])],
-    budget: { lineTypes: setup.types.length, envelopeField: setup.envelopeField, envelopeValue: envelopeValueOf(setup, d.project), canRaise: d.canRaise },
+    budget: { lineTypes: setup.types.length, envelopeField: setup.envelopeField, envelopeValue: envelopeValueOf(setup, d.project), canRaise: true },
   });
 }
 
@@ -197,16 +194,11 @@ export interface ReportUndoResult {
   datesWhy: string | null;
   /** Traces qui n'ont pas pu être retirées. */
   linksKept: { linkId: string; why: string }[];
-  /** Traces gardées sans appel, faute du droit `links.delete` (relance 1). */
-  linksNoRight: number;
 }
 
-/**
- * Annule un report : les dates à rebours (`undoChange` du Gantt, chaque élément relu), puis les traces si `rights.unlink` (`links.delete` lu sans
- * trace) ; sans ce droit, `links.delete` n'est jamais appelé. Ne lève jamais.
- */
-export async function undoReport(call: ReportCall, undo: ReportUndo, rights: { unlink: boolean }, onSaved?: (saved: Item) => void): Promise<ReportUndoResult> {
-  const out: ReportUndoResult = { restored: 0, kept: [], datesWhy: null, linksKept: [], linksNoRight: 0 };
+/** Annule un report : les dates à rebours (`undoChange` du Gantt, chaque élément relu), puis les traces. Ne lève jamais. */
+export async function undoReport(call: ReportCall, undo: ReportUndo, onSaved?: (saved: Item) => void): Promise<ReportUndoResult> {
+  const out: ReportUndoResult = { restored: 0, kept: [], datesWhy: null, linksKept: [] };
   if (undo.shift.steps.length > 0) {
     const r = await undoChange(call, undo.shift, onSaved);
     if (!r.ok) out.datesWhy = r.why;
@@ -214,10 +206,6 @@ export async function undoReport(call: ReportCall, undo: ReportUndo, rights: { u
       out.restored = r.value.restored;
       out.kept = r.value.kept;
     }
-  }
-  if (!rights.unlink) {
-    out.linksNoRight = undo.linkIds.length;
-    return out;
   }
   for (const id of undo.linkIds) {
     try {

@@ -5,11 +5,9 @@
  */
 import { useState } from 'react';
 import type { ContentReview } from '../../../core/contracts/api/documents';
-import { formatBytesFr } from '../../../core/backup/errors';
+import { formatSize, plural } from '../../../core/domain/text';
 import { toApiError, type ApiError } from '../../api/client';
 import { ErrorBanner } from '../../components/ui';
-
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
 export function ContentReviewList({ review }: { review: ContentReview }) {
   const groups: { part: string; texts: string[] }[] = [];
@@ -40,7 +38,7 @@ export function ContentReviewList({ review }: { review: ContentReview }) {
           <ul>
             {review.images.map((im) => (
               <li key={im.name}>
-                {im.name} ({formatBytesFr(im.bytes)})
+                {im.name} ({formatSize(im.bytes)})
               </li>
             ))}
           </ul>

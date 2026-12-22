@@ -105,4 +105,20 @@ export const projectfolderMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'projectfolder.0003_minutes',
+    description: 'Comptes rendus validés écrits dans le dossier de leur projet',
+    up: (db) => {
+      db.exec(`
+        -- Comptes rendus validés déjà écrits dans le dossier de leur projet : un fichier par version validée, jamais réécrit.
+        CREATE TABLE project_folder_minutes (
+          minutes_id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+          meeting_id TEXT NOT NULL,
+          file_name TEXT NOT NULL,
+          sha256 TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

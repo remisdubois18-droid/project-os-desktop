@@ -11,7 +11,7 @@
  */
 import type { MethodDefinition, StateCategory, ViewDef, WorkflowDef } from '../contracts/method';
 import { compareRank, rankBetween, rankFromIndex } from './rank';
-import { isBlankText } from './text';
+import { isBlankText, plural } from './text';
 
 /** Bornes partagées par l'écran et le service (décision à ratifier : 30 colonnes, 60 signes, 10 créées d'un coup). */
 export const BOARD_MAX_COLUMNS = 30;
@@ -29,8 +29,6 @@ export const PROVISIONAL_COLUMN_LABEL = 'Cartes';
 
 export const COLUMN_RANK_OVERFLOW_MESSAGE = 'Cette colonne a été déplacée trop de fois à cet endroit : placez-la ailleurs.';
 const UNKNOWN_COLUMN_MESSAGE = 'Cette colonne n’existe plus : rouvrez la fenêtre et recommencez.';
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
 
 /* ---------------------------------------------------------------------------------------------------------- Mode */
 
