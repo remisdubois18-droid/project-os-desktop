@@ -1,4 +1,5 @@
 /** Modèle sélectionné : versions, emplacements, correspondances explicites, validation, aperçu, publication. */
+import { WordHelp } from '../../components/word-help';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
 import { LIST_FILTERS } from '../../../core/contracts/api/documents';
@@ -14,6 +15,7 @@ import { LIST_COLUMN_LABEL, LIST_COLUMN_SOURCE } from '../../../core/documents/s
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { controlSummary, describeField } from '../../../core/documents/field-controls';
 import { AutoBindSummary, FieldControlsPanel, useDocFields } from './FieldControlsPanel';
+import { liveIssues } from './live-issues';
 import { MOTS } from './mots-modeles';
 import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
 import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
@@ -38,6 +40,12 @@ function IssueList({ issues, onApply, editable }: { issues: BindingIssue[]; onAp
         <li key={n} className={i.severity === 'error' ? 'rule-error' : 'rule-warning'}>
           <strong>{i.severity === 'error' ? 'Erreur : ' : 'Attention : '}</strong>
           {i.message}
+          {i.detail && (
+            <details className="documents-issue-detail small">
+              <summary>Détails</summary>
+              Nom interne : <code>{i.detail}</code>
+            </details>
+          )}
           {i.suggestion && editable && onApply && (
             <Button size="sm" onClick={() => onApply(i)}>
               Appliquer la suggestion ({i.suggestion.label})
@@ -50,8 +58,8 @@ function IssueList({ issues, onApply, editable }: { issues: BindingIssue[]; onAp
 }
 
 /** Éditeur des correspondances d'une version (brouillon modifiable, version publiée en lecture seule). */
-function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t: TemplateDetail; version: TemplateVersion; catalog: SourceCatalog; issues: BindingIssue[]; editable: boolean; onSaved: () => void }) {
-  const { fields: docFields } = useDocFields(t, version, catalog.methodVersion);
+function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, editable, onSaved }: { t: TemplateDetail; version: TemplateVersion; catalog: SourceCatalog; issues: BindingIssue[]; minutes: boolean; editable: boolean; onSaved: () => void }) {
+  const { fields: docFields, record: methodRecord } = useDocFields(t, version, catalog.methodVersion);
   const [bindings, setBindings] = useState<Binding[]>(version.bindings);
   const [dirty, setDirty] = useState(false);
   const [proposal, setProposal] = useState<AutoBindResult | null>(null);
@@ -224,6 +232,12 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
     ) : null;
   };
 
+  // STU-12 : une liaison choisie est contrôlée tout de suite, sans attendre l'enregistrement.
+  const def = methodRecord.data?.definition;
+  const issues = useMemo(
+    () => (dirty && editable ? liveIssues(savedIssues, bindings, version.slots, minutes ? { minutesFormat: t.format } : def && t.typeKey ? { def, docTypeKey: t.typeKey } : null) : savedIssues),
+    [dirty, editable, savedIssues, bindings, version.slots, minutes, t.format, t.typeKey, def],
+  );
   const generalIssues = issues.filter((i) => i.slot === null || !version.slots.some((s) => s.slot === i.slot));
   return (
     <section className="documents-block" aria-labelledby={`documents-bindings-${version.id}`}>
@@ -670,11 +684,14 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
       )}
       {catalog.error && <ErrorBanner error={catalog.error} />}
       {(t.methodKey || minutes) &&
-        (catalog.data ? <BindingsEditor t={t} version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
+        (catalog.data ? <BindingsEditor t={t} version={version} catalog={catalog.data} issues={v?.issues ?? []} minutes={minutes} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
       <FieldControlsPanel t={t} version={version} draftMethodVersion={catalog.data?.methodVersion} />
 
       <section className="documents-block" aria-labelledby="documents-validation-title">
-        <h3 id="documents-validation-title">Validation</h3>
+        <div className="title-with-help">
+          <h3 id="documents-validation-title">Validation</h3>
+          <WordHelp word="publier" />
+        </div>
         {v && !t.methodKey && !minutes && <p role="status">{MOTS.publicationApresMethode}</p>}
         {v && minutes && (
           <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>

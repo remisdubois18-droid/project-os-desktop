@@ -57,16 +57,16 @@ test('revenir sur une migration : fenêtre de l’application ; Échap et « Gar
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.0.0.')).toBeVisible();
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Examiner la migration vers 1.2.0' }).click();
+  await page.getByRole('button', { name: 'Examiner le passage à la version 1.2.0' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Migrer vers la version 1.2.0' }).click();
+  await dialog.getByRole('button', { name: 'Passer à la version 1.2.0' }).click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.2.0.')).toBeVisible();
 
   await ongletProjet(page, 'Fiche projet');
-  const declencheur = page.getByRole('button', { name: 'Annuler la migration' });
+  const declencheur = page.getByRole('button', { name: 'Annuler le changement de version' });
   await declencheur.click();
-  const confirmation = page.getByRole('dialog', { name: 'Annuler la migration ?' });
-  await expect(confirmation).toContainText('Les éléments reprendront leurs valeurs d’avant la migration.');
+  const confirmation = page.getByRole('dialog', { name: 'Annuler le changement de version ?' });
+  await expect(confirmation).toContainText('Les éléments reprendront leurs valeurs d’avant ce changement.');
   await expect(confirmation.getByRole('button', { name: 'Garder' })).toBeFocused();
   // Échap : rien n'est fait, le focus revient au déclencheur.
   await page.keyboard.press('Escape');
@@ -80,7 +80,7 @@ test('revenir sur une migration : fenêtre de l’application ; Échap et « Gar
   expect((await lire<{ methodVersion: string }[]>(page, 'projects.list'))[0]!.methodVersion).toBe('1.2.0');
   // Le bouton du geste le fait.
   await declencheur.click();
-  await confirmation.getByRole('button', { name: 'Annuler la migration' }).click();
+  await confirmation.getByRole('button', { name: 'Annuler le changement de version' }).click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.0.0.')).toBeVisible();
   expect(natives).toEqual([]);
   await app.close();

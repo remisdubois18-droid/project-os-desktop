@@ -401,10 +401,10 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await expect(dialog).toBeHidden();
 
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Examiner la migration vers 1.6.0' }).click();
+  await page.getByRole('button', { name: 'Examiner le passage à la version 1.6.0' }).click();
   await expect(dialog).toContainText('1.6.0');
   await shot(page, 'a2-10-migration-1-6-0');
-  await dialog.getByRole('button', { name: 'Migrer vers la version 1.6.0' }).click();
+  await dialog.getByRole('button', { name: 'Passer à la version 1.6.0' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.6.0.')).toBeVisible();
   await shot(page, 'a2-11-fiche-projet-migre');

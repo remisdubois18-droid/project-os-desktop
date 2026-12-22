@@ -3,6 +3,7 @@
  * supprimés exclus) et celles qui ne touchent aucun projet en particulier (portefeuille). Une ligne s'ouvre dans son projet.
  */
 import type { DecisionEntry } from '../../../core/decisions';
+import { WordHelp } from '../../components/word-help';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { ErrorBanner, Spinner } from '../../components/ui';
@@ -24,7 +25,10 @@ export function DecisionsPage() {
   return (
     <div className="page decisions-page">
       <header className="page-header">
-        <h1>Registre des décisions</h1>
+        <div className="title-with-help">
+          <h1>Registre des décisions</h1>
+          <WordHelp word="registre" />
+        </div>
         <p className="muted">Toutes les décisions de vos projets en un seul endroit : décisions, jalons prononcés et visas de documents.</p>
       </header>
       <ErrorBanner error={reg.error} title="Registre des décisions non lu." />

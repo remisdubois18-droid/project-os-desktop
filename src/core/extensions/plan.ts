@@ -96,7 +96,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
     findings.push({
       severity: 'info',
       code: 'upgrade',
-      message: `Mise à jour de la version ${input.installed!.version} vers ${manifest.version} : les nouvelles versions de méthodes s’ajoutent aux précédentes ; les projets existants restent sur leur version (migration explicite).`,
+      message: `Mise à jour de la version ${input.installed!.version} vers ${manifest.version} : les nouvelles versions de méthodes s’ajoutent aux précédentes ; les projets existants restent sur leur version tant que vous ne la changez pas.`,
     });
   }
   if (input.installed?.state === 'uninstalled') {
@@ -182,7 +182,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
           code: 'method_key_used',
           message: `Contribution « ${c.id} » : la clé « ${p.key} » est déjà utilisée dans l’espace par une méthode qui n’est pas issue de cette extension (${others.length > 1 ? 'versions' : 'version'} ${others
             .map((v) => v.version)
-            .join(', ')}) : la version ${p.version} s’ajoutera à cette méthode et pourra être proposée comme cible de migration de ses projets.`,
+            .join(', ')}) : la version ${p.version} s’ajoutera à cette méthode et pourra être proposée comme version pour ses projets.`,
           contributionId: c.id,
         });
       }

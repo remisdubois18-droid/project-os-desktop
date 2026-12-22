@@ -99,7 +99,7 @@ describe('Doc-B3 — source « À rédiger dans le document » et tableau à rem
     }
     const bad: ListBinding = { ...FILL, columns: [{ column: 'ref', source: 'title', label: 'Titre' }, { column: 'titre', source: 'redaction.texte', label: 'À rédiger dans le document' }, { column: 'autre', source: 'redaction.texte', label: 'À rédiger dans le document' }] };
     expect(validateBindings([ok[0]!, bad], slots, { def: services_2_2_0, docTypeKey: 'document' })).toEqual([
-      { slot: 'reserves_suivies', severity: 'error', message: '« reserves_suivies.ref » : colonne inconnue (title).' },
+      { slot: 'reserves_suivies', severity: 'error', message: '« reserves_suivies.ref » : la donnée « Titre » n’est pas connue pour cette liste.', detail: 'title' },
       { slot: 'reserves_suivies', severity: 'error', message: '« reserves_suivies.statut » : colonne du modèle sans correspondance.' },
       { slot: 'reserves_suivies', severity: 'warning', message: '« reserves_suivies.autre » : correspondance sans colonne dans le modèle (ignorée).' },
     ]);
