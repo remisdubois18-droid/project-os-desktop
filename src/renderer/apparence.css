@@ -95,7 +95,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .kanban-card-title { font-weight: var(--weight-strong); line-height: 1.35; margin-top: 4px; }
 .kanban-card-meta { gap: 6px; margin-top: 10px; }
 .kanban-card-meta > span:not(.badge):not(.kanban-card-step):not(.prio-haute):not([class*='module-cell']) { background: var(--surface-2); border-radius: 999px; padding: 1px 8px; font-size: var(--size-small); color: var(--text-2); }
-.kanban-card-meta > .prio-haute { background: var(--danger-soft); color: var(--danger); border-radius: 999px; padding: 1px 8px; font-size: var(--size-small); }
+/* DSA-13 : le rouge dit « en retard » ou « bloqué », jamais « important » (charte §2). */
+.kanban-card-meta > .prio-haute { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); border-radius: 999px; padding: 1px 8px; font-size: var(--size-small); }
 /* Redites cachées à l'œil mais lues : le statut est celui de la colonne, la priorité « normale » ou « basse » est le cas courant. */
 .kanban-card-step, .kanban-card-meta > .prio-normale, .kanban-card-meta > .prio-basse { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Étiquettes et Archiver : petits boutons discrets alignés à droite, sous la carte (jamais par-dessus le titre). */

@@ -468,6 +468,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   frise en PDF… » se trouve maintenant dans la fenêtre « Exporter… ».
 - Fiche d’un élément : les parties de la colonne de droite sont espacées et séparées par un trait.
 - Un bouton indisponible se reconnaît à son contour en pointillé et reste lisible.
+- Couleurs : le rouge signale un retard, un blocage ou une erreur. « Haute » est maintenant une pastille neutre en gras, et le chemin
+  critique du Gantt un contour épais avec « ! ».
 - Studio des méthodes : un seul bouton bleu, « Enregistrer le brouillon » quand il reste des changements, sinon « Publier… ».
 
 ## 0.9.0

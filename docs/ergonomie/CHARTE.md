@@ -29,6 +29,9 @@ Une règle emploie un jeton, jamais une valeur. Chaque couleur du thème clair e
 | Étiquettes, graphiques, schémas | `--label-…`, `--chart-…`, `--diagram-…` | leur écran seulement |
 | Page de document | `--paper`, `--paper-text` | reste claire dans les deux thèmes |
 
+Le rouge (`--danger`) dit « en retard », « bloqué », « en erreur » ou « effacer », jamais « important » : une priorité haute est une
+pastille neutre en gras, un élément du chemin critique garde la couleur des barres, avec un contour épais et « ! ».
+
 Un `var(--jeton, valeur)` de repli est refusé : le repli cache un jeton qui n'existe pas.
 
 Contrastes : au moins 4,5 : 1 pour un texte, 3 : 1 pour un contour ou un repère. Repères mesurés (clair, sombre) : texte
