@@ -2,6 +2,7 @@
  * CONTRAT PARTAGÉ — API interne du noyau (responsable : coordination).
  * Utilisée par l'interface via le pont IPC et par les tests d'intégration directement.
  */
+import type { RecoverySheet, RecoveryStatus } from '../../domain/recovery-key';
 import { z } from 'zod';
 import { isIsoDate } from '../../domain/dates';
 import { workspacePasswordProblem } from '../../domain/workspace-password';
@@ -313,6 +314,25 @@ export const coreParams = {
    * système), `none` (aucune). `canRemember` faux : la case « Se souvenir sur ce poste » est refusée sur ce poste.
    */
   'workspace.stationProtection': noParams,
+  /**
+   * Clé de secours à imprimer (D-485). `recoveryPrepare` (mot de passe exigé) rend les mots, une seule fois ; rien n'est écrit avant
+   * `recoveryConfirm`, qui cite le repère de la feuille recopiée. Refaire : les deux mêmes appels. Les mots recopiés d'une feuille
+   * voyagent sous le nom `passphrase` : ce nom les tient hors de tout journal (`SECRET_PARAM`).
+   */
+  'workspace.recoveryStatus': noParams,
+  'workspace.recoveryPrepare': z.strictObject({ password: z.string().min(1).max(1024) }),
+  'workspace.recoveryConfirm': z.strictObject({ mark: z.string().min(1).max(16) }),
+  'workspace.recoveryRemove': z.strictObject({ password: z.string().min(1).max(1024) }),
+  /** « Mot de passe oublié ? » puis « J'ai ma clé de secours » : ouvre l'espace avec les mots de la feuille. */
+  'workspace.openWithRecovery': z.strictObject({
+    directory: z.string().min(1).max(1024),
+    passphrase: z.string().min(1).max(1024),
+    takeOverLock: z.strictObject({ host: z.string().min(1).max(255), since: z.string().min(1).max(64) }).optional(),
+    documentsFolderPath: z.string().min(1).max(1024).optional(),
+    withoutMissingDocuments: z.boolean().optional(),
+  }),
+  /** Nouveau mot de passe d'un espace que sa feuille vient d'ouvrir ; refusé dans tout autre cas. */
+  'workspace.recoverySetPassword': z.strictObject({ password: workspacePassword }),
   /** Réglage du poste « Verrouiller après … minutes » (FDP-04, D-465) ; `null` : jamais après inactivité. */
   'workspace.lockSettings': noParams,
   'workspace.setLockAfter': z.strictObject({ minutes: z.number().int().min(1).max(480).nullable() }),
@@ -746,6 +766,12 @@ export interface CoreResults {
   'workspace.rememberOnStation': { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' };
   'workspace.setPassword': { passwordSet: true; remembered: boolean; protection: 'os' | 'none' };
   'workspace.stationProtection': { protection: 'os' | 'none'; canRemember: boolean };
+  'workspace.recoveryStatus': RecoveryStatus;
+  'workspace.recoveryPrepare': RecoverySheet & { words: string[]; workspaceName: string };
+  'workspace.recoveryConfirm': RecoveryStatus;
+  'workspace.recoveryRemove': RecoveryStatus;
+  'workspace.openWithRecovery': WorkspaceInfo;
+  'workspace.recoverySetPassword': { passwordSet: true; remembered: boolean; protection: 'os' | 'none' };
   'workspace.lockSettings': { afterMinutes: number | null };
   'workspace.setLockAfter': { afterMinutes: number | null };
   'workspace.close': null;
