@@ -43,12 +43,12 @@ test('points de validation : deux niveaux à l’écran, couleur nommée, passag
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Points');
 
-  // Méthode copiée de « Projet par phases » (format 1) : aucun point, aucune couleur.
+  // Méthode copiée de « Projet par phases » (enregistrée au format 2) : aucun point, aucune couleur.
   const key = 'user.methode_points';
   const source = (await api(page, 'methods.get', { key: 'builtin.phases', version: '1.3.0' })).definition as Json;
   Object.assign(source, { key, version: '1.0.0', name: 'Méthode à points' });
   const cree = await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
-  expect(cree.definition.formatVersion).toBe(1);
+  expect(cree.definition.formatVersion).toBe(2); // STU-05 : tout brouillon est au format 2
 
   await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();

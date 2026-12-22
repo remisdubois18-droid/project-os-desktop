@@ -9,7 +9,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { METHOD_KEY_PATTERN, SEMVER_PATTERN } from '../../../core/contracts/method';
-import { bumpMinor, maxSemver } from '../../../core/domain/semver';
+import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -31,8 +31,17 @@ export function uniqueMethodKey(name: string, methods: readonly Pick<MethodVersi
 export type CreateRequest =
   | { kind: 'blank' }
   /** `from` absent : la méthode de départ se choisit dans la fenêtre (« Adapter une méthode existante » du bandeau). */
-  | { kind: 'copy'; from?: MethodVersionSummary }
-  | { kind: 'version'; from: MethodVersionSummary };
+  | { kind: 'copy'; from?: MethodVersionSummary; forSigning?: true }
+  | { kind: 'version'; from: MethodVersionSummary; forSigning?: true };
+
+/**
+ * « Préparer pour la signature » (STU-05, D-470) : un nouveau brouillon s'écrit toujours au format qui se signe, donc une nouvelle version
+ * d'une méthode de l'espace, ou une copie d'une méthode fournie ou prête à l'emploi (elles ne reçoivent pas de version). La version de
+ * départ ne change pas.
+ */
+export function prepareForSigning(from: MethodVersionSummary): CreateRequest {
+  return { kind: from.origin === 'builtin' || isLibraryKey(from.key) ? 'copy' : 'version', from, forSigning: true };
+}
 
 export function CreateDialog({
   request,
@@ -88,7 +97,13 @@ export function CreateDialog({
   /** Une erreur sur le nom court ou sur le numéro, saisie ou rendue par le noyau, ouvre « Plus d’options » d'elle-même. */
   const hiddenIssue = keyInvalid || versionInvalid || (error?.issues ?? []).some((i) => i.path === 'key' || i.path === 'version') || (error !== null && /nom court|version/i.test(error.message));
 
-  const title = request.kind === 'blank' ? 'Créer une méthode vide' : request.kind === 'copy' ? 'Adapter une méthode existante' : `Nouvelle version de « ${request.from.name} »`;
+  const forSigning = request.kind !== 'blank' && request.forSigning === true;
+  /** Versions de la méthode plus récentes que celle à préparer : le brouillon reprendrait un contenu plus ancien, on le dit. */
+  const newer = forSigning && request.kind === 'version' ? methods.filter((m) => m.key === request.from.key && compareSemver(m.version, request.from.version) > 0) : [];
+  const newerDraft = maxSemver(newer.filter((m) => m.status === 'draft').map((m) => m.version));
+  const newerReleased = maxSemver(newer.filter((m) => m.status !== 'draft').map((m) => m.version));
+
+  const title = forSigning ? `Préparer « ${request.from?.name ?? ''} » pour la signature` : request.kind === 'blank' ? 'Créer une méthode vide' : request.kind === 'copy' ? 'Adapter une méthode existante' : `Nouvelle version de « ${request.from.name} »`;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -131,6 +146,20 @@ export function CreateDialog({
     >
       <form id="studio-create-form" onSubmit={submit}>
         <ErrorBanner error={error} />
+        {forSigning && (
+          <p data-studio-prepare-signing>
+            Project OS crée {request.kind === 'version' ? 'une nouvelle version' : 'une copie'} avec le même contenu, en brouillon. Publiez-la, puis exportez-la : la case « Signer » sera
+            disponible.
+          </p>
+        )}
+        {(newerReleased || newerDraft) && (
+          <div className="banner banner-warning small" role="status" data-studio-prepare-newer>
+            {newerDraft
+              ? `Un brouillon ${newerDraft} de cette méthode existe déjà : une fois publié, il pourra être signé, sans autre préparation. `
+              : `La version ${newerReleased} de cette méthode est plus récente : préparez-la plutôt, si c’est elle que vous voulez partager. `}
+            Le nouveau brouillon reprendrait le contenu de la version {request.kind === 'version' ? request.from.version : ''}.
+          </div>
+        )}
         {request.kind === 'version' && (
           <p className="muted">
             Le brouillon reprend le contenu de la version {request.from.version}. Les projets existants resteront sur leur version tant qu’ils n’auront pas été migrés.

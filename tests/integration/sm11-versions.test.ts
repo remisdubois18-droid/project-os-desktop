@@ -191,11 +191,11 @@ describe('(7) version archivée : hors des choix, projets conservés', () => {
 });
 
 describe('(8) identité et filiation', () => {
-  it('copie d’une v1 : identique hors key, version, name ; uid neuf et différent ; filiation posée', async () => {
+  it('copie d’une v1 : identique hors key, version, name et numéro de format (2, STU-05) ; uid neuf et différent ; filiation posée', async () => {
     const src = await app.call('methods.get', { key: 'builtin.simple', version: '1.0.0' });
     const copy = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.0.0' } });
     const strip = (d: Record<string, unknown>) => ({ ...d, key: 0, version: 0, name: 0 });
-    expect(strip(copy.definition as never)).toEqual(strip(src.definition as never));
+    expect(strip(copy.definition as never)).toEqual({ ...strip(src.definition as never), formatVersion: 2 });
     expect(copy.methodUid).toMatch(UUID_PATTERN);
     expect(src.methodUid).toBeUndefined();
     expect(copy.derivedFromKey).toBe('builtin.simple');

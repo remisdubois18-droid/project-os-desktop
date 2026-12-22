@@ -7,7 +7,8 @@
  * - `readDeclared` — « tel que déclaré » (import, bibliothèque, fichier de méthode, fichier du projet, publication, méthodes
  *   fournies, configuration des modules, copie partielle) : la définition est jugée et gardée telle qu'elle se déclare ;
  * - `readDraft` — brouillon (`createDraft`, `updateDraft`, `methods.validate`, insertion depuis un pack) : un écran n'a pas à
- *   connaître `formatVersion` ; le résultat reçoit la plus ancienne forme qui suffit (`minimalForm`, ARB-R-01).
+ *   connaître `formatVersion` ; le résultat reçoit la plus ancienne forme qui suffit (`minimalForm`, ARB-R-01), puis le service
+ *   l'écrit au format 2 (`toFormat2`, `method-convert.ts`).
  *
  * Quel schéma juge (fiche SM-13, point 3) :
  * (a) `format` « project-os/method » ET `formatVersion` entier supérieur au maximum lu : PHRASE UNIQUE, seul problème rendu ;
