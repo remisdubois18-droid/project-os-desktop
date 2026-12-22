@@ -4,6 +4,7 @@
  */
 import { userInfo } from 'node:os';
 import type { ProjectcopyApi } from '../../../core/contracts/api/projectcopy';
+import { PosError } from '../../../core/contracts/errors';
 import { stationIdIn } from '../../workspace/lock';
 import { attachProjectKeys } from '../../workspace/project-keys';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -41,17 +42,22 @@ export function projectCopiesOf(s: WorkspaceSession, ctx: ModuleContext): Projec
 
 function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof ProjectcopyApi & string> {
   const copies = () => projectCopiesOf(ctx.requireSession(), ctx);
+  /** Un dépôt attend la fin d'une opération en plusieurs étapes : demandé par elle, il l'attendrait sans fin. */
+  const outside = (): ProjectCopies => {
+    if (ctx.requireSession().inBatch) throw new PosError('CONFLICT', 'Une opération en plusieurs étapes est en cours : réessayez dans un instant. Rien n’a changé.');
+    return copies();
+  };
   return {
     'projectcopy.state': (p) => copies().state(p.projectId),
-    'projectcopy.update': (p) => copies().update(p.projectId),
+    'projectcopy.update': (p) => outside().answer(p.projectId, copies().update(p.projectId)),
     'projectcopy.leave': (p) => {
       copies().leave(p.projectId);
       return null;
     },
     'projectcopy.acknowledge': (p) => copies().acknowledge(p.projectId, p.what),
-    'projectcopy.adoptKey': (p) => copies().adoptKey(p.projectId),
-    'projectcopy.restoreKey': (p) => copies().restoreKey(p.projectId),
-    'projectcopy.clearFormer': (p) => copies().clearFormer(p.projectId),
+    'projectcopy.adoptKey': (p) => outside().answer(p.projectId, copies().adoptKey(p.projectId)),
+    'projectcopy.restoreKey': (p) => outside().answer(p.projectId, copies().restoreKey(p.projectId)),
+    'projectcopy.clearFormer': (p) => outside().clearFormer(p.projectId),
   };
 }
 

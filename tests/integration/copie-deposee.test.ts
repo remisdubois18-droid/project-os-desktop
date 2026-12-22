@@ -10,7 +10,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { projectKeysOf } from '../../src/backend/modules/projectcopy';
 import { copyJudge, openProjectCopy } from '../../src/backend/modules/projectcopy/copy';
-import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
+import { COPY_TIMES, type ProjectCopies } from '../../src/backend/modules/projectcopy/deposit';
 import { openSealedFile } from '../../src/backend/modules/projectcopy/sealed-file';
 import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
 import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
@@ -634,7 +634,10 @@ describe('cas trouvés à la relecture', () => {
     const lot = (await a.app.invoke('batch.begin', {})) as { data: { id: string } };
     const batch = { batch: lot.data.id };
     expect(await a.app.invoke('items.create', { projectId, typeKey: 'action', title: 'JAMAIS-VALIDE' }, batch)).toMatchObject({ ok: true });
-    const copying = update();
+    // Demandé par l'opération elle-même, il attendrait sans fin : refusé.
+    expect(await a.app.invoke('projectcopy.update', { projectId }, batch)).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    // Dépôt en fond : il ne passe pas par la file des appels de l'écran.
+    const copying = a.app.requireSession().service<ProjectCopies>('projectcopy-deposits', () => expect.unreachable()).update(projectId);
     await new Promise((done) => setTimeout(done, 300));
     expect(copies()).toEqual([]);
     await a.app.invoke('batch.abort', { id: lot.data.id }, batch);
@@ -770,6 +773,15 @@ describe('cas trouvés à la relecture', () => {
     expect(await state(a.app, id)).toMatchObject({ status: 'never', waiting: null });
     await vi.waitFor(async () => expect(await state(a.app, id)).toMatchObject({ status: 'upToDate' }), { timeout: 20_000, interval: 100 });
     expect(inBig()).toHaveLength(1);
+  });
+
+  it('dossier lent : le bouton rend la main, l’écran suit la copie jusqu’au bout', async () => {
+    Object.assign(COPY_TIMES, { answerMs: 50 });
+    COPY_HOOKS.step = (name, path) => (name === 'publish' && path.includes('copie-') ? new Promise((done) => setTimeout(done, 500)) : undefined);
+    const t0 = Date.now();
+    expect(await update()).toMatchObject({ running: true });
+    expect(Date.now() - t0).toBeLessThan(450);
+    await vi.waitFor(async () => expect(await state()).toMatchObject({ running: false, status: 'upToDate' }), { timeout: 5_000 });
   });
 
   it('ancien fichier de clé illisible : ni compté, ni proposé au retrait', async () => {
