@@ -54,7 +54,7 @@ describe('registre unique des décisions (FUN-07)', () => {
     expect(count(app, 'SELECT COUNT(*) AS n FROM events')).toBe(events); // lecture seule
 
     expect(reg.projectId).toBe(alpha.id);
-    expect(reg.projects).toEqual([{ id: alpha.id, name: 'Alpha' }]);
+    expect(reg.projects).toEqual([{ id: alpha.id, name: 'Alpha', code: 'ALP' }]);
     const rows = reg.entries.map((e) => [e.source, e.title, e.outcome, e.outcomeLabel]);
     // Non datée d'abord ; puis le visa et le jalon (aujourd'hui : le plus récent enregistré d'abord), la décision du 20 novembre.
     expect(rows[0]).toEqual(['item', 'Choisir l’hébergeur', 'pending', 'À instruire']);

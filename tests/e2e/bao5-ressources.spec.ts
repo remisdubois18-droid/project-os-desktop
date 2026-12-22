@@ -97,7 +97,7 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(card.getByLabel('Par (unité de charge)')).toHaveValue('j');
   await card.getByRole('button', { name: 'Enregistrer le taux' }).click();
   await expect(card.locator('[data-resources="taux-actuel"]')).toContainText('Taux actuel : 450 € par j');
-  await expect(card.locator('[data-resources="fiche-projets"] tr[data-project="Chantier"] [data-resources="fiche-cout"]')).toContainText(/4\s500 €/);
+  await expect(card.locator('[data-resources="fiche-projets"] tr[data-project="Chantier"] [data-resources="fiche-cout"]')).toContainText(/4\s500,00 €/);
   await shot(page, 'bao5-01-fiche-ressource');
   await card.getByRole('button', { name: 'Fermer' }).click();
   await expect(card).toBeHidden();
@@ -122,12 +122,12 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(tab.locator('tr[data-item="A-1"] [data-resources="parts-element"]')).toHaveText('Marie Durand 60 %, Paul Petit 40 %');
   const marieRow = tab.locator('[data-resources="personnes"] tr[data-person="Marie Durand"]');
   const paulRow = tab.locator('[data-resources="personnes"] tr[data-person="Paul Petit"]');
-  await expect(marieRow).toContainText(/6\s*450 € par j\s*2\s700 €/);
-  await expect(paulRow).toContainText(/4\s*300 € par j\s*1\s200 €/);
-  await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Coût total : 3\s900 € pour 10 j de charge/);
+  await expect(marieRow).toContainText(/6\s*450 € par j\s*2\s700,00 €/);
+  await expect(paulRow).toContainText(/4\s*300 € par j\s*1\s200,00 €/);
+  await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Coût total : 3\s900,00 € pour 10 j de charge/);
   await expect(tab.locator('[data-resources="propre-au-poste"]')).toContainText('restent dans cet espace');
   // Étape 2 (R-a3) : le coût restant est dit à part ; aucun élément n'est terminé ici, il égale le coût total.
-  await expect(tab.locator('[data-resources="cout-restant"]')).toContainText(/Coût restant : 3\s900 € pour 10 j de charge des éléments non terminés/);
+  await expect(tab.locator('[data-resources="cout-restant"]')).toContainText(/Coût restant : 3\s900,00 € pour 10 j de charge des éléments non terminés/);
   await shot(page, 'bao5-02-onglet-ressources');
 
   // 4. L'onglet « Charge » compte par part.

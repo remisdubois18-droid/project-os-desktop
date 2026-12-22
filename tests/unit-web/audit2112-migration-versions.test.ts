@@ -14,7 +14,7 @@ describe('ligne d’une version proposée à la migration', () => {
   it('plus récente ou antérieure, avec le bouton d’examen', () => {
     expect(render(version('created'), true)).toContain('plus récente');
     expect(render(version('created'), false)).toContain('antérieure');
-    expect(render(version('created'), true)).toMatch(/<button[^>]*>Examiner la migration vers 1\.2\.0<\/button>/);
+    expect(render(version('created'), true)).toMatch(/<button[^>]*>Examiner le passage à la version 1\.2\.0<\/button>/);
   });
   it('version importée d’un fichier : signalée dans les deux listes', () => {
     expect(render(version('imported'), true)).toContain('importée d’un fichier');

@@ -106,7 +106,7 @@ describe('4d — section « Dépassements »', () => {
     expect(text).toContain('Dépassements (2)');
     expect(text.indexOf('LB-3')).toBeLessThan(text.indexOf('LB-10'));
     expect(text).toContain('LB-3 « Licences » — dépassement présent : expliqué');
-    expect(text).toContain('LB-10 « Serveurs » — dépassement présent : de 500 €');
+    expect(text).toContain('LB-10 « Serveurs » — dépassement présent : de 500,00 €');
     expect(text).not.toContain('LB-2');
     expect(html).toContain('data-finance="depassements-passes"');
     expect(text).toContain(OVERRUN_SHOW_PAST);
@@ -131,7 +131,7 @@ describe('4d — section « Dépassements »', () => {
     expect(plain(closed)).not.toContain(BUDGET_OVERRUN_NO_HISTORY);
     expect(plain(closed)).not.toContain('apparu le');
     const opened = plain(view({ right: 'partial', open: true, past: history() }));
-    expect(opened).toContain('« vu » pour 500 € le 03/03/2026 par Compte A');
+    expect(opened).toContain('« vu » pour 500,00 € le 03/03/2026 par Compte A');
     expect(opened).not.toContain(BUDGET_OVERRUN_NO_HISTORY);
   });
 
@@ -161,9 +161,9 @@ describe('4d — section « Dépassements »', () => {
     const html = view({ open: true, past: history() });
     const text = plain(html);
     expect(text).toContain('Dépassements (3)');
-    const a = 'LB-3 « Licences » — dépassement apparu le 01/03/2026 (payé 6 500 €, commandé 6 000 €), « vu » pour 500 € le 03/03/2026 par Compte A, disparu le 10/04/2026 (commande relevée)';
-    const b = 'dépassement apparu le 02/05/2026 (payé 7 300 €, commandé 7 000 €), cause « Frais de port » le 05/05/2026 par Compte B, présent : expliqué';
-    const c = 'LB-10 « Serveurs » — dépassement apparu le 01/02/2026 (payé 6 500 €, commandé 6 000 €), présent : de 500 €';
+    const a = 'LB-3 « Licences » — dépassement apparu le 01/03/2026 (payé 6 500,00 €, commandé 6 000,00 €), « vu » pour 500,00 € le 03/03/2026 par Compte A, disparu le 10/04/2026 (commande relevée)';
+    const b = 'dépassement apparu le 02/05/2026 (payé 7 300,00 €, commandé 7 000,00 €), cause « Frais de port » le 05/05/2026 par Compte B, présent : expliqué';
+    const c = 'LB-10 « Serveurs » — dépassement apparu le 01/02/2026 (payé 6 500,00 €, commandé 6 000,00 €), présent : de 500,00 €';
     for (const part of [a, b, c]) expect(text, part).toContain(part);
     expect(text.indexOf(a)).toBeLessThan(text.indexOf(b));
     expect(text.indexOf(b)).toBeLessThan(text.indexOf(c));

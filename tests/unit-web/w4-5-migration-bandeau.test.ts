@@ -1,6 +1,6 @@
 /**
  * W4-5 (demande W3-2-D2) : à l’ouverture de la fenêtre de migration, des éléments à trancher sont une situation normale :
- * une information qui dit ce qu’il reste à faire, jamais le bandeau d’erreur rouge « Migration impossible en l’état : ».
+ * une information qui dit ce qu’il reste à faire, jamais le bandeau d’erreur rouge « Changement impossible en l’état : ».
  * Une vraie impossibilité (type ou étape disparus) reste dite, sans être une erreur.
  */
 import { createElement } from 'react';
@@ -22,7 +22,7 @@ describe('W4-5 : ce qui reste à faire avant de migrer', () => {
     expect(html).not.toContain('banner-error');
     expect(html).not.toContain('role="alert"');
     expect(html).toContain('banner-info');
-    expect(plain(html)).toContain('Avant de migrer, il reste à faire :');
+    expect(plain(html)).toContain('Avant de changer de version, il reste à faire :');
     expect(plain(html)).toContain(AFAIRE);
     expect(plain(html)).not.toContain('Migration impossible');
   });
@@ -32,12 +32,12 @@ describe('W4-5 : ce qui reste à faire avant de migrer', () => {
   it('impossibilité réelle : dite avec ses raisons, en avertissement (pas en erreur)', () => {
     const html = renderToStaticMarkup(createElement(MigrationBlocking, { blocking: [IMPOSSIBLE] }));
     expect(html).not.toContain('banner-error');
-    expect(plain(html)).toContain('Migration impossible en l’état :');
+    expect(plain(html)).toContain('Changement impossible en l’état :');
     expect(plain(html)).toContain(IMPOSSIBLE);
   });
   it('les deux ensemble : chaque raison sous son propre titre', () => {
     const t = plain(renderToStaticMarkup(createElement(MigrationBlocking, { blocking: [IMPOSSIBLE, AFAIRE] })));
-    expect(t.indexOf('Migration impossible en l’état :')).toBeLessThan(t.indexOf(IMPOSSIBLE));
-    expect(t.indexOf('Avant de migrer, il reste à faire :')).toBeLessThan(t.indexOf(AFAIRE));
+    expect(t.indexOf('Changement impossible en l’état :')).toBeLessThan(t.indexOf(IMPOSSIBLE));
+    expect(t.indexOf('Avant de changer de version, il reste à faire :')).toBeLessThan(t.indexOf(AFAIRE));
   });
 });

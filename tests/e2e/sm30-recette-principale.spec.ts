@@ -565,12 +565,12 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     expect(await instantane(page, a.id)).toEqual(avant); // rien n'est écrit
   });
 
-  test('étape 17 — proposer une migration : « Examiner la migration vers 1.1.0 » n’écrit rien', async () => {
+  test('étape 17 — proposer une migration : « Examiner le passage à la version 1.1.0 » n’écrit rien', async () => {
     const a = await projetNomme(page, 'Projet A');
     const avant = await instantane(page, a.id);
     await ouvrirProjet('Projet A');
     await ongletProjet(page, 'Fiche projet');
-    await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+    await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Ce qui change pour ce projet');
     expect(await instantane(page, a.id)).toEqual(avant);
@@ -586,7 +586,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     // 1.1.0 n'ajoute aucune étape, et rien n'est nouveau dans une étape déjà passée : aucun élément « resté derrière » à trancher (le cas où il y en
     // a est prouvé par l'essai d'intégration de la chaîne, et par sm26-changement-version.spec.ts).
     await expect(dialog).not.toContainText('Éléments nouveaux restés derrière le projet');
-    await expect(dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' })).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: 'Passer à la version 1.1.0' })).toBeEnabled();
     await sansDefilementHorizontal(page);
     await page.setViewportSize({ width: 1024, height: 640 });
     await sansDefilementHorizontal(page);
@@ -598,14 +598,14 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const dialog = page.getByRole('dialog');
     const b = await projetNomme(page, 'Projet B');
     const avantB = await instantane(page, b.id);
-    await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
+    await dialog.getByRole('button', { name: 'Passer à la version 1.1.0' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.1.0.')).toBeVisible();
     expect((await projetNomme(page, 'Projet A')).methodVersion).toBe('1.1.0');
     expect(await instantane(page, b.id)).toEqual(avantB);
   });
 
-  test('étape 20 — aucune donnée perdue : décisions, documents fournis, réponses, Journal ; puis « Annuler la migration » rend la 1.0.0', async () => {
+  test('étape 20 — aucune donnée perdue : décisions, documents fournis, réponses, Journal ; puis « Annuler le changement de version » rend la 1.0.0', async () => {
     const a = await projetNomme(page, 'Projet A');
     const avant = etat.avantA!;
     const apres = await instantane(page, a.id);
@@ -618,12 +618,12 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     for (const e of avant.evenements) expect(apres.evenements, 'événement du Journal gardé').toContainEqual(e);
     expect(apres.evenements.length).toBeGreaterThan(avant.evenements.length); // la migration elle-même est au Journal
     await ongletProjet(page, 'Historique');
-    await expect(page.locator('.project-history')).toContainText('migration');
+    await expect(page.locator('.project-history')).toContainText('changement de version de la méthode');
 
     // Retour : le projet revient en 1.0.0, avec la même histoire.
     await ongletProjet(page, 'Fiche projet');
-    await page.getByRole('button', { name: 'Annuler la migration' }).click();
-    await page.getByRole('dialog', { name: 'Annuler la migration ?' }).getByRole('button', { name: 'Annuler la migration' }).click();
+    await page.getByRole('button', { name: 'Annuler le changement de version' }).click();
+    await page.getByRole('dialog', { name: 'Annuler le changement de version ?' }).getByRole('button', { name: 'Annuler le changement de version' }).click();
     await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.0.0.')).toBeVisible();
     await expect(page.locator('.migration-history')).toContainText('annulée le');
     const retour = await instantane(page, a.id);

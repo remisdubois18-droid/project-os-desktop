@@ -13,6 +13,7 @@
  * (`data-rubriques`, JSON `[{ key, label }]`) ; chaque bouton qui ouvre une rubrique porte sa clé (`data-tab`) et son nom
  * (`data-rubrique`).
  */
+import { meaningInLabel } from '../../../../core/ui/lexique';
 import './project-menu.css';
 
 export interface ProjectMenuGroup<K extends string> {
@@ -76,6 +77,7 @@ export function ProjectMenu<K extends string>({
                           aria-current={t.key === active ? 'page' : undefined}
                           data-tab={t.key}
                           data-rubrique={t.label}
+                          title={meaningInLabel(t.label)}
                           onClick={() => onChange(t.key)}
                         >
                           <span className="nav-label">{t.label}</span>

@@ -51,7 +51,7 @@ const row = (html: string, ref: string) => html.match(new RegExp(`<tr data-item-
 const yearTable = (html: string) => html.match(/data-finance="par-annee"[\s\S]*?<\/table>/)?.[0] ?? '';
 
 const items = [
-  item('B-1', { date_commande: '2026-02-01', fin_ligne: '2027-06-30', montant_prevu: 10000, montant_engage: 6000, montant_realise: 3000, repartition_prevue: '2026 : 8 000 € ; 2027 : 1 000' }),
+  item('B-1', { date_commande: '2026-02-01', fin_ligne: '2027-06-30', montant_prevu: 10000, montant_engage: 6000, montant_realise: 3000, repartition_prevue: '2026 : 8 000,00 € ; 2027 : 1 000' }),
   item('B-2', { date_commande: '2026-02-01', fin_ligne: '2027-06-30', montant_prevu: 8500, repartition_prevue: '2026 : 8000 ; 2027 : 1000' }),
   item('B-3', { date_commande: '2026-05-01', montant_prevu: 100, repartition_prevue: '2026 : 8.000' }),
   item('B-4', { date_commande: '2026-05-01', montant_prevu: 100 }),
@@ -76,7 +76,7 @@ describe('BAO-8 4c-2 — plusieurs années, à l’écran', () => {
   });
 
   it('signal sur la ligne : « Répartition supérieure au prévu de 500 € », « Répartition illisible » ; aucun sur une ligne lisible', () => {
-    expect(plain(row(html, 'B-2'))).toContain('Répartition supérieure au prévu de 500 €');
+    expect(plain(row(html, 'B-2'))).toContain('Répartition supérieure au prévu de 500,00 €');
     expect(plain(row(html, 'B-3'))).toContain('Répartition illisible');
     expect(row(html, 'B-1')).not.toContain('data-finance="repartition"');
     expect(row(html, 'B-4')).not.toContain('data-finance="repartition"');

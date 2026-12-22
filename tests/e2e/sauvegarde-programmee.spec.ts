@@ -6,9 +6,9 @@
  * Non qualifié sous Windows (clé USB, OneDrive, antivirus, trousseau du système).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, remplacerReglage, sandbox, type Sandbox } from './app';
 import { rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
@@ -84,7 +84,7 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
       e.lastSuccessAt = vieux;
       e.configuredAt = vieux;
     }
-    writeFileSync(fichier, JSON.stringify(data));
+    remplacerReglage(fichier, data);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace programmé');
@@ -99,13 +99,13 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
       e.keep = 2;
       e.files[0]!.createdAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
     }
-    writeFileSync(fichier, JSON.stringify(etat));
+    remplacerReglage(fichier, etat);
     await rubrique(page, 'Sauvegarde et restauration');
     await autresGestes(page);
     await expect(page.getByTestId('backup-schedule-frozen')).toContainText('1 ancienne sauvegarde ne sera pas effacée automatiquement');
     await expect(page.getByTestId('backup-schedule-list-full')).toHaveCount(0);
     for (const e of Object.values(etat.workspaces)) e.keep = null;
-    writeFileSync(fichier, JSON.stringify(etat));
+    remplacerReglage(fichier, etat);
 
     // Nouvelle sauvegarde forcée : le bandeau disparaît.
     await rubrique(page, 'Sauvegarde et restauration');

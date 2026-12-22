@@ -3,6 +3,7 @@
  * comportement. Texte d'irréversibilité, rappel d'essai, erreurs de validation bloquantes, alertes de simulation à
  * confirmer, impact documentaire à confirmer.
  */
+import { WordHelp } from '../../components/word-help';
 import { useState } from 'react';
 import { blockedPublishSentence, locateProblems, problemsFromReports, publishButtonLabel, SEE_PROBLEM_LABEL, type Problem } from '../../../core/studio/issue-text';
 import type { Issue } from '../../../core/contracts/errors';
@@ -141,6 +142,7 @@ export function PublishDialog({
         {PUBLISH_PARTS.before}
         <strong>{PUBLISH_PARTS.strong}</strong>
         {PUBLISH_PARTS.after}
+        <WordHelp word="publier" />
       </div>
       <FormField label={RELEASE_NOTE_LABEL} htmlFor="publish-release-note" hint="Montrée sur la page de la version, avec votre nom et la date.">
         <textarea id="publish-release-note" rows={3} maxLength={2000} value={releaseNote} onChange={(e) => setReleaseNote(e.target.value)} />

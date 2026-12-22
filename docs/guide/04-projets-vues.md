@@ -938,7 +938,7 @@ Calendrier ni dans le Planning. **Cela va avec ce que dit la section précédent
 
 **Le responsable.** Le responsable est un nom libre.
 
-**Un tableau déjà créé.** Il reste en version 1.0.0 (sans ces champs) tant que vous n'acceptez pas la migration : « Fiche projet »,
+**Un tableau déjà créé.** Il reste en version 1.0.0 (sans ces champs) tant que vous n’acceptez pas le changement de version : « Fiche projet »,
 **Version de la méthode**. L'examen annonce « aucune valeur retirée » ; le retour à la 1.0.0 est possible, mais une fois des dates saisies
 il retirerait ces valeurs et le dit avant d'agir.
 
@@ -1312,7 +1312,7 @@ bord plus long qu’une page continue sur les pages suivantes. L’impression ne
 ## Fiche projet et historique
 
 La rubrique **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et
-les commandes de migration, de clôture et de suppression. La rubrique **Historique** retrace chaque modification avec son auteur ; cet historique
+les commandes de changement de version, de clôture et de suppression. La rubrique **Historique** retrace chaque modification avec son auteur ; cet historique
 est conservé après redémarrage. Dans l’Historique, la case **Commentaires uniquement** n’affiche que les commentaires et le bouton
 **Afficher plus** lit plus loin dans le passé (voir le guide de l’historique).
 
@@ -1750,10 +1750,10 @@ côté du bouton (« Pour vous 2 ») ; **Tout marquer comme vu** les marque vues
 
 ## Mon travail : « À faire cette semaine »
 
-L’écran d’arrivée **Mon travail** compte un encart **À faire cette semaine**, à côté de « En retard », « Réunions de la semaine » et
-« Décisions à prendre ». Il liste les éléments **non terminés** dont l’**échéance** tombe **aujourd’hui ou dans les six jours
+L’écran d’arrivée **Mon travail** montre, avec les retards, les éléments de la semaine : ceux du jour sous **À faire aujourd’hui**, les
+autres sous **Plus tard cette semaine**. Cette famille compte les éléments **non terminés** dont l’**échéance** tombe **aujourd’hui ou dans les six jours
 suivants** (jours du calendrier, la même fenêtre que « Réunions de la semaine »). Un élément déjà **en retard** n’y figure pas :
-il reste dans « En retard » seulement. Un élément sans échéance, terminé ou annulé n’y figure pas non plus ; une date de réunion
+il vient en tête, marqué « En retard ». Un élément sans échéance, terminé ou annulé n’y figure pas non plus ; une date de réunion
 n’est pas une échéance.
 
 Le bouton **Ce qui me concerne** n’y garde que les éléments qui vous sont attribués ; **Tous mes projets** montre ceux de tous vos

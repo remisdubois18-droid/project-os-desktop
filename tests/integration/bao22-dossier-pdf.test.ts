@@ -17,7 +17,7 @@ import { OPPORTUNITY_MATRIX_PROBLEM, type OpportunityData } from '../../src/core
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { printHtml, PRINT_HTML_LIMITS } from '../../src/core/documents/print-html';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatAmount, formatMoney } from '../../src/core/finance/format';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
@@ -85,7 +85,7 @@ const failure = async (p: Promise<unknown>): Promise<{ code: string; message: st
   throw new Error('un refus était attendu');
 };
 const lastHtml = () => printer.calls[printer.calls.length - 1]!.html;
-const euros = (n: number) => `${formatAmount(n)} €`;
+const euros = (n: number) => `${formatMoney(n)} €`;
 
 describe('dossier d’opportunité : création, modification, matrice citée', () => {
   it('se crée vide puis se modifie ; aucun appel `finance.*`', async () => {

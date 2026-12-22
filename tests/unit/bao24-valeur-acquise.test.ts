@@ -309,7 +309,7 @@ describe('BAO-24 — éléments écartés, avec leur raison', () => {
     expect(r.excluded).toEqual([
       expect.objectContaining({ kind: 'actual', reason: 'undated', count: 1, countedActual: 0, uncountedActual: 90 }),
     ]);
-    expect(r.excluded[0]!.text).toBe('1 réalisé valorisé sans date d’une tâche comptée : 90, non compté.');
+    expect(r.excluded[0]!.text).toBe('1 réalisé valorisé sans date d’une tâche comptée : 90,00, non compté.');
   });
 
   it('m1 : réalisé sans date de 0 € ou de +50 puis −50 : la raison « sans date » reste dite, avec « montant net nul »', () => {
@@ -329,7 +329,7 @@ describe('BAO-24 — éléments écartés, avec leur raison', () => {
     const t2: EarnedValueTaskInput = { ...T2, actuals: [...T2.actuals, { date: null, amount: 10 }] };
     const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [t1, t2] });
     expect(r.actualCost).toBe(4300);
-    expect(r.excluded[0]!.text).toBe('2 réalisés valorisés sans date de tâches comptées : 100, non compté.');
+    expect(r.excluded[0]!.text).toBe('2 réalisés valorisés sans date de tâches comptées : 100,00, non compté.');
   });
 
   it('m3 : une seule formule « sans date » pour la tâche sans date et pour la raison du coût réel', () => {
@@ -400,9 +400,9 @@ describe('BAO-24 — relance D-264 : réalisé daté d’un élément écarté c
       expect.objectContaining({ kind: 'task', reason: 'cancelled', count: 1, countedActual: 500, uncountedActual: 0 }),
     ]);
     const t = plain(r.excluded[0]!.text);
-    expect(t).toBe('1 tâche annulée : hors de la valeur acquise ; réalisé valorisé compté au coût réel : 500.');
+    expect(t).toBe('1 tâche annulée : hors de la valeur acquise ; réalisé valorisé compté au coût réel : 500,00.');
     expect(t).not.toContain('non compté');
-    expect(text(r, 'actualCost')).toContain('dont 500 de réalisé valorisé ou de payé d’éléments écartés de la valeur acquise');
+    expect(text(r, 'actualCost')).toContain('dont 500,00 de réalisé valorisé ou de payé d’éléments écartés de la valeur acquise');
     expect(text(r, 'cpi')).toContain('compte aussi l’argent dépensé sur des éléments écartés');
   });
 

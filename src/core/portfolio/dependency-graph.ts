@@ -8,6 +8,7 @@
  * forme borne : sa charge seule, « non consultable ici » en place du projet — jamais de nom ni de statut de projet cible (§6,
  * REP-20261009-1030).
  */
+import { codedRef } from '../domain/qualified-ref';
 import type { DependencyEnd, DependencyOverview } from '../contracts/api/portfolio';
 import { REPLACEMENT_END_LABEL } from './dependencies';
 import { VSDX_LIMITS, type VsdxGraph, type VsdxNode } from '../formats/vsdx-writer';
@@ -19,7 +20,7 @@ export function dependencyGraph(overview: DependencyOverview, title: string): Vs
   for (const e of overview.edges) projects.add(e.downstream.projectId).add(e.upstream.projectId);
   const several = projects.size > 1;
   const label = (end: DependencyEnd) => {
-    const head = `${oneLine(end.ref)} — `;
+    const head = `${oneLine(several ? codedRef(end, end.ref) : end.ref)} — `;
     // Extrémité de remplacement : la charge D8 seule, marquée — pas de nom de projet cible (la charge n'en porte pas).
     const tail = `${end.nature === 'replacement' ? ` (${REPLACEMENT_END_LABEL})` : several ? ` (${oneLine(end.projectName)})` : ''}${end.deleted ? ' [supprimé]' : ''}`;
     const room = Math.max(1, VSDX_LIMITS.labelChars - head.length - tail.length);
