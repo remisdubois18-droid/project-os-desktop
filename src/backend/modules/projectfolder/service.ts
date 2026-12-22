@@ -128,7 +128,7 @@ export class ProjectFolderService {
       former: null,
       lastBackup: row.last_backup_at === null ? null : { at: row.last_backup_at, taken: row.last_backup_taken === 1 },
       minutesWaiting: this.waitingMinutes(row.project_id, cause),
-      removalsPending: this.s.db.all<{ id: string }>('SELECT id FROM project_folder_removals WHERE of_project = ?', row.project_id).some((r) => !this.access.placing.has(r.id)),
+      removalsPending: this.s.db.all<{ id: string }>('SELECT id FROM project_folder_removals WHERE of_project = ?', row.project_id).length > 0,
     };
   }
 

@@ -32,7 +32,7 @@ import { openRelayOf } from './relay';
 import { newId } from '../../../core/domain/ids';
 import { relayFileName } from '../../../core/domain/project-relay';
 import { RELAY_FILE_PENDING_TEXT } from '../../../core/domain/relay-text';
-import { sharedFolders } from '../../shared/folders';
+import { sharedFolders, wentSilent } from '../../shared/folders';
 import { locationOf } from '../../shared/location';
 import { RESERVED_IO, reservedPathOf, sameReserved, type ReservedIdentity, type ReservedIo } from '../../shared/reserved';
 import { SHARED_FOLDER_RULES } from '../../shared/rules';
@@ -111,9 +111,6 @@ const nameTakenRelay = (kind: 'give' | 'return') => `Ce projet n’a pas été $
 const nameTaken = `Ce projet n’a pas été enregistré : ${NAME_TAKEN}`;
 
 const isSilence = (e: unknown): boolean => PosError.is(e) && (e.details as { reason?: unknown } | undefined)?.reason === 'notReachable';
-
-/** Le dossier s'est tu pendant l'écriture : rien ne dit si le fichier y est. */
-const maybeWritten = (e: unknown): boolean => isSilence(e) || isSilent(e) || (PosError.is(e) && (e.details as { reason?: unknown } | undefined)?.reason === 'programStopped');
 
 /** Écriture refusée par le système, dite simplement ; un dossier qui ne répond plus est dit injoignable. */
 function writeRefused(e: unknown, folder: string, done: 'rendu' | 'donné' | 'enregistré dans le dossier partagé'): PosError {
@@ -303,7 +300,7 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
     } catch (e) {
       if (!writes.holds(line)) throw e;
       // Le dossier s'est tu : le fichier peut encore y apparaître. Le don reste donné, et son fichier est déposé au retour.
-      if (!session.inBatch && maybeWritten(e)) {
+      if (!session.inBatch && wentSilent(e)) {
         await writes.release(line, true);
         return { ...deposited(name, f.size, false, [RELAY_FILE_PENDING_TEXT]), filePending: true };
       }
