@@ -302,11 +302,14 @@ async function trustedModelDir(): Promise<string | null> {
   if (!dir || !appIsPackaged()) return dir;
   const problem = await verifiedModelProblem(dir);
   if (!problem) return dir;
+  if (problem.kind === 'unreadable') {
+    throw new LocalSttError('model_unreadable', `Le modèle de transcription n’a pas pu être lu (${problem.file}) : un autre programme l’utilise peut-être (antivirus, sauvegarde). Recommencez dans un instant.`);
+  }
   const onStation = stationDir !== null && dir === stationModelDir(stationDir);
   if (onStation) distrustStationModel(stationDir!);
   throw new LocalSttError(
     'model_modified',
-    `Le modèle de transcription a changé depuis son installation (${problem}) : il n’a pas été utilisé. ${onStation ? 'Téléchargez-le de nouveau, ou copiez-le depuis un dossier.' : 'Réinstallez Project OS pour le remettre en état.'}`,
+    `Le modèle de transcription a changé depuis son installation (${problem.file}) : il n’a pas été utilisé. ${onStation ? 'Téléchargez-le de nouveau, ou copiez-le depuis un dossier.' : 'Réinstallez Project OS pour le remettre en état.'}`,
   );
 }
 

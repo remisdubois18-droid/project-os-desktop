@@ -6,6 +6,9 @@ import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto
 import { dayIsOver, parseUpdateEnvelope, parseUpdatePayload, type UpdatePayload } from '../../core/updates/manifest';
 import type { TrustedUpdateKey } from './trusted-keys';
 
+/** Avis bien signé mais arrivé à sa date de fin (SAP-14) : signalé dès le lancement, comme un avis plus ancien. */
+export class ExpiredNoticeError extends Error {}
+
 /** Empreinte courte d'une clé publique Ed25519 : 16 premiers caractères hexadécimaux du sha256 de sa forme DER (SPKI). */
 export function updateKeyIdOf(publicKey: KeyObject | string): string {
   const key = typeof publicKey === 'string' ? createPublicKey(publicKey) : publicKey;
@@ -32,7 +35,7 @@ export function verifyUpdateManifest(text: string, keys: readonly TrustedUpdateK
   const payload = parseUpdatePayload(envelope.payload);
   // SAP-14 (audit du 21/12/2026) : un vieil avis, même bien signé, ne prouve plus qu'il n'existe rien de plus récent.
   if (dayIsOver(payload.expiresAt, now)) {
-    throw new Error(
+    throw new ExpiredNoticeError(
       `L’avis de version n’est plus valable depuis le ${payload.expiresAt.split('-').reverse().join('/')} : il est refusé, car une version plus récente peut exister. Vérifiez la date de ce poste ; si elle est juste, demandez un avis à jour à l’éditeur.`,
     );
   }

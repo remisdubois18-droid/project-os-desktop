@@ -14,7 +14,8 @@ interface ListedComponent {
   version?: string;
   description?: string;
   licenses?: { expression?: string; license?: { name?: string } }[];
-  components?: unknown[];
+  components?: { type?: string }[];
+  properties?: { name: string; value: string }[];
 }
 
 const toShipped = (c: ListedComponent): ShippedComponent => ({
@@ -22,7 +23,9 @@ const toShipped = (c: ListedComponent): ShippedComponent => ({
   version: c.version ?? '',
   license: c.licenses?.map((l) => l.expression ?? l.license?.name).filter(Boolean).join(', ') ?? '',
   role: c.description ?? null,
-  parts: c.components?.length ?? 0,
+  // Les fichiers d'un modèle ne sont pas des bibliothèques.
+  parts: c.components?.filter((p) => p.type !== 'file').length ?? 0,
+  note: c.properties?.find((p) => p.name === 'project-os:note')?.value ?? null,
 });
 
 /** `dirs` : dossiers où chercher chaque fichier, dans l'ordre. Un seul fichier absent : `null`, jamais une liste partielle. */

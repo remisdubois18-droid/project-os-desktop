@@ -99,8 +99,10 @@ export interface ShippedComponent {
   license: string;
   /** À quoi il sert, en français ; `null` pour une bibliothèque npm. */
   role: string | null;
-  /** Nombre de bibliothèques qu'il contient. */
+  /** Nombre d'autres composants qu'il réunit. */
   parts: number;
+  /** Précision sur ces composants, en français. */
+  note: string | null;
 }
 
 /** Ce que l'onglet « Logiciels libres » de l'Aide montre. */

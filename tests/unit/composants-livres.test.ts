@@ -53,6 +53,7 @@ describe('liste CycloneDX des composants livrés', () => {
     for (const name of ['Chromium', 'Node.js', 'FFmpeg', 'SQLite', 'Eclipse Temurin (OpenJDK)', 'LibreOffice', 'mpxj', 'jackcess', 'SheetJS Community Edition', 'onenote_parser', 'ONNX Runtime', 'Silero VAD']) expect(named(components, name), name).toBeDefined();
     expect(named(components, 'LibreOffice')?.components?.length).toBeGreaterThan(100);
     expect(named(components, 'onenote_parser')?.components?.length).toBeGreaterThan(40);
+    expect(named(components, 'ONNX Runtime')?.components?.map((c) => c.name)).toEqual(expect.arrayContaining(['protobuf', 'abseil-cpp', 'flatbuffers']));
   });
 
   it('dit sans détour les licences à obligations (GPL d’eSpeak NG, contenu dans sherpa-onnx ; LGPL ; MPL)', () => {
@@ -123,7 +124,7 @@ describe('versions recopiées de binaires', () => {
 describe('avis de licence des composants natifs', () => {
   it('donne le texte de chaque licence absente des paquets livrés', () => {
     const text = nativeNotices();
-    for (const t of ['Copyright (c) Microsoft Corporation', 'Silero Team', 'Ulrich Telle', 'GNU GENERAL PUBLIC LICENSE', 'Apache License', 'Mozilla Public License', 'Mark Borgerding', 'Daniel Müllner', 'Niels Lohmann', 'Michael Hansen']) expect(text, t).toContain(t);
+    for (const t of ['Copyright (c) Microsoft Corporation', 'Silero Team', 'Ulrich Telle', 'GNU GENERAL PUBLIC LICENSE', 'Apache License', 'Mozilla Public License', 'Mark Borgerding', 'Daniel Müllner', 'Niels Lohmann', 'Michael Hansen', 'protocolbuffers/protobuf', 'Public Domain or MIT']) expect(text, t).toContain(t);
     expect(text).not.toContain('OpenAI');
     expect(nativeNotices({ complet: true })).toContain('OpenAI');
   });
@@ -143,8 +144,13 @@ describe('lecture par l’Aide (app.components)', () => {
     const r = shippedComponents([resources, dist]);
     expect(r).toMatchObject({ freeSoftware: 'sources', notices: 'avis' });
     expect(r?.components.find((c) => c.name === 'react')).toMatchObject({ license: 'MIT', role: null, parts: 0 });
-    expect(r?.components.find((c) => c.name === 'LibreOffice')).toMatchObject({ license: 'MPL-2.0', role: expect.stringContaining('Aperçu') as string, parts: 150 });
+    expect(r?.components.find((c) => c.name === 'LibreOffice')).toMatchObject({ license: 'MPL-2.0', role: expect.stringContaining('Aperçu') as string, parts: 150, note: expect.stringContaining('construction') as string });
     expect(r?.components.find((c) => c.name.startsWith('Dictionnaire anglais'))?.license).toBe('SCOWL');
+  });
+
+  it('les fichiers d’un modèle ne sont pas comptés comme des composants', () => {
+    const dir = folder({ 'composants.cdx.json': JSON.stringify(list({ complet: true })), 'THIRD_PARTY_NOTICES.txt': 'avis', 'LOGICIELS-LIBRES.txt': 'sources' });
+    expect(shippedComponents([dir])?.components.find((c) => c.name.startsWith('Whisper'))).toMatchObject({ parts: 0, note: null });
   });
 
   it('un fichier manque : rien, jamais une liste partielle', () => {
