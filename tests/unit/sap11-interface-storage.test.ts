@@ -157,7 +157,7 @@ describe('reprise en deux lancements', () => {
   });
 
   it('le préfixe des copies de secours est celui que l’interface relit', () => {
-    expect(readFileSync('src/renderer/features/meetings/common.ts', 'utf8')).toContain(`LEGACY_LOCAL_PREFIX = '${RECOVERY_PREFIX}'`);
+    expect(readFileSync('src/renderer/components/old-meeting-notes.ts', 'utf8')).toContain(`LEGACY_LOCAL_PREFIX = '${RECOVERY_PREFIX}'`);
   });
 
   it('zoom déjà choisi dans la nouvelle interface : gardé', async () => {

@@ -1,5 +1,5 @@
 /**
- * Couleurs des graphiques lues dans les jetons `--chart-…` de `styles.css` (thème clair `:root`, thème sombre
+ * Couleurs des graphiques lues dans les jetons `--chart-…` de `jetons.css` (thème clair `:root`, thème sombre
  * `:root[data-theme='dark']`) : aucune couleur écrite en dur ici. Relues à chaque dessin, donc à chaque changement de thème.
  */
 import type { ChartTone } from './model';

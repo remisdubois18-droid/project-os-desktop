@@ -15,7 +15,6 @@ import {
   draftProblem,
   emptyDraft,
   emptyRhythm,
-  frDate,
   paramsOfDraft,
   spanText,
 } from '../../src/renderer/features/workdays/people-workdays-messages';
@@ -61,7 +60,7 @@ describe('CAL-c : écran « Mes jours de travail »', () => {
   it('jours retirés : dits « retirés », rétablissables d’un geste (jamais supprimés, D-64)', () => {
     const v = view(state({ self: { name: 'Rémi' }, people: [durand], withdrawn: [{ scope: 'person', person: 'Rémi', kind: 'off', from: '2031-03-10', to: '2031-03-12', part: 'am', key: '', removedAt: '2031-01-01T00:00:00Z', removedBy: 'Rémi', account: null }, { scope: 'person', person: 'Autre', kind: 'off', from: '2031-04-01', to: '2031-04-01', part: 'day', key: '', removedAt: 'x', removedBy: 'x', account: null }] }));
     const out = html(props(v));
-    expect(out).toContain('Jour non travaillé du 10 mars 2031 au 12 mars 2031 (matin) — retiré');
+    expect(out).toContain('Jour non travaillé du 10/03/2031 au 12/03/2031 (matin) — retiré');
     expect(out).toContain('Rétablir');
     expect(out).not.toContain('1er avril 2031');
     // Rien de vide affiché (S4, D-450) : sans jour retiré, pas de liste des jours retirés.
@@ -100,9 +99,7 @@ describe('CAL-c : brouillon et valeurs absolues', () => {
     expect(draftProblem({ ...emptyDraft(), rhythms: [{ ...emptyRhythm('2031-01-01'), two: true, anchor: '2031-01-02' }] })).toMatch(/commence un lundi/);
     expect(draftProblem(emptyDraft())).toBeNull();
   });
-  it('dates en toutes lettres', () => {
-    expect(frDate('2031-03-10')).toBe('10 mars 2031');
-    expect(frDate('2031-06-01')).toBe('1er juin 2031');
-    expect(spanText({ from: '2031-03-10', to: '2031-03-10', part: 'pm' })).toBe('le 10 mars 2031 (après-midi)');
+  it('dates écrites comme partout (charte §7)', () => {
+    expect(spanText({ from: '2031-03-10', to: '2031-03-10', part: 'pm' })).toBe('le 10/03/2031 (après-midi)');
   });
 });

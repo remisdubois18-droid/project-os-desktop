@@ -20,7 +20,6 @@
  */
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { applyNodeChanges, Background, Controls, Handle, NodeResizer, Position, ReactFlow, type AriaLabelConfig, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
 import { DIAGRAM_LIMITS, type DiagramColor, type WhiteboardModel, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
 import { toolShape, toWhiteboardFlowEdges, toWhiteboardFlowImages, toWhiteboardFlowNodes, type WhiteboardAnyFlowNode, type WhiteboardImageData, type WhiteboardNodeData, type WhiteboardTool } from './whiteboard-flow';
 import WhiteboardInk from './whiteboard-ink';

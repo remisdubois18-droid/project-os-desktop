@@ -1,6 +1,6 @@
 /**
  * UI-FRISE (D-255) — contraste AA des barres de frise « à faire » et « annulé » en thème clair.
- * Les jetons sont lus dans `styles.css` (blocs `:root` et `:root[data-theme='dark']`), aucune valeur recopiée sauf les références
+ * Les jetons sont lus dans `jetons.css` (blocs `:root` et `:root[data-theme='dark']`), aucune valeur recopiée sauf les références
  * « avant » du thème sombre et des autres barres, qui doivent rester inchangées.
  * `lum` et `ratio` reprennent la méthode de `ui-sombre-couleurs.test.ts` (non exportés là-bas : copie de la méthode, signalée au journal).
  */
@@ -11,7 +11,7 @@ const nodeFs = 'node:fs';
 const nodeCp = 'node:child_process';
 const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string };
 const cp = (await import(nodeCp)) as { execFileSync(c: string, a: string[], o: { encoding: 'utf8' }): string };
-const styles = fs.readFileSync(cheminDe(new URL('../../src/renderer/styles.css', import.meta.url)), 'utf8');
+const styles = fs.readFileSync(cheminDe(new URL('../../src/renderer/jetons.css', import.meta.url)), 'utf8');
 
 const nocomment = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 function block(css: string, selector: string): string {
@@ -66,11 +66,11 @@ describe('frise : contraste des barres en thème clair', () => {
 
 describe('frise : rien d’autre ne bouge', () => {
   it('thème sombre : valeurs d’avant', () => {
-    expect(dark['--timeline-todo']).toBe('#7ea2e6');
+    expect(dark['--timeline-todo']).toBe('#8b93f8'); // D-374
     expect(dark['--timeline-cancelled']).toBe('#9aa6b8');
   });
   it('autres barres et texte : valeurs claires d’avant', () => {
-    expect(light['--primary']).toBe('#2b5797');
+    expect(light['--primary']).toBe('#4f46e5'); // D-374
     expect(light['--on-accent']).toBe('#ffffff');
     expect(ratio(light['--on-accent']!, light['--primary']!)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(light['--on-accent']!, light['--success']!)).toBeGreaterThanOrEqual(4.5);

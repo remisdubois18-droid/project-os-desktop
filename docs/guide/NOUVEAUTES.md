@@ -341,10 +341,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   effacée (le nombre se change ; les réglages déjà faits ne changent pas).
 - Réunions : une note ou une correction du compte rendu tapée sans être enregistrée n’est plus copiée en clair dans les
   fichiers du navigateur de l’application ; sa copie de secours est gardée dans l’espace chiffré et toujours proposée à la
-  reprise. Les copies laissées par une version précédente sont reprises dans l’espace dès qu’une réunion de cet espace est
-  ouverte. Leur texte disparaît des fichiers de l’application au démarrage suivant, quand toutes ont été reprises. Celles
-  d’un projet clôturé, d’une réunion annulée ou supprimée, ou d’un espace pas rouvert attendent, encore lisibles. Tant
-  qu’il en reste une, rien n’est effacé.
+  reprise. Les copies laissées par une version précédente sont reprises dès l’ouverture de leur espace. Un encadré montre
+  celles qui ne peuvent pas l’être (réunion annulée ou supprimée, projet clôturé, autre espace) : vous les copiez ou les
+  supprimez une à une. Quand il n’en reste aucune, leur texte disparaît des fichiers de l’application au démarrage suivant.
 - Envoi à une IA en ligne : les mentions de santé (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de
   passe ou clés annoncés (« mot de passe : … ») sont remplacés par des étiquettes (« Santé 1 », « Secret 1 ») avant
   l’envoi, comptés à l’aperçu et remis en clair dans la réponse sur ce poste.
@@ -506,11 +505,25 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   même mise à jour, sans travail entre elles, ne comptent plus que pour une. Celles des deux états d’avant restent.
 - Espace repris par un autre poste : « Sauvegarder » et le réglage de la sauvegarde programmée sont refusés avant d’écrire quoi que
   ce soit. Si la reprise survient pendant la copie, la sauvegarde est bonne et l’écran le dit.
+- Graphiques des documents : ils prennent la couleur de l’application (indigo au lieu de bleu).
+- Lecture : plus aucun texte minuscule, cinq tailles de caractères seulement, et les mêmes icônes sur tous les postes.
+- Dates : elles s’écrivent partout de la même façon, « 22/12/2026 » ou « 22/12/2026 14:05 ».
+- Messages en bas à droite : un seul à la fois, fermé après 4 secondes (plus si le texte est long), et placé à côté de la fenêtre ouverte quand il y a la
+  place. Un message qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu’à ce que vous la fermiez.
+- Planning : la colonne des noms est plus large et le titre d’une barre reste lisible sur les jours non travaillés. « Exporter la
+  frise en PDF… » se trouve maintenant dans la fenêtre « Exporter… ».
+- Fiche d’un élément : les parties de la colonne de droite sont espacées et séparées par un trait.
+- Un bouton indisponible se reconnaît à son contour en pointillé et reste lisible.
+- Couleurs : le rouge signale un retard, un blocage ou une erreur. « Haute » est maintenant une pastille neutre en gras, et le chemin
+  critique du Gantt un contour épais avec « ! ».
+- Studio des méthodes : un seul bouton bleu, « Enregistrer le brouillon » quand il reste des changements, sinon « Publier… ».
 - Chaque projet peut avoir son propre dossier, où vous voulez (Fiche projet, « Choisir le dossier de ce projet… »). Ses
   documents s’y ouvrent avec Word ou l’Explorateur, même sans Project OS. Vos fichiers déjà présents ne sont jamais
   remplacés. « Ramener dans l’Espace de travail » fait le chemin inverse.
 - Dans ce dossier vont aussi les pièces jointes des cartes et des réunions, et un fichier Word par compte rendu validé. Les notes
   privées, le son et les transcriptions restent dans l’Espace de travail.
+- Mot de passe de l’espace oublié : une clé de secours à imprimer le rouvre. Elle se crée à l’arrivée dans un espace neuf ou dans
+  Paramètres > Coffre à mots de passe. La feuille ouvre tout : rangez-la comme la clé d’un coffre.
 
 ## 0.9.0
 

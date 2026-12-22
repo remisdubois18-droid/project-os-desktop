@@ -4,6 +4,7 @@
  * tel quel, sans bouton et sans changer la mise en page (`display: contents`, `accessibilite.css`).
  */
 import { useId, useState, type ReactNode } from 'react';
+import { Sign } from './icons';
 
 export function SmallWindowGroup({ label, children, testId }: { /** Texte du bouton. */ label: ReactNode; children: ReactNode; testId?: string }) {
   const [open, setOpen] = useState(false);
@@ -11,7 +12,7 @@ export function SmallWindowGroup({ label, children, testId }: { /** Texte du bou
   return (
     <div className={open ? 'small-group is-open' : 'small-group'} {...(testId ? { 'data-testid': testId } : {})}>
       <button type="button" className="btn btn-secondary btn-sm small-group-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
-        {label} <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+        {label} <Sign kind={open ? 'open' : 'closed'} />
       </button>
       <div className="small-group-body" id={id}>
         {children}

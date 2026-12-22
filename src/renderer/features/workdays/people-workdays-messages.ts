@@ -2,6 +2,7 @@
  * Libellés et logique pure de l'écran « Mes jours de travail » (CAL-c, D-136 Q2 et Q6, D-150) : aucun motif d'absence (jamais demandé),
  * demi-journées, rythme d'une ou de deux semaines ancré sur un lundi, rythme daté (le passé garde l'ancien). Aucune lecture de l'horloge.
  */
+import { formatDate } from '../../components/dates';
 import type { WorkcalPart, WorkcalPerson, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSpan } from '../../../core/contracts/api/workcal';
 import { dayNumber, isIsoDate } from '../../../core/domain/dates';
 
@@ -20,18 +21,10 @@ export const WITHDRAWN_NOTE = 'Un jour retiré est gardé, marqué « retiré »
 
 export const PART_LABELS: Record<WorkcalPart, string> = { day: 'Journée entière', am: 'Matin', pm: 'Après-midi' };
 export const WEEKDAY_LABELS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'] as const;
-const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'] as const;
-
-/** « 10 mars 2031 » (date civile, sans fuseau). */
-export function frDate(iso: string): string {
-  if (!isIsoDate(iso)) return iso;
-  const [y, m, d] = iso.split('-');
-  return `${Number(d)}${d === '01' ? 'er' : ''} ${MONTHS[Number(m) - 1]!} ${y}`;
-}
 
 const PART_SUFFIX: Record<WorkcalPart, string> = { day: '', am: ' (matin)', pm: ' (après-midi)' };
 export function spanText(s: WorkcalSpan): string {
-  return `${s.from === s.to ? `le ${frDate(s.from)}` : `du ${frDate(s.from)} au ${frDate(s.to)}`}${PART_SUFFIX[s.part]}`;
+  return `${s.from === s.to ? `le ${formatDate(s.from)}` : `du ${formatDate(s.from)} au ${formatDate(s.to)}`}${PART_SUFFIX[s.part]}`;
 }
 
 /** Jour de la semaine d'une semaine du rythme : travaillé en journée, le matin, l'après-midi, ou pas du tout. */
@@ -109,21 +102,21 @@ export function draftProblem(d: PersonDraft): string | null {
       if (!isIsoDate(s.from)) return `Un jour ${what} n’a pas de date de début.`;
       const to = s.to === '' ? s.from : s.to;
       if (!isIsoDate(to)) return `Un jour ${what} a une date de fin impossible.`;
-      if (dayNumber(to) < dayNumber(s.from)) return `Un jour ${what} finit avant de commencer (${frDate(s.from)}).`;
+      if (dayNumber(to) < dayNumber(s.from)) return `Un jour ${what} finit avant de commencer (${formatDate(s.from)}).`;
     }
   }
   const seen = new Set<string>();
   for (const [i, r] of d.rhythms.entries()) {
     if (r.from === '') return `Le rythme ${i + 1} n’a pas de date « À partir du » : indiquez-la, ou retirez ce rythme.`;
     if (!isIsoDate(r.from)) return 'Un rythme a une date de début impossible.';
-    if (seen.has(r.from)) return `Deux rythmes commencent le même jour (${frDate(r.from)}).`;
+    if (seen.has(r.from)) return `Deux rythmes commencent le même jour (${formatDate(r.from)}).`;
     seen.add(r.from);
     if (r.sameAsTeam) continue;
     const weeks = r.two ? r.weeks : [r.weeks[0]];
-    if (weeks.some((w) => w.every((k) => k === 'off'))) return `Le rythme du ${frDate(r.from)} ne compte aucun jour de travail.`;
+    if (weeks.some((w) => w.every((k) => k === 'off'))) return `Le rythme du ${formatDate(r.from)} ne compte aucun jour de travail.`;
     if (r.two) {
-      if (!isIsoDate(r.anchor)) return `Le rythme de deux semaines du ${frDate(r.from)} demande le lundi de sa première semaine.`;
-      if ((dayNumber(r.anchor) + 3) % 7 !== 0) return `Le rythme de deux semaines du ${frDate(r.from)} commence un lundi.`;
+      if (!isIsoDate(r.anchor)) return `Le rythme de deux semaines du ${formatDate(r.from)} demande le lundi de sa première semaine.`;
+      if ((dayNumber(r.anchor) + 3) % 7 !== 0) return `Le rythme de deux semaines du ${formatDate(r.from)} commence un lundi.`;
     }
   }
   return null;
@@ -131,7 +124,7 @@ export function draftProblem(d: PersonDraft): string | null {
 
 /** Ligne de la liste des jours retirés. */
 export const withdrawnText = (w: { kind: string; from: string; to: string; part: WorkcalPart }): string =>
-  w.kind === 'rhythm' ? `Rythme à partir du ${frDate(w.from)}` : `${w.kind === 'off' ? 'Jour non travaillé' : 'Jour travaillé'} ${spanText(w)}`;
+  w.kind === 'rhythm' ? `Rythme à partir du ${formatDate(w.from)}` : `${w.kind === 'off' ? 'Jour non travaillé' : 'Jour travaillé'} ${spanText(w)}`;
 
 /** Résumé d'une personne pour la liste : « Paul — compte », « Prestataire — sans compte ». */
 export const personOptionText = (p: { name: string; account: string | null }): string => (p.account === null ? `${p.name} (sans compte)` : p.name);

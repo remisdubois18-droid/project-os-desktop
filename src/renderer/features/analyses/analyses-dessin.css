@@ -1,17 +1,23 @@
+@layer ecrans {
 /* ANALYSES-DESSIN — bascule et vues dessinées des analyses ; classes préfixées « analyses-dessin- ». */
 .analyses-dessin-toggles { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .analyses-dessin-toggle { display: inline-flex; gap: 4px; }
-.analyses-dessin-toggle .btn[aria-pressed="true"] { border-color: var(--accent, currentColor); font-weight: 650; }
+.analyses-dessin-toggle .btn[aria-pressed="true"] { border-color: var(--accent); font-weight: var(--weight-strong); }
 .analyses-dessin-toggles p { margin: 0; flex-basis: 100%; }
 .analyses-dessin-figure { margin: 0; display: grid; gap: 8px; }
 .analyses-dessin-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper); }
 .analyses-dessin-img { display: block; max-width: none; height: auto; }
-.analyses-dessin-plan { margin: 0; white-space: pre-wrap; font: inherit; font-size: 0.9rem; }
+.analyses-dessin-plan { margin: 0; white-space: pre-wrap; font: inherit; font-size: var(--size-body); }
 .analyses-dessin-bars { display: grid; gap: 8px; }
-.analyses-dessin-grid td.analyses-dessin-cell { color: var(--analysis-cell-text); font-weight: 600; }
+.analyses-dessin-grid td.analyses-dessin-cell { color: var(--analysis-cell-text); font-weight: var(--weight-strong); }
 .analyses-dessin-step-0 { background: var(--analysis-cell-empty); }
 .analyses-dessin-step-1 { background: var(--analysis-cell-1); }
 .analyses-dessin-step-2 { background: var(--analysis-cell-2); }
 .analyses-dessin-step-3 { background: var(--analysis-cell-3); }
 .analyses-dessin-step-4 { background: var(--analysis-cell-4); }
 .analyses-dessin-step-5 { background: var(--analysis-cell-5); }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.analyses-dessin-toggle .btn[aria-pressed="true"] { border-color: var(--accent); font-weight: var(--weight-strong); }
+}

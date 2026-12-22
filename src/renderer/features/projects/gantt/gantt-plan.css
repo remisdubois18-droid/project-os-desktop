@@ -1,6 +1,6 @@
+@layer ecrans {
 /*
- * D-329 : marge totale et planning de référence dessinés dans le Gantt (gabarit de la barre, `GanttBarText`), barre d'outils du planning. Feuille neuve :
- * aucune valeur d'une feuille plus ancienne n'est changée (`ui-sombre-clair-identique`).
+ * D-329 : marge totale et planning de référence dessinés dans le Gantt (gabarit de la barre, `GanttBarText`), barre d'outils du planning.
  */
 .pos-gantt .pos-gantt-float {
   position: absolute;
@@ -39,4 +39,5 @@
 }
 .gantt-ref-capture > p {
   margin: var(--space-1) 0 0;
+}
 }

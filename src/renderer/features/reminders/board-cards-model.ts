@@ -6,7 +6,8 @@
 import { BOARD_LEAD_DAYS, type BoardLeadDays } from '../../../core/contracts/api/shell';
 import { caseLateLabel, type BoardCardGroupKey, type BoardCardReminders, type CaseLine } from '../../../core/reminders/board-cards';
 import type { ReminderLine } from '../../../core/reminders/compute';
-import { badgeName, dateInWords } from './reminders-model';
+import { badgeName } from './reminders-model';
+import { formatDate } from '../../components/dates';
 
 export const BOARD_SECTION_LABEL = 'Cartes du tableau';
 export const LEAD_LABEL = 'Me prévenir';
@@ -58,5 +59,5 @@ export const CASE_GROUP_LABEL = 'Cases en retard';
 
 /** « Projet · 2 cases en retard (la plus ancienne : 25 octobre 2026) » : jamais le texte d'une case. */
 export function caseLineMeta(c: CaseLine): string {
-  return [c.line.projectName, c.line.date ? `${caseLateLabel(c.late)} (la plus ancienne : ${dateInWords(c.line.date)})` : caseLateLabel(c.late)].join(' · ');
+  return [c.line.projectName, c.line.date ? `${caseLateLabel(c.late)} (la plus ancienne : ${formatDate(c.line.date)})` : caseLateLabel(c.late)].join(' · ');
 }

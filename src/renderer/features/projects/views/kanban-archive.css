@@ -1,11 +1,12 @@
-/* Archive des cartes (T4a) : couleurs par les jetons de styles.css ; le sens est écrit (mot « Archiver », message, mention), jamais la couleur seule. */
+@layer ecrans {
+/* Archive des cartes (T4a) : couleurs par les jetons de jetons.css ; le sens est écrit (mot « Archiver », message, mention), jamais la couleur seule. */
 .kanban-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 /* Colonne étroite (154 px) : « Étiquettes » et « Archiver » tiennent sur une seule ligne, sinon la carte grandit de 32 px (d1a-kanban-ordre) ; le retour à la ligne reste le repli. */
 .kanban-card-actions .btn { padding-left: 6px; padding-right: 6px; }
 .kanban-card-archive { margin: 0; }
 .kanban-card-archive button { min-height: 24px; }
 .kanban-archive-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
-.kanban-archive-bar p { margin: 0; font-weight: 600; }
+.kanban-archive-bar p { margin: 0; font-weight: var(--weight-strong); }
 .kanban-archive-mention { margin: 4px 0; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; width: fit-content; max-width: 100%; }
 .archive-panel { display: grid; gap: 10px; }
 .archive-panel h3 { margin: 0; }
@@ -15,3 +16,4 @@
 .archive-row-title { overflow-wrap: anywhere; }
 .item-archive-section { display: grid; gap: 6px; }
 .item-archive-section p { margin: 0; }
+}

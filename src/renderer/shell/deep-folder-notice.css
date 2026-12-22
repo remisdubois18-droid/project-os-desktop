@@ -1,3 +1,4 @@
+@layer ecrans {
 /* D-455 : avertissement « dossier profond » en pastille flottante, hors du flux de la page (il ne décale plus aucun écran). */
 .deep-folder-chip {
   position: fixed;
@@ -5,7 +6,7 @@
   bottom: 16px;
   z-index: 30;
   max-width: min(420px, calc(100vw - 32px));
-  font-size: 0.85rem;
+  font-size: var(--size-small);
 }
 .deep-folder-chip > summary {
   display: inline-flex;
@@ -35,3 +36,4 @@
   box-shadow: var(--shadow-pop);
 }
 .deep-folder-chip-body p { margin: 0 0 8px; }
+}
