@@ -59,6 +59,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
   );
   const [busy, setBusy] = useState(false);
   const data = q.data ?? EMPTY;
+  const { reload } = q;
   const names = useMemo<NameLookup>(
     () => ({ column: (id) => data.allColumns.find((c) => c.id === id)?.label ?? null, label: (id) => data.labels.find((l) => l.id === id)?.name ?? null }),
     [data.allColumns, data.labels],
@@ -69,7 +70,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
       setBusy(true);
       try {
         await (call as unknown as (m: string, p: unknown) => Promise<unknown>)(method, params);
-        q.reload();
+        reload();
         if (method === 'automation.setPaused') wakeAfterPause({ projectId, paused: (params as { paused: boolean }).paused });
         return null;
       } catch (e) {
@@ -78,7 +79,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
         setBusy(false);
       }
     },
-    [data.hidden, q.reload, projectId],
+    [data.hidden, reload, projectId],
   );
   return {
     ready: skip || q.data !== undefined || q.error !== null,
@@ -90,7 +91,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
     columns: data.columns,
     labels: data.labels,
     names,
-    reload: q.reload,
+    reload,
     save: (x) => (x.id === undefined ? run('rule.create', { projectId, viewKey, name: x.name, spec: x.spec }) : run('rule.update', { projectId, id: x.id, name: x.name, spec: x.spec })),
     setEnabled: (id, enabled) => run('rule.update', { projectId, id, enabled }),
     setAside: (id, aside) => run(aside ? 'rule.archive' : 'rule.restore', { projectId, id }),
