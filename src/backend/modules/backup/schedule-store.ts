@@ -11,7 +11,7 @@
  * Lecture, du plus sûr au moins sûr :
  * - fichier absent : aucun réglage ;
  * - erreur de lecture du système (droits, fichier retenu par un antivirus) : l'erreur remonte, **rien n'est renommé** ;
- * - version plus récente (`version` > 1, écrit par un logiciel plus récent) : **lecture seule** — aucun réglage n'est
+ * - version plus récente (`version` > 3, écrit par un logiciel plus récent) : **lecture seule** — aucun réglage n'est
  *   rendu ni modifié (« mettez le logiciel à jour »), le fichier n'est jamais touché ;
  * - JSON invalide ou sans version : fichier gardé à côté (`programmation.illisible-<date>-<aléa>.json`), jamais écrasé,
  *   et l'indication « réglage illisible » rendue pour **chaque** espace jusqu'à ce qu'il refasse son réglage ;
@@ -25,7 +25,8 @@
  *
  * Règle de format : tout champ ajouté à une entrée ou au fichier fait passer `version` au numéro suivant (un logiciel plus
  * ancien lira alors le fichier en lecture seule au lieu de le réécrire sans ce champ). Version 2 : `lateSlotAt` (V-04). Elle
- * n'est écrite que pendant qu'un retard est en attente ; sinon le fichier reste en version 1, relu par tout logiciel.
+ * n'est écrite que pendant qu'un retard est en attente. Version 3 : `absent` (D-485), tant qu'une sauvegarde de la liste n'a pas tous les
+ * fichiers des dossiers de projet. Sinon le fichier reste en version 1, relu par tout logiciel.
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -38,7 +39,9 @@ import { renameWithRetrySync } from './archive';
 
 export const SCHEDULE_DIR = 'backup';
 export const SCHEDULE_FILE = 'programmation.json';
-export const SCHEDULE_FORMAT_VERSION = 2;
+export const SCHEDULE_FORMAT_VERSION = 3;
+/** Version écrite quand un retard est en attente et que rien ne manque dans les sauvegardes. */
+const LATE_FORMAT_VERSION = 2;
 /** Version écrite quand aucune entrée n'emploie de champ ajouté depuis. */
 const BASE_FORMAT_VERSION = 1;
 
@@ -70,6 +73,19 @@ const rhythmSchema = z.discriminatedUnion('kind', [
 ]);
 export type ScheduleRhythm = z.infer<typeof rhythmSchema>;
 
+/** Fichiers nommés un par un, au plus ; au-delà, seulement qu'il en manque beaucoup. */
+export const ABSENT_FILES_MAX = 200;
+/**
+ * Fichiers d'un projet absents d'une sauvegarde (D-485) : tous (dossier injoignable), certains, désignés par une empreinte (`last-copies.ts`),
+ * ou beaucoup. `why` : raison prête à montrer, gardée pour la dernière sauvegarde seulement.
+ */
+const absentFilesSchema = z.strictObject({
+  projectId: z.string().min(1).max(64),
+  files: z.union([z.literal('all'), z.literal('many'), z.array(z.string().regex(/^[0-9a-f]{16}$/)).min(1).max(ABSENT_FILES_MAX)]),
+  why: z.string().min(1).max(500).optional(),
+});
+export type AbsentFiles = z.infer<typeof absentFilesSchema>;
+
 /** Fichier écrit par la programmation (rotation « garder les N dernières », SAV-5) : identité forte, jamais un nom seul. */
 const writtenFileSchema = z.strictObject({
   /** Chemin réel du dossier où le fichier a été écrit. */
@@ -80,6 +96,8 @@ const writtenFileSchema = z.strictObject({
   /** Sel et préfixe de nonce de l'en-tête POSENC, tirés au sort par fichier. */
   salt: z.string().min(1).max(200),
   noncePrefix: z.string().min(1).max(200),
+  /** Fichiers des dossiers de projet qui n'y sont pas ; absent : ils y sont tous. */
+  absent: z.array(absentFilesSchema).min(1).optional(),
 });
 export type ScheduleWrittenFile = z.infer<typeof writtenFileSchema>;
 
@@ -121,7 +139,7 @@ const unreadableSchema = z.strictObject({
 export type ScheduleUnreadable = z.infer<typeof unreadableSchema>;
 
 const fileSchema = z.strictObject({
-  version: z.union([z.literal(BASE_FORMAT_VERSION), z.literal(SCHEDULE_FORMAT_VERSION)]),
+  version: z.union([z.literal(BASE_FORMAT_VERSION), z.literal(LATE_FORMAT_VERSION), z.literal(SCHEDULE_FORMAT_VERSION)]),
   /** Entrées brutes, validées une à une (une entrée invalide ne fait pas perdre les autres). */
   workspaces: z.record(z.string(), z.unknown()),
   unreadable: unreadableSchema.nullable().optional(),
@@ -193,7 +211,7 @@ export class ScheduleStore {
       return this.setAside();
     }
     const version = (json as { version?: unknown } | null)?.version;
-    // Tout nombre supérieur à la version connue (2, 2.5, l'infini) : écrit par un logiciel plus récent.
+    // Tout nombre supérieur à la version connue (4, 3.5, l'infini) : écrit par un logiciel plus récent.
     if (typeof version === 'number' && version > SCHEDULE_FORMAT_VERSION) {
       return { newer: true, workspaces: new Map(), unreadable: null };
     }
@@ -239,8 +257,10 @@ export class ScheduleStore {
 
   private write(data: Loaded): void {
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    const late = [...data.workspaces.values()].some((e) => typeof e === 'object' && e !== null && 'lateSlotAt' in e);
-    const content = { version: late ? SCHEDULE_FORMAT_VERSION : BASE_FORMAT_VERSION, workspaces: Object.fromEntries(data.workspaces), unreadable: data.unreadable };
+    const entries = [...data.workspaces.values()].filter((e): e is Record<string, unknown> => typeof e === 'object' && e !== null);
+    const incomplete = entries.some((e) => Array.isArray(e.files) && e.files.some((f: unknown) => typeof f === 'object' && f !== null && 'absent' in f));
+    const late = entries.some((e) => 'lateSlotAt' in e);
+    const content = { version: incomplete ? SCHEDULE_FORMAT_VERSION : late ? LATE_FORMAT_VERSION : BASE_FORMAT_VERSION, workspaces: Object.fromEntries(data.workspaces), unreadable: data.unreadable };
     this.writeFile(this.file, JSON.stringify(fileSchema.parse(content), null, 2));
   }
 

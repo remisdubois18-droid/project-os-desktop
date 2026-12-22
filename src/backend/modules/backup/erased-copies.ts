@@ -71,7 +71,8 @@ export function beforeErasureCopies(directory: string, at: string): Pick<BackupC
  * prochain : si elles en sont déjà sorties, un passage précédent ne les a pas encore effacées — plafond par passage, budget
  * de temps, erreur passagère) ; au plus `ROTATION_MAX_DELETIONS` effacements par passage. `keep` nul (tout garder) : jamais
  * remplacées. Programmation arrêtée sur ce poste (`running` faux) : pas de date. Liste suivie pleine : des sauvegardes plus
- * anciennes, sorties de la liste, peuvent encore être dans le dossier (`listFull`).
+ * anciennes, sorties de la liste, peuvent encore être dans le dossier (`listFull`). Une sauvegarde retenue pour les fichiers d'un projet
+ * dont le dossier manque aux suivantes (D-485) est comptée dans `held`, sans date.
  */
 export function scheduledCopies(
   entry: ScheduleEntry,
@@ -85,7 +86,8 @@ export function scheduledCopies(
   const beforeFiles = entry.files.filter((f) => f.createdAt < at && place(f) !== 'gone');
   const before = beforeFiles.map((f) => f.createdAt).sort();
   const rotated = beforeFiles.filter((f) => place(f) === 'rotated').length;
-  const after = entry.files.filter((f) => f.createdAt >= at && place(f) === 'rotated').length;
+  const held = beforeFiles.filter((f) => place(f) === 'held').length;
+  const after = entry.files.filter((f) => f.createdAt >= at && ['rotated', 'held'].includes(place(f))).length;
   let replacedBy: string | null = null;
   if (entry.keep !== null && rotated > 0 && running) {
     const passes = Math.max(entry.keep - after, 1) + Math.ceil(rotated / ROTATION_MAX_DELETIONS) - 1;
@@ -103,6 +105,7 @@ export function scheduledCopies(
     replacedBy,
     outside: beforeFiles.filter((f) => place(f) === 'outside').length,
     unreachable: beforeFiles.filter((f) => place(f) === 'unreachable').length,
+    ...(entry.keep !== null && held > 0 ? { held } : {}),
     listFull: entry.files.length >= SCHEDULE_FILES_MAX,
   };
 }

@@ -41,11 +41,13 @@ import { PosError } from '../../../core/contracts/errors';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
 import { READ_NONBLOCK } from '../../util/bounded-file';
 import { isWithinDirectory, realPathOf, refuseInsideDirectory } from '../../util/paths';
+import type { FolderBackup } from '../../workspace/project-folders';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 import { createArchive, publishOnReservedName } from './archive';
 import { explainBackupRefusal } from './damaged-files';
 import { peekPosencHeader, readPosencHeader } from './crypto';
+import { absentFrom, lastCopies, lastFoldersNote, trackedProjects, withoutReasons, type HeldFor, type TrackedProject } from './last-copies';
 import { recordAfterCopy } from './copy-journal';
 import type { OperationTracker } from './operation';
 import {
@@ -61,7 +63,7 @@ import {
 } from './schedule-store';
 import { FUTURE_SLACK_MS, isDue, nextSlot, retryDelay, stateTime, uncoveredSlot } from './schedule-due';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
-import { ReminderStore, SNOOZE_DAYS, createdInFuture, unscheduledState } from './reminder';
+import { ReminderStore, SNOOZE_DAYS, createdInFuture, lateFolders, noteSavedFolders, snoozeActive, unscheduledState } from './reminder';
 
 export { FUTURE_SLACK_MS, SCHEDULE_RETRY_MAX_MS, SCHEDULE_RETRY_MS, isDue, lastSlot, nextSlot, retryDelay, slotOn, type DueReason } from './schedule-due';
 
@@ -161,9 +163,9 @@ export interface PruneResult {
   /**
    * Au-delà des N gardées mais **gardés dans la liste** pour un passage suivant : `cap` (plafond du passage atteint),
    * `error` (fichier retenu, droits, effacement refusé), `absent` (pas dans ce dossier : autre clé insérée au même chemin, ou
-   * effacé à la main), `elsewhere` (autre dossier, ou dossier absent).
+   * effacé à la main), `elsewhere` (autre dossier, ou dossier absent), `last-copy` (dernière à contenir des fichiers d'un projet).
    */
-  kept: Array<PruneFile & { reason: 'cap' | 'error' | 'absent' | 'elsewhere' }>;
+  kept: Array<PruneFile & { reason: 'cap' | 'error' | 'absent' | 'elsewhere' | 'last-copy' }>;
   /** Avant la dernière incohérence de la liste, ou de même identité qu'une entrée d'avant : jamais effacés (voir `anomaly`). */
   frozen: PruneFile[];
   /**
@@ -392,12 +394,13 @@ export function previewRotation(files: readonly ScheduleWrittenFile[], keep: num
  *   lecture seule ou taille changée : la rotation la sort de sa liste sans l'effacer) ;
  * - `unreachable` : son dossier est injoignable maintenant (clé débranchée, dossier absent ou devenu un lien) : elle y est
  *   peut-être encore, sans date ;
+ * - `held` : comme `rotated`, mais gardée au-delà du nombre choisi : la dernière à contenir des fichiers d'un projet (`lastCopies`) ;
  * - `gone` : plus là (effacée à la main ou par la rotation).
  * Aucun contenu n'est lu : seuls les attributs des fichiers et des dossiers.
  */
-export type CopyPlacement = 'rotated' | 'outside' | 'unreachable' | 'gone';
+export type CopyPlacement = 'rotated' | 'held' | 'outside' | 'unreachable' | 'gone';
 
-export function copiesPlacement(files: readonly ScheduleWrittenFile[], destination: string, workspaceDir: string, now: Date): Map<ScheduleWrittenFile, CopyPlacement> {
+export function copiesPlacement(files: readonly ScheduleWrittenFile[], destination: string, workspaceDir: string, now: Date, projects: TrackedProjects = none): Map<ScheduleWrittenFile, CopyPlacement> {
   const foldCase = process.platform === 'win32' || process.platform === 'darwin';
   const sameText = (a: string, b: string) => (foldCase ? a.toLowerCase() === b.toLowerCase() : a === b);
   let destinationReal: string | null = null;
@@ -435,6 +438,7 @@ export function copiesPlacement(files: readonly ScheduleWrittenFile[], destinati
     else place = 'gone';
     out.set(f, place);
   });
+  for (const f of dryRun(files, 'next', destination, workspaceDir, now, projects)?.held.keys() ?? []) if (out.get(f) === 'rotated') out.set(f, 'held');
   return out;
 }
 
@@ -486,6 +490,44 @@ function keptWindowStart(suffix: readonly ScheduleWrittenFile[], keep: number, n
  * l'en-tête, ne l'efface pas) : le nombre annoncé peut alors dépasser le nombre effacé, jamais l'inverse.
  */
 export function trackedPresentCount(files: readonly ScheduleWrittenFile[], destination: string, workspaceDir: string, now: Date): number | null {
+  const run = dryRun(files, 'next', destination, workspaceDir, now, none);
+  if (run === null) return null;
+  const total = run.erased(1).length;
+  for (let keep = 2; keep <= 99; keep++) if (run.erased(keep).length !== Math.max(0, total - (keep - 1))) return null;
+  return total;
+}
+
+/**
+ * Nombre de sauvegardes que la rotation effacerait au prochain passage pour chaque N (rang 0 : N = 1), quand la dernière copie des
+ * fichiers d'un projet en retient (D-485) : la formule de `trackedPresentCount` ne suit plus. `null` : rien n'est retenu, ou nombre inconnu.
+ */
+export function erasedByKeep(files: readonly ScheduleWrittenFile[], destination: string, workspaceDir: string, now: Date, projects: TrackedProjects): number[] | null {
+  const run = dryRun(files, 'next', destination, workspaceDir, now, projects);
+  return run === null || run.held.size === 0 ? null : Array.from({ length: 99 }, (_, i) => run.erased(i + 1).length);
+}
+
+/** Sauvegardes au-delà des N gardées aujourd'hui, retenues parce qu'elles sont les dernières à contenir des fichiers d'un projet. */
+export function heldCopies(files: readonly ScheduleWrittenFile[], keep: number | null, destination: string, workspaceDir: string, now: Date, projects: TrackedProjects): [ScheduleWrittenFile, HeldFor[]][] {
+  const run = keep === null ? null : dryRun(files, 'last', destination, workspaceDir, now, projects);
+  return run === null ? [] : run.beyond(keep!).flatMap((f): [ScheduleWrittenFile, HeldFor[]][] => (run.held.has(f) ? [[f, run.held.get(f)!]] : []));
+}
+
+type TrackedProjects = () => readonly TrackedProject[];
+const none: TrackedProjects = () => [];
+
+interface DryRun {
+  /** Sauvegardes présentes au-delà des N gardées, retenues ou non. */
+  beyond(keep: number): ScheduleWrittenFile[];
+  /** Celles que la rotation effacerait. */
+  erased(keep: number): ScheduleWrittenFile[];
+  held: Map<ScheduleWrittenFile, HeldFor[]>;
+}
+
+/**
+ * Rotation à blanc : telle qu'après la dernière sauvegarde (`last`), ou telle qu'au passage suivant (`next`), rejoué avec une sauvegarde
+ * fictive à qui manquent les mêmes fichiers qu'à la dernière. `null` : destination absente, ou un lien.
+ */
+function dryRun(files: readonly ScheduleWrittenFile[], when: 'last' | 'next', destination: string, workspaceDir: string, now: Date, projects: TrackedProjects): DryRun | null {
   const foldCase = process.platform === 'win32' || process.platform === 'darwin';
   const sameText = (a: string, b: string) => (foldCase ? a.toLowerCase() === b.toLowerCase() : a === b);
   let destinationReal: string;
@@ -498,8 +540,21 @@ export function trackedPresentCount(files: readonly ScheduleWrittenFile[], desti
   }
   // Sauvegarde fictive datée au bout de la marge du futur : une sauvegarde déjà écrite jusqu'à `FUTURE_SLACK_MS` dans le futur
   // (horloge reculée) ne crée pas ici une anomalie que la vraie rotation, plus tard, n'aurait pas (relecture C de T-C r1).
-  const newest: ScheduleWrittenFile = { directory: destinationReal, name: '\u0000prochaine', size: 0, salt: '\u0000prochaine', noncePrefix: '', createdAt: new Date(now.getTime() + FUTURE_SLACK_MS).toISOString() };
-  const all = [...files, newest];
+  const last = files.at(-1);
+  if (when === 'last' && last === undefined) return null;
+  const newest: ScheduleWrittenFile =
+    when === 'last'
+      ? last!
+      : {
+          directory: destinationReal,
+          name: '\u0000prochaine',
+          size: 0,
+          salt: '\u0000prochaine',
+          noncePrefix: '',
+          createdAt: new Date(now.getTime() + FUTURE_SLACK_MS).toISOString(),
+          ...(last?.absent ? { absent: last.absent } : {}),
+        };
+  const all = when === 'last' ? files : [...files, newest];
   const { start } = coherentStart(all, now, foldCase);
   const frozenSalts = new Set(all.slice(0, start).map((f) => f.salt));
   const suffix = all.slice(start);
@@ -515,11 +570,9 @@ export function trackedPresentCount(files: readonly ScheduleWrittenFile[], desti
     return p;
   };
   const isNewest = (f: ScheduleWrittenFile) => f === newest;
-  const erased = (keep: number) =>
-    suffix.slice(0, keptWindowStart(suffix, keep, isNewest, present)).filter((f) => !isNewest(f) && !frozenSalts.has(f.salt) && present(f)).length;
-  const total = erased(1);
-  for (let keep = 2; keep <= 99; keep++) if (erased(keep) !== Math.max(0, total - (keep - 1))) return null;
-  return total;
+  const held = lastCopies(suffix, present, projects);
+  const beyond = (keep: number) => suffix.slice(0, keptWindowStart(suffix, keep, isNewest, present)).filter((f) => !isNewest(f) && !frozenSalts.has(f.salt) && present(f));
+  return { held, beyond, erased: (keep) => beyond(keep).filter((f) => !held.has(f)) };
 }
 
 /**
@@ -536,6 +589,9 @@ export function trackedPresentCount(files: readonly ScheduleWrittenFile[], desti
  * effacée à la main), illisible ou dans un autre dossier ne compte pas : il en reste N sur la clé insérée (« N par clé »),
  * jamais moins parce que la personne en a effacé à la main. Les plus anciennes au-delà sont les candidates, dans l'ordre de
  * la liste ; `justWritten` n'est jamais effacée. `justWritten` absente ou pas en dernier : rien n'est fait.
+ *
+ * Une candidate qui est la dernière à contenir des fichiers d'un projet reste, en plus des N (D-485, `lastCopies`) : seules comptent
+ * alors les sauvegardes dont l'identité est vérifiée ; `projects` : projets et fichiers suivis, d'après la base.
  *
  * Une candidate n'est effacée que si : son nom est un seul nom de fichier portable ; le dossier de destination est le même
  * dossier réel que celui de l'écriture et n'est pas un lien ; le fichier est ordinaire, hors de l'espace, de même taille,
@@ -570,6 +626,7 @@ export interface PruneInput {
   destination: string;
   workspaceDir: string;
   now: Date;
+  projects?: TrackedProjects;
 }
 
 /** Essais seulement : la rotation avec ses points d'injection. */
@@ -642,6 +699,14 @@ function prune(input: PruneInput, hooks: PruneHooks): PruneResult {
         return where !== 'unsafe' && where !== 'elsewhere' && presentAt(where, f);
       },
     );
+    const held = lastCopies(
+      suffix,
+      (f) => {
+        const where = locate(f);
+        return where !== 'unsafe' && where !== 'elsewhere' && identityAt(where, f, pass.open) === 'match';
+      },
+      input.projects ?? none,
+    );
     // Candidates : les plus anciennes au-delà, dans l'ordre de la liste (le plafond efface d'abord les plus anciennes).
     let parks = 0;
     for (const f of suffix.slice(0, boundary)) {
@@ -675,6 +740,10 @@ function prune(input: PruneInput, hooks: PruneHooks): PruneResult {
       }
       if (verdict === 'absent' || verdict === 'error') {
         result.kept.push({ ...item(f), reason: verdict });
+        continue;
+      }
+      if (held.has(f)) {
+        result.kept.push({ ...item(f), reason: 'last-copy' });
         continue;
       }
       const parkedName = `${PARKED_PREFIX}${randomBytes(6).toString('hex')}-${f.name}`;
@@ -767,10 +836,16 @@ const STATUS_MESSAGES: Record<Exclude<ScheduleStatus, 'off' | 'ready'>, string> 
 };
 
 /** Nombre annoncé avant de baisser N (SAV-5b) : absent sans réglage et quand il est inconnu (destination absente, cas incohérent). */
-function trackedNote(entry: ScheduleEntry | null | undefined, workspaceDir: string, now: Date): { trackedCount?: number } {
+function trackedNote(entry: ScheduleEntry | null | undefined, workspaceDir: string, now: Date, projects: TrackedProjects): Pick<ScheduleView, 'trackedCount' | 'erasedByKeep' | 'heldCopies'> {
   if (!entry) return {};
   const tracked = trackedPresentCount(entry.files, entry.destination, workspaceDir, now);
-  return tracked === null ? {} : { trackedCount: tracked };
+  const erased = erasedByKeep(entry.files, entry.destination, workspaceDir, now, projects);
+  const held = heldCopies(entry.files, entry.keep, entry.destination, workspaceDir, now, projects);
+  return {
+    ...(tracked === null ? {} : { trackedCount: tracked }),
+    ...(erased === null ? {} : { erasedByKeep: erased }),
+    ...(held.length === 0 ? {} : { heldCopies: held.map(([f, why]) => ({ fileName: f.name, createdAt: f.createdAt, projects: why.map(({ name, files }) => ({ name, files })) })) }),
+  };
 }
 
 /** Messages de rotation de l'écran : champs ajoutés seulement quand ils valent plus que zéro (absents = zéro). */
@@ -895,7 +970,7 @@ export class ScheduleRunner {
 
   async view(): Promise<ScheduleView> {
     const ev = await this.evaluate();
-    const { entry } = ev;
+    const { entry, session } = ev;
     let status = ev.status;
     const now = this.now();
     const synced = entry ? detectSyncedFolder(entry.destination) : null;
@@ -914,7 +989,8 @@ export class ScheduleRunner {
       failureStreak: entry?.failureStreak ?? 0,
       lastFileName: entry?.files.at(-1)?.name ?? null,
       ...rotationNotes(entry, now),
-      ...trackedNote(entry, this.ctx.requireSession().info.directory, now),
+      ...trackedNote(entry, session.info.directory, now, () => trackedProjects(session.db)),
+      ...lastFoldersNote(entry, session.db),
       automatic: this.ctx.app.opts.desktop === true,
       synced: synced ? { service: synced.service, root: synced.root } : null,
       localAlternative: alternative,
@@ -945,7 +1021,7 @@ export class ScheduleRunner {
         }
       }
       const reminder = unscheduledState({ now: now.getTime(), createdAt: session.info.createdAt, lastManual: lastManualEncryptedBackup(session, now)?.t ?? null, answers });
-      return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false, ...reminder };
+      return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false, ...reminder, ...(snoozeActive(answers, now.getTime()) ? {} : lateFolders(answers, session, now.getTime(), FRESHNESS_DAYS)) };
     }
     const now = this.now();
     const scheduledAt = stateTime(entry.lastSuccessAt, now);
@@ -964,6 +1040,7 @@ export class ScheduleRunner {
       stale: now.getTime() - reference > FRESHNESS_DAYS * 86_400_000,
       offer: false,
       unscheduled: null,
+      ...lateFolders(this.reminders().get(session.info.id), session, now.getTime(), FRESHNESS_DAYS),
     };
   }
 
@@ -1265,6 +1342,7 @@ export class ScheduleRunner {
         this.dropEmptyReservation(store, s, entry);
         const started = this.now();
         const target = join(entry.destination, scheduledFileName(s.info.name, s.info.id, started));
+        let missing: FolderBackup['absent'] = [];
         const info = await createArchive(
           {
             db: s.db,
@@ -1277,6 +1355,7 @@ export class ScheduleRunner {
             encryption: { password },
             // Clé de la base dans l'archive chiffrée (D-315) : restaurable sur un autre poste avec le seul mot de passe.
             workspaceKey: stationKeyOf(this.ctx.app.keys, s.info.directory),
+            onAbsentFiles: (absent) => (missing = absent),
             // Jamais de remplacement : le nom est réservé, noté dans l'état, puis l'archive y est renommée.
             publish: (archive, destination) =>
               publishOnReservedName(archive, destination, (reserved) => {
@@ -1287,6 +1366,7 @@ export class ScheduleRunner {
         );
         const header = peekPosencHeader(info.path);
         if (!header) throw new PosError('INTERNAL', 'La sauvegarde écrite n’a pas l’en-tête chiffré attendu : elle n’est pas comptée.');
+        const absent = absentFrom(s.db, info.projectFolders ?? [], missing);
         const written: ScheduleWrittenFile = {
           directory: realPathOf(dirname(info.path)),
           name: basename(info.path),
@@ -1294,7 +1374,9 @@ export class ScheduleRunner {
           createdAt: info.createdAt,
           salt: header.kdf.salt,
           noncePrefix: header.cipher.noncePrefix,
+          ...(absent ? { absent } : {}),
         };
+        noteSavedFolders(this.reminders(), s, info.projectFolders);
         const end = this.now().toISOString();
         const saved = this.writeState(s, entry, (st) => ({
           lastSuccessAt: end,
@@ -1302,7 +1384,7 @@ export class ScheduleRunner {
           lastError: null,
           failureStreak: 0,
           pendingReservation: null,
-          files: [...st.files, written],
+          files: [...st.files.map(withoutReasons), written],
         }));
         if (saved) this.unsaved.delete(unsavedKey(s, entry));
         this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size });
@@ -1340,7 +1422,7 @@ export class ScheduleRunner {
   /** Rotation « garder les N dernières » : seulement si N est choisi ; un échec n'invalide pas la sauvegarde qui vient d'être écrite. */
   private rotate(s: WorkspaceSession, saved: ScheduleEntry, written: ScheduleWrittenFile): void {
     try {
-      const result = pruneScheduledFiles({ files: saved.files, justWritten: written, keep: saved.keep, destination: saved.destination, workspaceDir: s.info.directory, now: this.now() });
+      const result = pruneScheduledFiles({ files: saved.files, justWritten: written, keep: saved.keep, destination: saved.destination, workspaceDir: s.info.directory, now: this.now(), projects: () => trackedProjects(s.db) });
       this.writeState(s, saved, (st) => ({ ...st, files: result.files }));
       if (result.deleted.length > 0) this.record(s, 'backup.pruned', { count: result.deleted.length, names: result.deleted.map((f) => f.name).slice(0, 20), keep: saved.keep });
     } catch (e) {

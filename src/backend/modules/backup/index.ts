@@ -32,7 +32,9 @@ import { exportData, writePosencExport } from './export';
 import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
-import { ScheduleRunner, attachSchedule } from './schedule';
+import { trackedProjects } from './last-copies';
+import { ReminderStore, noteSavedFolders } from './reminder';
+import { ScheduleRunner, attachSchedule, copiesPlacement } from './schedule';
 import { beforeErasureCopies, beforeUpdateCopies, lastManualBefore, scheduledCopies } from './erased-copies';
 import { declareFileLost, explainBackupRefusal, filesToCheck, replaceDamagedFile } from './damaged-files';
 import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
@@ -421,6 +423,7 @@ export const backupModule: BackendModule = {
           );
           // L'espace a pu être fermé ou repris ailleurs pendant la copie : la sauvegarde reste valable, sans inscription au journal.
           recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted });
+          if (info.encrypted) noteSavedFolders(new ReminderStore(ctx.app.opts.settingsDir), s, info.projectFolders);
           return info;
         }).catch((e: unknown) => {
           logBackupFailure(e, 'backup.create');
@@ -639,7 +642,7 @@ export const backupModule: BackendModule = {
         const at = p.at ?? now.toISOString();
         return {
           at,
-          scheduled: entry ? scheduledCopies(entry, at, now, running, session.info.directory) : null,
+          scheduled: entry ? scheduledCopies(entry, at, now, running, session.info.directory, copiesPlacement(entry.files, entry.destination, session.info.directory, now, () => trackedProjects(session.db))) : null,
           beforeUpdate: beforeUpdateCopies(session.info.directory, at),
           ...beforeErasureCopies(session.info.directory, at),
           lastManual: lastManualBefore(session, at),

@@ -35,7 +35,7 @@ export function erasedCopiesSentences(v: BackupCopiesBefore): string[] {
   } else {
     const maybe = s.unreachable === s.before ? ' peut-être' : '';
     const which = `${plural(s.before, `sauvegarde programmée en garde${maybe} une copie`, `sauvegardes programmées en gardent${maybe} une copie`)}${span(s.oldest, s.newest)}`;
-    const rotated = s.before - s.outside - s.unreachable;
+    const rotated = s.before - s.outside - s.unreachable - (s.held ?? 0);
     if (s.keep === null) out.push(`${which} : la programmation garde toutes ses sauvegardes, elles ne seront pas remplacées ; effacez-les à la main si besoin.`);
     else {
       const parts: string[] = [];
@@ -45,6 +45,10 @@ export function erasedCopiesSentences(v: BackupCopiesBefore): string[] {
             ? `les sauvegardes automatiques seront remplacées d’ici le ${dayFr(s.replacedBy)} (garder les ${s.keep} dernières), si chaque sauvegarde programmée réussit d’ici là`
             : `la sauvegarde programmée est arrêtée sur ce poste ; elles ne seront remplacées qu’après sa reprise (garder les ${s.keep} dernières)`,
         );
+      }
+      if (s.held) {
+        const which = s.held === s.before ? (s.held === 1 ? 'elle reste' : 'elles restent') : s.held === 1 ? 'une d’elles reste' : `${s.held} d’entre elles restent`;
+        parts.push(`${which} tant que les suivantes n’ont pas les fichiers d’un projet dont le dossier ne répond plus ; effacez-${s.held === 1 ? 'la' : 'les'} à la main si besoin`);
       }
       if (s.outside > 0) {
         if (s.outside === s.before) parts.push('la rotation ne les effacera pas (ancien dossier de sauvegarde, sauvegardes mises à l’écart ou en lecture seule) ; effacez-les à la main si besoin');

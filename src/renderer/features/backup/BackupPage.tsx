@@ -1,7 +1,6 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
 import { useContext, useEffect, useState } from 'react';
 import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
-import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { RETENTION_RULES } from '../../../core/retention/rules';
@@ -12,6 +11,7 @@ import { VerifyFilesCard } from './FilesToCheck';
 import { SetAsideLine } from './SetAsideLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
+import { FolderReport, HeldCopies } from './FolderReport';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
 import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
 import { formatSize } from '../../../core/domain/text';
@@ -67,7 +67,7 @@ export interface KeepLowering {
 /**
  * Baisser N (ou passer de « tout garder » à « garder N ») efface des sauvegardes à la prochaine réussite : confirmation
  * demandée (R-14 : rien n'est effacé sans choix explicite). Le nombre vient de `trackedCount` (gelées, lecture seule,
- * effacées à la main non comptées par le noyau) ; la sauvegarde suivante compte parmi les N gardées. Aucune confirmation en
+ * effacées à la main non comptées par le noyau), ou d'`erasedByKeep` quand des sauvegardes sont retenues pour les fichiers d'un projet ; la sauvegarde suivante compte parmi les N gardées. Aucune confirmation en
  * montant N, en gardant tout, au premier réglage, ni quand rien ne serait effacé ; nombre inconnu : confirmation sans nombre.
  */
 export function keepLowering(view: ScheduleView | null | undefined, keep: number | null): KeepLowering | null {
@@ -75,7 +75,7 @@ export function keepLowering(view: ScheduleView | null | undefined, keep: number
   const from = view.settings.keep;
   if (from !== null && keep >= from) return null;
   const tracked = typeof view.trackedCount === 'number' ? view.trackedCount : null;
-  const toDelete = tracked === null ? null : Math.max(0, tracked - (keep - 1));
+  const toDelete = tracked === null ? null : (view.erasedByKeep?.[keep - 1] ?? Math.max(0, tracked - (keep - 1)));
   if (toDelete === 0) return null;
   return { from, to: keep, tracked, toDelete };
 }
@@ -378,6 +378,13 @@ function ScheduleState({ data }: { data: ScheduleView }) {
           <dd>{data.nextSlotAt ? formatDateTime(data.nextSlotAt) : '—'}</dd>
         </dl>
       )}
+      {data.lastFolders && (
+        <>
+          <p className="small">Dernière sauvegarde programmée, projet par projet :</p>
+          <FolderReport folders={data.lastFolders} others={data.lastOthers ?? 0} />
+        </>
+      )}
+      {data.heldCopies && <HeldCopies copies={data.heldCopies} />}
       {!!data.frozenCount && (
         <div className="banner banner-info backup-rotation-note" data-testid="backup-schedule-frozen">
           {data.frozenCount === 1 ? '1 ancienne sauvegarde ne sera pas effacée automatiquement' : `${data.frozenCount} anciennes sauvegardes ne seront pas effacées automatiquement`} :
@@ -442,22 +449,6 @@ function FoldersNotSaved() {
   );
 }
 
-/** Dossiers de projet (D-485) dont la sauvegarde n'a pas tout pris : chacun est nommé, avec la raison. */
-function BackupFolderNotes({ folders }: { folders: readonly ProjectFolderBackupReport[] }) {
-  const notes = folders.flatMap((f) => [
-    ...(f.taken ? [] : [`${f.name} : les fichiers de son dossier ne sont pas dans cette sauvegarde. ${f.message ?? ''}`.trim()]),
-    ...(f.missing.length > 0 ? [`${f.name} : introuvables dans son dossier, donc pas sauvegardés : ${f.missing.join(', ')}.`] : []),
-  ]);
-  if (notes.length === 0) return null;
-  return (
-    <ul className="banner banner-warning" data-testid="backup-folders-missing">
-      {notes.map((n) => (
-        <li key={n}>{n}</li>
-      ))}
-    </ul>
-  );
-}
-
 /** Résultat de la dernière opération ; après une vérification, « Restaurer cette sauvegarde… » est proposé. */
 export function BackupResult({ result, onRestore }: { result: Result; onRestore: (path: string) => void }) {
   return (
@@ -470,7 +461,7 @@ export function BackupResult({ result, onRestore }: { result: Result; onRestore:
             {formatSize(result.info.size)} · <SummaryLine summary={result.info.summary} />
             {result.info.encrypted ? ' · chiffrée' : ''}
           </p>
-          <BackupFolderNotes folders={result.info.projectFolders ?? []} />
+          <FolderReport folders={result.info.projectFolders ?? []} others={result.info.summary.projects - (result.info.projectFolders?.length ?? 0)} />
         </>
       )}
       {result.kind === 'inspected' && (

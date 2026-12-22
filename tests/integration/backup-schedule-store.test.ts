@@ -149,7 +149,7 @@ describe('fichier illisible, version plus récente, erreur de lecture', () => {
   it('version plus récente : lecture seule, jamais renommé ni réécrit', () => {
     const store = setup();
     mkdirSync(store.dir, { recursive: true });
-    const future = JSON.stringify({ version: 3, workspaces: { 'ws-a': { nouveau: true } } });
+    const future = JSON.stringify({ version: 4, workspaces: { 'ws-a': { nouveau: true } } });
     writeFileSync(store.file, future);
     expect(store.get('ws-a')).toEqual({ entry: null, unreadable: null, newer: true });
     expect(() => store.set('ws-a', entry())).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
@@ -242,7 +242,7 @@ describe('corrections de la relecture ciblée du 2026-10-24', () => {
   it('toute version numérique supérieure : lecture seule', () => {
     const store = setup();
     mkdirSync(store.dir, { recursive: true });
-    for (const text of ['{"version":2.5,"workspaces":{}}', '{"version":1e309,"workspaces":{}}']) {
+    for (const text of ['{"version":3.5,"workspaces":{}}', '{"version":1e309,"workspaces":{}}']) {
       writeFileSync(store.file, text);
       expect(store.get('ws-a').newer).toBe(true);
       expect(readFileSync(store.file, 'utf8')).toBe(text);
