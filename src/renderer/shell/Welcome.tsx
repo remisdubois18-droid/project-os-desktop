@@ -21,7 +21,7 @@ import { MoreHelp } from '../components/MoreHelp';
 import { PasswordStrength } from '../components/password-strength';
 import { WORKSPACE_PASSWORD_MIN, workspacePasswordProblem } from '../../core/domain/workspace-password';
 import type { RecoverySheet } from '../../core/domain/recovery-key';
-import { offerRecovery } from '../components/recovery/offer';
+import { offerRecovery, takeReopening } from '../components/recovery/offer';
 import { emptyRecoveryWords, recoveryWordsComplete, RecoveryWordsInput, unknownWordsOf } from '../components/recovery/RecoveryWordsInput';
 import { sheetDay } from '../components/recovery/texts';
 import { PASSWORD_FORGOTTEN_TEXT } from '../../core/ui/how-to';
@@ -144,7 +144,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   };
   /** Espace chiffré à ouvrir dont la clé n'est pas sur ce poste : saisie de son mot de passe (D-315). */
   /** `takeOver` : reprise du verrou d'un autre poste confirmée, en attente du mot de passe (FSE-01) ; elle suit la saisie. */
-  const [keyPrompt, setKeyPrompt] = useState<{ directory: string; recovery: RecoverySheet | boolean; takeOver?: { host: string; since: string } } | null>(null);
+  const [keyPrompt, setKeyPrompt] = useState<{ directory: string; recovery: RecoverySheet | boolean; passwordless?: boolean; takeOver?: { host: string; since: string } } | null>(null);
   /** « J'ai ma clé de secours » (D-485) : mots recopiés de la feuille, en mémoire de cet écran seulement ; `null` : on saisit le mot de passe. */
   const [sheetWords, setSheetWords] = useState<string[] | null>(null);
   const [openPassword, setOpenPassword] = useState('');
@@ -155,9 +155,28 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const keyId = useId();
   /** Espace antérieur au chiffrement : protection par un mot de passe à accepter avant de l'ouvrir (SEC-N02). */
   const [protectPrompt, setProtectPrompt] = useState<{ directory: string } | null>(null);
+  /**
+   * Clé absente de ce poste : demande le mot de passe, ou directement les mots de la feuille quand l'espace n'a pas de mot de passe
+   * (D-485). `false` : ni l'un ni l'autre n'est possible, le message du refus reste.
+   */
+  const askKey = (directory: string, refusal: { code: string; details?: unknown }, takeOver?: { host: string; since: string }): boolean => {
+    const needed = keyNeeded(refusal);
+    const recovery = recoveryOf(refusal);
+    if (!needed || (!needed.passwordSet && !recovery)) return false;
+    setKeyPrompt({ directory, recovery, ...(needed.passwordSet ? {} : { passwordless: true }), ...(takeOver ? { takeOver } : {}) });
+    setSheetWords(needed.passwordSet ? null : emptyRecoveryWords());
+    return true;
+  };
+  // « Fermer l'espace et utiliser la feuille » (Coffre à mots de passe) : la saisie des mots s'ouvre tout de suite.
+  useEffect(() => {
+    const target = takeReopening();
+    if (!target) return;
+    setKeyPrompt({ directory: target.directory, recovery: target.sheet });
+    setSheetWords(emptyRecoveryWords());
+  }, []);
   // Réouverture du démarrage refusée faute de clé sur ce poste (D-315) : même saisie, pour le dernier espace.
   useEffect(() => {
-    if (startupDirectory && keyNeeded(startupError)?.passwordSet) setKeyPrompt({ directory: startupDirectory, recovery: recoveryOf(startupError) });
+    if (startupDirectory && startupError) askKey(startupDirectory, startupError);
     // D-372 : réouverture du démarrage refusée faute de documents : même invite qu'à l'ouverture (dossier, ou ouvrir sans eux).
     if (startupDirectory && startupError && missingDocumentsFile(startupError)) {
       setDocsPrompt({ directory: startupDirectory, original: new ApiError(startupError.code, startupError.message, startupError.details) });
@@ -286,12 +305,11 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     } catch (e) {
       const err = toApiError(e);
       // Espace chiffré venu d'un autre poste (D-315) : saisie du mot de passe de l'espace au lieu de l'impasse.
-      if (keyNeeded(err)?.passwordSet) {
+      if (askKey(directory, err)) {
         setOpenPassword('');
         // Compteur propre à l'espace demandé (NOV-23) : les refus d'un autre espace ne comptent pas ici.
         setOpenFailures(0);
         setOpenRemember(false);
-        setKeyPrompt({ directory, recovery: recoveryOf(err) });
         return null;
       }
       // Espace antérieur au chiffrement (SEC-N02) : jamais protégé sans accord ; mot de passe à choisir.
@@ -443,10 +461,9 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           setDocsPrompt({ directory: lock.directory, original: err, takeOver: takeOverLock });
           return;
         }
-        if (!keyNeeded(err)?.passwordSet) throw e;
+        if (!askKey(lock.directory, err, takeOverLock)) throw e;
         setOpenPassword('');
         setOpenRemember(false);
-        setKeyPrompt({ directory: lock.directory, recovery: recoveryOf(err), takeOver: takeOverLock });
       }
     });
 
@@ -771,11 +788,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
                 <Button
                   onClick={() => {
                     setSheetWords(null);
+                    if (keyPrompt.passwordless) setKeyPrompt(null);
                     setError(null);
                   }}
                   disabled={busy}
                 >
-                  Revenir au mot de passe
+                  {keyPrompt.passwordless ? 'Ne pas ouvrir' : 'Revenir au mot de passe'}
                 </Button>
               </div>
             </form>

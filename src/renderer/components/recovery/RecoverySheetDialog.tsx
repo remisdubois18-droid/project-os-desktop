@@ -47,6 +47,10 @@ export function RecoverySheetDialog({ replacing, onClose }: { replacing: boolean
   useLockGuard(sheet !== null, 'save', () => {
     setSheet(null);
     setPassword('');
+    setPrinted(false);
+    setPlaces(null);
+    setCopied({});
+    setWrong([]);
     return Promise.resolve(true);
   });
 

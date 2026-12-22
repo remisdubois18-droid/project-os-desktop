@@ -697,7 +697,7 @@ export class BackendApp {
       renewedFile = renewed;
     }
     const record = () => {
-      if (renewedFile) storeRecoveryReference(session.db, renewedFile, session.info.id);
+      if (renewedFile) storeRecoveryReference(session.db, recoveryReference(session.db), renewedFile);
       session.record({
         projectId: null,
         entityKind: 'workspace',
@@ -780,7 +780,7 @@ export class BackendApp {
     const session = this.requireSession();
     if (!session.openedWithRecovery) throw new PosError('FORBIDDEN', 'Cet espace n’a pas été ouvert avec sa clé de secours : changez son mot de passe dans le Coffre à mots de passe.');
     const changed = this.changePassword(undefined, password, false, true);
-    session.openedWithRecovery = false;
+    session.openedWithRecovery = null;
     return changed;
   }
 

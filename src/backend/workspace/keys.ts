@@ -81,8 +81,11 @@ const WrapSchema = z.strictObject({
   tag: z.string().max(32),
 });
 
-/** Clé de secours du fichier de clé : partie publique de la feuille, et la clé de données fermée pour elle. */
-const RecoveryBlockSchema = z.strictObject({ publicKey: PublicKeySchema, createdAt: z.string().max(64), envelope: RecoveryEnvelopeSchema });
+/**
+ * Clé de secours du fichier de clé : partie publique de la feuille, et la clé de données fermée pour elle. `workspaceId` : espace pour
+ * lequel l'enveloppe a été fermée ; une copie restaurée sous une nouvelle identité garde l'ancien jusqu'à sa première ouverture.
+ */
+const RecoveryBlockSchema = z.strictObject({ publicKey: PublicKeySchema, createdAt: z.string().max(64), workspaceId: z.string().max(256), envelope: RecoveryEnvelopeSchema });
 export type RecoveryBlock = z.infer<typeof RecoveryBlockSchema>;
 
 const KeyFileV1Schema = z.strictObject({
