@@ -120,6 +120,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     // 2. Onglet « Communications » du projet : la phrase de l'espace est celle employée ; phrase du projet enregistrée.
     await ouvrirProjet(page, 'Refonte');
     await ongletProjet(page, 'Communications', { exact: true });
+    await autresGestes(page, 'Texte d’envoi des comptes rendus');
     const pj = page.locator('[data-mailsend-phrase="project"]');
     await expect(pj.locator('[data-mailsend-phrase-source="workspace"]')).toBeVisible();
     await expect(pj.getByLabel('Phrase', { exact: true })).toHaveValue(ESPACE);
@@ -164,6 +165,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
 
     // 5. « Revenir à la phrase de l'espace » : les deux panneaux reprennent la phrase de l'espace.
     await ongletProjet(page, 'Communications', { exact: true });
+    await autresGestes(page, 'Texte d’envoi des comptes rendus');
     await pj.getByRole('button', { name: 'Revenir à la phrase de l’espace' }).click();
     await expect(pj.locator('[data-mailsend-phrase-saved]')).toHaveText('Réglage retiré.');
     await expect(pj.locator('[data-mailsend-phrase-source="workspace"]')).toBeVisible();
@@ -176,6 +178,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     // 6. Relance 1 (m4) : une phrase réglée ailleurs pendant une modification n'efface pas le brouillon ; l'écran le dit et
     //    propose de reprendre la version reçue. (Réglée ici par l'API, hors de ce formulaire, comme une phrase reçue.)
     await ongletProjet(page, 'Communications', { exact: true });
+    await autresGestes(page, 'Texte d’envoi des comptes rendus');
     const pjField = pj.getByLabel('Phrase', { exact: true });
     await pjField.fill('Mon brouillon : {{reunion}}');
     const current = await api<{ project: { rev: number } }>(page, 'mailsend.phrase', { projectId: project.id });

@@ -83,7 +83,7 @@ export function PersonCapacityEditor({
             <option value="week">par semaine</option>
             <option value="month">par mois</option>
           </select>
-          <Button type="submit" size="sm" disabled={busy || value.trim() === ''}>
+          <Button data-shortcut="save" type="submit" size="sm" disabled={busy || value.trim() === ''}>
             Enregistrer
           </Button>
           {invalid && (

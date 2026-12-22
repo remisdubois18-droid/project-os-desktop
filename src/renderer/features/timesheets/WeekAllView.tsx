@@ -33,6 +33,7 @@ import {
 } from './week-all';
 import type { Draft } from './model';
 import type { TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
+import { Sign } from '../../components/icons';
 
 const NO_DRAFT: Draft = new Map();
 const NO_PERSON =
@@ -249,7 +250,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
                           <tr data-timesheets={`tous-groupe-${key}`}>
                             <th scope="row" colSpan={days.length + 2}>
                               <button type="button" className="link-button" aria-expanded={isOpen} onClick={() => toggle(`${key}:${p.projectId}`)}>
-                                {isOpen ? '▾' : '▸'} {label} ({rows.length})
+                                <Sign kind={isOpen ? 'open' : 'closed'} /> {label} ({rows.length})
                               </button>
                             </th>
                           </tr>
@@ -335,7 +336,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
               )}
               {editable && (
                 <div className="timesheets-actions">
-                  <Button type="submit" variant="primary" disabled={busy || pending === 0 || invalid}>
+                  <Button data-shortcut="save" type="submit" variant="primary" disabled={busy || pending === 0 || invalid}>
                     Enregistrer la semaine
                   </Button>
                   <Button onClick={onCancel} disabled={busy || drafts.size === 0}>

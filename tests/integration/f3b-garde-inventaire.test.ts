@@ -153,7 +153,7 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
-  ...Object.fromEntries(['ui.keepUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['ui.keepUnsaved', 'ui.claimUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
 };
 
 // BAO-17 (ajout seul, D-259) : priorités du portefeuille — la note d'un projet passe par `assertWritable` (balayage statique du
@@ -311,6 +311,23 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'retention.reminderShown',
   'retention.eraseNow',
   'retention.reportSeen',
+  // D-485 : dossier d'un projet sur ce poste (chemin et fiche), sans écriture dans le projet.
+  'projectfolder.state',
+  'projectfolder.list',
+  'projectfolder.check',
+  'projectfolder.issues',
+  'projectfolder.move',
+  'projectfolder.bringBack',
+  'projectfolder.resume',
+  'projectfolder.cancel',
+  'projectfolder.findFile',
+  'projectfolder.settle',
+  'projectfolder.relocate',
+  'projectfolder.accept',
+  'projectfolder.restoreMarker',
+  'projectfolder.recover',
+  // Même dossier : la copie de travail effacée y est recréée depuis la dernière version, sans changer le document.
+  'documents.recreateWorkingCopy',
   'assistantSettings.setDataClasses',
   'assistantSettings.acceptDataClasses',
   'assistantFill.formulaPreview',

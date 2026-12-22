@@ -15,6 +15,7 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
+import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
@@ -63,7 +64,7 @@ function Rows({ section, ctx, columns, shown }: { section: RaidSection; ctx: Pro
   const visible = columns.filter((c) => shown.has(c.key));
   return (
     <div className="table-wrap">
-      <table className="table raid-table">
+      <table aria-label={section.label} className="table raid-table">
         <thead>
           <tr>
             <th scope="col">Réf.</th>
@@ -229,6 +230,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="raid" data-raid="vue">
+      <SmallWindowGroup label="Sélection et tri" testId="raid-tools">
       <div className="raid-toolbar">
         <FormField label="Sélection" htmlFor="raid-scope">
           <select id="raid-scope" value={scope} onChange={(e) => setScope(e.target.value as RaidScope)}>
@@ -243,6 +245,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           </select>
         </FormField>
       </div>
+      </SmallWindowGroup>
       {view.issues.length > 0 && (
         <div className="banner banner-warning" role="status" data-raid="anomalies">
           <strong>Le bloc « modules.raid » de la méthode est invalide.</strong>

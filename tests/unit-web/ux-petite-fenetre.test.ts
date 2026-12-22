@@ -37,7 +37,9 @@ describe('UI-12 — menu repliable au clavier', () => {
   it('le bouton « Menu » pilote la barre latérale ; voile nommé, menu replié au départ', () => {
     const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(WorkspaceLayout, { workspace })));
     expect(html).toContain('class="nav-toggle"');
-    expect(html).toContain('aria-expanded="false"');
+    // Sans fenêtre mesurable, la règle de la grande fenêtre s'applique : menu montré à côté de la page (ERG-04), non déplié par-dessus.
+    expect(html).toMatch(/class="nav-toggle" aria-expanded="true"/);
+    expect(html).not.toContain('nav-hidden');
     expect(html).toContain('aria-controls="workspace-menu"');
     expect(html).toContain('id="workspace-menu"');
     expect(html).toContain('class="nav-scrim"');

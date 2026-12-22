@@ -8,6 +8,7 @@ import { canOpenDirectly } from '../../../core/documents/program-files';
 import { activeContentWarning, NOT_OPENABLE_SHOWN } from './open-warning';
 import { plural } from '../../components/text';
 import { useQuery } from '../../api/hooks';
+import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -36,6 +37,7 @@ import { CardComments, versionTopic } from '../projects/CardComments';
 // D-288 (Doc-F, ajout) : relevé de préservation sur la ligne d'une version, original gardé d'un ancien format converti.
 import { ExportOriginalAction, VersionChangesAction } from './VersionPreservation';
 import { packageFormatOf } from '../../../core/documents/package-diff';
+import { Sign } from '../../components/icons';
 import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
 
@@ -104,7 +106,7 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
       )}
       {r && !r.unavailable && r.divergences.length === 0 && (
         <p className="documents-ok" role="status">
-          Aucun écart : le document correspond aux données de référence (comparaison avec la génération v{r.baseVersion}).
+          <Sign kind="yes" /> Aucun écart : le document correspond aux données de référence (comparaison avec la génération v{r.baseVersion}).
         </p>
       )}
       {r && r.divergences.length > 0 && (
@@ -115,7 +117,7 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
             données.
           </p>
           <div className="table-wrap">
-            <table className="table documents-divergences">
+            <table aria-label="Écarts avec les données de référence" className="table documents-divergences">
               <thead>
                 <tr>
                   <th scope="col">Emplacement</th>
@@ -413,9 +415,17 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
     await run(() => call('shell.openPath', { path: target.path }), target.readOnly ? 'Version ouverte en consultation (lecture seule)' : 'Document ouvert dans l’éditeur du poste');
   };
 
+  const findFile = () =>
+    run(
+      async () => {
+        const filePath = await call('shell.chooseFile', { title: 'Où est le fichier de ce document ?' });
+        return filePath === null ? null : call('projectfolder.findFile', { documentId, filePath });
+      },
+      (found) => (found === null ? '' : `Fichier retrouvé : ${found.fileName}`),
+    );
 
   return (
-    <article className="documents-document" data-document-ref={d.item.ref}>
+    <article className="documents-document" data-document-ref={d.item.ref} {...typingRecord('document', documentId)}>
       <header className="documents-header">
         <div>
           <h2>
@@ -481,7 +491,27 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
           </Button>
         </div>
       )}
-      {d.workingCopy === 'missing' && d.currentVersion !== null && (
+      {d.workingCopy === 'unreachable' && (
+        <div className="banner banner-warning" role="status">
+          Le fichier de ce document ne peut pas être lu : le dossier du projet est absent, ou un autre logiciel tient le fichier. La carte « Dossier du projet » de la Fiche projet dit si le dossier répond.
+        </div>
+      )}
+      {d.workingCopy === 'missing' && d.inProjectFolder === true && (
+        <div className="banner banner-warning documents-banner" role="status">
+          Le fichier de ce document est introuvable dans le dossier du projet. Il a pu être renommé, déplacé ou effacé.
+          {writable && (
+            <>
+              <Button size="sm" disabled={busy} onClick={() => void findFile()}>
+                Retrouver le fichier…
+              </Button>
+              <Button size="sm" disabled={busy} onClick={() => void run(() => call('documents.recreateWorkingCopy', { documentId }), 'Fichier recréé')}>
+                Le recréer depuis la version {d.currentVersion}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {d.workingCopy === 'missing' && d.inProjectFolder !== true && d.currentVersion !== null && (
         <div className="banner banner-warning" role="status">
           La copie de travail a été supprimée du disque : elle sera recréée à partir de la version {d.currentVersion} à la prochaine ouverture.
         </div>
@@ -550,7 +580,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
           <p className="muted">Aucune version : générez ce document depuis un modèle ou importez un fichier.</p>
         ) : (
           <div className="table-wrap">
-            <table className="table documents-versions">
+            <table aria-label="Versions du document" className="table documents-versions">
               <thead>
                 <tr>
                   <th scope="col">Version</th>
@@ -674,7 +704,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
                   </p>
                 )}
                 {absent.length === 0 ? (
-                  <p className="documents-ok">{toWrite.length > 0 ? 'Toutes les valeurs reliées à une donnée étaient renseignées.' : 'Toutes les valeurs étaient renseignées.'}</p>
+                  <p className="documents-ok"><Sign kind="yes" /> {toWrite.length > 0 ? 'Toutes les valeurs reliées à une donnée étaient renseignées.' : 'Toutes les valeurs étaient renseignées.'}</p>
                 ) : (
                   <>
                     <p>{plural(absent.length, 'valeur absente signalée', 'valeurs absentes signalées')} dans le document par un marqueur surligné :</p>

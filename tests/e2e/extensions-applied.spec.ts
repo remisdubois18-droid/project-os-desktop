@@ -21,7 +21,7 @@ import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
 import { rubriqueProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { montrerMenu, rubrique } from './helpers/espaces';
 
 /**
  * Amène le compte rendu au milieu de son cadre `.table-wrap` et de la page, sur les DEUX axes. Le tableau de l'activité
@@ -224,6 +224,8 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   for (const [width, zoom] of [[960, 1], [1024, 1], [1024, 1.25]] as const) {
     const label = `fenêtre de ${width} px à ${zoom * 100} %`;
     if (!(await resize(label, width, zoom))) continue;
+    // Sous 1200 px, le menu se replie seul (ERG-04) et le tableau tient en entier : montré, il laisse le cas étroit à éprouver.
+    await montrerMenu(page);
     expect(await frame.evaluate((el) => el.scrollWidth > el.clientWidth), `${label} : défilement horizontal du tableau`).toBe(true);
     await centerInView(notice);
     await expect(notice, label).toBeInViewport({ ratio: 1 });

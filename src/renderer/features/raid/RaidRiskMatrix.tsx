@@ -53,7 +53,7 @@ function Matrix({ register, matrix, rows, shown, ctx }: { register: RiskRegister
       <h3 className="raid-matrix-title">
         Matrice {matrix.probabilityLabel.toLowerCase()} × {matrix.impactLabel.toLowerCase()}
       </h3>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Matrice des risques">
         <table className="risks-matrix">
           <caption className="sr-only">
             Effectif des risques par case : lignes = {matrix.impactLabel}, colonnes = {matrix.probabilityLabel}. Chaque case indique son niveau et
@@ -136,7 +136,7 @@ function Matrix({ register, matrix, rows, shown, ctx }: { register: RiskRegister
             </ul>
           )}
         </div>
-        <div className="risks-legend" aria-label="Légende des niveaux">
+        <div className="risks-legend" role="group" aria-label="Légende des niveaux">
           <strong>Niveaux :</strong>
           <ul className="risks-inline-list">
             {register.legend.map((l) => (

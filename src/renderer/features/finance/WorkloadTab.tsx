@@ -17,11 +17,12 @@ import { NotConfigured } from './BudgetTab';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { MergeProposals, usePeopleChanged } from '../../components/people-context';
 import { capacityChanged, useSavePersonCapacity } from '../../components/person-capacity';
+import { Sign } from '../../components/icons';
 
 /** Bouton « Enregistrer » d'une capacité : inactif tant que la valeur ne change pas. */
 function SaveCapacityButton({ changed, disabled }: { changed: boolean; disabled: boolean }) {
   return (
-    <Button type="submit" size="sm" disabled={disabled || !changed}>
+    <Button data-shortcut="save" type="submit" size="sm" disabled={disabled || !changed}>
       Enregistrer
     </Button>
   );
@@ -88,7 +89,7 @@ function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
         <p className="muted small">Aucune charge renseignée sur les éléments du projet.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table finance-workload">
+          <table aria-label="Charge et capacité par personne" className="table finance-workload">
             <thead>
               <tr>
                 <th scope="col">Ressource</th>
@@ -116,7 +117,7 @@ function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
                     {r.overloadedPeriods > 0 && <span className="finance-flag finance-flag-danger">Surcharge</span>}
                     {/* Origine des jours de travail comptés (CAL-g, D-136 Q1) : le serveur compte, l'écran le dit. */}
                     {r.days && (
-                      <span className="finance-days muted small" data-finance="jours-ressource" style={{ display: 'block', fontWeight: 'normal' }}>
+                      <span className="finance-days muted small" data-finance="jours-ressource" style={{ display: 'block', fontWeight: 'var(--weight-normal)' }}>
                         {workloadDaysLabel(r.days)}
                       </span>
                     )}
@@ -143,7 +144,7 @@ function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
                       title={c.contributions.map((x) => `${x.ref} ${x.title} : ${formatAmount(x.load)} ${w.unit}`).join('\n')}
                     >
                       {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${w.unit}`}
-                      {c.overload && <span className="finance-overload-mark"> ▲ surcharge</span>}
+                      {c.overload && <span className="finance-overload-mark"> <Sign kind="warning" /> surcharge</span>}
                       {/* Capacité de la période, dite seulement quand elle est réduite des jours non travaillés (CAL-g, Q6 (a)). */}
                       {c.capacity !== undefined && (
                         <span className="finance-period-capacity muted small" data-finance="capacite-periode" style={{ display: 'block' }}>

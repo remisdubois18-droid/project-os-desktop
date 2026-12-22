@@ -59,7 +59,7 @@ const ECHELLES_NIVEAUX: [string, string][] = [
 function ScaleTable({ rows }: { rows: [string, string][] }) {
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table aria-label="Niveaux et lecture simple" className="table">
         <thead>
           <tr>
             <th scope="col">Niveau</th>
@@ -106,7 +106,7 @@ function EchellesExemple() {
         produit des deux rangs. Elle est calculée par l’application ; vous ne la saisissez pas.
       </p>
       <div className="table-wrap">
-        <table className="table">
+        <table aria-label="Exemples de criticité" className="table">
           <thead>
             <tr>
               <th scope="col">Lecture</th>
@@ -129,7 +129,7 @@ function EchellesExemple() {
         L’exemple répartit ensuite la criticité en quatre niveaux de couleur. Le niveau retenu est le plus élevé dont le seuil est atteint.
       </p>
       <div className="table-wrap">
-        <table className="table">
+        <table aria-label="Niveaux de criticité" className="table">
           <thead>
             <tr>
               <th scope="col">Niveau</th>

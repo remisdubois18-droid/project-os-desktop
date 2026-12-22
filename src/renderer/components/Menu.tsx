@@ -10,6 +10,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './ui';
+import { Sign } from './icons';
 
 export interface MenuEntry {
   key: string;
@@ -155,7 +156,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, floating =
         {...(testId ? { 'data-testid': testId } : {})}
         {...(size ? { size } : {})}
       >
-        {label}
+        {label} <Sign kind="open" />
       </Button>
       {open && (
         <ul

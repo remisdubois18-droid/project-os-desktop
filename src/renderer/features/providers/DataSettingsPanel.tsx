@@ -149,7 +149,7 @@ export function DataSettingsPanel() {
             ))}
           </fieldset>
           <div className="providers-actions">
-            <Button size="sm" variant="primary" disabled={!changed || busy} onClick={save}>
+            <Button data-shortcut="save" size="sm" variant="primary" disabled={!changed || busy} onClick={save}>
               Enregistrer le réglage
             </Button>
             {changed && <span className="small muted">Réglage modifié, non enregistré.</span>}

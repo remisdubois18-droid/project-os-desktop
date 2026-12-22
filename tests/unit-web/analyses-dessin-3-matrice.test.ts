@@ -146,7 +146,7 @@ describe('AD-3 : à l’écran', () => {
 });
 
 describe('AD-3 : jetons `--analysis-…` (clair et sombre)', () => {
-  const css = fs.readFileSync(cheminDe(new URL('../../src/renderer/styles.css', import.meta.url)), 'utf8');
+  const css = fs.readFileSync(cheminDe(new URL('../../src/renderer/jetons.css', import.meta.url)), 'utf8');
   const block = (start: string) => {
     const i = css.indexOf(start);
     return css.slice(i, css.indexOf('\n}', i));

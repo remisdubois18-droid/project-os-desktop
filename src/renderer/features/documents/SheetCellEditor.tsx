@@ -57,7 +57,7 @@ export function SheetCellEditor({ sheets, draft, editing, onChange }: Props) {
             ) : (
               <>
                 <div className="table-wrap native-sheet-grid">
-                  <table className="table">
+                  <table aria-label={`Feuille « ${s.name} »`} className="table">
                     <thead>
                       <tr>
                         <th scope="col"><span className="sr-only">Ligne</span></th>

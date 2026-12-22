@@ -23,7 +23,7 @@ const without = <T,>(list: T[], i: number): T[] => list.filter((_, j) => j !== i
 function SpanRows({ title, hint, list, onChange, disabled, id }: { title: string; hint: string; list: SpanDraft[]; onChange: (next: SpanDraft[]) => void; disabled: boolean; id: string }) {
   return (
     <section className="workdays-block" aria-labelledby={`${id}-h`} data-testid={id}>
-      <h3 id={`${id}-h`}>{title}</h3>
+      <h3 id={`${id}-h`} aria-level={2}>{title}</h3>
       <p className="muted">{hint}</p>
       {list.length === 0 && <p className="muted">Aucun.</p>}
       <ul className="workdays-rows">
@@ -122,7 +122,7 @@ export function PersonDaysEditor({ draft, onChange, disabled }: { draft: PersonD
       <details className="workdays-more" data-testid="workdays-more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>Rythme de la semaine et jours travaillés quand même</summary>
         <section className="workdays-block" aria-labelledby="workdays-rhythm-h" data-testid="workdays-rhythms">
-          <h3 id="workdays-rhythm-h">Rythme de la semaine</h3>
+          <h3 id="workdays-rhythm-h" aria-level={2}>Rythme de la semaine</h3>
           <MoreHelp lead="Sans rythme propre, ce sont les jours de l’équipe.">
             <p>Un nouveau rythme vaut à partir de sa date : le passé garde l’ancien.</p>
           </MoreHelp>

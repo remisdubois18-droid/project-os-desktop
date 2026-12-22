@@ -1,25 +1,25 @@
-/* Module Temps passés (BAO-4) — classes préfixées « timesheets- » ; couleurs par les jetons de styles.css seulement. */
+@layer ecrans {
+/* Module Temps passés (BAO-4) — classes préfixées « timesheets- » ; couleurs par les jetons de jetons.css seulement. */
 .timesheets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .timesheets-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-.timesheets-block h2 { font-size: 1rem; }
+.timesheets-block h2 { font-size: var(--size-body); }
 .timesheets-purpose { margin: 0 0 12px; padding: 8px 12px; border-left: 4px solid var(--primary); background: var(--surface); border-radius: var(--radius); }
 .timesheets-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
-.timesheets-toolbar label { font-weight: 560; }
+.timesheets-toolbar label { font-weight: var(--weight-medium); }
 .timesheets-week { margin: 0 0 8px; }
 .timesheets-grid caption { text-align: left; padding: 0 0 6px; color: var(--text-2); }
-.timesheets-grid td, .timesheets-grid th, .timesheets-summary td, .timesheets-summary th { vertical-align: middle; }
 .timesheets-num { text-align: right !important; white-space: nowrap; }
 .timesheets-cell { width: 64px; text-align: right; }
 .timesheets-cell[aria-invalid='true'] { border-color: var(--danger); }
-.timesheets-off { color: var(--text-2); font-weight: normal; }
-.timesheets-grid tfoot th, .timesheets-grid tfoot td, .timesheets-summary tfoot th, .timesheets-summary tfoot td { font-weight: 650; border-top: 2px solid var(--border); }
+.timesheets-off { color: var(--text-2); font-weight: var(--weight-normal); }
+.timesheets-grid tfoot th, .timesheets-grid tfoot td, .timesheets-summary tfoot th, .timesheets-summary tfoot td { font-weight: var(--weight-strong); border-top: 2px solid var(--border); }
 .timesheets-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
 .timesheets-note, .timesheets-notes { margin: 12px 0 0; padding: 8px 12px; border-left: 4px solid var(--warning); background: var(--warning-soft); border-radius: var(--radius); }
 .timesheets-notes { list-style: none; display: grid; gap: 4px; }
 .timesheets-note p { margin: 0 0 4px; }
 .timesheets-note ul { margin: 0; padding-left: 20px; }
 .timesheets-reestimate { display: flex; gap: 6px; align-items: center; }
-.timesheets-detail { font-size: 0.86rem; color: var(--text-2); white-space: normal; }
+.timesheets-detail { font-size: var(--size-small); color: var(--text-2); white-space: normal; }
 .timesheets-detail ul { margin: 2px 0 0; padding-left: 16px; text-align: left; }
 .timesheets-detail summary { white-space: nowrap; cursor: pointer; }
 /* R-d — section « À replanifier » : bordure d'avertissement, jamais la seule couleur (la phrase dit l'alerte). */
@@ -29,21 +29,26 @@
 .timesheets-replan-proposal { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin: 4px 0; }
 .timesheets-replan-proposal p { margin: 0; flex: 1 1 320px; }
 /* R-b — note facultative d'une case : une marque visible (jamais la seule couleur) et le champ sous la grille. */
-.timesheets-note-mark { margin-left: 2px; color: var(--text-2); font-size: 0.8rem; }
+.timesheets-note-mark { margin-left: 2px; color: var(--text-2); font-size: var(--size-small); }
 .timesheets-note-zone { margin-top: 10px; }
 .timesheets-note-field { display: grid; gap: 4px; max-width: 640px; }
-.timesheets-note-field label { font-weight: 560; }
+.timesheets-note-field label { font-weight: var(--weight-medium); }
 .timesheets-note-input { width: 100%; }
 .timesheets-note-field p { margin: 0; }
 /* R-c — validation des temps : réglage, tableau des états, refus avec motif. */
 .timesheets-review-settings fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.timesheets-review-settings legend { font-weight: 560; padding: 0 4px; }
+.timesheets-review-settings legend { font-weight: var(--weight-medium); padding: 0 4px; }
 .timesheets-review caption { text-align: left; padding: 0 0 6px; color: var(--text-2); }
 .timesheets-refuse { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
 .timesheets-refuse input { min-width: 260px; flex: 1 1 260px; }
 /* Étape 3 — feuille de la semaine tous projets (panneau de « Mon travail ») : un groupe de lignes par projet, nommé par le projet. */
 .timesheets-week-all { margin-top: 14px; }
 .timesheets-week-all .timesheets-toolbar { margin-top: 8px; }
-.timesheets-project th { background: var(--surface-2); border-top: 2px solid var(--border); font-weight: 650; text-align: left; }
-.timesheets-project-total th, .timesheets-project-total td { font-weight: 600; border-top: 1px solid var(--border); }
+.timesheets-project th { background: var(--surface-2); border-top: 2px solid var(--border); font-weight: var(--weight-strong); text-align: left; }
+.timesheets-project-total th, .timesheets-project-total td { font-weight: var(--weight-strong); border-top: 1px solid var(--border); }
 .timesheets-week-all-notes p { margin: 2px 0; padding: 4px 10px; border-left: 4px solid var(--warning); background: var(--warning-soft); border-radius: var(--radius); }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.timesheets-cell[aria-invalid='true'] { border-color: var(--danger); }
+}

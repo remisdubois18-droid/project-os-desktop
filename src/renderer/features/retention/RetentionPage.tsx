@@ -281,7 +281,7 @@ export function RetentionPage() {
           <EmptyState title="Aucun projet clôturé ou archivé" />
         ) : (
           <div className="table-scroll">
-            <table className="table">
+            <table aria-label="Projets clôturés ou archivés" className="table">
               <thead>
                 <tr>
                   <th scope="col">Projet</th>

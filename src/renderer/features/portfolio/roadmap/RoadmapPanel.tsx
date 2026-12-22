@@ -16,6 +16,7 @@ import { plural } from '../../../components/text';
 import { ErrorBanner, Spinner } from '../../../components/ui';
 import { Rules, useOpenProject } from '../shared';
 import { barOf, markOf, monthsOf, rowSentence, scaleOf, type RoadmapScale } from './layout';
+import { Sign } from '../../../components/icons';
 import './roadmap.css';
 import './roadmap-mois.css';
 
@@ -41,10 +42,10 @@ function Row({ row, scale, today, onOpen, onConflicts }: { row: PortfolioRoadmap
         {row.dependencyConflicts > 0 &&
           (onConflicts ? (
             <button type="button" className="link-button roadmap-conflicts" onClick={onConflicts}>
-              ⚠ {plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')}
+              <Sign kind="warning" /> {plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')}
             </button>
           ) : (
-            <span className="roadmap-conflicts">⚠ {plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')}</span>
+            <span className="roadmap-conflicts"><Sign kind="warning" /> {plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')}</span>
           ))}
         <p id={`${id}-texte`} className="sr-only">
           {rowSentence(row)}

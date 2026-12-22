@@ -7,6 +7,8 @@
  * comptent les textes encore à l'écran, tous les champs d'une fenêtre ouverte (étapes précédentes comprises), et les choix d'une page
  * qu'aucune écriture n'a suivis.
  */
+import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
+
 export type FieldKind = 'text' | 'rich' | 'choice' | 'secret';
 
 /** Où en est la valeur montrée, dit par un écran qui enregistre chaque champ seul ; `unreadable` : date ou nombre à moitié tapé. */
@@ -22,6 +24,8 @@ export interface TrackedField {
   /** Champ d'une fenêtre ouverte par-dessus l'écran. */
   readonly inDialog: boolean;
   label(): string;
+  /** Fiche où est le champ (V-13) ; `null` : page sans fiche. */
+  about(): UnsavedAboutRef | null;
   connected(): boolean;
   /** Encore à l'écran, ou sa fenêtre l'est : une étape précédente d'une fenêtre ouverte n'est ni enregistrée ni abandonnée. */
   present(): boolean;
@@ -60,6 +64,7 @@ interface Entry {
 /** Saisie relevée à un instant : garde sa valeur même si le champ disparaît ensuite (sortie de champ qui referme l'éditeur). */
 export interface Snapshot {
   key: object;
+  about: UnsavedAboutRef | null;
   fields: KeptField[];
 }
 
@@ -184,18 +189,18 @@ export class TypingLedger {
       if (saving === null || saving === 'saved' || e.kept === 'copy' || !e.field.present()) continue;
       const connected = e.field.connected();
       if (saving === 'unreadable') {
-        if (connected) out.push({ key, fields: [{ label: e.label, value: INCOMPLETE_INPUT }] });
+        if (connected) out.push({ key, about: e.field.about(), fields: [{ label: e.label, value: INCOMPLETE_INPUT }] });
         continue;
       }
       const value = connected ? e.field.read() : e.last;
       if (e.touched === 0 || value === null || (!connected && this.replaced(key, e))) continue;
-      out.push({ key, fields: [{ label: e.label, value: e.field.kind === 'secret' ? null : value }] });
+      out.push({ key, about: e.field.about(), fields: [{ label: e.label, value: e.field.kind === 'secret' ? null : value }] });
     }
     for (const [key, e] of live) {
       if (e.field.saving() !== null) continue;
       if (e.touched === 0) {
         const value = e.field.read();
-        if (value !== null) out.push({ key, fields: [{ label: e.label, value }] });
+        if (value !== null) out.push({ key, about: e.field.about(), fields: [{ label: e.label, value }] });
         continue;
       }
       this.settleCleared(e);
@@ -205,13 +210,13 @@ export class TypingLedger {
       if (e.kept === 'copy' || (e.kept === 'write' && !inForm)) continue;
       if (!inForm && !this.standing(e, connected)) continue;
       if (e.field.kind === 'secret') {
-        if (e.last) out.push({ key, fields: [{ label: e.label, value: null }] });
+        if (e.last) out.push({ key, about: e.field.about(), fields: [{ label: e.label, value: null }] });
         continue;
       }
       const fields = e.pieces.map((p) => ({ label: e.label, value: p }));
       const changed = e.field.kind === 'rich' ? inForm || e.last !== e.initial : e.last !== e.initial;
       if (e.last !== null && changed && (inForm || e.last !== '')) fields.push({ label: e.label, value: e.last });
-      if (fields.length > 0) out.push({ key, fields });
+      if (fields.length > 0) out.push({ key, about: e.field.about(), fields });
     }
     return out;
   }

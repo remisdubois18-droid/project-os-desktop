@@ -141,7 +141,7 @@ function OutlookGroupTable({
         <p className="muted small">Aucune ligne.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table aria-label={title} className="table">
             <thead>
               <tr>
                 <th scope="col">{header}</th>

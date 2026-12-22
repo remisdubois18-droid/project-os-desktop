@@ -1,4 +1,6 @@
+@layer ecrans {
 /* BAO-8, étape 4d (relance 1, B1) — section « Dépassements » de l’onglet Budget. Couleurs par variables seulement. */
 .finance-overrun-list { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 6px; }
 .finance-overrun-past { color: var(--text-2); }
 .finance-overrun-actions { margin: 0 0 6px; }
+}

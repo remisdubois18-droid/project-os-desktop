@@ -285,6 +285,14 @@ describe('création : orchestration avec un faux client', () => {
     expect(api.createDraft).toHaveBeenCalledTimes(1);
     expect(api.createDraft).toHaveBeenCalledWith({ key: 'user.ma_methode_2', version: '1.0.0', name: 'Ma méthode', definition: { ...buildGuidedDraft(a), key: 'user.ma_methode_2', version: '1.0.0' } });
   });
+  it('« À quels projets » (V-12) : le texte saisi dans l’assistant part avec le brouillon ; rien quand il est vide', async () => {
+    const api = makeApi();
+    await flow.createGuidedMethod(api, answers(), keyOf, '  Projets de moins de six mois  ');
+    expect(api.createDraft).toHaveBeenCalledWith(expect.objectContaining({ appliesTo: 'Projets de moins de six mois' }));
+    const vide = makeApi();
+    await flow.createGuidedMethod(vide, answers(), keyOf, '   ');
+    expect(vide.createDraft.mock.calls[0]![0]).not.toHaveProperty('appliesTo');
+  });
   it('réponses invalides ou méthode refusée par la validation : aucun brouillon créé', async () => {
     const api = makeApi();
     await expect(flow.createGuidedMethod(api, answers({ name: '' }), keyOf)).rejects.toMatchObject({ message: 'Donnez un nom à votre méthode.' });

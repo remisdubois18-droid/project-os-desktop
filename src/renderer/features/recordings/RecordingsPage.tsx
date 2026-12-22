@@ -68,7 +68,7 @@ export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice
           {todo}
         </p>
       )}
-      <Button disabled={busy || !!todo} onClick={() => run(async () => void (await call('recordings.setNotice', { notice: n }), onSaved()))}>
+      <Button data-shortcut="save" disabled={busy || !!todo} onClick={() => run(async () => void (await call('recordings.setNotice', { notice: n }), onSaved()))}>
         Enregistrer la notice
       </Button>
     </fieldset>

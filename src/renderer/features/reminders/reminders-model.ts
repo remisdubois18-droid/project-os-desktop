@@ -6,6 +6,7 @@ import type { ReminderGroupKey, ReminderLine, Reminders } from '../../../core/re
 import { plural } from '../../components/text';
 import type { Route } from '../../shell/navigation';
 import { lineDueLabel } from '../../../core/reminders/due-label';
+import { formatDate } from '../../components/dates';
 
 export const REMINDERS_EMPTY = 'Rien à signaler aujourd’hui.';
 export const SETTINGS_NOTE = 'Les rappels ne s’affichent que lorsque l’application est ouverte. Rien n’est envoyé hors de ce poste.';
@@ -36,18 +37,6 @@ export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
  */
 export { dueLabel, lineDueLabel } from '../../../core/reminders/due-label';
 
-const UTC = (iso: string) => new Date(`${iso}T00:00:00Z`);
-
-/** « mercredi 28 octobre 2026 » (date civile, sans fuseau). */
-export function todayInWords(iso: string): string {
-  return UTC(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-}
-
-/** « 25 octobre 2026 ». */
-export function dateInWords(iso: string): string {
-  return UTC(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-}
-
 /** Nom accessible du bouton : le nombre écrit, ou « aucun ». */
 export function badgeName(total: number): string {
   return `Rappels du jour : ${total === 0 ? 'aucun' : total}`;
@@ -56,7 +45,7 @@ export function badgeName(total: number): string {
 /** Ligne secondaire : projet, échéance en toutes lettres (en jours de travail) et date. */
 export function lineMeta(line: ReminderLine): string {
   const label = lineDueLabel(line);
-  return [line.projectName, line.date ? `${label} (${dateInWords(line.date)})` : label].join(' · ');
+  return [line.projectName, line.date ? `${label} (${formatDate(line.date)})` : label].join(' · ');
 }
 
 export interface CenterGroup {

@@ -153,7 +153,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
       )}
       {amendments.length + pieces.length > 0 && (
         <div className="table-wrap">
-          <table className="table" data-procurement="pieces-marche">
+          <table aria-label="Pièces du marché" className="table" data-procurement="pieces-marche">
             <thead>
               <tr>
                 <th scope="col">Réf.</th>

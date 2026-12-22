@@ -26,6 +26,9 @@ export const CHECKLIST_DELETED = 'Action supprimée : ses listes sont en lecture
 export const NEW_CASE_PLACEHOLDER = 'Nouvelle case…';
 /** Nom accessible du champ d'une nouvelle case : cite la liste quand il y en a plusieurs. */
 export const newCaseLabel = (listTitle: string | null): string => (listTitle === null ? 'Nouvelle case' : `Nouvelle case dans la liste « ${listTitle} »`);
+/** Dites par le bouton indisponible tant que le champ est vide (DSA-21). */
+export const ADD_CASE_WAIT = 'Écrivez d’abord le texte de la case.';
+export const ADD_LIST_WAIT = 'Écrivez d’abord le titre de la liste.';
 export const ADD_CASE = 'Ajouter';
 
 export const NEW_LIST_LABEL = 'Nom de la nouvelle liste';

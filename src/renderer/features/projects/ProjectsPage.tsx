@@ -156,7 +156,7 @@ export function ProjectsPage() {
           <p className="muted">Chaque projet suit une méthode et une version précises.</p>
         </div>
         <div className="input-row">
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
             Nouveau projet
           </Button>
         </div>

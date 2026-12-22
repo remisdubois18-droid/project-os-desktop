@@ -214,7 +214,7 @@ function RequestFormDialog({ request, programs, onClose, onSaved }: { request?: 
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="demand-form" disabled={busy || !v.title.trim()}>
+          <Button data-shortcut="save" variant="primary" type="submit" form="demand-form" disabled={busy || !v.title.trim()}>
             {request ? 'Enregistrer' : 'Enregistrer la demande'}
           </Button>
         </>

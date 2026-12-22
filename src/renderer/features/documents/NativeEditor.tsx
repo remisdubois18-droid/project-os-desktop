@@ -461,7 +461,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
             <input id={`${headingId}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
           </FormField>
           <div className="documents-actions">
-            <Button variant="primary" disabled={busy || !dirty} onClick={() => void save(base)} data-testid="native-save">
+            <Button data-shortcut="save" variant="primary" disabled={busy || !dirty} onClick={() => void save(base)} data-testid="native-save">
               Enregistrer comme version {base + 1}
             </Button>
           </div>
@@ -480,7 +480,7 @@ export function DraftBlockEditor({ d, index, onText, onMarks, onCell, onAddRow, 
     return (
       <FormField label={b.kind === 'title' ? 'Titre du document' : `Intertitre (bloc ${index + 1})`} htmlFor={id}>
         <div className="input-row">
-          <input id={id} value={b.text} onChange={(e) => onText(e.target.value)} style={{ fontWeight: 600 }} />
+          <input id={id} value={b.text} onChange={(e) => onText(e.target.value)} style={{ fontWeight: 'var(--weight-strong)' }} />
           <LinkedBadge links={b.links} />
         </div>
       </FormField>
@@ -522,7 +522,7 @@ export function DraftBlockEditor({ d, index, onText, onMarks, onCell, onAddRow, 
   if (b.kind !== 'table') return null;
   return (
     <div className="table-wrap" data-native-table={index}>
-      <table className="table">
+      <table aria-label={`Tableau du document, bloc ${index + 1}`} className="table">
         <thead>
           <tr>
             {b.columns.map((c, n) => <th key={n} scope="col">{c}</th>)}

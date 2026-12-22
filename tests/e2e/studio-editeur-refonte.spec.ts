@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { phasesMethod } from '../../src/core/methods/builtin/phases';
 import { launch, optionsCreation, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
@@ -14,9 +15,9 @@ import { ouvrirReglagesDetailles, ouvrirVueSimple } from './helpers/studio-regla
 const LARGEUR = 1440;
 const HAUTEUR = 900;
 
-async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { depliages?: boolean } = {}) {
+async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { depliages?: boolean; version?: string } = {}) {
   const s = sandbox();
-  const { app, page } = await launch(s, options);
+  const { app, page } = await launch(s, { ...(options.depliages !== undefined ? { depliages: options.depliages } : {}) });
   await page.setViewportSize({ width: LARGEUR, height: HAUTEUR });
   await page.getByLabel('Nom de l’espace').fill('Refonte');
   await optionsCreation(page);
@@ -28,7 +29,10 @@ async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { d
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Refonte');
   await rubrique(page, 'Méthodes');
   await ouvrirToutesLesVersions(page);
-  await page.getByRole('button', { name: copie }).last().click();
+  // V-18 : la version livrée, c'est-à-dire la plus récente (la première de la liste) ; l'essai mesurait la plus ancienne (1.0.0).
+  const copier = page.getByRole('button', { name: copie });
+  if (options.version) await expect(copier.first()).toHaveAccessibleName(new RegExp(`v${options.version.replaceAll('.', '\\.')}$`));
+  await copier.first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill(nom);
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -42,19 +46,22 @@ interface Mesure {
   champs: number;
 }
 
-/** Hauteur de la zone de travail en hauteurs d'écran, et nombre de champs de saisie visibles. */
+/**
+ * Hauteur de la zone de travail en hauteurs d'écran, et nombre de champs de saisie visibles. `checkVisibility` et non `offsetParent` : Chromium
+ * garde un `offsetParent` aux champs d'un bloc replié (V-18), que personne ne voit.
+ */
 async function mesurer(page: Page, vue: string): Promise<Mesure> {
   // Texte évalué dans la page : le projet TypeScript des essais n'a pas la bibliothèque du navigateur.
   const m = (await page.evaluate(`(() => {
     const content = document.querySelector('.content');
-    const champs = Array.from(document.querySelectorAll('.studio-editor input, .studio-editor select, .studio-editor textarea')).filter((el) => el.offsetParent !== null).length;
+    const champs = Array.from(document.querySelectorAll('.studio-editor input, .studio-editor select, .studio-editor textarea')).filter((el) => el.checkVisibility()).length;
     return { ecrans: Math.round((content.scrollHeight / content.clientHeight) * 10) / 10, champs };
   })()`)) as { ecrans: number; champs: number };
   return { vue, ...m };
 }
 
 test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche tient en peu d’écrans', async () => {
-  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier mesures', { depliages: false });
+  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier mesures', { depliages: false, version: phasesMethod.version });
   const mesures: Mesure[] = [];
 
   // À l'ouverture : la vue simple, et la bascule à l'écran sans rien déplier.
@@ -77,6 +84,22 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
     await parties.getByRole('tab', { name: partie, exact: true }).click();
     await expect(page.locator('.studio-editor [role="tabpanel"]').first()).toBeVisible();
     mesures.push(await mesurer(page, partie));
+    // V-18 : chaque fiche de la partie (étape, type d'élément, statuts, vue) et chaque volet d'un type, pas seulement la première.
+    const fiches = page.locator('.studio-editor button.studio-side-item');
+    for (let i = 0; i < (await fiches.count()); i++) {
+      await fiches.nth(i).click();
+      const nom = `${partie} › ${(await fiches.nth(i).innerText()).replace(/\s+/g, ' ')}`;
+      const voletsDuType = page.getByRole('tablist', { name: /^Volets du type/ }).getByRole('tab');
+      const n = await voletsDuType.count();
+      if (n === 0) mesures.push(await mesurer(page, nom));
+      for (let j = 0; j < n; j++) {
+        await voletsDuType.nth(j).click();
+        mesures.push(await mesurer(page, `${nom} › ${await voletsDuType.nth(j).innerText()}`));
+      }
+    }
+    if ((await fiches.count()) > 0) await fiches.first().click();
+    const premier = page.getByRole('tablist', { name: /^Volets du type/ }).getByRole('tab').first();
+    if ((await premier.count()) > 0) await premier.click();
     await shot(page, `refonte-03-${partie.replace(/[^a-zA-Zéèàç]+/g, '-').toLowerCase()}`);
   }
 
@@ -119,6 +142,8 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
   console.log(mesures.map((m) => `${m.vue} : ${m.ecrans} écran(s), ${m.champs} champ(s)`).join('\n'));
   // Objectif de l'audit : environ deux hauteurs d'écran et quarante champs au plus par vue (17,3 écrans et 397 champs pour
   // « Étapes » avant la refonte). Les blocs que les modules ajoutent sous un type d'élément font dépasser de peu deux écrans.
+  // V-18 : 132 fiches et plus dans la Méthode par phases livrée ; aucune partie n'est sautée en silence.
+  expect(mesures.length).toBeGreaterThan(130);
   for (const m of mesures) {
     expect(m.ecrans, `${m.vue} : hauteur en écrans`).toBeLessThanOrEqual(2.5);
     expect(m.champs, `${m.vue} : champs de saisie visibles`).toBeLessThanOrEqual(40);

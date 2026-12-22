@@ -235,7 +235,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await essai.locator('button.btn', { hasText: /^Fermer$/ }).click();
     await expect(essai).toBeHidden();
     // Lectures de fond de l'application (dont `checklist.counts`, compteur de la barre latérale) : seule une écriture compterait.
-    const lecture = (m: string) => /\.(get|list|status|myPermissions|validate|overview|counts)$/.test(m);
+    const lecture = (m: string) => /\.(get|list|status|myPermissions|validate|overview|counts|progress)$/.test(m);
     expect((await appels(etat.app!)).filter((m) => !lecture(m))).toEqual([]);
     expect(await api(page, 'projects.list')).toEqual(projetsAvant);
     await viderEspion(etat.app!);

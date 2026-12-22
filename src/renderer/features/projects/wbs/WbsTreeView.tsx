@@ -40,6 +40,7 @@ import {
 import { wbsKeyAction } from './wbs-keys';
 import { moveTarget, wbsModel, type TreeSort, type WbsRow } from './wbs-model';
 import { undoParentMove, type ParentMove } from './wbs-undo';
+import { Sign } from '../../../components/icons';
 
 const pct = (r: number | null): string => (r === null ? '' : `${Math.round(r * 100)} %`);
 const num = (n: number): string => (Number.isInteger(n) ? String(n) : n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }));
@@ -88,7 +89,7 @@ export function WbsTreeTable(p: WbsTreeTableProps) {
             {columns.map((c) => (
               <th key={c} scope="col" aria-sort={p.sort?.key === c ? (p.sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
                 <button type="button" className="th-sort" onClick={() => p.onSort(c)}>
-                  {viewColumn(p.def, p.view, c).label} {p.sort?.key === c ? (p.sort.dir === 1 ? '▲' : '▼') : ''}
+                  {viewColumn(p.def, p.view, c).label} {p.sort?.key === c ? <Sign kind={p.sort.dir === 1 ? 'up' : 'down'} /> : null}
                 </button>
               </th>
             ))}
@@ -126,7 +127,7 @@ export function WbsTreeTable(p: WbsTreeTableProps) {
                       <span className="wbs-title">
                         {row.hasChildren ? (
                           <button type="button" className="wbs-toggle" tabIndex={-1} aria-hidden="true" onClick={() => p.onToggle(i.id)}>
-                            {row.expanded ? '▾' : '▸'}
+                            <Sign kind={row.expanded ? 'open' : 'closed'} />
                           </button>
                         ) : (
                           <span className="wbs-toggle-spacer" />

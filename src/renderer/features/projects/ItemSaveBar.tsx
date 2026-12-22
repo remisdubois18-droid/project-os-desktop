@@ -17,7 +17,7 @@ export function ItemSaveBar({ snapshot, type, onRetry, onUndo }: { snapshot: Aut
   const stuck = state.kind === 'blocked' || state.kind === 'failed';
   return (
     <>
-      <span className={`small footer-left item-save-state ${stuck ? 'item-save-stuck' : 'muted'}`} data-testid="item-save-state" data-save-state={state.kind}>
+      <span className={`small footer-left item-save-state ${stuck ? 'item-save-stuck' : 'muted'}`} data-autosave data-testid="item-save-state" data-save-state={state.kind}>
         {state.text}
       </span>
       <span className="sr-only" role="status" aria-live="polite" data-testid="item-save-live">

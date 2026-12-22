@@ -132,7 +132,8 @@ export const monFeature: FeatureModule = {
 Un module d'interface appelle l'API par `call('<méthode>', params)` (`src/renderer/api/client.ts`), charge ses données
 avec `useQuery` (rechargement automatique après écriture), réutilise `components/` et, en lecture seule,
 `features/projects` (ex. `StateBadge`, `ItemEditor` via `ctx.openItem`). Styles : fichier CSS du module, classes
-préfixées par l'identifiant du module ; ne pas modifier `styles.css`.
+préfixées par l'identifiant du module, règles dans `@layer ecrans { … }`, valeurs par les jetons de `jetons.css` ; ne pas
+modifier `styles.css`. Règles complètes : `docs/ergonomie/CHARTE.md`.
 
 ## 6. Critères de qualité (définition de « terminé » technique)
 
