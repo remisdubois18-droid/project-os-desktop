@@ -6,10 +6,10 @@
 .project-space + .project-space { margin-top: 2px; }
 .project-space-tabs { margin: 2px 0 6px 12px; padding-left: 6px; border-left: 2px solid var(--sidebar-hover); }
 /* Audit du 21/12/2026 (NOV-19) : lien « Corbeille du projet » sous le menu du projet. */
-.project-menu-trash { margin: 8px 10px 0; font-size: 0.9em; }
+.project-menu-trash { margin: 8px 10px 0; font-size: var(--size-small); }
 }
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
 @layer apparence {
 .project-menu .nav-item { padding-top: 5px; padding-bottom: 5px; }
-.project-menu .nav-item:not(.active) { font-weight: 500; }
+.project-menu .nav-item:not(.active) { font-weight: var(--weight-medium); }
 }

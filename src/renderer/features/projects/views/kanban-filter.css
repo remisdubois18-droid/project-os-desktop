@@ -8,13 +8,13 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; padding: 6px 10px;
   border: 2px solid var(--primary); border-radius: 6px; background: var(--primary-soft); color: var(--text);
 }
-.kanban-filter-banner strong { font-weight: 650; }
+.kanban-filter-banner strong { font-weight: var(--weight-strong); }
 .kanban-filter-banner .btn-sm { min-height: 24px; min-width: 24px; }
 .kanban-filter-summary { color: var(--text-2); }
 
 .kanban-filter-form { display: grid; gap: 12px; }
 .kanban-filter-group { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; }
-.kanban-filter-group legend { font-size: 0.86rem; font-weight: 600; padding: 0; margin-bottom: 2px; }
+.kanban-filter-group legend { font-size: var(--size-small); font-weight: var(--weight-strong); padding: 0; margin-bottom: 2px; }
 .kanban-filter-choices { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .kanban-filter-choice { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
 .kanban-filter-note { margin: 0; }

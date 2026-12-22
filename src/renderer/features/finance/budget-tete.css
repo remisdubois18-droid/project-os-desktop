@@ -1,8 +1,8 @@
 @layer ecrans {
 /* Audit du 21/12/2026 (NOV-12) : phrase de tête du budget et détail des calculs replié. Feuille neuve : les feuilles antérieures
    gardent leurs valeurs (essai « thème clair identique à la base »). */
-.finance-headline { margin: 0; font-size: 1.05rem; }
-.finance-details > summary { cursor: pointer; font-weight: 600; }
+.finance-headline { margin: 0; font-size: var(--size-lead); }
+.finance-details > summary { cursor: pointer; font-weight: var(--weight-strong); }
 .finance-details[open] > summary { margin-bottom: 12px; }
 .finance-details > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .finance-details > * + * { margin-top: 14px; }

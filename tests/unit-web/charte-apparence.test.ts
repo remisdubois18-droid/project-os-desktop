@@ -70,3 +70,48 @@ describe('charte — couches', () => {
     for (const { f, css } of sheets) expect([...css.matchAll(/(?:^|[,{}\s])html(?::root|\[[^\]]*\])?\s+[.#:[a-z][^{;]*\{/g)].map((m) => m[0].trim()), f).toEqual([]);
   });
 });
+
+/** Jetons déclarés par `jetons.css`, et variables qu'un écran déclare lui-même (feuille ou attribut `style`). */
+const TOKENS = new Set([...sheets.find((s) => s.f === 'jetons.css')!.css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]!));
+const code = files.filter((f) => /\.tsx?$/.test(f)).map((f) => ({ f, css: bare(read(f)) }));
+const LOCAL = new Set([...sheets, ...code].flatMap(({ css }) => [...css.matchAll(/(--[\w-]+)['"\]]*\s*:|setProperty\('(--[\w-]+)'/g)].map((m) => m[1] ?? m[2]!)));
+
+describe('charte — jetons', () => {
+  it('aucun jeton inconnu, et aucune valeur de repli derrière un jeton du produit', () => {
+    for (const { f, css } of [...sheets, ...code]) {
+      for (const m of css.matchAll(/var\((--[\w-]+)\s*(,)?/g)) {
+        expect(LOCAL.has(m[1]!), `${f} : ${m[1]} n’est défini nulle part`).toBe(true);
+        expect(TOKENS.has(m[1]!) && Boolean(m[2]), `${f} : ${m[1]} a une valeur de repli`).toBe(false);
+      }
+    }
+  });
+});
+
+describe('charte — texte (ERG-13, DSA-06)', () => {
+  const jetons = sheets.find((s) => s.f === 'jetons.css')!.css;
+  const px = (name: string) => Number(new RegExp(`--${name}: (\\d+)(?:px)?;`).exec(jetons)![1]);
+
+  it('cinq tailles, trois graisses, rien sous 12 px', () => {
+    expect([...jetons.matchAll(/--size-(\w+):/g)].map((m) => px(`size-${m[1]}`))).toEqual([12, 14, 16, 20, 24]);
+    expect([...jetons.matchAll(/--weight-(\w+):/g)].map((m) => px(`weight-${m[1]}`))).toEqual([400, 560, 650]);
+  });
+
+  it('les feuilles n’écrivent une taille ou une graisse que par un jeton', () => {
+    for (const { f, css } of sheets) {
+      for (const m of css.matchAll(/(?:^|[\s;{])(font-size|font-weight|font)\s*:\s*([^;}]+)/g)) {
+        const value = m[2]!.trim();
+        const allowed = value === 'inherit' || /^var\(--(size|weight)-\w+\)$/.test(value)
+          // Page imprimée : en points. Losange d'un jalon : texte masqué par une taille nulle, lu par l'infobulle.
+          || (f === 'components/print/print.css' && /^\d+pt$/.test(value))
+          || (f === 'features/projects/milestones/milestones.css' && value === '0');
+        expect(allowed, `${f} : ${m[1]}: ${value}`).toBe(true);
+      }
+    }
+  });
+
+  it('le code n’écrit une taille ou une graisse que par un jeton', () => {
+    for (const { f, css } of code) {
+      for (const m of css.matchAll(/font(?:Size|Weight):\s*([^,}\n]+)/g)) expect(m[1]!.trim(), f).toMatch(/^'var\(--(size|weight)-\w+\)'$/);
+    }
+  });
+});

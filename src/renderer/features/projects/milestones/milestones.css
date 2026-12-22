@@ -11,7 +11,7 @@
 .timeline-track .timeline-bar.is-milestone.cat-cancelled::before { background: var(--timeline-cancelled); }
 .timeline-track .timeline-bar.is-milestone.is-overdue { outline: none; }
 .timeline-track .timeline-bar.is-milestone.is-overdue::before { outline: 2px solid var(--danger); outline-offset: 1px; }
-.milestone-word { font-weight: 600; }
+.milestone-word { font-weight: var(--weight-strong); }
 @media (forced-colors: active) { .timeline-track .timeline-bar.is-milestone::before { background: CanvasText; } }
 }
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */

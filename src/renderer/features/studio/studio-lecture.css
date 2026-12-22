@@ -11,7 +11,7 @@
 /* Blocs repliés : « Versions (N) », « Champs du projet (N) », « Types d’éléments (N) »… */
 .studio-lecture-pli { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin: 0 0 10px; padding: 0 14px; }
 .studio-lecture-pli > summary { cursor: pointer; padding: 10px 0; list-style-position: inside; }
-.studio-lecture-pli > summary > h2 { display: inline; font-size: 1.02rem; font-weight: 650; margin: 0; }
+.studio-lecture-pli > summary > h2 { display: inline; font-size: var(--size-lead); font-weight: var(--weight-strong); margin: 0; }
 .studio-lecture-pli[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: 10px; }
 .studio-lecture-pli[open] { padding-bottom: 10px; }
 .studio-viewer section { margin-bottom: 0; }
@@ -38,5 +38,5 @@
 }
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
 @layer apparence {
-.studio-gallery-versions.studio-lecture-pli > summary > h2 { margin: 0; font-size: 1.02rem; }
+.studio-gallery-versions.studio-lecture-pli > summary > h2 { margin: 0; font-size: var(--size-lead); }
 }

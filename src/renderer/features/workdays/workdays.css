@@ -2,7 +2,7 @@
 /* Module Jours de travail — classes préfixées « workdays- » (ne pas modifier styles.css). */
 .workdays-page { display: grid; gap: 14px; }
 .workdays-page:not(.page) { max-width: 880px; }
-.workdays-note { border-left: 4px solid var(--warning, #b7791f); padding-left: 10px; margin: 0; }
+.workdays-note { border-left: 4px solid var(--warning); padding-left: 10px; margin: 0; }
 .workdays-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
 .workdays-block h2, .workdays-block h3 { margin-top: 0; }
 .workdays-editor { display: grid; gap: 14px; }
@@ -10,10 +10,10 @@
 .workdays-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .workdays-rhythm { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: grid; gap: 8px; }
 .workdays-week { display: flex; flex-wrap: wrap; gap: 8px; }
-.workdays-weekday { display: grid; gap: 2px; font-size: 0.92em; }
+.workdays-weekday { display: grid; gap: 2px; font-size: var(--size-body); }
 .workdays-pick { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .workdays-actions { display: flex; gap: 12px; align-items: center; }
-.workdays-problem { color: var(--danger, #b42318); margin: 0; }
+.workdays-problem { color: var(--danger); margin: 0; }
 .workdays-page h1:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .workdays-team { margin-top: 28px; }
 }

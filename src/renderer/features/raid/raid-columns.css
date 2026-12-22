@@ -1,7 +1,7 @@
 @layer ecrans {
 /* ERG-12 : choix des colonnes du tableau des risques. */
-.raid-columns { margin-bottom: var(--space-2, 8px); }
-.raid-columns fieldset { border: none; padding: 0; margin: var(--space-2, 8px) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.raid-columns { margin-bottom: var(--space-2); }
+.raid-columns fieldset { border: none; padding: 0; margin: var(--space-2) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .raid-columns legend { padding: 0; margin-bottom: 6px; }
 .raid-columns label { display: inline-flex; align-items: center; gap: 6px; }
 .raid-level-score { margin-left: 6px; }
