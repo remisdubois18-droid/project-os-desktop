@@ -37,6 +37,7 @@ else
 fi
 
 preuve preparer
+preuve droits
 # Jamais ignorés ici : PROJECT_OS_ODB_TEST_RUNTIME les ouvre, le plafond du fichier est 0, et l'absence de rapport échoue.
 code=0
 ESSAI_ENV="PROJECT_OS_ODB_TEST_RUNTIME=/" preuve dans node_modules/.bin/vitest run tests/integration/imports-odb.test.ts \
