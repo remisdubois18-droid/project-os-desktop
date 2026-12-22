@@ -18,6 +18,7 @@ import { UUID_PATTERN } from '../../../core/domain/ids';
 import { readPdfText } from '../../util/pdf-text';
 import { adapterFor } from '../documents/adapters';
 import { readerFor } from '../documents/readers';
+import { CONTENTS_DIR } from '../../workspace/layout';
 
 /** Taille au-delà de laquelle une pièce jointe n'est pas lue (même capacité que les lecteurs de documents). */
 export const ATTACHMENT_TEXT_MAX_BYTES = 50 * 1024 * 1024;
@@ -35,6 +36,8 @@ export interface AttachmentRef {
   fileName: string;
   relativePath: string;
   sha256: string;
+  /** Rangée dans le dossier de son projet (D-485). */
+  inFolder?: boolean;
 }
 
 /** Chemin relatif attendu d'une pièce, ou `null` si la ligne n'a pas la forme de celles de l'application. */
@@ -56,8 +59,11 @@ export function derivedPath(ref: AttachmentRef): string | null {
  * ligne) sont copiés dans un dossier privé et c'est cette copie qui est lue : un fichier remplacé entre-temps n'est jamais lu.
  */
 export async function readAttachmentText(directory: string, ref: AttachmentRef): Promise<string | null> {
-  const relative = derivedPath(ref);
-  if (!relative) return null;
+  const own = derivedPath(ref);
+  if (!own) return null;
+  // Rangée dans le dossier de son projet (D-485) : son contenu d'origine est aussi dans l'Espace de travail, sans dépendre d'un serveur.
+  const kept = `${CONTENTS_DIR}/${ref.sha256}`;
+  const relative = ref.inFolder && /^[0-9a-f]{64}$/.test(ref.sha256) ? kept : own;
   const path = join(directory, ...relative.split('/'));
   let bytes: Buffer;
   try {

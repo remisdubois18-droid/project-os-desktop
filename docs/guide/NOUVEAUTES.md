@@ -508,6 +508,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Chaque projet peut avoir son propre dossier, où vous voulez (Fiche projet, « Choisir le dossier de ce projet… »). Ses
   documents s’y ouvrent avec Word ou l’Explorateur, même sans Project OS. Vos fichiers déjà présents ne sont jamais
   remplacés. « Ramener dans l’Espace de travail » fait le chemin inverse.
+- Dans ce dossier vont aussi les pièces jointes des cartes et des réunions, et un fichier Word par compte rendu validé. Les notes
+  privées, le son et les transcriptions restent dans l’Espace de travail.
 
 ## 0.9.0
 

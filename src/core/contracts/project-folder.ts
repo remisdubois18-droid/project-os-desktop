@@ -137,6 +137,8 @@ export interface ProjectFolderState {
   lastBackup: { at: string; taken: boolean } | null;
   /** Des fichiers d'éléments effacés attendent encore d'être retirés du dossier (dossier absent, fichier ouvert). */
   removalsPending: boolean;
+  /** Comptes rendus validés pas encore écrits dans le dossier (absent, ou en lecture seule). */
+  minutesWaiting: number;
 }
 
 /** Déplacement en cours. `copying` : rien n'a basculé, il se reprend ou s'annule. `switched` : il reste d'anciens fichiers à ranger. */
@@ -164,7 +166,9 @@ export interface ProjectFolderFormer {
 
 /** Fichier suivi qui demande un geste. */
 export interface ProjectFolderFileIssue {
-  documentId: string;
+  of: 'document' | 'attachment';
+  /** Identifiant du document ou de la pièce jointe. */
+  fileId: string;
   label: string;
   fileName: string;
   /**

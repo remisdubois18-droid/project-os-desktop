@@ -14,7 +14,10 @@ import { proposalAlerts } from '../../../core/meetings/similarity';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import { fileStateOf } from '../../util/managed-file';
+import { projectFoldersOf } from '../../workspace/project-folders';
 import { type AgendaRow, type AttachmentRefCall, type AttachmentRow, type DetailsRow, type DraftRow, MEETING_SOURCE_KIND, type MeetingContext, type MinutesRow, PRESENTED_ACTION, type ParticipantRow, parsePresentedEvent, toAgenda, toDraft, toParticipant, toVersion } from './service-support';
+
+const FOLDER_UNREACHABLE = 'le dossier du projet ne répond pas';
 
 /** Socle commun des couches du service des réunions (voir `service.ts`). */
 export abstract class MeetingServiceBase {
@@ -180,8 +183,21 @@ export abstract class MeetingServiceBase {
     return { ...fileStateOf(Number(r.size), absolutePath), restorable: this.restorable(r) };
   }
 
+  /** Dans l'Espace de travail, ou dans le dossier de son projet (D-485). */
+  private attachmentPath(r: AttachmentRow): string {
+    return projectFoldersOf(this.s.db)?.placeOf(r.relative_path)?.path ?? join(this.s.info.directory, ...r.relative_path.split('/'));
+  }
+
+  /** Dossier du projet injoignable : dit, sans toucher au disque. */
+  private folderRefusal(r: AttachmentRow): AttachmentFile | null {
+    const folders = projectFoldersOf(this.s.db);
+    const place = folders?.placeOf(r.relative_path) ?? null;
+    const refused = place === null ? null : folders!.unreachable(place.projectId);
+    return refused === null ? null : { state: 'inaccessible', detail: FOLDER_UNREACHABLE, restorable: false };
+  }
+
   protected toAttachment(r: AttachmentRow): Attachment {
-    const absolutePath = join(this.s.info.directory, ...r.relative_path.split('/'));
+    const absolutePath = this.attachmentPath(r);
     return {
       id: r.id,
       meetingId: r.meeting_id,
@@ -192,7 +208,7 @@ export abstract class MeetingServiceBase {
       sha256: r.sha256,
       addedAt: r.added_at,
       addedBy: r.added_by,
-      file: this.fileStateOf(r, absolutePath),
+      file: this.folderRefusal(r) ?? this.fileStateOf(r, absolutePath),
     };
   }
 

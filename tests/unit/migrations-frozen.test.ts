@@ -432,6 +432,7 @@ const INTEGRATED: Record<string, string> = {
   'projectfolder.0001_folders': '0f3f86a24ab2c18aee39c1abca3acdc02106b9bb73b9df225f30535cdf7f6e34',
   // D-485 : fichiers suivis, déplacements, retraits et trace d'une sauvegarde ; tables créées vides, aucune lecture.
   'projectfolder.0002_files': 'f11f5e52b7be4cc510752ebe6f9782a3bfabf86b80d91fa4072eb5369d44c9d8',
+  'projectfolder.0003_minutes': '9aa18eb2317aedfee56542f173783d3a8dd9cff68c3225c290c1ddfd8be1e2fd',
 };
 
 /**
