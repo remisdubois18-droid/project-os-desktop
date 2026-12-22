@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -87,7 +88,7 @@ test('audit du 21/12, fiches et vues : erreur au champ, création, références,
     await page.getByRole('button', { name: 'Compléter' }).click();
     await expect(page.getByRole('dialog', { name: /Commande du matériel/ })).toBeVisible();
     await echeance.fill(jour(3));
-    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    await enregistrerEtFermer(dialog);
     await expect(dialog).toBeHidden();
 
     // --- ERG-15 et RCD-19 : « Mon travail » sur les deux projets.

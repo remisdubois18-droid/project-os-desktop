@@ -22,6 +22,7 @@ import { HISTORY_PAGE, endState, historyMode, mergeOlder, oldestSeq } from '../.
 import type { ProjectContext } from '../types';
 import { COPY_HISTORY_NOTE, isCopy } from './copy-text';
 import { isDerogation } from './history-text';
+import { historySeries } from './history-groups';
 import { HistoryEventsTable } from './history-events-table';
 import { createDeletedItemsLoader, withDeleted } from './deleted-items';
 import {
@@ -87,7 +88,9 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
     focusRow.current = null;
     const button = root.current?.querySelector<HTMLElement>('[data-testid="history-more"]');
     if (button) return;
-    const row = root.current?.querySelectorAll<HTMLElement>('tbody tr')[at];
+    // Une ligne peut réunir une série de modifications : la page ajoutée peut prolonger la dernière ligne déjà montrée.
+    const rows = root.current?.querySelectorAll<HTMLElement>('tbody tr');
+    const row = rows?.[Math.min(at, rows.length - 1)];
     if (row) {
       row.tabIndex = -1;
       row.focus();
@@ -101,7 +104,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
     setMoreError(null);
     try {
       const page = await call('history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, beforeSeq: before, ...(serverFilter ? { kinds: ['comment'] } : {}) });
-      const shownBefore = events.length;
+      const shownBefore = historySeries(events).length;
       const merged = mergeOlder(older?.events ?? [], page);
       const added = mergeOlder(loaded, page).length - loaded.length;
       focusRow.current = shownBefore;

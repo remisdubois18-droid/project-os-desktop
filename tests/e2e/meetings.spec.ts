@@ -14,6 +14,7 @@ import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
+import { fermerFiche } from './helpers/fiche';
 
 /** Onglet du module (les onglets de module suivent les vues de la méthode, dont la liste « Réunions »). */
 
@@ -385,7 +386,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await again.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'Tenue', exact: true }).click();
   await expect(dialog.locator('[data-state="tenue"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(again.locator('[data-meeting-state="held"]')).toContainText('L’ordre du jour est figé');
   await again.getByRole('tab', { name: /^Préparation/ }).click();
   await expect(again.getByLabel('Nouveau point')).toHaveCount(0);
@@ -395,7 +396,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   // Réunion annulée : contenu en lecture seule, examen des propositions toujours possible.
   await again.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'Annulée', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(again.locator('[data-meeting-state="cancelled"]')).toContainText('lecture seule');
   await expect(again.getByLabel('Nom du participant')).toHaveCount(0);
   await expect(again.locator('li.meetings-point').first().getByRole('textbox')).toBeDisabled();
