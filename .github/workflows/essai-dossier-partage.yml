@@ -6,9 +6,6 @@ name: Essai dossier partagé (à la main)
 # Un « ÉCART » du tableau est un défaut décrit, il ne rend pas le passage rouge ; une donnée perdue ou mélangée, si.
 # Résultats et limites : docs/conception/DOSSIER_RESEAU_ESSAIS.md.
 on:
-  push: # MISE AU POINT, retiré au commit suivant
-    branches: [claude/project-thread-2coaom]
-    paths: ['.github/workflows/essai-dossier-partage.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,7 +24,7 @@ jobs:
         systeme:
           - { nom: Windows, machine: windows-2025 }
           - { nom: Linux, machine: ubuntu-24.04 }
-        partie: [parcours]
+        partie: [ecritures, coupures, produit, parcours]
         exclude: # le produit est livré pour Windows ; Linux (Samba) sert de second avis sur les écritures et les coupures
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: produit }
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: parcours }
