@@ -26,7 +26,7 @@ import { useLockSave } from '../../components/leave-guard';
 import { RichEditor } from '../../components/rich-editor/RichEditor';
 import { spansToMarks } from '../../components/rich-editor/marks-text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { concernsDocuments, useRunner } from './common';
+import { concernsDocuments } from './common';
 import { NativeMergePanel } from './NativeMergePanel';
 // D-288 (natif-vues, CH-389) : lecture, bloc verrouillé et comparaison partagés avec la page du document (une seule vue).
 import { isMarker, LockedBlock, NativeReadView, NativeVersionsCompare } from './NativeCompare';
@@ -36,6 +36,7 @@ import { slideEdits, slideOrderChange, SlideTextEditor } from './SlideTextEditor
 import './native-office.css';
 // D-288 (Doc-I, ajout) : commentaires et révisions d'un document Word reçu, en-tête et pied, lus en lecture seule.
 import { NativeReviewNotes } from './NativeReviewNotes';
+import { useRunner } from '../../components/use-runner';
 
 /** Bloc du brouillon : rang dans la version de départ (`null` : nouveau), bloc courant, modifié ou non. */
 export interface DraftBlock {

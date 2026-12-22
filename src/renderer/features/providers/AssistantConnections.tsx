@@ -14,9 +14,10 @@ import type { ProviderConfig, ProviderTestResult } from '../../../core/contracts
 import { CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID } from '../../../core/providers/claude-code';
 import { CONSENT_ASSISTANTS, consentAssistants } from '../../../core/providers/consent';
 import { DATA_CLASS_KEYS, type DataClassKey } from '../../../core/providers/data-classes';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { call } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { VerificationPanel } from './VerificationPanel';
+import { useRunner } from '../../components/use-runner';
 
 export const CHATGPT_PROVIDER = 'chatgpt-account';
 export const LOCAL_PROVIDERS = ['ollama', 'lmstudio'] as const;
@@ -70,25 +71,6 @@ export function TestSteps({ test }: { test: ProviderTestResult }) {
       ))}
     </ul>
   );
-}
-
-/** Lanceur commun : occupé, erreur lisible, rechargement à la fin. */
-export function useRunner(onChanged: () => void) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(toApiError(e));
-    } finally {
-      setBusy(false);
-      onChanged();
-    }
-  };
-  return { busy, setBusy, error, run };
 }
 
 export function isActive(c: ProviderConfig | null): boolean {
@@ -201,7 +183,7 @@ function StateBadge({ s }: { s: { tone: 'success' | 'warning' | 'neutral'; text:
 
 export function ClaudeAccountSetup({ config, onChanged }: { config: ProviderConfig | null; onChanged: () => void }) {
   const uid = useId();
-  const { busy, setBusy, error, run } = useRunner(onChanged);
+  const { busy, setBusy, error, run } = useRunner({ onSettled: onChanged });
   const [model, setModel] = useState<(typeof CLAUDE_CODE_MODELS)[number]['id']>((CLAUDE_CODE_MODELS.find((m) => m.id === config?.model)?.id ?? 'sonnet'));
   const [test, setTest] = useState<ProviderTestResult | null>(null);
   const shown = test ?? (config?.lastTest && !config.lastTest.ok ? config.lastTest : null);
@@ -255,7 +237,7 @@ export function ClaudeAccountSetup({ config, onChanged }: { config: ProviderConf
 
 export function ChatGptAccountSetup({ config, onChanged }: { config: ProviderConfig | null; onChanged: () => void }) {
   const uid = useId();
-  const { busy, setBusy, error, run } = useRunner(onChanged);
+  const { busy, setBusy, error, run } = useRunner({ onSettled: onChanged });
   const [test, setTest] = useState<ProviderTestResult | null>(null);
   const account = config?.account ?? null;
   const pending = account?.pending ?? null;
@@ -354,7 +336,7 @@ const LOCAL_LABELS: Record<(typeof LOCAL_PROVIDERS)[number], string> = { ollama:
 
 export function LocalAiSetup({ configs, onChanged }: { configs: readonly ProviderConfig[]; onChanged: () => void }) {
   const uid = useId();
-  const { busy, setBusy, error, run } = useRunner(onChanged);
+  const { busy, setBusy, error, run } = useRunner({ onSettled: onChanged });
   const existing = connectionFor(configs, LOCAL_PROVIDERS);
   const [engine, setEngine] = useState<(typeof LOCAL_PROVIDERS)[number]>((existing?.providerId as (typeof LOCAL_PROVIDERS)[number] | undefined) ?? 'ollama');
   const config = configs.find((c) => c.providerId === engine && !c.archivedAt) ?? null;

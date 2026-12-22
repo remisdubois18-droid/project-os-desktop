@@ -38,11 +38,11 @@ import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { meetingPreparationPanels } from '../registry';
 import type { ProjectContext } from '../types';
-import { useRunner } from './common';
 import { ReadyLine, ReadyList } from '../../components/ready-line';
 import { MODE_LABELS } from './MinutesMode';
 import './before-session.css';
 import { CAPABILITY_NOTE, CAPABILITY_STATE_LABELS, hostRequestMessage, MEETING_PLATFORM_LABELS, meetingPlatform, platformCapabilities, type MeetingPlatform } from '../../../core/meetings/invitation';
+import { useRunner } from '../../components/use-runner';
 
 /* ------------------------------------------------------------------ Textes (essais) */
 

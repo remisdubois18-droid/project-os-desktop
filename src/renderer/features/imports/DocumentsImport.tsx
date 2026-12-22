@@ -38,6 +38,7 @@ import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { BatchReport } from './BatchReport';
+import { formatSize } from '../../../core/domain/text';
 
 /** Ligne du lot telle que l'écran la transmet à `imports.recordDocuments`. */
 export interface FolderRow {
@@ -444,12 +445,6 @@ export async function importFolder(
 
 function folderName(directory: string): string {
   return directory.split(/[\\/]/).filter(Boolean).pop() ?? directory;
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
-  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
 }
 
 export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFinished: () => void }) {

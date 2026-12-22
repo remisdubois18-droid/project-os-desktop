@@ -11,7 +11,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { concernsDocuments, DIVERGENCE_LABELS, formatSize, SOURCE_LABELS, useRunner } from './common';
+import { concernsDocuments, DIVERGENCE_LABELS, SOURCE_LABELS } from './common';
 import { ExportCopyAction, ExportOfficeAction } from './ExportOfficeAction';
 import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
@@ -36,6 +36,8 @@ import { CardComments, versionTopic } from '../projects/CardComments';
 // D-288 (Doc-F, ajout) : relevé de préservation sur la ligne d'une version, original gardé d'un ancien format converti.
 import { ExportOriginalAction, VersionChangesAction } from './VersionPreservation';
 import { packageFormatOf } from '../../../core/documents/package-diff';
+import { useRunner } from '../../components/use-runner';
+import { formatSize } from '../../../core/domain/text';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');

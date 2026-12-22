@@ -2,8 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { call, toApiError, type ApiError } from '../../api/client';
-import { useToast } from '../../components/toast';
+import { call } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
 
 export { ATTENDANCE_LABELS } from '../../components/attendance';
@@ -27,39 +26,6 @@ export function meetingProposeOffered(input: { permission: string | undefined; e
 }
 
 export const concernsProject = (projectId: string) => (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
-
-/** Exécute une écriture : état occupé, erreur affichable, notification de succès. */
-export function useRunner() {
-  const toast = useToast();
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const run = useCallback(
-    async <T,>(fn: () => Promise<T>, success?: string | ((r: T) => string)): Promise<T | undefined> => {
-      setBusy(true);
-      setError(null);
-      try {
-        const r = await fn();
-        // Un message vide (rendu par une fonction) n'annonce rien.
-        const message = success === undefined ? '' : typeof success === 'function' ? success(r) : success;
-        if (message) toast.success(message);
-        return r;
-      } catch (e) {
-        setError(toApiError(e));
-        return undefined;
-      } finally {
-        setBusy(false);
-      }
-    },
-    [toast],
-  );
-  return { run, error, setError, busy };
-}
-
-export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} Ko`;
-  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
-}
 
 /* ------------------------------------------------------------------ Saisies non enregistrées */
 

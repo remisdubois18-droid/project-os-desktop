@@ -6,6 +6,7 @@
 import { cutName } from '../../../../core/domain/board-copy';
 import { PROJECT_COPY_ITEMS_MAX, PROJECT_COPY_SHIFT_MAX, type PlanSkipped } from '../../../../core/domain/project-copy';
 import type { ProjectCopyResult, ProjectCopyStage } from './project-copy-run';
+import { plural } from '../../../../core/domain/text';
 
 export const PROJECT_COPY_ENTRY = 'Dupliquer un projet…';
 export const PROJECT_COPY_TITLE = 'Dupliquer un projet';
@@ -64,8 +65,6 @@ export const PROJECT_COPY_STEP: Record<ProjectCopyStage, string> = {
   links: 'Duplication en cours : dépendances',
 };
 export const projectCopyProgress = (done: number, total: number): string => `Duplication en cours : ${done} éléments sur ${total}`;
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
 
 /** Ce qui n'a pas été copié par règle ou par choix (une phrase par cas non nul). */
 export function skippedSentences(s: PlanSkipped): string[] {

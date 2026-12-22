@@ -13,7 +13,8 @@ import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
 import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
-import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
+import { formatSize } from '../../../core/domain/text';
+import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
 import { BACKUP_ANCHORS } from './ReminderBanner';
 import { useAnchorFocus } from '../../components/anchor-focus';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
@@ -419,7 +420,7 @@ export function DeleteAutomaticConfirm({ backup, busy, onCancel, onConfirm }: { 
       }
     >
       <p data-testid="backup-auto-delete-text">
-        La sauvegarde du {formatDateTime(backup.createdAt)} ({formatBytes(backup.size)}) sera effacée de ce PC, sans corbeille. Elle permettait de revenir à l’état de
+        La sauvegarde du {formatDateTime(backup.createdAt)} ({formatSize(backup.size)}) sera effacée de ce PC, sans corbeille. Elle permettait de revenir à l’état de
         l’espace d’avant {backup.reason === 'erasure' ? 'l’effacement de projets clos : sans elle, ces projets ne pourront plus être retrouvés sur ce PC' : 'cette mise à jour'}.
       </p>
       <p>Vos autres sauvegardes ne sont pas touchées.</p>
@@ -439,7 +440,7 @@ export function BackupResult({ result, canRestore, onRestore }: { result: Result
           <h2 id="backup-result-title">Sauvegarde créée et vérifiée</h2>
           <p className="backup-path">{result.info.path}</p>
           <p>
-            {formatBytes(result.info.size)} · <SummaryLine summary={result.info.summary} />
+            {formatSize(result.info.size)} · <SummaryLine summary={result.info.summary} />
             {result.info.encrypted ? ' · chiffrée' : ''}
           </p>
         </>
@@ -460,7 +461,7 @@ export function BackupResult({ result, canRestore, onRestore }: { result: Result
           <h2 id="backup-result-title">Données exportées</h2>
           <p className="backup-path">{result.path}</p>
           <p>
-            {formatBytes(result.size)} · JSON « project-os/export » v1 {result.encrypted ? 'chiffré' : 'en clair (JSON non chiffré)'}
+            {formatSize(result.size)} · JSON « project-os/export » v1 {result.encrypted ? 'chiffré' : 'en clair (JSON non chiffré)'}
             {result.replaced ? ' · fichier existant remplacé' : ''}
           </p>
         </>
@@ -834,7 +835,7 @@ export function BackupPage() {
                     <td className="nowrap">{formatDateTime(a.createdAt)}</td>
                     <td>{a.valid ? a.appVersion : <Badge tone="warning">Illisible</Badge>}</td>
                     <td>{!a.valid ? a.error : a.reason === 'erasure' ? 'Aucune : faite avant l’effacement de projets clos' : a.pendingMigrations.join(', ')}</td>
-                    <td className="nowrap">{formatBytes(a.size)}</td>
+                    <td className="nowrap">{formatSize(a.size)}</td>
                     <td className="nowrap">
                       <Button size="sm" onClick={() => void inspect(a.path)} aria-label={`Vérifier la sauvegarde automatique du ${formatDateTime(a.createdAt)}`}>
                         Vérifier

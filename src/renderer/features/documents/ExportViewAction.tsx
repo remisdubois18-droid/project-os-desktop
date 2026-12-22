@@ -12,8 +12,8 @@ import { call } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ViewActionContext, ViewExportScope } from '../types';
-import { useRunner } from './common';
 import { EXPORT_CHOICE_LEGEND, EXPORT_FILE_ORDER, EXPORT_NO_CHOICE, effectiveChoice, exportChoiceOffered, exportSentences, itemIdsFor, restrictionPhrase, type ExportChoice } from './export-scope';
+import { useRunner } from '../../components/use-runner';
 
 const FORMAT_LABELS: Record<ViewExportFormat, string> = {
   xlsx: 'Classeur Excel (.xlsx)',

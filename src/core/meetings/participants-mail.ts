@@ -4,6 +4,7 @@
  * dits en mots. Aucune adresse n'est exigée : un participant sans adresse reste valable partout. Pur, sans DOM.
  */
 import type { Participant } from '../contracts/api/meetings';
+import { plural } from '../domain/text';
 
 export interface ParticipantsAdded {
   /** Texte du champ « Destinataires » après l'ajout (adresses séparées par « , »). */
@@ -45,8 +46,6 @@ export function addParticipantAddresses(current: string, participants: readonly 
   }
   return { text: list.join(', '), added, already, without };
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
 /** Ce qui est dit à la personne après le geste. */
 export function participantsAddedMessage(r: ParticipantsAdded, total: number): string {

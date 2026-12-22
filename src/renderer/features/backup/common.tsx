@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { BackupInspection, BackupProgress } from '../../../core/contracts/api/backup';
 import type { BackupSummary } from '../../../core/backup/format';
-import { formatBytesFr } from '../../../core/backup/errors';
+import { formatSize } from '../../../core/domain/text';
 import { call, toApiError } from '../../api/client';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Button, formatDateTime } from '../../components/ui';
@@ -33,8 +33,6 @@ export const BACKUP_FILTERS = [{ name: 'Sauvegarde Project OS', extensions: ['po
 
 /** Extension proposée pour l'export **chiffré** (enveloppe POSENC, pas du JSON lisible ; REV-DE-2, SAV-1). */
 export const EXPORT_EXTENSION = 'posexport';
-
-export const formatBytes = formatBytesFr;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -304,7 +302,7 @@ export function OperationProgress({
       <progress max={100} value={pct ?? undefined} aria-label={progress?.scheduled ? `${phase} (sauvegarde programmée)` : phase} />
       <div className="backup-progress-foot">
         <span className="muted small">
-          {progress && progress.totalBytes > 0 ? `${formatBytes(progress.doneBytes)} sur ${formatBytes(progress.totalBytes)}` : 'Préparation…'}
+          {progress && progress.totalBytes > 0 ? `${formatSize(progress.doneBytes)} sur ${formatSize(progress.totalBytes)}` : 'Préparation…'}
           {!head && progress?.currentEntry ? ` · ${progress.currentEntry}` : ''}
         </span>
         <Button

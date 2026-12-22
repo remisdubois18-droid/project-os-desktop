@@ -46,7 +46,7 @@ describe('bloc « Pièces jointes »', () => {
   it('état vide : la phrase de la fiche', () => {
     expect(plain(render(model({ list: { itemId: 'i1', files: [] } })))).toContain('Aucune pièce jointe. Ajoutez un fichier (PDF, image, document…) pour le garder avec la carte.');
   });
-  it('par pièce : nom, taille en mots (formatBytesFr), « ajouté par … le … », « Ouvrir » et « Retirer » ; jamais « Voir »', () => {
+  it('par pièce : nom, taille en mots (formatSize), « ajouté par … le … », « Ouvrir » et « Retirer » ; jamais « Voir »', () => {
     const html = render(model());
     const p = plain(html);
     expect(p).toContain('plan.pdf');

@@ -7,6 +7,7 @@
  */
 import { appendFileSync } from 'node:fs';
 import type { DesktopReminderSkip, ReminderCounts, ReminderSettings } from '../core/contracts/api/shell';
+import { plural } from '../core/domain/text';
 
 export type { ReminderCounts, ReminderSettings };
 
@@ -21,8 +22,6 @@ export interface NotificationPort {
   isSupported(): boolean;
   create(options: { title: string; body: string }): ReminderNotification;
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Phrase du rappel, dans l'ordre des groupes du centre ; `null` si rien n'est à signaler. Seuls les nombres y entrent. */
 export function reminderText(c: ReminderCounts): string | null {
