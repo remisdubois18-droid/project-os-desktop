@@ -8,7 +8,7 @@
  * Limite écrite : cette dernière lecture, et l'écriture qui suit, sont synchrones. Un serveur qui se coupe à cet instant précis fait
  * attendre la partie locale jusqu'à ce que le système abandonne.
  */
-import { mkdir, readdir as readdirLater, unlink } from 'node:fs/promises';
+import { mkdir, readdir as readdirLater } from 'node:fs/promises';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
@@ -16,12 +16,13 @@ import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJ
 import { acceptedFoldersOf, type FolderBackup, type FolderBackupReport, type FolderRemovalReport, type KnownFolder, type ProjectFilePlace, type ProjectFilesDir, type ProjectFolderAccess } from '../../workspace/project-folders';
 import type { WorkspaceSession } from '../../workspace/session';
 import { newId } from '../../../core/domain/ids';
+import { relationOf } from '../../util/folder-relation';
 import { removeQuietly } from '../../util/files';
 import { INTERNET_ZONE } from '../../util/zone-mark';
 import { SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import { settledBackup } from './backup';
 import { locationOf, type LocationGate } from './location';
-import { contentOf, copyChecked, explainCopy, markZone, requirePlain, within } from './files-io';
+import { copyChecked, explainCopy, markZone, requirePlain, within } from './files-io';
 import { codeOf, isAbsent, temporaryIn } from './marker';
 import { freeName, nameKey } from './names';
 import { markerCause, probeProjectFolder, type Expected } from './probe';
@@ -136,7 +137,10 @@ export class FolderAccess implements ProjectFolderAccess {
     const run = this.contact(row, write)
       .then((cause) => {
         const readable = !blocksReading(cause);
+        const before = this.known.get(row.project_id)?.cause ?? null;
         this.known.set(row.project_id, { cause: readable ? null : cause, at: Date.now() });
+        // Le dossier est revenu : les comptes rendus qui l'attendaient s'écrivent.
+        if (readable && before !== null) setImmediate(() => this.onMinutes(row.project_id));
         if (write && readable) this.writing.set(row.project_id, cause);
         return cause ?? this.writing.get(row.project_id) ?? null;
       })
@@ -232,7 +236,7 @@ export class FolderAccess implements ProjectFolderAccess {
     }
   }
 
-  async place(projectId: string, a: { rel: string; wanted: string; source: string }): Promise<{ commit(): void; undo(): Promise<void> }> {
+  async place(projectId: string, a: { rel: string; wanted: string; source: string; sha256: string }): Promise<{ commit(): void; undo(): Promise<void> }> {
     this.requireWritable(projectId);
     const row = this.row(projectId)!;
     const root = join(row.folder, PROJECT_FOLDER_DIRS.attachments);
@@ -244,6 +248,15 @@ export class FolderAccess implements ProjectFolderAccess {
         const name = freeName(a.wanted, taken);
         const path = join(root, name);
         this.requireOwned();
+        // Noté comme à retirer avant la copie, oublié quand la pièce est enregistrée : une copie coupée ne reste pas dans le dossier.
+        const mark = newId();
+        this.placing.add(mark);
+        const abandon = () => {
+          this.placing.delete(mark);
+          // Dans une opération en plusieurs étapes, attendre sa fin d'ici la bloquerait.
+          return this.s.inBatch ? this.removeSoon() : this.finishRemovals().catch(() => undefined);
+        };
+        this.insertRemoval(mark, row, [{ dir: 'attachments', file_name: name, sha256: a.sha256 }], false);
         try {
           const copied = await copyChecked(a.source, temporaryIn(row.folder), path);
           if (copied === null) throw new PosError('NOT_FOUND', 'Le contenu de cette pièce jointe n’est plus dans l’Espace de travail.');
@@ -253,13 +266,19 @@ export class FolderAccess implements ProjectFolderAccess {
               // Ramené, ou dossier changé, pendant la copie : la pièce n'irait nulle part.
               if (this.row(projectId)?.folder !== row.folder) throw new PosError('CONFLICT', 'Le dossier de ce projet a changé pendant la copie. Recommencez.');
               this.s.db.run("INSERT OR REPLACE INTO project_folder_files (rel, project_id, dir, file_name) VALUES (?, ?, 'attachments', ?)", a.rel, projectId, name);
+              this.s.db.run('DELETE FROM project_folder_removals WHERE id = ?', mark);
+              this.placing.delete(mark);
             },
-            undo: async () => {
-              if (!this.s.isClosed && !this.s.lockLost && (await contentOf(path).catch(() => null))?.sha256 === copied.sha256) await within(unlink(path)).catch(() => undefined);
-            },
+            undo: async () => void (await abandon()),
           };
         } catch (e) {
-          if (codeOf(e) !== 'EEXIST') throw e;
+          if (codeOf(e) !== 'EEXIST') {
+            await abandon();
+            throw e;
+          }
+          // Nom pris entre-temps par quelqu'un d'autre : ce fichier n'est pas à retirer.
+          this.placing.delete(mark);
+          this.s.tx(() => this.s.db.run('DELETE FROM project_folder_removals WHERE id = ?', mark));
           taken.add(nameKey(name));
         }
       }
@@ -301,6 +320,12 @@ export class FolderAccess implements ProjectFolderAccess {
     if (this.hasFolder(projectId)) setImmediate(() => this.onMinutes(projectId));
   }
 
+  /** Sur le texte des chemins seulement : aucun dossier n'est touché. */
+  containing(path: string): { projectId: string; folder: string } | null {
+    const row = this.rows().find((r) => this.accepted(r) && relationOf(path, r.folder) === 'inside');
+    return row === undefined ? null : { projectId: row.project_id, folder: row.folder };
+  }
+
   folders(): string[] {
     return this.rows().filter((r) => this.accepted(r)).map((r) => r.folder);
   }
@@ -309,12 +334,39 @@ export class FolderAccess implements ProjectFolderAccess {
 
   noteRemoval(target: Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' | 'real_folder' | 'created_dirs'>, files: readonly { dir: string; file_name: string; other: string | null; sha256?: string }[], whole: boolean): void {
     const placed = files.flatMap((f) => [f.file_name, ...(f.other?.startsWith('file:') ? [f.other.slice('file:'.length)] : [])].map((file_name) => ({ dir: f.dir, file_name, sha256: f.sha256 ?? null })));
-    this.s.db.run(
-      'INSERT INTO project_folder_removals (id, of_project, folder_id, folder, real_folder, files, whole, created_dirs) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      newId(), target.project_id, target.folder_id, target.folder, target.real_folder, JSON.stringify(placed), whole ? 1 : 0, target.created_dirs,
+    this.insertRemoval(newId(), target, placed, whole);
+    this.removeSoon();
+  }
+
+  /** Une fois la transaction, ou l'opération en plusieurs étapes, de l'appelant finie ; annulée, il n'y a rien à retirer. */
+  private removeSoon(): void {
+    const start = () => {
+      if (this.s.isClosed) return;
+      if (this.s.inBatch) setTimeout(start, 100);
+      else void this.finishRemovals().catch(() => undefined);
+    };
+    setImmediate(start);
+  }
+
+  private insertRemoval(id: string, target: Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' | 'real_folder' | 'created_dirs'>, files: readonly { dir: string; file_name: string; sha256: string | null }[], whole: boolean): void {
+    this.s.tx(() =>
+      this.s.db.run(
+        'INSERT INTO project_folder_removals (id, of_project, folder_id, folder, real_folder, files, whole, created_dirs) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        id, target.project_id, target.folder_id, target.folder, target.real_folder, JSON.stringify(files), whole ? 1 : 0, target.created_dirs,
+      ),
     );
-    // Une fois la transaction de l'appelant finie ; annulée, il n'y a rien à retirer.
-    setImmediate(() => void (this.s.isClosed ? undefined : this.finishRemovals().catch(() => undefined)));
+  }
+
+  /** Retraits notés pour une copie encore en cours. */
+  readonly placing = new Set<string>();
+
+  /** Ce nom est aujourd'hui celui d'un fichier suivi ou d'un compte rendu écrit dans ce même dossier. */
+  uses(target: Pick<FolderRow, 'project_id' | 'folder_id'>, file: { dir: string; file_name: string }): boolean {
+    if (this.row(target.project_id)?.folder_id !== target.folder_id) return false;
+    const names = file.dir === 'minutes'
+      ? this.s.db.all<{ name: string }>('SELECT file_name AS name FROM project_folder_minutes WHERE project_id = ?', target.project_id)
+      : this.s.db.all<{ name: string }>('SELECT file_name AS name FROM project_folder_files WHERE project_id = ? AND dir = ?', target.project_id, file.dir);
+    return names.some((n) => nameKey(n.name) === nameKey(file.file_name));
   }
 
   /** Anciens fichiers mis de côté par un déplacement : ils contiennent ce qui est effacé, ils partent avec, une fois l'effacement validé. */

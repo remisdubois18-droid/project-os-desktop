@@ -93,6 +93,11 @@ appartiennent : « A-3 Choisir le lieu - plan.pdf ». Il ne suit pas un changeme
 - La marque « venu d'Internet » (D-377) est posée sur chaque pièce, au déplacement comme à l'ajout. Les types refusés sur une carte le
   restent. Une pièce de réunion garde ses règles : tout type s'ajoute, l'application n'ouvre que ceux de sa liste.
 - Une pièce modifiée dans le dossier ne devient pas une version : l'application la dit modifiée, comme dans l'Espace de travail.
+- Retirée de l'application après une modification, une pièce reste dans le dossier, et l'écran le dit. Elle n'est plus suivie :
+  l'effacement du projet ne la retirera pas. Une modification qui garde la même taille n'est pas annoncée.
+- Une copie coupée est notée avant de commencer. Elle est retirée tout de suite, ou à la prochaine ouverture.
+- Une extension de plus de onze lettres devient `.fichier` : coupée, elle pourrait être celle d'un programme.
+- « Reprendre sans le dossier… » remet chaque pièce depuis son contenu d'origine, contrôlé. Une pièce perdue est nommée au Journal.
 
 ## Comptes rendus validés
 
@@ -102,9 +107,12 @@ correction validée ajoute un fichier ; l'ancien reste. Ceux validés avant le c
 - **Rendu** : l'export Word simple existant, à l'octet près, sans modèle de document. Il ne dépend d'aucun logiciel ni réglage du poste,
   se refait à l'identique et s'ouvre partout. Le PDF demande un convertisseur, absent de certains postes.
 - **Jamais dans le dossier** : brouillons, notes privées, son, transcriptions.
-- **Dossier absent à la validation** : la validation se fait. La carte dit combien restent à écrire, et l'application les écrit au retour.
+- **Dossier absent à la validation** : la validation se fait. La carte dit combien restent à écrire. L'application les écrit
+  dès qu'un contrôle trouve le dossier revenu. Tant qu'il en reste, chaque contrôle refait l'essai d'écriture.
 - **Fichier modifié, renommé ou effacé par la personne** : il n'est ni réécrit ni signalé, car le compte rendu fait foi dans
-  l'application. Au retour dans l'Espace de travail, un fichier modifié reste dans le dossier. À l'effacement définitif, il est retiré,
+  l'application. « Retrouver le
+  dossier… » à un autre emplacement réécrit ceux qui n'y sont sous aucun nom : ce peut être une copie plus ancienne.
+  Au retour dans l'Espace de travail, un fichier modifié reste dans le dossier. À l'effacement définitif, il est retiré,
   sauf s'il a changé de nom.
 
 ## Fichier introuvable

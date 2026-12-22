@@ -39,7 +39,7 @@ import {
   removeFileAsk,
 } from './card-notes-text';
 import './card-notes.css';
-import { openReceivedFile } from '../../components/open-received';
+import { keptInFolder, openReceivedFile } from '../../components/open-received';
 
 export interface CardFilesModel {
   itemId: string;
@@ -203,7 +203,10 @@ export function CardFilesPanel({ model }: { model: CardFilesModel }) {
                 </span>
                 {model.confirming === f.id && (
                   <div className="card-comment-confirm" role="group" aria-label="Confirmer le retrait" data-testid="file-remove-confirm">
-                    <p>{removeFileAsk(f.fileName)}</p>
+                    <p>
+                      {removeFileAsk(f.fileName)}
+                      {keptInFolder(f, f.state)}
+                    </p>
                     <div className="card-comment-actions">
                       <Button size="sm" variant="danger" disabled={model.busy} onClick={actions.confirmRemove}>
                         {FILE_REMOVE_CONFIRM}

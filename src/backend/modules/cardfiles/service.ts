@@ -218,7 +218,7 @@ export class CardFileService {
     const files = this.deps?.files ?? null;
     const folders = projectFoldersOf(this.s.db);
     // Projet rangé dans son dossier (D-485) : la pièce y est copiée, sous un nom qui dit à quel élément elle appartient.
-    const own = files?.has(ref) && folders?.hasFolder(c.project.id) ? await folders.place(c.project.id, { rel: relativePath, wanted: folderFileName(c.item, fileName), source: files.pathOf(ref) }) : null;
+    const own = files?.has(ref) && folders?.hasFolder(c.project.id) ? await folders.place(c.project.id, { rel: relativePath, wanted: folderFileName(c.item, fileName), source: files.pathOf(ref), sha256: ref.sha256 }) : null;
     let placed = false;
     if (files && own === null) {
       if (files.has(ref)) {
@@ -235,6 +235,8 @@ export class CardFileService {
     }
     try {
       return this.s.tx(() => {
+        // Projet rangé dans son dossier pendant la copie : la pièce resterait à l'écart.
+        if (own === null && folders?.hasFolder(c.project.id)) throw new PosError('CONFLICT', 'Le dossier de ce projet a changé pendant la copie. Recommencez.');
         own?.commit();
         this.s.db.run(
           'INSERT INTO card_files (id, item_id, project_id, file_name, relative_path, size, sha256, added_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
