@@ -1,6 +1,6 @@
 /**
- * Sauvegarde, vérification et restauration d'un espace (UC-03), format « project-os/backup » v1
- * (src/core/backup/format.ts).
+ * Sauvegarde, vérification et restauration d'un espace (UC-03), format « project-os/backup »
+ * (src/core/backup/format.ts, docs/formats/SAUVEGARDE.md).
  *
  * Garanties :
  * - l'instantané de la base est cohérent (`VACUUM INTO`) et contrôlé (`quick_check`) ;
@@ -27,10 +27,11 @@ import { fsErrorMessage, isTransientFsError } from '../../../core/backup/errors'
 import { formatSize } from '../../../core/domain/text';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
 import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/shared-documents-diagnostic';
-import { detachProjectFolders, projectFoldersOf, type FolderBackup } from '../../workspace/project-folders';
+import { attachBackupControl, detachProjectFolders, projectFoldersOf, type FolderBackup } from '../../workspace/project-folders';
 import { orphanPaths } from '../../workspace/orphan-files';
 import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
+  BACKUP_BASE_FORMAT_VERSION,
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
   BACKUP_MANIFEST_ENTRY,
@@ -45,6 +46,7 @@ import {
   migrationCompatibility,
   unwritableEntries,
   parseBackupManifest,
+  writtenEntries,
   type BackupEntry,
   type BackupManifest,
   type BackupReason,
@@ -60,7 +62,8 @@ import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } f
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, type WorkspaceKeyFile } from '../../workspace/keys';
 import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
-import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
+import { MARKER_FILE, cancelledError, cleanStaleTemps, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
+import { copyShared, sharedContents } from './shared-contents';
 import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
 
@@ -273,6 +276,8 @@ export interface CreateArchiveInput {
    * (`encryption`) : la sauvegarde se restaure alors sur un autre poste avec son seul mot de passe. Ignorée sinon.
    */
   workspaceKey?: { keyId: string; key: Uint8Array } | null;
+  /** Sauvegarde publiée : fichiers suivis qui manquaient dans un dossier de projet joignable. */
+  onAbsentFiles?: (absent: FolderBackup['absent']) => void;
 }
 
 /** Message de sauvegarde : documents du dossier partagé de l'entreprise, absents de l'archive (P4B). */
@@ -440,9 +445,13 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
 
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
     const dbSize = statSync(snapshot).size;
+    // Contenus présents à plusieurs places (FSE-10) : écrits une fois. Jamais dans la copie d'avant une mise à jour : elle sert à revenir à
+    // la version précédente du logiciel, qui ne lit que le format 1.
+    const shared = input.reason === 'before-migration' ? new Map<string, { path: string; sha256: string }>() : yield* sharedContents(files.map((f) => ({ path: f.rel, abs: f.abs, size: f.stat.size })), (path) => progress('Recherche des contenus identiques', 0, 0, path));
+    const own = files.filter((f) => !shared.has(f.rel));
     // Support FAT32 (FSE-12) : refus avant d'écrire quand la sauvegarde dépassera à coup sûr la taille d'un fichier qu'il accepte.
-    yield* refuseTooBigForSupport(tmp, files.map((f) => ({ abs: f.abs, size: f.stat.size })));
-    const total = wsManifestRaw.length + (keyFileRaw?.length ?? 0) + (keySecretRaw?.length ?? 0) + dbSize + files.reduce((n, f) => n + f.stat.size, 0);
+    yield* refuseTooBigForSupport(tmp, own.map((f) => ({ abs: f.abs, size: f.stat.size })));
+    const total = wsManifestRaw.length + (keyFileRaw?.length ?? 0) + (keySecretRaw?.length ?? 0) + dbSize + own.reduce((n, f) => n + f.stat.size, 0);
     let done = 0;
     const zipPath = join(tmp, ARCHIVE_TEMP_NAME);
     const entries: BackupEntry[] = [];
@@ -471,11 +480,20 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       if (keyFileRaw) yield* add(KEY_FILE_ENTRY, { kind: 'buffer', data: keyFileRaw }, now);
       if (keySecretRaw) yield* add(KEY_SECRET_ENTRY, { kind: 'buffer', data: keySecretRaw }, now);
       yield* add(DB_ENTRY, { kind: 'file', path: snapshot, size: dbSize }, now);
-      for (const f of files) yield* add(f.rel, { kind: 'file', path: f.abs, size: f.stat.size }, f.stat.mtime);
+      for (const f of own) yield* add(f.rel, { kind: 'file', path: f.abs, size: f.stat.size }, f.stat.mtime);
+      const byPath = new Map(entries.map((e) => [e.path, e]));
+      for (const f of files) {
+        const source = shared.get(f.rel);
+        if (source === undefined) continue;
+        const written = byPath.get(source.path)!;
+        if (written.sha256 === source.sha256) entries.push({ path: f.rel, size: written.size, sha256: written.sha256, sameAs: source.path });
+        // L'autre a été modifié depuis la comparaison : celui-ci est écrit à part.
+        else yield* add(f.rel, { kind: 'file', path: f.abs, size: f.stat.size }, f.stat.mtime);
+      }
       requireFileInventory(required, new Map(entries.map((entry) => [entry.path, entry])));
       const manifest: BackupManifest = {
         format: BACKUP_FORMAT,
-        formatVersion: BACKUP_FORMAT_VERSION,
+        formatVersion: entries.some((e) => e.sameAs !== undefined) ? BACKUP_FORMAT_VERSION : BACKUP_BASE_FORMAT_VERSION,
         createdAt: now.toISOString(),
         createdBy: input.createdBy,
         appVersion: input.appVersion,
@@ -542,22 +560,68 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     } catch {
       /* dossier de travail laissé en place */
     }
+    releaseTemp(tmp);
   }
 }
 
 /** Création asynchrone : rend la main entre deux blocs (interface réactive) ; annulable. */
 export async function createArchive(input: CreateArchiveInput, ctl?: RunControl): Promise<BackupInfo> {
   const access = projectFoldersOf(input.db);
-  // Aucun projet n'a son dossier : l'instantané se fait sans attendre, comme toujours.
-  const collecting = access?.backup() ?? null;
-  if (access === null || collecting === null) return runAsync(createSteps(input, null, ctl), ctl);
-  const folders = await collecting;
+  let workDir: string | null = null;
+  const discard = () => {
+    if (workDir === null) return;
+    try {
+      rmSync(workDir, { recursive: true, force: true });
+    } catch {
+      /* fichier retenu : repris au prochain passage par `cleanStaleTemps` */
+    }
+    releaseTemp(workDir);
+  };
+  let collecting: Promise<FolderBackup> | null = null;
   try {
+    attachBackupControl(input.db, {
+      signal: ctl?.signal,
+      workDir: () => {
+        if (workDir !== null) return workDir;
+        // Copies de travail laissées par un arrêt brutal : des documents en clair, sur le disque du poste.
+        cleanStaleTemps(tmpdir(), FOLDERS_TEMP_PREFIX);
+        workDir = mkdtempSync(join(tmpdir(), FOLDERS_TEMP_PREFIX));
+        writeMarker(workDir, 'relevé des dossiers de projet');
+        return workDir;
+      },
+      onProject: (name) => ctl?.onProgress?.({ phase: `Lecture du dossier du projet « ${name} »`, doneBytes: 0, totalBytes: 0, currentEntry: null }),
+    });
+    // `null` : aucun projet n'a son dossier, l'instantané se fait sans attendre, comme toujours.
+    collecting = access?.backup() ?? null;
+    if (access === null || collecting === null) return await runAsync(createSteps(input, null, ctl), ctl);
+    // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
+    const folders = await unlessAborted(collecting, ctl?.signal);
     const info = await runAsync(createSteps(input, folders, ctl), ctl);
     access.backupDone(folders.projects);
+    input.onAbsentFiles?.(folders.absent);
     return { ...info, projectFolders: folders.projects };
   } finally {
-    folders.dispose();
+    if (collecting === null) discard();
+    else void collecting.then((folders) => folders.dispose()).catch(() => undefined).finally(discard);
+  }
+}
+
+const FOLDERS_TEMP_PREFIX = 'project-os-dossiers-';
+
+/** Rend `work`, ou l'annulation dès qu'elle est demandée. */
+async function unlessAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) return work;
+  let stop = () => undefined as void;
+  const aborted = new Promise<never>((_, fail) => {
+    stop = () => fail(cancelledError());
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+  });
+  work.catch(() => undefined);
+  try {
+    return await Promise.race([work, aborted]);
+  } finally {
+    signal.removeEventListener('abort', stop);
   }
 }
 
@@ -692,9 +756,15 @@ function checkStructure(reader: StreamZipReader, manifest: BackupManifest): Stre
     seen.add(folded);
     content.push(entry);
   }
+  // Renvois à un contenu déjà présent (version 2) : mêmes règles de chemin que les entrées, ils seront écrits par la restauration.
+  for (const { path } of manifest.entries.filter((e) => e.sameAs !== undefined)) {
+    if (!isSafeEntryPath(path)) throw invalid(`La sauvegarde contient un chemin non autorisé : ${path}.`, { path });
+    if (seen.has(path.toLowerCase())) throw invalid(`La sauvegarde contient deux fois le même élément : ${path}.`, { path });
+    seen.add(path.toLowerCase());
+  }
   const declared = new Map(manifest.entries.map((e) => [e.path, e]));
   const structural = compareEntries(
-    manifest.entries,
+    writtenEntries(manifest),
     content.map((e) => ({ path: e.name, size: e.size, sha256: declared.get(e.name)?.sha256 ?? '0'.repeat(64) })),
   );
   if (structural.length > 0) throw invalid(`La sauvegarde a été modifiée ou est endommagée : ${structural[0]!.message}`, { issues: structural });
@@ -715,11 +785,12 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   const checks: string[] = [];
   checks.push(encrypted ? 'Archive chiffrée.' : 'Archive non chiffrée (format ZIP hérité) — acceptée pour compatibilité.');
   const manifest = await readManifestEntry(reader);
-  checks.push('Format de sauvegarde reconnu (project-os/backup v1).');
+  checks.push(`Format de sauvegarde reconnu (project-os/backup v${manifest.formatVersion}).`);
   const content = checkStructure(reader, manifest);
-  checks.push(`Structure conforme au manifeste (${content.length} éléments).`);
+  checks.push(`Structure conforme au manifeste (${manifest.entries.length} éléments).`);
 
-  const total = content.reduce((n, e) => n + e.size, 0);
+  // Taille une fois restaurée : un contenu partagé y reprend chacune de ses places.
+  const total = manifest.entries.reduce((n, e) => n + e.size, 0);
   // Borne de produit absolue (constat D-3) : refus **avant** toute extraction, y compris sans `extractTo`.
   if (total > BACKUP_MAX_TOTAL_BYTES) {
     throw new PosError(
@@ -730,7 +801,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   }
   if (opts.extractTo) {
     // Nom réservé par Windows (espace venu de macOS ou Linux) : restauration refusée sur ce poste avant toute écriture.
-    const unwritable = unwritableEntries(content.map((e) => e.name), process.platform);
+    const unwritable = unwritableEntries(manifest.entries.map((e) => e.path), process.platform);
     if (unwritable.length > 0) {
       throw new PosError(
         'VALIDATION',
@@ -800,6 +871,23 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     else if (keep && entry.name === KEY_SECRET_ENTRY) keySecretRaw = Buffer.concat(keep);
     else if (keep) wsManifestRaw = Buffer.concat(keep);
     actual.push({ path: entry.name, size: entry.size, sha256: hash.digest('hex') });
+  }
+  // Contenus partagés (version 2) : recopiés à chacune de leurs places, l'empreinte recalculée sur ce qui est copié.
+  const extracted = new Map(actual.map((e) => [e.path, e]));
+  for (const e of manifest.entries) {
+    if (e.sameAs === undefined) continue;
+    const source = extracted.get(e.sameAs)!;
+    if (!opts.extractTo) {
+      actual.push({ ...source, path: e.path });
+      continue;
+    }
+    actual.push(
+      await copyShared(opts.extractTo, e.sameAs, e.path, (bytes) => {
+        done += bytes;
+        ctl?.onProgress?.({ phase: 'Extraction et contrôle', doneBytes: done, totalBytes: total, currentEntry: e.path });
+        throwIfAborted(ctl);
+      }),
+    );
   }
   const issues = compareEntries(manifest.entries, actual);
   if (issues.length > 0) {
@@ -922,6 +1010,7 @@ export async function inspectArchive(
     } catch {
       /* retrait refusé (antivirus, fichier retenu) : repris au prochain passage par `cleanStaleTemps`, jamais substitué au résultat */
     }
+    releaseTemp(work);
   }
 }
 
@@ -1021,12 +1110,14 @@ export async function restoreArchive(
   const parent = dirname(target);
   let createdRoot: string | undefined;
   let staging: string | null = null;
+  let marked: string | null = null;
   try {
     createdRoot = mkdirSync(parent, { recursive: true });
     // Restes d'une restauration interrompue brutalement vers la même cible.
     cleanStaleTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
     staging = mkdtempSync(join(parent, restoreTempPrefix(target)));
     writeMarker(staging, 'restauration');
+    marked = staging;
     const verified = await verifyArchive(resolve(path), {
       known,
       workDir: staging,
@@ -1088,6 +1179,8 @@ export async function restoreArchive(
     const err = explained.code === 'INTERNAL' ? new PosError('INTERNAL', `${explained.message}. Aucun espace n’a été créé.`, explained.details) : explained;
     // Préparation retirée : erreur d'origine rendue telle quelle ; restée : expliquée de même, suivie de l'avertissement.
     throw left === null ? err : withLeftoverNotice(err, left);
+  } finally {
+    if (marked !== null) releaseTemp(marked);
   }
 }
 

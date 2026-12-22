@@ -9,36 +9,67 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { PROJECT_FOLDER_CAUSES } from '../../../core/contracts/project-folder';
+import { PosError } from '../../../core/contracts/errors';
 import { sharedDocumentPath } from '../../workspace/integrity';
-import type { FolderBackup, FolderBackupReport } from '../../workspace/project-folders';
+import { backupControlOf, type FolderBackup, type FolderBackupReport } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
 import { contentOf, COPY_HOOKS, copyToNew, explainCopy, requirePlain } from './files-io';
 import { trackedFiles } from './tracked';
 
+/**
+ * Temps laissé au dossier d'un projet. Un dossier muet est abandonné après `SHARED_FOLDER_RULES.chunkMs` ; celui-ci répond, mais si
+ * lentement que les autres projets attendraient. Mesuré à 1,3 s par fichier au pire (`DOSSIER_RESEAU_ESSAIS.md`) : plus de mille fichiers.
+ */
+export const BACKUP_FOLDER_LIMIT = { ms: 30 * 60_000 };
+const tooSlow = () => new PosError('NOT_FOUND', 'Son dossier répond trop lentement. Vérifiez la connexion à ce dossier, puis refaites une sauvegarde.', { reason: 'tooSlow' });
+
+/** Arrête un relevé dont plus personne n'a besoin : sauvegarde annulée, Espace de travail fermé. */
+function requireWanted(access: FolderAccess): void {
+  if (backupControlOf(access.s.db)?.signal?.aborted) throw new PosError('CANCELLED', 'Opération annulée à votre demande.', { cancelled: true });
+  access.requireOpen();
+}
+
 async function collectBackup(access: FolderAccess): Promise<FolderBackup> {
   const { s } = access;
-  const directory = mkdtempSync(join(tmpdir(), 'project-os-sauvegarde-'));
-  const out: FolderBackup = { files: [], projects: [], dispose: () => rmSync(directory, { recursive: true, force: true }) };
+  const control = backupControlOf(s.db);
+  const directory = mkdtempSync(join(control?.workDir() ?? tmpdir(), 'project-os-sauvegarde-'));
+  const out: FolderBackup = { files: [], projects: [], absent: [], dispose: () => rmSync(directory, { recursive: true, force: true }) };
   try {
     let n = 0;
     for (const row of access.rows()) {
+      requireWanted(access);
       const name = s.projects.get(row.project_id).name;
       const report: FolderBackupReport = { projectId: row.project_id, name, taken: false, message: null, missing: [] };
       out.projects.push(report);
+      control?.onProject?.(name);
+      const limit = Date.now() + BACKUP_FOLDER_LIMIT.ms;
+      const bounded = async <T>(work: Promise<T>): Promise<T> => {
+        let timer: NodeJS.Timeout | undefined;
+        const late = new Promise<never>((_, fail) => void (timer = setTimeout(() => fail(tooSlow()), Math.max(0, limit - Date.now()))));
+        work.catch(() => undefined);
+        try {
+          return await Promise.race([work, late]);
+        } finally {
+          clearTimeout(timer);
+        }
+      };
       const cause = await access.probe(row, false);
       if (blocksReading(cause)) {
         report.message = PROJECT_FOLDER_CAUSES[cause].message;
         continue;
       }
       const taken: FolderBackup['files'] = [];
+      const absent: FolderBackup['absent'] = [];
       try {
         for (const file of trackedFiles(s, row.project_id)) {
+          requireWanted(access);
           const place = access.placeOf(file.rel);
           if (place === null) continue;
           await requirePlain(place.root, relative(place.root, place.path).split(sep).join('/'));
-          const now = await contentOf(place.path);
+          const now = await bounded(contentOf(place.path));
           if (now === null) {
             report.missing.push(file.label);
+            absent.push({ projectId: row.project_id, rel: file.rel });
             continue;
           }
           const kept = file.versions.find((v) => v.sha256 === now.sha256);
@@ -47,9 +78,10 @@ async function collectBackup(access: FolderAccess): Promise<FolderBackup> {
           let content = now;
           if (abs === null) {
             abs = join(directory, String(n++));
-            const copied = await copyToNew(place.path, abs);
+            const copied = await bounded(copyToNew(place.path, abs));
             if (copied === null) {
               report.missing.push(file.label);
+              absent.push({ projectId: row.project_id, rel: file.rel });
               continue;
             }
             content = copied;
@@ -58,8 +90,12 @@ async function collectBackup(access: FolderAccess): Promise<FolderBackup> {
           taken.push({ rel: file.rel, abs, size: content.size, mtime: content.mtime });
         }
         out.files.push(...taken);
+        out.absent.push(...absent);
         report.taken = true;
       } catch (e) {
+        requireWanted(access);
+        // Rien n'est pris de ce projet : la liste de ce qui y manquait n'aurait plus de sens.
+        report.missing = [];
         // Le dossier est tombé pendant la copie : dit, et la sauvegarde se fait sans lui.
         report.message = explainCopy(e).message;
       }
@@ -84,8 +120,8 @@ export async function settledBackup(access: FolderAccess): Promise<FolderBackup>
     const out = await collectBackup(access);
     try {
       // Une opération en plusieurs étapes tient la base : aucun instantané n'est possible avant sa fin.
-      while (!access.s.isClosed && access.s.inBatch) await new Promise((done) => setTimeout(done, 100));
-      access.requireOpen();
+      while (!access.s.isClosed && !backupControlOf(access.s.db)?.signal?.aborted && access.s.inBatch) await new Promise((done) => setTimeout(done, 100));
+      requireWanted(access);
       const now = access.backupMarks();
       const changed = [...now].filter(([id, mark]) => before.get(id) !== mark).map(([id]) => id);
       const left = [...before.keys()].filter((id) => !now.has(id));
@@ -105,6 +141,7 @@ function without(access: FolderAccess, out: FolderBackup, projects: ReadonlySet<
   const message = 'Ses documents changeaient pendant la sauvegarde. Refaites une sauvegarde quand ils ne changent plus.';
   return {
     files: out.files.filter((f) => !rels.has(f.rel)),
+    absent: out.absent.filter((a) => !projects.has(a.projectId)),
     projects: [
       ...out.projects.filter((p) => !projects.has(p.projectId)),
       ...[...projects].filter((id) => now.has(id)).map((id) => ({ projectId: id, name: access.s.projects.get(id).name, taken: false, message, missing: [] })),
