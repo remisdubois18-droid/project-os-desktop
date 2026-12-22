@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { MeetingDetail, MinutesDraft, MinutesSection, MinutesVersion } from '../../src/core/contracts/api/meetings';
 import type { Item } from '../../src/core/contracts/entities';
 import { ToastProvider } from '../../src/renderer/components/toast';
-import { MinutesPanel } from '../../src/renderer/features/meetings/MinutesPanel';
+import { afterSave, MinutesPanel } from '../../src/renderer/features/meetings/MinutesPanel';
 
 (globalThis as unknown as { window: object }).window = {};
 
@@ -56,5 +56,25 @@ describe('motif de la correction (SCR-F3)', () => {
     expect(html).toContain('Motif de la correction');
     expect(html).toContain('class="required"');
     expect(publishButton(html, 'Valider la version 2')).toContain('disabled');
+  });
+});
+
+describe('textes gardés à l’écran après un enregistrement (recette Windows du 22/12/2026)', () => {
+  const shown = (key: string) => ({ faits: 'Un', suites: 'Deux' })[key] ?? '';
+
+  it('ce qui a été tapé pendant l’envoi reste à l’écran, espace finale comprise', () => {
+    expect(afterSave({ faits: 'Un et la suite', suites: 'Deux ' }, shown, [section('Un'), section('Deux')].map((s, i) => ({ ...s, key: ['faits', 'suites'][i]! })))).toEqual({
+      kept: { faits: 'Un et la suite', suites: 'Deux ' },
+      aside: {},
+    });
+  });
+
+  it('section réunie avec une autre écriture : le texte réuni s’affiche, la frappe de l’envoi est mise à part', () => {
+    const stored = [{ key: 'faits', body: 'Un et ailleurs' }, { key: 'suites', body: 'Deux et ailleurs' }];
+    expect(afterSave({ faits: 'Un et la suite', suites: 'Deux' }, shown, stored)).toEqual({ kept: {}, aside: { faits: 'Un et la suite' } });
+  });
+
+  it('section disparue du brouillon : rien n’est repris sauf ce qui vient d’être tapé', () => {
+    expect(afterSave({ faits: 'Un', suites: 'Deux bis' }, shown, [])).toEqual({ kept: {}, aside: { suites: 'Deux bis' } });
   });
 });

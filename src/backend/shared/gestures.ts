@@ -1,7 +1,7 @@
 /**
  * Gestes sur un dossier partagé : tout ce que l'application lui demande, exécuté dans un programme à part (`program.ts`) que la partie
- * locale peut arrêter. Demandes et réponses voyagent par message : des valeurs simples, jamais un contenu de fichier, une fonction ni un
- * accès à la base. Chaque geste est entier (« copier et relire », « retirer si rien n'a changé ») : ses contrôles contre les liens restent
+ * locale peut arrêter. Demandes et réponses voyagent par message : des valeurs simples, jamais un contenu de fichier (sauf `small-files.ts`),
+ * une fonction ni un accès à la base. Chaque geste est entier (« copier et relire », « retirer si rien n'a changé ») : ses contrôles contre les liens restent
  * collés à l'accès qu'ils protègent, et un seul aller-retour suffit.
  */
 import { lstat, mkdir, readdir, realpath, rmdir, stat, unlink } from 'node:fs/promises';
@@ -18,6 +18,7 @@ import { listReserved } from './project-list';
 import { lookAtLevels, readWhole } from './inspect';
 import { publish, stage, undo } from './publish';
 import { lookAtReserved } from './reserved';
+import { listKeyFiles, readSmallFile, writeSmallFile } from './small-files';
 import type { Tick } from './tick';
 
 /** Fichier d'un dossier de projet : `name` peut contenir des « / », et n'est jamais atteint à travers un lien. */
@@ -230,6 +231,9 @@ export const GESTURES = {
   stage,
   publish,
   undo,
+  readSmallFile,
+  writeSmallFile,
+  listKeyFiles,
 } satisfies Record<string, (args: never, tick: Tick) => Promise<unknown>>;
 
 export type Gestures = typeof GESTURES;

@@ -93,7 +93,7 @@ test('serveur muet : le dossier le dit, le reste de l’application répond, ell
 
     // Le serveur se tait pendant un contrôle : la page ne se fige pas.
     muet = serveurMuet(app);
-    await page.waitForTimeout(2_500);
+    await expect.poll(() => muet!.geles.size).toBeGreaterThan(0);
     await rubrique(page, 'Projets');
     const attend = api(page, 'projectfolder.state', { projectId: ecole.id, retry: true });
     expect(await duree(() => api(page, 'projects.list'))).toBeLessThan(1_000);
@@ -132,14 +132,16 @@ test('le serveur revient sans relancer l’application', async () => {
     await api(page, 'projectfolder.move', { projectId: ecole.id, folderPath: folder });
     await page.reload();
     muet = serveurMuet(app);
-    await page.waitForTimeout(2_500);
+    // Un contrôle réussi sert encore quelques secondes.
+    await expect.poll(async () => (await api<{ status: string }>(page, 'projectfolder.state', { projectId: ecole.id, retry: true })).status, { timeout: 20_000 }).toBe('unreachable');
     await openSheet(page, 'École');
-    await card(page).getByRole('button', { name: 'Réessayer' }).click();
     await expect(card(page)).toContainText('ne répond pas', { timeout: 15_000 });
     await muet.retour();
-    await page.waitForTimeout(5_500);
-    await card(page).getByRole('button', { name: 'Réessayer' }).click();
-    await expect(card(page)).toContainText('Dossier joignable');
+    // Un serveur muet n'est essayé de nouveau qu'au bout de quelques secondes.
+    await expect(async () => {
+      await card(page).getByRole('button', { name: 'Réessayer' }).click({ timeout: 1_000 });
+      await expect(card(page)).toContainText('Dossier joignable', { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
   } finally {
     await muet?.retour();
     await app.close().catch(() => undefined);

@@ -94,7 +94,7 @@ export function minimalPackageParts(documentXml: string): { name: string; text: 
 /**
  * Morceau du texte d'un paragraphe : texte fixe (`tag: null`) ou valeur reliée à une donnée (contrôle de contenu `pos:` posé par la
  * génération, `tag` et `alias` repris tels quels). `marker` : la valeur est encore le marqueur visible d'une valeur absente
- * (`[Valeur absente : …]`), réécrit surligné comme à la génération.
+ * (« À compléter : … », `missing-marker.ts`), réécrit surligné comme à la génération.
  */
 export interface NativeSegment {
   text: string;

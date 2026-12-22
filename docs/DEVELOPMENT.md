@@ -25,7 +25,7 @@
 | `npm run check` | typecheck (déclarations inutilisées refusées) + analyse du code + frontières + taille + tests |
 | `npm run verify` | `check` + e2e — **à passer avant toute demande d'intégration** |
 | `npm run licenses` | Inventaire des licences ; échoue si un composant distribué n'est pas permissif |
-| `npm run dist:linux` | Application empaquetée Linux (`release/linux-unpacked`) |
+| `npm run dist:linux` | Application empaquetée Linux (`release/linux-unpacked`). Préparer Java et le moteur de transcription **avant** : la construction relève leurs empreintes, relues au lancement et par `scripts/check-package.mjs` |
 | `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` ; refuse une version sans entrée dans `docs/guide/NOUVEAUTES.md` ou déjà étiquetée sur un autre commit, puis pose l'étiquette locale `v<version>` (à publier par `git push origin v<version>` quand l'installateur est remis). Le paquet de recette (`POS_DIST_RECETTE=1`) n'est ni contrôlé ni étiqueté |
 | `node scripts/split-installer.mjs` | Découpe l'installateur en morceaux < 30 Mo + script Windows de réassemblage vérifié |
 
@@ -47,7 +47,7 @@ Variables utiles :
 - `PROJECT_OS_DEV_URL` : charger l'interface depuis un serveur Vite de développement.
 
 Sous Linux en `root` (Cloud), Electron exige `--no-sandbox` : les tests l'ajoutent automatiquement.
-Composants facultatifs (OneNote, Access, LibreOffice, ODB) : sur un clone propre, leurs essais **s'ignorent avec leur motif** au lieu d'échouer (US-025) ; une vérification qui a construit un composant pose sa variable d'exigence (`PROJECT_OS_REQUIRE_ONE=1` pour le lecteur OneNote de Linux, `PROJECT_OS_REQUIRE_ONE_WASM`, `PROJECT_OS_REQUIRE_LIBREOFFICE`, `PROJECT_OS_REQUIRE_ACCESS`, `PROJECT_OS_REQUIRE_ODB`), et l’absence du composant devient alors un échec (gardes de `tests/helpers/exigence-composants.mts` et de `tests/unit/formats-matrix.test.ts`) ; leur préparation en session Cloud (Bubblewrap, Rust 1.90.0, `scripts/one/build.mjs`, `npm run prepare:access`) est décrite dans `docs/formats/COMPOSANTS_FACULTATIFS.md`. L'ODB réel n'est pas préparable en session Cloud.
+Composants facultatifs (OneNote, Access, LibreOffice, ODB) : sur un clone propre, leurs essais **s'ignorent avec leur motif** au lieu d'échouer (US-025) ; une vérification qui a construit un composant pose sa variable d'exigence (`PROJECT_OS_REQUIRE_ONE=1` pour le lecteur OneNote de Linux, `PROJECT_OS_REQUIRE_ONE_WASM`, `PROJECT_OS_REQUIRE_LIBREOFFICE`, `PROJECT_OS_REQUIRE_ACCESS`, `PROJECT_OS_REQUIRE_ODB`), et l’absence du composant devient alors un échec (gardes de `tests/helpers/exigence-composants.mts` et de `tests/unit/formats-matrix.test.ts`) ; leur préparation en session Cloud (Bubblewrap, Rust 1.90.0, `scripts/one/build.mjs`, `npm run prepare:access`) est décrite dans `docs/formats/COMPOSANTS_FACULTATIFS.md`. L'ODB réel n'est pas préparable en session Cloud : la tâche « passerelle ODB (Debian 13) » de `verifications.yml` joue ses essais à chaque PR (`scripts/ci/essais-odb.sh`). Nombre d'essais ignorés permis, par fichier : `scripts/ci/plafond-essais-ignores.json` ; il baisse, il ne remonte pas. Les essais des droits Windows ne tournent que dans la recette Windows, qui écrit leur nombre dans son compte rendu (`scripts/windows/essais-droits.mjs`).
 
 ## Organisation du dépôt
 

@@ -5,7 +5,7 @@
  * portables seulement, fichiers ordinaires seulement (jamais un lien, un dossier ni un tube), ouverture non bloquante, en-tête
  * borné, 200 fichiers lus au plus (les plus récents), silence borné (`LIST_TIMEOUT_MS`) ; un dossier qui ne répond pas est dit
  * **injoignable**, jamais vide ; un dossier trop rempli est dit **trop rempli**. Aucune écriture, aucun témoin, aucun programme.
- * Chaque en-tête est lu par l'ouverture sûre de l'aperçu (`util/open-regular.ts`, D-227 point 2) : le fichier lui-même
+ * Chaque en-tête est lu par l'ouverture sûre de l'aperçu (`read.ts` `openRegularFile`, D-227 point 2) : le fichier lui-même
  * (dernier élément du chemin) n'est pas lu à travers un lien, sur toutes les plates-formes, **sauf sous Windows** un échange,
  * entre le relevé et l'ouverture, vers une cible de même taille et de même date (risque résiduel ratifié, D-227 point 1).
  * Dossiers du chemin (D229-DOSSIER-RESERVE, décision du propriétaire sur D-226 point 7, option (a)) : l'identité du dossier

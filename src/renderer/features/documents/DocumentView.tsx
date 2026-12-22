@@ -31,6 +31,7 @@ import { NativeBlockView, NativeMergePanel, NativeVersionsCompare } from './Nati
 import { NativeReviewSection } from './NativeReviewNotes';
 /** D-288 (Doc-A, Doc-G) : fichiers lus et modifiés dans Project OS (document Word, présentation, classeur). */
 const NATIVE_EDITABLE = /\.(docx|pptx|xlsx)$/i;
+import { redactionName } from '../../../core/documents/missing-marker';
 import { isRedactionMissing } from '../../../core/documents/sources';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
 import { CardComments, versionTopic } from '../projects/CardComments';
@@ -702,7 +703,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
               <>
                 {toWrite.length > 0 && (
                   <p data-testid="documents-to-write">
-                    {plural(toWrite.length, 'section à rédiger', 'sections à rédiger')} dans le document (marqueur surligné « À rédiger ») : {toWrite.map((m) => m.slot).join(', ')}.
+                    {plural(toWrite.length, 'section à rédiger', 'sections à rédiger')} dans le document (marqueur surligné « À rédiger ») : {toWrite.map((m) => redactionName(m.label)).join(', ')}.
                   </p>
                 )}
                 {absent.length === 0 ? (
