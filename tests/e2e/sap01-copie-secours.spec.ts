@@ -4,9 +4,10 @@
  * gardée dans la base chiffrée de l'espace (absente en clair du dossier de l'espace) et proposée à la reprise après réouverture.
  * Une copie laissée en clair par une version précédente est reprise dans la base, puis effacée du stockage du navigateur.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { nouveauProjet, ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -43,10 +44,11 @@ function filesContaining(dir: string, mark: string): string[] {
   return out;
 }
 
-test('note de séance non enregistrée : jamais en clair dans le profil, retrouvée après fermeture (SAP-01)', async () => {
+/** Espace chiffré, projet, réunion R-1 avec un point, ouverte sur la Tenue. */
+async function preparerReunion() {
   const s = sandbox();
   const wsDir = join(s.workspaces, 'Espace secours');
-  let { app, page } = await launch(s);
+  const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace secours');
   await page.getByLabel('Dossier de l’espace').fill(wsDir);
   await page.getByLabel('Votre nom').fill('Camille Test');
@@ -69,6 +71,23 @@ test('note de séance non enregistrée : jamais en clair dans le profil, retrouv
   await r1.getByLabel('Nouveau point').fill('Situation d’un agent');
   await r1.getByRole('button', { name: 'Ajouter le point' }).click();
   await r1.getByRole('tab', { name: 'Tenue' }).click();
+  return { s, wsDir, app, page, r1 };
+}
+
+/** Réunion R-1 rouverte sur la Tenue après relance. */
+async function rouvrirReunion(page: Page) {
+  await ouvrirProjet(page, 'Projet secours');
+  await ongletProjet(page, 'Réunions', { exact: true });
+  await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+  await again.getByRole('tab', { name: 'Tenue' }).click();
+  return again;
+}
+
+test('note de séance non enregistrée : jamais en clair dans le profil, retrouvée après fermeture (SAP-01)', async () => {
+  const prepared = await preparerReunion();
+  const { s, wsDir, r1 } = prepared;
+  let { app, page } = prepared;
 
   // Copie laissée en clair par une version précédente pour le point (même clé qu'avant SAP-01).
   const textareaId = await r1.locator('li.meetings-point').first().locator('textarea').getAttribute('id');
@@ -111,3 +130,45 @@ test('note de séance non enregistrée : jamais en clair dans le profil, retrouv
   await shot(page, 'sap01-reprise-depuis-la-base');
   await app.close();
 });
+
+/**
+ * Course relevée sur GitHub (demande 166) : la dernière copie part pendant la fermeture et se perdait si la fenêtre était
+ * détruite avant son écriture. Reproduite ici à coup sûr : l'écriture de la copie est ralentie de 1,5 s dans le processus
+ * principal (essai seulement, le produit n'est pas modifié), puis l'application est fermée aussitôt après la frappe. La
+ * fermeture doit attendre que la copie soit écrite dans la base chiffrée.
+ */
+for (const mode of ['arrêt de l’application', 'Fichier > Quitter'] as const) {
+  test(`fermeture juste après la frappe (${mode}), écriture de la copie ralentie : la saisie est retrouvée (SAP-01)`, async () => {
+    const prepared = await preparerReunion();
+    const { s } = prepared;
+    let { app, page } = prepared;
+    await app.evaluate(({ ipcMain }, channel) => {
+      type Handler = (event: unknown, payload: { method?: unknown }) => unknown;
+      const original = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers.get(channel)!;
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, async (event, payload: { method?: unknown }) => {
+        if (payload?.method === 'meetings.saveRecovery') await new Promise((r) => setTimeout(r, 1500));
+        return original(event, payload);
+      });
+    }, IPC_INVOKE_CHANNEL);
+    await page.locator('#meetings-general-notes').fill(CANARI);
+    if (mode === 'arrêt de l’application') await app.close();
+    else {
+      // Menu « Fichier > Quitter » : la fenêtre passe par la garde de fermeture, puis se ferme et l'application s'arrête.
+      const closed = app.waitForEvent('close');
+      await app.evaluate(({ Menu }) => {
+        const file = Menu.getApplicationMenu()?.items.find((i) => i.label === 'Fichier');
+        file?.submenu?.items.find((i) => i.label === 'Quitter')?.click();
+      });
+      await closed;
+    }
+
+    ({ app, page } = await launch(s));
+    const again = await rouvrirReunion(page);
+    const general = again.locator('.meetings-block').filter({ has: page.locator('#meetings-general-notes') });
+    await expect(general.locator('.meetings-recovered')).toContainText('Saisie non enregistrée retrouvée');
+    await general.getByRole('button', { name: 'Reprendre la saisie' }).click();
+    await expect(page.locator('#meetings-general-notes')).toHaveValue(CANARI);
+    await app.close();
+  });
+}

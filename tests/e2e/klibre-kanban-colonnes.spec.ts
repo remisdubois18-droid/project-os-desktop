@@ -85,7 +85,7 @@ async function readout(page: Page): Promise<{ avancement: string; retards: strin
   // Le centre de rappels se charge après l'écran : on attend deux lectures identiques à 700 ms d'intervalle.
   let rappels = await page.getByTestId('reminders-button').evaluate((el) => `Rappels${el.querySelector('.sr-only')?.textContent ?? ''}`);
   for (let i = 0; i < 12; i++) {
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(700); // attente voulue : intervalle entre deux lectures comparées
     const again = await page.getByTestId('reminders-button').evaluate((el) => `Rappels${el.querySelector('.sr-only')?.textContent ?? ''}`);
     if (again === rappels) break;
     rappels = again;

@@ -58,7 +58,9 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   const signed = buildCodeExtension(join(s.root, 'lecture.posext'), CODE, { sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' } });
   const unsigned = buildCodeExtension(join(s.root, 'non-signee.posext'), CODE, { id: 'exemple.non_signee', name: 'Non signée (exemple)' });
 
-  const { app, page } = await launch(s);
+  // EFC-10 : ce parcours éprouve le cas « aucun environnement isolé vérifié » (bac à sable coupé) ; le parcours positif réel,
+  // bac à sable actif, est `extensions-host.spec.ts`.
+  const { app, page } = await launch(s, { noSandbox: true });
   await page.getByLabel('Nom de l’espace').fill('Extensions à code');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Code'));
   await page.locator('#ws-password').fill('essai-chiffrement');

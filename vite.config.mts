@@ -64,7 +64,10 @@ const lazyScreenStyles: Plugin = {
       // peut être en cours de chargement : attente circulaire).
       if (moduleId.startsWith(STYLES_OF)) return visit(moduleId.slice(STYLES_OF.length));
       if (moduleId.startsWith('\0') || moduleId.includes('/node_modules/')) return;
-      const info = await this.load({ id: moduleId });
+      // EFC-01 (audit du 21/12/2026) : `resolveDependencies` attend que les imports du module soient tous résolus. Sans lui,
+      // l'assembleur de Vite 8 (Rolldown) rendait parfois `importedIds` encore vide : les feuilles d'un écran manquaient ici,
+      // partaient dans son morceau chargé à la demande, et deux constructions du même commit différaient (11 à 34 feuilles).
+      const info = await this.load({ id: moduleId, resolveDependencies: true });
       for (const child of info.importedIds) await visit(child);
     };
     await visit(id.slice(STYLES_OF.length));

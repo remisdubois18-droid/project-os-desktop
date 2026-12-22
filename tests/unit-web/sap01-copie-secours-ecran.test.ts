@@ -9,6 +9,7 @@ import commonSource from '../../src/renderer/features/meetings/common.ts?raw';
 import {
   clearRecoveryCopy,
   dropStoredCopy,
+  flushRecoveryCopiesAndWait,
   flushRecoveryCopies,
   LEGACY_LOCAL_PREFIX,
   readRecoveryCopy,
@@ -154,4 +155,20 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     await settle();
     expect(calls.map((c) => c.params.value)).toEqual([null, 'frappe pendant la lecture']);
   });
+
+  it('fermeture de la fenêtre : la copie en attente est écrite et la réponse attend la fin de l’écriture (course du 22/12)', async () => {
+    let written = false;
+    handler = async (method) => {
+      if (method === 'meetings.saveRecovery') {
+        await new Promise((r) => setTimeout(r, 30));
+        written = true;
+      }
+      return null;
+    };
+    writeRecoveryCopy('general:m9', 'dernière frappe');
+    await flushRecoveryCopiesAndWait();
+    expect(written).toBe(true);
+    expect(calls).toEqual([{ method: 'meetings.saveRecovery', params: { key: 'general:m9', value: 'dernière frappe' } }]);
+  });
 });
+

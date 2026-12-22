@@ -164,7 +164,7 @@ test('fermer la fenêtre : brouillon modifié → trois choix, rien d’enregist
   await expect(ask.getByRole('button', { name: 'Annuler', exact: true })).toBeVisible();
   await ask.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(ask).toBeHidden();
-  // Relance 2 (constat 7) : la fermeture forcée à 3 s ne doit pas se faire passer pour la réponse reçue — on attend plus de 3 s.
+  // attente voulue : au-delà de la fermeture forcée à 3 s, qui ne doit pas passer pour la réponse reçue (relance 2, constat 7)
   await page.waitForTimeout(3500);
   expect(page.isClosed()).toBe(false);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode Garde modifiée');

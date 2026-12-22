@@ -116,7 +116,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await dlg.getByLabel('Mot de passe du coffre').fill('mot-de-passe-faux');
   await dlg.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
   await expect(dlg.getByRole('alert')).toBeVisible();
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1200); // attente voulue : temporisation anti-force-brute du coffre après un échec (CH-95)
   await dlg.getByLabel('Mot de passe du coffre').fill(PW);
   await dlg.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
   await expect(bandeau).toHaveCount(0);
