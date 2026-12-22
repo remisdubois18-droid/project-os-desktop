@@ -120,6 +120,8 @@ La base fait foi : au retour du partage, ou à l'ouverture suivante, chaque lign
   dans `fichiers-mis-de-cote`, sauf s'il est celui d'une version enregistrée. Le Journal dit où.
 - **Une seule écriture à la fois par emplacement**, règlement du carnet compris (`share-traffic.ts`) ; une lecture faite pendant ce temps
   recommence.
+- **Un projet ou un document effacé définitivement** ne laisse aucun contenu au carnet, même si le dossier ne répond pas, et une écriture
+  coupée ne le remet jamais dans le dossier. Un projet donné ou rendu dont le fichier attend encore ne s'efface pas : ce fichier est le seul.
 - **Limite connue** : un fichier vide apparu au nom exact que nous allions poser est tenu pour notre place retenue, et retiré.
 - **Une pièce jointe** ne passe pas par la vue : sa copie est notée au carnet, faite, puis inscrite avec sa preuve.
 - **Un projet donné ou rendu** : la ligne garde le fichier du projet. Coupé, le don reste donné, l'écran dit « Fichier en attente », et le
@@ -128,6 +130,8 @@ La base fait foi : au retour du partage, ou à l'ouverture suivante, chaque lign
 
 Ce que le code doit respecter : un geste mené par `onShares` peut l'être plusieurs fois. Il ne tire donc ni heure, ni nom, ni identifiant
 hors de `s.now()`, `newId()`, `gestureTime()` et `freshTemporary()`, et ne garde rien en mémoire d'un fait qui manque (`isMissingFact`).
+`partage-coupe-identique.test.ts` mène chaque enregistrement deux fois, à un jour d'écart, dans sept formats de fichier : une production
+PowerPoint tirait son sceau au hasard et ne pouvait jamais s'enregistrer. Un tel défaut a maintenant son propre message.
 
 ## Lire
 
@@ -136,6 +140,19 @@ Les mêmes gestes servent aux lectures : la vue répond, et ce qui manque est ap
 
 **Abandonner un geste** n'a qu'une forme : son `signal` (`GestureOptions`). Le programme à part s'arrête au morceau suivant et retire son
 fichier provisoire. Un ordre déjà parti vers un serveur muet ne finit qu'à son retour, comme pour un geste sans réponse.
+
+**[vérifié]** 500 documents dans un dossier où chaque accès coûte 1 ms, avant puis après (23/12/2026, serveur joué sur le poste) :
+
+| Geste | Avant | Après | Plus long arrêt de l'application, avant puis après |
+|---|---|---|---|
+| Première liste | 5,9 s | 2,8 s | 5,9 s, puis 0,2 s |
+| Ouvrir une fiche | 16 ms | 29 ms | 16 ms, puis 7 ms |
+| Importer un document | 74 ms | 104 ms | 74 ms, puis 14 ms |
+| Enregistrer une version | 133 ms | 178 ms | 133 ms, puis 17 ms |
+| Produire un document | 151 ms | 158 ms | 151 ms, puis 18 ms |
+
+Les lectures partent par quatre à la fois (`side-by-side.ts`). Dans l'Espace de travail, avec 300 documents, rien ne change (liste :
+environ 0,1 s ; import : 10 ms).
 
 Dossier muet : la vue rend le code d'un serveur coupé, et le service dit ce qu'il a l'habitude de dire. Les listes et les fiches s'affichent
 depuis la base, sans dire qu'un fichier manque (règle 3).

@@ -17,6 +17,7 @@ import type { ProjectFolderCause } from '../../core/contracts/project-folder';
 import { newId, withIds } from '../../core/domain/ids';
 import { sharedFolders, unanswered, wentSilent } from '../shared/folders';
 import { locationOf } from '../shared/location';
+import { sideBySide } from '../shared/side-by-side';
 import type { OurMark, SeenDirs, ToPublish } from '../shared/publish';
 import { nameUnder, ShareView, type Effect, type ShareRoot } from '../shared/view';
 import { inView, underView } from '../util/fs';
@@ -279,13 +280,13 @@ class ShareRun<T> {
         }
         for (const path of mine(needs.names)) this.view.learnNames(path, await this.ask(root, 'names', { dir: path }));
         for (const path of mine(needs.writable)) this.view.learnWritable(path, await this.ask(root, 'writable', { folder: path }));
-        for (const path of new Set([...mine(needs.content), ...mine(needs.digest)])) {
+        await sideBySide([...new Set([...mine(needs.content), ...mine(needs.digest)])], async (path) => {
           const target = needs.content.has(path) ? this.view.scratchFile() : null;
           const seen = await this.ask(root, 'readWhole', { path, target });
           await this.stillThere(root, seen);
           if ('code' in seen) this.view.learnContent(path, seen);
           else this.view.learnContent(path, { ...seen.content, backing: target }, seen.level);
-        }
+        });
       };
       try {
         await ask();

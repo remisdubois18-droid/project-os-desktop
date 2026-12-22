@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { isSilent } from '../util/temp-files';
 import { contentOf, copyToNew, stampOf, type Content } from './files-io';
 import { codeOf } from './rename';
+import { sideBySide } from './side-by-side';
 import type { Tick } from './tick';
 
 /** Champs d'un relevé, en texte : un message ne perd aucun chiffre. */
@@ -50,21 +51,19 @@ async function levelOf(path: string, read: (path: string) => Promise<BigIntStats
  */
 export async function lookAtLevels({ root, names }: { root: string; names: readonly string[] }, tick: Tick): Promise<Record<string, Level>> {
   const found: Record<string, Level> = { '': await levelOf(root, (p) => stat(p, { bigint: true })) };
-  for (const name of names) {
-    const parts = name.split('/');
-    let above = found['']!;
-    for (let i = 1; i <= parts.length; i++) {
-      const rel = parts.slice(0, i).join('/');
-      if (found[rel] === undefined) {
-        tick.alive();
-        if ('code' in above) found[rel] = above;
-        else if (i > 1 && (Number(above.stat.mode) & 0o170000) === 0o120000) found[rel] = { code: 'ELOOP' };
-        else found[rel] = await levelOf(join(root, ...parts.slice(0, i)), (p) => lstat(p, { bigint: true }));
-      }
-      above = found[rel]!;
-    }
+  const paths = names.map((name) => name.split('/'));
+  // Un étage après l'autre : ce qui est au-dessus dit s'il faut descendre.
+  for (let depth = 1; ; depth++) {
+    const here = new Set(paths.filter((p) => p.length >= depth).map((p) => p.slice(0, depth).join('/')));
+    if (here.size === 0) return found;
+    await sideBySide([...here], async (rel) => {
+      tick.alive();
+      const above = found[depth === 1 ? '' : rel.slice(0, rel.lastIndexOf('/'))]!;
+      if ('code' in above) found[rel] = above;
+      else if (depth > 1 && (Number(above.stat.mode) & 0o170000) === 0o120000) found[rel] = { code: 'ELOOP' };
+      else found[rel] = await levelOf(join(root, ...rel.split('/')), (p) => lstat(p, { bigint: true }));
+    });
   }
-  return found;
 }
 
 export type FileFacts = { code: string } | { level: Level; content: Pick<Content, 'size' | 'sha256'> };
