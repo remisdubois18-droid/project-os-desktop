@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Écran des schémas (chantier SCHEMAS) : classes préfixées `diagrams-`, couleurs par les jetons du produit. */
 .diagrams-list {
   list-style: none;
@@ -25,7 +26,7 @@
   background: var(--surface-2);
 }
 .diagrams-row-title {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .diagrams-toolbar {
   display: flex;
@@ -36,7 +37,7 @@
 }
 .diagrams-toolbar-title {
   margin: 0 8px 0 0;
-  font-size: 1.05rem;
+  font-size: var(--size-lead);
 }
 .diagrams-toolbar-spacer {
   flex: 1;
@@ -64,7 +65,7 @@
 }
 .diagrams-panel h3 {
   margin: 0 0 6px;
-  font-size: 0.95rem;
+  font-size: var(--size-body);
 }
 .diagrams-plan {
   list-style: none;
@@ -88,7 +89,7 @@
 .diagrams-plan li[aria-selected='true'] {
   background: var(--primary-soft);
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .diagrams-plan-links {
   margin: 6px 0 0;
@@ -130,4 +131,5 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
 }

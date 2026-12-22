@@ -81,7 +81,7 @@ test('dépendance fin → début : même retard au Gantt et aux onglets « Dépe
   const message = `L’aval ${B.ref} « Basculer » commence le ${formatDateFr(mardi)}, jour où finit l’amont ${A.ref} « Préparer » (${formatDateFr(mardi)}) : les dates étant comprises, il ne peut commencer que le premier jour de travail suivant (1 jour de travail de retard).`;
   await ongletProjet(page, 'Dépendances');
   const row = page.locator(`[data-portfolio="depend-de"] tr[data-dependency="${B.ref}->${A.ref}"]`);
-  await expect(row).toContainText('⚠ Conflit');
+  await expect(row).toContainText('Conflit');
   await expect(row).toContainText(message);
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('1 dépendance de ce projet, dont 1 en conflit');
   await shot(page, 'mandat-l1-onglet-dependances');
@@ -100,7 +100,7 @@ test('dépendance fin → début : même retard au Gantt et aux onglets « Dépe
   await ouvrirProjet(page, 'Bascule');
   await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('1 dépendance de ce projet, dont 0 en conflit');
-  await expect(row).not.toContainText('⚠ Conflit');
+  await expect(row).not.toContainText('Conflit');
   await ongletProjet(page, 'Planning', { exact: true });
   await page.getByRole('radiogroup', { name: 'Affichage du planning' }).getByRole('radio', { name: 'Gantt' }).check();
   await expect(page.getByTestId('gantt-view').locator(`tr[data-row-id="${B.id}"]`)).toBeVisible();

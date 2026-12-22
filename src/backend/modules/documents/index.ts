@@ -23,7 +23,7 @@ import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal 
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { refuseInflatedPresentation } from './pptx-outbound';
-import { activeContentOf, prepareReceivedFileOpen } from './origin-mark';
+import { activeContentOf, openingZone, prepareReceivedFileOpen } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,6 +42,8 @@ import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
 import { exportPortfolio } from './bao16-portfolio';
+import { attachFolderSources, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
+import type { Db } from '../../db/sqlite';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 /**
@@ -192,6 +194,12 @@ async function exportOriginal(ctx: ModuleContext, documents: DocumentService, p:
   return { path: w.path, version: v.version, fileName: v.fileName, sha256: w.sha256, size: w.size, replaced: w.replaced, identical: true as const };
 }
 
+
+/** Projet d'un appel sur les documents : désigné, ou celui du document. */
+const projectOfCall = (db: Db, { projectId, documentId }: Record<string, unknown>): string | undefined => {
+  if (typeof documentId === 'string') return db.get<{ id: string }>('SELECT project_id AS id FROM document_details WHERE document_id = ?', documentId)?.id;
+  return typeof projectId === 'string' ? projectId : undefined;
+};
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsApi | keyof DocumentsMergeApi) & string> {
   const d = () => ctx.requireSession().service('documents', (s) => new DocumentService(s));
@@ -408,7 +416,18 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d(), target = documents.pathToOpen(p.documentId, p.versionId);
       return { ...target, protectedView: documents.markForOpening(p.documentId, target.path), activeContent: activeContentOf(target.path) };
     },
-    'documents.prepareFileOpen': (p) => prepareReceivedFileOpen(ctx.requireSession().info.directory, p.path),
+    'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
+    'documents.prepareFileOpen': async (p) => {
+      const s = ctx.requireSession();
+      const folders = projectFoldersOf(s.db);
+      const own = folders?.containing(p.path) ?? null;
+      if (own === null) return prepareReceivedFileOpen(s.info.directory, p.path);
+      // Le seul dossier de ce fichier, contrôlé d'abord : celui d'un autre projet peut être sur un serveur coupé.
+      await folders!.ready(own.projectId);
+      const refused = folders!.unreachable(own.projectId);
+      if (refused) throw refused;
+      return prepareReceivedFileOpen(own.folder, p.path);
+    },
     'documents.previewFile': (p) => {
       const documents = d(), version = documents.versionFile(p.documentId, p.versionId);
       if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p, version);
@@ -532,6 +551,7 @@ export const documentsModule: BackendModule = {
       'documents.checkFolder',
       'documents.pathToOpen',
       'documents.prepareFileOpen',
+      'documents.recreateWorkingCopy',
       'documents.previewFile',
       'documents.previewPdf',
       'documents.viewVersion',
@@ -585,10 +605,11 @@ export const documentsModule: BackendModule = {
     { table: 'document_details', idColumn: 'document_id', dir: 'documents', servedSubdir: 'versions' },
     { table: 'document_templates', idColumn: 'id', dir: 'documents/modeles' },
   ],
-  createHandlers: createDocumentsHandlers,
+  createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createDocumentsHandlers(ctx)),
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
   onSessionOpen: (session) => {
     void checkFolderAtOpen(session.db);
+    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId) });
     // CR-MODELE (point 7) : service interne de rendu d'un compte rendu avec un modèle, retrouvé par sa clé (aucune méthode d'API).
     session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s.service('documents', (x) => new DocumentService(x))));
   },

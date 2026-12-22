@@ -28,7 +28,6 @@ import {
   lineMeta,
   lineRoute,
   skippedMessages,
-  todayInWords,
   totalBreakdown,
   type Skipped,
 } from './reminders-model';
@@ -37,6 +36,7 @@ import { cancelActivity, loadActivity, type ActivityLoad } from './activity-data
 import { activityBadgeCount, activityNoticesRelevant, withActivityName } from './activity-model';
 import { ActivitySection } from './activity-section';
 import type { ReactNode } from 'react';
+import { dayInWords } from '../../components/dates';
 
 const VISIBLE_WORD = 'Rappels';
 /** Suite du nom lu après le mot visible « Rappels » (D-336) ; un nom qui ne commencerait pas par lui est lu en entier, après. */
@@ -133,7 +133,7 @@ export function ReminderPanel({
       <div className="reminders-head">
         <div>
           <h2>Rappels du jour</h2>
-          <p className="muted small reminders-date">{todayInWords(today)}</p>
+          <p className="muted small reminders-date">{dayInWords(today)}</p>
         </div>
         {onClose && (
           <Button size="sm" onClick={onClose}>

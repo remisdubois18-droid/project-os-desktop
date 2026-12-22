@@ -1,6 +1,7 @@
+@layer ecrans {
 /* « Fichiers à vérifier » (D-372) — classes préfixées files-to-check. Feuille neuve : les feuilles antérieures ne changent pas. */
 .files-to-check h2 {
-  font-size: 1rem;
+  font-size: var(--size-body);
   margin: 0 0 4px;
 }
 .files-to-check-list {
@@ -21,4 +22,5 @@
   flex-direction: column;
   gap: 6px;
   max-width: 640px;
+}
 }

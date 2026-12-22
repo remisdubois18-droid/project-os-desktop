@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Glisser et déplacer les colonnes (T6a) : curseur « main » sur l'en-tête, trait d'insertion entre deux colonnes porté par la colonne
    voisine (aucune mise en page ajoutée), colonne glissée estompée. Jamais de largeur ni de piste de grille ici. */
 .kanban-col { position: relative; }
@@ -10,3 +11,4 @@
 .kanban-col.col-drop-before::before { left: 0; }
 .kanban-col.col-drop-after::after { right: 0; }
 .kanban-insert-column-form { display: grid; gap: 8px; }
+}
