@@ -5,7 +5,7 @@
  * Premier parcours : brouillon v2 créé par le pont, description changée à l'écran et enregistrée, publication à l'écran, projet créé
  * sur la version, première sortie décidée, export (enveloppe 2), état gardé après relance.
  * Second parcours : brouillon v2 dont le seul membre neuf est porté par une étape ; l'étape est retirée à l'écran, « Enregistrer » :
- * « Toutes les modifications sont enregistrées », aucune confirmation à la sortie, et le pont rend `formatVersion` 1.
+ * « Toutes les modifications sont enregistrées », aucune confirmation à la sortie, et le pont rend `formatVersion` 2 (STU-05).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -152,7 +152,7 @@ test('méthode v2 : ouverte et enregistrée par l’éditeur sans rien perdre, p
   await app.close();
 });
 
-test('méthode v2 dont le seul membre neuf est porté par une étape : l’étape retirée, l’enregistrement rend le format 1 sans que la personne le voie', async () => {
+test('méthode v2 dont le seul membre neuf est porté par une étape : l’étape retirée, l’enregistrement garde le format 2 (STU-05) sans que la personne le voie', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   const dialogues: string[] = [];
@@ -178,10 +178,10 @@ test('méthode v2 dont le seul membre neuf est porté par une étape : l’étap
   await page.getByRole('dialog').getByRole('button', { name: 'Retirer l’étape', exact: true }).click();
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
-  // Le service a enregistré la plus ancienne forme qui suffit (format 1) ; l'écran le suit sans rien montrer.
+  // Le service garde le format 2, le seul qui se signe (STU-05) ; l'écran ne montre rien.
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   const enregistre = await api(page, 'methods.get', { key, version: '1.0.0' });
-  expect(enregistre.definition.formatVersion).toBe(1);
+  expect(enregistre.definition.formatVersion).toBe(2);
   expect(enregistre.definition.phases.map((p: Json) => p.key)).toEqual(['cadrage', 'realisation', 'cloture']);
   await ouvrirReglagesDetailles(page);
   await rienDeTechnique(page, []);

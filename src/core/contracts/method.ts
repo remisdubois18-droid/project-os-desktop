@@ -2,8 +2,9 @@
  * CONTRAT PARTAGÉ — Définition de méthode (format « project-os/method », formatVersion 1).
  *
  * Format 2 (SM-13, ADR-0019) : facultatif, bâti PAR EXTENSION des pièces de ce fichier dans `method-v2.ts` ; rien ici ne change
- * de comportement ni de message. Une méthode qui n'emploie aucun membre neuf reste au format 1. Le seul endroit qui choisit le
- * schéma qui juge une entrée est le lecteur (`core/domain/method-reader.ts`).
+ * de comportement ni de message. Restent au format 1 : les méthodes fournies, les versions déjà publiées et les fichiers importés ;
+ * tout brouillon s'écrit au format 2 (`core/domain/method-convert.ts`). Le seul endroit qui choisit le schéma qui juge une entrée
+ * est le lecteur (`core/domain/method-reader.ts`).
  *
  * Une méthode décrit la configuration métier d'un projet : types d'objets, champs, workflows,
  * phases, vues et blocs de configuration propres aux modules. Aucune règle métier n'est codée

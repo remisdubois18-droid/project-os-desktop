@@ -59,19 +59,19 @@ describe('BAO-8 4a — dépassement du payé au-delà du commandé, à l’écra
   it('ligne commandé 6 000, payé 6 500, sans cause : « Dépassement de 500 € », coût calculé, origine « Payé », alerte nommée par kind', () => {
     const { html } = render(def, [item('B-1', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 }, 'Licences')]);
     const r = row(html, 'B-1');
-    expect(plain(r)).toContain('Dépassement de 500 €');
-    expect(plain(r)).toContain('coût 500 € (calculé)');
+    expect(plain(r)).toContain('Dépassement de 500,00 €');
+    expect(plain(r)).toContain('coût 500,00 € (calculé)');
     expect(r).toContain('data-finance="depassement-commande"');
     expect(r).toContain('finance-flag-warning');
     expect(plain(r.match(/data-finance-col="estimateSource"[^>]*>([\s\S]*?)<\/td>/)![1]!)).toBe('Payé');
     const a = plain(alertsBlock(html));
-    expect(a).toContain('Dépassement du commandé B-1 « Licences » : payé 6 500 € au-delà du commandé 6 000 € — dépassement de 500 €');
+    expect(a).toContain('Dépassement du commandé B-1 « Licences » : payé 6 500,00 € au-delà du commandé 6 000,00 € — dépassement de 500,00 €');
   });
 
   it('coût saisi dans l’outil 450 € : « coût 450 € (saisi dans l’outil) » ; l’alerte dit le dépassement calculé (500 €)', () => {
     const { html } = render(def, [item('B-1', { montant_engage: 6000, montant_realise: 6500, outil_depassement_cout: 450 })]);
-    expect(plain(row(html, 'B-1'))).toContain('coût 450 € (saisi dans l’outil)');
-    expect(plain(alertsBlock(html))).toContain('dépassement de 500 €');
+    expect(plain(row(html, 'B-1'))).toContain('coût 450,00 € (saisi dans l’outil)');
+    expect(plain(alertsBlock(html))).toContain('dépassement de 500,00 €');
   });
 
   it('cause écrite dans l’outil, somme gardée : « Dépassement expliqué », plus d’alerte, cause montrée sur la ligne', () => {
@@ -85,7 +85,7 @@ describe('BAO-8 4a — dépassement du payé au-delà du commandé, à l’écra
   });
 
   it('titre piégé : une ligne sans dépassement dont le titre contient « dépassement à expliquer » n’a ni marque ni alerte de ce nom', () => {
-    const { html, s } = render(def, [item('B-2', { montant_engage: 300 }, 'Ligne — dépassement à expliquer (coût 1 €)')]);
+    const { html, s } = render(def, [item('B-2', { montant_engage: 300 }, 'Ligne — dépassement à expliquer (coût 1,00 €)')]);
     // Alertes ordinaires seulement : total engagé au-delà du prévu (danger) et engagé sans prévu (warning, « Attention »).
     expect(s.alerts.map((a) => [a.level, a.kind ?? null])).toEqual([['danger', null], ['warning', null]]);
     expect(row(html, 'B-2')).not.toContain('data-finance="depassement-commande"');
@@ -102,7 +102,7 @@ describe('BAO-8 4a — dépassement du payé au-delà du commandé, à l’écra
     expect(plain(html)).not.toContain('Reste à engager');
     expect(html.toLowerCase()).not.toContain('atterrissage');
     const r = row(html, 'B-1');
-    expect(plain(r.match(/data-finance-col="toCommit"[^>]*>([\s\S]*?)<\/td>/)![1]!).trim()).toBe('4 000 €');
+    expect(plain(r.match(/data-finance-col="toCommit"[^>]*>([\s\S]*?)<\/td>/)![1]!).trim()).toBe('4 000,00 €');
     expect(plain(r.match(/data-finance-col="estimateSource"[^>]*>([\s\S]*?)<\/td>/)![1]!)).toBe('Commandé');
   });
 

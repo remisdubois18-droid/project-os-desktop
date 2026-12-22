@@ -15,7 +15,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -32,7 +32,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   );
 }
 
-const eur = (n: number) => `${formatAmount(n)} €`;
+const eur = (n: number) => `${formatMoney(n)} €`;
 type Budget = { envelope: { value: number | null } | null; totals: { planned: number }; lines: { ref: string; title: string; planned: number | null }[] };
 const SAVING_KINDS = ['changes.released', 'changes.released_planned', 'changes.reallocated', 'changes.reallocated_to'];
 

@@ -7,6 +7,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import type { Binding, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { methodWords } from '../../../core/documents/sources';
 import { templateServes, type Serving } from '../../../core/documents/template-serving';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { maxSemver } from '../../../core/domain/semver';
@@ -168,7 +169,7 @@ export abstract class DocumentServiceBase {
 
   protected latestMethodVersion(methodKey: string): string {
     const v = this.referenceMethodVersion(methodKey);
-    if (!v) throw new PosError('VALIDATION', `La méthode « ${methodKey} » n’a aucune version publiée.`);
+    if (!v) throw new PosError('VALIDATION', 'La méthode de ce modèle n’a aucune version publiée.', { methodKey });
     return v;
   }
 
@@ -196,7 +197,7 @@ export abstract class DocumentServiceBase {
 
   protected documentType(def: MethodDefinition, typeKey: string): ObjectTypeDef {
     const type = findType(def, typeKey);
-    if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode ${def.key} ${def.version}.`);
+    if (!type) throw new PosError('VALIDATION', `Ce type de document n’existe pas dans la méthode ${methodWords(def)}.`, { typeKey });
     if (!type.traits.includes('document')) throw new PosError('VALIDATION', `Le type « ${type.label} » n’est pas un type de document (usage « document »).`);
     return type;
   }

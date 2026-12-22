@@ -1,7 +1,7 @@
 /**
  * SM-15 — la criticité du projet dans l'application assemblée (Electron réel), au clavier seul pour la case et l'enregistrement,
  * en 1024×640. Une méthode sans criticité n'affiche aucun écran de criticité ; cocher la case sur une question en liste la
- * désigne (le brouillon passe en format 2 sans que la personne le voie), décocher le retire (retour au format 1) ; renommer trois
+ * désigne (le brouillon passe en format 2 sans que la personne le voie), décocher le retire (toujours au format 2, STU-05) ; renommer trois
  * niveaux ne casse rien ; la question se retrouve, avec ses niveaux renommés, dans la fiche d'un projet créé sur la version
  * publiée. Aucun nom court ni clé de membre dans le bloc.
  */
@@ -50,7 +50,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   Object.assign(d, { key, version: '1.0.0', name: 'Méthode à criticité' });
   d.projectFields.push({ key: 'importance_projet', label: 'Niveau d’importance', type: 'enum', options: [{ key: 'n_1', label: 'Standard' }, { key: 'n_2', label: 'Élevée' }, { key: 'n_3', label: 'Critique' }] });
   const cree = await api(page, 'methods.createDraft', { key, version: '1.0.0', name: d.name, definition: d });
-  expect(cree.definition.formatVersion).toBe(1);
+  expect(cree.definition.formatVersion).toBe(2); // STU-05 : tout brouillon est au format 2
 
   await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();
@@ -124,7 +124,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   const projet = ((await api<Json[]>(page, 'projects.list')) as Json[]).find((p) => p.name === 'Projet à criticité')!;
   expect((await api(page, 'projects.get', { id: projet.id })).project.fields.importance_projet).toBe('n_3');
 
-  // (6) Une nouvelle version : la criticité décochée, au clavier ; le brouillon revient au format 1.
+  // (6) Une nouvelle version : la criticité décochée, au clavier ; le brouillon reste au format 2 (STU-05).
   const suite = await api(page, 'methods.createDraft', { from: { key, version: '1.0.0' } });
   expect(suite.definition.formatVersion).toBe(2);
   await rubrique(page, 'Méthodes');
@@ -142,7 +142,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   await page.keyboard.press('Enter');
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   const retire = (await api(page, 'methods.get', { key, version: suite.version })).definition as Json;
-  expect(retire.formatVersion).toBe(1);
+  expect(retire.formatVersion).toBe(2);
   expect('projectCriticality' in retire).toBe(false);
   expect(retire.projectFields.find((f: Json) => f.key === 'importance_projet')).toBeDefined();
   expect(erreurs).toEqual([]);

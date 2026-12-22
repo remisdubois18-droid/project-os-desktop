@@ -1,3 +1,7 @@
+/** Fichier de plus de 4 Go vers un support au format FAT32 (FSE-12, audit du 21/12/2026). */
+export const FILE_TOO_BIG_FOR_SUPPORT =
+  'Fichier trop gros pour ce support : une clé USB au format FAT32 n’accepte pas de fichier de 4 Go ou plus. Choisissez un dossier du PC, ou un support au format exFAT ou NTFS.';
+
 /**
  * Messages français pour les erreurs du système de fichiers rencontrées pendant une sauvegarde, une
  * vérification, une restauration ou un export (chantier A). Logique pure : on ne dépend que du code
@@ -5,6 +9,7 @@
  */
 const MESSAGES: Record<string, string> = {
   ENOSPC: 'Espace disque insuffisant à l’emplacement choisi. Libérez de la place ou choisissez un autre support.',
+  EFBIG: FILE_TOO_BIG_FOR_SUPPORT,
   EDQUOT: 'Quota de disque dépassé à l’emplacement choisi. Libérez de la place ou choisissez un autre support.',
   EACCES: 'Accès refusé : droits insuffisants sur le dossier ou le fichier, ou fichier ouvert par un autre programme (antivirus, synchronisation).',
   EPERM: 'Opération refusée par le système : fichier en lecture seule, verrouillé par un autre programme (antivirus, synchronisation) ou droits insuffisants.',

@@ -472,12 +472,12 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await expect(page.getByText('Ce projet suit la version 1.0.0 de « Méthode Atelier ». La version 1.1.0 existe : rien ne change pour ce projet tant que vous ne changez pas de version.')).toBeVisible();
     await ecran(page, 'fiche du projet');
     const avant = await lire<Json>(page, 'projects.get', { id: (await lire<Json[]>(page, 'projects.list'))[0]!.id });
-    await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+    await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
     await expect(dialog).toContainText('Éléments nouveaux restés derrière le projet');
     await expect(dialog).toContainText('Charte du projet');
     await expect(dialog).toContainText('Réunion de bilan');
     await ecran(page, 'examen de la migration');
-    const migrer = dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' });
+    const migrer = dialog.getByRole('button', { name: 'Passer à la version 1.1.0' });
     await expect(migrer).toBeDisabled();
     const choisir = async (cle: string, mot: RegExp) => dialog.locator(`[data-left-behind="${cle}"]`).getByRole('radio', { name: mot }).check();
     await choisir('deliverable:' + (await dialog.locator('[data-left-behind^="deliverable:"]').first().getAttribute('data-left-behind'))!.split(':')[1]!, /^À compléter$/);
@@ -510,18 +510,18 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     // Annulation de la migration (guide 08, étape 6) : possible tant que le projet n’a pas été modifié.
     // La confirmation est une boîte du système (window.confirm) : l’essai en lit la phrase et l’accepte (voir Demande W3-2-D1).
     // W4-4 : la confirmation est la fenêtre de l’application ; même phrase, lue mot pour mot.
-    await page.getByRole('button', { name: 'Annuler la migration' }).click();
-    const confirmation = page.getByRole('dialog', { name: 'Annuler la migration ?' });
-    await expect(confirmation.getByRole('paragraph')).toHaveText('Revenir à la version 1.0.0 de la méthode ? Les éléments reprendront leurs valeurs d’avant la migration.');
-    await confirmation.getByRole('button', { name: 'Annuler la migration' }).click();
+    await page.getByRole('button', { name: 'Annuler le changement de version' }).click();
+    const confirmation = page.getByRole('dialog', { name: 'Annuler le changement de version ?' });
+    await expect(confirmation.getByRole('paragraph')).toHaveText('Revenir à la version 1.0.0 de la méthode ? Les éléments reprendront leurs valeurs d’avant ce changement.');
+    await confirmation.getByRole('button', { name: 'Annuler le changement de version' }).click();
     await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.0.0.')).toBeVisible();
     await expect(page.locator('ul.migration-history').filter({ hasText: /→/ })).toContainText('annulée le');
     await ecran(page, 'fiche du projet après annulation');
   });
 
   await test.step('08 — nouvelle migration ; une décision reprise ôte l’annulation, et l’écran dit pourquoi', async () => {
-    await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
-    const migrer = dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' });
+    await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
+    const migrer = dialog.getByRole('button', { name: 'Passer à la version 1.1.0' });
     // D-360 : la liste se charge après l'ouverture de la fenêtre ; la parcourir avant (`.all()` ne patiente pas) la trouvait vide.
     await expect(dialog.locator('[data-left-behind^="deliverable:"]')).not.toHaveCount(0);
     await expect(dialog.locator('[data-left-behind^="meeting:"]')).not.toHaveCount(0);
@@ -536,7 +536,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     const tranches = page.locator('[data-migration="tranches"]');
     await tranches.getByRole('button', { name: 'Repasser en « À compléter »' }).click();
     await expect(tranches).toContainText('À compléter — décidé par');
-    await expect(page.getByRole('button', { name: 'Annuler la migration' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Annuler le changement de version' })).toHaveCount(0);
     // Sans le bouton, l’écran doit dire pourquoi (guide 08 : « possible tant que le projet n’a pas été modifié »).
     await expect(page.locator('ul.migration-history').filter({ hasText: /→/ })).toContainText('retour impossible : le projet a changé depuis');
     await ecran(page, 'migration sans retour possible');

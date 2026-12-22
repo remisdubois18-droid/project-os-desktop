@@ -101,7 +101,7 @@ describe('purge audio après audit', () => {
 
   it('notice : accords, originaux et conservation propres au poste ; partage uniquement explicite', async () => {
     const notes = (await app.call('recordings.settings')).notes.join(' ');
-    expect(notes).toContain('restent propres à ce poste, même en mode équipe');
+    expect(notes).toContain('restent propres à ce poste. Ils');
     expect(notes).toContain('ne sont pas synchronisés automatiquement');
     expect(notes).toContain('publication explicite');
     expect(notes).not.toContain('partagés entre les postes');

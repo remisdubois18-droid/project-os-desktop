@@ -19,6 +19,14 @@ describe('DATA-N06 : disque qui refuse l’écriture', () => {
     [sqlite('SQLITE_READONLY'), 'lecture seule'],
     [sqlite('SQLITE_READONLY_DBMOVED'), 'lecture seule'],
     [fs('EROFS'), 'lecture seule'],
+    // FSE-03 (audit du 21/12/2026) : dossier ou fichier devenu inaccessible, fichier trop gros pour le support.
+    [sqlite('SQLITE_CANTOPEN'), 'droits'],
+    [sqlite('SQLITE_CANTOPEN_ISDIR'), 'droits'],
+    [sqlite('SQLITE_PERM'), 'droits'],
+    [fs('EACCES'), 'droits'],
+    [fs('EPERM'), 'droits'],
+    [fs('EBUSY'), 'autre programme'],
+    [fs('EFBIG'), '4 Go'],
   ])('%s → STORAGE, phrase utile, aucun chemin', (error, attendu) => {
     const data = toErrorData(error);
     expect(data.code).toBe('STORAGE');
@@ -30,7 +38,9 @@ describe('DATA-N06 : disque qui refuse l’écriture', () => {
 
   it('toute autre erreur reste INTERNAL', () => {
     expect(toErrorData(sqlite('SQLITE_MISUSE')).code).toBe('INTERNAL');
-    expect(toErrorData(fs('EACCES')).code).toBe('INTERNAL');
+    // Manque de mémoire : ni une faute du disque, ni un refus d'accès.
+    expect(toErrorData(sqlite('SQLITE_IOERR_NOMEM')).code).toBe('INTERNAL');
+    expect(toErrorData(fs('ENOENT')).code).toBe('INTERNAL');
     expect(toErrorData(new Error('quelconque')).code).toBe('INTERNAL');
   });
 });

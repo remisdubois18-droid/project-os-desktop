@@ -114,31 +114,31 @@ describe('agrégats budgétaires', () => {
   it('explique chaque calcul', () => {
     const planned = b.explanations.find((e) => e.key === 'planned')!;
     expect(planned.text).toBe(
-      'Total « Montant prévu » sur 4 lignes (Lignes budgétaires) ; 1 ligne sans montant, comptée pour 0 ; 1 ligne annulée, non comptée = 3 500,1 €.',
+      'Total « Montant prévu » sur 4 lignes (Lignes budgétaires) ; 1 ligne sans montant, comptée pour 0 ; 1 ligne annulée, non comptée = 3 500,10 €.',
     );
     expect(b.explanations.find((e) => e.key === 'actual')!.text).toContain('3 lignes sans montant, comptées pour 0');
     expect(b.explanations.find((e) => e.key === 'variance_committed')!.text).toBe(
-      'Total prévu − total commandé = 3 500,1 € − 2 500,2 € = 999,9 € (marge restante).',
+      'Total prévu − total commandé = 3 500,10 € − 2 500,20 € = 999,90 € (marge restante).',
     );
-    expect(b.explanations.find((e) => e.key === 'envelope')!.text).toContain('3 400 €');
+    expect(b.explanations.find((e) => e.key === 'envelope')!.text).toContain('3 400,00 €');
   });
 
   it('alerte sur les dépassements de ligne, d’enveloppe, de seuil et l’engagé sans prévu', () => {
     expect(b.alerts.map((a) => [a.level, a.message])).toEqual([
-      ['danger', 'Le total prévu (3 500,1 €) dépasse « Enveloppe budgétaire » (3 400 €).'],
-      ['danger', 'B-1 « Objet 1 » : commandé 1 200 € supérieur au prévu 1 000 €.'],
+      ['danger', 'Le total prévu (3 500,10 €) dépasse « Enveloppe budgétaire » (3 400,00 €).'],
+      ['danger', 'B-1 « Objet 1 » : commandé 1 200,00 € supérieur au prévu 1 000,00 €.'],
       ['warning', 'B-6 « Objet 6 » : montant commandé ou payé sans montant prévu.'],
     ]);
     const over = computeBudget(def, state, [line({ montant_prevu: 100, montant_engage: 20 }), line({ montant_prevu: 100, montant_realise: 250 })]);
     expect(over.alerts.map((a) => a.message)).toEqual([
-      'Dépassement : le total payé (250 €) dépasse le total prévu (200 €) de 50 €.',
-      `B-${seq} « Objet ${seq} » : payé 250 € supérieur au prévu 100 €.`,
+      'Dépassement : le total payé (250,00 €) dépasse le total prévu (200,00 €) de 50,00 €.',
+      `B-${seq} « Objet ${seq} » : payé 250,00 € supérieur au prévu 100,00 €.`,
       // BAO-8 étape 4a et relance 1 (D-269, D-270, D-271) : un payé au-delà du commandé (ici aucun commandé), cause facultative.
-      `B-${seq} « Objet ${seq} » : payé 250 € au-delà du commandé 0 € — dépassement de 250 €`,
+      `B-${seq} « Objet ${seq} » : payé 250,00 € au-delà du commandé 0,00 € — dépassement de 250,00 €`,
     ]);
     const near = computeBudget(def, state, [line({ montant_prevu: 100, montant_engage: 95 })]);
     expect(near.alerts.map((a) => [a.level, a.message])).toEqual([
-      ['warning', 'Seuil d’alerte atteint : le total commandé (95 €) atteint 95 % du prévu (seuil : 90 %).'],
+      ['warning', 'Seuil d’alerte atteint : le total commandé (95,00 €) atteint 95 % du prévu (seuil : 90 %).'],
     ]);
   });
 

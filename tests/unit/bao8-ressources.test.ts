@@ -74,14 +74,14 @@ describe('BAO-8 étape 3 — coût des ressources : totaux à la main', () => {
     expect(r.total).toEqual({ cost: 4800, load: 12, unratedLoad: 0 });
     expect(r.remaining).toEqual({ cost: 3600, load: 8, unratedLoad: 0 });
     expect(r.complete).toBe(6800);
-    expect(r.message).toMatch(/4\s800\s€.*3\s600\s€/);
+    expect(r.message).toMatch(/4\s800,00\s€.*3\s600,00\s€/);
     const text = (key: string) => r.explanations.find((e) => e.key === key)!;
     expect(text('resources_cost').value).toBe(4800);
     expect(text('resources_cost').text).toMatch(/éléments terminés compris/);
     expect(text('resources_remaining').value).toBe(3600);
     expect(text('resources_remaining').label).toBe('Coût restant des ressources');
     expect(text('budget_complete').value).toBe(6800);
-    expect(text('budget_complete').text).toMatch(/2\s000\s€ \+ 4\s800\s€ = 6\s800\s€/);
+    expect(text('budget_complete').text).toMatch(/2\s000,00\s€ \+ 4\s800,00\s€ = 6\s800,00\s€/);
     // Q4 : jamais « reste à faire » pour ce montant.
     expect(JSON.stringify(r)).not.toMatch(/reste à faire/i);
   });
@@ -147,7 +147,7 @@ describe('BAO-8 étape 3 — coût des ressources : totaux à la main', () => {
     expect(r.complete).toBe(5400);
     const e = r.explanations.find((x) => x.key === 'budget_complete')!;
     expect(e.value).toBe(5400);
-    expect(e.text.replace(/\s/g, ' ')).toMatch(/^Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 600 € \+ 4 800 € = 5 400 €\./);
+    expect(e.text.replace(/\s/g, ' ')).toMatch(/^Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 600,00 € \+ 4 800,00 € = 5 400,00 €\./);
     expect(JSON.stringify(r)).not.toMatch(/non calculé/);
   });
 
@@ -200,10 +200,10 @@ describe('BAO-8 étape 3, relance 1 — ce que le budget prend de `resources.pro
     const text = (key: string) => r.explanations.find((e) => e.key === key)!.text.replace(/\s/g, ' ');
     expect(text('resources_cost')).not.toMatch(/total du projet seulement/);
     expect(text('resources_cost')).toBe(
-      'Charge des éléments × part × taux de chaque personne, éléments terminés compris, annulés exclus : 4 800 € pour 12 j de charge. Ce coût ne compte que les éléments que votre compte lit. Un seul total est montré, sans personne ni taux. Montré parce que votre compte lit les taux des personnes.',
+      'Charge des éléments × part × taux de chaque personne, éléments terminés compris, annulés exclus : 4 800,00 € pour 12 j de charge. Ce coût ne compte que les éléments que votre compte lit. Un seul total est montré, sans personne ni taux. Montré parce que votre compte lit les taux des personnes.',
     );
     expect(text('budget_complete')).toBe(
-      'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 2 000 € + 4 800 € = 6 800 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.',
+      'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 2 000,00 € + 4 800,00 € = 6 800,00 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.',
     );
     expect(JSON.stringify(r)).not.toMatch(/Règle proposée|décision du propriétaire|Total prévu des lignes/);
   });
@@ -251,9 +251,9 @@ describe('BAO-8 étape 3 — export : bloc « Coût des ressources »', () => {
     const rows = d.tables[at]!.rows;
     // Espaces du format des montants (insécables) ramenées à l'espace simple pour la comparaison.
     expect(rows.map((r) => [r[0], r[1]!.replace(/\s/g, ' ')])).toEqual([
-      ['Coût prévu des ressources', '4 800 €'],
-      ['Coût restant des ressources', '3 600 €'],
-      ['Budget complet (lignes + ressources)', '5 400 €'],
+      ['Coût prévu des ressources', '4 800,00 €'],
+      ['Coût restant des ressources', '3 600,00 €'],
+      ['Budget complet (lignes + ressources)', '5 400,00 €'],
       ['Réalisé valorisé', '—'],
     ]);
     expect(typed.tables[at]!.map((r) => r?.[1])).toEqual([{ kind: 'amount', value: 4800 }, { kind: 'amount', value: 3600 }, { kind: 'amount', value: 5400 }, null]);
@@ -292,7 +292,7 @@ describe('BAO-8, sous-étape 4b — budget complet (coûts finaux estimés + res
   const budgetOf = (envelope: number | null) => computeBudget(def, state, lines(), envelope === null ? {} : { enveloppe_budgetaire: envelope });
   const cost4000 = () => costOf(actions(), RATES_4B);
   const norm = (t: string) => t.replace(/\s/g, ' ');
-  const ALERT = 'Budget complet au-delà de l’enveloppe : le budget complet (19 000 €) dépasse « Enveloppe budgétaire » (18 000 €) de 1 000 €.';
+  const ALERT = 'Budget complet au-delà de l’enveloppe : le budget complet (19 000,00 €) dépasse « Enveloppe budgétaire » (18 000,00 €) de 1 000,00 €.';
 
   it('15 000 + 4 000 = 19 000 : somme des coûts finaux estimés, pas le total prévu ; la ligne au payé au-delà du commandé compte pour son payé', () => {
     const s = budgetOf(null);
@@ -304,7 +304,7 @@ describe('BAO-8, sous-étape 4b — budget complet (coûts finaux estimés + res
     expect(r.complete).toBe(19000);
     expect(r.explanations.find((e) => e.key === 'budget_complete')!.value).toBe(19000);
     expect(norm(r.explanations.find((e) => e.key === 'budget_complete')!.text)).toBe(
-      'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 15 000 € + 4 000 € = 19 000 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.',
+      'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 15 000,00 € + 4 000,00 € = 19 000,00 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.',
     );
     // Enveloppe vide : liste présente et vide.
     expect(r.alerts).toEqual([]);
@@ -340,7 +340,7 @@ describe('BAO-8, sous-étape 4b — budget complet (coûts finaux estimés + res
 
   it('texte de l’alerte avec le libellé du champ d’enveloppe (exemple de la fiche : « Enveloppe »)', () => {
     const r = resourcesOutlook({ cost: cost4000(), currency: '€', forecast: 15000, envelope: { label: 'Enveloppe', value: 18000 } });
-    expect(r.alerts!.map((a) => norm(a.message))).toEqual(['Budget complet au-delà de l’enveloppe : le budget complet (19 000 €) dépasse « Enveloppe » (18 000 €) de 1 000 €.']);
+    expect(r.alerts!.map((a) => norm(a.message))).toEqual(['Budget complet au-delà de l’enveloppe : le budget complet (19 000,00 €) dépasse « Enveloppe » (18 000,00 €) de 1 000,00 €.']);
   });
 
   it('`hidden`, `no_rate`, `no_load`, `not_configured`, `unavailable` : ni montant ni alerte — champ `alerts` absent, même enveloppe dépassée par les lignes seules', () => {
@@ -382,9 +382,9 @@ describe('BAO-8, sous-étape 4b — budget complet (coûts finaux estimés + res
     const over = withResourcesOutlook(base, cost4000());
     const rows = table(over, /^Coût des ressources$/).rows.map((r) => r.map((c) => norm(c ?? '')));
     expect(rows.map((r) => r[0])).toEqual(['Coût prévu des ressources', 'Coût restant des ressources', 'Budget complet (lignes + ressources)', 'Alerte du budget complet', 'Réalisé valorisé']);
-    expect(rows[2]![1]).toBe('19 000 €');
+    expect(rows[2]![1]).toBe('19 000,00 €');
     expect(rows[3]).toEqual(['Alerte du budget complet', '—', ALERT]);
-    expect(rows[2]![2]).toMatch(/^Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 15 000 € \+ 4 000 € = 19 000 €\./);
+    expect(rows[2]![2]).toMatch(/^Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 15 000,00 € \+ 4 000,00 € = 19 000,00 €\./);
     // Bloc « Alertes » : le même que sans le coût des ressources.
     expect(table(over, /^Alertes/)).toEqual(table(base, /^Alertes/));
     expect(JSON.stringify(table(over, /^Alertes/))).not.toMatch(/Budget complet/);

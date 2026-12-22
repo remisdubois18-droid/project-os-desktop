@@ -272,7 +272,7 @@ export function resetTransition(step: ResetStep, event: ResetEvent): { step: Res
 const REFUSAL_WHY: Record<LinkKeyRefusal, string> = {
   missing: 'La clé de comparaison de cette connexion est absente de ce poste (coffre des secrets remplacé, poste restauré).',
   unreadable: 'La clé de comparaison de cette connexion ne peut pas être déchiffrée sur ce poste (autre session ou autre poste).',
-  mismatch: 'La clé de comparaison rangée sur ce poste n’est pas celle des liens de cette connexion (coffre des secrets créé, migré ou retiré).',
+  mismatch: 'La clé de comparaison rangée sur ce poste n’est pas celle des liens de cette connexion (coffre des secrets créé, déplacé ou retiré).',
 };
 
 /** Sortie proposée après le refus (CF-Tb) : explication, action, puis confirmation explicite de ce qu'elle fait. */

@@ -232,7 +232,7 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
           </p>
           <div className="actions">
             <Button variant="primary" disabled={busy} onClick={() => void run(() => call('vault.migrateSecrets'), 'Secrets basculés vers le coffre applicatif')}>
-              {status.legacyKeys > 1 ? `Migrer les ${status.legacyKeys} secrets vers le coffre` : 'Migrer le secret vers le coffre'}
+              {status.legacyKeys > 1 ? `Déplacer les ${status.legacyKeys} secrets dans le coffre` : 'Déplacer le secret dans le coffre'}
             </Button>
             <Button variant="ghost" onClick={() => setMigrationDismissed(true)}>
               Plus tard

@@ -1,6 +1,6 @@
 /**
  * Valeurs de la règle de conservation des projets (FDP-09, D-469) — **le seul endroit où les changer**. Reprises de la proposition de
- * `docs/exploitation/RGPD.md` ; à confirmer par le propriétaire du produit. L'écran, les refus, le guide affiché et les essais les
+ * `docs/exploitation/RGPD.md` ; confirmées par le propriétaire du produit le 22/12/2026. L'écran, les refus, le guide affiché et les essais les
  * lisent ici ; aucune n'est une durée appliquée d'office : tant que la personne n'a rien choisi, rien n'est annoncé ni effacé.
  */
 export const RETENTION_RULES = {

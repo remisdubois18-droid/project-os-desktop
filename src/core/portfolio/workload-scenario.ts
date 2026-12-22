@@ -28,6 +28,7 @@
  * non lu ou d'une autre unité n'est ni compté ni nommé ; toutes les personnes qui portent une part des éléments déplacés entrent dans la
  * comparaison. Une option qui contient un glissement n'a **aucune écriture** (`writes` vide) : il n'existe aucun chemin d'application.
  */
+import { codedRef, withProjectCode } from '../domain/qualified-ref';
 import type { Item } from '../contracts/entities';
 import type { WorkloadPeriodKind } from '../contracts/api/finance';
 import type {
@@ -199,6 +200,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         itemId: item.id,
         projectId: input.project.id,
         projectName: input.project.name,
+        ...withProjectCode(input.project),
         ref: item.ref,
         title: item.title,
         load,
@@ -280,7 +282,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         return;
       }
       const { w, item } = found;
-      const name = `${w.input.project.name} · ${item.ref} ${item.title}`;
+      const name = `${w.input.project.name} · ${codedRef(withProjectCode(w.input.project), item.ref)} ${item.title}`;
       const outcome = applyChange(w, item, change);
       if (typeof outcome === 'string') refused.push({ index, text: `${label} non simulé (${name}) : ${outcome}.` });
       else applied.push({ index, text: `${name} : ${outcome.text}`, warning: outcome.warning });
@@ -416,7 +418,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
           title: other.item.title,
           text:
             k.reason === 'other_project'
-              ? `dépend de ${item.ref} (${input.project.name}) : non repoussé (un lien vers un autre projet n’est jamais suivi), à vérifier`
+              ? `dépend de ${codedRef(withProjectCode(input.project), item.ref)} (${input.project.name}) : non repoussé (un lien vers un autre projet n’est jamais suivi), à vérifier`
               : `tâche qui suit non repoussée (${keptWords[k.reason] ?? k.reason}), à vérifier`,
         });
       }
@@ -510,6 +512,7 @@ function scenarioWrites(order: readonly { w: Working; itemId: string }[], canoni
     writes.push({
       projectId: w.input.project.id,
       projectName: w.input.project.name,
+      ...withProjectCode(w.input.project),
       itemId,
       ref: original.ref,
       title: original.title,

@@ -12,6 +12,7 @@
  * 4. « Préparer le message… » : un texte à copier par projet (`communications.copy` avec ce projet) ; rien n'est envoyé (Q7).
  */
 import { useEffect, useRef, useState } from 'react';
+import { codedRef } from '../../../core/domain/qualified-ref';
 import { handoverMessages, type HandoverMessage } from '../../../core/communications/handover-message';
 import { toIsoDate } from '../../../core/domain/dates';
 import {
@@ -99,12 +100,12 @@ export function HandoverOutcomeView({ to, written, refused }: { to: string; writ
     <ul className="handover-outcome" data-handover="compte-rendu">
       {written.map((c) => (
         <li key={c.itemId} data-handover="repris" data-item-ref={c.ref}>
-          {c.ref} {c.title} ({c.projectName}) : {takenOverText(to, 1)}
+          {codedRef(c, c.ref)} {c.title} ({c.projectName}) : {takenOverText(to, 1)}
         </li>
       ))}
       {refused.map((x) => (
         <li key={x.candidate.itemId} data-handover="refusee" data-item-ref={x.candidate.ref}>
-          <span className="handover-flag">Refusée</span> {x.candidate.ref} {x.candidate.title} ({x.candidate.projectName}) : refusée — {x.why}
+          <span className="handover-flag">Refusée</span> {codedRef(x.candidate, x.candidate.ref)} {x.candidate.title} ({x.candidate.projectName}) : refusée — {x.why}
         </li>
       ))}
     </ul>
@@ -141,7 +142,7 @@ function PlanView({
           <legend>{candidatesLegend(plan.person, plan.candidates.length)}</legend>
           {plan.candidates.map((c) => (
             <label key={c.itemId} data-handover="candidate" data-item-ref={c.ref}>
-              <input type="checkbox" checked={checked.has(c.itemId)} disabled={disabled} onChange={() => onToggle(c.itemId)} /> {c.ref} {c.title}{' '}
+              <input type="checkbox" checked={checked.has(c.itemId)} disabled={disabled} onChange={() => onToggle(c.itemId)} /> {codedRef(c, c.ref)} {c.title}{' '}
               <span className="muted small">({c.projectName})</span>
             </label>
           ))}

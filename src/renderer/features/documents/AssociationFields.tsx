@@ -74,7 +74,7 @@ export function AssociationFields({
           {(methods.data ?? []).map((m) => (
             <option key={m.key} value={m.key}>
               {m.name} ({m.version}
-              {m.status === 'deprecated' ? ', retirée du catalogue' : ''})
+              {m.status === 'deprecated' ? ', archivée' : ''})
             </option>
           ))}
         </select>

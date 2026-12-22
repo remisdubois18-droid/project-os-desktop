@@ -90,12 +90,13 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
               <li>« Mon travail » réunit ce qui demande votre attention dans vos projets : retards, réunions de la semaine, décisions, propositions.</li>
               <li>« Projets » liste vos projets ; « Nouveau projet » en crée un à partir d’une méthode.</li>
               <li>
-                L’application a cinq parties, en haut de l’écran : « Ma journée » (votre travail du jour), « Portefeuille » (tous les projets), « Projet » (le projet
-                ouvert), « Studio » (méthodes et modèles de documents) et « Paramètres » (services d’IA, connexions, sauvegarde, apparence…).
+                L’application a cinq parties, en haut de l’écran. « Ma journée » montre votre travail du jour, « Portefeuille » tous les projets et « Projet » le
+                projet ouvert. « Studio » réunit les méthodes et les modèles de documents. « Paramètres » règle les services d’IA, les connexions, la sauvegarde et
+                l’apparence.
               </li>
               <li>
-                Le menu de gauche montre les rubriques de la partie ouverte ; dans un projet, il montre huit espaces (Tableau de bord, Tâches, Planning, Risques et
-                décisions, Réunions et communication, Budget et achats, Documents, Fiche projet) et seul l’espace ouvert montre ses rubriques.
+                Le menu de gauche montre les rubriques de la partie ouverte. Pour un projet ouvert, il montre huit espaces : Tableau de bord, Tâches, Planning,
+                Risques et décisions, Réunions et communication, Budget et achats, Documents, Fiche projet. Seul l’espace ouvert montre ses rubriques.
               </li>
               <li>L’onglet « Comment faire… » répond pas à pas aux questions courantes : créer un projet, ajouter une tâche, faire le compte rendu, sauvegarder…</li>
               <li>Ctrl + K, ou « Rechercher ou demander » en haut de l’écran : écrivez ce que vous voulez faire (« ajouter une tâche », « budget »), l’application vous y mène.</li>

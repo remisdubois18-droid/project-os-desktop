@@ -57,14 +57,14 @@ describe('relance 1 — états de la ligne', () => {
   it('cause obligatoire : « Dépassement à expliquer (500 €) », « Écrire la cause… », jamais « Marquer vu »', () => {
     const { html } = render(method({ overrunCauseRequired: true }), [item('B-1', F)]);
     const r = row(html, 'B-1');
-    expect(plain(r)).toContain('Dépassement à expliquer (500 €)');
+    expect(plain(r)).toContain('Dépassement à expliquer (500,00 €)');
     expect(r).toContain('data-finance="ecrire-cause"');
     expect(r).not.toContain('data-finance="marquer-vu"');
   });
 
   it('cause facultative : « Dépassement de 500 € », « Écrire la cause… » et « Marquer vu »', () => {
     const r = row(render(method(), [item('B-1', F)]).html, 'B-1');
-    expect(plain(r)).toContain('Dépassement de 500 €');
+    expect(plain(r)).toContain('Dépassement de 500,00 €');
     expect(r).toContain('data-finance="ecrire-cause"');
     expect(r).toContain('data-finance="marquer-vu"');
   });
@@ -75,14 +75,14 @@ describe('relance 1 — états de la ligne', () => {
     expect(plain(r)).toContain('Dépassement expliqué');
     expect(plain(r)).toContain('Cause : « Licences ajoutées »');
     expect(r).not.toContain('data-finance="marquer-vu"');
-    expect(plain(row(render(method(), [item('B-1', { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 500 })]).html, 'B-1'))).toContain('Dépassement de 800 € — revenue : traitée pour 500 €');
+    expect(plain(row(render(method(), [item('B-1', { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 500 })]).html, 'B-1'))).toContain('Dépassement de 800,00 € — revenue : traitée pour 500,00 €');
   });
 
   it('ancienne cause : montrée avec « à confirmer dans l’outil » (info-bulle), alerte gardée (réponse 8)', () => {
-    const { html, s } = render(method({ overrunCauseField: 'cause_dep' }), [item('B-1', { ...F, cause_dep: 'Écrite pour 500 €' })]);
+    const { html, s } = render(method({ overrunCauseField: 'cause_dep' }), [item('B-1', { ...F, cause_dep: 'Écrite pour 500,00 €' })]);
     const r = row(html, 'B-1');
     expect(r).toContain('title="cause d’un ancien champ, à confirmer dans l’outil"');
-    expect(plain(r)).toContain('« Écrite pour 500 € »');
+    expect(plain(r)).toContain('« Écrite pour 500,00 € »');
     expect(s.alerts.filter((a) => a.kind).length).toBe(1);
   });
 
@@ -92,7 +92,7 @@ describe('relance 1 — états de la ligne', () => {
   });
 
   it('titre piégé : aucune marque de dépassement sur une ligne sans dépassement', () => {
-    const r = row(render(method(), [item('B-2', { montant_prevu: 100, montant_engage: 50 }, 'dépassement de 500 € — dépassement à expliquer (500 €)')]).html, 'B-2');
+    const r = row(render(method(), [item('B-2', { montant_prevu: 100, montant_engage: 50 }, 'dépassement de 500,00 € — dépassement à expliquer (500,00 €)')]).html, 'B-2');
     expect(r).not.toContain('data-finance="depassement-commande"');
     expect(r).not.toContain('data-finance="ecrire-cause"');
   });
@@ -107,16 +107,16 @@ describe('relance 1 — états de la ligne', () => {
 describe('relance 1 — boîte de dialogue « Écrire la cause… »', () => {
   it('rappel du payé, du commandé, du reste à commander et du dépassement ; cause préremplie par l’ancienne cause', () => {
     const d = method({ overrunCauseField: 'cause_dep' });
-    const s = computeBudget(d, resolveFinanceConfig(d), [item('B-1', { ...F, cause_dep: 'Écrite pour 500 €' })], {});
+    const s = computeBudget(d, resolveFinanceConfig(d), [item('B-1', { ...F, cause_dep: 'Écrite pour 500,00 €' })], {});
     const html = renderToStaticMarkup(
       createElement(BudgetOverrunDialog, { line: s.lines[0]!, currency: '€', deps: { def: d, cfgs: resolveFinanceConfig(d).config!.budget!.types }, onClose: () => undefined, onSaved: () => undefined }),
     );
     const text = plain(html);
-    expect(text).toContain('Payé : 6 500 €');
-    expect(text).toContain('Commandé : 6 000 €');
-    expect(text).toContain('Reste à commander : 4 000 €');
-    expect(text).toContain('Dépassement calculé (payé − commandé) : 500 €');
-    expect(html).toContain('Écrite pour 500 €</textarea>');
+    expect(text).toContain('Payé : 6 500,00 €');
+    expect(text).toContain('Commandé : 6 000,00 €');
+    expect(text).toContain('Reste à commander : 4 000,00 €');
+    expect(text).toContain('Dépassement calculé (payé − commandé) : 500,00 €');
+    expect(html).toContain('Écrite pour 500,00 €</textarea>');
     expect(text).toContain('confirmez-la');
   });
 });
@@ -201,10 +201,10 @@ describe('relance 2 — dépassement nouveau après la marque « dépassement di
   it('ligne : « Dépassement de 300 € — nouveau : le précédent, traité pour 500 €, a disparu » ; ni cause ni « vu » montrés ; boutons présents', () => {
     const r = row(render(method(), [item('B-1', LAPSED)]).html, 'B-1');
     const text = plain(r);
-    expect(text).toContain('Dépassement de 300 € — nouveau : le précédent, traité pour 500 €, a disparu ; sa trace reste dans l’historique de la ligne');
+    expect(text).toContain('Dépassement de 300,00 € — nouveau : le précédent, traité pour 500,00 €, a disparu ; sa trace reste dans l’historique de la ligne');
     expect(text).not.toContain('Ancienne cause');
     expect(text).not.toContain('Dépassement vu');
-    expect(text).toContain('coût 300 € (calculé)');
+    expect(text).toContain('coût 300,00 € (calculé)');
     expect(r).toContain('data-finance="ecrire-cause"');
     expect(r).toContain('data-finance="marquer-vu"');
   });
@@ -219,7 +219,7 @@ describe('relance 2 — dépassement nouveau après la marque « dépassement di
     expect(html).not.toContain('Ancienne cause');
     expect(html).toMatch(/id="finance-overrun-cost"[^>]*value=""/);
     expect(html).toContain('data-finance="boite-depassement-nouveau"');
-    expect(plain(html)).toContain('Nouveau dépassement : le précédent, traité pour 500 €, a disparu.');
+    expect(plain(html)).toContain('Nouveau dépassement : le précédent, traité pour 500,00 €, a disparu.');
   });
 });
 

@@ -15,6 +15,7 @@
  *
  * Copie : `communications.copy` avec l'identifiant du projet du message (une lecture au sens des droits) ; rien n'est envoyé (Q7).
  */
+import { codedRef } from '../../../core/domain/qualified-ref';
 import type { HandoverMessage } from '../../../core/communications/handover-message';
 import type { ProjectDetail } from '../../../core/contracts/entities';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -47,7 +48,7 @@ export type HandoverOutcome =
   /** Refus avant toute écriture. */
   | { ok: false; text: string };
 
-const label = (c: Pick<HandoverCandidate, 'ref' | 'projectName'>): string => `${c.ref} (${c.projectName})`;
+const label = (c: Pick<HandoverCandidate, 'ref' | 'projectName' | 'projectCode'>): string => `${codedRef(c, c.ref)} (${c.projectName})`;
 const why = (e: unknown): string => (typeof (e as { message?: unknown })?.message === 'string' ? (e as { message: string }).message : 'échec inattendu.');
 
 /** Raison d'un refus d'écriture, d'après l'élément et son projet relus. Ne lève jamais. */
@@ -127,7 +128,7 @@ export async function reassignActions(
       return { ok: false, text: notSavedSentence(atomicWhy(e)) };
     }
   } else await write(call);
-  const text = resultText({ to, written: written.map((c) => ({ ref: c.ref, projectName: c.projectName })), refused: refused.map((x) => ({ ref: x.candidate.ref, projectName: x.candidate.projectName, why: x.why })) });
+  const text = resultText({ to, written: written.map((c) => ({ ref: c.ref, projectName: c.projectName, projectCode: c.projectCode })), refused: refused.map((x) => ({ ref: x.candidate.ref, projectName: x.candidate.projectName, projectCode: x.candidate.projectCode, why: x.why })) });
   return { ok: true, text, written, refused, undo: undo.steps.length > 0 ? undo : null };
 }
 

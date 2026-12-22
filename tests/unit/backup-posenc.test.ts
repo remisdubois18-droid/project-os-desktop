@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import {
+  DAMAGED_FILE_MESSAGE,
   POSENC_CHUNK_BYTES,
   POSENC_FORMAT,
   PosencReader,
@@ -141,10 +142,12 @@ describe('POSENC : erreurs normalisées', () => {
   it('troncature : rejetée', async () => {
     const buf = encryptPayload('export', PW, Buffer.alloc(POSENC_CHUNK_BYTES + 10));
     const file = write('tr.bin', buf.subarray(0, buf.length - 50));
-    await expect(PosencReader.open(file, { password: PW })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Mot de passe incorrect ou fichier modifié/endommagé.' });
+    await expect(PosencReader.open(file, { password: PW })).rejects.toMatchObject({ code: 'VALIDATION', message: DAMAGED_FILE_MESSAGE });
+    // La trame se contrôle sans la clé : même message avec un mot de passe faux.
+    await expect(PosencReader.open(file, { password: 'un-autre-mot-de-passe' })).rejects.toMatchObject({ message: DAMAGED_FILE_MESSAGE });
   });
 
-  it('corruption d’un bloc chiffré : indiscernable d’un mauvais mot de passe', async () => {
+  it('FSE-04 : premier bloc altéré, le suivant s’ouvre : fichier abîmé, mot de passe hors de cause', async () => {
     const buf = encryptPayload('export', PW, Buffer.alloc(POSENC_CHUNK_BYTES + 10, 0x42));
     const { lineEnd, firstLen } = bodyStart(buf);
     const corrupt = Buffer.from(buf);
@@ -152,9 +155,48 @@ describe('POSENC : erreurs normalisées', () => {
     const file = write('c.bin', corrupt);
     const reader = await PosencReader.open(file, { password: PW });
     try {
-      expect(() => reader.readAt(0, 100)).toThrowError(/Mot de passe incorrect ou fichier modifié/);
+      expect(() => reader.readAt(0, 100)).toThrowError(DAMAGED_FILE_MESSAGE);
     } finally {
       reader.close();
+    }
+  });
+
+  it('FSE-04 : dernier bloc altéré ou fichier coupé entre deux blocs : fichier abîmé ; mauvais mot de passe : message d’avant', async () => {
+    const buf = encryptPayload('export', PW, Buffer.alloc(POSENC_CHUNK_BYTES + 10, 0x42));
+    const { lineEnd, firstLen } = bodyStart(buf);
+    const last = Buffer.from(buf);
+    last[last.length - 1]! ^= 0x01;
+    const cut = buf.subarray(0, lineEnd + 1 + 4 + firstLen);
+    for (const [name, bytes] of [['dernier.bin', last], ['coupe.bin', cut]] as const) {
+      const file = write(name, bytes);
+      const reader = await PosencReader.open(file, { password: PW });
+      try {
+        expect(() => reader.readAt(0, reader.size), name).toThrowError(DAMAGED_FILE_MESSAGE);
+      } finally {
+        reader.close();
+      }
+      const wrong = await PosencReader.open(file, { password: 'un-autre-mot-de-passe' });
+      try {
+        expect(() => wrong.readAt(0, wrong.size), name).toThrowError(/Mot de passe incorrect ou fichier modifié/);
+      } finally {
+        wrong.close();
+      }
+    }
+  });
+
+  it('FSE-04 : mot de passe accentué saisi en deux signes, premier bloc abîmé : le fichier est en cause, pas la saisie', async () => {
+    const nfc = 'clé-d’été-très-longue'.normalize('NFC');
+    const buf = encryptPayload('export', nfc, Buffer.alloc(POSENC_CHUNK_BYTES + 10, 0x42));
+    const { lineEnd } = bodyStart(buf);
+    const bytes = Buffer.from(buf);
+    bytes[lineEnd + 1 + 4 + 20]! ^= 0xff;
+    const file = write('nfd.bin', bytes);
+    for (const reader of [await PosencReader.open(file, { password: nfc.normalize('NFD') }), PosencReader.openSync(file, { password: nfc.normalize('NFD') })]) {
+      try {
+        expect(() => reader.readAt(0, 10)).toThrowError(DAMAGED_FILE_MESSAGE);
+      } finally {
+        reader.close();
+      }
     }
   });
 

@@ -19,7 +19,7 @@ import type {
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
-import { formatAmount, roundAmount } from './format';
+import { formatMoney, roundAmount } from './format';
 import { computeBudgetOutlook, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
 import { lineYearsOutlook } from './budget-years';
 
@@ -213,7 +213,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   const config = state.config?.budget;
   if (!config) return emptySummary(state, config);
   const currency = config.currency ?? '€';
-  const money = (n: number) => `${formatAmount(n)} ${currency}`;
+  const money = (n: number) => `${formatMoney(n)} ${currency}`;
   const cfgs = config.types.filter((c) => findType(def, c.typeKey));
   const cfgOf = new Map(cfgs.map((c) => [c.typeKey, c]));
 

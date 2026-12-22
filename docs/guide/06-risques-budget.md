@@ -40,8 +40,10 @@ RAID.
   (par exemple « 3 sur 4 » : trois ouverts sur quatre).
 - **Tri** : par date (les éléments sans date à la fin) ou par référence.
 - Chaque élément n’apparaît qu’une fois : un type de risque reste dans « Risques », même s’il est aussi une action.
-- Colonnes : référence (un clic ouvre la fiche), titre, type, état, personne en charge, date. Pour les risques, s’y
-  ajoutent la **probabilité**, l’**impact**, la **criticité**, le **niveau** et les champs de traitement du registre.
+- Colonnes : référence (un clic ouvre la fiche), titre, type, état, personne en charge, date. Pour les
+  risques, cinq colonnes à l’ouverture : référence, titre, traitement, **niveau** (avec la criticité) et état. **Colonnes
+  affichées**, au-dessus du tableau, en ajoute ou en retire (type si la section en mêle plusieurs, personne en charge, date,
+  **probabilité**, **impact**, **criticité**, champs de traitement) ; votre choix est gardé sur ce poste.
 
 **Traitement.** La colonne **Traitement** relie risques, actions et problèmes : pour un risque, ses actions et ses
 problèmes reliés ; pour une action, le risque qu’elle traite ; pour un problème, le risque d’origine. **Créer une
@@ -49,7 +51,7 @@ action de traitement** crée une action reliée au risque, avec son titre et ses
 personne en charge et l’échéance se choisissent dans la fiche). **Le risque s’est réalisé** crée un problème relié,
 avec le titre, la description et les mesures du risque ; le risque garde son état : passez-le vous-même à l’état voulu
 (la page le rappelle). **Annuler** met l’élément créé à la corbeille et retire le lien, sauf s’il a été modifié depuis
-; si le lien n’a pas pu être posé, **Relier à nouveau** le pose sans recréer l’élément. Ces boutons n’apparaissent pas sur un projet clôturé ou archivé.
+; si le lien n’a pas pu être posé, **Relier à nouveau** le pose sans recréer l’élément. Les deux boutons sont aussi dans la **fiche du risque**, sous « Traitement ». Ces boutons n’apparaissent pas sur un projet clôturé ou archivé.
 
 **Problèmes.** Une méthode n’a pas de type « problème » d’office. Dans le Studio, onglet **Types d’éléments**, le cadre
 **Module RAID** permet :

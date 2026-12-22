@@ -18,10 +18,10 @@ import { SearchService } from './service';
 const service = (s: WorkspaceSession): SearchService => s.service('search', (x) => new SearchService(x));
 
 /** Pièces jointes qui portent les mots cherchés, toutes pages réunies, classées comme à l'écran (port `SEARCH_FILES_PORT`). */
-async function findFiles(s: WorkspaceSession, query: string): Promise<{ hits: SearchHit[]; cut: boolean }> {
+async function findFiles(session: WorkspaceSession, query: string): Promise<{ hits: SearchHit[]; cut: boolean }> {
   const params = { query, kinds: ['file' as const], includeArchived: true, includeTrash: true, limit: 100, sort: 'recent' as const };
-  const raw = await service(s)
-    .run({ ...params, offset: 0 })
+  const raw = await service(session)
+    .run(params)
     .catch((e: unknown) => {
       // Nom d'une seule lettre par mot : la recherche le refuse ; aucune pièce ne peut être citée.
       if (PosError.is(e) && e.code === 'VALIDATION') return null;

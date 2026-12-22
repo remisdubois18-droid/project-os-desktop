@@ -44,7 +44,10 @@ export interface ChainTypes {
   risks: ObjectTypeDef[];
 }
 
-function RiskCell(p: { ctx: ProjectContext; risk: Item; t: RaidTreatments; types: ChainTypes; gestures: { create: boolean; undo: boolean } }) {
+/** Ce que la cellule d'un risque lit du projet : l'onglet « RAID » et la fiche du risque (ERG-12) le fournissent. */
+export type RiskCellContext = Pick<ProjectContext, 'openItem'> & { project: { id: string }; method: Pick<ProjectContext['method'], 'definition'> };
+
+export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatments; types: ChainTypes; gestures: { create: boolean; undo: boolean } }) {
   const { ctx, risk, t, types, gestures } = p;
   const entry = t.byRisk.get(risk.id) ?? { actions: [], problems: [], assumptions: [] };
   const def = ctx.method.definition;

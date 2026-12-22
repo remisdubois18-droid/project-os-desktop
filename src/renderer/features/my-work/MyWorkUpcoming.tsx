@@ -6,6 +6,7 @@
  * venir, sans date), avec la recherche et le filtre par projet de `MyWorkFullList`. Données déjà chargées par `data.ts` : aucune
  * lecture de plus.
  */
+import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { formatDateFr } from '../../../core/domain/dates';
 import { Button } from '../../components/ui';
 import './my-work-upcoming.css';
@@ -53,7 +54,7 @@ export function UpcomingSection({
             {rows.slice(0, SHOWN).map(({ p, e }) => (
               <li key={e.id} className="cockpit-entry" data-item-ref={e.ref}>
                 <button type="button" className="link-button" onClick={() => onOpen(p.project.id, e.id)}>
-                  <span className="ref">{e.ref}</span> {e.title}
+                  <span className="ref">{qualifiedRef(p.project, e.ref)}</span> {e.title}
                 </button>
                 <span className="small muted">{rowMeta('upcoming', { p, e })}</span>
               </li>

@@ -458,7 +458,7 @@ aujourd’hui un brouillon pendant qu’il est ouvert.
 ![Impact avant publication](images/studio2-04-impact.webp)
 
 Après publication, les projets existants **restent sur leur version**. Une nouvelle version n’affecte que les
-nouveaux projets, ou ceux que vous migrez.
+nouveaux projets, ou ceux que vous faites changer de version.
 
 ![Versions et projets](images/studio-07-versions.webp)
 
@@ -496,6 +496,11 @@ nouveaux projets, ou ceux que vous migrez.
   un fichier de méthode », qui montre un aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
 - **Le fichier porte le nom de la personne qui exporte**, avec la date et le nom du logiciel ; **Exporter sans mon nom** le laisse
   vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
+- **Signer avec la clé de ce poste** permet à la personne qui importe de vérifier de quel poste vient le fichier. Si la case
+  est grisée parce que la version est dans l’ancien format (méthodes fournies ou prêtes à l’emploi, versions publiées avant
+  la 0.9.1, anciens fichiers importés), cliquez sur **Préparer pour la signature…** : Project OS crée en brouillon une nouvelle
+  version, ou une copie pour une méthode fournie ou prête à l’emploi, avec le même contenu. Publiez-la, puis exportez-la : la case est disponible. La version d’origine et les projets qui la
+  suivent ne changent pas.
 - **Avant d’importer, l’aperçu dit « Ce qui change »** par rapport à la version précédente de la même méthode, et rien n’est écrit
   tant que vous n’avez pas validé. Un fichier d’une méthode au format 2 garde aussi son origine (la note de version, « À quels
   projets », la filiation) : s’il vient de la même méthode que celle de l’espace, il s’ajoute comme **nouvelle version** ; s’il vient
@@ -514,15 +519,15 @@ nouveaux projets, ou ceux que vous migrez.
 
 ![Insertion d’un formulaire depuis des éléments réutilisables](images/packs-03-insertion-formulaire.webp)
 
-## Migrer un projet vers une nouvelle version
+## Passer un projet à une nouvelle version
 
-Dans le projet, rubrique **Fiche projet**, **Examiner la migration vers …** présente l’impact : nouveaux champs, statuts à
+Dans le projet, rubrique **Fiche projet**, **Examiner le passage à la version …** présente l’impact : nouveaux champs, statuts à
 faire correspondre, valeurs perdues à confirmer, usages retirés (les éléments sont conservés), modèles de documents
 à revoir.
 
-![Impact d’une migration](images/11-migration-impact.webp)
+![Impact d’un changement de version](images/11-migration-impact.webp)
 
-**Migrer vers la version …** applique la migration, avec un instantané. **Annuler la migration** revient en arrière
+**Passer à la version …** applique le changement, avec un instantané. **Annuler le changement de version** revient en arrière
 tant que le projet n’a pas été modifié depuis.
 
 ### Passer à une copie de sa méthode
@@ -530,8 +535,8 @@ tant que le projet n’a pas été modifié depuis.
 Un projet peut passer à une **copie** de sa méthode faite dans l’espace (par exemple une copie de la Méthode simple
 retouchée pour votre organisation). Dans **Fiche projet**, la section **Changer pour une copie de cette méthode** liste
 les copies qui en descendent, même par copies successives ; **Examiner le passage à « … »** montre le même impact
-qu’une migration, puis **Passer à « … »** l’applique. Les éléments, leurs valeurs et leur historique sont gardés ;
-l’historique des migrations nomme les deux méthodes. **Annuler la migration** rend la méthode, la version et l’étape
+qu’un changement de version, puis **Passer à « … »** l’applique. Les éléments, leurs valeurs et leur historique sont gardés ;
+l’historique des changements de version nomme les deux méthodes. **Annuler le changement de version** rend la méthode, la version et l’étape
 d’origine tant que rien n’a changé. Si vous aviez personnalisé le tableau de bord de la méthode d’origine et
 qu’aucun projet n’utilise encore la copie, votre disposition est reprise pour la copie (l’examen l’annonce ; vos projets de
 la méthode d’origine gardent la leur) et un bandeau invite à la revoir ; une annulation du passage ne la retire pas
@@ -600,7 +605,7 @@ estimé » (nombre) ; chaque projet y répond à sa création (60 000 pour le sq
    « Canal » (liste), « Date » (date) et « Avis » (texte long). Onglet **Vues** : une vue « Contributions » qui n’affiche que ce
    type.
 3. Frise des étapes : **Ajouter une étape**, nommée « Consultation », puis **Déplacer l’étape plus tôt** jusqu’à la deuxième place.
-   Placez une étape nouvelle après l’étape où en sont vos projets : rien de nouveau ne reste alors derrière eux à la migration.
+   Placez une étape nouvelle après l’étape où en sont vos projets : rien de nouveau ne reste alors derrière eux au changement de version.
    Dans son panneau, **Ajouter une réunion** « Réunion publique », facultative. Si la méthode n’a pas encore de sorte « réunion »,
    l’écran le dit ; à côté, **Ajouter le type « Réunion »** ajoute au brouillon le type « Réunion » (pluriel « Réunions », usage
    « Réunion », statuts « À faire », « En cours », « Terminé »), puis la réunion demandée, et l’écran dit « Type « Réunion » ajouté au
@@ -619,7 +624,7 @@ estimé » (nombre) ; chaque projet y répond à sa création (60 000 pour le sq
 8. Onglet **Tableau de bord** : **Composer le tableau de bord**, puis l’encart **Liste de la vue « Contributions »**.
 9. **Essayer ma méthode** : un scénario à 20 000, un autre à 60 000. Le point et la délibération n’apparaissent que dans le second,
    avec le rôle qui décide. Rien n’est écrit.
-10. **Publier…**, puis, dans « Square des Tilleuls » seul, **Fiche projet**, **Examiner la migration vers 1.1.0** et **Migrer vers
+10. **Publier…**, puis, dans « Square des Tilleuls » seul, **Fiche projet**, **Examiner le passage à la version 1.1.0** et **Passer à
     la version 1.1.0**. « Rue des Écoles » reste en 1.0.0, sans le point ni le type « Contribution ».
 
 Dans « Square des Tilleuls », rubrique **Étapes et jalons** : Claire écrit Marie Martin pour « Responsable du budget » et Luc Petit
