@@ -5,7 +5,7 @@
  */
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore, type SecretStore } from '../../src/backend/app/secrets';
@@ -225,6 +225,19 @@ describe('V-11 : plusieurs copies du même état n’occupent qu’une place', (
     expect(left).toHaveLength(3);
     expect(left).toEqual(expect.arrayContaining([good[1], first]));
     expect(left).not.toContain(second);
+  });
+
+  it('même base, fichier différent entre deux tentatives : deux états, les deux copies restent', async () => {
+    const { r, secrets, dir, good, fail } = await updatedTwice();
+    const file = join(dir, 'files', 'documents', 'reste.txt');
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, 'contenu de la première tentative');
+    const first = await fail();
+    writeFileSync(file, 'contenu de la seconde tentative');
+    await fail();
+    await update(r, secrets, dir, [...BACKEND_MODULES, demo(3)]);
+    expect(copies(dir)).toHaveLength(3);
+    expect(copies(dir)).toEqual(expect.arrayContaining([good[1], first]));
   });
 });
 

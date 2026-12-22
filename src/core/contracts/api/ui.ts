@@ -66,6 +66,8 @@ export interface UnsavedWaiting {
   id: string;
   /** Nom de la personne au moment où elle a écrit. */
   person: string;
+  /** Identifiant de la personne : deux personnes peuvent porter le même nom. */
+  by: string;
   /** Vrai : la personne de ce poste l'a écrite sur un autre ; elle peut la reprendre ici (`ui.claimUnsaved`). */
   mine: boolean;
   at: string;
