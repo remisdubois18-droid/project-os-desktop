@@ -524,14 +524,23 @@ donner un dossier, où vous voulez : sur le PC, sur un serveur ou dans un dossie
 
 1. **Choisir le dossier de ce projet…** : l’application dit d’abord ce qu’il faut savoir (dossier de serveur, dossier
    synchronisé, fichiers déjà présents). Rien n’est écrit avant votre accord.
-2. Chaque document est copié dans le sous-dossier `Documents`, puis contrôlé. Le projet ne change de place qu’à la fin.
-   Les anciens fichiers sont mis de côté dans l’Espace de travail.
+2. Chaque fichier est copié puis contrôlé. Le projet ne change de place qu’à la fin. Les anciens
+   fichiers sont mis de côté dans l’Espace de travail.
 3. Vos documents s’ouvrent alors depuis Project OS, Word ou l’Explorateur. Vos modifications deviennent des versions,
    comme avant.
 
+| Sous-dossier | Ce qu’il contient |
+| --- | --- |
+| `Documents` | les documents du projet |
+| `Comptes rendus` | un fichier Word par compte rendu validé ; une correction validée en ajoute un autre |
+| `Pièces jointes` | les pièces des cartes et des réunions, au nom de l’élément ou de la réunion |
+
 À savoir :
 
-- **Toute personne qui a accès au dossier peut lire ces documents**, même sans Project OS.
+- **Toute personne qui a accès au dossier peut lire tous ces fichiers**, même sans Project OS.
+- Les notes privées, le son, les transcriptions et les comptes rendus non validés n’y vont jamais.
+- Un compte rendu modifié ou effacé dans le dossier ne change rien dans Project OS, et n’est pas récrit.
+- Si le dossier est absent quand vous validez un compte rendu, la validation se fait. Le fichier est écrit au retour du dossier.
 - Vos fichiers déjà présents ne sont ni remplacés, ni déplacés, ni effacés.
 - Les anciennes versions des documents restent dans l’Espace de travail pour l’instant.
 - Fermez Word avant de déplacer un projet : un document ouvert est nommé, et rien ne commence.
@@ -550,7 +559,7 @@ dossier.
 **Reprendre sans le dossier…** sert quand le dossier est perdu. Chaque document repart de sa dernière version enregistrée. Si le
 dossier revient, **Retrouver le dossier…** le rattache.
 
-**Sauvegarde.** La sauvegarde de l’Espace de travail prend aussi les documents des dossiers de projet. Si un dossier est
+**Sauvegarde.** La sauvegarde de l’Espace de travail prend aussi les documents et les pièces jointes des dossiers de projet. Si un dossier est
 absent, elle se fait quand même et le projet est nommé. Après une restauration, choisissez **Retrouver le dossier…**.
 
 **Effacement définitif du projet.** Project OS efface les fichiers qu’il a posés dans le dossier. Les vôtres y restent.
