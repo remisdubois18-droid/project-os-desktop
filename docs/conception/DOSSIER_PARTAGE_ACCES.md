@@ -113,6 +113,14 @@ La base fait foi : au retour du partage, ou à l'ouverture suivante, chaque lign
   une annulation effacerait le carnet avec elle. Il est chiffré, avec une clé tirée au hasard et gardée dans la base (D-485).
 - **Un seul poste règle le carnet** : celui qui tient le verrou de l'Espace de travail (`requireLockOwned`).
 - **Plusieurs écritures du même fichier dans une opération annulée** sont défaites la dernière d'abord.
+- **Le dossier est reconnu avant d'être touché**, à son numéro et à sa date de création : le même chemin peut mener à un autre partage.
+  Absent ou remplacé, rien n'est oublié et la ligne attend. Remplacé depuis plus de 30 jours, elle est fermée. Un projet donné attend
+  toujours, et n'est jamais déposé ailleurs. Un serveur qui ne tient ni numéro ni date n'est pas reconnu : la ligne attend.
+- **L'ancien contenu n'est jamais perdu** : s'il ne peut pas reprendre sa place (dossier effacé, fichier modifié depuis), il est mis de côté
+  dans `fichiers-mis-de-cote`, sauf s'il est celui d'une version enregistrée. Le Journal dit où.
+- **Une seule écriture à la fois par emplacement**, règlement du carnet compris (`share-traffic.ts`) ; une lecture faite pendant ce temps
+  recommence.
+- **Limite connue** : un fichier vide apparu au nom exact que nous allions poser est tenu pour notre place retenue, et retiré.
 - **Une pièce jointe** ne passe pas par la vue : sa copie est notée au carnet, faite, puis inscrite avec sa preuve.
 - **Un projet donné ou rendu** : la ligne garde le fichier du projet. Coupé, le don reste donné, l'écran dit « Fichier en attente », et le
   fichier est déposé au retour. Repris en main avant cela, il est retiré.
