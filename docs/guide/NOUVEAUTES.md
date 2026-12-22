@@ -556,6 +556,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   intact. Après une coupure, vous pouvez enregistrer de nouveau sous le même nom.
 - Serveur de fichiers muet : la liste des projets, les réunions et la fermeture de Project OS n’attendent plus le contrôle du dossier
   d’un projet. Ce dossier est dit « ne répond pas », puis redevient joignable sans relancer l’application.
+- Un projet rangé dans son propre dossier y garde aussi une copie complète : tâches, réunions, décisions. Elle se fait toute seule et ne se
+  lit pas sans Project OS. La Fiche projet en donne la date, et dit quand elle attend.
 
 ## 0.9.0
 

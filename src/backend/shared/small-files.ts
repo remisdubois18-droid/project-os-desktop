@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { folderIdOfKeyFile } from '../../core/contracts/project-copy';
 import { PROJECT_FOLDER_DIRS } from '../../core/contracts/project-folder';
 import { sweepLeftovers } from '../util/temp-files';
+import { requireDir } from './app-files';
 import { codeOf, ensureDir, isAbsent, lstatOrNull, readSmall, writeWhole } from './marker';
 import type { Tick } from './tick';
 
@@ -58,6 +59,7 @@ const SMALL_MAX = 1024 * 1024;
 
 /** Identifiants des fichiers de clé d'un dossier, hors de `known` : `max` au plus. `more` : il en reste. */
 export async function listKeyFiles({ dir, known, max }: { dir: string; known: readonly string[]; max: number }, tick: Tick): Promise<{ ids: string[]; more: boolean }> {
+  await requireDir(dir);
   const ids: string[] = [];
   try {
     for await (const entry of await opendir(dir)) {

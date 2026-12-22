@@ -96,6 +96,8 @@ describe('dossier choisi sur un autre ordinateur', () => {
     const plan = join(env.root, 'plan.txt');
     writeFileSync(plan, 'plan');
     await app.call('cardfile.add', { itemId: task, sourcePath: plan });
+    // À la fermeture, ce poste-ci dépose encore la copie du projet : le relevé commence après.
+    await app.call('workspace.close', {});
     const touched = watchDisk();
     await onOtherStation();
     const refused = { details: expect.objectContaining({ cause: 'otherStation' }) };
