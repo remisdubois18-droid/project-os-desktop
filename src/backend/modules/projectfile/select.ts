@@ -22,13 +22,13 @@ import { RELAY_TABLE } from './relay';
  * de portée projet qui n'est pas ici est reprise : l'ajouter à cette carte est la seule façon de l'exclure.
  */
 export const PRINCIPLE_EXCLUSIONS: Readonly<Record<string, string>> = {
-  link_ends: 'extrémités de lien posées par la synchronisation d’équipe : jamais reprises, un espace individuel n’en a pas',
+  link_ends: 'extrémités de lien posées par l’ancien mode équipe : jamais reprises',
   connector_mail_accounts: 'messagerie du projet : adresses, serveurs et libellés saisis ne voyagent pas, le mot de passe est au coffre du poste',
   connector_mail_proposals: 'messagerie du projet : correspondances de messages et d’auteurs qui ne voyagent pas',
   connector_mail_sends: 'messagerie du projet : destinataires et objets de messages envoyés qui ne voyagent pas',
   ui_preferences: 'préférences d’interface, sans lien avec un projet',
-  ui_team_templates: 'modèles de disposition de l’interface d’équipe, sans lien avec un projet',
-  // BAO-17 (D-259, Q2, proposition prudente appliquée) : les notes de priorité restent dans l'espace et l'équipe.
+  ui_team_templates: 'modèles de disposition de l’ancien mode équipe, sans lien avec un projet',
+  // BAO-17 (D-259, Q2, proposition prudente appliquée) : les notes de priorité restent dans l'espace.
   portfolio_scores: 'notes de priorité données par l’organisation : elles restent dans l’espace et ne voyagent pas avec le projet',
 };
 
@@ -85,7 +85,7 @@ export function classifyTables(modules: readonly BackendModule[], schema: Schema
     if (INTERNAL_TABLES.has(name)) classes.set(name, { kind: 'internal' });
     else if (exclusion !== undefined) classes.set(name, { kind: 'excluded', reason: exclusion });
     else if (station.has(name)) classes.set(name, { kind: 'station' });
-    // Une table de portée compte n'a aucune requête de projet : jamais reprise (Demande 6, CAL-i). Les exclusions de
+    // Une préférence de la personne (`account`) n'a aucune requête de projet : jamais reprise. Les exclusions de
     // principe passent avant (`ui_preferences` reste `excluded`).
     else if (carried && carried.scope.kind !== 'account') classes.set(name, { kind: 'carried', scope: carried.scope, module: carried.module });
     else if (workspaceScoped.has(name)) classes.set(name, { kind: 'workspace' });

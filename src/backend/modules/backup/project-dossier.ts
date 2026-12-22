@@ -155,7 +155,7 @@ async function relayOf(ctx: ModuleContext, projectId: string): Promise<string | 
     const open = relays.filter((r) => r.projectId === projectId && r.state === 'open').sort((a, b) => b.openedAt.localeCompare(a.openedAt))[0];
     return open ? relayText(open) : null;
   } catch {
-    // Le module du fichier du projet n'est pas joignable (espace d'équipe, droit) : la situation n'est pas dite, rien n'est refusé.
+    // Relais illisibles : la situation n'est pas dite, rien n'est refusé.
     return null;
   }
 }
@@ -316,8 +316,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     }
   }
 
-  // Visas : la lecture de l'écran (noms de qui a posé ou inscrit, espace d'équipe ou poste seul).
-  const team = false;
+  // Visas : la lecture de l'écran (noms de qui a inscrit).
   const circuitsByDoc = new Map<string, DossierCircuit[]>();
   let visas = 0;
   for (const doc of docs) {
@@ -346,7 +345,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     data: parseJson<unknown>(str(r.data) ?? 'null', null),
   }));
 
-  // Noms des auteurs d'après l'historique du projet (identifiant de compte ou de profil), puis la personne qui exporte.
+  // Noms des auteurs d'après l'historique du projet (identifiant du profil), puis la personne qui exporte.
   const actorNames = new Map<string, string>();
   for (const r of rowsOf(tables, 'events')) if (typeof r.actor_id === 'string' && typeof r.actor_name === 'string') actorNames.set(r.actor_id, r.actor_name);
   if (!actorNames.has(s.actor.id)) actorNames.set(s.actor.id, s.actor.name);
@@ -470,7 +469,6 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         generatedBy: s.actor.name,
         appVersion: s.appVersion,
         encrypted: password !== null,
-        team,
         project: {
           name: project.name,
           code: project.code,

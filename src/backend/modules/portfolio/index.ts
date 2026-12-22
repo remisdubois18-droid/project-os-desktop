@@ -71,7 +71,7 @@ export const portfolioModule: BackendModule = {
    * Réplication (tranche T6 de la fiche `sync-documents` §2.15) : `portfolio.exportDependenciesVsdx` n'écrit rien dans l'espace et porte
    * un chemin local (`targetPath`) : jamais captée (règle commune). La capacité de chaque personne est sur sa fiche (D-328, module `resources`).
    * Priorités (BAO-17, D-259) : `portfolio_criteria` (critères de l'espace) et `portfolio_scores`
-   * (notes, portée projet : un compte qui ne lit pas le projet ne reçoit pas ses notes) ; écritures captées telles quelles,
+   * (notes, portée projet) ; écritures captées telles quelles,
    * identifiant d'un critère créé par `newEntityId()` (imposé au rejeu), rang d'affichage passé par l'appel, heure et auteur
    * de l'opération ; le score n'est jamais stocké.
    */

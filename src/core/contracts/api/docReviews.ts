@@ -1,31 +1,7 @@
 /**
- * CONTRAT DE MODULE « docreviews » — responsable : chantier BAO-21, étape 3 (circuit de visa d'un document ; UC-27, UC-36, UC-37,
- * UC-42). Les méthodes de ce module sont préfixées par `docReview.`. Seul le responsable du module modifie ce fichier.
- *
- * Une personne ouvre un circuit sur **une version numérotée** d'un document et nomme les relecteurs. Chaque relecteur pose
- * **lui-même** son visa. **Le logiciel ne pose jamais un visa et ne change jamais le statut du document** : le circuit informe, il
- * ne bloque rien ; le passage à « validé » reste un geste humain par le workflow du type (UC-27, R-07).
- *
- * - deux tables propres répliquées, de portée projet (`doc_review_circuits`, `doc_review_reviewers`) ; `Item`, `items.*` et
- *   `documents.*` ne changent pas : un visa ne change ni la révision ni l'état du document ;
- * - chaque geste est une transaction et une ligne d'historique de genre `document_review`, rattachée à **l'élément document**
- *   (`entityId`), dont les données ne citent aucun autre élément ;
- * - `docReview.open` : `versionId` et `version` sont ceux d'une version existante du document (lus par `documents.get`, contrôlés à
- *   l'origine et au point) ; un seul circuit ouvert par document ; les relecteurs sont nommés à l'ouverture (pour en changer : retirer
- *   le circuit et en ouvrir un autre). Un relecteur est un compte actif (`accountId` et son nom) ou une personne sans compte
- *   (`accountId: null`) ; un relecteur « sans compte » qui porte le nom d'un compte actif est refusé ;
- * - `docReview.giveVisa` : seul le compte nommé (`reviewer.accountId`), gardé **à l'origine, au point et au rejeu** ; motif
- *   obligatoire pour « Favorable avec réserves » et « Défavorable » ;
- * - `docReview.inscribeVisa` (visa reçu, D-259) : seulement pour un relecteur sans compte, seulement par la personne qui a ouvert le
- *   circuit, avec la source ; jamais présenté comme posé par le relecteur ;
- * - `docReview.changeVisa` (D-274) : tant que le circuit est ouvert, par le relecteur lui-même (ou, pour un visa reçu, par l'ouvreur
- *   qui l'avait inscrit), avec la **cause du changement** ; l'historique garde l'ancien visa, le nouveau et la cause ;
- * - `docReview.close` et `docReview.withdraw` : finissent un circuit ouvert ; ses visas ne changent plus.
- * - mandat D-288, j4b (ajouts seuls) : `givenAs` (rôle au moment du visa, D-298 ; calculé au poste d'origine et ajouté à l'opération
- *   journalisée ; facultatif à l'appel, comparé s'il est donné) sur `giveVisa`, `inscribeVisa` et `changeVisa` ; `receivedOn` (date déclarée d'un visa reçu, D-301 : jamais
- *   dans le futur ni avant l'ouverture du circuit) sur `inscribeVisa` et `changeVisa` d'un visa reçu ; `DocReviewReviewer.givenAs?` et
- *   `.receivedOn?`, présents seulement s'ils ont une valeur (la réponse d'un visa d'avant ne change pas).
- * Chaque écriture rend la liste à jour des circuits du document.
+ * Contrat du module « docreviews » (BAO-21, étape 3 ; UC-27, UC-36, UC-37, UC-42) : circuit de visa sur une version numérotée d'un document,
+ * un seul ouvert à la fois. Chaque visa est un visa reçu, inscrit par la personne qui a ouvert le circuit, avec sa source (D-259).
+ * Le circuit informe : aucun geste ne change le document. Chaque écriture rend la liste à jour.
  */
 import { z } from 'zod';
 import { REVIEWERS_MAX, REVIEWER_NAME_MAX, STANDING_ENTRIES_MAX, VISA_VERDICTS, type CircuitState, type VisaStanding, type VisaVerdict } from '../../doc-reviews';
@@ -35,16 +11,15 @@ import { idSchema, type ModuleApi } from './common';
 export interface DocReviewReviewer {
   id: string;
   position: number;
-  /** Compte du relecteur ; `null` : personne sans compte (son visa ne peut qu'être inscrit par l'ouvreur, avec sa source). */
+  /** Colonne gardée telle quelle : `null` pour tout relecteur nommé dans cette version. */
   accountId: string | null;
-  /** Libellé du relecteur. La garde d'un visa ne lit jamais ce nom. */
   name: string;
   verdict: VisaVerdict | null;
   reason: string | null;
-  /** Vrai : visa reçu, inscrit par un autre que le relecteur. */
+  /** Vrai : visa reçu, inscrit avec sa source ; faux avec un visa : ligne ancienne seulement. */
   inscribed: boolean;
   source: string | null;
-  /** Nom de la personne qui a posé ou inscrit le visa en place ; `null` sans visa, ou nom inconnu de ce poste. */
+  /** Nom de la personne qui a inscrit le visa en place ; `null` sans visa, ou nom inconnu de ce poste. */
   givenByName: string | null;
   /** Date du visa en place (celle du dernier changement s'il a été changé). */
   givenAt: Timestamp | null;
@@ -58,8 +33,7 @@ export interface DocReviewReviewer {
   givenAs?: VisaStanding;
   /** Mandat D-288, j4b (D-301) : date déclarée d'un visa reçu (AAAA-MM-JJ), à côté de la date d'inscription (`givenAt`). Absent sinon. */
   receivedOn?: string;
-  /** Gestes permis à la personne de l'appel, d'après les gardes (les droits d'écriture sont contrôlés à l'appel). */
-  canGive: boolean;
+  /** Gestes possibles d'après les gardes du noyau. */
   canInscribe: boolean;
   canChange: boolean;
 }
@@ -91,14 +65,10 @@ const verdict = z.enum(VISA_VERDICTS);
 /** Bornes de transport (larges) : la règle d'usage (2 000 et 200 signes, texte nettoyé) est dans `core/doc-reviews`. */
 const longText = z.string().max(10_000);
 const dueOn = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
-const reviewer = z.strictObject({ accountId: idSchema.nullable(), name: z.string().min(1).max(REVIEWER_NAME_MAX * 4) });
+const reviewer = z.strictObject({ accountId: z.null(), name: z.string().min(1).max(REVIEWER_NAME_MAX * 4) });
 /** Bornes de transport d'un libellé, d'une clé ou d'un nom du relevé (j4b). */
 const word = z.string().min(1).max(REVIEWER_NAME_MAX * 4);
-/**
- * Rôle au moment du visa (mandat D-288, j4b ; D-298) : le service le calcule au poste d'origine par la règle unique et l'ajoute aux
- * paramètres journalisés (`JOURNAL_ADDABLE_KEYS`) ; il voyage tel quel avec l'opération (jamais recalculé au rejeu). Donné par
- * l'appel : comparé à la valeur calculée (différente : refus).
- */
+/** Rôle au moment du visa (D-298) : le service le calcule. Donné par l'appel, il est comparé à la valeur calculée (différent : refus). */
 const givenAs = z.strictObject({
   roles: z.array(z.strictObject({ key: word, label: word })).max(STANDING_ENTRIES_MAX),
   delegations: z
@@ -115,7 +85,6 @@ export const docReviewParams = {
     reviewers: z.array(reviewer).max(REVIEWERS_MAX * 5),
     dueOn: dueOn.optional(),
   }),
-  'docReview.giveVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), givenAs: givenAs.optional() }),
   // j4b : `receivedOn` (date déclarée, visa reçu seulement) et `givenAs` (relevé) : ajouts facultatifs.
   'docReview.changeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), cause: longText, source: longText.optional(), receivedOn: dueOn.optional(), givenAs: givenAs.optional() }),
   'docReview.inscribeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), source: longText, receivedOn: dueOn.optional(), givenAs: givenAs.optional() }),
@@ -126,7 +95,6 @@ export const docReviewParams = {
 export interface DocReviewResults {
   'docReview.list': DocReviewList;
   'docReview.open': DocReviewList;
-  'docReview.giveVisa': DocReviewList;
   'docReview.changeVisa': DocReviewList;
   'docReview.inscribeVisa': DocReviewList;
   'docReview.close': DocReviewList;

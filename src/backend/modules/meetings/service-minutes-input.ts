@@ -26,7 +26,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
    * elle par `session.service`) — réouverture ou réalignement de l'espace : la base est oubliée, la
    * fusion demandée est refusée `CONFLICT` et le brouillon rechargé, jamais écrasé en silence.
    * `MINUTES_BASE_KEEP` dernières révisions par réunion ; écrite à chaque texte posé (enregistrement,
-   * régénération, rejeu — chaque poste mémorise ce qu'il a appliqué).
+   * régénération).
    */
   protected readonly minutesBase = new Map<string, Map<number, MinutesSection[]>>();
   protected static readonly MINUTES_BASE_KEEP = 8;
@@ -51,7 +51,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
 
   /**
    * Objets reliés à la réunion pour chaque section `items` (lien réunion → objet, genre configuré ou
-   * `AGENDA_LINK_KIND`), lus par les opérations publiques avec les droits du compte.
+   * `AGENDA_LINK_KIND`).
    */
   protected linkedItemsBySection(c: { project: Project; meeting: Item }, meetingType: MeetingTypeConfig, includeDeleted = false): Map<string, Item[]> {
     const out = new Map<string, Item[]>();
@@ -74,8 +74,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
    * réunion**, lus de l'historique : changement d'état le jour de la réunion (date locale du poste ; toute date si la réunion
    * n'en a pas), postérieur à l'inscription du point, la réunion n'étant pas close à ce moment-là ; s'il tombe aussi dans la
    * fenêtre d'une autre réunion où l'élément est inscrit, rattaché par le journal de séance, sinon écarté. L'ordre est celui des heures
-   * d'origine des événements (`at`, identiques sur chaque poste après rejeu), jamais le rang local. Le dernier changement
-   * d'état de cette fenêtre compte ; un élément illisible pour ce compte est ignoré.
+   * d'origine des événements (`at`), jamais le rang local. Le dernier changement
+   * d'état de cette fenêtre compte ; un élément illisible est ignoré.
    */
   protected agendaLifts(c: MeetingContext): AgendaLift[] {
     const points = this.s.db.all<{ id: string; item_id: string | null; created_at: string }>(
@@ -368,7 +368,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
   }
 
   /**
-   * Mode effectif, enregistrement retenu et texte parlé de la réunion. En équipe : aucune table d'enregistrement lue.
+   * Mode effectif, enregistrement retenu et texte parlé de la réunion.
    * L'enregistrement retenu est celui du choix s'il porte une transcription, sinon le plus récent.
    */
   protected spokenState(meetingId: string, withSegments = false): {

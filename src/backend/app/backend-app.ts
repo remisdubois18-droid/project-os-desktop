@@ -80,12 +80,6 @@ export interface BackendAppOptions {
    */
   printer?: HtmlPrinter;
   /**
-   * Exigence de code dérivée de l'équipe (UC-36, D-50) : `by-team` (défaut produit) l'applique dès que `team = 1` ;
-   * `off` ne sert qu'au harnais d'essai (constructions directes qui supposent la sélection libre) : le processus
-   * principal ne la fournit jamais. Une exigence posée explicitement sur le poste reste appliquée.
-   */
-  codeRequirement?: 'by-team' | 'off';
-  /**
    * Chiffrement du système pour les clés des espaces gardées sur ce poste (D-315) : le processus principal passe
    * `safeStorage` (protection des données de Windows, trousseau macOS, libsecret). Absent (essais) ou indisponible
    * (Linux sans trousseau) : clés gardées sans protection supplémentaire, ce que `workspace.keyStatus` dit.
@@ -337,8 +331,8 @@ export class BackendApp {
   }
 
   /**
-   * Trace du nom dans l'historique de l'espace ouvert : seulement dans un espace individuel (un espace d'équipe n'emploie pas ce nom,
-   * l'acteur y est le compte), texte fixe dans le résumé, les noms dans `changes`. Événement propre au poste (action en `profile.`).
+   * Trace du nom dans l'historique de l'espace ouvert : texte fixe dans le résumé, les noms dans `changes`. Événement propre au poste
+   * (action en `profile.`).
    * Jamais fatale : si l'écriture est refusée ou impossible, `nameHistory` reste la seule trace.
    */
   private traceName(action: string, summary: string, before: string, after: string, profileId: string): void {

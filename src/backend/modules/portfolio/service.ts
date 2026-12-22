@@ -394,7 +394,7 @@ export class PortfolioService {
   /**
    * Résultats gardés des autres lectures du portefeuille (PERF-N03, audit du 2026-12-16) : charge partagée (résultat par
    * période, et ses entrées communes aux périodes), dépendances, candidats de la recherche de cibles. Même règle que la
-   * synthèse : valables tant que la marque de la base (`dbStamp`) et le reste de la clé (compte, jour, filtre) n'ont pas
+   * synthèse : valables tant que la marque de la base (`dbStamp`) et le reste de la clé (jour, filtre) n'ont pas
    * changé ; toute écriture les oublie tous. Rendus en copie (`structuredClone`) : un appelant qui modifie sa réponse ne
    * touche jamais ce qui est gardé.
    */
@@ -402,7 +402,7 @@ export class PortfolioService {
   private keptStamp = '';
   /**
    * Lectures de la base (projets, définitions, éléments, extrémités) partagées par les appels du portefeuille tant que la base
-   * n'a pas changé, pour le même compte (PERF-N03) : la synthèse, la charge, les dépendances et la recherche de cibles ne
+   * n'a pas changé (PERF-N03) : la synthèse, la charge, les dépendances et la recherche de cibles ne
    * relisent plus chacune tout l'espace. Toute écriture repart d'une lecture neuve.
    */
   private shared: { key: string; cache: ReadCache } | null = null;
@@ -426,7 +426,7 @@ export class PortfolioService {
     return `${changes}:${version}:${this.s.db.generation}`;
   }
 
-  /** Cache de lecture des appels (PERF-N03) : celui de l'appel précédent si la base et le compte n'ont pas changé. */
+  /** Cache de lecture des appels (PERF-N03) : celui de l'appel précédent si la base n'a pas changé. */
   private readCache(): ReadCache {
     const stamp = this.dbStamp();
     const key = `${stamp}|${this.s.actor.id}`;
@@ -464,8 +464,7 @@ export class PortfolioService {
   }
 
   /**
-   * Projets donnés avec leurs objets vivants. V1 sans équipe (D-313) : la seule personne du poste lit tout ; la règle « projet vu »
-   * d'un compte partiel (chantier SEC, tranche SEC-2a) et la marque `card` sont retirées (D-428, lots 1 et 3).
+   * Projets donnés avec leurs objets vivants.
    */
   private seenProjects(cache: ReadCache, projects: readonly ProjectSummary[]): { project: ProjectSummary; items: Item[] }[] {
     cache.preloadItems(projects.map((p) => p.id));
@@ -586,8 +585,6 @@ export class PortfolioService {
    * Synthèse du portefeuille. Optimisation EC-19 (lot R4) : tant que la base n'a pas changé (même marque, même date du
    * jour, même filtre), la synthèse précédente est rendue (copie) sans être recalculée ; toute écriture, locale ou d'une
    * autre connexion, la fait recalculer. Le résultat est identique au calcul complet (banc `portfolio-bench.test.ts`).
-   * Chantier SEC (correctif E) : la synthèse dépend du compte de l'appel (résumés de la dernière activité) ; le compte fait
-   * partie de la clé — sans lui, la synthèse d'un compte serait servie à un autre sur le même poste.
    */
   overview(today: string, includeClosed: boolean): PortfolioOverview {
     const keyOf = () => `${this.dbStamp()}|${today}|${includeClosed}|${this.s.actor.id}`;
@@ -665,8 +662,7 @@ export class PortfolioService {
   /**
    * Contexte des arêtes de dépendance (L1-A, MANDAT-AUTONOMIE) : objets du cache, et jours de travail de l'amont pour la règle du Gantt — ceux de la
    * personne en charge (rôle « responsable »), sinon de l'équipe, ou du projet porté pour un projet tenu par un prêt ; lus par le serveur
-   * (`readCalendars`), jamais envoyés par l'écran, au jour `today` (V1 sans équipe, D-313 : la seule personne du poste lit les jours de toutes les
-   * personnes). Jours portés illisibles : `null` (dates non comparées, jamais un repli sur d'autres jours). Lus une fois par appel.
+   * (`readCalendars`), jamais envoyés par l'écran, au jour `today`. Jours portés illisibles : `null` (dates non comparées, jamais un repli sur d'autres jours). Lus une fois par appel.
    */
   private edgeContext(cache: ReadCache, today: string): EdgeContext {
     let common: WorkcalCalendars | null | undefined;

@@ -1,7 +1,7 @@
 /**
  * ANALYSES-DESSIN, étape AD-1 — préférence d'affichage « Tableau / Dessin » et « Barres / Grille » (portée `analyses` du contrat
- * `ui.*`, CH-258). Document strict ; clé, format ou portée inconnus refusés ; valeurs par défaut (`table`, puis `bars`) ; cible
- * d'écriture tirée de `writesTo`, aucune sans compte choisi. La préférence n'entre jamais dans le contenu d'une analyse.
+ * `ui.*`, CH-258). Document strict ; clé, format ou portée inconnus refusés ; valeurs par défaut (`table`, puis `bars`).
+ * La préférence n'entre jamais dans le contenu d'une analyse.
  */
 import { describe, expect, it } from 'vitest';
 import { AnalysesViewSchema, documentFitsScope, readDocument, uiScopeSchema, UiDocumentSchema } from '../../src/core/ui/layout';
@@ -9,7 +9,6 @@ import {
   ANALYSES_SCOPE,
   analysesViewOf,
   DEFAULT_ANALYSES_VIEW,
-  preferenceTarget,
   resolveAnalysesView,
   withAnalysisView,
   withMatrixDrawing,
@@ -79,14 +78,6 @@ describe('AD-1 : document de préférence `project-os/ui-analyses`', () => {
     expect(analysesViewOf([])).toBeNull();
   });
 
-  it('cible d’écriture : `writesTo` suivi ; sans compte choisi, aucune écriture', () => {
-    expect(preferenceTarget({ accountKey: 'local', writesTo: 'workspace' })).toBe('workspace');
-    expect(preferenceTarget({ accountKey: 'a1', writesTo: 'station' })).toBe('station');
-    expect(preferenceTarget({ accountKey: null, writesTo: null })).toBeNull();
-    expect(preferenceTarget({ accountKey: null, writesTo: 'workspace' })).toBeNull();
-    expect(preferenceTarget({ accountKey: 'a1', writesTo: null })).toBeNull();
-    expect(preferenceTarget(null)).toBeNull();
-  });
 
   it('la préférence n’entre pas dans le contenu d’une analyse (schémas stricts de BAO-22)', () => {
     expect(ishikawaSchema.safeParse({ effect: 'E', families: [], view: 'drawing' }).success).toBe(false);

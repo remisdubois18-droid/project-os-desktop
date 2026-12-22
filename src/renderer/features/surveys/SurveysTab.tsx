@@ -17,7 +17,6 @@ import {
   checkAnswers,
   effectiveThreshold,
   fromTemplate,
-  respondentAccountFor,
   type SurveyMode,
 } from '../../../core/surveys';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -41,7 +40,6 @@ import {
   URN_CODE_HINT,
   URN_ELSEWHERE_NOTE,
   BACKUP_OPEN_NOTE,
-  TEAM_REFUSED_ANSWER_NOTE,
   closingUndoneNamedNote,
   closingUndoneNote,
   heldBallotsRemovedNote,
@@ -201,8 +199,8 @@ export function EntryForm({
 }: {
   survey: Survey;
   onRecorded: () => void;
-  /** Facultatif (panneau d'une réunion) : nom proposé au départ et compte relié de cette personne. */
-  start?: { name: string; accountId: string | null } | null;
+  /** Facultatif (panneau d'une réunion) : nom proposé au départ. */
+  start?: { name: string } | null;
 }) {
   const id = useId();
   const toast = useToast();
@@ -257,10 +255,8 @@ export function EntryForm({
         toast.success('Bulletin enregistré');
       } else {
         // Même nom déjà présent : choix explicite (remplacer, garder les deux, annuler) ; toute fermeture annule l'envoi.
-        // Compte relié du répondant proposé au départ : transmis seulement si le nom saisi est resté le sien.
-        const accountId = respondentAccountFor(start, name);
         const sent = await sendWithDuplicateChoice((onDuplicate) =>
-          call('survey.answer', { surveyId: survey.id, respondentName: name, ...(accountId ? { respondentAccountId: accountId } : {}), answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }),
+          call('survey.answer', { surveyId: survey.id, respondentName: name, answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }),
         );
         if (sent === null) {
           // Envoi annulé : rien n'est enregistré, la saisie reste à l'écran.
@@ -572,12 +568,6 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
             {OTHER_STATION_NOTE}
           </p>
         </>
-      )}
-
-      {!anonymous && survey.station !== null && survey.state !== 'draft' && (
-        <p className="small muted" role="note" data-survey="equipe-refus">
-          {TEAM_REFUSED_ANSWER_NOTE}
-        </p>
       )}
 
       {(survey.state === 'closed' || (survey.state === 'open' && !anonymous)) && (

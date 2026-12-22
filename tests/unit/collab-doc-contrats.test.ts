@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { templateRecordSchema, templateVersionRecordSchema } from '../../src/core/contracts/api/documents';
 import { packRecordSchema } from '../../src/core/contracts/api/packs';
-import { fileRefsOf, localPathKeys, secretKeys } from '../../src/core/contracts/capture';
+import { LOCAL_PATH_PARAM, SECRET_PARAM } from '../../src/core/contracts/capture';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -48,8 +48,7 @@ describe('formes validées avant l’écriture (modèles, packs)', () => {
 
   it('aucun chemin local, aucun secret, aucun octet ; un nom de fichier non portable est refusé (le chemin est dérivé)', () => {
     for (const k of Object.keys(SCHEMAS) as (keyof typeof SCHEMAS)[]) {
-      expect(localPathKeys(SAMPLES[k]), k).toEqual([]);
-      expect(secretKeys(SAMPLES[k]), k).toEqual([]);
+      expect(Object.keys(SAMPLES[k]).filter((x) => LOCAL_PATH_PARAM.test(x) || SECRET_PARAM.test(x)), k).toEqual([]);
       expect(Object.keys(SAMPLES[k]).filter((x) => /relativePath|absolutePath|bytes/i.test(x)), k).toEqual([]);
     }
     for (const nasty of ['../evasion.docx', 'dossier/fichier.docx', 'C:\\x.docx', 'a:b.docx', 'CON', 'fin.']) {
@@ -62,12 +61,6 @@ describe('formes validées avant l’écriture (modèles, packs)', () => {
     expect(templateRecordSchema.safeParse({ ...SAMPLES.template, fileRefs: [] }).success).toBe(false);
     expect(templateVersionRecordSchema.safeParse({ ...SAMPLES.templateVersion, fileRefs: [] }).success).toBe(false);
     expect(templateRecordSchema.safeParse({ ...SAMPLES.template, version: templateVersion({ contentIndex: 1 }) }).success).toBe(false);
-  });
-
-  it('les références de fichier sont au premier niveau (`fileRefs`), aucune n’est imbriquée', () => {
-    expect(fileRefsOf(SAMPLES.template)).toEqual([REF]);
-    expect(fileRefsOf(SAMPLES.templateVersion)).toEqual([REF]);
-    expect(fileRefsOf(SAMPLES.pack)).toEqual([]);
   });
 
   it('modules/types.ts : les deux champs facultatifs ne sont posés que par le module des documents (DOC-1a)', () => {

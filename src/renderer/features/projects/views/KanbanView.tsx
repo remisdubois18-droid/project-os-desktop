@@ -653,8 +653,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canSaveModel: canCopyBoard,
     canPrint: !copy && shownColumns.some((c) => !c.provisional),
     canExportProject,
-    canClose: true,
-    canReopen: true,
   });
   // T5b : modèles de carte actifs et lisibles dont le type est dans ce tableau (« Ajouter une carte depuis un modèle… » n'est proposée que s'il y en a).
   const usableTemplates = (templates.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey)).length;

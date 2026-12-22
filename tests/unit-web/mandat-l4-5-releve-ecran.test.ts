@@ -233,7 +233,7 @@ describe('mandat-l4-5 — lecture : seuls les projets et éléments lus', () => 
 describe('mandat-l4-5 — fenêtre de relève', () => {
   it('nom hors de la liste des personnes : permis, mais signalé ; liste illisible : saisie libre avec avertissement', () => {
     expect(typeof dialog.replacementWarning).toBe('function');
-    const choices = [{ name: 'Marie Martin', accountId: null }];
+    const choices = [{ name: 'Marie Martin' }];
     expect(dialog.replacementWarning!('Marie Martin', 'Paul', choices, false)).toBeNull();
     expect(dialog.replacementWarning!('Marie Martinez', 'Paul', choices, false)).toBe(
       '« Marie Martinez » n’est pas dans la liste des personnes : la relève l’écrira tel quel. Vérifiez le nom ou ajoutez la personne à la liste.',
@@ -275,7 +275,7 @@ describe('mandat-l4-5 — fenêtre de relève', () => {
     expect(failing).toBeNull();
     // La fenêtre lit « liste illisible » quand les noms valent `null` (`names === null`).
     expect(dialog.replacementWarning!('Marie Martin', 'Paul', [], failing === null)).toBe(dialog.PEOPLE_UNREAD);
-    const ok = await load.loadPeopleNames!(async () => ({ people: [{ id: 'm', name: 'Marie Martin', accountId: null, aliases: [], me: false }], distinct: [] }));
+    const ok = await load.loadPeopleNames!(async () => ({ people: [{ id: 'm', name: 'Marie Martin', aliases: [], me: false }], distinct: [] }));
     expect(ok).toEqual(['Marie Martin']);
   });
 

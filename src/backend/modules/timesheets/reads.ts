@@ -1,7 +1,4 @@
-/**
- * Lectures du module : ligne d'un élément relue telle quelle (`readRow`, jamais d'exception). Le décideur des lectures
- * (`readDecider`) est retiré (D-428, lot 3).
- */
+/** Lectures du module : ligne d'un élément relue telle quelle (`readRow`, jamais d'exception). */
 import type { FieldValues } from '../../../core/contracts/entities';
 import type { WorkspaceSession } from '../../workspace/session';
 

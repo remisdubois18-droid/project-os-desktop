@@ -40,7 +40,6 @@ const makeApp = () =>
     defaultWorkspacesDir: join(root, 'ws'),
     defaultUserName: 'Claire',
     secrets: new MemorySecretStore(),
-    codeRequirement: 'off',
   });
 
 beforeEach(async () => {
@@ -88,7 +87,6 @@ describe('copie de secours d’une saisie de réunion (SAP-01)', () => {
     absent(db().all('SELECT * FROM events'));
     const meetings = BACKEND_MODULES.find((m) => m.id === 'meetings')!;
     expect(meetings.replication?.stationTables).toContain('meeting_unsaved_copies');
-    expect(meetings.replication?.uncapturedMethods).toContain('meetings.saveRecovery');
     expect(STATION_ONLY_TABLES.has('meeting_unsaved_copies')).toBe(true);
   });
 

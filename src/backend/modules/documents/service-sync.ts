@@ -265,7 +265,7 @@ export abstract class DocumentSync extends DocumentVersions {
     return { documentId, relativePath: c.details.working_path, previousVersionId: latest.id, source: { bytes, sha256: sha, sourceName: basename(path) } };
   }
 
-  /** Le handler a revalidé session, acteur et droits après lecture ; la transaction revalide la copie/version. */
+  /** Le handler a revalidé la session et le profil après lecture ; la transaction revalide la copie/version. */
   syncPreparedOne(snapshot: OneExternalSnapshot, read: PreparedPieceContent): ExternalChange {
     const written: string[] = [];
     try {

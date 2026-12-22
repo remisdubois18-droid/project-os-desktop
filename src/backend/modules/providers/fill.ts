@@ -7,8 +7,8 @@
  * - Accord exigé : celui de l'assistant « Projet » de la connexion (la demande n'envoie qu'un sous-ensemble de ses
  *   données : un élément, par ses référence, type, titre, état, et le champ visé). Une case d'accord propre est une
  *   question ouverte de la fiche.
- * - **Écriture du champ : `items.update` par le dispatcher** (`call`), jamais un service du noyau : mêmes contrôles
- *   d'accès, même validation de la méthode, même événement d'historique qu'une saisie de la personne (décidé par
+ * - **Écriture du champ : `items.update` par le dispatcher** (`call`), jamais un service du noyau : mêmes contrôles,
+ *   même validation de la méthode, même événement d'historique qu'une saisie de la personne (décidé par
  *   l'essai `ia-anon-etape3`). L'annulation est elle aussi un `items.update` ordinaire.
  * - **Marque** (`provider_fills`) : élément, champ, événement de l'écriture, connexion, tailles — **aucune valeur**. La
  *   valeur d'avant est relue dans l'historique de l'élément au moment d'annuler. **Aucune réponse n'est gardée** : ni
@@ -18,25 +18,22 @@
  *   convertit pas n'est jamais écrite.
  * - **Champ « référence »** (chantier IA-REF ; réponse du propriétaire du 2026-11-19, question 23 : « Non, l'ouvrir ») :
  *   la demande joint la liste des éléments que le champ peut désigner — référence et titre, rien d'autre. La liste est
- *   lue par le **seul `items.list` du dispatcher** (lectures du compte appelant ; jamais une table d'un autre module),
+ *   lue par le **seul `items.list` du dispatcher** (jamais une table d'un autre module),
  *   filtrée par le type visé (`refType`), sans l'élément lui-même ni élément supprimé, bornée à 200 (les plus récemment
  *   modifiés d'abord ; le reste est dit à l'aperçu). Vers une connexion hors du poste elle est masquée avec le reste de
  *   la demande, d'un seul appel à `maskIfOutside` (même table) ; les `[références]` sont des zones protégées. Les titres
  *   sont masqués entiers, **puis** chaque ligne est coupée. La réponse doit être une référence de **la liste envoyée**
- *   (gardée en mémoire le temps de la demande), d'un élément du type visé : c'est la seule garde de la lisibilité par
- *   le compte (le noyau revérifie l'existence, le projet et le type, pas la lisibilité). La valeur actuelle part par sa
+ *   (gardée en mémoire le temps de la demande), d'un élément du type visé. La valeur actuelle part par sa
  *   référence, jamais par son identifiant. La liste est dans le corps, donc dans l'empreinte : changée depuis l'aperçu,
  *   rien n'est envoyé. Le libellé du champ et la consigne de son type sont de
  *   la structure : ils ne passent pas par le masquage. Les **options d'une liste** sont masquées comme le reste, dans
  *   la même table (décision de l'orchestrateur, relance 2) ; la réponse doit désigner exactement une option.
- * - **Champ « personne »** (relance 2) : la valeur doit désigner **une** personne de la liste des personnes ou un
- *   compte (`personResolver`) ; un nom inconnu, deux noms sur une ligne ou un nom seul sont **refusés** — choix
+ * - **Champ « personne »** (relance 2) : la valeur doit désigner **une** personne de la liste, ou le profil de ce
+ *   poste (`personResolver`) ; un nom inconnu, deux noms sur une ligne ou un nom seul sont **refusés** — choix
  *   prudent : pas de saisie libre par l'assistant, la personne peut toujours saisir le champ à la main.
  * - **Étiquette inconnue** (relance 1, M6) et **forme voisine d'une étiquette** (relance 2 : « personne 1 »,
  *   « Personne n°1 », « Montant a ») : la réponse est refusée et l'écriture est dite à l'écran ; elle n'est jamais
  *   écrite dans le champ.
- * - Espace individuel seulement (en équipe : refus avant toute lecture ; le comportement d'une écriture imbriquée depuis
- *   une méthode non captée n'a pas été éprouvé, voir la fiche).
  */
 import type { FillMark, FillPreview, FillResult } from '../../../core/contracts/api/assistantFill';
 import type { FieldValue, HistoryEvent, Item, ProjectDetail } from '../../../core/contracts/entities';
@@ -54,14 +51,12 @@ import { buildFillContext, cutListLines, FILLABLE_TYPES, FILL_LIST_HEADING, FILL
 import { convertFillReply, currentAsText, currentReference, FILL_CURRENT_OUTSIDE, optionReply, referenceReply, type SentCandidate } from './fill-value';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 
-export const FILL_TEAM_REFUSAL = 'Espace d’équipe : le remplissage d’un champ par l’assistant n’est proposé qu’en espace individuel dans cette version : rien n’a été lu ni envoyé.';
 export const FILL_COMPUTED_REFUSAL = 'Ce champ est calculé par la méthode : l’assistant ne le remplit pas, personne ne le saisit.';
 export const FILL_TYPE_REFUSAL = 'Ce type de champ n’est pas rempli par l’assistant : saisissez-le à la main.';
-/** Champ « référence » (IA-REF) : aucun élément à proposer, ou liste illisible par le compte — refus avant tout envoi. */
+/** Champ « référence » (IA-REF) : aucun élément à proposer — refus avant tout envoi. */
 export const FILL_LIST_EMPTY = 'Aucun élément du type que ce champ peut désigner n’existe encore dans ce projet : rien n’a été envoyé. Créez l’élément, ou choisissez-le à la main.';
 /** Garde de cohérence avant envoi : une ligne de la liste ne porte plus sa « [référence] » (référence vide une fois neutralisée, ou altérée). */
 export const FILL_LIST_ALTERED = 'La liste des éléments que ce champ peut désigner n’a pas pu être écrite telle quelle (un élément a une référence vide ou illisible) : rien n’a été envoyé. Choisissez l’élément à la main.';
-export const FILL_LIST_FORBIDDEN = 'Votre compte ne lit pas les éléments que ce champ peut désigner : rien n’a été envoyé.';
 /** Mention fixe de l'aperçu d'un champ « référence », connexion hors du poste (la même phrase est au guide). */
 export const FILL_LIST_NOTICE = (count: number): string =>
   count === 1
@@ -74,7 +69,7 @@ export const FILL_LIST_LEFT_NOTICE = (left: number): string =>
   `${left === 1 ? '1 élément de ce type n’est pas envoyé' : `${left} éléments de ce type ne sont pas envoyés`} : seuls les ${FILL_LIST_MAX} plus récemment modifiés partent.`;
 export const FILL_UNKNOWN_LABEL = (labels: readonly string[]): string =>
   `La réponse de l’assistant cite ${labels.length > 1 ? 'des étiquettes' : 'une étiquette'} que ce poste n’a pas posée${labels.length > 1 ? 's' : ''}, ou une écriture qui y ressemble (${labels.map((l) => `« ${l} »`).join(', ')}) : rien n’a été écrit dans le champ.`;
-export const FILL_PERSON_UNKNOWN = 'la réponse ne désigne pas une seule personne de la liste des personnes ou un compte';
+export const FILL_PERSON_UNKNOWN = 'la réponse ne désigne pas une seule personne connue de ce poste';
 export const FILL_OPTION_AMBIGUOUS = 'deux options de la liste sont parties sous la même étiquette, la réponse ne dit pas laquelle';
 export const FILL_INVALID = (fieldLabel: string, reason: string): string => `La réponse de l’assistant ne convient pas au champ « ${fieldLabel} » (${reason}) : rien n’a été écrit dans le champ.`;
 export const FILL_CHANGED = 'L’élément, la connexion ou les données à envoyer ont changé depuis l’aperçu : rien n’a été envoyé ni écrit. Revoyez l’aperçu puis confirmez.';
@@ -151,28 +146,17 @@ export class FillService {
   constructor(
     readonly session: WorkspaceSession,
     readonly ledger: RunLedger,
-    /** Appel d'API par le dispatcher (contrôles et filtres du compte appelant compris). */
+    /** Appel d'API par le dispatcher. */
     readonly call: AnonymizeCall,
   ) {}
 
-  /** V1 individuelle (D-313) : toujours permis. */
-  async #individualOnly(): Promise<void> {
-    await Promise.resolve();
-  }
-
   /**
-   * Éléments qu'un champ « référence » peut désigner, lus par le dispatcher avec les droits du compte appelant : type
+   * Éléments qu'un champ « référence » peut désigner, lus par le dispatcher : type
    * visé, même projet, non supprimés, sans l'élément lui-même ; les plus récemment modifiés d'abord, puis par référence.
    */
   async #candidates(item: Item, field: FieldDef): Promise<{ list: Item[]; left: number }> {
     if (!field.refType) throw new PosError('VALIDATION', FILL_TYPE_REFUSAL);
-    let items: Item[];
-    try {
-      items = (await this.call('items.list', { projectId: item.projectId, typeKeys: [field.refType] })) as Item[];
-    } catch (e) {
-      if (PosError.is(e) && e.code === 'FORBIDDEN') throw new PosError('FORBIDDEN', FILL_LIST_FORBIDDEN);
-      throw e;
-    }
+    const items = (await this.call('items.list', { projectId: item.projectId, typeKeys: [field.refType] })) as Item[];
     const eligible = items
       .filter((i) => i.id !== item.id && i.projectId === item.projectId && i.typeKey === field.refType && !i.deletedAt)
       .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1)));
@@ -181,7 +165,6 @@ export class FillService {
   }
 
   async #prepare(p: FillInput, moment: 'preview' | 'run', token?: string): Promise<Prepared> {
-    await this.#individualOnly();
     const conn = this.ledger.connection(p.configId);
     // Accord avant toute lecture de donnée et avant la clé.
     if (moment === 'run') checkConsent(conn.consent, CONSENT);
@@ -257,7 +240,7 @@ export class FillService {
 
   async preview(p: FillInput): Promise<FillPreview> {
     const prepared = await this.#prepare(p, 'preview');
-    this.#previews.remember(prepared.preview.fingerprint, prepared.token, this.session.actor.id);
+    this.#previews.remember(prepared.preview.fingerprint, prepared.token);
     return prepared.preview;
   }
 
@@ -273,10 +256,10 @@ export class FillService {
   }
 
   async #fill(p: FillInput & { fingerprint: string }): Promise<FillResult> {
-    const token = this.#previews.peek(p.fingerprint, this.session.actor.id) ?? undefined;
+    const token = this.#previews.peek(p.fingerprint) ?? undefined;
     const prepared = await this.#prepare(p, 'run', token);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', FILL_CHANGED);
-    if (this.#previews.take(p.fingerprint, this.session.actor.id) !== token) throw new PosError('CONFLICT', FILL_CHANGED);
+    if (this.#previews.take(p.fingerprint) !== token) throw new PosError('CONFLICT', FILL_CHANGED);
     const { preview, conn, built, item, masked } = prepared;
     const body = built.shown.body;
     const id = newId();
@@ -318,7 +301,7 @@ export class FillService {
     const converted = prepared.field.type === 'reference' ? referenceReply(answer, prepared.candidates, prepared.field.refType ?? '') : convertFillReply(prepared.field, answer);
     if (!converted.ok) return fail('invalid_response', converted.empty ? FILL_EMPTY : FILL_INVALID(preview.field.label, converted.reason));
     let value = converted.value;
-    // Champ « personne » : une personne de la liste ou un compte, une seule ; sinon rien n'est écrit (pas de saisie libre par l'assistant).
+    // Champ « personne » : une personne de la liste (ou le profil de ce poste), une seule ; sinon rien n'est écrit (pas de saisie libre par l'assistant).
     if (prepared.field.type === 'person') {
       const person = typeof value === 'string' ? (await knownData(this.session, this.call, null)).personOf(value) : null;
       if (person === null) return fail('invalid_response', FILL_INVALID(preview.field.label, FILL_PERSON_UNKNOWN));
@@ -338,15 +321,10 @@ export class FillService {
     return { mark: this.#view(this.#row(id), updated), item: updated, error: null };
   }
 
-  /** Événement d'historique de l'écriture du champ (le plus récent qui a posé cette valeur) ; `null` si l'historique n'est pas lisible. */
+  /** Événement d'historique de l'écriture du champ (le plus récent qui a posé cette valeur) ; `null` s'il est introuvable. */
   async #fillEvent(itemId: string, fieldKey: string, after: unknown): Promise<HistoryEvent | null> {
-    try {
-      const events = (await this.call('history.list', { entityId: itemId, limit: 200 })) as HistoryEvent[];
-      return [...events].sort((a, b) => b.seq - a.seq).find((e) => e.entityKind === 'item' && e.changes.some((c) => c.field === `fields.${fieldKey}` && same(c.after, after))) ?? null;
-    } catch (e) {
-      if (PosError.is(e) && e.code === 'FORBIDDEN') return null;
-      throw e;
-    }
+    const events = (await this.call('history.list', { entityId: itemId, limit: 200 })) as HistoryEvent[];
+    return [...events].sort((a, b) => b.seq - a.seq).find((e) => e.entityKind === 'item' && e.changes.some((c) => c.field === `fields.${fieldKey}` && same(c.after, after))) ?? null;
   }
 
   #row(id: string): FillRow {
@@ -379,7 +357,7 @@ export class FillService {
     };
   }
 
-  /** Marques d'un projet ou d'un élément, la plus récente d'abord ; un élément que le compte ne lit plus n'est pas listé. */
+  /** Marques d'un projet ou d'un élément, la plus récente d'abord ; un élément introuvable n'est pas listé. */
   async marks(p: { projectId: string; itemId?: string | undefined }): Promise<FillMark[]> {
     const rows = this.session.db.all<FillRow>(
       `SELECT id, project_id, item_id, field_key, field_label, config_label, destination, outcome, event_id, at, by_name, undone_at FROM provider_fills
@@ -392,22 +370,16 @@ export class FillService {
       try {
         item = (await this.call('items.get', { id: row.item_id })) as Item;
       } catch (e) {
-        if (PosError.is(e) && (e.code === 'FORBIDDEN' || e.code === 'NOT_FOUND')) continue;
+        if (PosError.is(e) && e.code === 'NOT_FOUND') continue;
         throw e;
       }
-      let change: { after: unknown } | null = null;
-      try {
-        change = row.undone_at === null ? await this.#change(row) : null;
-      } catch (e) {
-        if (!(PosError.is(e) && e.code === 'FORBIDDEN')) throw e;
-      }
+      const change = row.undone_at === null ? await this.#change(row) : null;
       out.push(this.#view(row, item, change));
     }
     return out;
   }
 
   async undo(p: { id: string; itemId: string }): Promise<{ mark: FillMark; item: Item }> {
-    await this.#individualOnly();
     const row = this.#row(p.id);
     if (row.outcome !== 'filled' || row.item_id !== p.itemId) throw new PosError('NOT_FOUND', 'Remplissage introuvable.');
     if (row.undone_at !== null) throw new PosError('CONFLICT', FILL_UNDO_DONE);

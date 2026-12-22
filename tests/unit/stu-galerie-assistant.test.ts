@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { MethodVersionSummary } from '../../src/core/contracts/entities';
-import { buildGallery, GALLERY, galleryRights, originWord, sameNameWarning, sourceChoices } from '../../src/core/studio/gallery';
+import { buildGallery, GALLERY, originWord, sameNameWarning, sourceChoices } from '../../src/core/studio/gallery';
 
 const summary = (over: Partial<MethodVersionSummary> = {}): MethodVersionSummary => ({
   key: 'user.atelier',
@@ -23,13 +23,12 @@ const summary = (over: Partial<MethodVersionSummary> = {}): MethodVersionSummary
   deprecation: null,
   ...over,
 });
-const ADMIN = galleryRights(() => true);
 const SIMPLE = ['1.3.0', '1.6.0', '1.13.0', '1.14.0'].map((version) => summary({ key: 'builtin.simple', version, name: 'Méthode simple', origin: 'builtin' }));
 const PHASES = ['1.0.0', '1.11.0'].map((version) => summary({ key: 'builtin.phases', version, name: 'Méthode par phases', origin: 'builtin' }));
 
 describe('STU-10 — reprendre le brouillon depuis la carte', () => {
   it('publiée avec un brouillon : « Reprendre le brouillon 1.1.0 » en premier, visant le brouillon ; pastille « Brouillon en cours »', () => {
-    const g = buildGallery({ methods: [summary(), summary({ version: '1.1.0', status: 'draft', publishedAt: null })], rights: ADMIN });
+    const g = buildGallery({ methods: [summary(), summary({ version: '1.1.0', status: 'draft', publishedAt: null })] });
     const c = g.sections.flatMap((s) => s.cards).find((x) => x.key === 'user.atelier')!;
     expect(c.version).toBe('1.0.0');
     expect(c.badge).toBe(GALLERY.draftBadge);
@@ -37,7 +36,7 @@ describe('STU-10 — reprendre le brouillon depuis la carte', () => {
     expect(c.actions.slice(1).map((a) => a.kind)).toEqual(['use', 'open', 'copy', 'newVersion', 'export', 'archive']);
   });
   it('sans brouillon, ou brouillon jamais publié : ni pastille ni reprise en plus', () => {
-    const g = buildGallery({ methods: [summary(), summary({ key: 'user.neuve', name: 'Neuve', status: 'draft', publishedAt: null })], rights: ADMIN });
+    const g = buildGallery({ methods: [summary(), summary({ key: 'user.neuve', name: 'Neuve', status: 'draft', publishedAt: null })] });
     const cards = g.sections.flatMap((s) => s.cards);
     expect(cards.find((c) => c.key === 'user.atelier')!.badge).toBeNull();
     expect(cards.find((c) => c.key === 'user.atelier')!.actions.some((a) => a.label.startsWith('Reprendre'))).toBe(false);
@@ -81,7 +80,7 @@ describe('STU-06 — méthodes de même nom', () => {
     expect(c).toEqual(['Méthode simple (fournie)', 'Méthode Atelier', 'Méthode simple (de l’espace)']);
   });
   it('cartes : une ligne dit l’origine de chacune des deux « Méthode simple »', () => {
-    const g = buildGallery({ methods: [...SIMPLE, copie, summary({ key: 'user.phases', name: 'Méthode par phases', origin: 'imported' }), ...PHASES], rights: ADMIN });
+    const g = buildGallery({ methods: [...SIMPLE, copie, summary({ key: 'user.phases', name: 'Méthode par phases', origin: 'imported' }), ...PHASES] });
     const cards = g.sections.flatMap((s) => s.cards);
     expect(cards.find((c) => c.key === 'builtin.simple')!.lines.at(-1)).toBe('Même nom qu’une autre méthode : celle-ci est fournie avec Project OS.');
     expect(cards.find((c) => c.key === 'user.methode_simple')!.lines.at(-1)).toBe('Même nom qu’une autre méthode : celle-ci a été créée dans l’espace.');

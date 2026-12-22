@@ -78,7 +78,7 @@ describe('B2 : renommer ne fusionne rien sans confirmation', () => {
     const merged = await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
     a.requireSession().db.run("UPDATE people_aliases SET confirmed_at = '2020-01-02T03:04:05.000Z', confirmed_by = 'Autre Personne'");
     const swapped = await a.call('people.rename', { id: merged.people[0]!.id, name: 'J. Martin' });
-    expect(swapped.people).toEqual([{ id: merged.people[0]!.id, name: 'J. Martin', accountId: null, me: false, aliases: [{ name: 'Jean Martin', confirmedAt: '2020-01-02T03:04:05.000Z', confirmedBy: 'Autre Personne' }] }]);
+    expect(swapped.people).toEqual([{ id: merged.people[0]!.id, name: 'J. Martin', me: false, aliases: [{ name: 'Jean Martin', confirmedAt: '2020-01-02T03:04:05.000Z', confirmedBy: 'Autre Personne' }] }]);
   });
 });
 
@@ -114,7 +114,6 @@ describe('B3 : une fusion ne déplace que l’écriture confirmée', () => {
       {
         id: expect.any(String),
         name: 'Jean Martin',
-        accountId: null,
         me: false,
         aliases: [
           { name: 'J. Martin', confirmedAt: '2020-01-02T03:04:05.000Z', confirmedBy: 'Autre Personne' },

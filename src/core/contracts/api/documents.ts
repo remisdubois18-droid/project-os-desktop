@@ -34,8 +34,7 @@ import { documentsOpenParams, type DocumentsOpenResults } from './documents-open
  * - `doc.ref`, `doc.title`, `doc.state`, `doc.fields.<clé>` (l'objet document lui-même) ;
  * - `generation.date`, `generation.author`, `generation.version` ;
  * - données dérivées (BAO-13 étape 2, D-274) : `phases.current`, `phases.milestone` (étape en cours et son jalon de sortie),
- *   `stats.overdue`, `stats.done`, `stats.open` (nombres d'éléments vivants), `budget.totals` (totaux du budget, repris
- *   seulement pour un compte qui lit tout le budget du projet ; sinon rien).
+ *   `stats.overdue`, `stats.done`, `stats.open` (nombres d'éléments vivants), `budget.totals` (totaux du budget).
  * Colonne d'une liste : `ref`, `title`, `state`, `fields.<clé>` (champ du type listé) ; liste des étapes (`@etapes`) :
  * `label`, `status`, `milestone`, `plannedEnd`, `exitedAt`.
  *
@@ -103,8 +102,7 @@ export const MINUTES_TEMPLATE_OUTPUTS = { docx: ['docx', 'pdf'], odt: ['odt', 'p
 
 /*
  * Contrat des étapes 1 et 2 de CR-MODELE (déclaré à l'étape 0, AJOUTÉ aux schémas par l'étape qui l'implémente, dans le même
- * commit : aucun paramètre accepté puis ignoré entre-temps). Aucune méthode nouvelle, donc aucune clé nouvelle au catalogue
- * des droits (`src/core/access/**` intouché) ; aucune colonne ni migration (C-d) :
+ * commit : aucun paramètre accepté puis ignoré entre-temps). Aucune méthode, colonne ni migration nouvelle (C-d) :
  * 1. Marque « modèle de compte rendu » (C-d) : **déduite**, jamais stockée. Un modèle est de compte rendu si et seulement s'il
  *    est sans rattachement (`methodKey` nul) et que les correspondances de sa dernière version (brouillon s'il existe, sinon
  *    publiée) nomment au moins une source `cr.*` ou `reunion.*` ou la liste `@cr.sections`. Un brouillon encore sans
@@ -116,20 +114,19 @@ export const MINUTES_TEMPLATE_OUTPUTS = { docx: ['docx', 'pdf'], odt: ['odt', 'p
  * 3. Catalogue des sources (étape 1) : `documents.sources` accepte en plus `{ usage: 'minutes', meetingId? }` (union avec la
  *    forme actuelle, inchangée) ; résultat `SourceCatalog` avec `methodKey`/`methodVersion`/`typeKey` vides, valeurs de la
  *    liste fermée, liste `@cr.sections`, et les champs `reunion.fields.<clé>` du type de la réunion désignée (hors
- *    `reference`) quand `meetingId` est donné et lisible par le compte (lecture par `meetings.get`, droits du compte de l'appel).
+ *    `reference`) quand `meetingId` est donné (lecture par `meetings.get`).
  * 4. Validation des correspondances d'un modèle sans rattachement (étape 1, `documents.validateBindings`) : modèle marqué →
  *    liste fermée ; `reunion.fields.<clé>` accepté par sa forme (clé de champ), le type étant contrôlé au rendu.
  * 5. Aperçu sur une réunion (étape 1 pour le service, étape 2 pour l'écran) : `documents.previewTemplate` accepte en plus
  *    `meetingId` et `minutesVersion` (exclusifs de `projectId`) ; `TemplatePreview.mode` reçoit `'meeting'`. La réunion est lue
- *    par `meetings.get` sous le compte de l'appel (refus s'il ne la lit pas), la version doit être publiée (dernière par défaut).
+ *    par `meetings.get` (refus propagé), la version doit être publiée (dernière par défaut).
  * 6. Présélection (C-b, étape 2) : **faite par l'écran** sur `documents.listTemplates` (le paramètre `usage: 'minutes'` n'est pas
  *    implanté ; règle appliquée par `TemplatesPage.tsx` et `MinutesPanel.tsx`) → modèles marqués ayant une version
  *    publiée et non archivés, triés par date de publication de leur dernière version publiée, la plus récente d'abord ; le
  *    premier est présélectionné, le choix se fait à chaque création ; aucun lien à un type de réunion. Un modèle neutre de
  *    compte rendu est fourni (bibliothèque, étape 1, `library-minutes.ts`).
  * 7. Rendu (étape 1) : service interne du module documents, publié sous une clé `session.service` (précédent
- *    `PEOPLE_DIRECTORY_SERVICE`), appelé par `minutes-export.ts` à l'étape 2 ; il reçoit le compte de l'appel et ne lit la
- *    réunion que par l'API.
+ *    `PEOPLE_DIRECTORY_SERVICE`), appelé par `minutes-export.ts` à l'étape 2 ; il ne lit la réunion que par l'API.
  */
 
 export const LIST_FILTERS = ['all', 'open', 'closed'] as const;
@@ -346,12 +343,6 @@ export interface TemplateSummary {
   /** Clé du modèle de bibliothèque ou nom du modèle copié, pour information. */
   originRef: string | null;
   scope: TemplateScope;
-  /**
-   * Modèle partagé avec l'équipe (DOC-2, D-49) : l'espace est un espace d'équipe dont un point est configuré, donc ses modèles
-   * (et leurs fichiers) parviennent aux autres postes. Toujours `false` dans un espace individuel. Information seulement :
-   * le modèle `private` / `library` reste un filtre, jamais un droit.
-   */
-  shared?: boolean;
   /**
    * Signaux d'évolution du catalogue (méthode retirée, version de méthode plus récente que celle de la publication,
    * modèle fourni retiré ou mis à jour dans la bibliothèque). Information seulement : rien n'est retiré ni converti.
@@ -623,18 +614,18 @@ export interface ReuseSourceDocument {
   updatedAt: string;
 }
 
-/** Un autre projet de la même méthode que le compte lit, avec les seuls documents qu'il lit. */
+/** Un autre projet de la même méthode, avec ses documents. */
 export interface ReuseSourceProject {
   id: string;
   name: string;
   documents: ReuseSourceDocument[];
-  /** Documents lus non montrés (borne). Ne compte jamais un document illisible. */
+  /** Documents non montrés (borne). */
   more: number;
 }
 
 /**
- * Sources de reprise d'un autre projet (B4). `more` : projets listés non montrés (borne), jamais un projet illisible ;
- * `partial` : le plafond de décisions a été atteint, la liste est incomplète (sans compte).
+ * Sources de reprise d'un autre projet (B4). `more` : projets non montrés (borne) ;
+ * `partial` : le nombre de documents examinés a atteint sa borne, la liste est incomplète.
  */
 export interface ReuseSources {
   projects: ReuseSourceProject[];
@@ -1113,7 +1104,7 @@ export const documentsParams = {
    * par `=`, `+`, `-` ou `@` n'est jamais une formule (préfixe « ' » en CSV). Hors de l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), jamais dans le dossier de l'espace ; dossier de destination absent : refus. Portée : les vues de la méthode (les registres propres des modules sont hors mission).
    *
    * `itemIds` (TL3B, facultatif) : les éléments affichés par la Liste. Absent : toutes les lignes de la vue, comme avant, octet pour
-   * octet. Présent : le serveur ne garde, parmi les éléments que le compte lit, que ceux dont l'identifiant figure dans la liste (en
+   * octet. Présent : le serveur ne garde, parmi les éléments du projet, que ceux dont l'identifiant figure dans la liste (en
    * mémoire, avant la règle de la table : même ordre qu'à l'écran) ; un identifiant bien formé mais inconnu, d'un autre projet, supprimé
    * ou illisible est ignoré sans le dire ; une liste vide, un identifiant mal formé ou plus de `EXPORT_IDS_MAX` identifiants sont refusés
    * en entier ; zéro ligne après croisement : refus « Aucune ligne à exporter. » avant toute écriture. Le résultat dit les lignes écrites.
@@ -1141,7 +1132,7 @@ export const documentsParams = {
    * Imprime un tableau en colonnes (T9c, UC-16 partiel) : PDF paysage, une colonne du tableau par colonne de la page, cinq colonnes au plus par
    * tableau imprimé, numéro, titre et échéance de chaque carte. Lecture seule (aucune écriture dans une table, aucun événement). L'écran envoie
    * **ce qu'il montre** (colonnes dans l'ordre de l'écran, cartes dans l'ordre de la colonne, filtre appliqué, cartes archivées exclues,
-   * colonnes repliées comprises) ; le serveur croise chaque identifiant avec ce que le compte lit (`items.list`, comme `documents.exportView`) :
+   * colonnes repliées comprises) ; le serveur croise chaque identifiant avec les éléments du projet (`items.list`, comme `documents.exportView`) :
    * un identifiant bien formé mais inconnu, d'un autre projet, supprimé ou illisible est ignoré sans le dire. **Le serveur ne filtre pas
    * l'archive** (seul l'écran exclut les cartes archivées). 30 colonnes, 500 identifiants par colonne et 2 000 au total au plus : au-delà, un
    * nom de colonne à saut de ligne ou trop long, ou un identifiant mal formé, l'appel est refusé en entier avant toute écriture. Aucune carte
@@ -1173,8 +1164,8 @@ export const documentsParams = {
    * PLAN-PDF (UC-16) : imprime la frise du projet (vue Planning) **telle qu'affichée** : PDF A4 paysage, pages numérotées, titre du projet et
    * date de production sur chaque page. Lecture seule (aucune écriture dans une table, aucun événement). L'écran envoie l'échelle réellement
    * dessinée (`scale` : jour, semaine ou mois), le regroupement (`groupBy`) et, par groupe, les identifiants des éléments datés qu'il montre,
-   * puis ceux de « Non planifiés » ; **les dates viennent du serveur** (règle `planningSpan`), qui croise chaque identifiant avec ce que le
-   * compte lit (`items.list`) : un identifiant inconnu, d'un autre projet, supprimé, d'un autre type que la vue ou illisible est ignoré sans le
+   * puis ceux de « Non planifiés » ; **les dates viennent du serveur** (règle `planningSpan`), qui croise chaque identifiant avec les
+   * éléments du projet (`items.list`) : un identifiant inconnu, d'un autre projet, supprimé, d'un autre type que la vue ou illisible est ignoré sans le
    * dire, et aucun titre d'un élément non lu n'atteint le document. Un élément dans plusieurs groupes (étiquettes) est imprimé dans chacun et
    * compté une fois. Bornes : 100 groupes, 500 identifiants par groupe, 2 000 au total ; une frise de plus de 400 unités de temps est refusée
    * (choisir une échelle plus large) ; un nom de groupe à saut de ligne ou trop long, un identifiant mal formé : refus en entier avant toute
@@ -1403,7 +1394,7 @@ export const documentsParams = {
    */
   'documents.exportProjectXml': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   /**
-   * Export du planning d'un projet vers Microsoft Project (XML de projet, MSPDI ; D-337) depuis le Gantt : éléments de la vue `viewKey` que le compte lit,
+   * Export du planning d'un projet vers Microsoft Project (XML de projet, MSPDI ; D-337) depuis le Gantt : éléments de la vue `viewKey`,
    * arbre, dates, dépendances (type et décalage), avancement réel (D-333) et, si `baselineId` est donné, les dates de cette référence du projet en
    * référence n° 0 (règle pure `core/formats/planning-mspdi.ts`). **Les données viennent du serveur**, jamais de l'écran. Fichier relu par la lecture
    * unique de l'import avant d'être écrit ; destination : aide commune R-41 (`.xml`, remplacement seulement s'il est confirmé, jamais dans l'espace).
@@ -1581,8 +1572,8 @@ export const documentsParams = {
     documentId: idSchema.optional(),
   }),
   /**
-   * Documents d'autres projets de la même méthode que ce compte peut reprendre (B4, lecture seule, non captée) : `projectId`
-   * est le projet où l'on génère (cible d'accès), rien d'autre. Le serveur filtre selon les droits de lecture du compte.
+   * Documents d'autres projets de la même méthode qui peuvent être repris (B4, lecture seule, non captée) : `projectId`
+   * est le projet où l'on génère.
    */
   'documents.reuseSources': z.strictObject({ projectId: idSchema }),
   /** Reporte la valeur lue dans le document vers la donnée de référence (écriture par le noyau, tracée). */

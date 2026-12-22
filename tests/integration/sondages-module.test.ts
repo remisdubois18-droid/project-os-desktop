@@ -152,7 +152,7 @@ describe('SONDAGES — saisie par le chef de projet (façon C)', () => {
     const { app, project } = await setup();
     const s = await opened(app, project.id, 'named');
     const first = await app.call('survey.answer', { surveyId: s.id, respondentName: '  Ana Dupont ', answers: ANSWERS });
-    expect(first).toMatchObject({ respondentName: 'Ana Dupont', respondentAccountId: null, answers: ANSWERS });
+    expect(first).toMatchObject({ respondentName: 'Ana Dupont', answers: ANSWERS });
     const dup = await rejected(app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana Dupont', answers: { note: 2 } }), 'CONFLICT');
     expect(dup.details).toMatchObject({ reason: 'duplicate_respondent' });
     expect(count(app, 'survey_responses')).toBe(1);

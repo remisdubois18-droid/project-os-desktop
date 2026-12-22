@@ -46,7 +46,6 @@ function makeApp(r: string, poste: string): BackendApp {
     desktop: false,
     defaultWorkspacesDir: join(r, 'espaces'),
     defaultUserName: poste === 'a' ? 'Camille' : 'Dominique',
-    codeRequirement: 'off',
   });
   apps.push(app);
   return app;

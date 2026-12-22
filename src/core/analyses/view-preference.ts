@@ -1,8 +1,6 @@
 /**
- * Préférence d'affichage des analyses (ANALYSES-DESSIN, étape AD-1 ; décisions D-264 question 1 et D-274) — aide pure : sur une
- * Ishikawa et une matrice de décision, « Tableau » ou « Dessin » ; pour la matrice dessinée, « Barres des scores » ou « Grille
- * colorée ». Le choix est **celui de la personne** (document `project-os/ui-analyses` de la portée `analyses` du module `ui`),
- * jamais une donnée de l'analyse : il n'entre ni dans son contenu ni dans sa réplication. Le tableau reste la vue par défaut.
+ * Préférence d'affichage des analyses (D-264 question 1, D-274) : « Tableau » (par défaut) ou « Dessin », et le dessin de la matrice.
+ * Elle est gardée avec les préférences d'interface (portée `analyses` du module `ui`), jamais dans le contenu de l'analyse.
  */
 import { AnalysesViewSchema, type AnalysesView } from '../ui/layout';
 
@@ -26,7 +24,7 @@ export const DEFAULT_ANALYSES_VIEW: Readonly<ResolvedAnalysesView> = Object.free
 
 const EMPTY: AnalysesView = { format: 'project-os/ui-analyses', version: 1, views: {} };
 
-/** Document de la portée `analyses` parmi les préférences du compte ; `null` s'il manque ou s'il est illisible. */
+/** Document de la portée `analyses` parmi les préférences ; `null` s'il manque ou s'il est illisible. */
 export function analysesViewOf(entries: readonly { scope: string; data: unknown }[]): AnalysesView | null {
   const entry = entries.find((e) => e.scope === ANALYSES_SCOPE);
   if (!entry) return null;
@@ -52,13 +50,4 @@ export function withAnalysisView(doc: AnalysesView | null, kind: DrawableKind, v
 /** Nouveau document : le dessin de la matrice changé, le reste gardé. */
 export function withMatrixDrawing(doc: AnalysesView | null, drawing: MatrixDrawing): AnalysesView {
   return { ...(doc ?? EMPTY), matrixDrawing: drawing };
-}
-
-/**
- * Où écrire la préférence (comme les favoris, `use-project-marks.ts`) : `ui.setPreferences` pour l'espace,
- * `ui.setStationPreferences` pour le poste ; `null` sans compte choisi : la bascule vaut alors pour la session seulement.
- */
-export function preferenceTarget(prefs: { accountKey: string | null; writesTo: 'workspace' | 'station' | null } | null): 'workspace' | 'station' | null {
-  if (!prefs || prefs.accountKey === null) return null;
-  return prefs.writesTo;
 }

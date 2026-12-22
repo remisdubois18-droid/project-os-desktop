@@ -32,15 +32,7 @@ function ProposalRows({ list, checked, toggle, disabled }: { list: readonly Leve
               <th scope="row">
                 <span className="ref">{p.ref}</span> {p.title}
                 {p.started && <span className="muted small complements-leveling-note" data-leveling="commencee">{LEVEL_STARTED_NOTE}</span>}
-                {p.mention && <span className="muted small complements-leveling-note" data-leveling="mention">{p.mention}</span>}
                 {p.followers.length > 0 && <span className="muted small complements-leveling-followers">{M.followersText(p.followers)}</span>}
-                {p.followers
-                  .filter((f) => f.mention)
-                  .map((f) => (
-                    <span key={f.id} className="muted small complements-leveling-note" data-leveling="mention">
-                      {M.followerMention(f.ref, f.mention!)}
-                    </span>
-                  ))}
               </th>
               <td>{M.span(p.before)}</td>
               <td>

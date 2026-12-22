@@ -13,8 +13,8 @@ const DEFS: FieldDef[] = [
 ];
 const DIR: PeopleDirectory = {
   people: [
-    { id: 'p1', name: 'Camille Auditrice', accountId: null, aliases: ['C. Auditrice'] },
-    { id: 'p2', name: 'Paul', accountId: null, aliases: [] },
+    { id: 'p1', name: 'Camille Auditrice', aliases: ['C. Auditrice'] },
+    { id: 'p2', name: 'Paul', aliases: [] },
   ],
 };
 

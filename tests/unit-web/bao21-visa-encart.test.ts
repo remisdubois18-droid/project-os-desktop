@@ -2,7 +2,7 @@
  * BAO-21, étape 3 (UC-27, UC-36) : encart « Visas » de la fiche d'un document, rendu statique. L'état est écrit (« 2 visas sur 3,
  * 1 réserve »), jamais seulement une couleur ; un visa inscrit par un autre n'est jamais dit « posé par » le relecteur ; la version
  * visée et la version non visée sont dites ; un changement montre sa cause ; les gestes proposés suivent les gardes rendues par le
- * noyau ; une lecture en échec est dite ; poste seul : la limite est dite ; l'encart ne s'affiche que pour un type qui porte le trait `document`.
+ * noyau ; une lecture en échec est dite ; la limite est dite ; l'encart ne s'affiche que pour un type qui porte le trait `document`.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { DocReviewCircuit, DocReviewList, DocReviewReviewer } from '../../src/core/contracts/api/docReviews';
 import type { Item } from '../../src/core/contracts/entities';
 import type { ObjectTypeDef } from '../../src/core/contracts/method';
-import { SOLO_LIMIT_MESSAGE } from '../../src/core/doc-reviews';
+import { VISA_LIMIT_MESSAGE } from '../../src/core/doc-reviews';
 import { docReviewsFeature } from '../../src/renderer/features/docreviews';
 import { VisaPanelView, VisasUnread, type VisaPanelViewProps } from '../../src/renderer/features/docreviews/VisaPanelView';
 import {
@@ -29,14 +29,14 @@ import {
 import { itemFieldMarks } from '../../src/renderer/features/registry';
 
 const reviewer = (o: Partial<DocReviewReviewer>): DocReviewReviewer => ({
-  id: 'r1', position: 0, accountId: 'acc-lucie', name: 'Lucie', verdict: null, reason: null, inscribed: false, source: null, givenByName: null, givenAt: null, changeCause: null, canGive: false, canInscribe: false, canChange: false, ...o,
+  id: 'r1', position: 0, accountId: null, name: 'Lucie', verdict: null, reason: null, inscribed: false, source: null, givenByName: null, givenAt: null, changeCause: null, canInscribe: false, canChange: false, ...o,
 });
 const circuit = (o: Partial<DocReviewCircuit> = {}): DocReviewCircuit => ({
   id: 'c1', documentId: 'd1', version: 2, versionId: 'v2', dueOn: '2027-03-12', state: 'open', openedByName: 'Paul', openedAt: '2027-03-01T09:00:00.000Z', endedByName: null, endedAt: null, rev: 1,
   reviewers: [
     reviewer({ id: 'r1', verdict: 'favorable_with_reserves', reason: 'Chapitre 3 à préciser', givenByName: 'Lucie', givenAt: '2027-03-02T10:00:00.000Z', changeCause: 'Précision reçue', canChange: true }),
-    reviewer({ id: 'r2', position: 1, accountId: 'acc-marc', name: 'Marc' }),
-    reviewer({ id: 'r3', position: 2, accountId: null, name: 'Maître Durand', verdict: 'favorable', inscribed: true, source: 'courriel du 3 mars', givenByName: 'Paul', givenAt: '2027-03-03T10:00:00.000Z' }),
+    reviewer({ id: 'r2', position: 1, name: 'Marc' }),
+    reviewer({ id: 'r3', position: 2, name: 'Maître Durand', verdict: 'favorable', inscribed: true, source: 'courriel du 3 mars', givenByName: 'Paul', givenAt: '2027-03-03T10:00:00.000Z' }),
   ],
   ...o,
 });
@@ -73,7 +73,7 @@ describe('encart « Visas » : état écrit', () => {
     expect(t).not.toMatch(/examiner/i);
   });
 
-  it('chaque relecteur : visa attendu, visa posé par lui-même, visa reçu « inscrit par », jamais « posé par » le relecteur', () => {
+  it('chaque relecteur : visa attendu, ligne ancienne « posé par », visa reçu « inscrit par », jamais « posé par » le relecteur', () => {
     const t = text();
     expect(t).toMatch(/Visa de Lucie : Favorable avec réserves, posé par Lucie le /);
     expect(t).toContain('Motif : Chapitre 3 à préciser');
@@ -98,23 +98,21 @@ describe('encart « Visas » : état écrit', () => {
     expect(text({ list: list([circuit({ state: 'withdrawn', endedByName: 'Paul', endedAt: '2027-03-05T09:00:00.000Z' })]) })).toContain('Circuit retiré');
   });
 
-  it('aucun circuit, visas non lus, poste seul', () => {
+  it('aucun circuit, visas non lus, limite dite', () => {
     expect(text({ list: list([]) })).toContain(VISAS_NONE);
     const unread = renderToStaticMarkup(createElement(VisasUnread));
     expect(unread).toContain(VISAS_UNREAD);
     expect(unread).not.toContain('Ouvrir un circuit');
-    const solo = text({ list: list([circuit({ reviewers: [reviewer({ accountId: null, name: 'Lucie', verdict: 'favorable', inscribed: true, source: 'papier signé', givenByName: 'Rémi', givenAt: '2027-03-03T10:00:00.000Z' })] })]) });
-    expect(solo).toContain(SOLO_LIMIT_MESSAGE);
+    const solo = text({ list: list([circuit({ reviewers: [reviewer({ name: 'Lucie', verdict: 'favorable', inscribed: true, source: 'papier signé', givenByName: 'Rémi', givenAt: '2027-03-03T10:00:00.000Z' })] })]) });
+    expect(solo).toContain(VISA_LIMIT_MESSAGE);
     expect(solo).toMatch(/Visa de Lucie : Favorable, inscrit sur ce poste par Rémi \(nom du profil\) le .*, source : papier signé/);
   });
 });
 
 describe('encart « Visas » : gestes proposés', () => {
   it('les boutons suivent les gardes rendues par le noyau, et nomment le relecteur', () => {
-    const mine = circuit({ reviewers: [reviewer({ id: 'r1', canGive: true }), reviewer({ id: 'r2', name: 'Marc', accountId: 'acc-marc' }), reviewer({ id: 'r3', accountId: null, name: 'Maître Durand', canInscribe: true })] });
+    const mine = circuit({ reviewers: [reviewer({ id: 'r2', name: 'Marc' }), reviewer({ id: 'r3', name: 'Maître Durand', canInscribe: true })] });
     const h = html({ list: list([mine]) });
-    expect(h).toContain('data-testid="visa-give-r1"');
-    expect(h).not.toContain('data-testid="visa-give-r2"');
     expect(h).not.toContain('data-testid="visa-inscribe-r2"');
     expect(h).toContain('data-testid="visa-inscribe-r3"');
     expect(h).toContain('Inscrire le visa reçu de Maître Durand');
@@ -123,9 +121,8 @@ describe('encart « Visas » : gestes proposés', () => {
     const confirm = html({ list: list([mine]), mode: { kind: 'end', end: 'withdraw', circuitId: 'c1' } });
     expect(confirm).toContain('data-testid="visa-end-confirm"');
     expect(confirm).toContain('Le document ne change pas d’état');
-    expect(confirm).not.toContain('data-testid="visa-give-r1"');
-    expect(reviewerActions(reviewer({ canChange: true, verdict: 'favorable' }))).toEqual([{ action: 'change', label: 'Changer mon visa' }]);
-    expect(reviewerActions(reviewer({ canChange: true, verdict: 'favorable', inscribed: true, accountId: null, name: 'Durand' }))).toEqual([{ action: 'change', label: 'Changer le visa reçu de Durand' }]);
+    expect(confirm).not.toContain('data-testid="visa-inscribe-r3"');
+    expect(reviewerActions(reviewer({ canChange: true, verdict: 'favorable', inscribed: true, name: 'Durand' }))).toEqual([{ action: 'change', label: 'Changer le visa reçu de Durand' }]);
     expect(reviewerActions(reviewer({}))).toEqual([]);
   });
 
@@ -147,19 +144,16 @@ describe('encart « Visas » : gestes proposés', () => {
     expect(form.replace(/<[^>]+>/g, ' ')).not.toMatch(/ne lit pas|droit de|permission|n’a pas accès/i);
   });
 
-  it('poser, changer, inscrire : motif, cause et source demandés là où il faut', () => {
+  it('changer, inscrire : motif, cause et source demandés là où il faut', () => {
     const base = { verdict: 'unfavorable' as const, reason: '', cause: '', source: '' };
-    const mode = (action: 'give' | 'inscribe' | 'change', reviewerId = 'r1'): VisaMode => ({ kind: 'visa', action, reviewerId, draft: base });
-    const give = html({ mode: mode('give') });
-    expect(give).toContain('data-testid="visa-form"');
-    expect(give).toContain('Favorable avec réserves');
-    expect(give).toContain('Défavorable');
-    expect(give).not.toContain('visa-cause');
-    expect(give).not.toContain('visa-source');
+    const mode = (action: 'inscribe' | 'change', reviewerId = 'r1'): VisaMode => ({ kind: 'visa', action, reviewerId, draft: base });
     const change = html({ mode: mode('change') });
     expect(change).toContain('id="visa-cause"');
     expect(change).toContain('Cause du changement');
     const inscribe = html({ mode: mode('inscribe', 'r3') });
+    expect(inscribe).toContain('data-testid="visa-form"');
+    expect(inscribe).toContain('Favorable avec réserves');
+    expect(inscribe).toContain('Défavorable');
     expect(inscribe).toContain('id="visa-source"');
     expect(inscribe).not.toContain('id="visa-cause"');
   });
@@ -168,8 +162,8 @@ describe('encart « Visas » : gestes proposés', () => {
 describe('contrôles avant l’appel (les mêmes règles que le noyau)', () => {
   it('motif exigé pour une réserve ou un refus, cause exigée pour un changement, source exigée pour un visa reçu', () => {
     const d = { verdict: 'unfavorable' as const, reason: '', cause: '', source: '' };
-    expect(checkVisaDraft('give', d)).toMatchObject({ path: 'reason' });
-    expect(checkVisaDraft('give', { ...d, verdict: 'favorable' })).toBeNull();
+    expect(checkVisaDraft('inscribe', d)).toMatchObject({ path: 'reason' });
+    expect(checkVisaDraft('inscribe', { ...d, verdict: 'favorable', source: 'courriel' })).toBeNull();
     expect(checkVisaDraft('change', { ...d, reason: 'Motif' })).toMatchObject({ path: 'cause' });
     expect(checkVisaDraft('change', { ...d, reason: 'Motif', cause: 'Cause' })).toBeNull();
     expect(checkVisaDraft('inscribe', { ...d, reason: 'Motif' })).toMatchObject({ path: 'source' });
@@ -178,10 +172,8 @@ describe('contrôles avant l’appel (les mêmes règles que le noyau)', () => {
 
   it('paramètres envoyés : seulement ce que le geste demande', () => {
     const d = { verdict: 'favorable' as const, reason: '  ', cause: ' Cause ', source: ' courriel ' };
-    expect(visaParams('give', 'r1', d)).toEqual({ reviewerId: 'r1', verdict: 'favorable' });
-    expect(visaParams('give', 'r1', { ...d, reason: 'Bien' })).toEqual({ reviewerId: 'r1', verdict: 'favorable', reason: 'Bien' });
-    expect(visaParams('change', 'r1', d)).toEqual({ reviewerId: 'r1', verdict: 'favorable', cause: ' Cause ' });
-    expect(visaParams('change', 'r3', d, true)).toEqual({ reviewerId: 'r3', verdict: 'favorable', cause: ' Cause ', source: ' courriel ' });
+    expect(visaParams('inscribe', 'r3', { ...d, reason: 'Bien' })).toEqual({ reviewerId: 'r3', verdict: 'favorable', reason: 'Bien', source: ' courriel ' });
+    expect(visaParams('change', 'r3', d)).toEqual({ reviewerId: 'r3', verdict: 'favorable', cause: ' Cause ', source: ' courriel ' });
     expect(visaParams('inscribe', 'r3', d)).toEqual({ reviewerId: 'r3', verdict: 'favorable', source: ' courriel ' });
   });
 

@@ -7,7 +7,7 @@ import { boardMenuNote, type BoardMenuKey } from '../../../../core/domain/board-
 import { MenuButton } from '../../../components/Menu';
 import { Button, Modal } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
-import { ClosureDialog, PHASES_FIRST_NOTE, ReopenDialog, closureBlockedNote, closureKinds, closureLines, closureWhy } from '../ClosurePanel';
+import { CLOSE_BLOCKED_NOTE, ClosureDialog, PHASES_FIRST_NOTE, ReopenDialog, closureKinds, closureLines, closureWhy } from '../ClosurePanel';
 import { CheckList } from '../PhasesTab';
 import { BOARD_ARCHIVED_NOTE, BOARD_ENTRY, BOARD_MENU_BUTTON, BOARD_MENU_NAME, CLOSE_DISMISS, CLOSE_SEE_CHECKS, CLOSE_TITLE } from './kanban-menu-messages';
 import { archiveEntryWithCount } from './kanban-archive-messages';
@@ -68,7 +68,7 @@ export function ClosureEntryDialogs({ ctx, entry }: { ctx: ProjectContext; entry
     >
       {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
       <CheckList checks={o.checks} ctx={ctx} />
-      <p className="small muted">{closureBlockedNote(o)}</p>
+      <p className="small muted">{CLOSE_BLOCKED_NOTE}</p>
     </Modal>
   );
 }

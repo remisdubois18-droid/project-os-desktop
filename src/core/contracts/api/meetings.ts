@@ -36,7 +36,7 @@ import { RICH_LINK_MAX, safeRichLink, type SafeRichLink } from '../../domain/ric
  */
 /** Mandat D-288, r1-regen (ajout) : bornes du texte transporté par `meetings.generateMinutes` (tenues aussi à l'origine). */
 export const MINUTES_SECTION_BODY_MAX = 200_000;
-export const MINUTES_TRANSPORT_MAX_SECTIONS = 60;
+export const MINUTES_MAX_SECTIONS = 60;
 export const MINUTES_SECTION_KINDS = ['participants', 'agenda', 'facts', 'validated', 'pending', 'rejected', 'uncertain', 'free', 'items'] as const;
 export type MinutesSectionKind = (typeof MINUTES_SECTION_KINDS)[number];
 
@@ -104,18 +104,10 @@ export interface AgendaPoint {
 export interface Participant {
   id: string;
   meetingId: string;
-  /**
-   * Nom affiché : nom libre, ou nom courant du compte relié (renommage suivi — la ligne garde le dernier
-   * nom connu en repli si le compte venait à manquer).
-   */
   name: string;
   role: string | null;
   attendance: Attendance;
   position: number;
-  /** Vrai si le participant est un membre de l'équipe, relié à un compte (invitation R-48, lot L4). */
-  member: boolean;
-  /** Compte de l'équipe relié (`access_accounts.id`) ; `null` pour un nom libre. `member` vrai ⇒ non nul. */
-  accountId: string | null;
   /**
    * Mandat D-288, suites-cr (D-310 Q6), ajout : adresse électronique **facultative** du participant, reprise par le geste
    * « Ajouter les participants » de l'envoi du compte rendu. `null` ou absent : aucune adresse (le participant reste valable partout).
@@ -126,8 +118,8 @@ export interface Participant {
 
 /**
  * État du fichier d'une pièce jointe au chemin déclaré sur ce poste (REP-20261009-2130-C-PJ-INDISPONIBLE) :
- * relevé sur le disque à chaque lecture, **jamais stocké ni synchronisé** — la ligne répliquée seule ne dit
- * pas que le fichier est là (rejeu avant l'arrivée du contenu, retrait manuel, dossier déplacé).
+ * relevé sur le disque à chaque lecture, **jamais stocké** — la ligne seule ne dit pas que le
+ * fichier est là (retrait manuel, dossier déplacé, projet reçu sans ses contenus).
  */
 export type AttachmentFileState = 'available' | 'modified' | 'missing' | 'inaccessible';
 
@@ -397,8 +389,7 @@ export function meetingAccessLink(raw: string): SafeRichLink | null {
 }
 
 /**
- * Modalité et lien d'accès gardés, rendus par `meetings.setAccess` (relance 1, R1 : jamais le détail complet, qui en espace d'équipe
- * passe par la réduction du contrôle d'accès ; l'écran relit la réunion).
+ * Modalité et lien d'accès gardés, rendus par `meetings.setAccess` (relance 1, R1 : jamais le détail complet ; l'écran relit la réunion).
  */
 export interface MeetingAccess {
   modality: MeetingModality | null;
@@ -426,8 +417,7 @@ export interface MeetingHours {
 }
 
 /**
- * Heures envoyées par l'écran, **avec le fuseau du poste d'origine** (lu par l'écran dans les réglages du système, `Intl`) : le
- * fuseau voyage avec l'opération, il est jugé connu au poste d'origine seulement et repris tel quel au rejeu sur un autre poste.
+ * Heures envoyées par l'écran, avec le fuseau du poste, lu par l'écran dans les réglages du système (`Intl`).
  */
 export const meetingHoursSchema = z
   .strictObject({
@@ -464,11 +454,9 @@ export const PRIVATE_NOTE_MAX = 100_000;
 /**
  * Notes privées de l'animateur pour une réunion, **propres à ce poste** (table `meeting_private_notes`) : lues à part
  * (`meetings.privateNotes`), jamais dans `meetings.get`, le brouillon, les versions publiées et leurs exports, l'empreinte,
- * le Journal, la réplication, le fichier ou le dossier du projet, les exports de données, la recherche ni une demande à l'IA.
+ * le Journal, le fichier ou le dossier du projet, les exports de données, la recherche ni une demande à l'IA.
  */
 export interface MeetingPrivateNotes {
-  /** Faux en espace d'équipe (hors V1) : notes privées indisponibles, rien n'est montré ni écrit. */
-  available: boolean;
   /** Note privée générale ; `''` sans note. */
   general: string;
   /** Notes privées par point de l'ordre du jour (points sans note absents), dans l'ordre du jour. */
@@ -487,7 +475,7 @@ export const RECOVERY_COPY_MAX = 12_000_000;
 
 /**
  * Copie de secours d'une saisie pas encore enregistrée, gardée dans la base chiffrée de l'espace, **propre à ce poste** (table
- * `meeting_unsaved_copies`) : jamais dans `meetings.get`, le Journal, la réplication, le fichier ou le dossier du projet, les
+ * `meeting_unsaved_copies`) : jamais dans `meetings.get`, le Journal, le fichier ou le dossier du projet, les
  * exports, la recherche ni une demande à l'IA. Remplace la copie que l'écran gardait en clair dans le stockage du navigateur.
  */
 export interface MeetingRecoveryCopy {
@@ -537,7 +525,7 @@ export interface MinutesSourceInfo {
   /** Base du dernier brouillon généré : mode et reprise du texte parlé ; `null` sans brouillon généré depuis ce choix. */
   draftBase: { mode: MinutesMode; spokenIncluded: boolean } | null;
   /**
-   * Mandat D-288, r2-seance (RD-2c), ajout ; absent en espace d'équipe. Journal de séance de la réunion (propre au poste),
+   * Mandat D-288, r2-seance (RD-2c), ajout. Journal de séance de la réunion (propre au poste),
    * heure de début et intervalles de la capture qui a produit l'enregistrement retenu (`null` : aucun enregistrement retenu,
    * ou son, ou transcription importés : aucun repère de séance), et points dont le repère a été retiré (jamais reproposés).
    */
@@ -587,18 +575,11 @@ export const participantEmailSchema = z
   .regex(/^[^\s<>@"(),;:\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$|^[^\s<>@"(),;:\\]+@(localhost|127\.0\.0\.1)$/, 'Adresse électronique invalide (exemple : prenom.nom@exemple.fr).');
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 
-/**
- * Paramètres figés des méthodes R-48 (déclarés au lot L0, intégrés à `meetingsParams` au lot L4.1).
- * `meetings.listInvited` : réunions où le compte courant est invité, toutes copies de réunion de ce poste,
- * filtrables par dates (pensée pour une liste entre projets, `meetings.listAcross`, relecture MA48-13) ;
- * `meetings.getGuestCopy` : copie de lecture d'une réunion.
- */
+/** Copies de réunion déjà reçues par ce poste au temps de la synchronisation : liste, filtrable par dates, et lecture d'une copie. */
 export const meetingsR48Params = {
   'meetings.listInvited': z.strictObject({ from: isoDate.optional(), to: isoDate.optional(), limit: z.number().int().min(1).max(500).optional() }),
   'meetings.getGuestCopy': z.strictObject({ meetingId: idSchema }),
 } as const;
-/** Ajout de L4 aux paramètres de `meetings.addParticipant` : compte de l'équipe relié (invitation). */
-export const addParticipantAccountSchema = z.strictObject({ accountId: idSchema.optional() });
 
 export const meetingsParams = {
   /** Configuration effective des réunions pour la méthode du projet. */
@@ -655,15 +636,15 @@ export const meetingsParams = {
   }),
   /**
    * Mandat D-288, r3-avant (RD-2g, D-299), ajout : note privée de l'animateur (`agendaId` nul : note générale ; texte vide : note
-   * retirée). Propre au poste, **non captée**, aucun événement du Journal. Refusée dans un projet clôturé, pour une réunion annulée,
-   * pour un point d'une autre réunion, et en espace d'équipe (hors V1 : notes privées indisponibles).
+   * retirée). Propre au poste, aucun événement du Journal. Refusée dans un projet clôturé, pour une réunion annulée et pour un
+   * point d'une autre réunion.
    */
   'meetings.savePrivateNotes': z.strictObject({ meetingId: idSchema, agendaId: idSchema.nullable(), text: z.string().max(PRIVATE_NOTE_MAX) }),
-  /** Mandat D-288, r3-avant (RD-2g), ajout : lecture à part des notes privées de ce poste (vide en espace d'équipe). */
+  /** Mandat D-288, r3-avant (RD-2g), ajout : lecture à part des notes privées de ce poste. */
   'meetings.privateNotes': z.strictObject({ meetingId: idSchema }),
   /**
    * Constat SAP-01 (audit du 21/12/2026), ajout : copie de secours d'une saisie pas encore enregistrée (`value` nul : copie
-   * retirée). Propre au poste, **non captée**, aucun événement du Journal. Écriture refusée dans un projet clôturé, archivé ou
+   * retirée). Propre au poste, aucun événement du Journal. Écriture refusée dans un projet clôturé, archivé ou
    * supprimé et pour une réunion annulée ; le retrait est toujours permis. Point inconnu de l'espace : `NOT_FOUND`.
    */
   'meetings.saveRecovery': z.strictObject({ key: z.string().regex(RECOVERY_KEY_PATTERN), value: z.string().max(RECOVERY_COPY_MAX).nullable() }),
@@ -685,17 +666,11 @@ export const meetingsParams = {
   'meetings.moveAgendaPoint': z.strictObject({ id: idSchema, direction: z.enum(['up', 'down']) }),
   'meetings.removeAgendaPoint': z.strictObject({ id: idSchema }),
 
-  /**
-   * Participant : nom libre (`name`, Q-8) ou compte de l'équipe invité (`accountId`, R-48 lot L4) — au
-   * moins l'un des deux. Compte relié : le compte doit exister et être actif ; le nom affiché est celui
-   * du compte (renommage suivi) — un `name` fourni différent du nom du compte est refusé.
-   */
   'meetings.addParticipant': z.strictObject({
     meetingId: idSchema,
-    name: text(200).min(1).optional(),
+    name: text(200).min(1),
     role: text(200).optional(),
     attendance: z.enum(ATTENDANCES).optional(),
-    ...addParticipantAccountSchema.shape,
     /** Mandat D-288, suites-cr (D-310 Q6), ajout : adresse facultative. */
     email: participantEmailSchema.nullable().optional(),
   }),
@@ -704,22 +679,16 @@ export const meetingsParams = {
     name: text(200).min(1).optional(),
     role: text(200).nullable().optional(),
     attendance: z.enum(ATTENDANCES).optional(),
-    /** Liaison au compte (R-48, L4.2) : compte actif = inviter/relier ; `null` = délier (retrait de l'invitation) ; absent = inchangé. */
-    accountId: idSchema.nullable().optional(),
     /** Mandat D-288, suites-cr (D-310 Q6), ajout : adresse facultative ; `null` = la retirer ; absent = inchangée. */
     email: participantEmailSchema.nullable().optional(),
   }),
   'meetings.removeParticipant': z.strictObject({ id: idSchema }),
 
   /**
-   * Pièce jointe d'une réunion (L4.7 — C5 « fichier par empreinte », arbitrage REP-20261009-0920 point 1).
-   * Deux formes, exactement une (départage fait par le gestionnaire) :
-   * - `sourcePath` : fichier de ce poste — forme de premier niveau seulement, jamais captée ni transportée
-   *   (motif « chemin local ») : le gestionnaire dépose le contenu dans le magasin (`files.stage`), puis
-   *   l'écriture est demandée par un appel capturable qui porte la référence (`outsideOperation`,
-   *   parcours écrit de `FilesPort.stage`) ;
-   * - `fileRef` + `projectId` : forme transportée et rejouée — référence stricte du contenu déjà déposé ;
-   *   `projectId` est la clé du contenu au point ((empreinte, projet)) et la colonne `project_id` de la ligne.
+   * Pièce jointe d'une réunion. Deux formes, exactement une (départage fait par le gestionnaire) :
+   * - `sourcePath` : fichier de ce poste ; son contenu est déposé dans le magasin de l'espace (`files.stage`) ;
+   * - `fileRef` + `projectId` : référence stricte du contenu déjà déposé, appelée par le gestionnaire lui-même ;
+   *   `projectId` est, avec l'empreinte, la clé du contenu au magasin et la colonne `project_id` de la ligne.
    */
   'meetings.addAttachment': z.strictObject({
     meetingId: idSchema,
@@ -731,13 +700,13 @@ export const meetingsParams = {
   /**
    * Répare le fichier d'une pièce jointe dont la ligne est connue mais le fichier absent (REP-20261009-2130) :
    * repose le contenu du magasin de ce poste au chemin déclaré. Réparation propre au poste : aucune ligne
-   * modifiée, aucun événement, jamais captée ; ouverte quel que soit le statut du projet.
+   * modifiée, aucun événement ; ouverte quel que soit le statut du projet.
    */
   'meetings.restoreAttachmentFile': z.strictObject({ id: idSchema }),
   /**
    * PDF dérivé d'une pièce jointe de présentation (`.pptx`, `.ppt`, `.odp`…, D-42, SCR-E5b) par le convertisseur
    * facultatif : fichier jetable du dossier temporaire privé du poste, jamais l'espace, jamais une pièce jointe, jamais
-   * synchronisé. Sans convertisseur : `UNSUPPORTED`. Droit : celui de lire la réunion.
+   * synchronisé. Sans convertisseur : `UNSUPPORTED`.
    */
   'meetings.slideDeck': z.strictObject({ id: idSchema }),
 
@@ -783,7 +752,7 @@ export const meetingsParams = {
   /**
    * Mandat D-288, r2-seance (RD-2c), ajout : une entrée du journal de séance, écrite par la console pendant la Tenue (passage
    * à un point, diapositive, fermeture des diapositives). Heure posée par le service ; nom et empreinte de la pièce relus par
-   * le service. Propre au poste, non captée ; une entrée identique à la précédente, ou au-delà de la borne, n'est pas écrite.
+   * le service. Propre au poste ; une entrée identique à la précédente, ou au-delà de la borne, n'est pas écrite.
    */
   'meetings.logSession': z.strictObject({
     meetingId: idSchema,
@@ -799,8 +768,6 @@ export const meetingsParams = {
    * conflit sans résolution → `CONFLICT`, rien n'est écrit (`details.sections` : `{ key, title, mine, theirs, base }`,
    * `details.rev`). `expectedRev` : révision du brouillon lue par l'écran (différente → `CONFLICT`). `resolutions` : choix
    * de la personne, section par section (`remove` : section que la nouvelle génération ne produit plus ; `text` : `body`).
-   * `mergedSections` et `generatedSections` ne sont **jamais** envoyés par l'appelant (refus) : le service y écrit le texte
-   * retenu et la nouvelle base ; l'opération les transporte et le rejeu les pose tels quels, sans nouvelle fusion.
    */
   'meetings.generateMinutes': z.strictObject({
     meetingId: idSchema,
@@ -809,8 +776,6 @@ export const meetingsParams = {
       .array(z.strictObject({ key: z.string().min(1).max(64), choice: z.enum(['mine', 'theirs', 'remove', 'text']), body: z.string().max(200_000).optional() }))
       .max(50)
       .optional(),
-    mergedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
-    generatedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
     /**
      * Mandat D-288, suites-cr (relance 1), ajout : après la première publication, `true` reprend l'état **d'aujourd'hui** des
      * éléments liés (sections « éléments »), qui devient l'état gardé par le compte rendu ; absent : l'état gardé est conservé.
@@ -819,9 +784,7 @@ export const meetingsParams = {
   }),
   /**
    * Enregistre le brouillon (R-48, lot L4.6, MA48-9) : `rev` = révision attendue ; `baseRev` = révision lue au début
-   * de l'édition quand elle diffère de `rev` (base de la fusion, faite au poste qui enregistre). `mergedSections`
-   * n'est jamais envoyé par l'appelant : le service y écrit le texte fusionné retenu — l'opération le transporte
-   * alors et le rejeu le pose tel quel, sans refaire de fusion.
+   * de l'édition quand elle diffère de `rev` (base de la fusion).
    * Section réservée `_sondages` (SONDAGES-REUNIONS) : seule clé admise absente du brouillon, à révision concordante seulement (ajoutée en fin) ; sinon `CONFLICT`.
    */
   'meetings.saveMinutesDraft': z.strictObject({
@@ -829,7 +792,6 @@ export const meetingsParams = {
     rev: revSchema,
     baseRev: revSchema.optional(),
     sections: z.array(z.strictObject({ key: z.string().min(1).max(64), body: z.string().max(200_000) })).max(50),
-    mergedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), body: z.string().max(200_000) })).max(50).optional(),
   }),
   /** Publie le brouillon comme nouvelle version figée ; `reason` obligatoire pour une correction. */
   'meetings.publishMinutes': z.strictObject({ meetingId: idSchema, reason: text(2000).optional() }),
@@ -845,7 +807,7 @@ export const meetingsParams = {
    *   (`MINUTES_TEMPLATE_OUTPUTS` de `documents.ts` : modèle `docx` → `docx` ou `pdf`, modèle `odt` → `odt` ou `pdf`), sinon
    *   `VALIDATION` au module. Le modèle doit être un modèle de compte rendu (marque déduite de ses correspondances, C-d) avec
    *   une version publiée ; la **dernière version publiée** sert. Le rendu lit seulement la liste de sources fermée (voir
-   *   `SourcePath`) sous les droits du compte de l'appel ; `pdf` = rendu dans le format du modèle puis conversion par le
+   *   `SourcePath`) ; `pdf` = rendu dans le format du modèle puis conversion par le
    *   convertisseur facultatif du poste (LibreOffice installé) ; absent → `UNSUPPORTED` avec un message (C-c) ;
    * - nom du fichier avec modèle : `CR-<référence>-v<n>-<modèle>.<ext>`, où `<modèle>` = `<nom>-m<k>-<empreinte>` : `<nom>` est
    *   le nom du modèle au moment de l'export, borné à `MINUTES_TEMPLATE_NAME_MAX` signes, `<k>` le numéro de sa version publiée
@@ -944,19 +906,11 @@ export interface MeetingsResults extends MeetingsR48Results {
 
 export type MeetingsApi = ModuleApi<typeof meetingsParams, MeetingsResults>;
 
-/* ------------------------------------------------------------------ R-48 : invités et copie de réunion (mission 4 de K) */
+/* ------------------------------------------------------------------ Copies de réunion déjà reçues */
 
 /*
- * Responsable pendant la mission 4 : chantier K (registre CH-49 ; réponse C-1, `REP-20261006-1400-K-R48.md`).
- * Formes figées au lot L0, **branchées au lot L4** : `meetingsParams` ci-dessus comprend les schémas figés
- * (`meetingsR48Params`, déclarés en tête de section Paramètres, et `addParticipantAccountSchema` fondu dans
- * `meetings.addParticipant` ; `updateParticipant` reçoit `accountId` pour la liaison/déliaison). Les
- * gestionnaires de `meetings.listInvited`/`meetings.getGuestCopy` rendent une réponse propre tant qu'aucune
- * copie n'est remise ni tenue (livraison L4.4+, lecture des copies L4.8). Décisions : R-48 ; Q-2 (l'invité lit
- * seulement) ; Q-14 (compte rendu entier, et décisions et actions créées par la réunion) ; Q-7 (brouillon
- * partagé) ; Q-15 (nom du projet) ; Q-1 (ni enregistrement ni transcription) ; **Q-21 (b)** : compte rendu et
- * brouillon remis **tels quels**, l'intitulé neutre ne remplace le titre que dans la liste des points
- * (`GuestAgendaPoint.title` d'un point repris d'un élément).
+ * Un ancien espace partagé peut garder des copies de réunion reçues d'un autre poste (table `sync_copy_documents`). Plus rien
+ * n'en écrit ; ces formes, figées, servent seulement à les relire.
  */
 
 const shortText = (max: number) => z.string().max(max);
@@ -984,7 +938,7 @@ export const guestParticipantSchema = z.strictObject({
   name: shortText(500),
   role: shortText(500).nullable(),
   attendance: z.enum(ATTENDANCES),
-  /** Vrai si ce participant est un membre de l'équipe relié à un compte (donc invité ou lecteur du projet). */
+  /** Champ des copies déjà écrites ; sans usage. */
   member: z.boolean(),
 });
 
@@ -1007,11 +961,7 @@ export const guestAttachmentSchema = z.strictObject({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
-/**
- * Document d'une réunion pour un invité (`MeetingGuestPorts.guestDocument`, remis par le point, gardé en lecture seule
- * dans une table de K propre au poste et remplacé entier à chaque remise). Jamais d'identifiant d'élément du projet hors
- * des objets produits ; jamais d'enregistrement ni de transcription.
- */
+/** Copie de réunion reçue, en lecture seule : ni identifiant d'élément du projet hors des objets produits, ni enregistrement. */
 export const guestMeetingDocumentSchema = z.strictObject({
   meetingId: idSchema,
   projectId: idSchema,
@@ -1038,7 +988,7 @@ export const guestMeetingDocumentSchema = z.strictObject({
 });
 export type GuestMeetingDocument = z.infer<typeof guestMeetingDocumentSchema>;
 
-/** Réunion où le compte courant est invité (« Réunions où je suis invité ») : même forme pour une liste entre projets. */
+/** Copie de réunion reçue, résumée (« Réunions où je suis invité »). */
 export interface GuestMeetingSummary {
   meetingId: string;
   projectId: string;

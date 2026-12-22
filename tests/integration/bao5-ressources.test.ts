@@ -232,7 +232,7 @@ describe('BAO-5 — affectations d’un élément à plusieurs personnes', () =>
     await assign([{ personId: marie, percent: 60 }, { personId: paul, percent: 40 }]);
     const recette = await action(beta.id, 'Recette', { responsable: 'M. Durand', charge: 2 });
     const card = await a.call('resources.person', { personId: marie });
-    expect(card.person).toEqual({ id: marie, name: 'Marie Durand', aliases: ['M. Durand'], accountId: null });
+    expect(card.person).toEqual({ id: marie, name: 'Marie Durand', aliases: ['M. Durand'] });
     expect(card.rate!.entries.map((e) => [e.amount, e.currency, e.unit])).toEqual([[450, '€', 'j']]);
     expect(card.projects).toEqual([
       { projectId: alpha.id, name: 'Alpha', unit: 'j', currency: '€', load: 6, cost: { cost: 2700, unratedLoad: 0, rateNote: null }, assignments: [{ itemId: item.id, ref: item.ref, title: 'Serveurs', percent: 60, load: 6 }] },

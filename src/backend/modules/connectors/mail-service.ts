@@ -4,13 +4,13 @@
  * - **Lecture seule** (IMAP) : les derniers messages de la boîte choisie sont lus à la demande (`EXAMINE`,
  *   `BODY.PEEK`) : rien n'est marqué lu, déplacé ni supprimé ; leur texte n'est jamais conservé par Project OS.
  * - **Message → proposition** : un message devient une proposition d'objet (action, décision…) **à valider par un
- *   humain** (D-08), au nom du compte qui la demande ; la source reprend l'expéditeur, l'objet, la date et le début du
+ *   humain** (D-08) ; la source reprend l'expéditeur, l'objet, la date et le début du
  *   texte ; un message n'est proposé qu'une fois (clé `<uidvalidity>/<uid>`).
  * - **Envoi confirmé** (SMTP) : aperçu exact (message tel qu'il sera remis), puis envoi avec accord explicite et
  *   empreinte de l'aperçu ; trace immuable sans le texte (destinataires, objet, empreinte, taille).
  * - **Compte rendu joint** (BAO-9, étape 2) : une version **publiée** du compte rendu d'une réunion du projet du compte
  *   part en pièce jointe (`multipart/mixed`). La pièce est fabriquée par `minutes-piece.ts`, la même aide que pour
- *   Microsoft 365 (appels imbriqués `meetings.get` et `meetings.exportMinutes`, droits du compte qui envoie compris ;
+ *   Microsoft 365 (appels imbriqués `meetings.get` et `meetings.exportMinutes` ;
  *   dossier de travail privé effacé dans tous les cas). L'empreinte de l'accord couvre le message entier, pièce
  *   comprise, et la dernière version publiée. La garde « déjà envoyé » ne connaît pas la pièce (limite écrite).
  *   La trace de l'envoi garde le nom, la taille et l'empreinte de la pièce (CF-COURRIEL-SUITES, BAO-9-D11), jamais
@@ -118,7 +118,7 @@ export class MailService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
-    /** Lectures de la réunion et du compte rendu, par l'API (droits du compte de l'appel) : `microsoft/handlers.ts`. */
+    /** Lectures de la réunion et du compte rendu, par l'API : `microsoft/handlers.ts`. */
     private readonly ports: MinutesPiecePorts,
   ) {}
 
@@ -392,7 +392,7 @@ export class MailService {
   /**
    * Aperçu et pièce d'un envoi (BAO-9, étape 2), dans l'ordre : compte, serveur d'envoi, adresses et objet ; réunion du
    * **projet du compte** (contrôle sans lecture par l'API, même phrase pour une réunion inconnue) ; puis seulement la
-   * pièce, lue avec les droits du compte de l'appel (`minutes-piece.ts`). Le message montré est celui qui sera remis.
+   * pièce (`minutes-piece.ts`). Le message montré est celui qui sera remis.
    */
   private async prepared(p: SendAsk): Promise<{ preview: MailSendPreview; ready: { smtp: SmtpConfig; mail: OutgoingMail; piece: Piece | null } }> {
     const r = this.active(p.id);

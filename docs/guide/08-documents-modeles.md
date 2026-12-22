@@ -462,7 +462,7 @@ restent dans l’historique).
 - **Ouvrir un circuit de visa** : choisissez la version à viser (la version courante est proposée), les relecteurs et, si vous
   le voulez, une date souhaitée. Un relecteur est une personne dont vous écrivez le nom (collègue, prestataire, personne extérieure). Un document n’a qu’un circuit ouvert à la fois. Les relecteurs
   sont nommés à l’ouverture : pour en changer, retirez le circuit et ouvrez-en un autre.
-- **Inscrire un visa reçu** : aucun relecteur n’a de compte sur ce poste : chaque visa est un visa reçu, que vous inscrivez
+- **Inscrire un visa reçu** : chaque visa est un visa reçu, que vous inscrivez
   quand le relecteur vous l’a donné. Trois mots : **Favorable**, **Favorable avec réserves**, **Défavorable**. Un motif est
   obligatoire pour une réserve ou un refus (2 000 caractères au plus). Vous dites la **source** (courriel du…, papier signé, réunion du… ; 200 caractères au plus). L’encart écrit alors
   « Visa de X, inscrit par Y le …, source : … », jamais « posé par X ». **Date du visa reçu** : le jour où le visa a été

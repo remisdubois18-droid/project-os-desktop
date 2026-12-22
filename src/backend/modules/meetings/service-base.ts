@@ -1,9 +1,8 @@
 /**
- * Réunions — socle du service : dépendances, contexte et droits d'écriture, lignes, pièces jointes, propositions présentées (US-053).
+ * Réunions — socle du service : dépendances, contexte et refus d'écriture, lignes, pièces jointes, propositions présentées (US-053).
  */
 import { join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
-import type { ApiResponse } from '../../../core/contracts/api';
 import { type AgendaPoint, type Attachment, type AttachmentFile, type MeetingProposal, type MeetingsConfigState, type MeetingSummary, type MeetingTypeConfig, type MinutesDraft, type MinutesMode, type MinutesVersion, type Participant, type PresentedSource, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -21,19 +20,12 @@ export abstract class MeetingServiceBase {
   constructor(protected readonly s: WorkspaceSession) {}
 
   /**
-   * Dépendances du canal « contenus » (C5), posées par le module à chaque gestionnaire. Le service est gardé en cache
-   * par session (`session.service`) et peut y avoir été créé par le port des invités sans contexte de module :
-   * `attachDeps` complète alors l'instance en place, idempotent.
+   * Magasin des fichiers de l'espace, posé par le module à chaque gestionnaire (`attachDeps`, idempotent) : le service
+   * est gardé en cache par session et peut avoir été créé sans contexte de module.
    */
   protected deps: {
     files: FilesPort;
     call: (params: AttachmentRefCall) => Promise<Attachment>;
-    /**
-     * Appel d'une méthode facultative du poste (`sync.fetchContent`, lot transport de K) : rendue par
-     * `ctx.app.invoke`, qui répond `UNSUPPORTED` tant que la méthode n'est pas branchée — jamais d'erreur
-     * attendue levée, la méthode est consommée défensivement (REP-20261009-2230, point 3).
-     */
-    invoke?: (method: string, params: unknown) => Promise<ApiResponse>;
   } | null = null;
   attachDeps(deps: NonNullable<MeetingServiceBase['deps']>): void {
     this.deps = deps;
@@ -87,7 +79,7 @@ export abstract class MeetingServiceBase {
     this.s.db.run('UPDATE meeting_details SET updated_at = ?, updated_by = ? WHERE meeting_id = ?', this.s.now(), this.s.actor.name, meetingId);
   }
 
-  /** `changes` : écritures par clé que la détection de conflits de l'équipe compare (COLLAB-S2-REUNIONS) ; absent : résumé seul. */
+  /** `changes` : écritures par clé, gardées dans l'historique ; absent : résumé seul. */
   protected record(c: MeetingContext, action: string, summary: string, data: Record<string, unknown> = {}, changes?: Parameters<WorkspaceSession['record']>[0]['changes']): void {
     this.s.record({
       projectId: c.project.id,
@@ -142,16 +134,10 @@ export abstract class MeetingServiceBase {
     return this.s.db.all<AgendaRow>('SELECT * FROM meeting_agenda WHERE meeting_id = ? ORDER BY position', meetingId).map(toAgenda);
   }
 
-  /**
-   * Participants de la réunion, dans l'ordre. V1 individuelle (D-313) : aucun compte relié, le nom stocké fait foi.
-   */
+  /** Participants de la réunion, dans l'ordre. */
   protected participants(meetingId: string): Participant[] {
     return this.s.db
-      .all<ParticipantRow>(
-        `SELECT p.*, NULL AS account_name FROM meeting_participants p
-         WHERE p.meeting_id = ? ORDER BY p.position`,
-        meetingId,
-      )
+      .all<ParticipantRow>('SELECT * FROM meeting_participants WHERE meeting_id = ? ORDER BY position', meetingId)
       .map(toParticipant);
   }
 
@@ -277,11 +263,7 @@ export abstract class MeetingServiceBase {
   }
 
   protected participantRow(id: string): ParticipantRow {
-    const row = this.s.db.get<ParticipantRow>(
-      `SELECT p.*, NULL AS account_name FROM meeting_participants p
-       WHERE p.id = ?`,
-      id,
-    );
+    const row = this.s.db.get<ParticipantRow>('SELECT * FROM meeting_participants WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', 'Participant introuvable.', { id });
     return row;
   }

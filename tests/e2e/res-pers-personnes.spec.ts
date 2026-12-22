@@ -116,7 +116,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   const kept = await api<{ rev: number; fields: Record<string, unknown> }>(page, 'items.get', { id: bascule.id });
   expect({ rev: kept.rev, responsable: kept.fields.responsable }).toEqual({ rev: bascule.rev + 1, responsable: 'Jean Martin' });
   const merged = await api<People>(page, 'people.list');
-  expect(merged.people).toMatchObject([{ name: 'Jean Martin', accountId: null, aliases: [{ name: 'J. Martin', confirmedBy: 'Léa Test' }] }]);
+  expect(merged.people).toMatchObject([{ name: 'Jean Martin', aliases: [{ name: 'J. Martin', confirmedBy: 'Léa Test' }] }]);
 
   // 4. Charge partagée du portefeuille : la même personne sur les deux projets, 9 j pour 5 j.
   await rubrique(nav, 'Vue d’ensemble');

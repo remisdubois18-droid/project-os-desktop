@@ -1,18 +1,7 @@
 /**
- * BAO-8, étape 2 (UC-18 ; UC-17 en lecture) — `finance.exportBudget` : budget du projet en PDF (A4 paysage) ou en classeur
- * `.xlsx`. Parcours sur le modèle de BAO-16 (`documents/bao16-common.ts`, que ce module ne peut pas importer) :
- * - destination contrôlée **avant toute lecture** (aide R-41 : jamais dans l'espace, remplacement seulement confirmé,
- *   dossier absent refusé, extension imposée selon le format) ;
- * - lectures **par l'API, sous les droits du compte** (`ctx.app.call`) : `projects.get`, `finance.budget`, et seulement
- *   si `risks` est demandé, `risks.register` (tous les risques, un appel par type de risque) ; jamais `computeBudget` en
- *   direct ni `items.list` sans filtre : le fichier ne contient que ce que le compte lit ;
- * - étape 4d (D-271, réponses 14 et 20) : tableau « Dépassements ». Seulement si `overrunHistory` est demandé, l'historique
- *   de chaque ligne **rendue par `finance.budget`** (jamais une autre) est lu par `history.list`, **ligne par ligne et sans
- *   `projectId`**, toujours par l'API ; une erreur arrête l'export. Sans `overrunHistory` : l'état présent seulement et la
- *   phrase « n'est pas dans ce fichier » ;
- * - un seul document (`budgetExportDocument`, noyau) : PDF par le port d'impression du module (BAO-8-D1, CH-159) puis
- *   contrôle `%PDF-` ; classeur par la brique commune `printWorkbook` avec l'option des cellules typées (CH-160), mis en
- *   archive par `ZipWriter` ; écriture par `writeExportFile`. Rien n'est écrit dans l'espace ; aucun événement.
+ * `finance.exportBudget` (UC-18, UC-17 en lecture) : budget du projet en PDF (A4 paysage) ou en classeur `.xlsx`.
+ * Destination contrôlée avant toute lecture (R-41) ; lectures par l’API ; un seul document (`budgetExportDocument`) pour les deux formats.
+ * L’historique des dépassements n’est lu que sur demande (`overrunHistory`), ligne par ligne ; une erreur arrête l’export.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -21,8 +10,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { printWorkbook } from '../../../core/documents/print-workbook';
 import { budgetExportDocument } from '../../../core/finance/budget-export';
-import { BUDGET_OVERRUN_NOT_IN_FILE, budgetOverrunSection, readOverrunLine } from '../../../core/finance/budget-overruns';
-import type { HistoryEvent } from '../../../core/contracts/entities';
+import { budgetOverrunSection, readOverrunHistory } from '../../../core/finance/budget-overruns';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
 import type { ModuleContext } from '../types';
@@ -55,12 +43,8 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
     }
   }
   // Étape 4d : dépassements des seules lignes du budget lu ; historique lu seulement s'il est demandé, ligne par ligne.
-  let history: Map<string, HistoryEvent[] | null> | null = null;
-  if (p.overrunHistory) {
-    history = new Map();
-    for (const line of summary.lines) history.set(line.id, await readOverrunLine((q) => ctx.app.call('history.list', q), line.id));
-  }
-  const overruns = budgetOverrunSection(detail.method.definition, summary, history, history === null ? { notice: BUDGET_OVERRUN_NOT_IN_FILE } : {});
+  const history = p.overrunHistory ? await readOverrunHistory((q) => ctx.app.call('history.list', q), summary.lines) : null;
+  const overruns = budgetOverrunSection(detail.method.definition, summary, history);
   const now = new Date();
   const { doc, typed } = budgetExportDocument({
     summary,

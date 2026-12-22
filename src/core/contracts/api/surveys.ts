@@ -15,17 +15,13 @@
  *   ni journalisé, et n'écrit aucun événement. La synthèse est calculée une seule fois, à la clôture, sur le
  *   poste de l'urne, puis écrite sur le sondage (`surveyClosingSchema`) ; les bulletins sont supprimés
  *   dans la même transaction. Sous le seuil (`max(5, seuil)`, par sondage et par question) : aucune synthèse, aucun chiffre ;
- * - `survey.responses` (réponses nominatives une à une) est classée « écriture » au catalogue des droits pour n'être lue que
- *   par qui peut modifier le projet ; elle n'écrit rien. Elle est refusée pour un sondage anonyme ;
+ * - `survey.responses` (réponses nominatives une à une) est refusée pour un sondage anonyme ;
  * - réponse par fichier (`exportForm`, `readForm`, `writeResponseFile`, `importResponse`) : sondages nominatifs seulement ; refusée
  *   pour un sondage anonyme (celui qui reçoit un fichier sait qui l'envoie) ;
  * - un vote n'est jamais une décision (UC-33) : aucune méthode d'ici n'écrit une décision ;
  * - **sondage d'une réunion** (chantier SONDAGES-REUNIONS, D-263) : un sondage peut naître rattaché à une réunion du même projet
- *   (`survey.create { meetingId }`), lisible par l'appelant ; tout autre cas reçoit un seul refus, au même message. `meetingId`
- *   n'est rendu qu'à qui lit la réunion (`null` sinon : lecture refusée, réunion supprimée ou inconnue), et le filtre
- *   `survey.list { meetingId }` ne s'applique qu'à une réunion lisible (sinon liste vide, sans refus). `survey.copy` ne garde pas
- *   le lien. Rien de cela ne touche un bulletin. « Lisible » (relance 1, D-272) : la décision de lecture de l'objet (`items.get`)
- *   **et** celle de `meetings.get` admettent l'appelant ; une seule des deux ne suffit pas.
+ *   (`survey.create { meetingId }`). Réunion supprimée ou inconnue : refus à la création, `meetingId` rendu `null`, liste vide.
+ *   `survey.copy` ne garde pas le lien. Rien de cela ne touche un bulletin.
  */
 import { z } from 'zod';
 import type { FieldValues, Timestamp } from '../entities';
@@ -109,7 +105,7 @@ export interface Survey {
   updatedBy: string;
   openedAt: Timestamp | null;
   closedAt: Timestamp | null;
-  /** Réunion à laquelle le sondage est rattaché, **seulement pour qui lit cette réunion** ; `null` sinon (ou sans réunion). */
+  /** Réunion à laquelle le sondage est rattaché ; `null` sans réunion, ou réunion supprimée. */
   meetingId: string | null;
 }
 
@@ -121,8 +117,6 @@ export interface SurveyResponse {
   id: string;
   surveyId: string;
   respondentName: string;
-  /** Compte du répondant quand il est connu ; `null` : nom libre. */
-  respondentAccountId: string | null;
   answers: FieldValues;
   updatedAt: Timestamp;
 }
@@ -171,7 +165,6 @@ export const surveyParams = {
   'survey.answer': z.strictObject({
     surveyId: idSchema,
     respondentName,
-    respondentAccountId: idSchema.nullable().optional(),
     answers: fieldValuesSchema,
     onDuplicate: z.enum(['replace', 'keep']).optional(),
     // Valeur à usage unique d'un fichier de réponse importé (`survey.importResponse` se journalise sous cette méthode).
@@ -182,7 +175,7 @@ export const surveyParams = {
   'survey.castBallot': z.strictObject({ id: idSchema, answers: fieldValuesSchema }),
   // Exports (chemin local : jamais captés). Synthèse ou commentaires : lecture du projet ; anonyme : refusé avant la clôture et sous le seuil.
   'survey.exportResults': z.strictObject({ id: idSchema, content: z.enum(SURVEY_EXPORT_CONTENTS), format: z.enum(SURVEY_EXPORT_FORMATS), targetPath: pathParam, overwrite: z.boolean().optional() }),
-  // Réponses nominatives, une ligne par réponse : droit de modifier le projet ; jamais pour un sondage anonyme.
+  // Réponses nominatives, une ligne par réponse ; jamais pour un sondage anonyme.
   'survey.exportResponses': z.strictObject({ surveyId: idSchema, format: z.enum(SURVEY_EXPORT_FORMATS), pseudonyms: z.boolean().optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   // Réponse par fichier — sondages NOMINATIFS seulement (chemins locaux : jamais captés). `exportForm`, `readForm` et
   // `writeResponseFile` n'écrivent que des fichiers ; `importResponse` lit un fichier de réponse et se journalise sous `survey.answer`.
@@ -190,7 +183,7 @@ export const surveyParams = {
   'survey.readForm': z.strictObject({ filePath: pathParam }),
   'survey.writeResponseFile': z.strictObject({ form: SurveyFormFileSchema, respondentName, answers: fieldValuesSchema, targetPath: pathParam, overwrite: z.boolean().optional() }),
   'survey.importResponse': z.strictObject({ surveyId: idSchema, filePath: pathParam, onDuplicate: z.enum(['replace', 'keep']).optional() }),
-  // Vérification avant d'ouvrir l'urne (droit d'écrire, projet modifiable, bulletins tenus ici) : n'écrit rien.
+  // Vérification avant d'ouvrir l'urne (projet modifiable, bulletins tenus ici) : n'écrit rien.
   'survey.checkUrn': z.strictObject({ id: idSchema }),
 };
 

@@ -4,7 +4,7 @@
  *
  * Sondage anonyme — ce que ce fichier tient (réponse du propriétaire du 2026-11-19, « Non, anonymat total ») :
  * - un bulletin (`castBallot`) n'écrit que les deux tables propres au poste (`survey_ballot_answers`, une ligne par réponse à une
- *   question, identifiant entier aléatoire ; `survey_ballot_counts`). Il n'appelle **jamais** `record` (un événement porte le compte et
+ *   question, identifiant entier aléatoire ; `survey_ballot_counts`). Il n'appelle **jamais** `record` (un événement porte l'auteur et
  *   l'heure) et n'écrit jamais `survey_defs`. Son écriture est faite **hors de l'opération** (`session.outsideOperation`).
  *   L'essai `tests/integration/sondages-anonymat.test.ts` le prouve ;
  * - la synthèse est calculée une seule fois, à la clôture, sur le poste de l'urne, **avant** toute transaction, puis écrite sur
@@ -93,7 +93,6 @@ interface ResponseRow {
   id: string;
   survey_id: string;
   respondent_name: string;
-  respondent_account_id: string | null;
   answers: string;
   updated_at: string;
 }
@@ -120,7 +119,6 @@ const toResponse = (r: ResponseRow): SurveyResponse => ({
   id: r.id,
   surveyId: r.survey_id,
   respondentName: r.respondent_name,
-  respondentAccountId: r.respondent_account_id,
   answers: JSON.parse(r.answers) as FieldValues,
   updatedAt: r.updated_at,
 });
@@ -268,7 +266,7 @@ export class SurveyService {
     return isMeeting;
   }
 
-  /** Identifiant de la réunion d'un sondage, **seulement** si l'appelant la lit ; `null` sinon (décision de la coordination). */
+  /** Identifiant de la réunion d'un sondage ; `null` si elle n'existe plus dans le projet. */
   private visibleMeeting(meetingId: string | null, projectId: string, seen?: Map<string, boolean>): string | null {
     if (meetingId === null || meetingId === undefined) return null;
     let ok = seen?.get(meetingId);
@@ -284,8 +282,7 @@ export class SurveyService {
   }
 
   /**
-   * Réunion d'un sondage à créer. À l'origine : réunion du même projet, non supprimée, lisible par l'appelant, sinon **un seul
-   * refus** (`MEETING_REFUSED`).
+   * Réunion d'un sondage à créer : réunion du même projet, non supprimée, sinon **un seul refus** (`MEETING_REFUSED`).
    */
   private checkedMeeting(meetingId: string | undefined, project: Project): string | null {
     if (meetingId === undefined) return null;
@@ -348,8 +345,7 @@ export class SurveyService {
   /* ------------------------------------------------------------------ lectures */
 
   /**
-   * Sondages d'un projet. `meetingId` : seulement ceux de cette réunion, **si l'appelant la lit** ; sinon une liste vide, sans
-   * refus (rien ne distingue une réunion illisible d'une réunion inconnue). Chaque ligne ne dit sa réunion qu'à qui la lit.
+   * Sondages d'un projet. `meetingId` : seulement ceux de cette réunion ; réunion supprimée ou inconnue : liste vide, sans refus.
    */
   list(projectId: string, meetingId?: string): SurveyListEntry[] {
     const project = this.s.projects.get(projectId);
@@ -392,10 +388,10 @@ export class SurveyService {
   }
 
   private responseRows(surveyId: string): ResponseRow[] {
-    return this.s.db.all<ResponseRow>('SELECT id, survey_id, respondent_name, respondent_account_id, answers, updated_at FROM survey_responses WHERE survey_id = ? ORDER BY created_at, id', surveyId);
+    return this.s.db.all<ResponseRow>('SELECT id, survey_id, respondent_name, answers, updated_at FROM survey_responses WHERE survey_id = ? ORDER BY created_at, id', surveyId);
   }
 
-  /** Réponses nominatives une à une (droit d'écriture sur le projet, voir le contrat). Jamais pour un sondage anonyme. */
+  /** Réponses nominatives une à une. Jamais pour un sondage anonyme. */
   responses(surveyId: string): SurveyResponse[] {
     const row = this.row(surveyId);
     if (row.mode !== 'named') throw new PosError('VALIDATION', 'Un sondage anonyme n’a pas de réponses nominatives : seule sa synthèse existe, après la clôture.');
@@ -651,12 +647,12 @@ export class SurveyService {
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
-        `INSERT INTO survey_responses (id, survey_id, project_id, respondent_name, respondent_account_id, answers, nonce, created_at, created_by, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, row.id, row.project_id, p.respondentName.trim(), p.respondentAccountId ?? null, JSON.stringify(answers), p.nonce ?? null, now, who, now, who,
+        `INSERT INTO survey_responses (id, survey_id, project_id, respondent_name, answers, nonce, created_at, created_by, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, row.id, row.project_id, p.respondentName.trim(), JSON.stringify(answers), p.nonce ?? null, now, who, now, who,
       );
       this.record(row, 'answered', `Réponse enregistrée pour le sondage « ${row.title} »`);
-      return toResponse(this.s.db.get<ResponseRow>('SELECT id, survey_id, respondent_name, respondent_account_id, answers, updated_at FROM survey_responses WHERE id = ?', id)!);
+      return toResponse(this.s.db.get<ResponseRow>('SELECT id, survey_id, respondent_name, answers, updated_at FROM survey_responses WHERE id = ?', id)!);
     });
   }
 

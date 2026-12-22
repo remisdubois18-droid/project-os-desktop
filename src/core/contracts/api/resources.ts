@@ -10,9 +10,8 @@
  *   converti ; deux taux après une fusion : aucun n'est appliqué tant qu'un seul n'est pas choisi (`resources.setRate` le choisit) ;
  * - **affectation** : part (%) de la charge d'un élément donnée à une personne ; total au plus 100 % ; le reste reste sur la personne
  *   du champ « personne » de l'élément, sinon « sans ressource » ; la charge du projet (`finance.workload`) compte par part ;
- * - **données personnelles et droits** : le taux d'une personne et **tout coût** (par personne, par élément, total du projet — un
- *   coût divisé par une charge donne un taux) sont lus par la personne du poste (V1 sans
- *   comptes ni droits, D-428) ; les affectations et les éléments rendus sont ceux du projet ;
+ * - **données personnelles** : le taux d'une personne et **tout coût** (un coût divisé par une charge donne un taux) ne vont qu'à
+ *   l'écran du poste : jamais à une IA, ni dans le journal, ni dans le fichier d'un projet ;
  * - **journal** : l'événement d'un taux dit qui l'a changé et pour qui, jamais le montant ; l'événement d'une affectation dit les
  *   parts, jamais un taux ni un coût ;
  * - **capacité** (D-328, audit US-012) : une seule par personne, par unité de charge et par période (« 4 j par semaine »), saisie ici
@@ -27,7 +26,7 @@ import { ASSIGNMENT_PARTS_MAX, CAPACITY_MAX, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX,
 import type { ResourceCost } from '../../resources/cost';
 import { idSchema, noParams, type ModuleApi } from './common';
 
-/** Taux enregistré, tel qu'un compte qui a le droit le lit. */
+/** Taux enregistré. */
 export interface RateEntry {
   /** Personne sous laquelle le taux est enregistré : la personne elle-même, ou une personne absorbée par une fusion. */
   sourcePersonId: string;
@@ -52,7 +51,7 @@ export interface AssignmentPart {
   percent: number;
 }
 
-/** Élément d'un type qui porte une charge, lu par le compte, avec ses affectations. */
+/** Élément d'un type qui porte une charge, avec ses affectations. */
 export interface ResourceItem {
   itemId: string;
   ref: string;
@@ -68,10 +67,9 @@ export interface ResourceItem {
 }
 
 /**
- * Charge prévue d'une personne dans un projet, sur les éléments que le compte lit : la même que celle du coût prévu et de l'onglet
+ * Charge prévue d'une personne dans un projet : la même que celle du coût prévu et de l'onglet
  * « Charge » (parts et restes, charge de chaque part arrondie au centième, éléments terminés comptés si la méthode le demande, autre
- * écriture rattachée à sa personne). **Jamais un coût, un taux, ni une « charge sans taux »** (elle dirait qui a un taux) : rendue à
- * tout lecteur. `personId: null` avec un nom : nom écrit sur un élément, hors de la liste des personnes ; sans nom : charge sans
+ * écriture rattachée à sa personne), sans coût ni taux. `personId: null` avec un nom : nom écrit sur un élément, hors de la liste des personnes ; sans nom : charge sans
  * ressource (non attribuée, ou part d'une personne retirée de la liste).
  */
 export interface PersonLoad {
@@ -86,18 +84,18 @@ export interface ProjectResources {
   /** Unité de charge de la méthode et devise du budget : celles qu'un taux doit porter pour être appliqué à ce projet. */
   unit: string;
   currency: string;
-  /** Éléments des types qui portent une charge (ni supprimés, ni annulés), **lus par le compte**. */
+  /** Éléments des types qui portent une charge (ni supprimés, ni annulés). */
   items: ResourceItem[];
   /** Personnes de la liste, triées par nom : celles qu'on peut affecter. */
   people: { personId: string; name: string }[];
   /**
-   * Charge prévue par personne, calculée par le serveur pour tout lecteur (l'écran ne calcule rien) : personnes de la liste triées
+   * Charge prévue par personne, calculée par le serveur (l'écran ne calcule rien) : personnes de la liste triées
    * par nom, puis noms hors liste, puis la charge sans ressource. Aucun coût.
    */
   loads: PersonLoad[];
-  /** Taux des personnes de la liste qui en ont un ; `null` sans le droit. */
-  rates: PersonRate[] | null;
-  /** Coût prévu (par personne, par élément, total) ; `null` sans le droit. */
+  /** Taux des personnes de la liste qui en ont un. */
+  rates: PersonRate[];
+  /** Coût prévu (par personne, par élément, total) ; `null` : la méthode ne configure pas la charge. */
   cost: ResourceCost | null;
 }
 
@@ -111,18 +109,18 @@ export interface PersonAssignment {
   load: number | null;
 }
 
-/** Ce qu'une personne porte dans un projet que le compte lit. */
+/** Ce qu'une personne porte dans un projet. */
 export interface PersonProject {
   projectId: string;
   name: string;
   unit: string;
   currency: string;
-  /** Affectations de la personne sur les éléments que le compte lit. */
+  /** Affectations de la personne. */
   assignments: PersonAssignment[];
-  /** Charge prévue de la personne dans le projet (parts et restes), sur les éléments que le compte lit. */
+  /** Charge prévue de la personne dans le projet (parts et restes). */
   load: number;
-  /** Coût prévu de cette charge, charge sans taux appliqué, et taux non appliqué dit ; `null` sans le droit du taux. */
-  cost: { cost: number; unratedLoad: number; rateNote: string | null } | null;
+  /** Coût prévu de cette charge, charge sans taux appliqué, et taux non appliqué dit. */
+  cost: { cost: number; unratedLoad: number; rateNote: string | null };
 }
 
 /** Capacité d'une personne de la liste (D-328) : la seule, lue par les projets et le portefeuille. */
@@ -139,12 +137,12 @@ export interface PersonCapacity {
 
 /** Fiche ressource : ce que le module sait d'une personne de la liste. Ni classement, ni note, ni comparaison entre personnes. */
 export interface ResourceCard {
-  person: { id: string; name: string; aliases: string[]; accountId: string | null };
-  /** Taux de la personne ; `null` sans le droit. */
-  rate: PersonRate | null;
+  person: { id: string; name: string; aliases: string[] };
+  /** Taux de la personne (`entries` vide : aucun). */
+  rate: PersonRate;
   /** Capacités de la personne (une par unité et par période), triées par unité puis période. */
   capacities: PersonCapacity[];
-  /** Projets que le compte lit et où la personne a une charge prévue ou une affectation, triés par nom. */
+  /** Projets où la personne a une charge prévue ou une affectation, triés par nom. */
   projects: PersonProject[];
 }
 
@@ -154,9 +152,9 @@ const part = z.strictObject({
 });
 
 export const resourcesParams = {
-  /** Ressources d'un projet : éléments affectables, affectations, personnes ; taux et coût prévu seulement avec le droit du taux. */
+  /** Ressources d'un projet : éléments affectables, affectations, personnes, taux et coût prévu. */
   'resources.project': z.strictObject({ projectId: idSchema }),
-  /** Fiche ressource d'une personne de la liste ; taux et coût seulement avec le droit du taux. */
+  /** Fiche ressource d'une personne de la liste, avec son taux et ses coûts. */
   'resources.person': z.strictObject({ personId: idSchema }),
   /**
    * Enregistre le taux d'une personne de la liste (`amount: null` le retire). Il remplace tout taux de la personne : après une

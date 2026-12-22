@@ -1,25 +1,11 @@
 /**
- * CONTRAT DE MODULE « ui » — responsable : Chantier U — Ergonomie (décisions R-50, R-51 ; fiche
- * `docs/chantiers/U-ergonomie.md` ; étude `docs/ergonomie/ADR-U1.md` v3).
- * Les méthodes de ce module sont préfixées par `ui.`. Seul le responsable du module modifie ce fichier.
- * Préférences d'interface du compte courant (menu, « Mon travail », tableaux de bord des projets) et modèles de
- * disposition (« Personne seule », « Essentiel », « Complet », modèle d'équipe proposé, jamais imposé). Une préférence ne donne aucun droit :
- * masquer une rubrique n'est pas une protection, les droits restent contrôlés par le noyau (R-51).
- * Aucune donnée métier, aucune requête « tous projets » ; aucun nom `ui.render` ni `ui.panel` (capacités du courtier
- * des extensions de N). La clé du compte n'est jamais un paramètre : elle est déduite de la session ; aucune méthode ne
- * lit ni n'écrit la disposition d'un autre compte.
+ * CONTRAT DE MODULE « ui » (R-50, R-51 ; `docs/ergonomie/ADR-U1.md`) : préférences d'interface (menu, « Mon travail », tableaux de
+ * bord, favoris) et saisies mises à l'abri avant le verrouillage. Masquer une rubrique n'est pas une protection. Aucun nom
+ * `ui.render` ni `ui.panel` : ce sont des capacités du courtier des extensions.
  */
 import { z } from 'zod';
-import { type AnalysesView, type DashboardOverlay, type HomeLayout, type MenuLayout, type ProjectsMarks, UiDocumentSchema, uiLabel, uiScopeSchema } from '../../ui/layout';
-import { idSchema, noParams, revSchema, type ModuleApi } from './common';
-
-const teamTemplateRef = z.string().regex(/^team:[A-Za-z0-9-]{1,64}$/, 'Modèle d’équipe inconnu.');
-
-/** Contenu d'un modèle d'équipe : menu et « Mon travail » (les tableaux de bord restent propres à chacun). */
-export const UiTemplateDataSchema = z.strictObject({
-  menu: UiDocumentSchema.optional(),
-  home: UiDocumentSchema.optional(),
-});
+import { type AnalysesView, type DashboardOverlay, type HomeLayout, type MenuLayout, type ProjectsMarks, UiDocumentSchema, uiScopeSchema } from '../../ui/layout';
+import { idSchema, noParams, type ModuleApi } from './common';
 
 /** Bornes d'une saisie mise à l'abri : au-delà, elle est refusée et l'espace ne se verrouille pas (rien n'est coupé en silence). */
 export const UNSAVED_LABEL_MAX = 300;
@@ -43,21 +29,12 @@ export interface UnsavedCopy {
 }
 
 export const uiParams = {
-  /** Préférences du compte courant, toutes portées ; rien d'enregistré : liste vide (le modèle par défaut s'applique). */
+  /** Préférences, toutes portées ; rien d'enregistré : liste vide (le modèle par défaut s'applique). */
   'ui.getPreferences': noParams,
-  /** Remplace le document d'une portée pour le compte courant ; couple portée/format contrôlé (ADR-U1 §3.4). */
+  /** Remplace le document d'une portée ; couple portée/format contrôlé (ADR-U1 §3.4). */
   'ui.setPreferences': z.strictObject({ scope: uiScopeSchema, data: UiDocumentSchema }),
-  /** Efface une portée du compte courant (retour au modèle). */
+  /** Efface une portée (retour au modèle). */
   'ui.resetPreferences': z.strictObject({ scope: uiScopeSchema }),
-  /** Adopte un modèle (fourni, d'équipe ou la disposition de l'espace individuel `local`), en une seule transaction. */
-  'ui.adoptTemplate': z.strictObject({ from: z.union([z.literal('personne-seule'), z.literal('essentiel'), z.literal('complet'), z.literal('local'), teamTemplateRef]) }),
-  /** Modèles proposés : fournis et d'équipe non retirés ; fait servant au modèle par défaut. */
-  'ui.listTemplates': noParams,
-  /** Disposition gardée sur ce poste seulement (poste synchronisé avec un autre compte, ADR-U1 §4.3) : table propre au
-   * poste, jamais envoyée, vidée à `sync.join` ; refusée quand ce poste enregistre dans l'espace. */
-  'ui.setStationPreferences': z.strictObject({ scope: uiScopeSchema, data: UiDocumentSchema }),
-  /** Publie ou met à jour un modèle d'équipe (capacité d'administration, ADR-U1 §6.2). */
-  'ui.publishTeamTemplate': z.strictObject({ id: idSchema.optional(), rev: revSchema.optional(), name: uiLabel, data: UiTemplateDataSchema }),
   /**
    * Saisies pas encore enregistrées, mises à l'abri dans la base chiffrée juste avant le verrouillage de l'espace (FDP-04, D-465),
    * puis proposées à la réouverture. Propres au poste : jamais dans le Journal, la réplication, le fichier du projet ni les exports.
@@ -72,49 +49,24 @@ export const uiParams = {
   'ui.unsaved': noParams,
   /** Écarte une saisie mise à l'abri (reprise, ou plus utile). Sans effet si elle n'existe plus. */
   'ui.discardUnsaved': z.strictObject({ id: idSchema }),
-  /** Retire un modèle d'équipe ; les dispositions adoptées ne changent pas. */
-  'ui.retireTeamTemplate': z.strictObject({ id: idSchema, rev: revSchema, reason: z.string().trim().max(500).optional() }),
 } as const;
 
 export type UiPreferenceEntry =
-  | { scope: 'menu'; data: MenuLayout; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' }
-  | { scope: 'home'; data: HomeLayout; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' }
-  | { scope: 'projects'; data: ProjectsMarks; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' }
-  | { scope: 'analyses'; data: AnalysesView; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' }
-  | { scope: `dashboard:${string}`; data: DashboardOverlay; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' };
-
-export interface UiTemplate {
-  /** `personne-seule`, `essentiel`, `complet` ou `team:<id>`. */
-  ref: string;
-  name: string;
-  kind: 'provided' | 'team';
-  rev: number | null;
-  publishedBy: string | null;
-  publishedAt: string | null;
-  menu: MenuLayout | null;
-  home: HomeLayout | null;
-}
+  | { scope: 'menu'; data: MenuLayout; rev: number; updatedAt: string }
+  | { scope: 'home'; data: HomeLayout; rev: number; updatedAt: string }
+  | { scope: 'projects'; data: ProjectsMarks; rev: number; updatedAt: string }
+  | { scope: 'analyses'; data: AnalysesView; rev: number; updatedAt: string }
+  | { scope: `dashboard:${string}`; data: DashboardOverlay; rev: number; updatedAt: string };
 
 export interface UiResults {
   'ui.getPreferences': {
-    /** Clé du compte (`local` en espace individuel) ; `null` en espace d'équipe sans compte choisi. */
-    accountKey: string | null;
-    /** Où s'enregistre une disposition sur ce poste (ADR-U1 §4.3) ; `null` sans compte choisi. */
-    writesTo: 'workspace' | 'station' | null;
     entries: UiPreferenceEntry[];
-    /** Vrai si une disposition de l'espace individuel (`local`) peut être reprise par ce compte. */
-    localAvailable: boolean;
   };
   'ui.setPreferences': { scope: string; rev: number; updatedAt: string };
   'ui.resetPreferences': { scope: string };
-  'ui.adoptTemplate': { scopes: string[] };
-  'ui.listTemplates': { existedBeforeUi: boolean | null; templates: UiTemplate[] };
-  'ui.setStationPreferences': { scope: string; updatedAt: string };
-  'ui.publishTeamTemplate': UiTemplate;
   'ui.keepUnsaved': { id: string };
   'ui.unsaved': UnsavedCopy[];
   'ui.discardUnsaved': null;
-  'ui.retireTeamTemplate': { id: string; retiredAt: string };
 }
 
 export type UiApi = ModuleApi<typeof uiParams, UiResults>;

@@ -815,14 +815,4 @@ export abstract class DocumentServiceBase {
   protected inOneInstant<T>(fn: () => T): T {
     return this.s.atInstant(this.s.now(), () => this.s.tx(fn));
   }
-
-  /**
-   * Espace partagé avec l'équipe (D-49) : espace d'équipe dont un point est configuré — ce que le journal de synchronisation
-   * retient (`journalTransaction` de `sync`). Les modèles de cet espace parviennent aux autres postes ; sinon rien n'est
-   * journalisé ni avertissement donné. Même lecture que `imports` (réglages d'accès, point configuré).
-   */
-  isShared(): boolean {
-    // V1 sans travail en équipe (audit du 2026-12-11, D-312) : jamais partagé.
-    return false;
-  }
 }

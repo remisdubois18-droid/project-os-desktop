@@ -16,7 +16,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../src/core/contracts/capture';
 import { call, relayKit, spaceFingerprint, type RelayKit } from './f3-montage';
 import { READ_METHODS } from './f3b-lectures';
 
@@ -153,7 +152,7 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions.run': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
-  ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences', 'ui.adoptTemplate', 'ui.publishTeamTemplate', 'ui.retireTeamTemplate'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
+  ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.keepUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
 };
 
@@ -187,7 +186,7 @@ for (const m of ['providers.localModelDownload', 'providers.localModelImport', '
 // BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
 // (`docreviews/service.ts`, `writable`, balayage statique).
 MODULE_DIR.docReview = 'src/backend/modules/docreviews';
-BY_SERVICE.docReview = ['docReview.open', 'docReview.giveVisa', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw'];
+BY_SERVICE.docReview = ['docReview.open', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw'];
 
 /**
  * Méthodes d'écriture sans effet sur une ligne de projet transmise : jusqu'à D-313 (retrait du travail en équipe), elles étaient
@@ -263,7 +262,6 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'recordings.abortCapture',
   'recordings.testMicrophone',
   'recordings.recoverCapture',
-  'ui.setStationPreferences',
   'projectfile.build',
   'projectfile.inspect',
   'projectfile.list',
@@ -338,12 +336,15 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'activity.markSeen',
 ]);
 
+/** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */
+const STATION_METHODS = /^(app|profile|workspace|shell|backup|vault)\./;
+
 function writeMethods(): string[] {
   const out: string[] = [];
   for (const schemas of Object.values(API_MODULE_PARAMS)) {
     for (const method of Object.keys(schemas)) {
       if (READ_METHODS.has(method)) continue;
-      if (matchesMethodPattern(method, STATION_METHOD_PATTERNS)) continue;
+      if (STATION_METHODS.test(method)) continue;
       if (NO_PROJECT_EFFECT.has(method)) continue;
       out.push(method);
     }

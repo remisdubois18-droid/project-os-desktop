@@ -11,6 +11,7 @@ import {
   cardReads,
   contentKey,
   GALLERY,
+  GALLERY_PATHS,
   type CardAction,
   type CardContent,
   type GalleryCard,
@@ -152,28 +153,26 @@ export function MethodGallery({
   return (
     <div className="studio-gallery" data-gallery-root>
       {/* Audit de simplicité (S4, D-448) : un seul bouton « Nouvelle méthode… », qui déplie les quatre façons de créer. */}
-      {gallery.paths.length > 0 && (
-        <details className="studio-more studio-gallery-new" data-gallery-new>
-          <summary className="btn btn-primary" data-gallery-focus="new">
-            {GALLERY.newMethod}
-          </summary>
-          <section className="studio-gallery-paths" data-gallery-paths>
-            <h2>{GALLERY.pathsTitle}</h2>
-            <ul>
-              {gallery.paths.map((p) => (
-                <li key={p.id} className={p.id === 'adapt' ? 'studio-gallery-path studio-gallery-path-first' : 'studio-gallery-path'}>
-                  <button type="button" className="btn btn-secondary" data-gallery-path={p.id} data-gallery-focus={`path:${p.id}`} aria-describedby={`gallery-path-text-${p.id}`} onClick={() => onPath(p.id)}>
-                    {p.title}
-                  </button>
-                  <p id={`gallery-path-text-${p.id}`} className="muted small">
-                    {p.text}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </details>
-      )}
+      <details className="studio-more studio-gallery-new" data-gallery-new>
+        <summary className="btn btn-primary" data-gallery-focus="new">
+          {GALLERY.newMethod}
+        </summary>
+        <section className="studio-gallery-paths" data-gallery-paths>
+          <h2>{GALLERY.pathsTitle}</h2>
+          <ul>
+            {GALLERY_PATHS.map((p) => (
+              <li key={p.id} className={p.id === 'adapt' ? 'studio-gallery-path studio-gallery-path-first' : 'studio-gallery-path'}>
+                <button type="button" className="btn btn-secondary" data-gallery-path={p.id} data-gallery-focus={`path:${p.id}`} aria-describedby={`gallery-path-text-${p.id}`} onClick={() => onPath(p.id)}>
+                  {p.title}
+                </button>
+                <p id={`gallery-path-text-${p.id}`} className="muted small">
+                  {p.text}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </details>
       <section className="studio-gallery-section" data-gallery-section="provided">
         <h2>{provided.title}</h2>
         <MoreHelp>

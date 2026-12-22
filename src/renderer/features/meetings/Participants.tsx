@@ -1,18 +1,11 @@
 /**
- * Participants d'une réunion (UC-30 ; CH-53) : liste et présence en tenue, invitation d'un membre de
- * l'équipe en espace d'équipe (R-48 — `meetings.addParticipant` par `accountId`). Rendu en préparation
- * (inviter avant la réunion) et en tenue (présence pendant la réunion).
- * Compte invité : le compte doit exister et être actif (refus lisible du noyau sinon) ; son nom affiché
- * est celui du compte, jamais un nom libre. La copie en lecture seule de la réunion est remise par le
- * point à la prochaine synchronisation — l'invitation n'envoie rien par elle-même.
- *
- * Mandat D-288, suites-cr (D-310 Q6) : adresse électronique **facultative** d'un participant, reprise par le geste « Ajouter
- * les participants » de l'envoi du compte rendu. Aucune adresse n'est exigée.
+ * Participants d'une réunion (UC-30 ; CH-53) : liste, rôle, présence et adresse électronique **facultative**, reprise par le
+ * geste « Ajouter les participants » de l'envoi du compte rendu. Rendu en préparation et en tenue.
  */
 import { useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
-import { Badge, Button, ErrorBanner } from '../../components/ui';
+import { Button, ErrorBanner } from '../../components/ui';
 import { ATTENDANCE_LABELS } from './common';
 import { useRunner } from '../../components/use-runner';
 
@@ -60,9 +53,7 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
           <tbody>
             {detail.participants.map((p) => (
               <tr key={p.id} data-participant={p.name}>
-                <td>
-                  {p.name} {p.member && <Badge title="Membre de l’équipe invité : la copie en lecture seule de cette réunion lui est remise par synchronisation">Membre</Badge>}
-                </td>
+                <td>{p.name}</td>
                 <td>{p.role ?? '—'}</td>
                 <td>
                   <ParticipantEmail participant={p} editable={editable} busy={busy} onSave={(value) => run(() => call('meetings.updateParticipant', { id: p.id, email: value }), value ? 'Adresse enregistrée' : 'Adresse retirée')} />
@@ -85,17 +76,6 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
                   </select>
                 </td>
                 <td>
-                  {editable && p.member && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => void run(() => call('meetings.updateParticipant', { id: p.id, accountId: null }), 'Invitation retirée — sa copie est retirée à la prochaine synchronisation')}
-                      aria-label={`Retirer l’invitation de ${p.name}`}
-                    >
-                      Retirer l’invitation
-                    </Button>
-                  )}
                   {editable && (
                     <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeParticipant', { id: p.id }))} aria-label={`Retirer ${p.name}`}>
                       Retirer
@@ -144,7 +124,7 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
 function ParticipantEmail({ participant: p, editable, busy, onSave }: { participant: Participant; editable: boolean; busy: boolean; onSave: (value: string | null) => Promise<unknown> }) {
   const [value, setValue] = useState(p.email ?? '');
   const [prev, setPrev] = useState(p.email ?? '');
-  // Adresse changée ailleurs (autre poste, autre écran) : le champ suit la donnée.
+  // Adresse changée ailleurs (autre écran) : le champ suit la donnée.
   if ((p.email ?? '') !== prev) {
     setPrev(p.email ?? '');
     setValue(p.email ?? '');

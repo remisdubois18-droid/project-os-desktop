@@ -174,13 +174,8 @@ export abstract class DocumentRendering extends DocumentTemplates {
   /* ============================================================ Données de référence */
 
   /**
-   * Données d'un remplissage. BAO-13 étape 2 (D-274, réponse 6) : les données dérivées sont lues **à la demande** (une seule
-   * fois), quel que soit l'usage (génération, aperçu avec un projet, écarts, reprise) :
-   * - étapes (`phases.overview` sur le projet, lecture synchrone `this.s.phases`) : rangées, étape en cours et son jalon de
-   *   sortie, comme les rend `phases.overview` ; méthode sans étape : aucune ;
-   * - nombres d'éléments (`computeCockpit` à la date de génération, aucun second calcul) ;
-   * - totaux du budget (`projectBudget`, la recette unique du module Finance, CH-12). Les pièces d'achat liées n'entrent dans
-   *   aucun total (`computeBudget`, `extra`).
+   * Données d'un remplissage. Étapes, nombres d'éléments et budget sont lus **à la demande**, une seule fois (D-274), par les
+   * calculs des écrans (`phases.overview`, `computeCockpit`, `projectBudget`) : le document dit les mêmes chiffres qu'eux.
    */
   protected dataContext(project: Project, def: MethodDefinition, docType: ObjectTypeDef, doc: Item | null, version: number | null, restrict?: ReadonlyMap<string, ReadonlySet<string>>): DataContext {
     const items = this.s.items.list({ projectId: project.id });
@@ -226,7 +221,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
         const c = computeCockpit(def, items, date, editionsOutOfProgress(def, items, ids));
         return { overdue: c.overdue.length, done: c.progress.reduce((n, p) => n + p.done, 0), open: c.progress.reduce((n, p) => n + p.open, 0) };
       }),
-      budget: once((): BudgetTotals | null => {
+      budget: once((): BudgetTotals => {
         const b = projectBudget(def, items, project.fields);
         if (!b.configured) return { configured: false };
         const words: Record<string, string> = { planned: 'prévu', committed: 'commandé', actual: 'payé' };
@@ -245,8 +240,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
           return byItem;
         });
         return (itemId: string, typeKey: string) => {
-          const linked = [...new Set(ends().get(itemId) ?? [])].map((id) => live.find((it) => it.id === id)).filter((it): it is Item => !!it && it.typeKey === typeKey);
-          return { items: linked, unread: 0 };
+          return [...new Set(ends().get(itemId) ?? [])].map((id) => live.find((it) => it.id === id)).filter((it): it is Item => !!it && it.typeKey === typeKey);
         };
       })(),
     };

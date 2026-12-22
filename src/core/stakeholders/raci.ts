@@ -7,7 +7,7 @@
  * matrice les **montre toutes**, les compte « à corriger », et `planRaciChange` sait n'en garder qu'une. Changer une lettre =
  * créer la nouvelle **puis** retirer l'ancienne : un échec entre les deux laisse deux lettres visibles, jamais une perte muette.
  * Aucune règle n'est imposée (question Q2 de la fiche) : une ligne sans « A » ou avec plusieurs « A » reçoit un avertissement.
- * Un lien vers un élément supprimé, ou que le compte ne lit pas, n'est pas montré : seuls les éléments reçus comptent.
+ * Un lien vers un élément supprimé n'est pas montré : seuls les éléments reçus comptent.
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -89,7 +89,7 @@ export interface RaciMatrix {
 
 export type RaciScope = 'open' | 'all';
 
-/** Matrice sur les éléments reçus (ceux que le compte lit) et les liens reçus ; ordre des éléments conservé. */
+/** Matrice sur les éléments reçus et les liens reçus ; ordre des éléments conservé. */
 export function computeRaciMatrix(def: MethodDefinition, config: StakeholdersConfig, items: readonly Item[], links: readonly RaciLink[], options: { scope?: RaciScope } = {}): RaciMatrix {
   if (!config.raci) return { columns: [], rows: [], conflicts: 0, duplicates: 0, hiddenClosed: 0 };
   const stakeholderTypes = new Set(config.types.map((t) => t.typeKey));
@@ -162,52 +162,4 @@ export function planRaciChange(cell: RaciCell, target: RaciLetter | null): RaciS
     for (const linkId of linkIds) steps.push({ op: 'delete', linkId });
   }
   return steps;
-}
-
-/** Droit lu par l'aperçu des droits : acquis, refusé, ou « selon l'élément » (droit par type, à règle…). */
-export type RightLevel = 'yes' | 'no' | 'partial';
-
-export interface RaciWriteRights {
-  /** Poser une lettre dans une case vide. */
-  canCreate: boolean;
-  /** Changer ou retirer une lettre (demande de retirer un lien). */
-  canRemove: boolean;
-  /**
-   * Ce que l'écran doit dire : projet en lecture seule ; création refusée ; création « selon l'élément », à essayer sur un
-   * geste explicite ; retrait « selon l'élément », à essayer sur un geste explicite ; retrait refusé ; `null` : rien.
-   */
-  notice: 'read-only' | 'no-create' | 'ask-create' | 'ask-remove' | 'no-remove' | null;
-}
-
-/**
- * Ce que le compte peut écrire dans la matrice. Un droit « selon l'élément » n'est **jamais** tenu pour acquis, ni pour créer ni
- * pour retirer : rien n'est tenté sans un geste explicite (`tryAnyway`), car un essai refusé est inscrit au Journal.
- */
-export function raciWriteRights(input: { writable: boolean; create: RightLevel; remove: RightLevel; tryAnyway: boolean }): RaciWriteRights {
-  const none = { canCreate: false, canRemove: false };
-  if (!input.writable) return { ...none, notice: 'read-only' };
-  if (input.create === 'no') return { ...none, notice: 'no-create' };
-  if (input.create === 'partial' && !input.tryAnyway) return { ...none, notice: 'ask-create' };
-  if (input.remove === 'no') return { canCreate: true, canRemove: false, notice: 'no-remove' };
-  if (input.remove === 'partial' && !input.tryAnyway) return { canCreate: true, canRemove: false, notice: 'ask-remove' };
-  return { canCreate: true, canRemove: true, notice: null };
-}
-
-export interface CreationOffer {
-  /** Vrai : le bouton de création est montré. */
-  offered: boolean;
-  /** Projet en lecture seule ; droit refusé ; droit « selon l'élément » (l'enregistrement peut être refusé) ; `null` : rien à dire. */
-  notice: 'read-only' | 'no-right' | 'by-type' | null;
-}
-
-/**
- * Offre d'un bouton de création d'élément (registre, plan, reprise) selon le droit `items.create` lu sans trace. `undefined` :
- * droit pas encore lu — aucun bouton. « Selon l'élément » : le bouton est offert (un rôle limité au type « Partie prenante » doit
- * pouvoir créer), avec un avertissement ; c'est l'enregistrement, geste explicite, qui est contrôlé par le noyau.
- */
-export function creationOffer(writable: boolean, permission: RightLevel | undefined): CreationOffer {
-  if (!writable) return { offered: false, notice: 'read-only' };
-  if (permission === undefined) return { offered: false, notice: null };
-  if (permission === 'no') return { offered: false, notice: 'no-right' };
-  return { offered: true, notice: permission === 'partial' ? 'by-type' : null };
 }

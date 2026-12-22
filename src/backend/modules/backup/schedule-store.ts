@@ -87,7 +87,7 @@ const entrySchema = z.strictObject({
   host: z.string().min(1).max(255),
   /** Chemin réel du dossier de l'espace au réglage : un espace déplacé ou copié ailleurs ne sauvegarde pas (« moved »). */
   workspaceDir: absolutePath,
-  /** Compte qui a programmé : seul ce compte, actif sur ce poste, déclenche les sauvegardes (SAV-3). */
+  /** Profil du poste au réglage : gardé pour le format du fichier (une version plus ancienne l'exige), jamais comparé. */
   accountId: z.string().min(1).max(64),
   destination: absolutePath,
   rhythm: rhythmSchema,

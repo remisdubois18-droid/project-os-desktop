@@ -50,12 +50,8 @@ function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string)
 }
 
 const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m.migrations.map((x) => x.id));
-/**
- * Service du Journal de la session ; port des invités du module des réunions relu des modules installés (SEC-2c, reprise
- * B-1 : une lecture tenue de la seule invitation n'ouvre pas le Journal — voir `audit.ts`).
- */
-const audit = (_ctx: ModuleContext, s: WorkspaceSession) =>
-  s.service('backup.audit', (x) => new AuditService(x));
+/** Service du Journal de la session. */
+const audit = (s: WorkspaceSession) => s.service('backup.audit', (x) => new AuditService(x));
 const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split('/'));
 
 /** Causes liées à la longueur du chemin, pour lesquelles la longueur est citée (revue MC79-CO-9). */
@@ -504,7 +500,7 @@ export const backupModule: BackendModule = {
                 entityId: s.info.id,
                 action: 'data.exported',
                 data: {
-                  // Export en clair : le Journal, lisible par tout compte qui lit l'espace, n'indique pas où trouver
+                  // Export en clair : le Journal n'indique pas où trouver
                   // le fichier lisible (nom seul ; relecture SAV-1, demande D-8 à SEC pour le reste du Journal).
                   ...(r.encrypted ? { path: r.path } : {}),
                   fileName: basename(r.path),
@@ -580,8 +576,6 @@ export const backupModule: BackendModule = {
       // Mandat D-288, x-b4 (EXT-B4 sans Q9) : rejouer le diagnostic des pièces sur l'espace ouvert, en lecture seule.
       'backup.diagnoseDocuments': async () => {
         const s = ctx.requireSession();
-        // Droit de sauvegarder l'espace (comme l'annulation d'un passage programmé) : un compte qui ne l'a pas n'obtient rien.
-        await ctx.app.checkAccess('backup.create', { destination: s.info.directory });
         return ops.run('inspect', DIAGNOSTIC_PHASE, async (ctl) => {
           // Espace fermé ou autre espace ouvert pendant le rejeu : le diagnostic ne vaudrait plus pour l'espace ouvert.
           const stillOpen = () => {
@@ -630,23 +624,10 @@ export const backupModule: BackendModule = {
       // SAV-6b : dossier d'un espace sous un service de nuage ? Dit seulement (jamais un refus), sans espace ouvert comme avec.
       'backup.checkDirectory': (p) => checkDirectory(p.path, p.name),
       'backup.progress': () => ops.progress(),
-      // `backup.cancel` reste toujours permise pour une opération lancée par la personne ; un passage de la sauvegarde
-      // programmée ne s'annule qu'avec le droit de sauvegarder l'espace (contrôle ici, catalogue inchangé ; fiche SAV, § 4.A 6).
-      'backup.cancel': async () => {
-        if (ops.scheduledRunning()) {
-          // Passage d'un espace resté en cours après l'ouverture d'un autre (D-253) : le droit de l'espace ouvert ne vaut pas
-          // pour lui ; il s'annule depuis son espace.
-          if (ctx.app.currentSession?.info.id !== ops.scheduledWorkspaceId()) {
-            throw new PosError('FORBIDDEN', 'La sauvegarde programmée en cours concerne un autre espace : ouvrez cet espace pour l’annuler, ou attendez sa fin.');
-          }
-          try {
-            await ctx.app.checkAccess('backup.create', { destination: ctx.requireSession().info.directory });
-          } catch (e) {
-            if (PosError.is(e) && e.code === 'FORBIDDEN') {
-              throw new PosError('FORBIDDEN', 'La sauvegarde programmée en cours ne peut être annulée que par un compte qui a le droit de sauvegarder l’espace : attendez sa fin ou demandez à l’administrateur.');
-            }
-            throw e;
-          }
+      'backup.cancel': () => {
+        // Passage d'un espace resté en cours après l'ouverture d'un autre (D-253) : il s'annule depuis son espace.
+        if (ops.scheduledRunning() && ctx.app.currentSession?.info.id !== ops.scheduledWorkspaceId()) {
+          throw new PosError('FORBIDDEN', 'La sauvegarde programmée en cours concerne un autre espace : ouvrez cet espace pour l’annuler, ou attendez sa fin.');
         }
         return { cancelled: ops.cancel() };
       },
@@ -705,8 +686,8 @@ export const backupModule: BackendModule = {
       },
       'backup.reminderAnswer': (p) => schedule.answerReminder(p.answer),
 
-      'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),
-      'backup.auditFacets': () => audit(ctx, ctx.requireSession()).facets(),
+      'backup.auditQuery': (p) => audit(ctx.requireSession()).query(p),
+      'backup.auditFacets': () => audit(ctx.requireSession()).facets(),
       'backup.auditExportCsv': (p) =>
         // Opération longue comme les autres exports (CH-100) : progression consultable, annulation
         // coopérative — le temporaire interrompu est supprimé, jamais de CSV partiel à destination.
@@ -725,11 +706,11 @@ export const backupModule: BackendModule = {
           // clair sur disque, jamais le document entier en mémoire — un lot de lignes à la fois.
           let rows = 0;
           const written = await writePosencExport(target, 'audit-csv', p.password, 'Impossible d’écrire le fichier à l’emplacement choisi.', (emit) => {
-            rows = audit(ctx, s).streamCsv(filters, emit, ctl);
+            rows = audit(s).streamCsv(filters, emit, ctl);
           });
           return { path: written.path, rows, replaced: written.replaced, encrypted: true };
         }),
-      'backup.auditIntegrity': (p) => audit(ctx, ctx.requireSession()).integrityForCaller(ctx.app.modules, p?.compareAt),
+      'backup.auditIntegrity': (p) => audit(ctx.requireSession()).integrity(ctx.app.modules, p?.compareAt),
     };
   },
 };

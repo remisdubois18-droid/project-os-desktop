@@ -66,31 +66,22 @@ export const POINT_STATE_LABELS: Record<PointState, string> = {
 };
 export const POINT_LEVEL_LABELS = { info: 'Pour information', required: 'Obligatoire' } as const;
 
-/**
- * Décisions offertes pour un point : « pour information » n'a ni prérequis bloquant ni exception ; « obligatoire » comme une sortie.
- * Approbation réservée à une autre personne (mandat D-288) : seul « Refusé » reste proposé.
- */
-export function pointKinds(p: Pick<PointOverview, 'level' | 'canApprove' | 'derogable' | 'approval'>): MilestoneDecisionKind[] {
-  if (p.approval && !p.approval.canDecide) return ['rejected'];
+/** Décisions offertes pour un point : « pour information » n'a ni prérequis bloquant ni exception ; « obligatoire » comme une sortie. */
+export function pointKinds(p: Pick<PointOverview, 'level' | 'canApprove' | 'derogable'>): MilestoneDecisionKind[] {
   if (p.level === 'info') return ['approved', 'approved_with_reserves', 'rejected'];
   return [...(p.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(p.derogable && !p.canApprove ? (['derogation'] as const) : [])];
 }
 
 /** Décisions offertes pour la sortie de l'étape courante (même règle que les points ; un point obligatoire manquant n'a pas d'exception de sortie). */
-export function exitKinds(o: Pick<PhaseOverview, 'canApprove' | 'derogable' | 'missingPoints' | 'approval'>): MilestoneDecisionKind[] {
-  if (o.approval && !o.approval.canDecide) return ['rejected'];
+export function exitKinds(o: Pick<PhaseOverview, 'canApprove' | 'derogable' | 'missingPoints'>): MilestoneDecisionKind[] {
   return [...(o.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(o.derogable && !o.canApprove && (o.missingPoints ?? []).length === 0 ? (['derogation'] as const) : [])];
 }
 
 /** « Sponsor (Marie Martin) » ; rôle non nommé : « Sponsor (non attribué) ». */
 const roleWords = (r: { label: string; person: string | null }) => `${r.label} (${r.person ?? 'non attribué'})`;
 
-/**
- * Approbation réservée d'un jalon, dite à l'écran (mandat D-288, EXT-A-1, EXT-A-6 à EXT-A-8) : qui décide, les délégataires prévus et,
- * pour qui ne peut pas valider, la raison donnée par le noyau. `refusalOpen` : sortie d'étape et point, où un refus reste possible ;
- * `showReason` faux : la raison est dite ailleurs (clôture) ou ne sert à rien (projet clôturé).
- */
-export function ApprovalNote({ approval, what, refusalOpen, showReason }: { approval: MilestoneApprovalView; what: string; refusalOpen: boolean; showReason: boolean }) {
+/** Approbation réservée d'un jalon, dite à l'écran (mandat D-288) : qui décide et les délégataires prévus. */
+export function ApprovalNote({ approval, what }: { approval: MilestoneApprovalView; what: string }) {
   // Pendant l'absence du titulaire (j4a, relance 1, C5) : une seule source, le relevé de l'absence ; un changement depuis est dit à part.
   const away = approval.holderAbsence;
   const delegates = away ? away.delegates : approval.delegates;
@@ -100,7 +91,6 @@ export function ApprovalNote({ approval, what, refusalOpen, showReason }: { appr
       <p>
         Approbation {what} réservée au rôle {roleWords(approval.role)}
         {delegates.length > 0 ? ` ; délégataires prévus par la méthode : ${delegates.map(roleWords).join(', ')}` : ''}.
-        {approval.as === 'delegate' && approval.delegateRole ? ` Vous décidez par délégation (rôle « ${approval.delegateRole.label} ») : le motif est obligatoire.` : ''}
       </p>
       {/* Absence datée du titulaire en vigueur aujourd'hui (mandat D-288, j4a ; D-297) : texte du noyau, rien sans absence. */}
       {away && (
@@ -109,19 +99,8 @@ export function ApprovalNote({ approval, what, refusalOpen, showReason }: { appr
           {changed ? ` ${changed}` : ''}
         </p>
       )}
-      {showReason && !approval.canDecide && approval.reason && (
-        <p data-approval="reason" role="note">
-          {approval.reason}
-          {refusalOpen ? ' Vous pouvez seulement enregistrer un refus.' : ''}
-        </p>
-      )}
     </div>
   );
-}
-
-/** Décision par délégation (mandat D-288, EXT-A-7) : le motif est obligatoire, quel que soit le genre choisi. */
-function delegateComment(approval: MilestoneApprovalView | undefined): { commentLabel?: string; commentAlwaysRequired?: boolean } {
-  return approval?.as === 'delegate' ? { commentLabel: 'Motif de la décision par délégation', commentAlwaysRequired: true } : {};
 }
 
 export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
@@ -792,7 +771,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
                       </span>
                     )}
                     {p.description && <div className="small muted">{p.description}</div>}
-                    {p.approval && <ApprovalNote approval={p.approval} what="de ce point" refusalOpen showReason={canDecide} />}
+                    {p.approval && <ApprovalNote approval={p.approval} what="de ce point" />}
                     <CheckList checks={p.checks} ctx={ctx} />
                     {canDecide && (
                       <Button size="sm" onClick={() => setDecidingPoint(p)}>
@@ -818,7 +797,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               {missingPointsText(missing)}
             </p>
           )}
-          {o.approval && <ApprovalNote approval={o.approval} what="du jalon" refusalOpen showReason={canDecide} />}
+          {o.approval && <ApprovalNote approval={o.approval} what="du jalon" />}
           <CheckList checks={o.checks} ctx={ctx} />
           {ctx.project.status === 'active' && (
             <DecisionRequestButton
@@ -832,7 +811,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               <Button variant="primary" onClick={() => setDeciding(true)}>
                 Décider le jalon…
               </Button>
-              {!o.canApprove && (!o.approval || o.approval.canDecide) && (
+              {!o.canApprove && (
                 <span className="small muted">
                   {' '}
                   {missing.length > 0
@@ -857,7 +836,6 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           title={`Point « ${decidingPoint.label} »`}
           kinds={pointKinds(decidingPoint)}
           why={pointWhy(decidingPoint, pointKinds(decidingPoint))}
-          {...delegateComment(decidingPoint.approval)}
           onClose={() => setDecidingPoint(null)}
           onSubmit={async (kind, comment, reserves) => {
             const view = await call('phases.decide', {
@@ -881,7 +859,6 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           title={`Jalon « ${o.milestoneLabel} »`}
           kinds={kinds}
           why={exitWhy(o, kinds)}
-          {...delegateComment(o.approval)}
           onClose={() => setDeciding(false)}
           onSubmit={async (kind, comment, reserves) => {
             const view = await call('phases.decide', {

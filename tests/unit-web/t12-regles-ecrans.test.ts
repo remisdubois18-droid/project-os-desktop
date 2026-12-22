@@ -15,7 +15,7 @@ import { toDraft, toSpec, type Draft } from '../../src/renderer/features/project
 const C = '00000000-0000-4000-8000-000000000001';
 const D = '00000000-0000-4000-8000-000000000002';
 const L = '00000000-0000-4000-8000-0000000000a1';
-const base: BoardMenuState = { status: 'active', canColumns: false, copy: false, canLabels: false, canClose: true, canReopen: false };
+const base: BoardMenuState = { status: 'active', canColumns: false, copy: false, canLabels: false };
 
 describe('T12a : entrée du menu du tableau', () => {
   it('libellés statique et calculé « en pause »', () => {
@@ -27,7 +27,7 @@ describe('T12a : entrée du menu du tableau', () => {
     expect(boardMenuEntries({ ...base, canRules: true })).toContain('rules');
     expect(boardMenuEntries({ ...base })).not.toContain('rules');
     expect(boardMenuEntries({ ...base, canRules: true, copy: true })).not.toContain('rules');
-    expect(boardMenuEntries({ ...base, canRules: true, status: 'closed', canClose: false, canReopen: true })).toContain('rules');
+    expect(boardMenuEntries({ ...base, canRules: true, status: 'closed' })).toContain('rules');
   });
 });
 

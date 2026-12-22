@@ -15,24 +15,19 @@ function createFinanceHandlers(ctx: ModuleContext): Handlers<keyof FinanceApi & 
   return {
     'finance.config': (p) => f().config(p.projectId),
     'finance.validateConfig': (p) => ({ issues: validateFinanceBlock(p.block, p.definition) }),
-    // BAO-8, étape 3 : coût des ressources en totaux, lu par `resources.project`. De sa réponse, le droit des taux (`rateAccess`,
-    // toujours vrai en V1, D-428) est lu d'abord (`resourceCostForBudget`) ; méthode sans charge → « non configuré » (relance 1, m1).
-    // Un échec de cette lecture facultative ne casse pas le budget (relance 1, m2) : « non lu : sa lecture a échoué » ; un refus
-    // (`FORBIDDEN`) : « non montré (droit) ». L'erreur n'est ni rendue ni journalisée ici (son texte pourrait porter un nom ou un taux).
-    // Seulement quand l'opération est la lecture du budget ou son export : lu au sein d'une autre opération (point d'avancement,
-    // tableau de bord), le budget est rendu sans ce coût, qui n'a rien à faire dans ces usages.
+    // Coût des ressources ajouté au budget seulement pour sa lecture ou son export, pas au sein d'une autre opération (point, tableau de bord).
+    // Une lecture en échec ne casse pas le budget : « non lu ». L'erreur n'est ni rendue ni journalisée (elle peut porter un nom ou un taux).
     'finance.budget': async (p) => {
       const summary = f().budget(p.projectId);
       const root = ctx.requireSession().callInfo().method;
       if (!summary.configured || (root !== 'finance.budget' && root !== 'finance.exportBudget')) return summary;
       let cost: ResourceCostTotals | null = null;
-      let unavailable = false;
       try {
         cost = resourceCostForBudget(await ctx.app.call('resources.project', { projectId: p.projectId }));
-      } catch (error) {
-        unavailable = (error as { code?: unknown } | null)?.code !== 'FORBIDDEN';
+      } catch {
+        cost = null;
       }
-      return withResourcesOutlook(summary, cost, { unavailable });
+      return withResourcesOutlook(summary, cost);
     },
     'finance.workload': (p) => f().workload(p.projectId),
     'finance.earnedValue': (p) => earnedValue(ctx, p),

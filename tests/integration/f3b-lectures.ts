@@ -248,7 +248,6 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'timesheets.summary',
   'timesheets.week',
   'ui.getPreferences',
-  'ui.listTemplates',
   'ui.unsaved',
   'vault.status',
   'workcal.get',
