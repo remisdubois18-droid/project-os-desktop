@@ -13,6 +13,7 @@ import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -149,7 +150,7 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
   await page.keyboard.press('Enter');
   await expect(dialog.getByLabel('Personne ou groupe')).toHaveValue(NOMS.claire);
   await dialog.getByLabel('Intérêt').selectOption({ label: 'Faible' });
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await expect(caseDe('forte', 'fort')).toHaveAttribute('data-count', '0');
   await expect(caseDe('forte', 'faible')).toHaveAttribute('data-count', '1');

@@ -1,5 +1,5 @@
 /** Champs de la page suivis pour le verrouillage de l'espace (FDP-04) : lesquels, comment les nommer et les lire. */
-import type { FieldKind, TrackedField } from './typing-ledger';
+import type { FieldKind, FieldSaving, TrackedField } from './typing-ledger';
 
 /** Rien à garder : boutons, recherche et filtres (relancés d'un geste, jamais enregistrés). */
 const IGNORED_TYPES = new Set(['search', 'button', 'submit', 'reset', 'hidden', 'image']);
@@ -78,6 +78,18 @@ export function fieldAt(target: EventTarget | null): HTMLElement | null {
   return el;
 }
 
+/**
+ * Écran qui enregistre chaque champ seul (fiche d'un élément) : cadre du champ, qui dit où en est sa valeur (`data-typing-saving`). Il ne
+ * vaut que pour le contrôle nommé par `data-typing-control`, pas pour une saisie à part posée dans le même cadre (nom d'une nouvelle
+ * personne, fenêtre d'un lien).
+ */
+function savingFrame(el: HTMLElement): HTMLElement | null {
+  const frame = el.closest<HTMLElement>('[data-typing-control]');
+  const control = frame?.dataset.typingControl;
+  if (!frame || !control || !el.closest(`[id="${CSS.escape(control)}"]`)) return null;
+  return el.closest(DIALOG) === frame.closest(DIALOG) ? frame : null;
+}
+
 /** Un mot de passe montré en clair (« Afficher le mot de passe ») reste un mot de passe. */
 const secrets = new WeakSet<HTMLElement>();
 
@@ -87,15 +99,18 @@ export function trackedField(el: HTMLElement): TrackedField {
   const dialog = el.closest(DIALOG);
   const kind = secrets.has(el) ? 'secret' : kindOf(el, label);
   if (kind === 'secret') secrets.add(el);
+  // Noté dès maintenant : un éditeur remplacé (texte mis en forme, puis texte avec ses marques) quitte la page, son cadre reste.
+  const frame = savingFrame(el);
   return {
     // Une case ou un bouton radio garde son identité par l'élément : plusieurs partagent parfois le même groupe.
-    id: el.id,
+    id: frame?.dataset.typingControl ?? el.id,
     kind,
     inDialog: dialog !== null,
     label: () => (el.isConnected ? (choice ? legendOf(el) || 'Choix' : labelOf(el)) : label),
     connected: () => el.isConnected,
     present: () => el.isConnected || dialog?.isConnected === true,
     awaitsButton: () => awaitsButton(el),
+    saving: () => (frame?.dataset.typingSaving as FieldSaving | undefined) ?? null,
     // Un secret n'est jamais lu : seulement « rempli » ou non.
     read: () => (kind === 'secret' ? ((el as HTMLInputElement).value ? '•' : '') : readOf(el)),
   };

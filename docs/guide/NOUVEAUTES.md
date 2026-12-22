@@ -267,14 +267,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   documents et l’activité récente sont sous « Voir le détail ».
 - Fiche d’une action : le responsable et l’échéance sont juste sous le titre ; la barre de mise en forme n’apparaît que
   quand vous écrivez dans la description ; copier, garder comme modèle, sous-éléments et répétition sont sous « Plus
-  d’options ». « Enregistrer » est grisé quand il n’y a rien à enregistrer, et « Donnez un titre » est écrit sous
-  « Créer » grisé.
+  d’options ». « Donnez un titre » est écrit sous « Créer » grisé.
 - Après une suppression, la notification nomme l’élément et propose « Annuler » pendant au moins 10 secondes, ainsi que
   « Voir les éléments supprimés ».
-- Fiche d’un élément : si l’élément est modifié ailleurs pendant votre saisie (bouton de la carte, Gantt, autre écran), un
-  bandeau le dit, les champs que vous n’avez pas touchés montrent la version à jour, et « Enregistrer » n’envoie que vos
-  changements : une échéance changée ailleurs n’est plus remise à l’ancienne date sans prévenir. Si le même champ a été
-  changé des deux côtés, la fiche montre les deux valeurs et demande votre accord avant de remplacer.
+- Fiche d’un élément : si l’élément est modifié ailleurs pendant votre saisie (bouton de la carte, Gantt, autre écran), les
+  champs que vous n’avez pas touchés montrent la version à jour, et seuls vos changements sont enregistrés : une échéance
+  changée ailleurs n’est plus remise à l’ancienne date sans prévenir. Si le même champ a été changé des deux côtés, la fiche montre les deux valeurs et demande votre accord avant de remplacer.
 - Quand une lecture échoue, l’écran le dit (« Impossible de lire … ») avec un bouton « Réessayer », au lieu d’afficher un
   faux « Aucun jalon à venir », « Aucune proposition » ou une fiche sans boutons de statut. Concerne pour l’instant le
   tableau de bord, la fiche d’un élément et la clôture du projet.
@@ -439,6 +437,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   « Créer une action de traitement » et « Le risque s’est réalisé » sont aussi dans la fiche du risque.
 - Budget et marchés : chaque montant affiché, imprimé ou exporté porte ses deux décimales (« 2 000,00 € »), pour que les lignes
   affichées fassent toujours le total affiché.
+- Fiche d’un élément : tout s’enregistre seul, sans bouton « Enregistrer ». Une phrase en bas de la fiche dit « Enregistré à
+  14 h 32 » ou ce qui empêche d’enregistrer ; « Annuler la dernière modification » remet la valeur d’avant.
 - Liste des personnes, « Tout ce qui la concerne » : cherche le nom d’une personne et ses autres écritures dans tout
   l’espace (champs, commentaires, notes, comptes rendus, Journal) et l’enregistre dans un fichier chiffré, pour répondre à
   une demande d’accès. Un surnom ou une faute de frappe n’est pas trouvé : le résultat est à relire par une personne.
