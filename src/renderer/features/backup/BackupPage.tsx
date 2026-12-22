@@ -1,6 +1,7 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
 import { useContext, useEffect, useState } from 'react';
 import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
+import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { RETENTION_RULES } from '../../../core/retention/rules';
@@ -427,6 +428,22 @@ export function DeleteAutomaticConfirm({ backup, busy, onCancel, onConfirm }: { 
   );
 }
 
+/** Dossiers de projet (D-485) dont la sauvegarde n'a pas tout pris : chacun est nommé, avec la raison. */
+function BackupFolderNotes({ folders }: { folders: readonly ProjectFolderBackupReport[] }) {
+  const notes = folders.flatMap((f) => [
+    ...(f.taken ? [] : [`${f.name} : les fichiers de son dossier ne sont pas dans cette sauvegarde. ${f.message ?? ''}`.trim()]),
+    ...(f.missing.length > 0 ? [`${f.name} : introuvables dans son dossier, donc pas sauvegardés : ${f.missing.join(', ')}.`] : []),
+  ]);
+  if (notes.length === 0) return null;
+  return (
+    <ul className="banner banner-warning" data-testid="backup-folders-missing">
+      {notes.map((n) => (
+        <li key={n}>{n}</li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Résultat de la dernière opération. Après une vérification, « Restaurer cette sauvegarde… » n'est proposé qu'avec le droit de
  * restaurer (`backup.restore`, EQUIPE-DROITS étape 3a) ; le résultat de la vérification reste affiché.
@@ -442,6 +459,7 @@ export function BackupResult({ result, canRestore, onRestore }: { result: Result
             {formatBytes(result.info.size)} · <SummaryLine summary={result.info.summary} />
             {result.info.encrypted ? ' · chiffrée' : ''}
           </p>
+          <BackupFolderNotes folders={result.info.projectFolders ?? []} />
         </>
       )}
       {result.kind === 'inspected' && (

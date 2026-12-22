@@ -460,6 +460,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   font avec Word, Excel et PowerPoint de votre poste. Sans eux, ou pour les dessins (Visio, Publisher, Draw), installez
   LibreOffice (gratuit) : Project OS s’en sert dès qu’il est là. La copie installée par une ancienne version est retirée.
 - Transcription sur ce poste : le moteur livré ne contient plus la synthèse de la parole, dont Project OS ne se servait pas.
+- Chaque projet peut avoir son propre dossier, où vous voulez (Fiche projet, « Choisir le dossier de ce projet… »). Ses
+  documents s’y ouvrent avec Word ou l’Explorateur, même sans Project OS. Vos fichiers déjà présents ne sont jamais
+  remplacés. « Ramener dans l’Espace de travail » fait le chemin inverse.
 
 ## 0.9.0
 

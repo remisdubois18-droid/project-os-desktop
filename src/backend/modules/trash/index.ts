@@ -9,6 +9,7 @@
 import type { TrashApi } from '../../../core/contracts/api/trash';
 import { TRASH_PORT, type TrashPort } from '../../../core/trash/port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { projectFoldersOf } from '../../workspace/project-folders';
 import { trashMigrations } from './migrations';
 import { listTrash, purgeTrash, restoreFromTrash } from './purge';
 import { removePendingFiles } from './pending-files';
@@ -24,7 +25,14 @@ function createTrashHandlers(ctx: ModuleContext): Handlers<keyof TrashApi & stri
     'trash.restore': (p) => restoreFromTrash(ctx.requireSession(), ctx.app.modules, p.kind, p.id),
     'trash.purge': (p) => purgeTrash(ctx.requireSession(), ctx.app.modules, p.projectId, p.targets),
     'trash.empty': (p) => purgeTrash(ctx.requireSession(), ctx.app.modules, p.projectId, 'all'),
-    'trash.purgeProject': (p) => purgeProject(ctx.requireSession(), ctx.app.modules, p.projectId, p.confirmName),
+    'trash.purgeProject': async (p) => {
+      const session = ctx.requireSession();
+      const result = purgeProject(session, ctx.app.modules, p.projectId, p.confirmName);
+      // Dossier du projet (D-485) : l'effacement est fait ; ce qui reste dans un dossier absent est dit, et repris plus tard.
+      const reports = await (projectFoldersOf(session.db)?.finishRemovals() ?? Promise.resolve([])).catch(() => []);
+      const projectFolder = reports.findLast((r) => r.projectId === p.projectId);
+      return projectFolder ? { ...result, projectFolder } : result;
+    },
   };
 }
 

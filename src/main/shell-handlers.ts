@@ -10,6 +10,7 @@ import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
 import { isNetworkPath, isWithinAnyRoot, realPathOf } from '../backend/util/paths';
+import { relationOf } from '../backend/workspace/project-folders';
 import { broadFolderOf } from '../backend/util/system-folders';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
@@ -252,12 +253,15 @@ export function createShellHandlers(
   boardReminders?: BoardDesktopReminders,
   keyShortcuts?: KeyShortcuts,
   updater?: AppUpdater,
+  getProjectFolders: () => readonly string[] = () => [],
 ): Handlers<keyof ShellApi & string> {
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
   // Une seule confirmation de lien à la fois pour toute la fenêtre : l'état est tenu ici, dans le processus principal.
   const openExternal = createOpenExternal(dialog, shell, getWindow);
   // Une seule confirmation de chemin à la fois (SEC-N11) : l'état est tenu ici, dans le processus principal.
   const confirmPath = createConfirmPath(dialog, getWindow);
+  // Dossier de projet (D-485) : seul celui que le chemin désigne est regardé, pour ne pas toucher à un autre, peut-être coupé.
+  const projectFolderOf = (path: string): string | null => getProjectFolders().find((folder) => ['inside', 'same'].includes(relationOf(path, folder))) ?? null;
   return {
     'shell.chooseDirectory': (p) =>
       withWindow(async (w) => {
@@ -286,8 +290,8 @@ export function createShellHandlers(
       // Chemin réel (écart EC-32) : un lien de l'espace vers un fichier extérieur n'ouvre pas ce fichier.
       const documentsDir = getDocumentsDir();
       // Un chemin réseau hors de ces dossiers est refusé sur son texte, sans contacter le serveur (SAP-02).
-      if (!isWithinAnyRoot(p.path, [dir, documentsDir])) {
-        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert, ou de son dossier des documents, peuvent être ouverts ainsi.');
+      if (!isWithinAnyRoot(p.path, [dir, documentsDir, projectFolderOf(p.path)])) {
+        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert, de son dossier des documents ou d’un dossier de projet, peuvent être ouverts ainsi.');
       }
       // Un document voyage entre postes : un programme déposé comme « document » ne doit jamais être lancé par un clic. Refus
       // avant tout appel au système, y compris pour un document reçu avant ce refus ou un lien vers un programme (SEC-OUVERTURE-PROGRAMMES).
@@ -302,7 +306,9 @@ export function createShellHandlers(
     'shell.openExternal': (p) => openExternal(p),
     'shell.showItemInFolder': (p) => {
       // Confiné (SEC-A-5) : fichiers de l'espace ouvert, ou aperçus produits par l'application (aperçu PDF).
-      if (!canShowItemInFolder(p.path, getWorkspaceDir(), tmpdir(), getDocumentsDir())) {
+      const folder = projectFolderOf(p.path);
+      const shown = folder !== null && (relationOf(p.path, folder) === 'same' || isWithinAnyRoot(p.path, [folder]));
+      if (!shown && !canShowItemInFolder(p.path, getWorkspaceDir(), tmpdir(), getDocumentsDir())) {
         throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace ouvert ou les aperçus produits par l’application peuvent être montrés ainsi.');
       }
       shell.showItemInFolder(resolve(p.path));
