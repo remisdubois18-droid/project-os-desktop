@@ -30,7 +30,7 @@ export function buildRegister(s: WorkspaceSession, modules: readonly BackendModu
   }
   return {
     projectId,
-    projects: scope.map((p) => ({ id: p.id, name: p.name })),
+    projects: scope.map((p) => ({ id: p.id, name: p.name, ...(p.code ? { code: p.code } : {}) })),
     entries: sortDecisions(entries),
   };
 }

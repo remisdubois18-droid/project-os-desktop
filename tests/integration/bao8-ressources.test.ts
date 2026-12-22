@@ -166,7 +166,7 @@ describe('BAO-8 étape 3, relance 1 — lecture de `resources.project` en panne 
  * L'exemple de la fiche, 15 000 + 4 000 = 19 000, est rejoué tel quel en mode individuel.)
  */
 describe('BAO-8, sous-étape 4b — budget complet et alerte de l’enveloppe', () => {
-  const ALERT_19000 = 'Budget complet au-delà de l’enveloppe : le budget complet (19 000 €) dépasse « Enveloppe budgétaire » (18 000 €) de 1 000 €.';
+  const ALERT_19000 = 'Budget complet au-delà de l’enveloppe : le budget complet (19 000,00 €) dépasse « Enveloppe budgétaire » (18 000,00 €) de 1 000,00 €.';
   const norm = (t: string) => t.replace(/\s/g, ' ');
   /** Identifiants (UUID, tirés au hasard) retirés avant la recherche des montants : « 5f3c2100-… » contient parfois « 2100 »
    *  (environ 4 identifiants sur 10 000) et rendait un essai rouge sans fuite (vérification g90 du 2026-12-04). */
@@ -248,7 +248,7 @@ describe('BAO-8, sous-étape 4b — budget complet et alerte de l’enveloppe', 
       expect(seen[2]![k], k).toEqual(seen[0]![k]);
     }
     expect(noIds(norm(JSON.stringify(seen)))).not.toMatch(/Budget complet|(?<!\d)(19 ?060|17 ?100|4 ?060|2 ?100)(?!\d)/);
-    expect((seen[0]!.latest as string[]).map(norm)).toEqual(['Budget au JJ/MM/AAAA : prévu 12 000 €, commandé 14 000 €, payé 6 000 €']);
+    expect((seen[0]!.latest as string[]).map(norm)).toEqual(['Budget au JJ/MM/AAAA : prévu 12 000,00 €, commandé 14 000,00 €, payé 6 000,00 €']);
     // Contre-épreuve : au même moment, le budget porte bien l'alerte.
     expect((await w.a.call('finance.budget', { projectId: w.alpha.id })).outlook!.resources!.alerts).toHaveLength(1);
   }, 120_000);

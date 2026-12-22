@@ -15,7 +15,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { budgetCockpitChartModel, chartTable } from '../../src/core/documents/chart-svg';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { procurementCockpitFigures, withRecommendedProcurement } from '../../src/core/procurement';
 import { WEATHER_CARD_EMPTY, WEATHER_CARD_UNREAD, weatherCardText } from '../../src/core/reports/weather';
 import { readSheet } from '../../src/core/imports/xlsx';
@@ -135,7 +135,7 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     const phases = await app.call('phases.overview', { projectId });
     expect(html).toContain(phases.milestoneLabel!);
     expect(html).toContain('<h2>Budget</h2>');
-    expect(html).toMatch(/<td>Montant prévu<\/td><td>1\s500 €<\/td>/);
+    expect(html).toMatch(/<td>Montant prévu<\/td><td>1\s500,00 €<\/td>/);
     expect(html).toContain('Risques principaux (1)');
     expect(html).toContain('Retard du prestataire');
   });
@@ -438,8 +438,8 @@ describe('étape E4 : « Marchés et achats » (lecture `procurement.summary` so
     expect(r.omitted).toEqual([]);
     const rows = xlsxRows(r.path);
     expect(rows).toContainEqual(['Marchés ouverts', String(f.openContracts)]);
-    expect(rows).toContainEqual(['Consommé (marchés ouverts)', `${formatAmount(f.consumed)} ${f.currency}`]);
-    expect(rows).toContainEqual(['Facturé (marchés ouverts)', `${formatAmount(f.invoiced)} ${f.currency}`]);
+    expect(rows).toContainEqual(['Consommé (marchés ouverts)', `${formatMoney(f.consumed)} ${f.currency}`]);
+    expect(rows).toContainEqual(['Facturé (marchés ouverts)', `${formatMoney(f.invoiced)} ${f.currency}`]);
     expect(rows).toContainEqual([`Alertes des marchés et achats (${f.alertCount})`]);
     for (const a of f.alerts) expect(rows.some((x) => x[1] === a.message)).toBe(true);
     await exportP('marches.pdf', { sections: ['procurement'] });

@@ -432,6 +432,15 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Accueil : sur un écran de portable (1366 × 768), le bouton « Créer l'espace » se voit de nouveau sans faire défiler.
 - Réunions : une note tapée juste avant de fermer l’application n’est plus perdue ; la fermeture attend un court instant
   (trois secondes au plus) que sa copie de secours soit écrite dans l’espace.
+- Listes qui mélangent plusieurs projets (Mon travail, rappels, recherche, décisions, portefeuille) : le code du projet
+  précède la référence, par exemple « SIRH · A-3 ». « À faire aujourd’hui » ne montre plus que les retards et le jour même ;
+  la suite est juste dessous, sous « Plus tard cette semaine ».
+- Fiche d’un élément : une date incohérente est expliquée sous le champ à corriger, sans second cadre en haut. Une action créée
+  sans responsable ou sans date le dit, avec un lien « Compléter ».
+- Risques : le tableau montre cinq colonnes à l’ouverture et « Colonnes affichées » permet d’en ajouter ou d’en retirer ;
+  « Créer une action de traitement » et « Le risque s’est réalisé » sont aussi dans la fiche du risque.
+- Budget et marchés : chaque montant affiché, imprimé ou exporté porte ses deux décimales (« 2 000,00 € »), pour que les lignes
+  affichées fassent toujours le total affiché.
 
 ## 0.9.0
 

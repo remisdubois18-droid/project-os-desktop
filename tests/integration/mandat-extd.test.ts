@@ -25,7 +25,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { BaselineComparison, Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatAmount, formatMoney } from '../../src/core/finance/format';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
@@ -233,10 +233,10 @@ describe('EXT-D4 : rapprochement du dossier d’opportunité', () => {
     const html = printer.calls[printer.calls.length - 1]!.html;
     expect(html).toMatch(/Rapprochement figé le \d\d\/\d\d\/\d{4} par Marc/);
     expect(html).not.toContain('ses montants ne sont pas montrés ici');
-    expect(html).toContain(`${formatAmount(11000)} €`);
-    expect(html).toContain(`${formatAmount(3000)} €`);
+    expect(html).toContain(`${formatMoney(11000)} €`);
+    expect(html).toContain(`${formatMoney(3000)} €`);
     expect(html).not.toContain(formatAmount(3400));
-    expect(html).toContain(`${formatAmount(2500)} €`);
+    expect(html).toContain(`${formatMoney(2500)} €`);
   });
 
   /** État de la section, comme l'écran : personne de l'écran, droit toujours « yes » (V1 sans comptes ni droits, D-428), puis la règle du noyau. */

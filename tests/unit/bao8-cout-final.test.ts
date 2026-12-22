@@ -15,7 +15,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import {
   budgetExportDocument,
   computeBudget,
-  formatAmount,
+  formatMoney,
   outlookColumns,
   recommendedFinanceBlock,
   resolveFinanceConfig,
@@ -71,7 +71,7 @@ function item(ref: string, fields: FieldValues, state: string | null = 'demande'
 
 const run = (def: MethodDefinition, items: Item[]): BudgetSummary => computeBudget(def, resolveFinanceConfig(def), items, {});
 const one = (fields: FieldValues, def = method()) => run(def, [item('B-1', fields)]).lines[0]!;
-const money = (n: number) => `${formatAmount(n)} €`;
+const money = (n: number) => `${formatMoney(n)} €`;
 
 describe('4a — la méthode d’essai et les clés nouvelles', () => {
   it('les quatre clés sont acceptées sur les bons types de champs', () => {
@@ -221,7 +221,7 @@ describe('4a — dépassement du payé (recalé par la relance 1, D-271)', () =>
   });
 
   it('titre piégé : une ligne sans dépassement dont le titre contient « dépassement à expliquer » n’a aucune alerte paid_overrun', () => {
-    const s = run(method(), [item('B-8', { montant_prevu: 100, montant_engage: 300 }, 'demande', 'Ligne — dépassement à expliquer (coût 1 €)')]);
+    const s = run(method(), [item('B-8', { montant_prevu: 100, montant_engage: 300 }, 'demande', 'Ligne — dépassement à expliquer (coût 1,00 €)')]);
     expect(s.alerts.map((a) => [a.level, a.kind ?? null])).toEqual([['danger', null], ['danger', null]]);
     const doc = budgetExportDocument({ summary: s, projectName: 'P', projectCode: null, today: '2026-11-23', footer: 'f' }).doc;
     const alertes = doc.tables.find((t) => t.heading?.startsWith('Alertes'))!;
@@ -238,7 +238,7 @@ describe('4a — dépassement du payé (recalé par la relance 1, D-271)', () =>
   it('export du tableau de bord (CH-170, CH-213) : « Dépassement à expliquer » par kind ; titre piégé : « Seuil d’alerte » inchangé', () => {
     const s = run(method({ ...FULL, overrunCauseRequired: true }), [
       item('B-3', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 }, 'demande', 'Licences'),
-      item('B-8', { montant_prevu: 100, montant_engage: 50, montant_realise: 0 }, 'demande', 'Ligne — dépassement à expliquer (coût 1 €)'),
+      item('B-8', { montant_prevu: 100, montant_engage: 50, montant_realise: 0 }, 'demande', 'Ligne — dépassement à expliquer (coût 1,00 €)'),
       item('B-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement à expliquer'),
     ]);
     const plan = dashboardExportPlan({ def: base, moduleData: {}, overlay: null, methodVersion: '1' });

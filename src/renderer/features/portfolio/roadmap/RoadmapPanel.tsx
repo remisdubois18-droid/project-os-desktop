@@ -5,6 +5,7 @@
  * `styles.css`), sans ECharts. Chaque ligne a sa phrase pour le lecteur d'écran ; le nom du projet est un bouton
  * (clic ou Entrée) qui ouvre le projet. Lecture par `call`.
  */
+import { qualifiedRef } from '../../../../core/domain/qualified-ref';
 import { useId } from 'react';
 import type { PortfolioRoadmap, PortfolioRoadmapRow } from '../../../../core/contracts/api/portfolio';
 import { formatDateFr } from '../../../../core/domain/dates';
@@ -71,7 +72,7 @@ function Row({ row, scale, today, onOpen, onConflicts }: { row: PortfolioRoadmap
               </span>
             ))}
         {row.milestones.map((m) => (
-          <span key={m.itemId} className="roadmap-mark roadmap-milestone" data-roadmap-milestone={m.ref} style={{ left: `${markOf(scale, m.date)}%` }} title={`${m.ref} ${m.title} : ${formatDateFr(m.date)}`}>
+          <span key={m.itemId} className="roadmap-mark roadmap-milestone" data-roadmap-milestone={m.ref} style={{ left: `${markOf(scale, m.date)}%` }} title={`${qualifiedRef(row, m.ref)} ${m.title} : ${formatDateFr(m.date)}`}>
             ◆
           </span>
         ))}

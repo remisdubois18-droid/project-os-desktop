@@ -82,7 +82,7 @@ describe('partie 11 — balayage du rendu (aucun « engagé » ni « réalisé �
     expect(issues.length).toBeGreaterThan(1);
     const amounts = DATA_CLASSES.find((c) => c.key === 'project.amounts')!;
     expect(offending(texts(cmp.changes.map((c) => c.label), issues, budgetGapLine({ currency: '€', planned: 1, committed: 2, actual: 3 } as never, '2026-11-25'), amounts))).toBeNull();
-    expect(budgetGapLine({ currency: '€', planned: 1, committed: 2, actual: 3 } as never, '2026-11-25')).toBe('Budget au 25/11/2026 : prévu 1 €, commandé 2 €, payé 3 €');
+    expect(budgetGapLine({ currency: '€', planned: 1, committed: 2, actual: 3 } as never, '2026-11-25')).toBe('Budget au 25/11/2026 : prévu 1,00 €, commandé 2,00 €, payé 3,00 €');
   });
 
   it('portefeuille (ligne, totaux, règles) et son export : messages égaux à ceux du budget', () => {
@@ -162,10 +162,10 @@ describe('partie 11 — raccord des pièces (D-271, réponse 10 ; CH-229)', () =
   it('« Commandé selon les pièces » et « facturé selon les pièces : 1 500 € (…), dont payé : 0 € » ; montant compté inchangé', () => {
     const line = run('€');
     expect(line.explanation).toContain('Commandé selon les pièces : 2 commandes non annulées liées');
-    expect(line.explanation).toMatch(/facturé selon les pièces : 1\s500 € \(2 factures non annulées liées\), dont payé : 0 €/);
+    expect(line.explanation).toMatch(/facturé selon les pièces : 1\s500,00 € \(2 factures non annulées liées\), dont payé : 0,00 €/);
     expect(line.explanation).not.toMatch(/réalisé selon|payé selon/);
     expect(line.actual).toBe(1500);
-    expect(run('EUR').explanation).toMatch(/1\s500 EUR \(2 factures/);
+    expect(run('EUR').explanation).toMatch(/1\s500,00 EUR \(2 factures/);
   });
 
   it('description du champ « Ligne budgétaire » d’une pièce : « commande ou facture »', () => {

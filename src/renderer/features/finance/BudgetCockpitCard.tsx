@@ -3,7 +3,7 @@
  * dépassement, issus du même calcul que l'onglet « Budget » (`finance.budget`).
  */
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import { formatAmount } from '../../../core/finance/format';
+import { formatMoney } from '../../../core/finance/format';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
@@ -41,7 +41,7 @@ export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
   }
   const alerts = [...s.alerts].sort((a, b) => (a.level === b.level ? 0 : a.level === 'danger' ? -1 : 1));
   const danger = alerts.some((a) => a.level === 'danger');
-  const amount = (v: number) => `${formatAmount(v)} ${s.currency}`;
+  const amount = (v: number) => `${formatMoney(v)} ${s.currency}`;
   const measures = s.measures.filter((m) => m.available);
   return (
     <DashboardCard title="Budget" count={alerts.length || undefined} tone={danger ? 'danger' : alerts.length ? 'warning' : undefined} testId="budget">

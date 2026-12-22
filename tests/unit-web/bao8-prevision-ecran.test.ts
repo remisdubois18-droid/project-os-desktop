@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe as group, expect, it } from 'vitest';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { computeBudget, formatAmount, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
+import { computeBudget, formatMoney, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { describe } from '../../src/renderer/components/chart/model';
 import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, budgetYearChartModel, hasLineDates, outlookColumns } from '../../src/renderer/features/finance/BudgetOutlookSection';
@@ -45,7 +45,7 @@ const items = [
   item('B-4', {}),
 ];
 const s = computeBudget(def, resolveFinanceConfig(def), items, { enveloppe_budgetaire: 2000 });
-const eur = (n: number) => `${formatAmount(n)} €`;
+const eur = (n: number) => `${formatMoney(n)} €`;
 
 group('BAO-8 — modèle du graphique par année', () => {
   it('une catégorie par année, « Sans année » en dernier ; prévu, engagé, réalisé des lignes ; pas de série du coût final estimé', () => {
@@ -79,7 +79,7 @@ group('BAO-8 — rendu de la prévision', () => {
       ['forecast_variance', -150],
     ] as const) {
       expect(html).toContain(`data-finance="prevision-${key}"`);
-      expect(html).toContain(`${formatAmount(value)} €`);
+      expect(html).toContain(`${formatMoney(value)} €`);
     }
     // Étape 4 (D-269, D-270) : règle du propriétaire écrite ; enveloppe de 2 000 € non dépassée par 1 650 €.
     expect(html).toContain('Coût final estimé d’une ligne : la valeur saisie, sinon le montant commandé, sinon le montant du devis, sinon le montant prévu, et jamais moins que le montant payé.');

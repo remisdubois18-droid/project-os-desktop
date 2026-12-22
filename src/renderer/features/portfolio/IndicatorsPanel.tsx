@@ -12,7 +12,8 @@ import type { Indicator, PortfolioItemRef, PortfolioOverview, PortfolioProjectRo
 import { formatDateFr } from '../../../core/domain/dates';
 import { searchFold } from '../../../core/domain/search-text';
 import { paidOverrunAlertLabel } from '../../../core/finance/budget-export';
-import { formatAmount } from '../../../core/finance/format';
+import { qualifiedRef } from '../../../core/domain/qualified-ref';
+import { formatMoney } from '../../../core/finance/format';
 import { Button, formatDateTime } from '../../components/ui';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
@@ -21,7 +22,7 @@ import { groupTotals, matchesGroups, NO_GROUP } from '../../../core/portfolio/pr
 // BAO-7, étape 3 (CH-259, ajout) : colonne « Météo » de « Détails par projet » (lecture et cellule : fichier de BAO-7).
 import { PortfolioWeatherCell, usePortfolioWeather, type PortfolioWeatherData } from './PortfolioWeather';
 
-const refsTitle = (items: PortfolioItemRef[]) => items.map((i) => `${i.ref} ${i.title}${i.date ? ` (${formatDateFr(i.date)})` : ''}`).join('\n');
+const refsTitle = (row: PortfolioProjectRow, items: PortfolioItemRef[]) => items.map((i) => `${qualifiedRef(row, i.ref)} ${i.title}${i.date ? ` (${formatDateFr(i.date)})` : ''}`).join('\n');
 
 function Cell<T>({ ind, render }: { ind: Indicator<T>; render: (v: T) => ReactNode }) {
   return <>{ind.applicable ? render(ind.value) : <NotApplicable reason={ind.reason} />}</>;
@@ -32,7 +33,7 @@ function CountLink({ row, k, one, many }: { row: PortfolioProjectRow; k: 'overdu
     <Cell
       ind={row[k]}
       render={(items) => (
-        <SourceLink projectId={row.projectId} tab={row.tabs[k]} label={`${plural(items.length, one, many)} — ouvrir le projet ${row.name}`} title={items.length ? refsTitle(items) : undefined} testId={k}>
+        <SourceLink projectId={row.projectId} tab={row.tabs[k]} label={`${plural(items.length, one, many)} — ouvrir le projet ${row.name}`} title={items.length ? refsTitle(row, items) : undefined} testId={k}>
           <span className={items.length ? 'portfolio-alert' : ''}>{items.length}</span>
         </SourceLink>
       )}
@@ -121,7 +122,7 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
               projectId={row.projectId}
               tab={row.tabs.pendingDecisions}
               label={`${plural(decisions.length, 'décision en attente', 'décisions en attente')} — ouvrir le projet ${row.name}`}
-              title={refsTitle(decisions)}
+              title={refsTitle(row, decisions)}
               testId="decisions"
             >
               {plural(decisions.length, 'décision en attente', 'décisions en attente')}
@@ -158,7 +159,7 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
 
 function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: PortfolioWeatherData | undefined }) {
   const open = useOpenProject();
-  const money = (n: number | null, c: string) => (n === null ? '—' : `${formatAmount(n)} ${c}`);
+  const money = (n: number | null, c: string) => (n === null ? '—' : `${formatMoney(n)} ${c}`);
   return (
     <tr data-project={row.name}>
       <th scope="row">
@@ -234,7 +235,7 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
               tab={row.tabs.risks}
               // D-336 (WCAG 2.5.3) : le nom lu reprend mot pour mot le texte affiché, puis dit où mène le lien.
               label={`${r.highest ? `${r.highest.label} × ${r.highest.count}` : 'Aucun coté'} · ${plural(r.open, 'ouvert', 'ouverts')} — niveau de risque le plus élevé et risques ouverts ; ouvrir les risques du projet ${row.name}`}
-              title={r.items.length ? refsTitle(r.items) : undefined}
+              title={r.items.length ? refsTitle(row, r.items) : undefined}
               testId="risks"
             >
               {r.highest ? (

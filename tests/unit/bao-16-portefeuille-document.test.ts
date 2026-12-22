@@ -38,8 +38,8 @@ describe('BAO-16 — indicateurs du portefeuille en document imprimable', () => 
     const doc = portfolioPrintDocument({ overview: overview([r]), rows: [r], footer: 'f' });
     const detail = doc.tables[1]!.rows[0]!;
     // FINITIONS-D280 F3 (BAO-7-D16) : colonne « Météo » juste après « Projet » ; les colonnes suivantes avancent d'une place.
-    expect(detail.slice(6, 10)).toEqual(['—', '250 CHF', '—', 'Non']);
-    expect(JSON.stringify(doc)).not.toMatch(/\b0 CHF/);
+    expect(detail.slice(6, 10)).toEqual(['—', '250,00 CHF', '—', 'Non']);
+    expect(JSON.stringify(doc)).not.toMatch(/\b0,00 CHF/);
     // D-271, réponse 25 (CH-224 élargi) : colonne « Dépassement du payé » juste après « Dépassement » ; sorte absente : « — ».
     expect(doc.tables[1]!.columns.slice(9)).toEqual(['Dépassement', 'Dépassement du payé', 'Dernière activité']);
     expect(detail.slice(9)).toEqual(['Non', '—', '—']);
