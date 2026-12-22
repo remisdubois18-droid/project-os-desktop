@@ -156,6 +156,14 @@ export interface LockedReminderState {
  * Invitation de 9 h (D-316, décision du propriétaire du 2026-12-14 : mot de passe demandé à chaque ouverture) : l'espace n'a pas
  * été déverrouillé à l'heure du rappel, l'écran ne peut rien compter ; le processus principal émet une seule invitation par jour.
  */
+/**
+ * Espace ouvert à l'heure du rappel ou après : la personne est déjà là aujourd'hui. Si l'espace se verrouille ensuite tout seul
+ * (FDP-04, D-465), l'invitation du jour ne part pas ; elle reviendra le lendemain.
+ */
+export function lockedReminderSettled(s: Pick<LockedReminderState, 'workspaceOpen' | 'nowHour' | 'hour'>): boolean {
+  return s.workspaceOpen && s.nowHour >= s.hour;
+}
+
 export function lockedReminderDue(s: LockedReminderState): boolean {
   return s.background && s.enabled && s.daily && s.lastWorkspace && !s.workspaceOpen && !s.opening && s.nowHour >= s.hour && s.lastDay !== s.today;
 }

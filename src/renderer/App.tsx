@@ -53,6 +53,8 @@ export function App() {
         if (!active || current) return;
         setWorkspace((w) => (w === undefined ? null : w));
         setStartupError(startup.reopenError);
+        // Espace verrouillé (FDP-04) : ouvert après le démarrage, il n'est connu que d'ici.
+        setStartupDirectory(startup.lastWorkspace);
       });
     });
     return () => {

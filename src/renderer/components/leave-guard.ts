@@ -8,6 +8,7 @@ import type { FieldValue } from '../../core/contracts/entities';
 import type { FieldDef } from '../../core/contracts/method';
 import { NavigationContext } from '../shell/navigation';
 import { askConfirm } from './confirm-dialog';
+import { nextRank } from './typing-ledger';
 
 export const LEAVE_FORM_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?';
 
@@ -16,7 +17,18 @@ export interface DirtyGuard {
   dirty(): boolean;
   /** « Enregistrer et fermer » proposé seulement quand la fonction est présente ; vrai si l'enregistrement a réussi. */
   save?(): Promise<boolean>;
+  /** Ce que devient la saisie si l'espace se verrouille tout seul (FDP-04, D-465) ; `copy` par défaut. Voir `LockChoice`. */
+  onLock?: LockChoice | undefined;
+  /** Rang d'ouverture du formulaire (`nextRank`) : les frappes suivantes sont à lui. */
+  since?: number | undefined;
 }
+
+/**
+ * Au verrouillage de l'espace : `copy` = les champs touchés vont dans une copie de secours, proposée à la réouverture ; `save` =
+ * enregistré par `save` (brouillon ou nouvelle version, jamais une création ni un envoi) ; `refuse` = saisie faite par des boutons,
+ * qu'une copie des champs ne rendrait pas : l'espace reste ouvert et le dit.
+ */
+export type LockChoice = 'copy' | 'save' | 'refuse';
 
 const guards = new Map<number, DirtyGuard>();
 let seq = 0;
@@ -24,6 +36,25 @@ let seq = 0;
 /** Gardes « sales » en ce moment, dans l'ordre d'enregistrement (la fiche au premier plan en dernier). */
 export function dirtyGuards(): DirtyGuard[] {
   return [...guards.values()].filter((g) => g.dirty());
+}
+
+/** Saisies que rien ne protège à la sortie de l'écran, mais qu'un verrouillage automatique ne doit pas perdre (FDP-04). */
+const lockOnly = new Set<DirtyGuard>();
+
+/** Saisies à mettre à l'abri avant un verrouillage : les formulaires modifiés, et les saisies déclarées pour lui seul. */
+export function guardsForLock(): DirtyGuard[] {
+  return [...dirtyGuards(), ...[...lockOnly].filter((g) => g.dirty())];
+}
+
+/** Déclare une saisie pour le verrouillage seulement : la sortie de l'écran ne change pas. */
+export function useLockSave(dirty: boolean, save: () => Promise<boolean>): void {
+  const ref = useRef({ dirty, save });
+  ref.current = { dirty, save };
+  useEffect(() => {
+    const guard: DirtyGuard = { dirty: () => ref.current.dirty, save: () => ref.current.save(), onLock: 'save' };
+    lockOnly.add(guard);
+    return () => void lockOnly.delete(guard);
+  }, []);
 }
 
 let leaving: Promise<boolean> | null = null;
@@ -69,18 +100,21 @@ export function registerDirtyGuard(guard: DirtyGuard): () => void {
  * (`setLeaveGuard` — chaque déclaration repousse la composition) et retirée au démontage. `dirty` paresseux : relu à
  * chaque consultation — une navigation juste après un enregistrement voit alors « propre » avant le re-rendu.
  */
-export function useDirtyGuard(dirty: boolean | (() => boolean), save?: (() => Promise<boolean>) | undefined): void {
+export function useDirtyGuard(dirty: boolean | (() => boolean), save?: (() => Promise<boolean>) | undefined, onLock: LockChoice = 'copy'): void {
   const setLeaveGuard = useContext(NavigationContext)?.setLeaveGuard;
   const ref = useRef({ dirty, save });
   ref.current = { dirty, save };
+  // Rang gardé tant que le formulaire est affiché : la garde se redéclare à chaque rendu du cadre.
+  const since = useRef(0);
+  since.current ||= nextRank();
   useEffect(() => {
-    const release = registerDirtyGuard({ dirty: () => (typeof ref.current.dirty === 'function' ? ref.current.dirty() : ref.current.dirty), get save() { return ref.current.save; } });
+    const release = registerDirtyGuard({ onLock, since: since.current, dirty: () => (typeof ref.current.dirty === 'function' ? ref.current.dirty() : ref.current.dirty), get save() { return ref.current.save; } });
     setLeaveGuard?.(() => confirmLeaveGuards());
     return () => {
       release();
       setLeaveGuard?.(guards.size > 0 ? () => confirmLeaveGuards() : null);
     };
-  }, [setLeaveGuard]);
+  }, [setLeaveGuard, onLock]);
 }
 
 /** Brouillon d'un formulaire gardé (RCI-05) : valeur, écriture, « modifié », remise à une base. */
@@ -158,6 +192,8 @@ export interface CloseBridge {
 export interface ClosePresenter {
   dirty(): boolean;
   ask(): void;
+  /** Saisie aussi déclarée par `useDirtyGuard` : le verrouillage de l'espace la règle par là. Absent : il est refusé (urne ouverte). */
+  guarded?: true;
 }
 
 const closeBridge = (): CloseBridge | undefined => (globalThis as { projectOsClose?: CloseBridge }).projectOsClose;
@@ -170,6 +206,11 @@ export function registerClosePresenter(p: ClosePresenter): () => void {
   return () => {
     if (presenter === p) presenter = null;
   };
+}
+
+/** Un écran qui protège lui-même sa saisie interdit-il le verrouillage de l'espace (FDP-04) ? */
+export function presenterRefusesLock(): boolean {
+  return presenter !== null && presenter.guarded !== true && presenter.dirty();
 }
 
 /**

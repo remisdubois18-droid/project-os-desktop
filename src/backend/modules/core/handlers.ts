@@ -60,6 +60,8 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.setPassword': (p) => ctx.app.setWorkspacePassword(p.current, p.password, p.renewKey === true),
     'workspace.stationProtection': () => ctx.app.stationProtection(),
     'workspace.rememberOnStation': (p) => ctx.app.setRememberOnStation(p.remember, p.password),
+    'workspace.lockSettings': () => ctx.app.lockSettings(),
+    'workspace.setLockAfter': (p) => ctx.app.setLockAfter(p.minutes),
     'workspace.close': () => ctx.app.closeWorkspace(),
     'workspace.cancelOpening': () => ctx.app.cancelOpening(),
     'workspace.forgetRecent': (p) => ctx.app.forgetRecent(p.directory),

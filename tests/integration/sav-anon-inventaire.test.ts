@@ -49,7 +49,7 @@ const TABLES_FIGEES = [
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
-  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_meta', 'ui_preferences', 'ui_station_preferences',
+  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_meta', 'ui_preferences', 'ui_station_preferences', 'ui_unsaved_copies',
   'ui_team_templates', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // Vagues D-258 et D-259 (intégration D-260).
@@ -78,6 +78,7 @@ const HORS_EXPORT: Record<string, string> = {
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
   meeting_private_notes: 'notes privées de l’animateur, propres au poste (r3-avant, D-299) ; la sauvegarde complète les garde',
   meeting_unsaved_copies: 'copies de secours des saisies de réunion non enregistrées, propres au poste (SAP-01, audit du 21/12/2026) ; la sauvegarde complète les garde',
+  ui_unsaved_copies: 'saisies mises à l’abri avant le verrouillage de l’espace, propres au poste (FDP-04, audit du 21/12/2026) ; la sauvegarde complète les garde',
   event_chain: 'empreintes chaînées du Journal propres au poste (D-397) : recalculées sur le poste qui reçoit',
   document_origin_marks: 'marque « venu d’Internet » relevée à l’import sur ce poste (SEC-N17, D-377) : un autre poste juge lui-même un document reçu',
   template_origin_marks: 'marque « venu d’Internet » relevée à l’import d’un modèle sur ce poste (ATQ-02) : un autre poste juge lui-même un modèle reçu',
