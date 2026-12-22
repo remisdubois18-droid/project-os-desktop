@@ -98,6 +98,24 @@ describe('renommage d’un dossier', () => {
   });
 });
 
+describe('retrait d’un fichier', () => {
+  it('version en lecture seule, puis fichier que l’autre poste lit encore', async () => {
+    const d = dossierEssai('retrait');
+    await a.faire('ecrireVersion', { cible: join(d.a, 'v1.bin'), lettre: 'A', taille: 1000 });
+    const fige = await a.demander('retirer', { chemin: join(d.a, 'v1.bin') });
+    noter('Retirer une version rangée en lecture seule', 'réussi', dire(fige), fige.ok);
+    await a.faire('ecrire', { cible: join(d.a, 'lu.bin'), lettre: 'A', taille: 1000 });
+    await b.faire('ouvrir', { chemin: join(d.b, 'lu.bin') });
+    const retire = await a.demander('retirer', { chemin: join(d.a, 'lu.bin') });
+    const etat = await a.faire<string>('presence', { chemin: join(d.a, 'lu.bin') });
+    const memeNom = await a.demander('ecrire', { cible: join(d.a, 'lu.bin'), lettre: 'B', taille: 1000 });
+    noter('Retirer un fichier que l’autre poste lit encore, puis réécrire sous le même nom', 'retiré, nom libre tout de suite', `retrait : ${dire(retire)} ; ensuite : ${etat} ; même nom : ${dire(memeNom)}`, retire.ok && memeNom.ok);
+    await b.faire('fermer', { chemin: join(d.b, 'lu.bin') });
+    const apres = await a.demander('ecrire', { cible: join(d.a, 'lu.bin'), lettre: 'C', taille: 1000 });
+    noter('Même nom, une fois la lecture finie', 'réussi', dire(apres), apres.ok);
+  });
+});
+
 describe('verrou de l’Espace de travail', () => {
   it('deux postes se disputent le même verrou 20 s : jamais tenu par les deux', async () => {
     const d = dossierEssai('verrou');
