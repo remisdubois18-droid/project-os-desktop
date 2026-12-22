@@ -113,6 +113,31 @@ export async function probe(path: string, expectedSize: number, sharedRoot: stri
 
 const OWNER_COLUMNS = ['item_id', 'document_id', 'meeting_id'];
 
+type ManagedFiles = NonNullable<NonNullable<BackendModule['replication']>['managedFiles']>[number];
+
+/** Fichier désigné par une ligne reprise, où le trouver, et la ligne de l'élément qui le porte. Le disque n'est pas touché. */
+export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: readonly string[], row: readonly unknown[]): { entry: ProjectFileInventoryEntry; absolute: string; owner: string | null } {
+  const at = (col: string): unknown => row[columns.indexOf(col)];
+  const relative = String(at(d.pathColumn));
+  const absolute = d.locate ? d.locate(session, relative) : join(session.info.directory, ...relative.split('/'));
+  const owner = OWNER_COLUMNS.find((col) => columns.includes(col));
+  const sha256 = at(d.sha256Column);
+  return {
+    entry: {
+      table: d.table,
+      rowId: String(at('id') ?? row[0]),
+      itemRef: null,
+      name: String(at('file_name') ?? basename(relative)),
+      size: Number(at(d.sizeColumn)),
+      sha256: typeof sha256 === 'string' ? sha256 : null,
+      location: isWithinDirectory(session.info.directory, absolute) ? 'workspace' : 'shared',
+      presentAtOrigin: 'unreachable',
+    },
+    absolute,
+    owner: owner ? String(at(owner)) : null,
+  };
+}
+
 /** Fichiers désignés par les lignes reprises (déclarations `managedFiles` des tables reprises), sans en lire le contenu. */
 async function inventoryOf(session: WorkspaceSession, modules: readonly BackendModule[], c: Collected): Promise<ProjectFileInventoryEntry[]> {
   const out: ProjectFileInventoryEntry[] = [];
@@ -128,23 +153,11 @@ async function inventoryOf(session: WorkspaceSession, modules: readonly BackendM
     for (const d of m.replication?.managedFiles ?? []) {
       const t = c.tables.find((x) => x.name === d.table);
       if (!t) continue;
-      const ix = (col: string) => t.columns.indexOf(col);
-      const owner = OWNER_COLUMNS.find((col) => ix(col) >= 0);
       for (const r of t.rows) {
-        const relative = String(r[ix(d.pathColumn)]);
-        const absolute = d.locate ? d.locate(session, relative) : join(session.info.directory, ...relative.split('/'));
-        const inWorkspace = isWithinDirectory(session.info.directory, absolute);
-        const size = Number(r[ix(d.sizeColumn)]);
-        out.push({
-          table: d.table,
-          rowId: String(r[ix('id')] ?? r[0]),
-          itemRef: owner ? (refOf.get(String(r[ix(owner)])) ?? null) : null,
-          name: String(r[ix('file_name')] ?? basename(relative)),
-          size,
-          sha256: typeof r[ix(d.sha256Column)] === 'string' ? String(r[ix(d.sha256Column)]) : null,
-          location: inWorkspace ? 'workspace' : 'shared',
-          presentAtOrigin: await probe(absolute, size, inWorkspace ? null : sharedRoot),
-        });
+        const { entry, absolute, owner } = fileOfRow(session, d, t.columns, r);
+        entry.itemRef = owner === null ? null : (refOf.get(owner) ?? null);
+        entry.presentAtOrigin = await probe(absolute, entry.size, entry.location === 'workspace' ? null : sharedRoot);
+        out.push(entry);
       }
     }
   }
@@ -211,6 +224,57 @@ export interface CommonState {
   rowsSha256: string;
 }
 
+export interface FiledProject {
+  id: string;
+  name: string;
+  code: string | null;
+  status: string;
+  method_key: string;
+  method_version: string;
+}
+
+/** Projet dont on fabrique le fichier : connu ici, et pas supprimé. */
+export function requireProject(session: WorkspaceSession, projectId: string): FiledProject {
+  const project = session.db.get<FiledProject & { deleted_at: string | null }>('SELECT id, name, code, status, method_key, method_version, deleted_at FROM projects WHERE id = ?', projectId);
+  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
+  // Projet supprimé (A5) : ni enregistré dans le dossier partagé ni donné ; rien n'est écrit.
+  if (project.deleted_at) throw refusal('VALIDATION', null, 'Ce projet est supprimé : restaurez-le avant de l’enregistrer ou de le donner.');
+  return project;
+}
+
+export function requireMethod(session: WorkspaceSession, project: FiledProject): Record<string, unknown> {
+  const row = session.db.get<{ definition: string }>('SELECT definition FROM method_versions WHERE method_key = ? AND version = ?', project.method_key, project.method_version);
+  if (!row) throw refusal('VALIDATION', null, 'La méthode de ce projet est introuvable dans cet espace : le fichier n’a pas été fabriqué.');
+  return JSON.parse(row.definition) as Record<string, unknown>;
+}
+
+/** Partie `meta` du corps, dont l'en-tête répète chaque champ. */
+export function metaOf(session: WorkspaceSession, project: FiledProject, history: ProjectFileHeader['history'], counts: Record<string, number>): ProjectFileBody['meta'] {
+  const migrations = session.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY rowid').map((m) => m.id);
+  return { project: { id: project.id, name: project.name, code: project.code ?? '', status: project.status, methodKey: project.method_key, methodVersion: project.method_version }, migrations, history, counts };
+}
+
+/** En-tête d'un corps déjà écrit, pas encore signé. */
+export function headerFor(input: Pick<FabricateInput, 'session' | 'profile'>, meta: ProjectFileBody['meta'], body: ProjectFileHeader['body']): ProjectFileHeader {
+  const { session, profile } = input;
+  return {
+    format: PROJECT_FILE_FORMAT,
+    formatVersion: PROJECT_FILE_FORMAT_VERSION,
+    createdAt: session.now(),
+    createdBy: { id: profile.id, name: profile.name },
+    appVersion: session.appVersion,
+    origin: { workspaceId: session.info.id, workspaceName: session.info.name },
+    project: meta.project,
+    schema: { migrations: meta.migrations },
+    history: meta.history,
+    counts: meta.counts,
+    body,
+  };
+}
+
+export const tooBig = (what: string, got: number, max: number): PosError => refusal('VALIDATION', 'too_big', tooBigText(what, got, max));
+export const unwritable = (): PosError => refusal('VALIDATION', null, 'Une valeur de ce projet ne peut pas être écrite dans un fichier du projet : le fichier n’a pas été fabriqué.');
+
 /** Ce que l'appelant fixe de l'offre ; `v` et `headEventId` sont posés par la fabrication (la tête est celle du corps écrit). */
 export type RelayOfferInput = Omit<RelayOffer, 'v' | 'headEventId'>;
 
@@ -236,62 +300,40 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
   const { session, modules } = input;
   if (input.plain !== true)
     throw refusal('VALIDATION', null, 'Le fichier du projet est en clair : toute personne qui peut le lire lit tout le projet. Confirmez que vous voulez un fichier en clair pour continuer.');
-  const project = session.db.get<{ id: string; name: string; code: string | null; status: string; method_key: string; method_version: string; deleted_at: string | null }>(
-    'SELECT id, name, code, status, method_key, method_version, deleted_at FROM projects WHERE id = ?',
-    input.projectId,
-  );
-  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
-  // Projet supprimé (A5) : ni enregistré dans le dossier partagé ni donné ; rien n'est écrit.
-  if (project.deleted_at) throw refusal('VALIDATION', null, 'Ce projet est supprimé : restaurez-le avant de l’enregistrer ou de le donner.');
+  const project = requireProject(session, input.projectId);
   await beforeCollect?.({ id: project.id, name: project.name });
 
   const collectedAll = collectProject(session.db, modules, project.id);
   // CAL-i : les lignes de la copie des jours ne voyagent que dans un prêt ou un retour (`fileTables`) ; jamais dans `collectProject` lui-même.
   const collected = { ...collectedAll, tables: fileTables(collectedAll.tables, input.relay) };
   const rowsTotal = collected.tables.reduce((n, t) => n + t.rows.length, 0);
-  const tooBig = (text: string) => refusal('VALIDATION', 'too_big', text);
-  if (collected.tables.length > limits.tables) throw tooBig(tooBigText('tables', collected.tables.length, limits.tables));
+  if (collected.tables.length > limits.tables) throw tooBig('tables', collected.tables.length, limits.tables);
   for (const t of collected.tables) {
-    if (t.columns.length > limits.columnsPerTable) throw tooBig(tooBigText('colonnes', t.columns.length, limits.columnsPerTable));
-    if (t.rows.length > limits.rowsPerTable) throw tooBig(tooBigText('lignes dans une même table', t.rows.length, limits.rowsPerTable));
+    if (t.columns.length > limits.columnsPerTable) throw tooBig('colonnes', t.columns.length, limits.columnsPerTable);
+    if (t.rows.length > limits.rowsPerTable) throw tooBig('lignes dans une même table', t.rows.length, limits.rowsPerTable);
   }
-  if (rowsTotal > limits.rowsTotal) throw tooBig(tooBigText('lignes', rowsTotal, limits.rowsTotal));
+  if (rowsTotal > limits.rowsTotal) throw tooBig('lignes', rowsTotal, limits.rowsTotal);
 
-  const methodRow = session.db.get<{ definition: string }>('SELECT definition FROM method_versions WHERE method_key = ? AND version = ?', project.method_key, project.method_version);
-  if (!methodRow) throw refusal('VALIDATION', null, 'La méthode de ce projet est introuvable dans cet espace : le fichier n’a pas été fabriqué.');
+  const method = requireMethod(session, project);
   const files = await inventoryOf(session, modules, collected);
-  if (files.length > limits.inventoryEntries) throw tooBig(tooBigText('fichiers', files.length, limits.inventoryEntries));
+  if (files.length > limits.inventoryEntries) throw tooBig('fichiers', files.length, limits.inventoryEntries);
 
-  const migrations = session.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY rowid').map((m) => m.id);
-  if (migrations.length > limits.migrationIds) throw tooBig(tooBigText('versions de structure', migrations.length, limits.migrationIds));
   const counts = Object.fromEntries(collected.tables.map((t) => [t.name, t.rows.length]));
-  const projectIdentity = { id: project.id, name: project.name, code: project.code ?? '', status: project.status, methodKey: project.method_key, methodVersion: project.method_version };
-  const history = { events: collected.eventIds.length, head: collected.head };
+  const meta = metaOf(session, project, { events: collected.eventIds.length, head: collected.head }, counts);
+  if (meta.migrations.length > limits.migrationIds) throw tooBig('versions de structure', meta.migrations.length, limits.migrationIds);
   const body: ProjectFileBody = {
-    meta: { project: projectIdentity, migrations, history, counts },
-    method: JSON.parse(methodRow.definition) as Record<string, unknown>,
+    meta,
+    method,
     tables: collected.tables,
     files,
     notCarried: collected.notCarried,
   };
   // Ce que l'on écrit doit pouvoir être relu par le lecteur du même logiciel.
   const judged = parseProjectFileBody(JSON.parse(JSON.stringify(body)), limits);
-  if (!judged.ok) throw refusal('VALIDATION', null, 'Une valeur de ce projet ne peut pas être écrite dans un fichier du projet : le fichier n’a pas été fabriqué.');
+  if (!judged.ok) throw unwritable();
   const bodyBytes = Buffer.from(JSON.stringify(body), 'utf8');
   const bodySha256 = sha256(bodyBytes);
-  const header: ProjectFileHeader = {
-    format: PROJECT_FILE_FORMAT,
-    formatVersion: PROJECT_FILE_FORMAT_VERSION,
-    createdAt: session.now(),
-    createdBy: { id: input.profile.id, name: input.profile.name },
-    appVersion: session.appVersion,
-    origin: { workspaceId: session.info.id, workspaceName: session.info.name },
-    project: projectIdentity,
-    schema: { migrations },
-    history,
-    counts,
-    body: { bytes: bodyBytes.length, sha256: bodySha256 },
-  };
+  const header = headerFor(input, meta, { bytes: bodyBytes.length, sha256: bodySha256 });
   let relay: RelayOffer | null = null;
   let common: CommonState | null = null;
   if (input.relay) {
@@ -303,9 +345,9 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
   // La signature couvre l'en-tête entier (relais compris) : elle est posée en dernier, après tous les autres contrôles.
   applySigning(header, input.signing);
   const headerBytes = Buffer.from(JSON.stringify(header), 'utf8');
-  if (headerBytes.length > limits.headerBytes) throw tooBig(tooBigText('octets d’en-tête', headerBytes.length, limits.headerBytes));
+  if (headerBytes.length > limits.headerBytes) throw tooBig('octets d’en-tête', headerBytes.length, limits.headerBytes);
   const size = headerBytes.length + 1 + bodyBytes.length;
-  if (size > limits.fileBytes) throw tooBig(tooBigText('octets', size, limits.fileBytes));
+  if (size > limits.fileBytes) throw tooBig('octets', size, limits.fileBytes);
   const data = Buffer.concat([headerBytes, Buffer.from('\n'), bodyBytes]);
   return {
     project: { id: project.id, name: project.name },
