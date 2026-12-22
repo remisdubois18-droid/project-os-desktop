@@ -208,7 +208,7 @@ describe('(1) import d’un modèle anonymisé : lien à la place de la copie de
   afterEach(teardown);
 
   /** Copie de travail de l'import anonymisé : dans un dossier privé du système, jamais sous « modeles/<id>/ » (D-232, transposé de « .anon »). */
-  const WORK_COPY = /project-os-modele-[^\\/]+[\\/]copie\.[a-z]+$/;
+  const WORK_COPY = /project-os-modele-[^\\/]+[\\/]essai-[^\\/]+[\\/]copie\.[a-z]+$/;
   /** Dossier temporaire du système propre à l'essai : les dossiers « project-os-modele-* » restés s'y comptent sans compter ceux des autres suites. */
   async function inPrivateTmp<T>(task: (tmp: string, leftovers: () => string[]) => Promise<T>): Promise<T> {
     const tmp = join(env.root, 'tmp-systeme');

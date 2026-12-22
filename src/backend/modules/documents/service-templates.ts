@@ -338,31 +338,31 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     sourceZone?: number | null | undefined;
   }): Promise<TemplateDetail> {
     return this.templateGesture((work) => {
-    if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
-    // Identifiants pris par `newEntityId()` (imposés au rejeu, C2) : le modèle d'abord, sa première version ensuite.
-    const id = this.s.newEntityId();
-    const versionId = this.s.newEntityId();
-    // Retrait par défaut des métadonnées identifiantes : conservées seulement sur choix explicite (modèle privé). Le
-    // contenu visible n'est pas modifié (contrôle R-16 : l'interface invite à le relire).
-    const stored = this.storeTemplateFile(work, p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep', acceptActiveContent: p.acceptActiveContent, sourceZone: p.sourceZone });
-    this.writeNewTemplate(
-      {
-        templateId: id,
-        name: p.name,
-        description: p.description ?? '',
-        methodKey: p.methodKey ?? null,
-        typeKey: p.typeKey ?? null,
-        format: stored.adapter.format,
-        origin: 'imported',
-        originRef: null,
-        scope: p.library ? 'library' : 'private',
-        ...this.recordedTemplateVersion(versionId, 1, stored, [], null),
-      },
-      stored,
-      // ATQ-02 : l'origine du fichier reçu est gardée, dans la même transaction que la version ; les documents produits la reprennent.
-      () => noteTemplateOrigin(this.s.db, versionId, stored.sourceZone, this.s.now()),
-    );
-    return this.getTemplate(id);
+      if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
+      // Identifiants pris par `newEntityId()` (imposés au rejeu, C2) : le modèle d'abord, sa première version ensuite.
+      const id = this.s.newEntityId();
+      const versionId = this.s.newEntityId();
+      // Retrait par défaut des métadonnées identifiantes : conservées seulement sur choix explicite (modèle privé). Le
+      // contenu visible n'est pas modifié (contrôle R-16 : l'interface invite à le relire).
+      const stored = this.storeTemplateFile(work, p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep', acceptActiveContent: p.acceptActiveContent, sourceZone: p.sourceZone });
+      this.writeNewTemplate(
+        {
+          templateId: id,
+          name: p.name,
+          description: p.description ?? '',
+          methodKey: p.methodKey ?? null,
+          typeKey: p.typeKey ?? null,
+          format: stored.adapter.format,
+          origin: 'imported',
+          originRef: null,
+          scope: p.library ? 'library' : 'private',
+          ...this.recordedTemplateVersion(versionId, 1, stored, [], null),
+        },
+        stored,
+        // ATQ-02 : l'origine du fichier reçu est gardée, dans la même transaction que la version ; les documents produits la reprennent.
+        () => noteTemplateOrigin(this.s.db, versionId, stored.sourceZone, this.s.now()),
+      );
+      return this.getTemplate(id);
     });
   }
 
@@ -407,20 +407,20 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     const lib = libraryTemplate(p.libraryKey);
     if (!lib) throw new PosError('NOT_FOUND', 'Ce modèle ne figure pas (ou plus) dans la bibliothèque de cette version de l’application.', { key: p.libraryKey });
     return this.templateGesture((work) => {
-    const id = this.s.newEntityId();
-    const versionId = this.s.newEntityId();
-    const fileName = safeFileName(`${lib.name}.docx`);
-    // Paquet construit dans un dossier de travail privé (jamais sous modeles/<id>) et relu sans suivre de lien.
-    const built = join(mkdtempSync(join(work, 'modele-')), 'bibliotheque.docx');
-    writeLibraryPackage(lib, built);
-    const stored = this.storeTemplateFile(work, built, id, 1, { fileName, privateSource: true });
-    const name = p.name ?? lib.name;
-    this.writeNewTemplate(
-      // CR-MODELE : le modèle neutre de compte rendu arrive avec ses correspondances (liste fermée) ; les autres, sans.
-      { templateId: id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}`, scope: 'private', ...this.recordedTemplateVersion(versionId, 1, stored, libraryBindings(lib.key), null) },
-      stored,
-    );
-    return this.getTemplate(id);
+      const id = this.s.newEntityId();
+      const versionId = this.s.newEntityId();
+      const fileName = safeFileName(`${lib.name}.docx`);
+      // Paquet construit dans un dossier de travail privé (jamais sous modeles/<id>) et relu sans suivre de lien.
+      const built = join(mkdtempSync(join(work, 'modele-')), 'bibliotheque.docx');
+      writeLibraryPackage(lib, built);
+      const stored = this.storeTemplateFile(work, built, id, 1, { fileName, privateSource: true });
+      const name = p.name ?? lib.name;
+      this.writeNewTemplate(
+        // CR-MODELE : le modèle neutre de compte rendu arrive avec ses correspondances (liste fermée) ; les autres, sans.
+        { templateId: id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}`, scope: 'private', ...this.recordedTemplateVersion(versionId, 1, stored, libraryBindings(lib.key), null) },
+        stored,
+      );
+      return this.getTemplate(id);
     });
   }
 
@@ -435,42 +435,42 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     library?: boolean | undefined;
   }): Promise<TemplateDetail> {
     return this.templateGesture((work) => {
-    const src = this.templateRow(p.templateId);
-    const versions = this.templateVersions(src.id);
-    const v = p.versionId ? versions.find((x) => x.id === p.versionId) : versions[versions.length - 1];
-    if (!v) throw new PosError('NOT_FOUND', 'Version de modèle introuvable.', { versionId: p.versionId });
-    const path = this.templateFile(v);
-    const source = this.association(src);
-    // Rattachement de la copie : autre rattachement demandé, aucun (bibliothèque, détachée) ou celui de l'original.
-    const target = p.methodKey && p.typeKey ? { methodKey: p.methodKey, typeKey: p.typeKey } : p.library || p.detach ? null : source;
-    if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
-    const sameTarget = !!target && !!source && target.methodKey === source.methodKey && target.typeKey === source.typeKey;
-    const id = this.s.newEntityId();
-    const versionId = this.s.newEntityId();
-    // Copie d'un fichier déjà dans l'espace : son contenu actif éventuel a été accepté à son import (EC-31). Source lue une seule
-    // fois, sans suivre de lien, et refusée si ses octets ne portent plus l'empreinte de sa ligne.
-    const stored = this.storeTemplateFile(work, path, id, 1, { anonymize: p.anonymize || p.library, fileName: v.file_name, acceptActiveContent: true, expected: { sha256: v.sha256, version: Number(v.version) } });
-    // Correspondances reprises seulement pour le même rattachement (elles seront revalidées à la publication).
-    const bindings = sameTarget ? keptBindings(parseJson<Binding[]>(v.bindings, []), stored.inspection.slots) : [];
-    const keep = target;
-    this.writeNewTemplate(
-      {
-        templateId: id,
-        name: p.name,
-        description: src.description,
-        methodKey: keep?.methodKey ?? null,
-        typeKey: keep?.typeKey ?? null,
-        format: src.format as RecordTemplateParams['format'],
-        origin: 'copy',
-        originRef: `${src.name} v${v.version}`,
-        scope: p.library ? 'library' : 'private',
-        ...this.recordedTemplateVersion(versionId, 1, stored, bindings, null),
-      },
-      stored,
-      // ATQ-02 : une copie garde l'origine de la version copiée (un modèle reçu ne devient pas « créé ici » en le copiant).
-      () => noteTemplateOrigin(this.s.db, versionId, templateZone(this.s.db, v.id), this.s.now()),
-    );
-    return this.getTemplate(id);
+      const src = this.templateRow(p.templateId);
+      const versions = this.templateVersions(src.id);
+      const v = p.versionId ? versions.find((x) => x.id === p.versionId) : versions[versions.length - 1];
+      if (!v) throw new PosError('NOT_FOUND', 'Version de modèle introuvable.', { versionId: p.versionId });
+      const path = this.templateFile(v);
+      const source = this.association(src);
+      // Rattachement de la copie : autre rattachement demandé, aucun (bibliothèque, détachée) ou celui de l'original.
+      const target = p.methodKey && p.typeKey ? { methodKey: p.methodKey, typeKey: p.typeKey } : p.library || p.detach ? null : source;
+      if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
+      const sameTarget = !!target && !!source && target.methodKey === source.methodKey && target.typeKey === source.typeKey;
+      const id = this.s.newEntityId();
+      const versionId = this.s.newEntityId();
+      // Copie d'un fichier déjà dans l'espace : son contenu actif éventuel a été accepté à son import (EC-31). Source lue une seule
+      // fois, sans suivre de lien, et refusée si ses octets ne portent plus l'empreinte de sa ligne.
+      const stored = this.storeTemplateFile(work, path, id, 1, { anonymize: p.anonymize || p.library, fileName: v.file_name, acceptActiveContent: true, expected: { sha256: v.sha256, version: Number(v.version) } });
+      // Correspondances reprises seulement pour le même rattachement (elles seront revalidées à la publication).
+      const bindings = sameTarget ? keptBindings(parseJson<Binding[]>(v.bindings, []), stored.inspection.slots) : [];
+      const keep = target;
+      this.writeNewTemplate(
+        {
+          templateId: id,
+          name: p.name,
+          description: src.description,
+          methodKey: keep?.methodKey ?? null,
+          typeKey: keep?.typeKey ?? null,
+          format: src.format as RecordTemplateParams['format'],
+          origin: 'copy',
+          originRef: `${src.name} v${v.version}`,
+          scope: p.library ? 'library' : 'private',
+          ...this.recordedTemplateVersion(versionId, 1, stored, bindings, null),
+        },
+        stored,
+        // ATQ-02 : une copie garde l'origine de la version copiée (un modèle reçu ne devient pas « créé ici » en le copiant).
+        () => noteTemplateOrigin(this.s.db, versionId, templateZone(this.s.db, v.id), this.s.now()),
+      );
+      return this.getTemplate(id);
     });
   }
 
@@ -516,31 +516,31 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
 
   async importTemplateVersion(p: { templateId: string; sourcePath: string; note?: string | undefined; acceptActiveContent?: boolean | undefined; sourceZone?: number | null | undefined }): Promise<TemplateDetail> {
     return this.templateGesture((work) => {
-    const t = this.templateRow(p.templateId);
-    if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en importer une nouvelle version.');
-    const versions = this.templateVersions(t.id);
-    if (versions.some((v) => v.status === 'draft')) {
-      throw new PosError('CONFLICT', 'Une version brouillon de ce modèle existe déjà : publiez-la ou abandonnez-la avant d’en importer une autre.');
-    }
-    const last = versions[versions.length - 1];
-    const next = (last ? Number(last.version) : 0) + 1;
-    if (adapterFor(p.sourcePath).format !== t.format) throw new PosError('VALIDATION', 'Le nouveau fichier doit être du même format que le modèle.');
-    const versionId = this.s.newEntityId();
-    const stored = this.storeTemplateFile(work, p.sourcePath, t.id, next, { acceptActiveContent: p.acceptActiveContent, sourceZone: p.sourceZone });
-    // Reprise des correspondances des emplacements conservés (même nom, même nature) : explicites, visibles.
-    const previous = last ? parseJson<Binding[]>(last.bindings, []) : [];
-    const kept = keptBindings(previous, stored.inspection.slots);
-    const params = templateVersionRecordSchema.parse({ templateId: t.id, ...this.recordedTemplateVersion(versionId, next, stored, kept, p.note ?? null) });
-    try {
-      this.inOneInstant(() => {
-        this.applyTemplateVersionRecord(params);
-        noteTemplateOrigin(this.s.db, versionId, stored.sourceZone, this.s.now()); // ATQ-02, comme `importTemplate`.
-      });
-    } catch (e) {
-      this.removeTemplateFile(stored.relativePath);
-      throw e;
-    }
-    return this.getTemplate(t.id);
+      const t = this.templateRow(p.templateId);
+      if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en importer une nouvelle version.');
+      const versions = this.templateVersions(t.id);
+      if (versions.some((v) => v.status === 'draft')) {
+        throw new PosError('CONFLICT', 'Une version brouillon de ce modèle existe déjà : publiez-la ou abandonnez-la avant d’en importer une autre.');
+      }
+      const last = versions[versions.length - 1];
+      const next = (last ? Number(last.version) : 0) + 1;
+      if (adapterFor(p.sourcePath).format !== t.format) throw new PosError('VALIDATION', 'Le nouveau fichier doit être du même format que le modèle.');
+      const versionId = this.s.newEntityId();
+      const stored = this.storeTemplateFile(work, p.sourcePath, t.id, next, { acceptActiveContent: p.acceptActiveContent, sourceZone: p.sourceZone });
+      // Reprise des correspondances des emplacements conservés (même nom, même nature) : explicites, visibles.
+      const previous = last ? parseJson<Binding[]>(last.bindings, []) : [];
+      const kept = keptBindings(previous, stored.inspection.slots);
+      const params = templateVersionRecordSchema.parse({ templateId: t.id, ...this.recordedTemplateVersion(versionId, next, stored, kept, p.note ?? null) });
+      try {
+        this.inOneInstant(() => {
+          this.applyTemplateVersionRecord(params);
+          noteTemplateOrigin(this.s.db, versionId, stored.sourceZone, this.s.now()); // ATQ-02, comme `importTemplate`.
+        });
+      } catch (e) {
+        this.removeTemplateFile(stored.relativePath);
+        throw e;
+      }
+      return this.getTemplate(t.id);
     });
   }
 
