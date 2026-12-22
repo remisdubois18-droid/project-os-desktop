@@ -35,21 +35,21 @@ export const ENGINE = join('build', 'engine');
 export const MODEL_FILES = [
   {
     name: 'small-encoder.int8.onnx',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-encoder.int8.onnx',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-encoder.int8.onnx',
     sha256: '4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9',
     bytes: 112442483,
     label: 'Whisper « small » — encodeur int8 (licence MIT, OpenAI ; adaptation sherpa-onnx Apache-2.0)',
   },
   {
     name: 'small-decoder.int8.onnx',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-decoder.int8.onnx',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-decoder.int8.onnx',
     sha256: 'acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee',
     bytes: 262226114,
     label: 'Whisper « small » — décodeur int8 (licence MIT, OpenAI ; adaptation sherpa-onnx Apache-2.0)',
   },
   {
     name: 'small-tokens.txt',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-tokens.txt',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-tokens.txt',
     sha256: 'b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126',
     bytes: 816730,
     label: 'Whisper « small » — jetons (licence MIT)',

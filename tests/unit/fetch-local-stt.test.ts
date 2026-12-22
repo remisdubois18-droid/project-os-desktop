@@ -26,6 +26,10 @@ describe('D-334 : empreintes du modèle identiques entre la construction et le p
     }
   });
 
+  it('EFC-09 : adresses figées sur une révision précise, jamais une branche', () => {
+    for (const f of LOCAL_STT_MODEL_MANIFEST) expect(f.url).toMatch(/\/resolve\/[0-9a-f]{40}\/[^/]+$/);
+  });
+
   it('taille annoncée du modèle : environ 358 Mio', () => {
     expect(LOCAL_STT_MODEL_BYTES).toBe(112442483 + 262226114 + 816730);
     expect(Math.round(LOCAL_STT_MODEL_BYTES / 1024 / 1024)).toBe(358);
