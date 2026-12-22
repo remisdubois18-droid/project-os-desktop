@@ -1,7 +1,7 @@
 /**
  * Documents — socle du service : chemins de l'espace, empreintes, place des dossiers, sources choisies, lignes et historique (US-053).
  */
-import { constants, copyFileSync, fstatSync, linkSync, lstatSync, mkdtempSync, statSync, unlinkSync, type BigIntStats, type Stats } from '../../util/fs';
+import { constants, copyFileSync, fstatSync, linkSync, lstatSync, mkdtempSync, rmSync, statSync, unlinkSync, type BigIntStats, type Stats } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Binding, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
@@ -18,6 +18,7 @@ import { isPlacePart, samePlace, walkPlaceSync } from '../../util/place';
 import { mountLabelOf, mountPermitted } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { onShares } from '../../workspace/share-run';
 import { adapterFor } from './adapters';
 import { assertFolderWritable, missingRefusal, noteUnread, resolveDocumentPath, type FolderChangeGuard } from './folder';
 import { READ_TOOL_MAX_BYTES } from './package';
@@ -503,11 +504,15 @@ export abstract class DocumentServiceBase {
    * fichier avant l'import d'un modèle (`documents.inspectFile`, tous formats) : D235-MODELE-ANCIEN-FORMAT.
    */
   async withChosenSourceCopy<T>(sourcePath: string, task: (path: string) => T | Promise<T>): Promise<T> {
-    if (!this.isUnderWorkspaceRoots(sourcePath)) return task(sourcePath);
+    if (!(await onShares(this.s, () => this.isUnderWorkspaceRoots(sourcePath)))) return task(sourcePath);
     return this.inPrivateDirectory(async (directory) => {
       const copy = join(directory, basename(sourcePath));
       // La source n'est plus sous une racine (dossier déplacé entre les deux relevés) : rien n'a été copié, rien n'est lu.
-      if (this.stageChosenImport(sourcePath, () => copy, true) === null) throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
+      const staged = await onShares(this.s, () => {
+        rmSync(copy, { force: true });
+        return this.stageChosenImport(sourcePath, () => copy, true);
+      });
+      if (staged === null) throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
       return task(copy);
     }, 'import');
   }

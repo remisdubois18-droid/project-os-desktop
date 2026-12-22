@@ -19,7 +19,7 @@
  *   Windows, un tel fichier en lecture seule est laissé : pour le retirer, le système lèverait l'attribut « lecture seule » du fichier
  *   lui-même, donc aussi de l'autre nom.
  */
-import { lstatSync, readdirSync, realpathSync, rmdirSync, unlinkSync, type BigIntStats } from 'node:fs';
+import { lstatSync, readdirSync, realpathSync, rmdirSync, unlinkSync, type BigIntStats } from '../util/fs';
 import { join } from 'node:path';
 import type { SetAsideFiles } from '../../core/contracts/api/backup';
 import { SET_ASIDE_DIR } from './orphan-files';

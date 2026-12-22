@@ -10,7 +10,10 @@
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
-import type { FsView } from '../util/fs';
+import type { ProjectFolderCause } from '../../core/contracts/project-folder';
+import { activeView, MissingFact, type FsView } from '../util/fs';
+import { isViewTemporary } from '../util/temp-files';
+import type { FolderRefusal } from './deposit';
 import type { StatFields, Level } from './inspect';
 import { fieldsOf, stampOfFields } from './inspect';
 
@@ -19,6 +22,8 @@ export interface ShareRoot {
   root: string;
   location: string;
   dead: string | null;
+  /** Il vient de se taire. */
+  silent?: (cause: ProjectFolderCause) => void;
 }
 
 /** Ce qui manque à un geste, par genre. */
@@ -31,11 +36,6 @@ export interface Needs {
 }
 const noNeeds = (): Needs => ({ look: new Set(), digest: new Set(), content: new Set(), names: new Set(), writable: new Set() });
 const sizeOf = (n: Needs): number => n.look.size + n.digest.size + n.content.size + n.names.size + n.writable.size;
-
-/** Un fait manque : le geste s'arrête ici. Qu'il soit rattrapé ou non, tout ce que le geste a rendu est jeté. */
-class Missing extends Error {
-  readonly code = 'EAGAIN';
-}
 
 /** Fichier de la vue : ses octets sont dans `backing`, sur le poste. `links` : nombre de noms qu'il porte. */
 interface Held {
@@ -125,6 +125,9 @@ export class ShareView implements FsView {
     private readonly workspace: string,
     private readonly kept: readonly string[],
     private readonly scratch: string,
+    readonly time: Date,
+    /** Le contenu des fichiers lus servira : une empreinte demandée l'apporte aussi. */
+    private readonly bringing = false,
   ) {}
 
   /** Avant de mener le geste, une première fois ou de nouveau : les faits restent, les écritures sont oubliées. */
@@ -181,9 +184,32 @@ export class ShareView implements FsView {
     return join(this.scratch, `f${(this.count++).toString(36)}`);
   }
 
+  /** Copie d'un fichier de la vue sur le poste, sous son nom ; hors d'un partage, il y est déjà. */
+  localCopy(path: string): string {
+    const node = this.nodes.get(path);
+    if (node === undefined && this.shareOf(path) === null) return path;
+    const from = node?.kind === 'file' ? node.held.backing : this.backingOf(node?.kind === 'same' ? node.from : path);
+    const dir = this.scratchFile();
+    fs.mkdirSync(dir, { mode: 0o700 });
+    fs.copyFileSync(from, join(dir, basename(path)));
+    return join(dir, basename(path));
+  }
+  stampAt(stat: StatFields): string {
+    return stampOfFields(stat);
+  }
+  /** Dossiers du chemin déjà là, tels qu'ils ont été vus, de la racine au plus profond. */
+  seenDirs(root: string, dir: string): { path: string; ino: string }[] {
+    const seen: { path: string; ino: string }[] = [];
+    for (let at = dir; ; at = dirname(at)) {
+      const level = this.levels.get(at);
+      if (level !== undefined && 'stat' in level) seen.unshift({ path: at, ino: at === root ? '0' : level.stat.ino });
+      if (at === root || dirname(at) === at) return seen;
+    }
+  }
+
   private want(kind: keyof Needs, path: string): never {
-    this.needs[kind].add(path);
-    throw new Missing(`Fait manquant : ${kind} ${path}`);
+    this.needs[kind === 'digest' && this.bringing ? 'content' : kind].add(path);
+    throw new MissingFact(`Fait manquant : ${kind} ${path}`);
   }
   private alive(path: string): void {
     const dead = this.shareOf(path)?.dead;
@@ -194,6 +220,8 @@ export class ShareView implements FsView {
   private onDisk(path: string, syscall: string): StatFields {
     if (this.shareOf(path) === null) return fieldsOf(fs.lstatSync(path, { bigint: true }));
     this.alive(path);
+    // Nom provisoire de ce geste : il n'existe que dans la vue.
+    if (isViewTemporary(path)) throw failure('ENOENT', syscall, path);
     const level = this.levels.get(path);
     if (level === undefined) return this.want('look', path);
     if ('code' in level) throw failure(level.code, syscall, path);
@@ -461,12 +489,15 @@ export class ShareView implements FsView {
         const { size, sha256 } = this.digest(path);
         list.push({ op: 'put', path, source: node.kind === 'file' ? node.held.backing : this.backingOf(node.from), size, sha256, mode: Number(st.mode) & 0o777, old });
       } catch (e) {
-        if (!(e instanceof Missing)) throw e;
+        if (!(e instanceof MissingFact)) throw e;
       }
     }
     return { shared, local };
   }
 }
+
+/** Pendant un geste mené sur une vue : ce dossier s'écrit-il ? (réponse de `folderWritable`) */
+export const viewWritable = (folder: string): FolderRefusal | null => (activeView() as ShareView).writable(folder) as FolderRefusal | null;
 
 /** `path` est `root`, ou dessous. Texte seul : les chemins d'une vue sont bâtis sur celui de sa racine. */
 const under = (root: string, path: string): boolean => path === root || (path.startsWith(root) && (root.endsWith(sep) || path[root.length] === sep || path[root.length] === '/'));

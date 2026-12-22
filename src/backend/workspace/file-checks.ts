@@ -13,7 +13,7 @@
  */
 import { logTech, systemCodeOf } from '../app/tech-log';
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, type Stats } from 'node:fs';
+import { lstatSync, readFileSync, type Stats } from '../util/fs';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Db } from '../db/sqlite';

@@ -9,6 +9,7 @@ import type { ProjectFolderBackupReport, ProjectFolderDir, ProjectFolderRemovalR
 import { PosError } from '../../core/contracts/errors';
 import { portableFileName } from '../../core/domain/archive-paths';
 import { quoteIdent, type Db } from '../db/sqlite';
+import type { ShareRoot } from '../shared/view';
 import { relationOf } from '../util/folder-relation';
 
 /** Sous-dossier où vivent des fichiers suivis. */
@@ -73,6 +74,8 @@ export interface ProjectFolderAccess {
   finishRemovals(): Promise<FolderRemovalReport[]>;
   /** Projet dont le dossier, accepté sur ce poste, contient ce chemin. */
   containing(path: string): { projectId: string; folder: string } | null;
+  /** Les mêmes, pour un geste mené sur une vue ; `dead` : muet au dernier contrôle, ou jamais accepté ici. */
+  shares(): ShareRoot[];
   /** Dossiers des projets acceptés sur ce poste (ouverture d'un fichier par le système). */
   folders(): string[];
 }

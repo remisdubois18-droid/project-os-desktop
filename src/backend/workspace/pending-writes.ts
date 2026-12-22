@@ -271,6 +271,8 @@ export class PendingWrites {
     if (!this.reachable(line)) return 'keep';
     const edited: string[] = [];
     for (const f of [...line.files].reverse()) {
+      // Retrait noté sans son ancien contenu : il n'a pas eu lieu.
+      if (f.op === 'remove' && f.old === null) continue;
       const result = await withPassage(this.s.info.directory, async (source) => {
         if (f.old !== null) await this.restore(line, f.old.kept, source);
         this.s.requireLockOwned();

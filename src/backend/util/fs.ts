@@ -10,6 +10,8 @@ export type { BigIntStats, Stats } from 'node:fs';
 
 /** Une vue répond pour les chemins qu'elle tient, avec les mêmes résultats et les mêmes erreurs que Node. */
 export interface FsView {
+  /** Heure du geste : la même à chaque fois qu'il est mené. */
+  readonly time: Date;
   holds(path: string): boolean;
   lstat(path: string, options?: fs.StatSyncOptions): fs.Stats | fs.BigIntStats | undefined;
   stat(path: string, options?: fs.StatSyncOptions): fs.Stats | fs.BigIntStats | undefined;
@@ -44,7 +46,15 @@ export function underView<T>(view: FsView, work: () => T): T {
     current = before;
   }
 }
+export const activeView = (): FsView | null => current;
 export const inView = (): boolean => current !== null;
+/** Fait que la vue ne connaît pas encore : le geste va recommencer, rien n'est à en retenir. */
+export class MissingFact extends Error {
+  readonly code = 'EAGAIN';
+}
+export const isMissingFact = (e: unknown): boolean => e instanceof MissingFact;
+/** Heure à inscrire dans un fichier fabriqué. */
+export const gestureTime = (): Date => current?.time ?? new Date();
 export const setGuard = (g: typeof guard): void => void (guard = g);
 
 /** La vue qui tient l'un de ces chemins, sinon `null` : l'accès est direct. */
