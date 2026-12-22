@@ -6,9 +6,6 @@ name: Essai dossier partagé (à la main)
 # Un « ÉCART » du tableau est un défaut décrit, il ne rend pas le passage rouge ; une donnée perdue ou mélangée, si.
 # Résultats et limites : docs/conception/DOSSIER_RESEAU_ESSAIS.md.
 on:
-  push: # MISE AU POINT : à retirer avant de rendre
-    branches: [claude/project-thread-2coaom]
-    paths: ['tests/reseau/**']
   workflow_dispatch:
 
 permissions:
