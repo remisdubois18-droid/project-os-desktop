@@ -42,6 +42,17 @@ const DECLARED_EXCEPTIONS = [
   // D-485 : le dossier choisi pour un projet est signalé s'il est synchronisé par un service en ligne, par la même détection que l'Espace de
   // travail et les sauvegardes, sans la recopier.
   { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/backup/synced-folder.ts', names: ['detectSyncedFolder'] },
+  // D-485 : la copie chiffrée d'un projet est un fichier du projet (même fabrication, même lecture, même signature), et sa clé ne se pose dans
+  // le dossier du projet que par l'accès borné du module des dossiers. Aucun des deux n'est recopié.
+  { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/judge.ts', names: ['makeJudge'] },
+  { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/read.ts', names: ['readProjectFileBytes', 'requireResumable', 'ReadFile'] },
+  { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/service.ts', names: ['fabricateProjectFile'] },
+  { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/signature.ts', names: ['ensureOwnSigner', 'verifyHeaderSignature'] },
+  { from: 'backend/modules/projectcopy/index.ts', to: 'backend/modules/projectfolder/index.ts', names: ['projectFolderService'] },
+  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
+  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/location.ts', names: ['locationOf'] },
+  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/marker.ts', names: ['codeOf', 'ensureDir', 'readSmall', 'writeWhole'] },
+  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/shared-folder-rules.ts', names: ['SHARED_FOLDER_RULES'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },

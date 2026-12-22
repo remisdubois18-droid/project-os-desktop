@@ -17,6 +17,7 @@ import {
   type HistoryRelation,
   type ProjectFileBody,
   type ProjectFileHeader,
+  type ProjectFileLimits,
   type ProjectFileReason,
 } from '../contracts/project-file';
 import { METHOD_DEFINITION_MAX_BYTES, jsonByteLength } from '../contracts/api/common';
@@ -68,7 +69,10 @@ export type HeaderResult = { ok: true; header: ProjectFileHeader; headerBytes: n
 const EOL = 10;
 const CR = 13;
 
-function judgeHeader(line: Uint8Array): { ok: true; header: ProjectFileHeader } | Refusal {
+/** Nombres annoncés par l'en-tête ou par la copie qu'en porte le corps : jamais au-delà des bornes de l'usage. */
+const countsWithin = (events: number, counts: Record<string, number>, max: number): boolean => events <= max && Object.values(counts).every((n) => n <= max);
+
+function judgeHeader(line: Uint8Array, limits: ProjectFileLimits): { ok: true; header: ProjectFileHeader } | Refusal {
   if (line.length === 0 || line[line.length - 1] === CR) return refuse('not_project_file');
   let parsed: unknown;
   try {
@@ -83,7 +87,7 @@ function judgeHeader(line: Uint8Array): { ok: true; header: ProjectFileHeader } 
   if (obj.formatVersion > PROJECT_FILE_FORMAT_VERSION) return refuse('too_new');
   if (findForbiddenKey(obj)) return refuse('not_project_file');
   const checked = projectFileHeaderSchema.safeParse(obj);
-  if (!checked.success) return refuse('not_project_file');
+  if (!checked.success || checked.data.body.bytes > limits.fileBytes || !countsWithin(checked.data.history.events, checked.data.counts, limits.rowsTotal)) return refuse('not_project_file');
   const relay = checked.data.relay;
   if (relay !== undefined && (jsonByteLength(relay) ?? Infinity) > PROJECT_FILE_LIMITS.relayBytes) return refuse('not_project_file');
   return { ok: true, header: checked.data };
@@ -93,16 +97,16 @@ function judgeHeader(line: Uint8Array): { ok: true; header: ProjectFileHeader } 
  * Lit l'en-tête depuis les premiers octets d'un fichier (au plus `headerBytes + 1` sont regardés). Sans fin de ligne : un
  * en-tête valide seul est un fichier **incomplet** (`truncated`), un autre contenu n'est pas un fichier du projet.
  */
-export function parseProjectFileHeader(input: Uint8Array | string): HeaderResult {
+export function parseProjectFileHeader(input: Uint8Array | string, limits: ProjectFileLimits = PROJECT_FILE_LIMITS): HeaderResult {
   const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
   const head = bytes.subarray(0, PROJECT_FILE_LIMITS.headerBytes + 1);
   const eol = head.indexOf(EOL);
   if (eol < 0) {
     if (bytes.length > PROJECT_FILE_LIMITS.headerBytes) return refuse('not_project_file');
-    const whole = judgeHeader(head);
+    const whole = judgeHeader(head, limits);
     return whole.ok ? refuse('truncated') : whole;
   }
-  const judged = judgeHeader(head.subarray(0, eol));
+  const judged = judgeHeader(head.subarray(0, eol), limits);
   return judged.ok ? { ok: true, header: judged.header, headerBytes: eol } : judged;
 }
 
@@ -111,12 +115,13 @@ export function parseProjectFileHeader(input: Uint8Array | string): HeaderResult
 export type BodyResult = { ok: true; body: ProjectFileBody } | Refusal;
 
 /** Juge un corps déjà décodé du JSON : structure stricte, bornes, valeurs scalaires propres. Toute faute est `hostile`. */
-export function parseProjectFileBody(value: unknown): BodyResult {
+export function parseProjectFileBody(value: unknown, limits: ProjectFileLimits = PROJECT_FILE_LIMITS): BodyResult {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return refuse('hostile');
   if (findForbiddenKey(value)) return refuse('hostile');
   const checked = projectFileBodySchema.safeParse(value);
   if (!checked.success) return refuse('hostile');
   const data = checked.data;
+  if (!countsWithin(data.meta.history.events, { ...data.meta.counts, ...data.notCarried }, limits.rowsTotal)) return refuse('hostile');
   if ((jsonByteLength(data.method) ?? Infinity) > METHOD_DEFINITION_MAX_BYTES) return refuse('hostile');
   const seen = new Set<string>();
   let total = 0;
@@ -124,9 +129,9 @@ export function parseProjectFileBody(value: unknown): BodyResult {
     if (seen.has(t.name)) return refuse('hostile');
     seen.add(t.name);
     if (new Set(t.columns).size !== t.columns.length) return refuse('hostile');
-    if (t.rows.length > PROJECT_FILE_LIMITS.rowsPerTable) return refuse('hostile');
+    if (t.rows.length > limits.rowsPerTable) return refuse('hostile');
     total += t.rows.length;
-    if (total > PROJECT_FILE_LIMITS.rowsTotal) return refuse('hostile');
+    if (total > limits.rowsTotal) return refuse('hostile');
     const width = t.columns.length;
     for (const row of t.rows) {
       if (row.length !== width) return refuse('hostile');

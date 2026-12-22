@@ -71,6 +71,7 @@ const TABLES_FIGEES = [
   // D-485 : dossier de chaque projet sur ce poste.
   'project_folders',
   'project_folder_asides', 'project_folder_files', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
+  'project_copy_keys', 'project_copy_own_signatures',
 ];
 
 /**
@@ -97,6 +98,8 @@ const HORS_EXPORT: Record<string, string> = {
   project_folder_move_files: 'déplacement en cours sur ce poste (D-485)',
   project_folder_moves: 'déplacement en cours sur ce poste (D-485)',
   project_folder_removals: 'retraits à finir dans un dossier, avec son chemin sur ce poste (D-485)',
+  project_copy_keys: 'fichier de clé du dossier de chaque projet (D-485) : des enveloppes, sans valeur hors de cet Espace de travail',
+  project_copy_own_signatures: 'empreintes des clés de signature de cet Espace de travail (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
 };

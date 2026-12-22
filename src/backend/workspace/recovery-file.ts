@@ -13,13 +13,14 @@ import { PosError } from '../../core/contracts/errors';
 import { DB_KEY_BYTES, SqliteDb, type Db } from '../db/sqlite';
 import { keyOpensDatabase, readRenewKeyFile } from './key-renewal';
 import { KEY_FORMAT, keyFileCopies, recoverySheetOf, unreadableKeyFileError, withRecovery, type RecoveryBlock, type WorkspaceKeyFile } from './keys';
+import { PROJECTS_KEY_META, tellProjectKeys } from './project-keys';
 import { ProofSchema, PublicKeySchema, sealRecoveryEnvelope, type RecoverySecret } from './recovery-key';
 
 /** Ligne de `workspace_meta` qui note la clé de secours de l'espace. */
 export const RECOVERY_META = 'cle_de_secours';
 
-/** Ligne `row` de la table `table` : est-ce celle de la clé de secours ? Elle porte la preuve : jamais montrée, ni exportée. */
-export const isRecoveryRow = (table: string, row: Record<string, unknown>): boolean => table === 'workspace_meta' && row.key === RECOVERY_META;
+/** Ligne `row` de la table `table` : est-ce celle de la clé de secours (elle porte la preuve) ou de la clé des projets ? Jamais montrée, ni exportée. */
+export const isSecretRow = (table: string, row: Record<string, unknown>): boolean => table === 'workspace_meta' && (row.key === RECOVERY_META || row.key === PROJECTS_KEY_META);
 
 const ReferenceSchema = z.strictObject({
   publicKey: PublicKeySchema,
@@ -46,15 +47,20 @@ export function recoveryReference(db: Db): StoredReference | null {
   return row ? ReferenceSchema.parse(JSON.parse(row.value)) : null;
 }
 
-/** Note dans la base la clé de secours `sheet` écrite dans `file` (`null` : plus aucune). À appeler dans une transaction. */
+/**
+ * Note dans la base la clé de secours `sheet` écrite dans `file` (`null` : plus aucune), et referme pour elle la clé de chaque dossier de
+ * projet. À appeler dans une transaction.
+ */
 export function storeRecoveryReference(db: Db, sheet: RecoveryReference | null, file: WorkspaceKeyFile): void {
   if (!sheet || !file.recovery) {
     db.run('DELETE FROM workspace_meta WHERE key = ?', RECOVERY_META);
+    tellProjectKeys(db, null);
     return;
   }
   const { publicKey, proof, createdAt } = sheet;
   const ref: StoredReference = { publicKey, proof, createdAt, sealed: { keyId: file.keyId, workspaceId: file.recovery.workspaceId, digest: digestOf(file.recovery) } };
   db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', RECOVERY_META, JSON.stringify(ref));
+  tellProjectKeys(db, sheet);
 }
 
 /**
