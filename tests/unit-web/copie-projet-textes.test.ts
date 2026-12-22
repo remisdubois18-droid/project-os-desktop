@@ -42,6 +42,9 @@ describe('textes de la copie du projet', () => {
 
   it('en attente : la raison et la date de la dernière copie sont dites', () => {
     for (const [i, message] of Object.values(PROJECT_COPY_WAITS).entries()) expect(lines[3 + i]).toBe(`En attente. ${message} Dernière copie : HIER.`);
+    const folder = (cause: string, message: string) => texts.copyLine({ ...base, status: 'waiting', waiting: { cause, message, since: 'HIER' } } as unknown as ProjectCopyState, date);
+    expect(folder('gone', 'Ce que dit déjà la carte.')).toBe('En attente. La copie se fera quand le dossier sera de nouveau joignable. Dernière copie : HIER.');
+    expect(folder('full', 'Disque plein.')).toBe('En attente. Disque plein. Dernière copie : HIER.');
     expect(texts.copyLine({ ...waits[0]!, copyAt: null }, date)).toContain('Aucune copie n’a encore été faite.');
   });
 
