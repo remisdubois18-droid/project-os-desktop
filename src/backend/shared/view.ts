@@ -15,13 +15,15 @@ import { activeView, MissingFact, type FsView } from '../util/fs';
 import { isViewTemporary } from '../util/temp-files';
 import type { FolderRefusal } from './deposit';
 import type { StatFields, Level } from './inspect';
-import { fieldsOf, stampOfFields } from './inspect';
+import { fieldsOf, folderIdOf, stampOfFields, type FolderId } from './inspect';
 
 /** Dossier partagé visible d'un geste. `dead` : code du système rendu pour tout ce qu'il contient (muet, ou jamais accepté sur ce poste). */
 export interface ShareRoot {
   root: string;
   location: string;
   dead: string | null;
+  /** Dossier d'un projet : son numéro. */
+  projectFolder?: string;
   /** Il vient de se taire. */
   silent?: (cause: ProjectFolderCause) => void;
 }
@@ -205,6 +207,21 @@ export class ShareView implements FsView {
       if (level !== undefined && 'stat' in level) seen.unshift({ path: at, ino: at === root ? '0' : level.stat.ino });
       if (at === root || dirname(at) === at) return seen;
     }
+  }
+
+  /** Ce qui fait reconnaître ce dossier, tel qu'il a été vu. */
+  folderId(root: string): FolderId {
+    const level = this.levels.get(root);
+    if (level === undefined || 'code' in level) throw new Error(`Dossier jamais relevé : ${root}`);
+    return folderIdOf(level.stat);
+  }
+  /** Ce chemin du partage a été relevé pour ce geste. */
+  saw(path: string): boolean {
+    return this.levels.has(path);
+  }
+  /** Le partage a pu changer : rien de ce qui y a été vu ne vaut encore. */
+  forgetShares(): void {
+    for (const facts of [this.levels, this.contents, this.lists, this.writables]) facts.clear();
   }
 
   /** Premier dossier du chemin qu'il faudra créer sur le partage ; `null` : tous y sont. */

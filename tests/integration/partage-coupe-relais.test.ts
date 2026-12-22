@@ -2,7 +2,7 @@
  * Projet donné ou rendu pendant que le dossier partagé se tait (D-490) : le don reste donné, son fichier part au retour du dossier, et
  * jamais deux personnes ne tiennent le même projet.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { launchHere } from '../../src/backend/shared/runner';
@@ -100,4 +100,24 @@ it('retour d’un prêt : rendu et en lecture seule tout de suite, fichier de re
   await retour(kit.marie.app);
   expect(kit.files()).toEqual([don.fileName, rendu.fileName].sort());
   expect((await lignes(kit.marie.app))[0]).toMatchObject({ state: 'closed', fileWritten: true });
+});
+
+it.each([['absent', false], ['vide', true]] as const)('main reprise pendant que le dossier est %s : la ligne attend, et le fichier arrivé est retiré au retour', async (_nom, vide) => {
+  Object.assign(partage, { muetA: 'depositNew', faitQuandMeme: true });
+  const don = await donner();
+  expect(don.filePending).toBe(true);
+  Object.assign(partage, { muetA: null, faitQuandMeme: false });
+  partage.retour();
+  const ailleurs = `${kit.shared}-ailleurs`;
+  renameSync(kit.shared, ailleurs);
+  if (vide) mkdirSync(kit.shared);
+  await call(kit.paul.app, 'projectfile.reclaim', { projectId: kit.seed.projectId, motive: 'Le dossier ne répond plus' });
+  const writes = pendingWritesOf(kit.paul.app.requireSession());
+  await writes.settle(true);
+  expect(carnet(kit.paul.directory)).not.toEqual([]);
+  if (vide) rmSync(kit.shared, { recursive: true });
+  renameSync(ailleurs, kit.shared);
+  await writes.settle(true);
+  expect(carnet(kit.paul.directory)).toEqual([]);
+  expect(kit.files()).not.toContain(don.fileName);
 });

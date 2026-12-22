@@ -73,6 +73,8 @@ export async function settleRelayFile(session: WorkspaceSession, line: PendingLi
   if (wanted()) {
     const state = await inspectReserved(session.db);
     if (state.kind !== 'ready' && state.kind !== 'absent') return 'keep';
+    // Le même chemin peut mener ailleurs (disque retiré, lecteur relié à un autre partage) : le fichier n'y serait vu de personne.
+    if (state.kind === 'absent' && !(await writes.sameRoot(line))) return 'keep';
     const placed = await place(session, line, writes, data.fileName);
     await writes.outsideBatch();
     if (placed && wanted()) {

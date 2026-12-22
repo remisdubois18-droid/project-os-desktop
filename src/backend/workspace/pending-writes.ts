@@ -10,12 +10,14 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
 import { inBackground } from '../shared/call-place';
-import { sharedFolders } from '../shared/folders';
+import { sharedFolders, unanswered } from '../shared/folders';
+import { folderIdOf, sameFolder, type FolderId } from '../shared/inspect';
+import { locationOf } from '../shared/location';
 import type { OurMark, ToUndo } from '../shared/publish';
 import { STATION } from '../util/temp-files';
 import { acceptedFoldersOf } from './project-folders';
@@ -43,13 +45,18 @@ export interface FileLine {
   /** Ancien contenu, gardé dans la ligne sous ce nom. */
   old: { kept: string; sha256: string; mode: number } | null;
   made: string | null;
+  /** Dossiers du chemin, sous le dossier choisi, présents avant l'écriture. */
+  dirs: readonly string[];
 }
 export interface LineBody {
   /** `files` : réglée ici ; un autre genre l'est par la partie qui l'a notée (`handle`). */
   kind: string;
   location: string;
-  /** Dossier choisi par la personne qui contient les fichiers. */
+  /** Dossier choisi par la personne qui contient les fichiers, et ce qui le fait reconnaître. */
   folder: string;
+  root: FolderId;
+  /** Dossier d'un projet : son numéro, qui le suit quand la personne le range ailleurs. */
+  projectFolder?: string | undefined;
   files: FileLine[];
   data?: Record<string, string | number | null>;
 }
@@ -69,6 +76,8 @@ export class PendingWrites {
   private readonly handlers = new Map<string, SettleLine>([['files', (line) => this.undoFiles(line)]]);
   private key: Buffer | null = null;
   private readonly tried = new Map<string, number>();
+  /** Lignes dont le dossier répond mais qui n'ont pas pu être réglées (fichier tenu ouvert). */
+  private readonly stuck = new Set<string>();
   private timer: NodeJS.Timeout | undefined;
 
   constructor(private readonly s: WorkspaceSession) {}
@@ -91,11 +100,14 @@ export class PendingWrites {
       this.s.tx(() => db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?)', PENDING_WRITES_KEY_META, drawn));
     }
     for (const id of this.listDirs()) {
+      // Arrêt avant d'avoir noté quoi que ce soit, ou pendant le retrait de la ligne.
+      if (!existsSync(join(this.dirOf(id), LINE))) rmSync(this.dirOf(id), { recursive: true, force: true });
       const line = this.read(id);
       if (line !== null) this.lines.set(id, line);
     }
-    // Preuve restée après sa ligne : arrêt entre les deux retraits.
-    const proofs = db.all<{ key: string }>('SELECT key FROM workspace_meta WHERE key >= ? AND key < ?', DONE, `${DONE}~`).filter((p) => !this.lines.has(p.key.slice(DONE.length)));
+    // Preuve restée après sa ligne : arrêt entre les deux retraits. Une ligne illisible un instant (antivirus) garde la sienne.
+    const there = new Set(this.listDirs());
+    const proofs = db.all<{ key: string }>('SELECT key FROM workspace_meta WHERE key >= ? AND key < ?', DONE, `${DONE}~`).filter((p) => !there.has(p.key.slice(DONE.length)));
     if (proofs.length > 0) this.s.tx(() => proofs.forEach((p) => db.run('DELETE FROM workspace_meta WHERE key = ?', p.key)));
     this.wake(0);
   }
@@ -107,6 +119,17 @@ export class PendingWrites {
   /** La ligne est encore tenue. */
   holds(line: PendingLine): boolean {
     return this.lines.has(line.id);
+  }
+
+  /** Noms encore tenus par des lignes dans ce dossier : un fichier neuf en prend un autre. */
+  namesIn(dir: string): string[] {
+    return [...this.lines.values()].flatMap((l) => l.files).filter((f) => dirname(f.path) === dir).map((f) => basename(f.path));
+  }
+
+  /** Fichier d'une écriture passée qui n'a pas pu être remis en place, bien que son dossier réponde ; `null` : aucun de ceux-là. */
+  stuckOn(concerned: (path: string) => boolean): string | null {
+    const waiting = [...this.lines.values()].filter((l) => this.stuck.has(l.id)).flatMap((l) => l.files);
+    return waiting.find((f) => concerned(f.path))?.path ?? null;
   }
 
   /** Une ligne attend encore pour ce dossier. */
@@ -213,7 +236,11 @@ export class PendingWrites {
 
   /** Règle ce qui peut l'être ; ne lève jamais. `now` : aussi ce qui vient d'être essayé. */
   async settle(now = false): Promise<void> {
-    if (this.s.isClosed || this.s.inBatch) return;
+    if (this.s.isClosed) return;
+    if (this.s.inBatch) {
+      this.s.onBatchEnd(() => this.wake(0));
+      return;
+    }
     // La dernière d'abord : elle a pu remplacer ce qu'une autre avait posé.
     for (const line of [...this.lines.values()].reverse()) {
       if (!now && Date.now() - (this.tried.get(line.id) ?? -Infinity) < PENDING_WRITES_RULES.retryMs) continue;
@@ -224,9 +251,10 @@ export class PendingWrites {
   }
 
   private async attempt(line: PendingLine): Promise<void> {
-    if (this.busy.has(line.id) || !this.lines.has(line.id)) return;
+    if (this.busy.has(line.id) || !this.lines.has(line.id) || this.covered(line)) return;
     this.busy.add(line.id);
     this.tried.set(line.id, Date.now());
+    this.stuck.delete(line.id);
     try {
       this.s.requireLockOwned();
       const settle = this.handlers.get(line.kind);
@@ -234,11 +262,18 @@ export class PendingWrites {
       if (!done) return;
       await this.outsideBatch();
       this.close(line);
-    } catch {
-      /* dossier injoignable, verrou repris, espace fermé : la ligne reste */
+    } catch (e) {
+      // Dossier injoignable, verrou repris, espace fermé, fichier tenu : la ligne reste.
+      if (!unanswered(e) && !this.s.isClosed) this.stuck.add(line.id);
     } finally {
       this.busy.delete(line.id);
     }
+  }
+
+  /** Une ligne plus récente tient encore l'un de ces fichiers : elle est à défaire d'abord, sinon celui-ci ne se reconnaît pas. */
+  private covered(line: PendingLine): boolean {
+    const mine = new Set(line.files.map((f) => f.path));
+    return [...this.lines.values()].some((l) => l.id > line.id && l.files.some((f) => mine.has(f.path)));
   }
 
   /** Ce qui suit, jusqu'à la prochaine attente, n'entre pas dans l'opération en plusieurs étapes d'un autre écran. */
@@ -264,9 +299,27 @@ export class PendingWrites {
     return known !== undefined && (acceptedFoldersOf(this.s.db)?.has(known) ?? false);
   }
 
+  /** Où est aujourd'hui le dossier de la ligne : celui d'un projet a pu être renommé ou rangé ailleurs, et montré de nouveau. */
+  private whereNow(line: PendingLine): { folder: string; location: string } {
+    const row = line.projectFolder === undefined ? undefined : this.s.db.get<{ folder: string; real_folder: string }>('SELECT folder, real_folder FROM project_folders WHERE folder_id = ?', line.projectFolder);
+    return row === undefined ? line : { folder: row.folder, location: locationOf(row.real_folder) };
+  }
+  /** Ce dossier sert encore à cet Espace de travail. */
+  private inUse(folder: string): boolean {
+    return documentsFolderOf(this.s.db) === folder || this.s.db.get('SELECT 1 AS x FROM project_folders WHERE folder = ?', folder) !== undefined;
+  }
+
+  /** Le dossier choisi est là, et c'est bien celui où l'écriture a commencé. */
+  async sameRoot(line: PendingLine): Promise<boolean> {
+    const top = (await sharedFolders.ask(line.location, line.folder, 'lookAtLevels', { root: line.folder, names: [] }))['']!;
+    return !('code' in top) && sameFolder(folderIdOf(top.stat), line.root);
+  }
+
   /** Remet chaque fichier comme il était, le dernier d'abord. */
   async undoFiles(line: PendingLine): Promise<Settled> {
-    if (!this.reachable(line)) return 'keep';
+    const now = this.whereNow(line);
+    if (!this.reachable({ ...line, ...now })) return 'keep';
+    const here = (path: string): string => (now.folder === line.folder ? path : join(now.folder, relative(line.folder, path)));
     const edited: string[] = [];
     for (const f of [...line.files].reverse()) {
       // Retrait noté sans son ancien contenu : il n'a pas eu lieu.
@@ -276,18 +329,24 @@ export class PendingWrites {
         this.s.requireLockOwned();
         const args: ToUndo = {
           op: f.op,
-          path: f.path,
-          temp: f.temp,
+          path: here(f.path),
+          temp: here(f.temp),
+          folder: now.folder,
+          id: line.root,
+          dirs: f.dirs.map(here),
           ours: f.sha256 === null || f.mark === null ? null : { sha256: f.sha256, mark: f.mark === 'name' ? null : f.mark },
           old: f.old === null ? null : { source, sha256: f.old.sha256, mode: f.old.mode },
-          made: f.made,
+          made: f.made === null ? null : here(f.made),
         };
-        return sharedFolders.ask(line.location, line.folder, 'undo', args);
+        return sharedFolders.ask(now.location, now.folder, 'undo', args);
       });
-      if (result.left) edited.push(f.path);
+      // Dossier absent : le fichier y est peut-être encore. Un dossier qui ne sert plus à cet Espace de travail n'est pas attendu ; un
+      // projet donné l'est toujours, quelqu'un d'autre pourrait y prendre son fichier.
+      if (result.state === 'away') return line.kind !== 'relay' && !this.inUse(now.folder) ? 'settled' : 'keep';
+      if (result.state === 'left') edited.push(f.path);
       else if (f.old !== null) this.nowHeldBy(line, f.path, f.old.sha256, result.mark);
     }
-    if (edited.length > 0 && line.kind === 'files') await this.tellEdited(edited);
+    if (edited.length > 0 && line.kind !== 'relay') await this.tellEdited(edited);
     return 'settled';
   }
 
@@ -315,6 +374,7 @@ export class PendingWrites {
     rmSync(this.dirOf(line.id), { recursive: true, force: true });
     this.lines.delete(line.id);
     this.tried.delete(line.id);
+    this.stuck.delete(line.id);
     if (this.proven(line)) this.s.tx(() => this.s.db.run('DELETE FROM workspace_meta WHERE key = ?', DONE + line.id));
   }
 

@@ -9,11 +9,13 @@
  * Sans dossier partagé en jeu, le service est appelé tel quel.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { chmodSync, copyFileSync, lstatSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { ProjectFolderCause } from '../../core/contracts/project-folder';
 import { newId, withIds } from '../../core/domain/ids';
+import { awayFromQueue } from '../shared/call-place';
 import { sharedFolders, unanswered, wentSilent } from '../shared/folders';
 import { locationOf } from '../shared/location';
 import type { OurMark, SeenDirs, ToPublish } from '../shared/publish';
@@ -22,7 +24,7 @@ import { inView, underView } from '../util/fs';
 import { isSilent, temporaryFor, writeRefusal } from '../util/temp-files';
 import { documentsFolderOf } from './integrity';
 import { PASSAGE_DIR, withPassage } from './passage';
-import { PENDING_WRITES_DIR, pendingWritesOf, type FileLine, type PendingLine } from './pending-writes';
+import { PENDING_WRITES_DIR, pendingWritesOf, type FileLine, type PendingLine, type PendingWrites } from './pending-writes';
 import { projectFoldersOf } from './project-folders';
 import type { WorkspaceSession } from './session';
 
@@ -53,9 +55,20 @@ interface CallScope {
 }
 const scopes = new AsyncLocalStorage<CallScope>();
 
+/** Repris sur un autre poste, l'Espace de travail se lit encore, mais rien ne s'y écrit : le passage est alors un dossier privé du système. */
+async function withWorkDir<T>(s: WorkspaceSession, use: (path: string) => Promise<T>): Promise<T> {
+  if (!s.lockLost) return withPassage(s.info.directory, use);
+  const own = mkdtempSync(join(tmpdir(), 'project-os-passage-'));
+  try {
+    return await use(join(own, 'contenu'));
+  } finally {
+    rmSync(own, { recursive: true, force: true });
+  }
+}
+
 /** Mène un appel ; les fichiers apportés pour lui sont retirés quand il finit. */
 export async function withShareScope<T>(s: WorkspaceSession, call: () => T | Promise<T>): Promise<T> {
-  return withPassage(s.info.directory, async (dir) => {
+  return withWorkDir(s, async (dir) => {
     mkdirSync(dir, { mode: 0o700 });
     return scopes.run({ dir, count: 0 }, async () => call());
   });
@@ -66,7 +79,7 @@ export function withShareScopes<H extends object>(current: () => WorkspaceSessio
   const scoped = Object.entries(handlers as Record<string, (p: unknown) => unknown>).map(([method, handler]) => {
     const call = (p: unknown) => {
       const s = current();
-      return s === null || s.lockLost || shareRootsOf(s).length === 0 ? handler(p) : withShareScope(s, () => handler(p));
+      return s === null || shareRootsOf(s).length === 0 ? handler(p) : withShareScope(s, () => handler(p));
     };
     return [method, call];
   });
@@ -98,7 +111,7 @@ export function onShares<T>(s: WorkspaceSession, work: () => T, bring?: (value: 
     mkdirSync(own, { mode: 0o700 });
     return within(own);
   }
-  return withPassage(s.info.directory, (dir) => {
+  return withWorkDir(s, (dir) => {
     mkdirSync(dir, { mode: 0o700 });
     return within(dir);
   });
@@ -106,6 +119,9 @@ export function onShares<T>(s: WorkspaceSession, work: () => T, bring?: (value: 
 
 class ShareRun<T> {
   private readonly view: ShareView;
+  private readonly traffic: Traffic;
+  /** Tour d'écriture de chaque emplacement quand ses premiers faits ont été relevés. */
+  private readonly seenAt = new Map<string, number>();
   private readonly ids: string[] = [];
   private readonly at: string;
 
@@ -118,6 +134,7 @@ class ShareRun<T> {
   ) {
     const workspace = s.info.directory;
     this.at = s.now();
+    this.traffic = s.service('share-traffic', () => new Traffic());
     this.view = new ShareView(roots, workspace, [PASSAGE_DIR, PENDING_WRITES_DIR].map((d) => join(workspace, d)), dir, new Date(this.at), bring !== undefined);
   }
 
@@ -125,13 +142,36 @@ class ShareRun<T> {
     const writes = pendingWritesOf(this.s);
     // Une écriture coupée sur ces dossiers est réglée d'abord : le geste ne part pas d'un état que la base ne connaît pas.
     if (!this.s.inBatch && writes.waiting((l) => this.roots.some((r) => r.location === l.location && r.dead === null))) await writes.settle(true);
-    for (let attempt = 1; ; attempt++) {
+    for (let attempt = 1; ; ) {
       const tried = await this.rehearse();
-      if ('done' in tried) return this.give(tried.done);
-      const done = await this.write(tried.planned, writes);
+      if ('done' in tried) {
+        // Le reste d'un enregistrement coupé peut occuper la place : c'est lui que la personne doit libérer.
+        if ('error' in tried.done && PosError.is(tried.done.error) && tried.done.error.code === 'CONFLICT') this.requireSettled(writes, (path) => this.view.saw(path));
+        return this.give(tried.done);
+      }
+      const done = await this.traffic.write(tried.planned.shared.map((e) => this.view.shareOf(e.path)!.location), this.s.inBatch, async () => (this.fresh() ? this.write(tried.planned, writes) : 'stale' as const));
+      if (done === 'stale') {
+        this.startOver();
+        continue;
+      }
       if (done !== null) return this.give(done);
-      if (attempt === ATTEMPTS) throw new PosError('CONFLICT', MOVED);
+      if (attempt++ === ATTEMPTS) throw new PosError('CONFLICT', MOVED);
     }
+  }
+
+  private requireSettled(writes: PendingWrites, concerned: (path: string) => boolean): void {
+    const stuck = writes.stuckOn(concerned);
+    if (stuck === null) return;
+    throw new PosError('CONFLICT', `Un enregistrement coupé de « ${basename(stuck)} » n’est pas encore remis en ordre. Fermez ce fichier s’il est ouvert, puis réessayez.`, { reason: 'documentOpen', path: stuck });
+  }
+
+  /** Aucun autre geste n'a écrit sur ces dossiers depuis que leurs faits ont été relevés. */
+  private fresh(): boolean {
+    return [...this.seenAt].every(([location, at]) => this.traffic.turn(location) === at);
+  }
+  private startOver(): void {
+    this.view.forgetShares();
+    this.seenAt.clear();
   }
 
   private give(outcome: Outcome<T>): T {
@@ -153,6 +193,11 @@ class ShareRun<T> {
       });
       const effects = this.view.effects();
       if (this.view.incomplete) throw new Retry();
+      // Relevé pendant qu'un autre geste écrivait : ni l'ancien état ni le nouveau.
+      if (!this.s.inBatch && !this.fresh()) {
+        this.startOver();
+        throw new Retry();
+      }
       return keep(outcome, effects);
     };
     // Espace repris sur un autre poste : il se lit encore, sans transaction, et rien ne s'y écrit.
@@ -197,6 +242,9 @@ class ShareRun<T> {
     for (const root of this.roots) {
       const mine = (paths: Set<string>) => [...paths].filter((p) => this.view.shareOf(p) === root);
       const ask: () => Promise<void> = async () => {
+        if (Object.values(needs).every((paths: Set<string>) => mine(paths).length === 0)) return;
+        if (!this.s.inBatch) await this.traffic.quiet(root.location);
+        if (!this.seenAt.has(root.location)) this.seenAt.set(root.location, this.traffic.turn(root.location));
         const looks = mine(needs.look);
         if (looks.length > 0) {
           const levels = await this.ask(root, 'lookAtLevels', { root: root.root, names: looks.map((p) => nameUnder(root.root, p)).filter((n) => n !== '') });
@@ -233,15 +281,16 @@ class ShareRun<T> {
   private ask = <N extends 'lookAtLevels' | 'names' | 'writable' | 'readWhole' | 'stage' | 'publish'>(root: ShareRoot, name: N, args: Parameters<typeof sharedFolders.ask<N>>[3]) => sharedFolders.ask(root.location, root.root, name, args);
 
   /** `null` : le partage ou la base a changé entre-temps, tout est remis comme avant et le geste est à refaire. */
-  private async write({ shared }: Effects, writes: ReturnType<typeof pendingWritesOf>): Promise<Outcome<T> | null> {
+  private async write({ shared }: Effects, writes: PendingWrites): Promise<Outcome<T> | null> {
+    this.requireSettled(writes, (path) => shared.some((e) => e.path === path));
     const lines: { root: ShareRoot; line: PendingLine; effects: Effect[] }[] = [];
     let quiet = false;
     try {
       for (const root of this.roots) {
         const effects = shared.filter((e) => this.view.shareOf(e.path) === root);
         if (effects.length === 0) continue;
-        const files = effects.map((e): FileLine => ({ op: e.op, path: e.path, temp: temporaryFor(e.path), sha256: e.op === 'put' ? e.sha256 : null, mark: null, old: null, made: this.view.firstMissing(root.root, dirname(e.path)) }));
-        const line = writes.begin({ kind: 'files', location: root.location, folder: root.root, files });
+        const files = effects.map((e): FileLine => ({ op: e.op, path: e.path, temp: temporaryFor(e.path), sha256: e.op === 'put' ? e.sha256 : null, mark: null, old: null, made: this.view.firstMissing(root.root, dirname(e.path)), dirs: this.dirsOf(root, e.path).slice(1).map((d) => d.path) }));
+        const line = writes.begin({ kind: 'files', location: root.location, folder: root.root, root: this.view.folderId(root.root), projectFolder: root.projectFolder, files });
         lines.push({ root, line, effects });
         if (!(await this.prepare(root, line, effects, writes))) return null;
       }
@@ -267,7 +316,7 @@ class ShareRun<T> {
   }
 
   /** Ancien contenu gardé, puis fichiers neufs posés sous un nom provisoire. `false` : le partage n'est plus tel qu'il a été vu. */
-  private async prepare(root: ShareRoot, line: PendingLine, effects: readonly Effect[], writes: ReturnType<typeof pendingWritesOf>): Promise<boolean> {
+  private async prepare(root: ShareRoot, line: PendingLine, effects: readonly Effect[], writes: PendingWrites): Promise<boolean> {
     for (const [i, e] of effects.entries()) {
       if (e.old === null) continue;
       const old = this.view.scratchFile();
@@ -296,7 +345,7 @@ class ShareRun<T> {
   }
 
   /** Le geste, refait à l'identique ; `null` : il écrirait autre chose que ce qui vient d'être publié. */
-  private commit(expected: string, lines: readonly PendingLine[], writes: ReturnType<typeof pendingWritesOf>): Outcome<T> | null {
+  private commit(expected: string, lines: readonly PendingLine[], writes: PendingWrites): Outcome<T> | null {
     let local: LocalWrites | null = null;
     try {
       const outcome = this.once((again, effects) => {
@@ -317,6 +366,44 @@ class ShareRun<T> {
 }
 
 const isSystem = (e: unknown): e is NodeJS.ErrnoException => e instanceof Error && typeof (e as NodeJS.ErrnoException).code === 'string';
+
+/**
+ * Un seul geste écrit à la fois sur un emplacement, et ce qui a été relevé pendant ce temps ne sert pas : un autre écran verrait des
+ * fichiers que la base ne connaît pas encore. À l'intérieur d'une opération en plusieurs étapes, rien n'est attendu : celui qui écrit
+ * dehors attend lui-même la fin de l'opération.
+ */
+class Traffic {
+  private readonly writing = new Map<string, Promise<void>>();
+  private readonly turns = new Map<string, number>();
+
+  turn(location: string): number {
+    return this.turns.get(location) ?? 0;
+  }
+  async quiet(location: string): Promise<void> {
+    for (let busy; (busy = this.writing.get(location)) !== undefined; ) await awayFromQueue(() => busy!);
+  }
+  async write<T>(locations: readonly string[], inBatch: boolean, work: () => Promise<T>): Promise<T> {
+    const mine = [...new Set(locations)];
+    if (inBatch) return this.counted(mine, work);
+    while (mine.some((l) => this.writing.has(l))) for (const l of mine) await this.quiet(l);
+    let done = (): void => undefined;
+    const busy = new Promise<void>((free) => (done = free));
+    for (const l of mine) this.writing.set(l, busy);
+    try {
+      return await this.counted(mine, work);
+    } finally {
+      for (const l of mine) this.writing.delete(l);
+      done();
+    }
+  }
+  private async counted<T>(locations: readonly string[], work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } finally {
+      for (const l of locations) this.turns.set(l, this.turn(l) + 1);
+    }
+  }
+}
 
 /** Écritures du geste dans l'Espace de travail, faites dans sa transaction et défaites si elle échoue. */
 class LocalWrites {

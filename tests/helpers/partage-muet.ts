@@ -14,6 +14,8 @@ export class PartageMuet {
   muetA: GestureName | null = null;
   /** Ce geste-là va quand même au bout : le serveur l'a fait, seule sa réponse manque. */
   faitQuandMeme = false;
+  /** Le serveur répond, mais refuse ce geste (fichier tenu par un logiciel). */
+  refus: ((geste: string) => boolean) | null = null;
   /** Gestes demandés sur ce partage, dans l'ordre. */
   readonly gestes: string[] = [];
   lances = 0;
@@ -37,6 +39,7 @@ export class PartageMuet {
           bloque = true;
           if (this.faitQuandMeme) vrai.send(m);
         }
+        else if (ici && 'do' in m && this.refus?.(m.do)) events.message({ id: m.id, error: { message: 'tenu', code: 'EBUSY' } });
         else if (ici && this.delaiMs > 0) setTimeout(() => vrai.send(m), this.delaiMs);
         else vrai.send(m);
       },

@@ -32,6 +32,8 @@ import { openRelayOf } from './relay';
 import { newId } from '../../../core/domain/ids';
 import { relayFileName } from '../../../core/domain/project-relay';
 import { RELAY_FILE_PENDING_TEXT } from '../../../core/domain/relay-text';
+import { folderIdOf } from '../../shared/inspect';
+import { nameUnder } from '../../shared/view';
 import { sharedFolders, wentSilent } from '../../shared/folders';
 import { locationOf } from '../../shared/location';
 import { RESERVED_IO, reservedPathOf, sameReserved, type ReservedIdentity, type ReservedIo } from '../../shared/reserved';
@@ -288,11 +290,18 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
 
   if (input.relay) {
     const { note, abort } = input.relay;
+    // Ce qui fera reconnaître le dossier si le dépôt est coupé.
+    const levels = await sharedFolders.ask(locationOf(folder), folder, 'lookAtLevels', { root: folder, names: [nameUnder(folder, dir)] }).catch((e: unknown) => {
+      throw writeRefused(e, folder, input.relay!.kind === 'return' ? 'rendu' : 'donné');
+    });
+    const top = levels['']!;
+    if ('code' in top) throw refusal('VALIDATION', 'folder_unreachable', PROJECT_FILE_PHRASES.folder_unreachable);
     const line = writes.begin({
       kind: RELAY_LINE,
       location: locationOf(folder),
       folder,
-      files: [{ op: 'put', path: target, temp: temporaryFor(target), sha256: sha256(f.data), mark: 'name', old: null, made: null }],
+      root: folderIdOf(top.stat),
+      files: [{ op: 'put', path: target, temp: temporaryFor(target), sha256: sha256(f.data), mark: 'name', old: null, made: null, dirs: 'stat' in levels[nameUnder(folder, dir)]! ? [dir] : [] }],
       data: { ...note, fileName: name, bodySha256: f.bodySha256, events: f.events } satisfies RelayLineData,
     });
     try {

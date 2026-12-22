@@ -1,6 +1,6 @@
 /** D-485, demande C : pièces jointes et comptes rendus validés dans le dossier d'un projet. */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
@@ -11,6 +11,7 @@ import { zoneMarkIo } from '../../src/backend/util/zone-mark';
 import { SearchService } from '../../src/backend/modules/search/service';
 import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { pendingWritesOf } from '../../src/backend/workspace/pending-writes';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const PASSWORD = 'essai-dossier-projet';
@@ -299,6 +300,28 @@ describe('pièces jointes', () => {
     delete COPY_HOOKS.step;
     expect(pieces()).toEqual([]);
     expect(await state()).toMatchObject({ removalsPending: false });
+  });
+
+  it('copie restée sans réponse, puis même pièce ajoutée de nouveau : seule la première copie est retirée', async () => {
+    await move();
+    let arret = true;
+    COPY_HOOKS.step = (step) => {
+      if (step === 'verify' && arret) throw Object.assign(new Error('coupé'), { code: 'EIO' });
+      if (step === 'remove') throw Object.assign(new Error('tenu'), { code: 'EBUSY' });
+    };
+    const writes = pendingWritesOf(app.requireSession());
+    // Le dossier se tait juste après la copie : elle reste, et sa ligne aussi.
+    const reachable = vi.spyOn(writes, 'reachable').mockReturnValue(false);
+    await expect(addToCard('plan.txt', 'plan')).rejects.toBeTruthy();
+    arret = false;
+    expect(pieces()).toHaveLength(1);
+    const { absolutePath } = await addToCard('plan.txt', 'plan');
+    delete COPY_HOOKS.step;
+    expect(pieces()).toHaveLength(2);
+    reachable.mockRestore();
+    await writes.settle(true);
+    expect(pieces()).toEqual([basename(absolutePath!)]);
+    expect((await cardFiles())[0]).toMatchObject({ state: 'available' });
   });
 
   it('Espace de travail fermé pendant l’ajout : la copie est retirée à l’ouverture suivante', async () => {

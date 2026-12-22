@@ -12,6 +12,15 @@ export const STAT_FIELDS = ['dev', 'ino', 'mode', 'nlink', 'uid', 'gid', 'rdev',
 export type StatFields = Record<(typeof STAT_FIELDS)[number], string>;
 export const fieldsOf = (st: BigIntStats): StatFields => Object.fromEntries(STAT_FIELDS.map((f) => [f, String(st[f] ?? 0)])) as StatFields;
 
+/** Ce qui fait reconnaître un dossier choisi : le même chemin peut mener ailleurs demain (lecteur relié à un autre partage). */
+export interface FolderId {
+  ino: string;
+  born: string;
+}
+export const folderIdOf = (s: Pick<StatFields, 'ino' | 'birthtimeNs'>): FolderId => ({ ino: s.ino, born: s.birthtimeNs });
+/** Un seul des deux suffit : certains serveurs ne tiennent pas l'un, ou l'autre. */
+export const sameFolder = (a: FolderId, b: FolderId): boolean => (a.ino !== '0' && a.ino === b.ino) || (a.born !== '0' && a.born === b.born);
+
 /** Un niveau d'un chemin : son relevé et son chemin réel (`null` : il ne se lit pas), ou le code du refus du système. */
 export type Level = { code: string } | { stat: StatFields; real: string | null };
 

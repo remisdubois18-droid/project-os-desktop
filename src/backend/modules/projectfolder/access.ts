@@ -9,7 +9,7 @@
  * attendre la partie locale jusqu'à ce que le système abandonne.
  */
 import { closeSync, constants, fstatSync, isMissingFact, lstatSync, mkdirSync, openSync, readdirSync, readSync } from '../../util/fs';
-import { join, relative, sep } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, type MarkerReading, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { acceptedFoldersOf, type FolderBackup, type FolderBackupReport, type FolderRemovalReport, type KnownFolder, type ProjectFilePlace, type ProjectFilesDir, type ProjectFolderAccess } from '../../workspace/project-folders';
@@ -19,13 +19,14 @@ import { relationOf } from '../../util/folder-relation';
 import { removeQuietly } from '../../util/files';
 import { temporaryFor } from '../../util/temp-files';
 import { INTERNET_ZONE } from '../../util/zone-mark';
-import { pendingWritesOf } from '../../workspace/pending-writes';
+import { pendingWritesOf, type PendingLine, type PendingWrites, type Settled } from '../../workspace/pending-writes';
 import { SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { explainCopy } from '../../shared/files-io';
 import { markerCause, type Expected } from '../../shared/folder-probe';
 import { unanswered, type GestureOptions, type SharedFolders } from '../../shared/folders';
 import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestures';
+import { folderIdOf } from '../../shared/inspect';
 import { locationOf } from '../../shared/location';
 import { codeOf, isAbsent } from '../../shared/marker';
 import { SHARED_FOLDER_RULES } from '../../shared/rules';
@@ -33,6 +34,9 @@ import type { ShareRoot } from '../../shared/view';
 import { settledBackup } from './backup';
 import { freeName, nameKey } from './names';
 import { finishRemovals } from './removal';
+
+/** Ligne du carnet pour la copie d'une pièce jointe. */
+export const ATTACHMENT_LINE = 'attachment';
 
 export interface FolderRow {
   project_id: string;
@@ -210,6 +214,7 @@ export class FolderAccess implements ProjectFolderAccess {
     return this.rows().map((row) => ({
       root: row.folder,
       location: locationOf(row.real_folder),
+      projectFolder: row.folder_id,
       dead: !this.accepted(row) ? 'EACCES' : this.unreachable(row.project_id) !== null ? 'ETIMEDOUT' : null,
       silent: (cause) => void this.known.set(row.project_id, { cause, at: Date.now() }),
     }));
@@ -273,6 +278,12 @@ export class FolderAccess implements ProjectFolderAccess {
     }
   }
 
+  /** Copie d'une pièce jamais enregistrée : retirée, sauf si son nom est devenu celui d'un fichier suivi. */
+  async settleCopy(line: PendingLine, writes: PendingWrites): Promise<Settled> {
+    const used = this.s.db.get("SELECT 1 AS x FROM project_folder_files f JOIN project_folders p ON p.project_id = f.project_id WHERE p.folder_id = ? AND f.dir = 'attachments' AND f.file_name = ?", line.projectFolder!, basename(line.files[0]!.path));
+    return used === undefined ? writes.undoFiles(line) : 'settled';
+  }
+
   /** Avant d'y copier un fichier : le programme à part contrôle le dossier, essai d'écriture compris. */
   private async requireReady(projectId: string): Promise<FolderRow> {
     const row = this.row(projectId);
@@ -287,15 +298,20 @@ export class FolderAccess implements ProjectFolderAccess {
     const root = join(row.folder, PROJECT_FOLDER_DIRS.attachments);
     const writes = pendingWritesOf(this.s);
     try {
-      const taken = new Set(((await this.ask(row, 'names', { dir: root })) ?? []).map(nameKey));
+      const levels = await this.ask(row, 'lookAtLevels', { root: row.folder, names: [PROJECT_FOLDER_DIRS.attachments] });
+      const top = levels['']!;
+      if ('code' in top) throw this.refusal(projectId, 'location');
+      const dirs = 'stat' in levels[PROJECT_FOLDER_DIRS.attachments]! ? [root] : [];
+      // Un nom encore tenu au carnet n'est jamais repris : le retrait de l'ancienne copie emporterait la nouvelle.
+      const taken = new Set([...((await this.ask(row, 'names', { dir: root })) ?? []), ...writes.namesIn(root)].map(nameKey));
       for (const f of this.s.db.all<{ name: string }>("SELECT file_name AS name FROM project_folder_files WHERE project_id = ? AND dir = 'attachments'", projectId)) taken.add(nameKey(f.name));
       for (;;) {
         const name = freeName(a.wanted, taken);
         this.requireOwned();
         // Notée au carnet avant la copie : coupée, ou jamais enregistrée (opération annulée, application fermée), elle ne reste pas dans le dossier.
         const path = join(root, name);
-        const file = { op: 'put', path, temp: temporaryFor(path), sha256: a.sha256, mark: 'name', old: null, made: null } as const;
-        const line = writes.begin({ kind: 'files', location: locationOf(row.real_folder), folder: row.folder, files: [file] });
+        const file = { op: 'put', path, temp: temporaryFor(path), sha256: a.sha256, mark: 'name', old: null, made: null, dirs } as const;
+        const line = writes.begin({ kind: ATTACHMENT_LINE, location: locationOf(row.real_folder), folder: row.folder, root: folderIdOf(top.stat), projectFolder: row.folder_id, files: [file] });
         try {
           const copied = await this.ask(row, 'copyIn', { source: a.source, folder: row.folder, to: { root, name }, zone: INTERNET_ZONE });
           if (copied === null) throw new PosError('NOT_FOUND', 'Le contenu de cette pièce jointe n’est plus dans l’Espace de travail.');

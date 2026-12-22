@@ -3,7 +3,7 @@
  * une fois le dossier revenu. Un fichier que la base n'a pas retenu part, un fichier remplacé retrouve son ancien contenu, et ce que
  * quelqu'un a modifié entre-temps n'est jamais touché.
  */
-import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -11,7 +11,8 @@ import { sharedFolders } from '../../src/backend/shared/folders';
 import type { GestureName } from '../../src/backend/shared/gestures';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { launchHere } from '../../src/backend/shared/runner';
-import { PENDING_WRITES_DIR, pendingWritesOf } from '../../src/backend/workspace/pending-writes';
+import { PENDING_WRITES_DIR, PENDING_WRITES_RULES, pendingWritesOf } from '../../src/backend/workspace/pending-writes';
+import { DIGEST_REUSE } from '../../src/backend/modules/documents/service-support';
 import { SHARE_RUN_HOOKS } from '../../src/backend/workspace/share-run';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -138,7 +139,8 @@ describe('application arrêtée net pendant l’enregistrement', () => {
     delete SHARE_RUN_HOOKS.step;
     await app.call('workspace.close', {});
     for (const [de, vers] of [['ws', ws], ['partage', shared]] as const) {
-      rmSync(vers, { recursive: true, force: true });
+      // Le dossier lui-même reste : recréé, ce ne serait plus celui où l'écriture a commencé.
+      for (const nom of readdirSync(vers)) rmSync(join(vers, nom), { recursive: true, force: true });
       cpSync(join(copie, de), vers, { recursive: true, preserveTimestamps: true });
     }
     await app.call('workspace.open', { directory: ws });
@@ -272,4 +274,171 @@ it('modèle importé dans un dossier qui se tait : dit, puis ni modèle ni fichi
   expect(await app.call('documents.listTemplates', {})).toHaveLength(1);
   await importer();
   expect(Object.keys(contenu())).toHaveLength(Object.keys(avant).length + 1);
+});
+
+describe('réglage du carnet', () => {
+  const regler = () => pendingWritesOf(app.requireSession()).settle(true);
+  const absent = () => `${shared}-ailleurs`;
+  /** Coupe `geste` après son arrivée sur le partage, puis rouvre l'Espace de travail pendant que le dossier n'est pas là. */
+  async function rouvertSansDossier(geste: () => Promise<unknown>, vide: boolean): Promise<void> {
+    Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+    expect(await refus(geste())).not.toBeNull();
+    partage.muetA = null;
+    partage.faitQuandMeme = false;
+    partage.retour();
+    await app.call('workspace.close', {});
+    renameSync(shared, absent());
+    // Point de montage vide, ou lecteur relié à un autre partage.
+    if (vide) mkdirSync(shared);
+    await app.call('workspace.open', { directory: ws });
+    await regler();
+    expect(carnet()).toHaveLength(1);
+    if (vide) rmSync(shared, { recursive: true });
+    renameSync(absent(), shared);
+    await regler();
+    await app.call('documents.getFolder', {});
+  }
+
+  it.each([['absent', false], ['vide', true]] as const)('dossier %s à la réouverture : rien n’est oublié, tout est remis à son retour', async (_nom, vide) => {
+    const doc = (await produire()).document;
+    const avant = contenu();
+    await rouvertSansDossier(() => nouvelleVersion(doc.item.id), vide);
+    expect(contenu()).toEqual(avant);
+    expect(carnet()).toEqual([]);
+    await rouvertSansDossier(() => produire('Autre'), vide);
+    expect(contenu()).toEqual(avant);
+    expect(carnet()).toEqual([]);
+    await daccord('retour');
+  });
+
+  it('dossier du document effacé par quelqu’un : la ligne n’attend pas pour rien', async () => {
+    const doc = (await produire()).document;
+    Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+    await refus(nouvelleVersion(doc.item.id));
+    rmSync(join(shared, doc.item.id), { recursive: true });
+    await retour();
+    expect(carnet()).toEqual([]);
+  });
+
+  it('dossier du document remplacé par un lien : rien n’est touché de l’autre côté', async () => {
+    const doc = (await produire()).document;
+    Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+    await refus(nouvelleVersion(doc.item.id));
+    const dehors = join(env.root, 'dehors');
+    renameSync(join(shared, doc.item.id), dehors);
+    symlinkSync(dehors, join(shared, doc.item.id));
+    const lire = () => (readdirSync(dehors, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => [e.name, readFileSync(join(e.parentPath, e.name)).toString('base64')]).sort();
+    const avant = lire();
+    await regler();
+    expect(lire()).toEqual(avant);
+  });
+
+  it('deux versions annulées, fichier d’abord tenu par un logiciel : défaites dans l’ordre, même en deux fois', async () => {
+    const doc = (await produire()).document;
+    const avant = contenu();
+    const autre = join(CORPUS_DIR, 'texte', readdirSync(join(CORPUS_DIR, 'texte')).find((f) => f.endsWith('.odt') && f !== 'note.odt')!);
+    const lot = await lotOf<(m: string, p: unknown) => Promise<unknown>>(app, { cut: true });
+    let refuser = true;
+    partage.refus = (geste) => refuser && geste === 'undo';
+    await refus(
+      lot(async (call) => {
+        for (const sourcePath of [NOTE, autre]) await call('documents.importVersion', { documentId: doc.item.id, sourcePath, note: 'V' });
+      }),
+    );
+    await regler();
+    expect(carnet()).toHaveLength(2);
+    expect((await refus(nouvelleVersion(doc.item.id)))?.message).toMatch(/pas encore remis en ordre/);
+    refuser = false;
+    await regler();
+    expect(contenu()).toEqual(avant);
+    expect(carnet()).toEqual([]);
+  });
+
+  it('ligne illisible un instant à l’ouverture : le document enregistré n’est jamais retiré', async () => {
+    const copie = join(env.root, 'copie');
+    SHARE_RUN_HOOKS.step = (step) => {
+      if (step === 'committed') cpSync(join(ws, PENDING_WRITES_DIR), copie, { recursive: true });
+    };
+    const lignes = app.requireSession().db;
+    const doc = (await produire()).document;
+    delete SHARE_RUN_HOOKS.step;
+    // Arrêt juste après la validation : la ligne et sa preuve sont encore là.
+    const [id] = readdirSync(copie) as [string];
+    lignes.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?)', `ecriture_partagee:${id}`, 'x');
+    await app.call('workspace.close', {});
+    const ligne = join(ws, PENDING_WRITES_DIR, id, 'ligne');
+    cpSync(copie, join(ws, PENDING_WRITES_DIR), { recursive: true });
+    const octets = readFileSync(ligne);
+    writeFileSync(ligne, 'tenue');
+    await app.call('workspace.open', { directory: ws });
+    await app.call('workspace.close', {});
+    writeFileSync(ligne, octets);
+    await app.call('workspace.open', { directory: ws });
+    await regler();
+    expect(existsSync(doc.workingPath!)).toBe(true);
+    await daccord('ouverture');
+    expect(carnet()).toEqual([]);
+  });
+
+  it('essai manqué pendant une autre opération : la ligne se règle ensuite d’elle-même', async () => {
+    const delai = PENDING_WRITES_RULES.retryMs;
+    PENDING_WRITES_RULES.retryMs = 50;
+    try {
+      Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+      await refus(produire());
+      partage.muetA = null;
+      partage.faitQuandMeme = false;
+      const lot = await lotOf<unknown>(app);
+      await lot(async () => {
+        partage.retour();
+        await new Promise((fin) => setTimeout(fin, 150));
+      });
+      await vi.waitFor(() => expect(carnet()).toEqual([]));
+    } finally {
+      PENDING_WRITES_RULES.retryMs = delai;
+    }
+  });
+});
+
+describe('lire', () => {
+  it('liste déjà lue : un relevé des fichiers, aucun contenu relu', async () => {
+    for (let i = 0; i < 4; i++) await produire(`Doc ${i}`);
+    await documents();
+    // Une empreinte n'est gardée que d'un fichier posé depuis un moment.
+    const ancien = new Date(Date.now() - 3_600_000);
+    for (const f of Object.keys(contenu())) utimesSync(join(shared, f), ancien, ancien);
+    const garde = DIGEST_REUSE.recentChangeMs;
+    DIGEST_REUSE.recentChangeMs = -1;
+    try {
+      await documents();
+      partage.gestes.length = 0;
+      await documents();
+      expect(partage.gestes.filter((g) => g === 'readWhole')).toEqual([]);
+      expect(partage.gestes.length).toBeLessThan(6);
+    } finally {
+      DIGEST_REUSE.recentChangeMs = garde;
+    }
+  });
+
+  it('pendant qu’un document s’enregistre : la liste attend, et ne dit rien de faux', async () => {
+    const doc = (await produire()).document;
+    partage.delaiMs = 20;
+    let liste: Promise<{ workingCopy: string }> | null = null;
+    SHARE_RUN_HOOKS.step = (step) => {
+      if (step === 'published') liste ??= app.call('documents.get', { documentId: doc.item.id });
+    };
+    await nouvelleVersion(doc.item.id);
+    delete SHARE_RUN_HOOKS.step;
+    expect((await liste!).workingCopy).toBe('unchanged');
+  });
+
+  it('Espace de travail repris sur un autre poste : le document se lit encore, et rien n’est écrit ici', async () => {
+    const doc = (await produire()).document;
+    const session = app.requireSession();
+    Object.defineProperty(session, 'lockLost', { get: () => true });
+    const avant = readdirSync(ws, { recursive: true }).length;
+    const vu = await app.call('documents.previewFile', { documentId: doc.item.id });
+    expect(vu).toBeTruthy();
+    expect(readdirSync(ws, { recursive: true }).length).toBe(avant);
+  });
 });
