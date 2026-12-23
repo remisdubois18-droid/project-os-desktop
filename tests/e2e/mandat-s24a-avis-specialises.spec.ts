@@ -70,12 +70,12 @@ test('avis SSI puis visa métier : rôle dit dans l’encart, document fourni ; 
     await page.setViewportSize({ width: 1366, height: 768 });
     const erreurs: string[] = [];
     page.on('pageerror', (e) => erreurs.push(e.message));
-    await page.getByLabel('Nom de l’espace').fill('Avis');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Avis'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Avis');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Avis'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Avis');
 
     // Méthode (par le pont) : un rôle par nature d'avis ; le « Dossier de sécurité » exige les visas des deux rôles.

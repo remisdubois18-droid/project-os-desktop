@@ -55,8 +55,8 @@ describe('s36a2 : lecture de dossier.json', () => {
   });
 
   it('refuse ce qui n’est pas un dossier de projet, une version future, une empreinte ou un nom d’entrée non conformes', () => {
-    expect(() => readDossierManifest({ format: 'project-os/export' })).toThrow(/n’est pas le dossier d’un projet/);
-    expect(() => readDossierManifest(null)).toThrow(/n’est pas le dossier d’un projet/);
+    expect(() => readDossierManifest({ format: 'project-os/export' })).toThrow(/n’est pas une archive de projet/);
+    expect(() => readDossierManifest(null)).toThrow(/n’est pas une archive de projet/);
     expect(() => readDossierManifest(manifest({ formatVersion: 2 }))).toThrow(/version plus récente/);
     expect(() => readDossierManifest(manifest({ pieces: [{ ...manifest().pieces[0], sha256: 'xyz' }] }))).toThrow(/endommagé/);
     expect(() => readDossierManifest(manifest({ pieces: [{ ...manifest().pieces[0], entry: '../evil.docx' }] }))).toThrow(/endommagé/);
@@ -139,7 +139,7 @@ describe('s36a2 : colonnes retenues (lien d’accès d’une réunion)', () => {
     expect(withholdColumns(tables).tables).toEqual(tables);
   });
 
-  it('« Ce qui n’est pas dans ce dossier » dit les liens d’accès retenus et ne dit plus les pièces jointes', () => {
+  it('« Ce qui n’est pas dans cette archive » dit les liens d’accès retenus et ne dit plus les pièces jointes', () => {
     const lines = dossierNotCarriedLines({ meeting_access_links: 2 });
     expect(lines.find((l) => l.label.startsWith('Liens d’accès des réunions'))?.count).toBe(2);
     expect(dossierNotCarriedLines({}).find((l) => l.label.startsWith('Liens d’accès des réunions'))?.count).toBe(0);

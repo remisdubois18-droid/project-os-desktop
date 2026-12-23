@@ -131,7 +131,7 @@ test('Alt + flèches saute la colonne repliée et le dit ; une colonne repliée 
   expect(accepts).toBe(false);
   // Changement de projet et retour : tout est déplié (état d'écran, jamais gardé).
   await api(page, 'projects.create', { name: 'Autre projet', methodKey: 'essai-inexistant' }).catch(() => undefined);
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: /Repli clavier/ }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });

@@ -36,7 +36,7 @@ function LockAfter({ asksPassword }: { asksPassword: boolean }) {
     setFailure(null);
     call('workspace.setLockAfter', { minutes })
       .then(() => {
-        toast.success(minutes === null ? 'L’espace ne se verrouillera plus après inactivité.' : `L’espace se verrouillera après ${minutes} minutes sans activité.`);
+        toast.success(minutes === null ? 'L’Espace de travail ne se verrouillera plus après inactivité.' : `L’Espace de travail se verrouillera après ${minutes} minutes sans activité.`);
         lock.reload();
       })
       .catch((err: unknown) => setFailure(toApiError(err).message));
@@ -44,13 +44,13 @@ function LockAfter({ asksPassword }: { asksPassword: boolean }) {
   return (
     <div data-lock-after>
       <FormField
-        label="Verrouiller l’espace sans activité"
+        label="Verrouiller l’Espace de travail sans activité"
         htmlFor="lock-after"
         error={failure ?? undefined}
         hint={
           asksPassword
-            ? 'L’espace se verrouille aussi quand vous verrouillez Windows et à la mise en veille, même avec « Jamais ». Une saisie en cours est gardée et proposée à la réouverture. Rien ne se verrouille pendant un enregistrement, une projection ou une sauvegarde.'
-            : 'Sans effet pour cet espace : ce poste l’ouvre sans demander de mot de passe. Pour qu’il se verrouille, choisissez un mot de passe et faites oublier ce poste.'
+            ? 'L’Espace de travail se verrouille aussi quand vous verrouillez Windows et à la mise en veille, même avec « Jamais ». Une saisie en cours est gardée et proposée à la réouverture. Rien ne se verrouille pendant un enregistrement, une projection ou une sauvegarde.'
+            : 'Sans effet pour cet Espace de travail : ce poste l’ouvre sans demander de mot de passe. Pour qu’il se verrouille, choisissez un mot de passe et faites oublier ce poste.'
         }
       >
         <select id="lock-after" value={after ?? 'jamais'} onChange={(e) => save(e.target.value === 'jamais' ? null : Number(e.target.value))}>
@@ -86,7 +86,7 @@ export function EncryptionPanel() {
     void call('workspace.rememberOnStation', { remember, ...(rememberPassword ? { password: rememberPassword } : {}) })
       .then(() => {
         setRememberPassword('');
-        toast.success(remember ? 'Ce poste se souvient de l’espace : le mot de passe n’y sera plus demandé.' : 'Ce poste a oublié l’espace : le mot de passe sera demandé à la prochaine ouverture.');
+        toast.success(remember ? 'Ce poste se souvient de l’Espace de travail : le mot de passe n’y sera plus demandé.' : 'Ce poste a oublié l’Espace de travail : le mot de passe sera demandé à la prochaine ouverture.');
         status.reload();
       })
       .catch((err: unknown) => setRememberFailure(toApiError(err).message))
@@ -112,7 +112,7 @@ export function EncryptionPanel() {
         setNext('');
         setNext2('');
         setRenewKey(false);
-        toast.success(renewing ? 'Mot de passe de l’espace changé et clé renouvelée.' : s?.passwordSet ? 'Mot de passe de l’espace changé.' : 'Mot de passe de l’espace choisi.');
+        toast.success(renewing ? 'Mot de passe de l’Espace de travail changé et clé renouvelée.' : s?.passwordSet ? 'Mot de passe de l’Espace de travail changé.' : 'Mot de passe de l’Espace de travail choisi.');
         status.reload();
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))
@@ -121,7 +121,7 @@ export function EncryptionPanel() {
 
   return (
     <section className="card" aria-labelledby="encryption-title" data-encryption-panel>
-      <h2 id="encryption-title">Chiffrement de l’espace</h2>
+      <h2 id="encryption-title">Chiffrement de l’Espace de travail</h2>
       {status.error && <p className="banner banner-error" role="alert">{status.error.message}</p>}
       {s && (
         <>
@@ -138,21 +138,21 @@ export function EncryptionPanel() {
           </MoreHelp>
           <p className="muted">
             {!s.remembered
-              ? 'Ce poste ne garde pas la clé de l’espace : le mot de passe est demandé à chaque ouverture.'
+              ? 'Ce poste ne garde pas la clé de l’Espace de travail : le mot de passe est demandé à chaque ouverture.'
               : s.protection === 'os'
-                ? 'Ce poste se souvient de l’espace : sa clé est protégée par votre compte Windows et l’espace s’ouvre sans rien demander.'
-                : 'Ce poste se souvient de l’espace, mais aucun trousseau du système ne protège sa clé : elle est gardée dans les réglages de votre compte, lisible par un programme lancé sous ce compte.'}
+                ? 'Ce poste se souvient de l’Espace de travail : sa clé est protégée par votre compte Windows et il s’ouvre sans rien demander.'
+                : 'Ce poste se souvient de l’Espace de travail, mais aucun trousseau du système ne protège sa clé : elle est gardée dans les réglages de votre compte, lisible par un programme lancé sous ce compte.'}
           </p>
           <div data-remember-station>
             <h3>Ce poste</h3>
-            <p>{s.remembered ? <Badge tone="warn">Se souvient de l’espace</Badge> : <Badge tone="ok">Mot de passe à chaque ouverture</Badge>}</p>
+            <p>{s.remembered ? <Badge tone="warn">Se souvient de l’Espace de travail</Badge> : <Badge tone="ok">Mot de passe à chaque ouverture</Badge>}</p>
             {!s.remembered && station.data && !station.data.canRemember ? (
               <p className="muted" data-remember-refused>
-                Ce poste ne sait pas protéger la clé de l’espace (aucun trousseau du système, cas de Linux sans trousseau) : elle n’y est pas gardée, et le mot
+                Ce poste ne sait pas protéger la clé de l’Espace de travail (aucun trousseau du système, cas de Linux sans trousseau) : elle n’y est pas gardée, et le mot
                 de passe est demandé à chaque ouverture.
               </p>
             ) : s.remembered && !s.passwordSet ? (
-              <p className="muted">Choisissez d’abord un mot de passe ci-dessous : sans lui, l’espace ne pourrait plus être rouvert une fois ce poste oublié.</p>
+              <p className="muted">Choisissez d’abord un mot de passe ci-dessous : sans lui, l’Espace de travail ne pourrait plus être rouvert une fois ce poste oublié.</p>
             ) : (
               <form onSubmit={toggleRemember}>
                 <FormField
@@ -182,7 +182,7 @@ export function EncryptionPanel() {
           <RecoveryPanel passwordSet={s.passwordSet} />
           {!s.passwordSet && (
             <p className="banner banner-warning" role="status">
-              Cet espace n’a pas de mot de passe : il ne pourra pas être rouvert sur un autre poste ni après une réinstallation de Windows
+              Cet Espace de travail n’a pas de mot de passe : il ne pourra pas être rouvert sur un autre poste ni après une réinstallation de Windows
               (seules ses sauvegardes le pourront). Choisissez-en un ci-dessous.
             </p>
           )}
@@ -192,7 +192,7 @@ export function EncryptionPanel() {
                 <input id="enc-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
               </FormField>
             )}
-            <FormField label={s.passwordSet ? 'Nouveau mot de passe' : 'Mot de passe de l’espace'} htmlFor="enc-next" required hint="Notez-le en lieu sûr : sans lui ni clé de secours, l’espace ne peut pas être rouvert sur un autre poste.">
+            <FormField label={s.passwordSet ? 'Nouveau mot de passe' : 'Mot de passe de l’Espace de travail'} htmlFor="enc-next" required hint="Notez-le en lieu sûr : sans lui ni clé de secours, l’Espace de travail ne peut pas être rouvert sur un autre poste.">
               <input id="enc-next" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={PASSWORD_MIN} />
             </FormField>
             <PasswordStrength value={next} />
@@ -213,7 +213,7 @@ export function EncryptionPanel() {
                 <p>
                   {renewKey
                     ? 'La base est réécrite avec une clé neuve : une copie ancienne du fichier de clé ne l’ouvre plus. Une ancienne sauvegarde ou une ancienne copie du dossier reste ouvrable avec l’ancien mot de passe.'
-                    : 'Sans renouveler la clé, une copie ancienne du fichier de clé ouvre encore l’espace avec l’ancien mot de passe. Cochez la case si ce mot de passe a pu être connu de quelqu’un.'}
+                    : 'Sans renouveler la clé, une copie ancienne du fichier de clé ouvre encore l’Espace de travail avec l’ancien mot de passe. Cochez la case si ce mot de passe a pu être connu de quelqu’un.'}
                 </p>
                 </MoreHelp>
               </div>

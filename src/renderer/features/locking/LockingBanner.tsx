@@ -129,8 +129,8 @@ function Recovered({ copy, person, old, onGone }: { copy: UnsavedCopy; person?: 
           : person
             ? `Écrit le ${formatDateTime(copy.at)}, jamais enregistré. Il attend toujours cette personne sur son poste, sauf si vous le supprimez.`
             : copy.authorKnown
-              ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${formatDateTime(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
-              : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${formatDateTime(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
+              ? `Vous étiez en train d’écrire quand l’Espace de travail s’est verrouillé, le ${formatDateTime(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
+              : `Quelqu’un était en train d’écrire quand l’Espace de travail s’est verrouillé, le ${formatDateTime(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
       </p>
       <details className="unsaved-copy-fields" open={copy.fields.length <= 3}>
         <summary>{copy.fields.length > 1 ? `Voir les ${copy.fields.length} champs` : 'Voir le texte'}</summary>
@@ -244,7 +244,7 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
         <section key={list[0]!.id} className="banner banner-info unsaved-copy" aria-label={`Texte non enregistré de ${list[0]!.person}`} data-unsaved-waiting="other">
           <p>
             <strong>
-              {list.length > 1 ? `${list.length} textes non enregistrés de « ${list[0]!.person} » attendent` : `Un texte non enregistré de « ${list[0]!.person} » attend`} dans cet espace
+              {list.length > 1 ? `${list.length} textes non enregistrés de « ${list[0]!.person} » attendent` : `Un texte non enregistré de « ${list[0]!.person} » attend`} dans cet Espace de travail
             </strong>
             , depuis le {formatDateTime(list[list.length - 1]!.at)}. Cette personne {list.length > 1 ? 'les' : 'le'} retrouvera sur son poste. Rien n’est perdu.
           </p>
@@ -347,8 +347,8 @@ export function LockingBanner() {
     <>
       {failedAt !== null && (
         <div className="banner banner-warning" role="alert" data-lock-failed>
-          <strong>L’espace ne s’est pas verrouillé.</strong> Une saisie en cours (« {failedAt} ») n’a pas pu être mise à l’abri : l’espace est resté ouvert pour ne pas la perdre. Enregistrez-la ou
-          fermez-la ; l’espace se verrouillera la prochaine fois.{' '}
+          <strong>L’Espace de travail ne s’est pas verrouillé.</strong> Une saisie en cours (« {failedAt} ») n’a pas pu être mise à l’abri : l’Espace de travail est resté ouvert pour ne pas la perdre. Enregistrez-la ou
+          fermez-la ; l’Espace de travail se verrouillera la prochaine fois.{' '}
           <Button size="sm" variant="ghost" onClick={lockNotice.close}>
             J’ai compris
           </Button>

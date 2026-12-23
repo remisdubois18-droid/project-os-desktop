@@ -45,15 +45,15 @@ test('jalon réservé : averti à l’essai, dit dans « Rôles du projet » et 
   const { app, page } = await launch(s);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Quartiers');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Quartiers'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Quartiers');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Quartiers'));
   await page.getByLabel('Votre nom').fill('Claire');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Quartiers');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   // Brouillon de méthode (par l'API, comme j4a) : sortie du cadrage réservée avec délégataire ; point réservé sans délégataire.
   const key = 'user.amenagement_reserve';

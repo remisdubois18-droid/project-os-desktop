@@ -56,14 +56,14 @@ async function volume(nombre: number): Promise<{ app: ElectronApplication; page:
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.getByLabel('Nom de l’espace').fill('Volume');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Volume'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Volume');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Volume'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Volume');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Apparence');
 
   const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Grand projet', methodKey: 'builtin.simple', fields: {} });

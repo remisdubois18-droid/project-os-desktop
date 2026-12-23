@@ -33,9 +33,9 @@ export function purgeProjectDialogTitle(name: string): string {
   return `Effacer définitivement « ${name} » ?`;
 }
 export const PURGE_PROJECT_LINES: readonly string[] = [
-  'Le projet, ses éléments, ses documents, ses pièces jointes, ses réunions, ses enregistrements et le contenu de son historique sont effacés de cet espace et du disque. Son code redevient libre.',
-  'Cette action ne peut pas être annulée. Le Journal de l’espace garde seulement la date, la personne et le nombre d’éléments effacés, sans le nom du projet.',
-  'Les sauvegardes déjà faites gardent leur copie du projet jusqu’à leur remplacement. Les documents rangés dans un dossier partagé hors de l’espace ne sont pas touchés.',
+  'Le projet, ses éléments, ses documents, ses pièces jointes, ses réunions, ses enregistrements et le contenu de son historique sont effacés de cet Espace de travail et du disque. Son code redevient libre.',
+  'Cette action ne peut pas être annulée. Le Journal de l’Espace de travail garde seulement la date, la personne et le nombre d’éléments effacés, sans le nom du projet.',
+  'Les sauvegardes déjà faites gardent leur copie du projet jusqu’à leur remplacement. Les documents rangés dans un dossier partagé hors de l’Espace de travail ne sont pas touchés.',
   'Si le projet a son propre dossier, Project OS y efface les fichiers qu’il a posés. Vos autres fichiers y restent. Un ancien dossier quitté par « Reprendre sans le dossier… » garde les siens : effacez-les vous-même.',
 ];
 export function projectPurgedMessage(name: string, folder?: ProjectFolderRemovalReport): string {

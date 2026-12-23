@@ -19,33 +19,33 @@ test('ouverture : un seul chemin par écran, le reste replié', async () => {
   try {
     // 1) Premier lancement.
     const creer = page.locator('[data-create-card]');
-    await expect(creer.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
+    await expect(creer.getByRole('heading', { name: 'Créer mon Espace de travail' })).toBeVisible();
     await expect(page.locator('[data-open-card]')).toBeHidden();
     await expect(page.locator('[data-recent-card]')).toHaveCount(0);
-    await expect(page.getByLabel('Dossier de l’espace')).toBeHidden();
+    await expect(page.getByLabel('Dossier de l’Espace de travail')).toBeHidden();
     // NOV-10 (audit du 21/12/2026, choix du propriétaire) : « Votre nom » est visible à la création ; le dossier reste replié.
     await expect(page.getByLabel('Votre nom')).toBeVisible();
     await expect(page.locator('#ws-remember')).toBeHidden();
-    await expect(page.getByText('J’ai déjà un espace', { exact: true })).toBeVisible();
+    await expect(page.getByText('J’ai déjà un Espace de travail', { exact: true })).toBeVisible();
     // Un seul bouton bleu à l'écran.
     await expect(page.locator('main.welcome .btn-primary:visible')).toHaveCount(1);
-    await page.getByLabel('Nom de l’espace').fill('Espace simple');
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace simple');
     await page.getByText('Changer l’emplacement', { exact: true }).click();
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace simple'));
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace simple'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace simple');
 
     // 2) Espace tout neuf.
     await expect(page.getByRole('button', { name: 'Créer mon premier projet' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nouveau projet' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Personnaliser', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Où garder une copie de cet espace ?' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Où garder une copie de cet Espace de travail ?' })).toHaveCount(0);
 
     // 4) Assistant IA non branché.
     await partie(page, 'Ma journée');
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Assistant IA', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).getByRole('button', { name: 'Assistant IA', exact: true }).click();
     // Rien de branché : le choix de la façon de brancher (D-430), sans champ ; la clé n'apparaît qu'une fois la façon choisie.
     await expect(page.getByLabel('Clé API Anthropic')).toHaveCount(0);
     await page.locator('[data-assistant-ways]').getByLabel(/Une clé API Claude/).check();
@@ -61,9 +61,9 @@ test('ouverture : un seul chemin par écran, le reste replié', async () => {
     await expect(invite.getByRole('heading', { name: 'Ouvrir « Espace simple »' })).toBeVisible();
     await expect(page.locator('[data-create-card]')).toBeHidden();
     await expect(page.locator('[data-recent-card]')).toBeHidden();
-    await expect(page.getByText('Ouvrir un autre espace ou en créer un')).toBeVisible();
-    await invite.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
-    await invite.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await expect(page.getByText('Ouvrir un autre Espace de travail ou en créer un')).toBeVisible();
+    await invite.getByLabel('Mot de passe de l’Espace de travail').fill('essai-chiffrement');
+    await invite.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace simple');
   } finally {
     await app.close();

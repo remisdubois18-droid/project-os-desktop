@@ -23,12 +23,12 @@ test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les
   const motDePasse = randomUUID();
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Notes');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Notes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Notes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Notes'));
   await page.locator('#ws-password').fill(motDePasse);
   await page.locator('#ws-password2').fill(motDePasse);
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

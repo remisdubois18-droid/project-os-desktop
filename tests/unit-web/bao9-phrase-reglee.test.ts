@@ -74,10 +74,10 @@ describe('réglage de la phrase (projet et espace)', () => {
     const html = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'project', phrases: phrases(null, ESPACE), busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(html).toContain('Phrase d’envoi du compte rendu (projet)');
     expect(html).toContain(`>${ESPACE}</textarea>`);
-    expect(html).toContain('Phrase employée avec une pièce jointe : phrase de l’espace');
-    expect(html).toContain('Rien n’est réglé ici : le champ montre la phrase de l’espace');
+    expect(html).toContain('Phrase employée avec une pièce jointe : phrase de l’Espace de travail');
+    expect(html).toContain('Rien n’est réglé ici : le champ montre la phrase de l’Espace de travail');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Régler pour ce projet<\/button>/);
-    expect(html).not.toContain('Revenir à la phrase de l’espace');
+    expect(html).not.toContain('Revenir à la phrase de l’Espace de travail');
     // v2 : la liste fermée et la règle des crochets, en une phrase près du champ.
     expect(html).toContain(PHRASE_SYNTAX_HELP);
     // Aucune clé technique à l'écran : les valeurs sont nommées par leur libellé (celui des communications), en boutons ; seul « {{nom}} » est écrit.
@@ -94,13 +94,13 @@ describe('réglage de la phrase (projet et espace)', () => {
     expect(html).toContain(`>${PROJET}</textarea>`);
     expect(html).toContain('Phrase employée avec une pièce jointe : phrase du projet');
     expect(html).toContain('par Camille');
-    expect(html).toContain('Revenir à la phrase de l’espace');
+    expect(html).toContain('Revenir à la phrase de l’Espace de travail');
   });
 
   it('espace : point de départ = phrase du produit ; « Revenir à la phrase du produit » quand elle est réglée', () => {
     const unset = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'workspace', phrases: { project: null, workspace: level(null) }, busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(unset).toContain(`>${MINUTES_MAIL_PHRASES.piece.body}</textarea>`);
-    expect(unset).toContain('Régler pour l’espace');
+    expect(unset).toContain('Régler pour l’Espace de travail');
     const set = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'workspace', phrases: { project: null, workspace: level(ESPACE) }, busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(set).toContain('Revenir à la phrase du produit');
   });

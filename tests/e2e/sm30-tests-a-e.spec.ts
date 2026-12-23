@@ -36,13 +36,13 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 
 async function creerEspace(page: Page, dossier: string, nom: string) {
-  await page.getByLabel('Nom de l’espace').fill(nom);
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dossier);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 async function ouvrirMethodes(page: Page) {

@@ -77,7 +77,7 @@ describe('ouverture à l’accueil d’un espace dont les documents sont dans un
     mkdirSync(wrong, { recursive: true });
     const refused = await failure(station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, documentsFolderPath: wrong }));
     expect(refused?.code).toBe('VALIDATION');
-    expect(refused?.message).toMatch(/ne contient pas les documents de cet espace/);
+    expect(refused?.message).toMatch(/ne contient pas les documents de cet Espace de travail/);
     expect(station.settings.get().documentsFolders).toEqual({});
     expect(station.currentSession).toBeNull();
   });
@@ -88,7 +88,7 @@ describe('ouverture à l’accueil d’un espace dont les documents sont dans un
     expect(absent?.code).toBe('VALIDATION');
     expect(absent?.message).toMatch(/injoignable/);
     expect((await failure(station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, documentsFolderPath: 'relatif/partage' })))?.message).toMatch(/chemin complet/);
-    expect((await failure(station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, documentsFolderPath: join(dir, 'docs') })))?.message).toMatch(/en dehors du dossier de l’espace/);
+    expect((await failure(station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, documentsFolderPath: join(dir, 'docs') })))?.message).toMatch(/en dehors du dossier de l’Espace de travail/);
     expect(station.settings.get().documentsFolders).toEqual({});
     expect(station.currentSession).toBeNull();
   });

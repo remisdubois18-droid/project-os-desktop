@@ -56,12 +56,12 @@ test('type Jalon : aide du Studio, publication, prochain jalon au tableau de bor
   const s = sandbox();
   let { app, page } = await launch(s);
   const dialog = page.getByRole('dialog');
-  await page.getByLabel('Nom de l’espace').fill('Jalons');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Jalons'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Jalons');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Jalons'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // 1. Studio : copie de la Méthode simple, aide « Type Jalon » (frise et calendrier cochés d'office).

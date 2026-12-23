@@ -43,13 +43,13 @@ type ItemLite = {
 type LinkLite = { fromId: string; toId: string; kind: string };
 
 async function espace(page: Page, s: ReturnType<typeof sandbox>, nom: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
   await page.getByLabel('Votre nom').fill('Claire Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 
@@ -255,7 +255,7 @@ test('(e)(g) méthode sans type réserve : avis non modal ; clôture avec réser
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
-  await expect(notice).toContainText('La version 1.12.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294) ; 1.12.0 courante depuis STU-08
+  await expect(notice).toContainText('La version 1.13.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294) ; 1.13.0 courante depuis mots-finaux
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-avis');

@@ -28,12 +28,12 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 async function setup(s: Sandbox, projectName: string, count: number) {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Ordre');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Ordre'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Ordre');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Ordre'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -226,12 +226,12 @@ async function publishTestMethod(page: Page, variant: 'transitions' | 'required'
 async function setupWithMethod(s: Sandbox, variant: 'transitions' | 'required' | 'refus') {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Essai');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Essai'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Essai');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Essai'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page, variant);
   await nouveauProjet(page);

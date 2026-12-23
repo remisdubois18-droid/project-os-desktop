@@ -50,13 +50,13 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
   const { app, page } = await launch(s);
   try {
     await fenetre(app, 1366, 768);
-    await page.getByLabel('Nom de l’espace').fill('Audit navigation');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Audit navigation'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Audit navigation');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Audit navigation'));
     await page.getByLabel('Votre nom').fill('Claire');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Audit navigation');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte', methodKey: 'builtin.simple' });
     const { meeting } = await api<{ meeting: { id: string; ref: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-12-15' });

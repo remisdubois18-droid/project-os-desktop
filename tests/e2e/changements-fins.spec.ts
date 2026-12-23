@@ -25,12 +25,12 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 test('dates réelles de fin : référence, prévu actuel, réel et écarts', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Fins réelles');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fins réelles'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Fins réelles');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Fins réelles'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Fins réelles');
 
   const today = toIsoDate(new Date());
@@ -43,7 +43,7 @@ test('dates réelles de fin : référence, prévu actuel, réel et écarts', asy
   const done = (await api<{ at: string; changes: { field: string; after: unknown }[] }[]>(page, 'history.list', { entityId: l.id })).find((e) => e.changes.some((c) => c.field === 'state' && c.after === 'valide'))!;
   const real = toIsoDate(new Date(done.at));
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Portail usagers');
   await ongletProjet(page, 'Impacts et fins réelles', { exact: true });

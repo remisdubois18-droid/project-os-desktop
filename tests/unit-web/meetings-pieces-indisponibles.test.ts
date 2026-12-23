@@ -92,7 +92,7 @@ describe('état du fichier d’une pièce jointe, par ligne (REP-20261009-2130)'
     const html = render([att('a2', 'annexe.pdf', 'missing', { restorable: true })]);
     expect(html).toContain('data-file-state="missing"');
     expect(html).toContain('Fichier indisponible');
-    expect(html).toContain('Fichier supprimé du dossier de l’espace ; son contenu est conservé par Project OS.');
+    expect(html).toContain('Fichier supprimé du dossier de l’Espace de travail ; son contenu est conservé par Project OS.');
     expect(html).toContain('Rétablir le fichier');
     expect(html).toContain('aria-disabled');
     expect(html).toContain('Le fichier n’est pas disponible sur ce poste.');
@@ -101,7 +101,7 @@ describe('état du fichier d’une pièce jointe, par ligne (REP-20261009-2130)'
 
   it('manquante sans contenu ni point : texte « sans point », « Ouvrir » désactivé, pas de « Rétablir »', () => {
     const html = render([att('a3', 'annexe.pdf', 'missing')]);
-    expect(html).toContain('Fichier introuvable : il a été supprimé du dossier de l’espace et son contenu n’est plus sur ce poste.');
+    expect(html).toContain('Fichier introuvable : il a été supprimé du dossier de l’Espace de travail et son contenu n’est plus sur ce poste.');
     expect(html).not.toContain('Rétablir le fichier');
     expect(html).not.toContain('Réessayer');
     expect(html).toContain('aria-disabled');

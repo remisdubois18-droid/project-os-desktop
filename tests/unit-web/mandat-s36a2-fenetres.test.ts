@@ -50,11 +50,11 @@ const check = (over: Partial<ProjectDossierCheck> = {}): ProjectDossierCheck => 
   ...over,
 });
 
-describe('« Ouvrir un dossier exporté » : carte et fenêtre', () => {
+describe('« Ouvrir une archive de projet » : carte et fenêtre', () => {
   it('carte dans « Sauvegarde et restauration », après la carte de l’export du dossier ; aucun appel au rendu', () => {
     const html = renderToStaticMarkup(createElement(open.ProjectDossierOpenCard, { busy: false }));
     expect(html).toContain('id="backup-dossier-open"');
-    expect(html).toContain('Ouvrir un dossier exporté…');
+    expect(html).toContain('Ouvrir une archive de projet…');
     const dossier = backupPageSource.indexOf('<ProjectDossierExport busy={running} />');
     const opening = backupPageSource.indexOf('<ProjectDossierOpenCard busy={running} />');
     expect(dossier).toBeGreaterThan(0);
@@ -62,21 +62,21 @@ describe('« Ouvrir un dossier exporté » : carte et fenêtre', () => {
     expect(calls).toEqual([]);
   });
 
-  it('accueil sans espace ouvert : « Ouvrir un dossier exporté… » déclaré dans `welcomeActions`', () => {
+  it('accueil sans espace ouvert : « Ouvrir une archive de projet… » déclaré dans `welcomeActions`', () => {
     expect(backupIndexSource).toContain("welcomeActions: [{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }]");
     const html = renderToStaticMarkup(createElement(open.WelcomeDossierOpen));
-    expect(html).toContain('Ouvrir un dossier exporté…');
+    expect(html).toContain('Ouvrir une archive de projet…');
     expect(calls).toEqual([]);
   });
 
   it('fenêtre au départ : aucun fichier, extraction recommandée cochée, bouton désactivé, pas de champ de mot de passe', () => {
     const html = renderToStaticMarkup(createElement(open.ProjectDossierOpenDialog, { onClose: () => undefined }));
-    expect(html).toContain('Ouvrir un dossier exporté');
-    expect(html).toContain('Choisir le fichier du dossier…');
+    expect(html).toContain('Ouvrir une archive de projet');
+    expect(html).toContain('Choisir le fichier de l’archive…');
     expect(html).toContain('Aucun fichier choisi');
     expect(html).toMatch(/<input type="radio" name="dossier-open-mode" checked=""[^>]*\/> L’extraire dans un/);
     expect(html).not.toContain('Enregistrer l’archive');
-    expect(html).not.toContain('Mot de passe du dossier');
+    expect(html).not.toContain('Mot de passe de l’archive');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Ouvrir et vérifier…<\/button>/);
     expect(html).not.toContain('(s)');
   });
@@ -106,7 +106,7 @@ describe('« Ouvrir un dossier exporté » : carte et fenêtre', () => {
 
   it('résultat : projet, auteur, date, décompte ; pièces absentes dès l’export ; chemin de l’index', () => {
     const r = check();
-    expect(open.dossierCheckHeadline(r)).toBe('Dossier du projet « Intranet », exporté par Claire le 09/12/2026 (chiffré) : 2 pièces conformes, 1 altérée, 0 manquante.');
+    expect(open.dossierCheckHeadline(r)).toBe('Archive du projet « Intranet », exportée par Claire le 09/12/2026 (chiffré) : 2 pièces conformes, 1 altérée, 0 manquante.');
     const notes = open.dossierCheckNotes(r);
     expect(notes[0]).toBe('1 pièce était déjà absente à l’export : l’index la nomme.');
     expect(notes.at(-1)).toBe('Dossier extrait : /bureau/Intranet. Ouvrez « index.html » dans un navigateur : /bureau/Intranet/index.html');
@@ -115,17 +115,17 @@ describe('« Ouvrir un dossier exporté » : carte et fenêtre', () => {
   });
 });
 
-describe('raccourci « Exporter le dossier du projet… » de la fiche du projet', () => {
+describe('raccourci « Exporter une archive du projet (à lire)… » de la fiche du projet', () => {
   const project = { id: 'p1', name: 'Intranet' };
   const shortcut = (p: Record<string, unknown> = project) => renderToStaticMarkup(createElement(exp.ProjectDossierShortcut, { project: p as never }));
 
   it('V1 locale sans droits (D-428) : présent sans lecture de droit ; le rendu n’appelle rien', () => {
-    expect(shortcut()).toContain('Exporter le dossier du projet…');
+    expect(shortcut()).toContain('Exporter une archive du projet (à lire)…');
     expect(calls).toEqual([]);
   });
 
   it('présent près de « Clôturer » ; absent pour une copie partielle ou un projet à la corbeille', () => {
-    expect(shortcut()).toContain('Exporter le dossier du projet…');
+    expect(shortcut()).toContain('Exporter une archive du projet (à lire)…');
     expect(shortcut({ ...project, copy: { from: 'x' } })).toBe('');
     expect(shortcut({ ...project, deletedAt: '2026-11-01T00:00:00.000Z' })).toBe('');
     // Fiche : encarts des modules (`projectSheetPanels`) avant « Clôturer » ; le module « backup » y déclare le raccourci.
@@ -140,16 +140,16 @@ describe('raccourci « Exporter le dossier du projet… » de la fiche du projet
 
   it('même fenêtre que la carte, projet déjà choisi (aucune liste de projets)', () => {
     const html = renderToStaticMarkup(createElement(exp.ProjectDossierDialog, { project, onClose: () => undefined }));
-    expect(html).toContain('Exporter le dossier du projet');
+    expect(html).toContain('Exporter une archive du projet (à lire)');
     expect(html).toContain('Projet : <strong>Intranet</strong>');
     expect(html).not.toContain('Choisir un projet…');
-    expect(html).toContain('Dossier chiffré par un mot de passe');
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Exporter le dossier…<\/button>/);
+    expect(html).toContain('Archive chiffrée par un mot de passe');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Exporter l’archive…<\/button>/);
   });
 
   it('résultat de l’export : pièces jointes dites quand il y en a', () => {
     const r = { encrypted: true, replaced: false, counts: { documents: 1, versions: 2, pieces: 2, attachments: 1, missing: 0, altered: 0, unverified: 0, circuits: 0, visas: 0, events: 5, tables: 3 } } as ProjectDossierResult;
-    expect(exp.dossierResultText(r)).toBe('Dossier exporté (chiffré) : 1 document, 2 versions, 2 pièces, 1 pièce jointe, 0 visa, 5 événements.');
-    expect(exp.dossierResultText({ ...r, counts: { ...r.counts, attachments: 0 } })).toBe('Dossier exporté (chiffré) : 1 document, 2 versions, 2 pièces, 0 visa, 5 événements.');
+    expect(exp.dossierResultText(r)).toBe('Archive exportée (chiffrée) : 1 document, 2 versions, 2 pièces, 1 pièce jointe, 0 visa, 5 événements.');
+    expect(exp.dossierResultText({ ...r, counts: { ...r.counts, attachments: 0 } })).toBe('Archive exportée (chiffrée) : 1 document, 2 versions, 2 pièces, 0 visa, 5 événements.');
   });
 });

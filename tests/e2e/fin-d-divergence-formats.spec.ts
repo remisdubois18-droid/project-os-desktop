@@ -52,13 +52,13 @@ async function generated(c: Case) {
   copyFileSync(join(CORPUS_DIR, c.file), template);
 
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill(`Espace ${c.ext}`);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, `Espace ${c.ext}`));
+  await page.getByLabel('Nom de l’Espace de travail').fill(`Espace ${c.ext}`);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, `Espace ${c.ext}`));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(`Espace ${c.ext}`);
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
 
@@ -78,7 +78,7 @@ async function generated(c: Case) {
   await expect(dialog).toBeHidden();
 
   // Import du modèle, correspondances et publication par l'écran.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
   await stubOpenDialog(app, template);
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();

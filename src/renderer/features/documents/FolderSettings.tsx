@@ -187,8 +187,8 @@ export function FolderSettings() {
         <div>
           <h1>Dossier des documents</h1>
           <p className="muted">
-            Réglage de ce poste. Les fichiers des documents et des modèles peuvent être rangés dans un dossier partagé de l’entreprise, au lieu de l’espace. Les
-            réunions, les imports et les enregistrements restent dans l’espace.
+            Réglage de ce poste. Les fichiers des documents et des modèles peuvent être rangés dans un dossier partagé de l’entreprise, au lieu de l’Espace de travail. Les
+            réunions, les imports et les enregistrements restent dans l’Espace de travail.
           </p>
         </div>
       </header>
@@ -202,7 +202,7 @@ export function FolderSettings() {
         <section>
           <p>
             {state.folder === null ? (
-              <>Les documents sont rangés dans l’espace (réglage par défaut).</>
+              <>Les documents sont rangés dans l’Espace de travail (réglage par défaut).</>
             ) : (
               <>
                 Dossier réglé : <code>{state.folder}</code>{' '}
@@ -212,7 +212,7 @@ export function FolderSettings() {
           </p>
           {state.status === 'unreachable' && state.message && (
             <div className="banner banner-error" role="alert">
-              {state.message} L’espace reste ouvert, mais aucun document ne peut y être écrit tant que le dossier n’est pas rétabli ; rien n’est écrit dans l’espace à la place.
+              {state.message} L’Espace de travail reste ouvert, mais aucun document ne peut y être écrit tant que le dossier n’est pas rétabli. Rien n’est écrit ailleurs à la place.
             </div>
           )}
           {state.folder !== null && state.notInBackups > 0 && (
@@ -230,7 +230,7 @@ export function FolderSettings() {
             </Button>{' '}
             {state.folder !== null && (
               <Button onClick={() => void change(null)} disabled={busy}>
-                Ranger de nouveau les documents dans l’espace
+                Ranger de nouveau les documents dans l’Espace de travail
               </Button>
             )}
           </p>

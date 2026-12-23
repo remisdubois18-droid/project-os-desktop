@@ -37,12 +37,12 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   });
 
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Extensions');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Extensions'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Extensions');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Extensions'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await autoriserExtensionsNonSignees(page);
 
@@ -89,7 +89,7 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await expect(report).toContainText('Code exécutable : aucun signalé');
   await expect(report.locator('tbody tr')).toHaveCount(2);
   await expect(report.locator('tbody')).toContainText('Méthode « Suivi léger » 1.0.0 ajoutée');
-  await expect(report.locator('tbody')).toContainText('bibliothèque générique de l’espace');
+  await expect(report.locator('tbody')).toContainText('bibliothèque générique de l’Espace de travail');
   await shot(page, 'extensions-02-inspection');
   await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
   await expect(dialog).toBeHidden();
@@ -169,15 +169,15 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
 test('créer une extension depuis l’espace puis l’inspecter : contributions déjà présentes, aucun doublon', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Partage');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Partage'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Partage');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Partage'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await autoriserExtensionsNonSignees(page);
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toBeVisible();
   // Méthode publiée de l'espace (import d'une définition par l'API du noyau).
   await page.evaluate(async (definition) => {
     const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('methods.importDefinition', { definition } as never);

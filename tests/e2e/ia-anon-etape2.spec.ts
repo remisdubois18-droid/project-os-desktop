@@ -58,13 +58,13 @@ test('IA du PC en priorité : connexion locale par défaut ; en ligne, l’aper�
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace local');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace local'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace local');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace local'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace local');
     await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'pret.hybride' });
@@ -86,7 +86,7 @@ test('IA du PC en priorité : connexion locale par défaut ; en ligne, l’aper�
     const listed = await api<{ id: string; enabled: boolean }[]>(page, 'providers.list', {});
     expect(listed.filter((c) => c.enabled).map((c) => c.id).indexOf(online.id)).toBeLessThan(listed.filter((c) => c.enabled).map((c) => c.id).indexOf(local.id));
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });

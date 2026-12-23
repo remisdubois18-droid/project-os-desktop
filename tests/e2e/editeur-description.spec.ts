@@ -29,12 +29,12 @@ interface Item { id: string; rev: number; fields: Record<string, unknown> }
 async function setup(s: Sandbox, name: string) {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Éditeur');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Editeur'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Éditeur');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Editeur'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -435,12 +435,12 @@ test('éditeur : description obligatoire dans une section repliée — l’erreu
   const s = sandbox();
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Formulaires');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Formulaires'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Formulaires');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Formulaires'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Même montage que `forms.spec.ts` : la description devient obligatoire, dans une section repliée.
   const draft = await api<{ key: string; version: string; definition: { objectTypes: { key: string; fields: { key: string; required?: boolean }[]; form?: unknown }[] } }>(page, 'methods.createDraft', {

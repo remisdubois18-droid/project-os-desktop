@@ -186,7 +186,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
           findings.push({
             severity: 'blocking',
             code: 'version_content_changed',
-            message: `La version ${manifest.version} ${row!.state === 'uninstalled' ? 'a déjà été installée dans cet espace (extension désinstallée depuis)' : 'est déjà installée'} avec un contenu différent : même version, contenu différent — changez le numéro de version pour installer ce paquet.`,
+            message: `La version ${manifest.version} ${row!.state === 'uninstalled' ? 'a déjà été installée dans cet Espace de travail (extension désinstallée depuis)' : 'est déjà installée'} avec un contenu différent : même version, contenu différent — changez le numéro de version pour installer ce paquet.`,
           });
         }
       }
@@ -267,7 +267,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       const planFindings = ruleRefusal
         ? plan.findings.map((f) =>
             f.code === 'disabled'
-              ? { ...f, message: `Cette extension est désactivée dans l’espace et ne peut pas être réactivée sur ce poste : pour en installer une autre version, désinstallez-la d’abord, puis installez ce fichier. ${ruleRefusal}` }
+              ? { ...f, message: `Cette extension est désactivée dans l’Espace de travail et ne peut pas être réactivée sur ce poste : pour en installer une autre version, désinstallez-la d’abord, puis installez ce fichier. ${ruleRefusal}` }
               : f,
           )
         : plan.findings;
@@ -314,7 +314,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     const policy = this.policy();
     if (info.status === 'invalid') findings.push({ severity: 'blocking', code: 'signature_invalid', message: `${info.message} L’extension est refusée.` });
     else if (info.status === 'unsigned') {
-      if (policy.requireSignature) findings.push({ severity: 'blocking', code: 'signature_required', message: 'La politique de cet espace exige une extension signée : cette extension non signée est refusée. Pour l’accepter, décochez « Exiger une signature valide » dans la politique de signature de l’espace.' });
+      if (policy.requireSignature) findings.push({ severity: 'blocking', code: 'signature_required', message: 'La politique de cet Espace de travail exige une extension signée : cette extension non signée est refusée. Pour l’accepter, décochez « Exiger une signature valide » dans la politique de signature de l’Espace de travail.' });
       // Extension déclarative non signée : inchangée (aucun constat nouveau) ; son statut « non signée » est affiché.
       else if (hasCode) findings.push({ severity: 'warning', code: 'unsigned', message: `${info.message} Son installation exige votre consentement explicite ; elle reste isolée et n’obtient que les permissions accordées.` });
     } else {
@@ -326,8 +326,8 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
           severity: 'warning',
           code: 'publisher_unknown',
           message: this.approvalRequired(policy)
-            ? `Éditeur non reconnu : cette clé (${formatFingerprint(info.fingerprint!)}) n’a jamais été approuvée dans cet espace, et le nom « ${info.publisher} » est celui que le paquet déclare, rien ne le prouve. Comparez cette empreinte à celle que l’éditeur vous a communiquée par un autre moyen (courrier, site officiel, téléphone) : l’installer approuvera cette clé pour cet espace.`
-            : `Éditeur non reconnu : cette clé (${formatFingerprint(info.fingerprint!)}) n’a jamais été approuvée dans cet espace, et le nom « ${info.publisher} » est celui que le paquet déclare, rien ne le prouve.`,
+            ? `Éditeur non reconnu : cette clé (${formatFingerprint(info.fingerprint!)}) n’a jamais été approuvée dans cet Espace de travail. Le nom « ${info.publisher} » est celui que le paquet déclare, rien ne le prouve. Comparez cette empreinte à celle que l’éditeur vous a communiquée par un autre moyen (courrier, site officiel, téléphone). L’installer approuvera cette clé pour cet Espace de travail.`
+            : `Éditeur non reconnu : cette clé (${formatFingerprint(info.fingerprint!)}) n’a jamais été approuvée dans cet Espace de travail. Le nom « ${info.publisher} » est celui que le paquet déclare, rien ne le prouve.`,
         });
       }
     }
@@ -404,7 +404,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     const ceiling = p.ceiling === undefined ? this.policy().ceiling : p.ceiling === null ? null : p.ceiling.map((c) => ({ permission: c.permission, scope: canonicalScope(c.scope) }));
     for (const c of ceiling ?? []) {
       if (!permissionDef(c.permission)?.available) throw new PosError('VALIDATION', `Plafond : permission inconnue ou indisponible (« ${c.permission} »).`);
-      if (isUnscopedPermission(c.permission) && c.scope.kind !== 'workspace') throw new PosError('VALIDATION', `Plafond : la permission « ${c.permission} » n’a pas de portée de données (tout l’espace).`);
+      if (isUnscopedPermission(c.permission) && c.scope.kind !== 'workspace') throw new PosError('VALIDATION', `Plafond : la permission « ${c.permission} » n’a pas de portée de données (tout l’Espace de travail).`);
     }
     this.s.tx(() => {
       this.s.db.run(
@@ -718,7 +718,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     const rel = join('extensions', manifest.id, `${manifest.version}-${checksum.slice(0, 12)}.${EXTENSION_FILE_SUFFIX}`);
     const abs = join(workspacePaths(this.s.info.directory).files, rel);
     // Écriture atomique commune (temporaire `.project-os-tmp`, CH-11) : aucun fichier voisin n'est touché.
-    if (!existsSync(abs)) writeFileAtomic(abs, bytes, { failure: 'La copie de l’extension n’a pas pu être conservée dans l’espace.' });
+    if (!existsSync(abs)) writeFileAtomic(abs, bytes, { failure: 'La copie de l’extension n’a pas pu être conservée dans l’Espace de travail.' });
     return rel.split('\\').join('/');
   }
 
@@ -1004,11 +1004,11 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     // Portée choisie explicitement (aucune portée « tout » par défaut) ; ses références doivent exister.
     const scope = g.scope;
     if (isUnscopedPermission(g.permission) && scope.kind !== 'workspace') {
-      throw new PosError('VALIDATION', `La permission « ${def.label} » n’a pas de portée de données : son accord vaut pour tout l’espace.`);
+      throw new PosError('VALIDATION', `La permission « ${def.label} » n’a pas de portée de données : son accord vaut pour tout l’Espace de travail.`);
     }
     // Panneaux (ADR-N8, ADRN8-11) : portée « tout l'espace » ou « un projet » seulement (emplacements P3-7).
     if (g.permission === 'ui.panel' && scope.kind !== 'workspace' && !(scope.kind === 'project' && scope.projectId)) {
-      throw new PosError('VALIDATION', 'Un panneau s’accorde pour tout l’espace (accueil et écrans des projets) ou pour un projet (son écran).');
+      throw new PosError('VALIDATION', 'Un panneau s’accorde pour tout l’Espace de travail (accueil et écrans des projets) ou pour un projet (son écran).');
     }
     // EC-53 (D-08) : une extension qui déclare relayer la sortie d'une IA n'obtient jamais l'application sans confirmation.
     if (g.permission === 'data.apply' && manifest.relaysAiOutput === true) {
@@ -1063,7 +1063,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     }
     // Plafond (R-29) : l'accord reste contenu dans le plafond de l'espace, décidé par `scopeContains` de K.
     if (!withinCeiling(this.s, this.policy().ceiling, g.permission, scope)) {
-      throw new PosError('VALIDATION', `Accord hors du plafond fixé pour cet espace (« ${def.label} », ${scopeText(scope, this.projectName)}) : rien n’est accordé.`);
+      throw new PosError('VALIDATION', `Accord hors du plafond fixé pour cet Espace de travail (« ${def.label} », ${scopeText(scope, this.projectName)}) : rien n’est accordé.`);
     }
     return { permission: g.permission, scope, ...(hosts ? { hosts } : {}), ...(schedule ? { schedule } : {}) };
   }

@@ -43,12 +43,12 @@ const ligne = (page: Page, cle: string) => roles(page).locator(`tr[data-role="${
 test('rôles de projet : attribuer, retirer, relancer, rôle absent de la version', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Rôles FIN-B1');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rôles FIN-B1'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Rôles FIN-B1');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Rôles FIN-B1'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: methode('1.0.0', true) });
   await api(page, 'methods.importDefinition', { definition: methode('1.1.0', false) });

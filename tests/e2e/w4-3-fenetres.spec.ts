@@ -22,12 +22,12 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function creerEspace(page: Page, dossier: string, nom: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dossier);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 
@@ -79,7 +79,7 @@ test('« Mise à jour de l’espace » : le focus entre dans la fenêtre, puis r
     const recent = page.locator('.recent-open', { hasText: 'Ancien espace' });
     await recent.focus();
     await page.keyboard.press('Enter');
-    const fenetre = page.getByRole('dialog', { name: 'Mise à jour de l’espace' });
+    const fenetre = page.getByRole('dialog', { name: 'Mise à jour de l’Espace de travail' });
     await expect(fenetre).toBeVisible();
     // Le focus est dans la fenêtre, et rien ne la couvre : la commande « Annuler l’ouverture » reçoit le clic d’une personne.
     const annuler = fenetre.getByRole('button', { name: 'Annuler l’ouverture' });

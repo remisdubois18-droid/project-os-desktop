@@ -52,7 +52,7 @@ describe('création refusée : nettoyage borné à la tentative (EC-60, MC66-CO-
     mkdirSync(dir);
     await expect(app.call('workspace.create', { directory: dir, name: 'X' })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('La base de données de l’espace n’a pas pu être créée à cet emplacement.'),
+      message: expect.stringContaining('La base de données de l’Espace de travail n’a pas pu être créée à cet emplacement.'),
     });
     // Ni `files/`, ni `workspace.sqlite`, ni le verrou ne subsistent.
     expect(readdirSync(dir)).toEqual([]);
@@ -61,7 +61,7 @@ describe('création refusée : nettoyage borné à la tentative (EC-60, MC66-CO-
     const app2 = env.makeApp();
     await expect(app2.call('workspace.create', { directory: dir, name: 'X' })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('La base de données de l’espace n’a pas pu être créée à cet emplacement.'),
+      message: expect.stringContaining('La base de données de l’Espace de travail n’a pas pu être créée à cet emplacement.'),
     });
     app2.dispose();
   });

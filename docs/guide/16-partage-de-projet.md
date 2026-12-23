@@ -31,7 +31,7 @@ documents**, qui reste le seul endroit où le dossier se règle. Les fichiers de
 `projets-partages`, créé au premier enregistrement.
 
 - **Les fichiers de projet ne suivent pas un changement de dossier** : si vous changez de dossier partagé, ils restent dans
-  l’ancien. Ils ne sont pas non plus dans la sauvegarde de l’espace : le dossier est sauvegardé par l’organisation, comme les
+  l’ancien. Ils ne sont pas non plus dans la sauvegarde de l’Espace de travail : le dossier est sauvegardé par l’organisation, comme les
   documents.
 - Un second poste peut choisir un dossier **déjà rempli** par un autre poste (dossiers des documents, modèles,
   `projets-partages`). Un dossier qui contient autre chose reste refusé.
@@ -65,7 +65,7 @@ Choisissez le projet dans la liste, lisez l’avertissement, puis **Enregistrer 
 - Un fichier provisoire (nom en `.project-os-tmp`) laissé par une coupure n’empêche pas d’enregistrer de nouveau. L’ordinateur
   qui l’a laissé le retire à son prochain enregistrement dans ce dossier. Il ne touche jamais à celui d’un autre ordinateur.
 - **Dossier coupé pendant que vous donnez ou rendez un projet** : le projet est donné, avec la mention « Fichier en attente ». Le fichier
-  part tout seul quand le dossier répond, Project OS ouvert sur cet espace. Vous pouvez reprendre la main avant : rien n’est envoyé.
+  part tout seul quand le dossier répond, Project OS ouvert sur cet Espace de travail. Vous pouvez reprendre la main avant : rien n’est envoyé.
 - **Conséquence au portefeuille** : l’enregistrement est inscrit à l’historique comme une action propre à ce poste, et il
   devient la **dernière activité** du projet dans le portefeuille.
 
@@ -166,7 +166,7 @@ L’échéance d’un prêt et son retard se comptent aussi en jours de travail 
   retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
 - **La charge partagée (portefeuille)** compte la charge d’un projet emprunté avec les jours de travail portés par le prêt, comme la rubrique « Charge » du projet ; la capacité
-  de chaque personne et les jours dits sous chaque nom restent ceux de votre espace (la capacité, rangée sur la fiche de la personne, ne voyage pas avec le projet).
+  de chaque personne et les jours dits sous chaque nom restent ceux de votre Espace de travail (la capacité, rangée sur la fiche de la personne, ne voyage pas avec le projet).
 
 ## Reprendre la main
 
@@ -236,11 +236,11 @@ Deux entrées font la même chose : **« Exporter le projet… »** dans le menu
 C'est **le même fichier du projet** que celui du dossier partagé, rien d'autre : pas de second format. Il est **signé par votre poste**. **Il est en clair** : la fenêtre le dit avant le clic, « toute personne qui ouvre ce fichier peut lire tout le projet », y compris les éléments supprimés et les anciens textes. **Les documents et les pièces jointes ne sont pas dans ce fichier** ; le résultat le redit et indique, en mots, ce qui n'est pas repris (liens vers d'autres projets, messagerie…). Pour remettre les documents et toutes leurs versions à une personne qui n’a pas Project OS, utilisez plutôt « Exporter le dossier d’un projet » (Sauvegarde et restauration) : voir le [chapitre 2](02-espace-sauvegarde.md#exporter-le-dossier-dun-projet).
 
 - **Jamais d'écrasement** : si un fichier existe déjà à l'emplacement choisi, rien n'est remplacé et le résultat dit de choisir un autre nom.
-- **Hors de l'espace** : le fichier ne s'écrit jamais dans le dossier de l'espace.
+- **Hors de l'Espace de travail** : le fichier ne s'écrit jamais dans le dossier de l'Espace de travail.
 - **Pas pendant un prêt** : un projet que vous avez prêté ou donné ne s'exporte pas tant que le prêt dure ou que vous ne l'avez pas repris (une **copie rendue** s'exporte) ; l'entrée du menu n'est pas offerte et cette page dit pourquoi. Un fichier signé fabriqué depuis un projet donné pourrait être repris par une autre personne : ce serait un deuxième écrivain.
 - **Rien n'est écrit dans le projet** : ni ligne, ni événement. L'export n'ouvre aucun programme.
 
-**Le reprendre sur un autre poste.** Rangez le fichier dans le dossier « projets-partages » du dossier partagé de cet autre poste : il apparaît alors dans la liste de la rubrique « Ouvrir un projet du dossier partagé », où l'autre personne le reconnaît (« C'est bien cette personne ») puis le reprend, comme tout fichier du dossier partagé. Un fichier exporté n'est pas une sauvegarde de l'espace.
+**Le reprendre sur un autre poste.** Rangez le fichier dans le dossier « projets-partages » du dossier partagé de cet autre poste : il apparaît alors dans la liste de la rubrique « Ouvrir un projet du dossier partagé », où l'autre personne le reconnaît (« C'est bien cette personne ») puis le reprend, comme tout fichier du dossier partagé. Un fichier exporté n'est pas une sauvegarde de l'Espace de travail.
 
 ## Mon nom
 
@@ -285,13 +285,13 @@ fichier restant dans le dossier partagé.
 
 Au **lancement** de l’application, si vous avez un projet prêté ou donné, Project OS lit les **en-têtes** (jamais le contenu) des
 fichiers du dossier partagé. Quand un fichier **dit** que le projet vous a été **rendu** ou qu’une autre personne l’a **repris**, un
-bandeau s’affiche en haut de l’espace :
+bandeau s’affiche en haut de l’Espace de travail :
 
 - « Un fichier du dossier partagé dit que Marie vous a rendu le projet « Déménagement ». Ouvrez « Partage de projets » pour le reprendre. »
 - « Un fichier du dossier partagé dit que Léa a repris le projet « Déménagement » à la place de Marie. »
 
 **Voir** ouvre « Partage de projets » ; **Fermer**, d’un clic, retire le message : il ne revient pas (le choix est un réglage de **ce
-poste**, pas de l’espace). Au plus trois messages s’affichent, puis « et N autres messages dans Partage de projets ». Le message ne
+poste**, pas de l’Espace de travail). Au plus trois messages s’affichent, puis « et N autres messages dans Partage de projets ». Le message ne
 **ferme pas le prêt** et ne change aucun nombre ni aucun rappel : la confirmation avant modification continue de s’appliquer jusqu’à
 ce que vous appliquiez le retour ou repreniez la main. Il disparaît tout seul quand le prêt se ferme. Le **motif** d’une reprise
 n’est pas cité : il se lit à l’aperçu du fichier.
@@ -319,14 +319,14 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
   (limite connue). L’aperçu montre la synthèse avant « Reprendre ».
 - **Pas de verrou chez celui qui a prêté.** Rien n’est envoyé à l’autre poste, aucune notification de bureau ni aucun son. Chez celui qui a donné, l’écran
   montre le bandeau de la fiche, la liste, la confirmation avant modification (2 minutes par projet) et, au lancement, le message de
-  fin de prêt ; ce n’est **pas une frontière de sécurité** : un code qui tient déjà l’interface ou le fichier de l’espace peut la
+  fin de prêt ; ce n’est **pas une frontière de sécurité** : un code qui tient déjà l’interface ou le fichier de l’Espace de travail peut la
   contourner, elle protège contre la modification par mégarde et par un appel automatique.
 - **Les 2 minutes sont pour un geste, pas pour une session** : au-delà, la fenêtre revient. Quelques écritures qui ne passent pas
   par la règle commune d’écriture d’un projet (enregistrement des versions de documents, changement de version de la méthode) ne
   sont pas gardées pendant un prêt chez celui qui a prêté ; elles sont notées comme point ouvert. **Elles sont gardées pour une copie rendue** (F3D), mais pas pour la confirmation de celui qui a prêté.
 - **Un seul poste est averti.** La même personne sur deux PC n’est avertie que sur celui qui a donné ; une sauvegarde faite avant le
   don n’a pas de ligne de prêt, donc pas de confirmation après sa restauration.
-- **Copie rendue (F3D).** Seule la copie du poste qui a rendu passe en lecture seule ; ce n’est pas une frontière de sécurité. Restaurer une sauvegarde de l’espace faite **avant** le rendu rouvre le prêt : la copie redevient modifiable. Si la personne qui avait prêté reprend la main sans reprendre le retour, ce poste n’en sait rien et reste en lecture seule après un nouveau prêt (son travail reste dans le fichier de retour). Refaire un retour dont le fichier existait déjà en dépose un second, de même contenu : l’un est repris, l’autre est dit « déjà appliqué ». Les listes de choix d’un projet cible (import, messagerie, connexions, enregistrements) et quelques écrans proposent encore des gestes que le service refuse sans rien écrire.
+- **Copie rendue (F3D).** Seule la copie du poste qui a rendu passe en lecture seule ; ce n’est pas une frontière de sécurité. Restaurer une sauvegarde de l’Espace de travail faite **avant** le rendu rouvre le prêt : la copie redevient modifiable. Si la personne qui avait prêté reprend la main sans reprendre le retour, ce poste n’en sait rien et reste en lecture seule après un nouveau prêt (son travail reste dans le fichier de retour). Refaire un retour dont le fichier existait déjà en dépose un second, de même contenu : l’un est repris, l’autre est dit « déjà appliqué ». Les listes de choix d’un projet cible (import, messagerie, connexions, enregistrements) et quelques écrans proposent encore des gestes que le service refuse sans rien écrire.
 - **Le message de fin de prêt est ce qu’un fichier dit, et seulement d’une personne que vous avez reconnue** : un fichier de retour ou de
   reprise n’en fait apparaître un que s’il est signé par cet ordinateur ou par une personne que vous avez reconnue (bouton « C’est bien
   cette personne », dans « Partage de projets »). **Tant que vous n’avez pas reconnu la personne, vous ne voyez aucun message de fin de prêt** (le fichier,
@@ -349,8 +349,8 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
 - **Les droits du dossier sont ceux du partage** ; la liste peut montrer un nouveau fichier avec retard sur un lecteur réseau .
 - Deux enregistrements simultanés du même projet : un seul fichier est écrit, l’autre le constate (ou dit qu’un enregistrement
   est déjà en cours) ; deux postes qui enregistrent au même instant avec une date différente peuvent chacun écrire un fichier.
-- **Signature : limites.** La reconnaissance est propre à **chaque espace** (une personne reconnue dans un espace
-  ne l’est pas dans un autre espace du même poste). Un clic distrait reconnaît un faux. La remise à jour automatique se fait à
+- **Signature : limites.** La reconnaissance est propre à **chaque Espace de travail** (une personne reconnue dans un Espace de travail
+  ne l’est pas dans un autre Espace de travail du même poste). Un clic distrait reconnaît un faux. La remise à jour automatique se fait à
   l’ouverture de la rubrique, pas au lancement de l’application, et seulement pour les enregistrements ordinaires que ce poste
   retrouve dans sa trace. Le nom confirmé d’une personne reconnue et le repère de son ordinateur sont dans les données du poste,
   donc dans une sauvegarde ou un export des données de ce poste (y compris anonymisé) ; la clé privée,

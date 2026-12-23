@@ -98,7 +98,7 @@ describe('connexion', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(wsDir, 'dedans.csv'), spreadsheet: CONFIG })).rejects.toMatchObject({
       code: 'VALIDATION',
-      details: expect.arrayContaining([{ message: expect.stringContaining('hors du dossier de l’espace') }]),
+      details: expect.arrayContaining([{ message: expect.stringContaining('hors du dossier de l’Espace de travail') }]),
     });
     const events = await app.call('history.list', { projectId, limit: 10 });
     expect(events[0]).toMatchObject({ entityKind: 'connector', action: 'created', data: { summary: expect.stringContaining('Connexion « Suivi partagé » créée') } });
@@ -457,7 +457,7 @@ describe('relance (C-J-5 à C-J-11)', () => {
     await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'suivi.csv'), spreadsheet: { ...CONFIG, sheet: 'Suivi' } })).rejects.toMatchObject({
       details: expect.arrayContaining([{ message: expect.stringContaining('ne vaut que pour un classeur Excel') }]),
     });
-    const refused = { code: 'VALIDATION', details: expect.arrayContaining([{ message: expect.stringContaining('hors du dossier de l’espace') }]) };
+    const refused = { code: 'VALIDATION', details: expect.arrayContaining([{ message: expect.stringContaining('hors du dossier de l’Espace de travail') }]) };
     mkdirSync(join(wsDir, '..x'));
     await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(wsDir, '..x', 'f.csv'), spreadsheet: CONFIG })).rejects.toMatchObject(refused);
     symlinkSync(wsDir, join(env.root, 'lien'));
@@ -544,7 +544,7 @@ describe('relance 2 (NOUVEAU-J-5 à J-8)', () => {
     renameSync(dir, `${dir}-ancien`);
     symlinkSync(wsDir, dir);
     const a = await analyse(c.id);
-    expect(a.problems[0]).toContain('désormais dans le dossier de l’espace');
+    expect(a.problems[0]).toContain('désormais dans le dossier de l’Espace de travail');
     await expect(apply(c.id, ok)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(wsDir, 'suivi.csv'))).toBe(false);
   });

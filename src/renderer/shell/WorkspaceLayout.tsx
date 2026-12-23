@@ -282,7 +282,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const close = async () => {
     // Garde consultée avant de quitter l'espace (U11-1) ; retirée seulement après une fermeture réussie (MC86-U-1).
     const r = await closeWorkspaceGuarded(navigator.current!, () => call('workspace.close'));
-    if (r.outcome === 'failed') toast.error('Impossible de fermer l’espace', [String((r.error as Error).message)]);
+    if (r.outcome === 'failed') toast.error('Impossible de fermer l’Espace de travail', [String((r.error as Error).message)]);
   };
 
   const nav = {
@@ -425,12 +425,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         <nav
           className="sidebar"
           id="workspace-menu"
-          aria-label="Navigation de l’espace"
+          aria-label="Navigation de l’Espace de travail"
           ref={sidebarRef}
         >
           <div className="sidebar-ws">
             <div className="sidebar-ws-head">
-              <span className="sidebar-ws-label">Espace</span>
+              <span className="sidebar-ws-label">Espace de travail</span>
             </div>
             <strong className="sidebar-ws-name" title={workspace.directory}>
               {workspace.name}
@@ -502,7 +502,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               </button>
             </div>
             <Button size="sm" variant="ghost" onClick={() => void close()}>
-              Changer d’espace
+              Changer d’Espace de travail
             </Button>
           </div>
         </nav>

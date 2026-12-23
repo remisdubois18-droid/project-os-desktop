@@ -89,7 +89,7 @@ export function systemFailure(e: unknown, directory: string, verb: 'créé' | 'o
 export function explainWorkspaceFsFailure(e: unknown, directory: string, verb: 'créé' | 'ouvert'): unknown {
   const failure = systemFailure(e, directory, verb);
   if (!failure) return e;
-  return new PosError('VALIDATION', `L’espace n’a pas pu être ${verb} dans ce dossier. ${failure.reason}`, {
+  return new PosError('VALIDATION', `L’Espace de travail n’a pas pu être ${verb} dans ce dossier. ${failure.reason}`, {
     directory,
     length: directory.length,
     code: failure.code,
@@ -105,14 +105,14 @@ function reason(code: string, verb: 'créé' | 'ouvert', long: string): string {
   // dossier dans les propriétés de sécurité), pas au logiciel.
   const acl =
     process.platform === 'win32' && (code === 'EACCES' || code === 'EPERM' || code === 'SQLITE_CANTOPEN')
-      ? ' Si cet espace a été copié ou déplacé depuis un autre poste, ses droits NTFS peuvent encore appartenir à un autre compte : reprenez-en possession (Propriétés du dossier, onglet Sécurité).'
+      ? ' Si cet Espace de travail a été copié ou déplacé depuis un autre poste, ses droits NTFS peuvent encore appartenir à un autre compte : reprenez-en possession (Propriétés du dossier, onglet Sécurité).'
       : '';
   if (known) return ` ${known}${acl}${code === 'ENAMETOOLONG' ? '' : long}`;
   switch (code) {
     case 'SQLITE_CANTOPEN':
-      return ` La base de données de l’espace n’a pas pu être ${verb === 'créé' ? 'créée' : 'ouverte'} à cet emplacement.${long || ' Vérifiez que le dossier est accessible en écriture.'}${acl}`;
+      return ` La base de données de l’Espace de travail n’a pas pu être ${verb === 'créé' ? 'créée' : 'ouverte'} à cet emplacement.${long || ' Vérifiez que le dossier est accessible en écriture.'}${acl}`;
     case 'SQLITE_READONLY':
-      return ` La base de données de l’espace est en lecture seule : vérifiez l’attribut « Lecture seule » du fichier ${DB_FILE} et les droits sur le dossier.`;
+      return ` La base de données de l’Espace de travail est en lecture seule : vérifiez l’attribut « Lecture seule » du fichier ${DB_FILE} et les droits sur le dossier.`;
     case 'SQLITE_FULL':
       return ` ${fsErrorMessage('ENOSPC') ?? ''}`;
     case 'SQLITE_IOERR':

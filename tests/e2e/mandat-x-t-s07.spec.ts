@@ -43,13 +43,13 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 /** Espace, méthode d'essai, projet, action, jalon au 1er mars, référence initiale (préparation par le pont). */
 async function prepare(s: Sandbox): Promise<{ app: ElectronApplication; page: Page; projectId: string }> {
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Écoles');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Ecoles'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Écoles');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Ecoles'));
   await page.getByLabel('Votre nom').fill('Claire Petit');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Écoles');
   await api(page, 'methods.importDefinition', { definition: methodeJalons() });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Équipement des écoles', methodKey: XT_JALONS_KEY })).id;

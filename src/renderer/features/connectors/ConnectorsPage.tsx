@@ -124,7 +124,7 @@ export function ConnectorsPage() {
         <div className="table-wrap">
           <table className="table connectors-list" aria-labelledby={`${uid}-caption`}>
             <caption id={`${uid}-caption`} className="sr-only">
-              Connexions de l’espace
+              Connexions de l’Espace de travail
             </caption>
             <thead>
               <tr>

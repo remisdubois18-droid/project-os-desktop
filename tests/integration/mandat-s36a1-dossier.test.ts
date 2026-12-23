@@ -223,7 +223,7 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     expect(html).toContain(escapeXml(visaLine({ name: paul.name, verdict: paul.verdict, inscribed: paul.inscribed, source: paul.source, byName: paul.givenByName, date: `${formatDateFr(paul.givenAt.slice(0, 10))} (UTC)` })));
     expect(html).toContain('Version 2 — Circuit clos');
     expect(html).toContain('Version 3 — Circuit ouvert');
-    expect(html).toContain('Ce qui n’est pas dans ce dossier');
+    expect(html).toContain('Ce qui n’est pas dans cette archive');
     expect(html).toContain(`${escapeXml(removed.item.ref)} — Procès-verbal retiré, version 1, introuvable, non copiée`);
     expect(html).toContain('ne vaut pas preuve');
     for (const v of planNow.versions as { version: number; sha256: string }[]) expect(html).toContain(v.sha256);

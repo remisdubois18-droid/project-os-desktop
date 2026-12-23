@@ -30,13 +30,13 @@ test('restauration : sauvegarde tronquée et dossier non vide refusés avec un m
   const PW = 'mot-de-passe-w3-4-a2';
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace');
     await rubrique(page, 'Sauvegarde et restauration');
     await autresGestes(page);

@@ -7,8 +7,8 @@
 
 /** Ce qui est chiffré : les données de la base de l'espace. */
 export const PROTECTED_SCOPE =
-  'Le mot de passe de l’espace chiffre les données de vos projets (projets, actions, décisions, notes, journal) : sans lui, ou sans un poste qui se souvient de l’espace, elles sont illisibles.';
+  'Le mot de passe de l’Espace de travail chiffre les données de vos projets (projets, actions, décisions, notes, journal). Sans lui, ou sans un poste qui s’en souvient, elles sont illisibles.';
 
 /** Ce qui ne l'est pas : les fichiers du dossier de l'espace, et ce qu'il faut faire pour eux. */
 export const UNPROTECTED_FILES =
-  'Il ne chiffre pas les fichiers : documents et leurs versions, pièces jointes, enregistrements des réunions, fichiers importés, échangés ou exportés restent lisibles dans le dossier de l’espace. Pour eux, activez le chiffrement de l’appareil de Windows (BitLocker) et ne rangez pas l’espace dans un dossier synchronisé.';
+  'Il ne chiffre pas les fichiers : documents et leurs versions, pièces jointes, enregistrements des réunions, fichiers importés, échangés ou exportés restent lisibles dans le dossier de l’Espace de travail. Pour eux, activez le chiffrement de l’appareil de Windows (BitLocker) et ne rangez pas l’Espace de travail dans un dossier synchronisé.';

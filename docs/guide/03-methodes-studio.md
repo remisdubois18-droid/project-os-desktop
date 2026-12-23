@@ -12,13 +12,13 @@ Rubrique **Méthodes** (partie **Studio**). Chaque méthode a **une carte**, ran
 
 - **Fournies avec Project OS** : les méthodes fournies (Méthode simple, Méthode par phases, Méthode vierge, Tableau libre),
   puis les méthodes de référence (voir « Méthodes prêtes à l’emploi ») ;
-- **Méthodes de l’espace** : celles que vous avez créées ou copiées, brouillons compris ;
+- **Méthodes de l’Espace de travail** : celles que vous avez créées ou copiées, brouillons compris ;
 - **Importées** : celles qui viennent d’un fichier (rubrique absente s’il n’y en a pas) ;
-- **Archivées** (repliée) : les méthodes de l’espace ou importées dont toutes les versions sont archivées.
+- **Archivées** (repliée) : les méthodes de l’Espace de travail ou importées dont toutes les versions sont archivées.
 
 Une carte dit l’état et la version (« Publiée · version 1.0.0 », avec « · Brouillon 1.1.0 en cours » s’il y en a un), les étapes
 (« 3 étapes : Cadrage → Réalisation → Clôture »), le nombre de points de validation (les étapes qui ont une sortie) et
-« Utilisée par 1 projet » (les projets de l’espace, corbeille exclue, toutes versions de la méthode). Les
+« Utilisée par 1 projet » (les projets de l’Espace de travail, corbeille exclue, toutes versions de la méthode). Les
 documents et les réunions attendus n’y figurent pas encore. Si le contenu d’une méthode ne peut pas être lu, sa carte le dit
 (« Le contenu de cette méthode n’a pas pu être lu. ») et garde ses boutons.
 
@@ -56,7 +56,7 @@ colonnes Méthode, Version, **État** (Brouillon, Publiée ou Archivée), Origin
 nom court d’une méthode.
 
 Tant que le brouillon a des modifications non enregistrées, l’éditeur l’indique (« Modifications non enregistrées ») ;
-quitter l’écran — autre rubrique, projet, ou **Changer d’espace** — demande alors une confirmation. Un nouveau clic
+quitter l’écran — autre rubrique, projet, ou **Changer d’Espace de travail** — demande alors une confirmation. Un nouveau clic
 sur **Méthodes** revient à la galerie.
 
 La zone « Validation de la méthode » signale les erreurs en continu ; cliquer sur une erreur amène au champ en cause.
@@ -120,7 +120,7 @@ utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itéra
 **Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Agile à échéance fixe**, **Équipes d’équipes agiles**, **Management de projet (inspirée du
 PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
 budget, charge, étapes et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
-d’office : cliquez sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée). Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
+d’office : cliquez sur **Ajouter à l’Espace de travail** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée). Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
 
 **Versions nouvelles « Registre des documents »**. Chacune de ces méthodes a des versions nouvelles (2.1.0 pour Étapes contrôlées, Management de projet, Scrum, Kanban, Cycle en V et Services et changements ; 1.1.0 pour Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles et Hybride) : elles portent la vue « Registre des documents » à la place de la vue « Documents ». Des versions plus récentes encore (2.2.0 pour les six premières, 1.2.0 pour les quatre autres) gardent cette vue et nomment les montants d’une dépense du budget « Montant commandé » et « Montant payé » (au lieu de « Montant engagé » et « Montant réalisé ») ; les clés des champs ne changent pas. D’autres (2.3.0 pour les six premières, 1.3.0 pour les quatre autres) ajoutent un type d’élément **Réserve** (statuts Ouverte, Bloquante, Levée ; un champ de description) et le rôle « réserves » de « Recette et qualité » (Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0 déclarent en plus le rôle « exigences », pour qu’une réunion puisse proposer une exigence) : après un « Validé avec réserves », la fenêtre **Suivre ces réserves ?** s’ouvre sans passer par le Studio (voir le [chapitre 5](05-phases-jalons.md)). Les plus récentes (2.4.0 et 1.4.0) ajoutent à la fiche d’un document les rubriques du procès-verbal de mise en production et du dossier d’exploitation, facultatives et repliées (voir le [chapitre 8](08-documents-modeles.md)). Elles ne sont pas installées d’office non plus : ajoutez-les par **Méthodes prêtes à l’emploi…**. Les anciennes versions restent proposées, sans changement ; un projet existant garde sa version jusqu’à ce qu’une personne la change par la migration de version, qui conserve ses éléments et ses vues.
 
@@ -128,15 +128,15 @@ d’office : cliquez sur **Ajouter à l’espace** ; l’ajout est définitif (u
 OS », dans cet ordre : Étapes contrôlées (inspirée de PRINCE2® 7), Management de projet (inspirée du PMBOK® Guide,
 8e édition), Scrum : itérations courtes, Kanban : flux continu, Cycle en V, Services et changements (inspirée d’ITIL®). Aucune n’est imposée : la
 « Méthode simple » reste proposée par défaut à chaque nouveau projet. **Limites** : la carte se **voit** d’office, mais la
-méthode ne **sert** à un projet qu’après **Ajouter à l’espace** sur sa carte (même effet que dans la fenêtre :
+méthode ne **sert** à un projet qu’après **Ajouter à l’Espace de travail** sur sa carte (même effet que dans la fenêtre :
 ajout définitif ; la phrase est écrite au-dessus des cartes) ou après l’avoir choisie dans « Nouveau projet ». Dans les deux
-cas, c’est la **version la plus récente** qui est ajoutée. Une fois la méthode dans l’espace, la carte décrit la version que vous
+cas, c’est la **version la plus récente** qui est ajoutée. Une fois la méthode dans l’Espace de travail, la carte décrit la version que vous
 employez ; une version fournie plus récente s’ajoute par la fenêtre « Méthodes prêtes à l’emploi… ». Quatre autres méthodes de référence
 prévues n’existent pas encore et n’ont pas de carte ; ces six méthodes figurent aussi dans la fenêtre « Méthodes prêtes à
 l’emploi ». « Agile itératif » et « Hybride : jalons et itérations » ne s’ajoutent que par cette fenêtre.
 
 Toutes les valeurs sont des exemples : pour les adapter, **copiez** la méthode (une méthode prête à l’emploi ne reçoit
-pas de nouvelle version dans l’espace, comme une méthode fournie). Les noms courts commençant par `pret.` sont réservées à ces
+pas de nouvelle version dans l’Espace de travail, comme une méthode fournie). Les noms courts commençant par `pret.` sont réservées à ces
 méthodes. ITIL®, PRINCE2® (PeopleCert) et PMBOK® (Project Management Institute) sont des marques de leurs titulaires ; ces méthodes n’en reprennent aucun
 texte et ne sont ni affiliées ni approuvées.
 
@@ -484,8 +484,8 @@ nouveaux projets, ou ceux que vous faites changer de version.
   autre nom court ») : changez aussi le nom court, il ne suit plus le nom une fois saisi.
 - **Journal** : **Archivage** et **Restauration** (versions et brouillons) et **Brouillon archivé** sont inscrits ; les anciennes
   lignes « Dépréciation », « Remise en service » et « Brouillon supprimé » ne changent pas.
-- **Mise à jour à sens unique** : la première ouverture d’un espace avec cette version ajoute la table des brouillons archivés.
-  Une sauvegarde automatique est faite avant. Un espace mis à jour ne se rouvre plus avec la version précédente (seul retour : la
+- **Mise à jour à sens unique** : la première ouverture d’un Espace de travail avec cette version ajoute la table des brouillons archivés.
+  Une sauvegarde automatique est faite avant. Un Espace de travail mis à jour ne se rouvre plus avec la version précédente (seul retour : la
   copie faite avant, au prix du travail fait depuis), et un fichier du projet fabriqué par un poste à jour est refusé par un
   poste plus ancien (« version plus récente de Project OS que la vôtre »).
 
@@ -494,7 +494,7 @@ nouveaux projets, ou ceux que vous faites changer de version.
 ## Partager une méthode ou des éléments
 
 - **Méthode entière** : **Exporter la version…** (sous « Plus » d’une carte) ou **Exporter…** (page d’une version) produit un
-  fichier (`.json`) ; **Importer un fichier** (bandeau « Créer une méthode ») dans un autre espace ouvre la fenêtre « Importer
+  fichier (`.json`) ; **Importer un fichier** (bandeau « Créer une méthode ») dans un autre Espace de travail ouvre la fenêtre « Importer
   un fichier de méthode », qui montre un aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
 - **Le fichier porte le nom de la personne qui exporte**, avec la date et le nom du logiciel ; **Exporter sans mon nom** le laisse
   vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
@@ -505,9 +505,9 @@ nouveaux projets, ou ceux que vous faites changer de version.
   suivent ne changent pas.
 - **Avant d’importer, l’aperçu dit « Ce qui change »** par rapport à la version précédente de la même méthode, et rien n’est écrit
   tant que vous n’avez pas validé. Un fichier d’une méthode au format 2 garde aussi son origine (la note de version, « À quels
-  projets », la filiation) : s’il vient de la même méthode que celle de l’espace, il s’ajoute comme **nouvelle version** ; s’il vient
+  projets », la filiation) : s’il vient de la même méthode que celle de l’Espace de travail, il s’ajoute comme **nouvelle version** ; s’il vient
   d’une autre méthode qui porte le même nom court, la fenêtre demande un autre nom court. Un modèle de document que la méthode attend et qui
-  n’est pas dans l’espace est signalé « à vérifier » ; un modèle qui n’a pas le contenu attendu bloque l’import.
+  n’est pas dans l’Espace de travail est signalé « à vérifier » ; un modèle qui n’a pas le contenu attendu bloque l’import.
 - **Fichier refusé** : « Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié. » ; ou, pour un fichier
   d’une version plus récente de Project OS : « Cette méthode a été créée par une version plus récente de Project OS : mettez Project
   OS à jour pour l’importer. Rien n’a été modifié. » Une ligne est ajoutée au journal technique du poste (jamais le nom ni le chemin
@@ -534,7 +534,7 @@ tant que le projet n’a pas été modifié depuis.
 
 ### Passer à une copie de sa méthode
 
-Un projet peut passer à une **copie** de sa méthode faite dans l’espace (par exemple une copie de la Méthode simple
+Un projet peut passer à une **copie** de sa méthode faite dans l’Espace de travail (par exemple une copie de la Méthode simple
 retouchée pour votre organisation). Dans **Fiche projet**, la section **Changer pour une copie de cette méthode** liste
 les copies qui en descendent, même par copies successives ; **Examiner le passage à « … »** montre le même impact
 qu’un changement de version, puis **Passer à « … »** l’applique. Les éléments, leurs valeurs et leur historique sont gardés ;
@@ -544,7 +544,7 @@ qu’aucun projet n’utilise encore la copie, votre disposition est reprise pou
 la méthode d’origine gardent la leur) et un bandeau invite à la revoir ; une annulation du passage ne la retire pas
 (**Revenir à la méthode** dans le tableau de bord le fait). Un projet ne passe jamais à une méthode sans lien avec la sienne, ni de la copie
 vers la méthode d’origine autrement que par cette annulation. Limites : les modèles de documents de l’ancienne méthode
-ne servent plus au projet (l’écran le dit) ; une copie importée d’un autre espace n’est pas proposée.
+ne servent plus au projet (l’écran le dit) ; une copie importée d’un autre Espace de travail n’est pas proposée.
 
 ### Estimation à trois points et type Jalon
 

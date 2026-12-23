@@ -71,7 +71,7 @@ function ReplaceForm({ file, from, onDone, onCancel }: { file: FileToCheck; from
         />
       </FormField>
       {from === 'backup' && (
-        <FormField label="Mot de passe de la sauvegarde" htmlFor={passwordId} hint="Inutile pour une sauvegarde automatique de cet espace.">
+        <FormField label="Mot de passe de la sauvegarde" htmlFor={passwordId} hint="Inutile pour une sauvegarde automatique de cet Espace de travail.">
           <input id={passwordId} type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
         </FormField>
       )}
@@ -109,7 +109,7 @@ function DeclareLostForm({ file, onDone, onCancel }: { file: FileToCheck; onDone
           toast.success(
             blocked
               ? `Pièce déclarée perdue : ${r.declared.title}. D’autres pièces bloquent encore la sauvegarde.`
-              : `Pièce déclarée perdue : ${r.declared.title}. La sauvegarde de l’espace est de nouveau possible (rubrique Sauvegarde).`,
+              : `Pièce déclarée perdue : ${r.declared.title}. La sauvegarde de l’Espace de travail est de nouveau possible (rubrique Sauvegarde).`,
           );
           onDone(r.remaining);
           return;
@@ -140,7 +140,7 @@ function DeclareLostForm({ file, onDone, onCancel }: { file: FileToCheck; onDone
     <div className="files-to-check-form" role="group" aria-label="Je n’ai aucune copie de cette pièce">
       <p>
         Si aucune sauvegarde ni aucune copie ne contient cette pièce, déclarez-la perdue : la sauvegarde de tout le reste de
-        l’espace redevient possible. Rien n’est effacé, la pièce reste citée {file.kind === 'document' ? 'dans l’historique du document' : 'dans l’espace'} mais
+        l’Espace de travail redevient possible. Rien n’est effacé, la pièce reste citée {file.kind === 'document' ? 'dans l’historique du document' : 'dans l’Espace de travail'} mais
         ne pourra plus être ouverte. Ce choix est inscrit au Journal. Si une sauvegarde plus ancienne la contient encore,
         remplacez-la plutôt depuis cette sauvegarde.
       </p>
@@ -221,12 +221,12 @@ export function FilesToCheckPanel() {
       <h2 id="files-to-check-title">Fichiers à vérifier</h2>
       {interrupted}
       <p>
-        L’espace est ouvert, mais {list.length === 1 ? 'une pièce conservée ne correspond plus' : `${list.length} pièces conservées ne correspondent plus`} à ce qui
+        L’Espace de travail est ouvert, mais {list.length === 1 ? 'une pièce conservée ne correspond plus' : `${list.length} pièces conservées ne correspondent plus`} à ce qui
         a été enregistré (fichier absent, modifié, illisible ou mis en quarantaine par un antivirus). Le reste de votre travail est
         intact. Remplacez chaque pièce depuis une sauvegarde, ou par une copie du fichier d’origine : elle n’est acceptée que si
         son empreinte est exactement celle enregistrée.
         {list.some((f) => f.kind !== 'card' && f.kind !== 'meeting')
-          ? ' D’ici là, un document, modèle, enregistrement, fichier importé ou extension signalé ne s’ouvre pas, et la sauvegarde de l’espace est refusée, pour ne jamais enregistrer une pièce abîmée comme bonne. Sans aucune copie, choisissez « Je n’ai aucune copie » : la sauvegarde de tout le reste redevient possible.'
+          ? ' D’ici là, un document, modèle, enregistrement, fichier importé ou extension signalé ne s’ouvre pas, et la sauvegarde de l’Espace de travail est refusée, pour ne jamais enregistrer une pièce abîmée comme bonne. Sans aucune copie, choisissez « Je n’ai aucune copie » : la sauvegarde de tout le reste redevient possible.'
           : ''}
       </p>
       <ul className="files-to-check-list">
@@ -329,7 +329,7 @@ export function VerifyFilesCard({ disabled }: { disabled: boolean }) {
   };
   return (
     <section className="card backup-card" aria-labelledby="backup-verify-files">
-      <h2 id="backup-verify-files">Vérifier les fichiers de l’espace</h2>
+      <h2 id="backup-verify-files">Vérifier les fichiers de l’Espace de travail</h2>
       <p className="muted">
         Relit chaque document, modèle, enregistrement et pièce jointe conservés et compare son empreinte à celle enregistrée. À
         l’ouverture, ce contrôle se fait en arrière-plan ; une sauvegarde le refait toujours en entier.
@@ -343,7 +343,7 @@ export function VerifyFilesCard({ disabled }: { disabled: boolean }) {
           {result.checked === 0
             ? 'Aucun fichier conservé à vérifier.'
             : `${result.checked} ${result.checked > 1 ? 'fichiers vérifiés' : 'fichier vérifié'} : ${
-                result.problems === 0 ? 'tous conformes.' : `${result.problems} à vérifier, voir « Fichiers à vérifier » en tête de l’espace.`
+                result.problems === 0 ? 'tous conformes.' : `${result.problems} à vérifier, voir « Fichiers à vérifier » en tête de l’Espace de travail.`
               }`}
         </p>
       )}

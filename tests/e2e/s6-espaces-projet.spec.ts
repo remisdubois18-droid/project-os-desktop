@@ -20,11 +20,11 @@ test('S6 : huit espaces, seules les rubriques de l’espace ouvert', async () =>
   test.setTimeout(240_000);
   const { app, page } = await launch(sandbox());
   await fenetre(app, 1366, 768, 1);
-  await page.getByLabel('Nom de l’espace').fill('DSI Ville');
+  await page.getByLabel('Nom de l’Espace de travail').fill('DSI Ville');
   await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('DSI Ville');
   const plusTard = page.getByRole('button', { name: 'Plus tard' });
   if (await plusTard.count()) await plusTard.first().click();

@@ -84,7 +84,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
         <p className="muted">
           Le fichier créé contient les versions publiées et les modèles choisis, avec leurs empreintes, et la date de création. Il ne contient aucune
           donnée de projet ni votre nom de profil : seul l’éditeur, si vous l’indiquez, y est inscrit ; un modèle dont les métadonnées identifiantes ne
-          sont pas retirées les garde (auteur, société…). Rien n’est modifié dans cet espace.
+          sont pas retirées les garde (auteur, société…). Rien n’est modifié dans cet Espace de travail.
         </p>
         <div className="form-grid">
           <FormField label="Nom de l’extension" htmlFor="ext-name" required>
@@ -108,7 +108,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
         </div>
         <fieldset className="checkbox-group">
           <legend>Méthodes publiées</legend>
-          {shareable.length === 0 && <p className="muted small">Aucune méthode publiée de l’espace à partager (les méthodes fournies ne se partagent pas).</p>}
+          {shareable.length === 0 && <p className="muted small">Aucune méthode publiée de l’Espace de travail à partager (les méthodes fournies ne se partagent pas).</p>}
           {shareable.map((m) => {
             const ref = `${m.key}@${m.version}`;
             return (
@@ -125,7 +125,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
             Retirer les métadonnées ne rend pas un modèle anonyme : son contenu visible (texte, noms, logos, images) est copié tel quel. Relisez-le
             avant de partager l’extension.
           </p>
-          {(templates.data ?? []).length === 0 && <p className="muted small">Aucun modèle dans cet espace.</p>}
+          {(templates.data ?? []).length === 0 && <p className="muted small">Aucun modèle dans cet Espace de travail.</p>}
           {(templates.data ?? []).map((t) => {
             const chosen = t.id in chosenTemplates;
             return (

@@ -100,8 +100,8 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
                 l’apparence.
               </li>
               <li>
-                Le menu de gauche montre les rubriques de la partie ouverte. Pour un projet ouvert, il montre huit espaces : Tableau de bord, Tâches, Planning,
-                Risques et décisions, Réunions et communication, Budget et achats, Documents, Fiche projet. Seul l’espace ouvert montre ses rubriques.
+                Le menu de gauche montre les rubriques de la partie ouverte. Pour un projet ouvert, il montre huit volets : Tableau de bord, Tâches, Planning,
+                Risques et décisions, Réunions et communication, Budget et achats, Documents, Fiche projet. Seul le volet ouvert montre ses rubriques.
               </li>
               <li>L’onglet « Comment faire… » répond pas à pas aux questions courantes : créer un projet, ajouter une tâche, faire le compte rendu, sauvegarder…</li>
               <li>Ctrl + K, ou « Rechercher ou demander » en haut de l’écran : écrivez ce que vous voulez faire (« ajouter une tâche », « budget »), l’application vous y mène.</li>

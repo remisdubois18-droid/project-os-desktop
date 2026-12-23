@@ -16,8 +16,8 @@ test('mot de passe courant refusé, indicateur, puis clé renouvelée au changem
   const dir = join(s.workspaces, 'robuste');
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace robuste');
-    await page.getByLabel('Dossier de l’espace').fill(dir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace robuste');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
     await page.getByLabel('Votre nom').fill('Claire');
     const strength = page.locator('#ws-password-strength');
     await expect(strength).toHaveAttribute('data-password-strength', 'vide');
@@ -26,7 +26,7 @@ test('mot de passe courant refusé, indicateur, puis clé renouvelée au changem
     await expect(strength).toContainText('trop courant');
     await expect(strength).toContainText('phrase de quatre mots');
     await page.locator('#ws-password2').fill('azertyuiop12');
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'trop courant' })).toBeVisible();
     await expect(page.locator('.sidebar-ws-name')).toHaveCount(0);
     await page.locator('#ws-password').fill('girafe cartable orage velours');
@@ -34,7 +34,7 @@ test('mot de passe courant refusé, indicateur, puis clé renouvelée au changem
     await expect(strength).toContainText('Bon');
     await shot(page, 'd396-indicateur-robustesse');
     await page.locator('#ws-password2').fill('girafe cartable orage velours');
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace robuste');
     if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
     const before = readKeyFile(dir)!.keyId;
@@ -49,7 +49,7 @@ test('mot de passe courant refusé, indicateur, puis clé renouvelée au changem
     await expect(panel.locator('[data-renew-key]')).toContainText('Une ancienne sauvegarde ou une ancienne copie du dossier reste ouvrable avec l’ancien mot de passe');
     await shot(page, 'd396-renouveler-cle');
     await panel.getByRole('button', { name: 'Changer le mot de passe' }).click();
-    await expect(page.getByText('Mot de passe de l’espace changé et clé renouvelée.')).toBeVisible();
+    await expect(page.getByText('Mot de passe de l’Espace de travail changé et clé renouvelée.')).toBeVisible();
     expect(readKeyFile(dir)!.keyId).not.toBe(before);
     // L'espace continue de fonctionner sur la base réécrite.
     await rubrique(page, 'Projets');

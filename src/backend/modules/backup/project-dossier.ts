@@ -189,10 +189,10 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const detail = await ctx.app.call('projects.get', { id: projectId });
   const project = detail.project;
   if (project.copy) {
-    throw new PosError('VALIDATION', 'Ce projet est une copie partielle en lecture seule : son dossier ne s’exporte pas depuis ce poste.', { projectId });
+    throw new PosError('VALIDATION', 'Ce projet est une copie partielle en lecture seule : son archive ne s’exporte pas depuis ce poste.', { projectId });
   }
   if (project.deletedAt) {
-    throw new PosError('VALIDATION', 'Ce projet est à la corbeille : restaurez-le avant d’exporter son dossier.', { projectId });
+    throw new PosError('VALIDATION', 'Ce projet est à la corbeille : restaurez-le avant d’exporter son archive.', { projectId });
   }
   const collected = collectProject(s.db, ctx.app.modules, projectId);
   throwIfAborted(ctl);
@@ -384,7 +384,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const allPieces = [...pieces, ...attachmentPieces];
   const totalBytes = allPieces.filter((p) => p.before === null).reduce((n, p) => n + p.size, 0);
   let doneBytes = 0;
-  const failure = 'Le dossier du projet n’a pas pu être écrit.';
+  const failure = 'L’archive du projet n’a pas pu être écrite.';
   const written = await streamExportFile(target, failure, async (temp) => {
     try {
       await writeArchive(temp);
@@ -398,7 +398,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       const contents = keptContentsOf(s.db);
       const drive = async (name: string, source: EntrySource, onChunk?: (c: Buffer) => void) => {
         // Garde de production : jamais une entrée hors de la règle des noms (ASCII, sûre, sans nom réservé, longueur bornée).
-        if (!isDossierEntryName(name)) throw new PosError('INTERNAL', 'Le dossier du projet n’a pas été écrit : nom d’entrée non conforme.', { entry: name });
+        if (!isDossierEntryName(name)) throw new PosError('INTERNAL', 'L’archive du projet n’a pas été écrite : nom d’entrée non conforme.', { entry: name });
         const gen = writer.add(name, source, now, onChunk);
         for (;;) {
           const r = gen.next();
@@ -434,7 +434,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           // Lecture interrompue au milieu d'une pièce (partage coupé, fichier changé pendant la copie) : l'entrée est déjà commencée
           // dans l'archive écrite en flux ; rien n'est gardé, la phrase le dit pour le dossier.
           const what = p.attachment ? `La pièce jointe « ${p.fileName} » (${p.attachment.item})` : `La pièce « ${p.fileName} » (version ${p.version})`;
-          throw new PosError('VALIDATION', `${what} a changé ou est devenue illisible pendant l’écriture du dossier : rien n’a été écrit. Recommencez l’export.`, { entry: p.entry });
+          throw new PosError('VALIDATION', `${what} a changé ou est devenue illisible pendant l’écriture de l’archive : rien n’a été écrit. Recommencez l’export.`, { entry: p.entry });
         }
         // Même taille, autre empreinte (vue à l'écriture) : copiée, marquée ; ne vaut pas preuve.
         p.archiveSha256 = hash.digest('hex');
@@ -635,7 +635,7 @@ function refuseInsideAnyWorkspace(target: string): void {
   for (;;) {
     const st = lstatOrNull(dir);
     if (st?.isDirectory() && existsSync(join(dir, MANIFEST_FILE))) {
-      throw new PosError('VALIDATION', 'La destination est dans le dossier d’un espace Project OS : choisissez un emplacement hors de tout espace. Rien n’a été écrit.', { path: target });
+      throw new PosError('VALIDATION', 'La destination est dans le dossier d’un Espace de travail Project OS : choisissez un autre emplacement. Rien n’a été écrit.', { path: target });
     }
     const parent = dirname(dir);
     if (parent === dir) return;
@@ -653,7 +653,7 @@ function writeFailure(e: unknown, failure: string): PosError {
 /** Refus d'une destination dans l'espace ouvert (règle commune `isWithinDirectory`, chemin réel), sans « (e) » dans la phrase. */
 function refuseInsideOpenWorkspace(workspaceDir: string | null, target: string): void {
   if (workspaceDir && isWithinDirectory(workspaceDir, target)) {
-    throw new PosError('VALIDATION', 'La copie du dossier doit être écrite en dehors du dossier de l’espace ouvert. Rien n’a été écrit.', { path: target });
+    throw new PosError('VALIDATION', 'La copie de l’archive doit être écrite en dehors du dossier de l’Espace de travail ouvert. Rien n’a été écrit.', { path: target });
   }
 }
 
@@ -662,9 +662,9 @@ function prepareDirectoryTarget(destination: string, workspaceDir: string | null
   // Règle commune du chemin complet (`requireAbsolute`) ; sa phrase dit « fichier », celle-ci dit « dossier ».
   let path: string;
   try {
-    path = requireAbsolute(destination, 'C:\\Users\\vous\\Documents\\Dossier du projet');
+    path = requireAbsolute(destination, 'C:\\Users\\vous\\Documents\\Archive du projet');
   } catch {
-    throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier (par exemple C:\\Users\\vous\\Documents\\Dossier du projet). Rien n’a été écrit.');
+    throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier (par exemple C:\\Users\\vous\\Documents\\Archive du projet). Rien n’a été écrit.');
   }
   refuseInsideOpenWorkspace(workspaceDir, path);
   refuseInsideAnyWorkspace(path);
@@ -692,7 +692,7 @@ async function openDossier(path: string, password: string | undefined): Promise<
     header = peekPosencHeader(path);
   } catch (e) {
     if (PosError.is(e)) throw e;
-    throw new PosError('NOT_FOUND', 'Le fichier du dossier est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
+    throw new PosError('NOT_FOUND', 'Le fichier de l’archive est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
   }
   const notDossier = (e: unknown) => (PosError.is(e) && e.code === 'WORKSPACE_INVALID' ? new PosError('VALIDATION', NOT_A_DOSSIER, { path, detail: e.message }) : e);
   if (header === null) {
@@ -703,7 +703,7 @@ async function openDossier(path: string, password: string | undefined): Promise<
     }
   }
   if (header.kind !== 'dossier') {
-    throw new PosError('VALIDATION', 'Ce fichier chiffré n’est pas le dossier d’un projet (sauvegarde, export, coffre ou journal chiffré) : rien n’a été lu.', { path, kind: header.kind });
+    throw new PosError('VALIDATION', 'Ce fichier chiffré n’est pas l’archive d’un projet (sauvegarde, export, coffre ou journal chiffré) : rien n’a été lu.', { path, kind: header.kind });
   }
   const source = await PosencReader.open(path, password !== undefined ? { password } : {});
   try {
@@ -725,9 +725,9 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
   progress(DOSSIER_CHECK_PHASES.open, 0, 0, null);
   const path = requireAbsolute(run.path, 'C:\\Users\\vous\\Documents\\dossier.posdossier');
   const st = lstatOrNull(path);
-  if (!st) throw new PosError('NOT_FOUND', 'Le fichier du dossier est introuvable.', { path });
-  if (st.isSymbolicLink()) throw new PosError('VALIDATION', 'Le fichier choisi est un lien : il n’est jamais suivi. Choisissez le fichier du dossier lui-même. Rien n’a été lu.', { path });
-  if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin choisi n’est pas un fichier : choisissez le fichier du dossier (.posdossier ou .zip).', { path });
+  if (!st) throw new PosError('NOT_FOUND', 'Le fichier de l’archive est introuvable.', { path });
+  if (st.isSymbolicLink()) throw new PosError('VALIDATION', 'Le fichier choisi est un lien : il n’est jamais suivi. Choisissez le fichier de l’archive lui-même. Rien n’a été lu.', { path });
+  if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin choisi n’est pas un fichier : choisissez le fichier de l’archive (.posdossier ou .zip).', { path });
 
   const opened = await openDossier(path, run.password);
   try {
@@ -736,15 +736,15 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     let zipTarget: ExportTarget | null = null;
     let dirTarget: { path: string; existed: boolean } | null = null;
     if (run.output?.kind === 'zip') {
-      if (!encrypted) throw new PosError('VALIDATION', 'Ce dossier est déjà une archive en clair : extrayez-le dans un dossier, ou vérifiez-le sans copie.', { path });
+      if (!encrypted) throw new PosError('VALIDATION', 'Cette archive est déjà en clair : extrayez-la dans un dossier, ou vérifiez-la sans copie.', { path });
       if (!basename(run.output.destination).toLowerCase().endsWith('.zip')) {
         throw new PosError('VALIDATION', 'La copie déchiffrée est une archive ZIP en clair : choisissez un nom en « .zip ».', { path: run.output.destination });
       }
       const wanted = requireAbsolute(run.output.destination, 'C:\\Users\\vous\\Documents\\dossier.zip');
       refuseInsideOpenWorkspace(run.workspaceDir, wanted);
       // Jamais par-dessus le fichier lu (R3).
-      if (realPathOf(wanted) === realPathOf(path)) throw new PosError('VALIDATION', 'La copie déchiffrée ne peut pas remplacer le dossier lu : choisissez un autre nom. Rien n’a été écrit.', { path: wanted });
-      zipTarget = prepareExportTarget(run.output.destination, { workspaceDir: run.workspaceDir, overwrite: run.output.overwrite, what: 'La copie du dossier', example: 'C:\\Users\\vous\\Documents\\dossier.zip' });
+      if (realPathOf(wanted) === realPathOf(path)) throw new PosError('VALIDATION', 'La copie déchiffrée ne peut pas remplacer l’archive lue : choisissez un autre nom. Rien n’a été écrit.', { path: wanted });
+      zipTarget = prepareExportTarget(run.output.destination, { workspaceDir: run.workspaceDir, overwrite: run.output.overwrite, what: 'La copie de l’archive', example: 'C:\\Users\\vous\\Documents\\dossier.zip' });
       refuseInsideAnyWorkspace(zipTarget.path);
     } else if (run.output?.kind === 'directory') {
       dirTarget = prepareDirectoryTarget(run.output.destination, run.workspaceDir);
@@ -762,7 +762,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     const badDirs = reader.entries.filter((x) => isDirEntry(x) && !isDossierEntryName(x.name.slice(0, -1))).map((x) => x.name);
     const names = files.map((x) => x.name);
     if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) {
-      throw new PosError('VALIDATION', 'Deux fichiers de ce dossier portent le même nom (à la casse près) : il ne peut pas être extrait sous Windows. Le dossier est non conforme ; rien n’a été écrit.', { path });
+      throw new PosError('VALIDATION', 'Deux fichiers de cette archive portent le même nom (à la casse près) : elle ne peut pas être extraite sous Windows. L’archive est non conforme ; rien n’a été écrit.', { path });
     }
     const dataEntry = reader.find(DOSSIER_ENTRIES.data);
     if (!dataEntry) throw new PosError('VALIDATION', NOT_A_DOSSIER, { path });
@@ -775,7 +775,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
         throw new PosError('VALIDATION', DOSSIER_DATA_TOO_BIG, { size: dataEntry.size });
       }
       if (PosError.is(e) && e.code !== 'WORKSPACE_INVALID') throw e;
-      throw new PosError('VALIDATION', 'Le dossier de ce projet est endommagé ou non conforme (données du dossier illisibles) : rien n’a été écrit.', { path });
+      throw new PosError('VALIDATION', 'L’archive de ce projet est endommagée ou non conforme (données de l’archive illisibles) : rien n’a été écrit.', { path });
     }
     const manifest = readDossierManifest(parsed);
     const expectedEntries = new Set(manifest.expected.map((p) => p.entry));
@@ -802,7 +802,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     // Copie déchiffrée en `.zip` (R3) : jamais d'une archive qui porte des entrées hors de sa structure (elles seraient recopiées
     // telles quelles).
     if (zipTarget !== null && unexpected.some((n) => !isDossierEntryName(n))) {
-      throw new PosError('VALIDATION', 'Ce dossier contient des fichiers hors de sa structure : il n’est pas recopié en archive. Utilisez « L’extraire dans un dossier ». Rien n’a été écrit.', { path });
+      throw new PosError('VALIDATION', 'Cette archive contient des fichiers hors de sa structure : elle n’est pas recopiée. Utilisez « L’extraire dans un dossier ». Rien n’a été écrit.', { path });
     }
     let doneBytes = 0;
 
@@ -859,7 +859,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
           mkdirSync(dirname(file), { recursive: true });
           const digest = await readOne(entry, file);
           if (expectedEntries.has(entry.name)) found.set(entry.name, digest);
-          else if (digest === null) throw new PosError('VALIDATION', `Le dossier de ce projet est endommagé (« ${entry.name} » illisible) : rien n’a été écrit.`, { entry: entry.name });
+          else if (digest === null) throw new PosError('VALIDATION', `L’archive de ce projet est endommagée (« ${entry.name} » illisible) : rien n’a été écrit.`, { entry: entry.name });
           await yieldToLoop();
         }
         throwIfAborted(ctl);
@@ -881,7 +881,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     if (zipTarget !== null && source !== null) {
       // Copie déchiffrée : le texte de l'enveloppe, octet pour octet, écrit en flux (temporaire exclusif puis renommage).
       progress(DOSSIER_CHECK_PHASES.write, 0, source.size, null);
-      const written = await streamExportFile(zipTarget, 'La copie déchiffrée du dossier n’a pas pu être écrite.', async (temp) => {
+      const written = await streamExportFile(zipTarget, 'La copie déchiffrée de l’archive n’a pas pu être écrite.', async (temp) => {
         const fd = openSync(temp, 'wx');
         try {
           let done = 0;

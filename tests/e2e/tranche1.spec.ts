@@ -21,17 +21,17 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   // 1. Premier lancement : aucun espace, aucun serveur.
   let { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon Espace de travail' })).toBeVisible();
   await shot(page, '01-accueil');
 
   // 2. Création de l'espace local.
-  await page.getByLabel('Nom de l’espace').fill('Espace DSI');
-  await page.getByLabel('Dossier de l’espace').fill(wsDir);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace DSI');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
 
@@ -47,7 +47,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByLabel('Objectif').fill('Moderniser l’intranet municipal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.14.0.')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.15.0.')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Refonte intranet' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
   await expect(rubriqueProjet(page, 'Tableau de bord').and(page.locator('[aria-current="page"]'))).toBeVisible();
   await ongletProjet(page, 'Actions');
@@ -135,7 +135,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await applyHostedDisplay(app);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await ouvrirProjet(page, 'Refonte intranet');
-  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.14.0.')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.15.0.')).toBeVisible();
   await ongletProjet(page, 'Actions');
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(rowAfter).toContainText('Recenser les besoins des services');
@@ -160,18 +160,18 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
 test('changer d’espace puis rouvrir depuis la liste des espaces récents ; refus d’un dossier invalide', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Premier');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Premier'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Premier');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Premier'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Premier');
 
-  await page.getByRole('button', { name: 'Changer d’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Mes espaces' })).toBeVisible();
+  await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
+  await expect(page.getByRole('heading', { name: 'Mes Espaces de travail' })).toBeVisible();
 
-  await page.getByPlaceholder('Chemin d’un espace existant').fill(s.root);
+  await page.getByPlaceholder('Chemin d’un Espace de travail existant').fill(s.root);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('ne contient pas d’espace de travail');
 
@@ -189,12 +189,12 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   const s = sandbox();
   let { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Vierge');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Vierge'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Vierge');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Vierge'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
@@ -251,12 +251,12 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   const s = sandbox();
   let { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Clavier');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Clavier');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Clavier'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();

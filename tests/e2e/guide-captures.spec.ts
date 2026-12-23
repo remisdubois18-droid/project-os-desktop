@@ -16,12 +16,12 @@ test('captures du guide : Réunions de tous les projets, Aide « Pour commencer 
   const s = sandbox();
   const today = isoToday();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Démonstration');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Demonstration'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Démonstration');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Demonstration'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
   // Un projet avec deux réunions planifiées dans la semaine (période affichée par défaut : today → today+6).
@@ -42,7 +42,7 @@ test('captures du guide : Réunions de tous les projets, Aide « Pour commencer 
     await expect(dialog).toBeHidden();
   }
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Réunions');
   const table = page.getByTestId('meetings-all');
   await expect(table).toContainText('Comité de suivi');

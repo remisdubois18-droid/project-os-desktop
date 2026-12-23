@@ -56,7 +56,7 @@ export function exportPack(
   if (definitionBytes !== null && definitionBytes > METHOD_WRITE_LIMITS.definitionBytes) {
     throw new PosError(
       'VALIDATION',
-      `Cette version pèse ${(definitionBytes / 1024 / 1024).toFixed(2).replace('.', ',')} Mio : elle reste lisible dans l’espace, mais elle est trop volumineuse pour être exportée (1,75 Mio au plus).`,
+      `Cette version pèse ${(definitionBytes / 1024 / 1024).toFixed(2).replace('.', ',')} Mio : elle reste lisible dans l’Espace de travail, mais elle est trop volumineuse pour être exportée (1,75 Mio au plus).`,
     );
   }
   const path = requireAbsolute(params.path, PACK_PATH_EXAMPLE);
@@ -417,7 +417,7 @@ function importPackInner(
     // STU-01 (audit du 21/12/2026) : « Importer sous un autre nom court » crée une méthode distincte, jamais une version de plus d'une
     // autre méthode de l'espace (ce serait contourner la confirmation d'une nouvelle version d'origine non garantie).
     if (s.methods.list({ includeDrafts: true }).some((m) => m.key === params.targetKey) || s.db.get('SELECT 1 AS x FROM method_draft_archive WHERE method_key = ? LIMIT 1', params.targetKey)) {
-      throw new PosError('CONFLICT', `Le nom court « ${params.targetKey} » est déjà utilisé dans cet espace : choisissez un nom court nouveau, la méthode importée devient une méthode distincte.`, { key: params.targetKey });
+      throw new PosError('CONFLICT', `Le nom court « ${params.targetKey} » est déjà utilisé dans cet Espace de travail : choisissez un nom court nouveau, la méthode importée devient une méthode distincte.`, { key: params.targetKey });
     }
     def = { ...def, key: params.targetKey };
   }
@@ -432,7 +432,7 @@ function importPackInner(
   }
   const checks = packChecks(s, pack, def);
   if (checks.blocking.length > 0) {
-    throw new PosError('VALIDATION', 'Un modèle de document de cet espace n’a pas le contenu attendu par cette méthode : elle ne peut pas être importée.', checks.blocking);
+    throw new PosError('VALIDATION', 'Un modèle de document de cet Espace de travail n’a pas le contenu attendu par cette méthode : elle ne peut pas être importée.', checks.blocking);
   }
   // Clé réservée : refus de validation, comme avant ; vraie collision : refus de conflit. Rien n'est écrit.
   if (state.install === 'reserved') throw new PosError('VALIDATION', state.message);

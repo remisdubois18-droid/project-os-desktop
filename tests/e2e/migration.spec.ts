@@ -19,12 +19,12 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   const today = isoToday();
   const { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Migration');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Migration'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Migration');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Migration'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Projet volontairement créé sur l'ancienne version 1.0.0 (paramètres avancés).
@@ -77,12 +77,12 @@ test('impact documentaire de la version cible affiché avant la migration (D-3)'
   const s = sandbox();
   const template = writeDocx(join(s.root, 'Note de lancement.docx'));
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Migration documents');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Migration documents'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Migration documents');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Migration documents'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Migration documents');
 
   // Méthode 1.0.0, projet, modèle publié relié à ses champs, puis version 1.1.0 qui renomme et supprime des champs.
@@ -116,12 +116,12 @@ test('impact documentaire de la version cible affiché avant la migration (D-3)'
 test('usage retiré d’un type utilisé : signalé sans blocage, éléments conservés (EC-22)', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Migration usages');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Migration usages'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Migration usages');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Migration usages'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Migration usages');
 
   // Méthode 1.0.0 copiée de la méthode simple, projet et réunion ; version 1.1.0 où le type « Réunion » perd son usage.

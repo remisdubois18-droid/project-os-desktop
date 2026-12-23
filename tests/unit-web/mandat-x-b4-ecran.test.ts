@@ -53,12 +53,12 @@ describe('x-b4 — rejeu du diagnostic des pièces', () => {
 
   it('espace sans dossier partagé : les pièces sont dans l’espace', () => {
     const t = text(render({ folder: 'none', checkedAt: '2026-12-10T09:00:00.000Z', documents: { ...base, restored: 1, present: 0, problems: 0, missing: 0, altered: 0, list: [], total: 0 } }));
-    expect(t).toContain('1 pièce rangée dans l’espace');
+    expect(t).toContain('1 pièce rangée dans l’Espace de travail');
     expect(t).toMatch(/ne range pas ses documents dans un dossier partagé/);
   });
 
   it('lignes du rejeu : « rangées dans l’espace » au lieu de « restaurées depuis la sauvegarde »', () => {
-    expect(diagnosticLines({ ...base, restored: 3 }, { replay: true })[0]).toBe('3 pièces rangées dans l’espace');
+    expect(diagnosticLines({ ...base, restored: 3 }, { replay: true })[0]).toBe('3 pièces rangées dans l’Espace de travail');
     expect(diagnosticLines({ ...base, restored: 3 })[0]).toBe('3 pièces restaurées depuis la sauvegarde');
   });
 

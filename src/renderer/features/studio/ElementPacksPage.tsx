@@ -42,7 +42,7 @@ export function TemplateRefs({ resolutions }: { resolutions: TemplateRefResoluti
             </>
           ) : (
             <>
-              <Badge tone="warning">Modèle absent</Badge> aucun modèle de l’espace n’a ce code de contrôle. Aucun fichier n’est transporté par un ensemble.
+              <Badge tone="warning">Modèle absent</Badge> aucun modèle de l’Espace de travail n’a ce code de contrôle. Aucun fichier n’est transporté par un ensemble.
               {r.sameName.length > 0 && (
                 <span>
                   {' '}
@@ -184,7 +184,7 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
             </fieldset>
             <fieldset>
               <legend>Modèles documentaires (références)</legend>
-              {(templates.data ?? []).length === 0 && <p className="muted small">Aucun modèle dans l’espace.</p>}
+              {(templates.data ?? []).length === 0 && <p className="muted small">Aucun modèle dans l’Espace de travail.</p>}
               {(templates.data ?? []).map((t) => (
                 <label key={t.id} className="checkbox">
                   <input type="checkbox" checked={refs.includes(t.id)} onChange={() => toggle(refs, setRefs, t.id)} />
@@ -485,7 +485,7 @@ export function ElementPacksPage({ onBack }: { onBack: () => void }) {
       ) : (
         <div className="packs-split">
           <table className="table packs-table">
-            <caption className="sr-only">Éléments réutilisables de l’espace</caption>
+            <caption className="sr-only">Éléments réutilisables de l’Espace de travail</caption>
             <thead>
               <tr>
                 <th scope="col">Ensemble</th>

@@ -74,7 +74,7 @@ describe('s36a1 : panne de la destination ou d’une pièce pendant l’écritur
         const e = await failure(call('backup.exportProjectDossier', { projectId, destination: join(out, plain ? 'd.zip' : 'd.posdossier'), ...(plain ? { plain: true } : { password: 'Claire-dossier-2026' }) }));
         fault.write = null;
         expect(e.code).toBe('VALIDATION');
-        expect(e.message).toContain('Le dossier du projet n’a pas pu être écrit.');
+        expect(e.message).toContain('L’archive du projet n’a pas pu être écrite.');
         expect(e.message).toContain(words);
         expect(e.message).not.toContain('La pièce');
         expect(readdirSync(out)).toEqual([]);

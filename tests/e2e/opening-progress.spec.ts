@@ -32,12 +32,12 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   const s = sandbox();
   const dir = join(s.workspaces, 'Ancien espace');
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Ancien espace');
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Ancien espace');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Ancien espace');
   await ensureTestVault(page);
   const appVault = await page.evaluate(async () => {
@@ -68,7 +68,7 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
     await page.locator('.recent-open', { hasText: 'Ancien espace' }).click();
   }
   await expect(overlay).toBeVisible();
-  await expect(overlay.getByRole('dialog', { name: 'Mise à jour de l’espace' })).toBeVisible();
+  await expect(overlay.getByRole('dialog', { name: 'Mise à jour de l’Espace de travail' })).toBeVisible();
   await expect(overlay).toContainText(dir);
   await expect(overlay.locator('[data-opening-phase]')).toHaveText('Sauvegarde de sécurité avant mise à jour…');
   await expect(overlay.locator('[data-opening-percent]')).toBeVisible();
@@ -76,7 +76,7 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   await overlay.getByRole('button', { name: 'Annuler l’ouverture' }).click();
   await expect(overlay).toHaveCount(0);
   if (appVault) await expect(page.getByRole('status').filter({ hasText: 'Ouverture annulée à votre demande' })).toBeVisible();
-  else await expect(page.locator('[data-startup-cancelled]')).toContainText('Réouverture du dernier espace annulée à votre demande');
+  else await expect(page.locator('[data-startup-cancelled]')).toContainText('Réouverture du dernier Espace de travail annulée à votre demande');
   await shot(page, 'ec25-reouverture-annulee');
   expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
   expect(existsSync(join(dir, '.project-os.lock'))).toBe(false);

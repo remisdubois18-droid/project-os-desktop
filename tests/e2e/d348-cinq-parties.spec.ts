@@ -50,7 +50,7 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   // Accueil : « Autres façons de commencer » est fermé, avec sa ligne d'explication ; ouvert au clic.
   // S1 (D-431) : elles sont rangées sous « J’ai déjà un espace » (« ou une sauvegarde » avant FSE-15), replié lui aussi.
   await expect(page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeHidden();
-  await page.getByText('J’ai déjà un espace', { exact: true }).click();
+  await page.getByText('J’ai déjà un Espace de travail', { exact: true }).click();
   const accueil = page.locator('details[data-welcome-actions]');
   await expect(page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
   await expect(accueil).not.toHaveAttribute('open', /.*/);
@@ -58,20 +58,20 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   await page.getByRole('heading', { name: 'Autres façons de commencer' }).click();
   await expect(accueil).toHaveAttribute('open', '');
 
-  await page.getByLabel('Nom de l’espace').fill('Cinq parties');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Cinq parties');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'CinqParties'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'CinqParties'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
 
   // Arrivée : « Mon travail », dans « Ma journée » ; aucun choix de menu demandé.
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByTestId('menu-model-choice')).toHaveCount(0);
   await expect(parties(page).getByRole('listitem').getByRole('button')).toHaveText(['Ma journée', 'Portefeuille', 'Projet', 'Studio', 'Paramètres']);
   await expect(partieOuverte(page)).toHaveText('Ma journée');
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Personnaliser le menu' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).getByRole('button', { name: 'Personnaliser le menu' })).toHaveCount(0);
   await shot(page, 'd348-01-ma-journee', { hideNotifications: true });
 
   // Chaque partie : exactement ses rubriques ; « Aide » toujours en bas.

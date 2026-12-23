@@ -159,7 +159,7 @@ export function stationIdIn(settingsDir: string, computer: string = hostname()):
   }
   return `poste-${createHash('sha256').update(`${secret}\n${computer.toLowerCase()}`).digest('hex').slice(0, 32)}`;
 }
-const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet espace est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
+const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet Espace de travail est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
 
 function readOwner(path: string): { info: LockInfo; token: string | null } | null {
   try {
@@ -276,7 +276,7 @@ export class WorkspaceLock {
             // qu'un ancien binaire pourrait remplacer entre lecture et retrait.
             // Revalider son contenu juste avant unlink laisserait la même course.
             throw new PosError('WORKSPACE_LOCKED',
-              'Cet espace porte un verrou d’une ancienne version. Sa reprise automatique est refusée, même après confirmation, pour éviter une ouverture simultanée. Vérifiez l’arrêt de toutes les anciennes instances sur tous les postes, conservez une copie du dossier de l’espace, puis faites retirer uniquement le fichier « .project-os.lock » avant de rouvrir.',
+              'Cet Espace de travail porte un verrou d’une ancienne version. Sa reprise automatique est refusée, même après confirmation, pour éviter une ouverture simultanée. Vérifiez l’arrêt de toutes les anciennes instances sur tous les postes, conservez une copie du dossier de l’Espace de travail, puis faites retirer uniquement le fichier « .project-os.lock » avant de rouvrir.',
               { legacyLock: true, host: current.host, since: current.since, user: current.user ?? null });
           }
           // Ce poste : son identifiant, ou (verrou d'une version antérieure) le nom de l'ordinateur (D-379 reste juste après la mise à jour).
@@ -295,11 +295,11 @@ export class WorkspaceLock {
             const by = current.user ? (current.account ? ` par le compte « ${current.user} »` : ` par « ${current.user} »`) : '';
             throw new PosError('WORKSPACE_LOCKED', opts.takeOver && canTakeOver
               ? otherHost
-                ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé sur un autre poste,${by}. Rien n’a été repris.`
-                : 'Le verrou de l’espace a changé depuis son affichage. Rien n’a été repris.'
+                ? `Le verrou de l’Espace de travail a changé depuis son affichage : il est maintenant posé sur un autre poste,${by}. Rien n’a été repris.`
+                : 'Le verrou de l’Espace de travail a changé depuis son affichage. Rien n’a été repris.'
               : !otherHost
-                ? 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.'
-                : `Cet espace est ouvert sur un autre poste${by}.`,
+                ? 'Cet Espace de travail est déjà ouvert par une autre fenêtre ou instance du logiciel.'
+                : `Cet Espace de travail est ouvert sur un autre poste${by}.`,
             { host: current.host, since: current.since, user: current.user ?? null, account: current.account === true, otherHost, canTakeOver });
           }
           if (confirmed) {
@@ -309,7 +309,7 @@ export class WorkspaceLock {
           retire(path, owner.token);
         }
       }
-      throw new PosError('WORKSPACE_LOCKED', 'Impossible de verrouiller l’espace.');
+      throw new PosError('WORKSPACE_LOCKED', 'Impossible de verrouiller l’Espace de travail.');
     } finally {
       // Sans publication, une erreur est déjà en cours : le rangement du dossier préparé (nom unique) se fait au mieux et
       // ne la remplace jamais (ARCH-N01, règle no-unsafe-finally : l'ancien « throw » ici masquait le refus d'origine).

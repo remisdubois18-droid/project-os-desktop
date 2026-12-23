@@ -49,12 +49,12 @@ const METHOD: MethodDefinition = {
 test('transition limitée à un type dans le Studio, puis appliquée aux éléments du projet', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Portée');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Portée'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Portée');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Portée'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.evaluate(async (definition) => {
     const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;

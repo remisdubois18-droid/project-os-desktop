@@ -33,11 +33,11 @@ function filesWithWords(dir: string, words: readonly string[]): string[] {
 
 async function createWorkspace(page: Page, s: Sandbox, name: string): Promise<string> {
   const dir = join(s.workspaces, name);
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill(WS_PW);
   await page.locator('#ws-password2').fill(WS_PW);
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
   return dir;
 }
@@ -91,8 +91,8 @@ test('créer la clé de secours, oublier le mot de passe, rouvrir : au clavier e
     await expect(ask.locator('[data-recovery-understand] li')).toHaveCount(3);
     await page.keyboard.type('pas le bon mot');
     await page.keyboard.press('Enter');
-    await expect(ask).toContainText('Ce mot de passe n’ouvre pas cet espace');
-    await ask.getByLabel('Mot de passe de l’espace').fill(WS_PW);
+    await expect(ask).toContainText('Ce mot de passe n’ouvre pas cet Espace de travail');
+    await ask.getByLabel('Mot de passe de l’Espace de travail').fill(WS_PW);
     await page.keyboard.press('Enter');
 
     // La feuille : treize mots, l'espace, la date, le repère, le mode d'emploi.
@@ -175,8 +175,8 @@ test('créer la clé de secours, oublier le mot de passe, rouvrir : au clavier e
     await app.close();
 
     ({ app, page } = await launch(s));
-    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill(NEW_PW);
-    await page.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’Espace de travail').fill(NEW_PW);
+    await page.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
     await app.close();
     // Ni l'espace, ni les réglages, ni les fichiers de la fenêtre (stockage, caches) ne portent les mots.
@@ -199,7 +199,7 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     await rubrique(page, 'Coffre à mots de passe');
     const panel = page.locator('[data-recovery-panel]');
     await panel.getByRole('button', { name: 'Créer la clé de secours…' }).click();
-    const password = page.getByRole('dialog').getByLabel('Mot de passe de l’espace');
+    const password = page.getByRole('dialog').getByLabel('Mot de passe de l’Espace de travail');
     await password.fill(WS_PW);
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-recovery-sheet]')).toBeVisible();
@@ -214,8 +214,8 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     expect(lost.slice(1).some((w, i) => text.includes(`${fold(lost[i]!)} ${fold(w)}`))).toBe(false);
     await expect(page.locator('[data-recovery-sheet]')).toHaveCount(0);
     expect(readFileSync(join(dir, 'project-os-key.json'), 'utf8')).toContain('"formatVersion": 1');
-    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill(WS_PW);
-    await page.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’Espace de travail').fill(WS_PW);
+    await page.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Verrou');
     await expect(page.locator('[data-unsaved-copy]')).toHaveCount(0);
 
@@ -239,7 +239,7 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     const second = await make('Refaire la feuille…');
 
     // L'ancienne feuille est refusée, la nouvelle ouvre ; collée d'un bloc, elle se répartit. Renoncer referme sans rien changer.
-    await page.getByRole('button', { name: 'Changer d’espace' }).click();
+    await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
     await page.getByRole('button', { name: /Verrou/ }).first().click();
     await page.getByRole('button', { name: 'J’ai ma clé de secours' }).click();
     const paste = async (words: readonly string[]) => {
@@ -248,13 +248,13 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     };
     await paste(first);
     await page.getByRole('button', { name: 'Ouvrir avec la clé de secours' }).click();
-    await expect(page.getByText('Cette clé de secours n’ouvre pas cet espace.')).toBeVisible();
+    await expect(page.getByText('Cette clé de secours n’ouvre pas cet Espace de travail.')).toBeVisible();
     await paste(second);
     await page.getByRole('button', { name: 'Ouvrir avec la clé de secours' }).click();
-    await page.getByRole('button', { name: 'Renoncer et fermer l’espace' }).click();
+    await page.getByRole('button', { name: 'Renoncer et fermer l’Espace de travail' }).click();
     await page.getByRole('button', { name: /Verrou/ }).first().click();
-    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill(WS_PW);
-    await page.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’Espace de travail').fill(WS_PW);
+    await page.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Verrou');
 
     // Mot de passe oublié alors que l'espace est ouvert (poste qui se souvient) : la feuille est demandée tout de suite.
@@ -275,7 +275,7 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     await panel.getByRole('button', { name: 'Retirer la clé de secours…' }).click();
     const remove = page.getByRole('dialog', { name: 'Retirer la clé de secours' });
     await expect(remove).toContainText('L’ancienne feuille ouvre encore les anciennes copies du fichier de clé');
-    await remove.getByLabel('Mot de passe de l’espace').fill(WS_PW);
+    await remove.getByLabel('Mot de passe de l’Espace de travail').fill(WS_PW);
     await remove.getByLabel(/Renouveler aussi la clé des données/).check();
     await remove.getByRole('button', { name: 'Retirer', exact: true }).click();
     await expect(page.getByText('Clé des données renouvelée.')).toBeVisible();

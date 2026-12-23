@@ -113,7 +113,7 @@ describe('SM-19 — import : dépendances vérifiées', () => {
     const p = await fichier(app, [{ typeKey: 'note', sha256: A }]);
     const preview = await app.call('studio.readPack', { path: p });
     expect(preview.issues).toEqual([]);
-    expect(preview.warnings).toContain('Une version plus récente du modèle de document « Note » existe dans cet espace : la méthode est importée, à vérifier après l’import.');
+    expect(preview.warnings).toContain('Une version plus récente du modèle de document « Note » existe dans cet Espace de travail : la méthode est importée, à vérifier après l’import.');
   });
 
   it('empreinte d’aucune version publiée : bloquant, comme avant', async () => {

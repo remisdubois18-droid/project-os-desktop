@@ -43,12 +43,12 @@ test('original d’une pièce jointe : chiffré, abîmé puis nommé à la sauve
   const originals = () => readdirSync(join(dir, 'files', '.contents'));
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Mairie');
-    await page.getByLabel('Dossier de l’espace').fill(dir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
     await page.locator('#ws-password').fill(PASSWORD);
     await page.locator('#ws-password2').fill(PASSWORD);
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'École', methodKey: 'builtin.simple' });
     const item = await api<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Prévenir' });

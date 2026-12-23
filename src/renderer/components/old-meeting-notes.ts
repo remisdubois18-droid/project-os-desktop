@@ -145,12 +145,12 @@ export interface OldNote {
 const UNREADABLE = 'Elle est abîmée : elle est montrée telle quelle.';
 /** Refus qui tiennent à la note elle-même ; tout autre échec (espace fermé ou repris) ne dit rien d'elle : elle n'est pas montrée. */
 const REASONS: Record<string, string> = {
-  IMMUTABLE: 'Sa réunion est annulée ou supprimée. Si vous la rétablissez, la note sera reprise à la prochaine ouverture de l’espace.',
-  FORBIDDEN: 'Son projet n’est plus modifiable ici : clôturé, archivé, supprimé ou rendu. S’il le redevient, la note sera reprise à la prochaine ouverture de l’espace.',
-  NOT_FOUND: 'Sa réunion n’est pas dans cet espace. Si vous avez un autre espace, ouvrez-le d’abord : la note y sera peut-être reprise.',
-  POINT_NOT_FOUND: 'Son point de l’ordre du jour n’est pas dans cet espace. Si vous avez un autre espace, ouvrez-le d’abord : la note y sera peut-être reprise.',
+  IMMUTABLE: 'Sa réunion est annulée ou supprimée. Si vous la rétablissez, la note sera reprise à la prochaine ouverture de l’Espace de travail.',
+  FORBIDDEN: 'Son projet n’est plus modifiable ici : clôturé, archivé, supprimé ou rendu. S’il le redevient, la note sera reprise à la prochaine ouverture de l’Espace de travail.',
+  NOT_FOUND: 'Sa réunion n’est pas dans cet Espace de travail. Si vous avez un autre Espace de travail, ouvrez-le d’abord : la note y sera peut-être reprise.',
+  POINT_NOT_FOUND: 'Son point de l’ordre du jour n’est pas dans cet Espace de travail. Si vous avez un autre Espace de travail, ouvrez-le d’abord : la note y sera peut-être reprise.',
   VALIDATION: 'Elle n’a pas la forme attendue.',
-  OTHER_COPY: 'L’espace garde déjà un autre texte non enregistré au même endroit : ouvrez la réunion pour comparer.',
+  OTHER_COPY: 'L’Espace de travail garde déjà un autre texte non enregistré au même endroit : ouvrez la réunion pour comparer.',
   UNKNOWN_SECTION: 'Le compte rendu de sa réunion n’a plus, ou pas encore, les parties que vous aviez corrigées.',
 };
 
