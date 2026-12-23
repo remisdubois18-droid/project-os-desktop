@@ -168,6 +168,8 @@ export interface ProjectCopyState {
   lostAt: string | null;
   /** Fichier de clé étranger, abîmé ou plus récent à la place du bon. */
   keyRefusal: ProjectKeyRefusal | null;
+  /** Partage du projet : il a un mot de passe à lui ; `waiting` : le dernier changement (mot de passe, clé, feuille) n'est pas encore dans le dossier. */
+  sharing: { password: boolean; waiting: boolean };
   /** Dernier autre passage dans ce dossier ; `sameAccount` : même compte, autre ordinateur. */
   holder: { account: string; sameAccount: boolean; at: string } | null;
   /** Fichiers de clé et copies laissés par d'anciens rattachements de ce dossier à ce projet. */
