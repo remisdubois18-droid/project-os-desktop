@@ -30,6 +30,7 @@ import { newId } from '../../../core/domain/ids';
 import { notePendingFiles } from '../trash/pending-files';
 import { purgeableFile, withProtectionsLifted } from '../trash/purge';
 import { asideContent, asideEvents, asidePlace, eventContent, FILE_TABLES, keepFileAside, keepRowAside, keepValueAside, liveEvent, moveAside, purgeAside, returnFiles, returnRows } from '../../workspace/aside-events';
+import { keptDocument, originalContents } from '../../workspace/document-contents';
 import { fileError } from './read';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
 import { collectProject, commonStateTables, orderByDependencies, type Value } from './select';
@@ -522,12 +523,16 @@ function keepFiles({ session, modules, plan, projectId }: WriteInput): void {
       const owner = row && (row.document_id ?? row.item_id ?? row.meeting_id);
       if (!row) continue;
       const { path, sha256: content } = row;
+      // Le fichier d'origine gardé avec une version ne change pas de place : son dossier porte l'identifiant de la version.
+      const originals = t.name === 'document_versions' ? originalContents(db, String(row.id)) : [];
       if (plan.erasedItems.has(String(owner))) {
-        drop(String(owner), [path], [content]);
+        drop(String(owner), [path, ...originals.map((o) => o.rel)], [content, ...originals.map((o) => o.sha256)]);
         continue;
       }
-      const moves = own && t.name === 'document_versions';
+      // Un contenu du magasin n'a pas de place à quitter : sa note en prend une à elle, que la suite suivante ne remplacera pas.
+      const moves = t.name === 'document_versions' && (own || keptDocument(db, { rel: path, sha256: content }) !== null);
       keepFileAside(db, projectId, { path: moves ? asidePlace(String(row.document_id), String(row.id)) : path, sha256: content, origin: moves ? path : null }, session.now());
+      for (const { rel, sha256 } of originals) keepFileAside(db, projectId, { path: rel, sha256, origin: null }, session.now());
     }
   }
 }

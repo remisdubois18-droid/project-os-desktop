@@ -13,9 +13,9 @@
  *   compte sans le projet n'obtient rien.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { NativeDocument } from '../../src/core/contracts/api/documents';
 import { methodePV } from '../fixtures/bao14/methode';
@@ -23,6 +23,9 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip, readZipPart } from '../fixtures/formats/odf-builder';
 import { PPTM_MAIN_TYPE, writeRecuPptx, writeRecuXlsx, XLSM_MAIN_TYPE } from '../fixtures/formats/recus-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { readFileSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
+import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -82,16 +85,18 @@ describe('version concurrente, copie de travail modifiée, écriture empêchée,
   });
 
   it('écriture du fichier de version empêchée : aucune version, copie de travail inchangée ; réessai réussi', async () => {
-    const { documentId, v1 } = await pptx();
+    const { documentId } = await pptx();
     const doc = await app.call('documents.readNative', { documentId });
     const working = (await app.call('documents.get', { documentId })).workingPath!;
     const workingSha = sha(working);
-    const blocker = join(v1.absolutePath, '..', v1.fileName.replace(/^v1-/, 'v2-'));
-    mkdirSync(blocker);
+    // Le disque refuse l'écriture du contenu de la version 2.
+    const refused = vi.spyOn(keptContentsOf(app.requireSession().db)!, 'put').mockImplementation(() => {
+      throw Object.assign(new Error('EIO : simulé'), { code: 'EIO' });
+    });
     await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slides: titleEdit(doc, 'Nouveau titre') })).rejects.toThrow();
     expect(await versions(documentId)).toEqual([1]);
     expect(sha(working)).toBe(workingSha);
-    rmSync(blocker, { recursive: true });
+    refused.mockRestore();
     const ok = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slides: titleEdit(doc, 'Nouveau titre') });
     expect(ok.currentVersion).toBe(2);
     expect(readZipPart(working, 'ppt/slides/slide1.xml')).toContain('Nouveau titre');
@@ -100,9 +105,10 @@ describe('version concurrente, copie de travail modifiée, écriture empêchée,
   it('version altérée sur le disque : lecture et enregistrement refusés, rien d’écrit', async () => {
     const { documentId, v1 } = await xlsx();
     const doc = await app.call('documents.readNative', { documentId });
-    const original = readFileSync(v1.absolutePath);
-    rmSync(v1.absolutePath, { force: true });
-    writeFileSync(v1.absolutePath, Buffer.concat([original, Buffer.from('altération')]));
+    const kept = surDisque(app, v1.absolutePath);
+    const original = readFileSync(kept);
+    rmSync(kept, { force: true });
+    writeFileSync(kept, Buffer.concat([original, Buffer.from('altération')]));
     await expect(app.call('documents.readNative', { documentId })).rejects.toThrow();
     await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: doc.latestVersion, blocks: [], cells: [{ sheet: 'Suivi', ref: 'B2', value: '1' }] })).rejects.toThrow();
     expect(await versions(documentId)).toEqual([1]);

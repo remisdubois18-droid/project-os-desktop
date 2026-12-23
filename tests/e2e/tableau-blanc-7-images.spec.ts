@@ -23,6 +23,7 @@ import { base64, concat, exif, EXIF_AUTHOR, EXIF_GPS, imageOf, latin1, png, pngC
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 /** Marge du dessin SVG du noyau (`svg-parts.ts`, fichier interne). */
 const MARGIN = 24;
@@ -349,7 +350,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   await expect(announce).toHaveText('Version 2 du tableau blanc enregistrée.');
   await expect(editor).toHaveAttribute('data-dirty', 'false');
   const detail = await api<Detail>(page, 'documents.get', { documentId: board.item.id });
-  const file = detail.versions.find((v) => v.version === 2)!.absolutePath;
+  const file = await versionLue(page, detail.versions.find((v) => v.version === 2)!);
   const stored = checkWhiteboard(JSON.parse(readFileSync(file, 'utf8')));
   expect(stored.schemaVersion).toBe(3);
   expect(stored.images).toHaveLength(2);
@@ -453,7 +454,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   await plan.focus();
   await page.keyboard.press('Control+KeyS');
   await expect(announce).toHaveText('Version 2 du tableau blanc enregistrée.');
-  const clearStored = checkWhiteboard(JSON.parse(readFileSync((await api<Detail>(page, 'documents.get', { documentId: clear.item.id })).versions.find((v) => v.version === 2)!.absolutePath, 'utf8')));
+  const clearStored = checkWhiteboard(JSON.parse(readFileSync(await versionLue(page, (await api<Detail>(page, 'documents.get', { documentId: clear.item.id })).versions.find((v) => v.version === 2)!), 'utf8')));
   expect(clearStored.images).toHaveLength(1);
   const clearBytes = whiteboardImageBytes(clearStored.images![0]!.data);
   expect(clearBytes.ok).toBe(true);

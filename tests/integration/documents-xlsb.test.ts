@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve as resolvePath, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,6 +17,8 @@ import { sha256 } from '../../src/backend/util/hash';
 import { attr, elements, innerText, parseXml, rootElement, walk, type XmlElement } from '../../src/core/documents/xml';
 import { dateStyles, sharedStrings } from '../../src/core/imports/xlsx';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { existsSync, lstatSync, readFileSync, statSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 /**
  * Sonde : sous Windows, créer un lien symbolique demande un droit (mode développeur ou compte administrateur élevé) ; sans
@@ -221,8 +223,9 @@ describe('XLSB real backend API and atomic publication', () => {
   it('refuses changed source bytes and preserves the destination', async () => {
     const document = await importDocument(), destination = join(env.root, 'existing.xlsb'); writeFileSync(destination, 'keep');
     const result = await heldExport(document.item.id, async () => {
-      chmodSync(document.versions[0]!.absolutePath, 0o600);
-      writeFileSync(document.versions[0]!.absolutePath, 'modified source');
+      const kept = surDisque(app, document.versions[0]!.absolutePath);
+      chmodSync(kept, 0o600);
+      writeFileSync(kept, 'modified source');
     }, { targetPath: destination, overwrite: true });
     expect(result.result).toHaveProperty('error'); expect(readFileSync(destination, 'utf8')).toBe('keep');
   });
@@ -233,12 +236,12 @@ describe('XLSB real backend API and atomic publication', () => {
       .find(bytes => bytes.length === original.length)!;
     expect(replacement).toBeDefined();
     expect(replacement.length).toBe(original.length); expect(sha256(replacement)).not.toBe(sha256(original));
-    const document = await importDocument(original), path = document.versions[0]!.absolutePath;
+    const document = await importDocument(original), path = surDisque(app, document.versions[0]!.absolutePath);
     const fixedTime = new Date('2000-01-01T00:00:00Z');
     chmodSync(path, 0o600); utimesSync(path, fixedTime, fixedTime);
     expect((await app.call('documents.get', { documentId: document.item.id })).versions[0]!.intact).toBe(true);
     const before = statSync(path);
-    writeFileSync(path, replacement); utimesSync(path, fixedTime, fixedTime);
+    writeFileSync(path, Buffer.concat([replacement, Buffer.alloc(before.size)]).subarray(0, before.size)); utimesSync(path, fixedTime, fixedTime);
     expect(statSync(path).mtimeMs).toBe(before.mtimeMs); expect(statSync(path).size).toBe(before.size);
     // DocumentService no longer trusts size/mtime for a file changed seconds ago (docs-sha-cache): the version is shown
     // altered; export must still compare the recorded SHA independently.

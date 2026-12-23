@@ -129,7 +129,10 @@ exagéré**. Le sens reste sûr : la durée monte vite avec le retard du réseau
 | L'ouvrir depuis un second poste | refusé | refusé (`WORKSPACE_LOCKED`) |
 | Coupure franche pendant la saisie | erreur dite, rien de faussement enregistré | conforme : 139 éléments dits enregistrés, 139 retrouvés |
 
-Sur un montage Linux (Samba), la sauvegarde échoue (« database is locked ») et l'Espace de travail
+L'écart et l'échec Linux ci-dessous viennent de l'ancienne façon de faire, où la base et l'archive se préparaient sur le partage. Depuis
+`sauvegarde-partage`, elles se préparent sur le poste (règle 11) ; les anciens dossiers `.posbackup-en-cours-…` sont retirés avant la copie.
+
+Sur un montage Linux (Samba), la sauvegarde échouait (« database is locked ») et l'Espace de travail
 ne se crée pas (passage 51132970898, tâche « Linux, produit », retirée depuis). Cause probable : les verrous de SQLite
 sur ce montage. Windows n'est pas touché.
 
@@ -139,6 +142,43 @@ Essais existants rejoués avec leurs dossiers sur le partage :
   sont écartés parce que leur attendu ne vaut pas sur un partage ; raisons dans `tests/reseau/essais-existants.txt`.
 - Parcours d'écran `documents-dossier-partage` et `f2-partage-dossier` : les trois réussis au passage 51159830296, écran
   de 1440 x 900. À 1024 x 768, taille par défaut de la machine, le menu de gauche est replié (ERG-04) et `f2` échoue.
+
+### Second essai, l'application entière (23/12/2026, passage 51243724638, demandes 220 et 223 comprises)
+
+Un seul passage. La partie « application » est nouvelle : l'application assemblée travaille sur le partage, que le relais coupe.
+
+| Geste, sous Windows | Constaté |
+|---|---|
+| Coupure franche ou muette pendant un document produit, une version enregistrée, un import, un export, une pièce jointe | refusé et dit, « injoignable » ou « ne répond pas », en 5 s ; un document produit pendant une coupure muette : 30 s |
+| Un autre écran pendant ce temps | 5 ms au plus (**plus de 240 s** au premier essai) |
+| Coupure muette 15, 45, 75 puis 120 ms après le début d'un enregistrement | dossier et application d'accord, aucun fichier en trop |
+| Retour du partage | tout repart sans relancer ; copie du projet à jour, sans reste |
+| Sauvegarde de l'ensemble, un projet rangé dans son dossier | créée en 2,3 s, relue en 0,7 s |
+
+- Sous Linux, mêmes résultats, sauf la sauvegarde : « database is locked », comme plus haut. Elle prépare la base à côté de sa destination, contre la
+  règle 11. Corrigé par le chantier `sauvegarde-partage`.
+- Coupure **pendant** une sauvegarde : l'essai s'était arrêté avant ; mesurée ci-dessous.
+- Les écarts des parties « coupures » et « abandon » restent, et c'est voulu : elles mesurent l'accès **direct**, que l'application n'emploie plus pour
+  les documents, les projets et les fichiers choisis.
+
+### Troisième essai, la sauvegarde (23/12/2026, passages 51261360978 et 51265093978, demande 227)
+
+Le second passage reprend le premier après correction de l'essai : il choisit ses fichiers comme une personne, et exige que le silence soit dit. Aucun
+écart dans les parties « produit » et « application », sous Windows comme sous Linux. Chiffres du second passage, sous Windows :
+
+| Geste | Constaté |
+|---|---|
+| Sauvegarde de 160 Mo vers le partage, contrôlée, restaurée | 5,6 s, 2,2 s et 2,4 s |
+| Coupure franche pendant l'envoi | échec dit en 9,5 s ; la précédente se relit ; reste retiré à la sauvegarde suivante |
+| Coupure muette, puis sauvegarder, contrôler ou restaurer | refusé en 5 s : « Le dossier choisi ne répond plus » |
+| Coupure muette pendant l'envoi | « L'envoi n'est pas confirmé » en 38 s ; la précédente se relit |
+| Un autre écran pendant ce temps | 3 ms au plus |
+| Retour du partage | sauvegarde réussie en 0,7 s, relue, sans reste |
+| Lancer le programme à part, première et deuxième fois | 66 ms : loin des 0,8 s de l'écran des sauvegardes |
+
+- Sous Linux, la sauvegarde réussit maintenant (0,5 s) : l'échec « database is locked » a disparu.
+- La sauvegarde de l'ensemble a pris 10,1 s une fois au premier passage, et 0,7 s au second. Cause non trouvée.
+- La partie « coupures » du second passage tournait encore à l'écriture de ces lignes. Elle mesure l'accès direct, que la sauvegarde n'emploie plus.
 
 ## Règles à suivre
 

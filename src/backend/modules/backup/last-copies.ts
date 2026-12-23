@@ -7,21 +7,16 @@
  * Un projet ou un élément effacé définitivement n'est plus dans la base : il ne retient plus aucune sauvegarde. L'effacement et les durées
  * de conservation (D-326, D-379, D-421) passent donc avant cette règle.
  */
+import { DOCUMENT_USES } from '../../workspace/document-contents';
 import { createHash } from 'node:crypto';
 import type { ScheduleView } from '../../../core/contracts/api/backup';
 import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import type { Db } from '../../db/sqlite';
 import { declaredLostFiles, documentsFolderOf } from '../../workspace/integrity';
 import type { AbsentFiles, ScheduleEntry, ScheduleWrittenFile } from './schedule-store';
+import type { TrackedProject } from './last-holders';
 
-export interface TrackedProject {
-  projectId: string;
-  name: string;
-  /** Où vivent ses fichiers : dans son dossier, dans l'Espace de travail depuis une restauration, ou dans l'Espace de travail. */
-  place: 'folder' | 'restored' | 'workspace';
-  /** `rel` : chemin dans l'Espace de travail ; `key` : ce qui le désigne dans l'état du poste ; `since` : date de son ajout au projet. */
-  files: { key: string; rel: string; name: string; since: string }[];
-}
+export { lastCopies, type HeldFor, type TrackedProject } from './last-holders';
 
 /** Projets qui avaient leur dossier avant une restauration et ne l'ont pas repris. Leurs fichiers sont dans l'Espace de travail, ou manquent. */
 export const WAITING_PROJECTS = 'SELECT project_id FROM project_folder_traces WHERE project_id NOT IN (SELECT project_id FROM project_folders)';
@@ -98,59 +93,20 @@ export function watchBackup(db: Db) {
     absent: (reports: readonly ProjectFolderBackupReport[] | undefined) => absentFrom(tracked, reports ?? [], written),
     /** Nombre d'originaux abîmés, laissés hors de la sauvegarde. Le Journal n'en garde que le nombre : un nom y survivrait à l'effacement. */
     damagedCount: () => written.damaged?.length ?? 0,
-    /** Noms des pièces jointes dont l'original est abîmé. */
+    /** Noms des pièces jointes et des documents importés dont l'original est abîmé. */
     damagedNames: () =>
       (written.damaged ?? []).flatMap((sha256) =>
-        db.all<{ name: string }>('SELECT file_name AS name FROM card_files WHERE sha256 = ? UNION SELECT file_name FROM meeting_attachments WHERE sha256 = ?', sha256, sha256).map((r) => r.name),
+        db
+          .all<{ name: string }>(
+            `SELECT file_name AS name FROM card_files WHERE sha256 = ? UNION SELECT file_name FROM meeting_attachments WHERE sha256 = ?
+             UNION SELECT json_extract(e.data, '$.original.fileName') FROM stored_contents c JOIN document_versions v ON v.id = c.owner_id JOIN events e ON e.entity_id = v.document_id
+              WHERE c.use = ? AND c.sha256 = ? AND json_extract(e.data, '$.original.versionId') = v.id
+             UNION SELECT 'Fichier mis de côté à la reprise d’un projet' FROM project_files_aside WHERE sha256 = ?`,
+            sha256, sha256, DOCUMENT_USES.original, sha256, sha256,
+          )
+          .map((r) => r.name),
       ),
   };
-}
-
-/** Ce pour quoi une sauvegarde est retenue : un projet, et les noms de ses fichiers qui ne sont que là (`null` : tous). */
-export interface HeldFor {
-  projectId: string;
-  name: string;
-  files: string[] | null;
-}
-
-/** Un fichier ajouté pendant une sauvegarde, datée de son début, peut y être. */
-const ADDED_DURING_MS = 60 * 60_000;
-
-/**
- * Pour chaque sauvegarde qui est la dernière à contenir des fichiers d'un projet, alors qu'une plus récente ne les a pas : lesquels.
- * `copies` : dans l'ordre d'écriture. `present` : seules comptent les sauvegardes retrouvées dans le dossier ; demandé seulement si besoin.
- *
- * Une sauvegarde plus ancienne qu'un fichier ne l'a pas. Une date d'ajout démentie (postérieure à la dernière sauvegarde, ou à une
- * sauvegarde où il manquait déjà) vient d'une horloge avancée : dans le doute, la sauvegarde est réputée l'avoir, et reste.
- */
-export function lastCopies(copies: readonly ScheduleWrittenFile[], present: (f: ScheduleWrittenFile) => boolean, projects: () => readonly TrackedProject[]): Map<ScheduleWrittenFile, HeldFor[]> {
-  const held = new Map<ScheduleWrittenFile, HeldFor[]>();
-  const newest = copies.at(-1);
-  // La plus récente a tout : rien à retenir, la base n'est pas lue.
-  if (newest?.absent === undefined) return held;
-  const known = new Map<ScheduleWrittenFile, boolean>([[newest, true]]);
-  const isPresent = (f: ScheduleWrittenFile) => known.get(f) ?? (known.set(f, present(f)), known.get(f)!);
-  const until = (f: ScheduleWrittenFile) => new Date(Date.parse(f.createdAt) + ADDED_DURING_MS).toISOString();
-  for (const { projectId, name, files } of projects()) {
-    const missingFrom = (f: ScheduleWrittenFile) => f.absent?.find((a) => a.projectId === projectId)?.files;
-    const lists = copies.flatMap((f) => {
-      const missing = missingFrom(f);
-      return Array.isArray(missing) ? [{ until: until(f), missing: new Set(missing) }] : [];
-    });
-    const wrongDate = (f: TrackedProject['files'][number]) => f.since > until(newest) || lists.some((l) => f.since > l.until && l.missing.has(f.key));
-    let needed = files.map((f) => ({ ...f, since: wrongDate(f) ? '' : f.since }));
-    for (const copy of [...copies].reverse()) {
-      if (needed.length === 0) break;
-      const missing = missingFrom(copy);
-      if (missing === 'all') continue;
-      const absent = new Set(missing);
-      const has = new Set(needed.filter((f) => f.since <= until(copy) && !absent.has(f.key)));
-      if (has.size === 0 || !isPresent(copy)) continue;
-      if (copy !== newest) held.set(copy, [...(held.get(copy) ?? []), { projectId, name, files: has.size === files.length ? null : [...has].map((f) => f.name) }]);
-      needed = needed.filter((f) => !has.has(f));
-    }
-  }
-  return held;
 }
 
 /** La raison n'est gardée que pour la dernière sauvegarde : c'est la seule que l'écran raconte. */

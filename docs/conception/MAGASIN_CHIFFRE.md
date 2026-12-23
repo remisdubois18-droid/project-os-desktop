@@ -145,8 +145,8 @@ dans le fichier : un fichier échangé est refusé dès le premier bloc.
   anciennes, que le fichier de clé conserve. Le format de D-492 ne change pas.
 - Dans le dossier, un échange est vu à la fin de la lecture : le contenu est comparé à son empreinte avant d'être rendu.
 - **Ce qui se devine encore** : le nombre de fichiers, leur taille exacte et leur date.
-- **[vérifié]** `fichiers-verifies.json`, dans les réglages du poste, garde aujourd'hui l'empreinte simple de chaque contenu. Il est à
-  corriger dans ce chantier : il y mettra le nom calculé.
+- `fichiers-verifies.json`, dans les réglages du poste, gardait l'empreinte simple de chaque contenu. Il garde maintenant une marque calculée
+  avec une clé (demande 2).
 
 ## 4. Lire à travers le chiffrement
 
@@ -196,7 +196,8 @@ tout accès direct échoue.
 **[vérifié]** Aujourd'hui, la recherche écrit une copie en clair de chaque pièce dans le dossier temporaire. Une trentaine d'endroits du code
 font de même, et la plupart ne sont pas nettoyés après un arrêt brutal. Le point 4 supprime les plus fréquentes.
 
-**[proposition]** Pour les autres, un seul dossier privé, sur le disque du poste, jamais dans l'Espace de travail (il peut être synchronisé).
+**[proposition]** Pour les autres, des dossiers privés sur le disque du poste, jamais dans l'Espace de travail (il peut être synchronisé). Le
+code en crée un par geste, par une seule fonction (`temporaryFolder`) : le nom porte le numéro du processus, et le lancement suivant retire ceux d'un processus disparu.
 Les originaux de pièces jointes prêtés aujourd'hui depuis `.passage`, dans l'Espace de travail, y passent aussi. Les copies en transit vers un
 partage restent dans `.passage`, vidé à l'ouverture suivante.
 
@@ -231,10 +232,11 @@ autres versions. Les réunir ferait dépendre la preuve d'un fichier que n'impor
 
 - **Arrêt à n'importe quel moment** : aucune liste d'avancement à tenir. Une version est cherchée dans le magasin, sinon à son ancienne place.
 - **Fichier abîmé ou manquant** : laissé tel quel, et montré dans « Fichiers à vérifier ».
-- **Fichier que la base ne cite pas** : le passage n'y touche pas. Les anciennes copies laissées après le choix d'un dossier commun, et les
-  fichiers sans propriétaire, restent donc en clair. L'écran qui les montre déjà le dira, avec le geste pour les retirer.
-- **Dossier commun des documents** : rien n'y est déplacé ni retiré.
-- **Empreinte absente** (possible pour un ancien import) : calculée sur le fichier et inscrite, sans prétendre qu'il est d'origine.
+- **Fichier que la base ne cite pas** : le passage n'y touche pas. Un fichier sans propriétaire reste donc en clair, jusqu'à ce qu'il soit mis de
+  côté puis vidé, ou supprimé par la personne.
+- **Dossier commun des documents** : rien n'y est déplacé ni retiré. Les copies restées dans l'Espace de travail après ce choix sont
+  citées : elles sont chiffrées comme les autres (écart avec la première rédaction, qui les laissait en clair).
+- **Empreinte absente** (possible pour un ancien import) : à traiter avec les fichiers importés, demande 4. Toute version de document a la sienne.
 - **Place** : celle du plus gros fichier.
 - **Version plus ancienne de l'application** : elle refuse l'Espace de travail, par le numéro de la base, sans rien toucher.
 - **Retour en arrière** : la copie de sécurité faite avant un changement de structure de la base contient les fichiers, sauf ceux du
@@ -260,14 +262,28 @@ La mesure sous Windows se fait une seule fois, avec la recette d'avant la remise
 La première peut être coupée en deux : le magasin et les contenus d'origine des pièces jointes d'abord, les documents ensuite. Le branchement
 attend l'arrivée dans `main` de la deuxième demande de `partage-coupe`.
 
-**État** : la première moitié de la demande 1 est écrite. Elle couvre le module, la clé, le format, la table, l'effacement, la sauvegarde et les
-contenus d'origine des pièces jointes. Limites jusqu'à la suite :
+**État** : les demandes 1, 2 et 3 sont écrites. La première couvre le module, la clé, le format, la table, l'effacement, la sauvegarde,
+les contenus joints, les versions, les modèles et les fichiers d'origine des documents. La deuxième couvre le passage des fichiers déjà
+là, les fichiers que rien ne cite, `fichiers-verifies.json` et les dossiers temporaires. La troisième couvre le dossier du projet : voir « Les anciennes versions » dans
+[CLE_ET_COPIE_DU_PROJET.md](../formats/CLE_ET_COPIE_DU_PROJET.md). Limites :
 
-- Les contenus déjà là restent en clair jusqu'au passage (demande 2) ; ceux qu'une restauration pose aussi.
-- Un contenu gardé à cause d'un désaccord entre la table et les colonnes l'est sans rien dire. L'écran qui le montre vient avec la demande 2.
-- Un contenu chiffré que la base ne cite plus reste à sa place et n'entre pas dans une sauvegarde : son empreinte n'est plus connue.
+- Un fichier posé par une restauration est en clair jusqu'au passage qui suit l'ouverture. Si un dossier commun est réglé, il se lit dans l'Espace de travail,
+  mais ni l'ouverture ni la liste des fichiers à vérifier ne le contrôle avant ce passage.
+- Une copie abîmée du magasin passe avant un fichier d'avant resté en clair, jusqu'au passage, qui la refait.
+- Un fichier de version que rien ne cite, resté en clair, n'est pas montré quand un dossier commun est réglé.
+- Un contenu chiffré que la base ne cite plus n'entre pas dans une sauvegarde : son empreinte n'est plus connue. Il est montré à la page Sauvegarde.
+- Coupure de courant pendant le passage, sur une clé en FAT32 ou exFAT : le nom du fichier chiffré est vidé sur le disque avant le retrait du
+  clair ; si Windows refuse ce vidage, le clair reste jusqu'au passage suivant. Raisonné, jamais essayé.
+- Un dossier temporaire laissé par une version d'avant ne porte pas de numéro de processus : il n'est pas retiré.
+- La première ouverture après cette mise à jour relit tous les fichiers une fois, puis les nouveaux fichiers chiffrés à l'ouverture d'après.
 - Un original abîmé est nommé à la fin d'une sauvegarde faite à la main. Une sauvegarde programmée n'en note que le nombre, au Journal.
-- Une copie prêtée demande de la place sur le disque du dossier temporaire, autant que le fichier.
+- Un projet donné à un autre poste par fichier garde ses versions sur le poste de départ : l'autre poste ne les lit que dans un dossier commun.
+- Dossier commun abandonné : les versions rapatriées reviennent en clair dans l'Espace de travail, jusqu'au passage de l'ouverture suivante.
+- Un lien posé à la place d'un contenu chiffré est dit « absent ».
+- Une copie prêtée demande de la place sur le disque du dossier temporaire, autant que le fichier. Choisir un dossier commun les prête toutes
+  à la fois : il y faut la taille des anciennes versions, le temps du changement.
+- **La clé du magasin ne change jamais**, même avec un nouveau mot de passe ou une clé de la base renouvelée. Une vieille sauvegarde et son
+  mot de passe la donnent : avec un accès au dossier de l'Espace de travail, elle ouvre encore tous les fichiers gardés, neufs compris.
 
 | Demande | Contenu | L'application après |
 |---|---|---|

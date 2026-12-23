@@ -4,7 +4,7 @@
  * « convertit » en recopiant un fichier OOXML renommé (jamais une conversion réelle) ; la chaîne du produit est prouvée
  * (copie isolée, contrôle du fichier converti par l'adaptateur, trace, refus sans convertisseur).
  */
-import { copyFileSync, existsSync, mkdtempSync, readdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -15,6 +15,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { withPrivateTmp } from '../fixtures/formats/private-tmp';
+import { sansCopiesPretees } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -94,7 +95,7 @@ describe('FMT-5 : dossiers temporaires de la conversion (MC10-L-5)', () => {
     });
     expect(created.some((n) => n.startsWith('project-os-conversion-'))).toBe(true);
     expect(created.some((n) => n.startsWith('project-os-converti-'))).toBe(true);
-    expect(readdirSync(tmp)).toEqual([]);
+    expect(sansCopiesPretees(tmp)).toEqual([]);
   });
 });
 

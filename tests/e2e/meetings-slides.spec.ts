@@ -14,6 +14,7 @@ import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { absenceDeConvertisseurImpossible, OFFICE_DU_POSTE } from './helpers/office-poste';
 import { nouveauProjet } from './helpers/espaces';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 /**
  * LibreOffice du poste (`soffice` du PATH : soffice.com puis soffice.exe sous Windows). Exigé par la seconde passe de la
@@ -83,10 +84,7 @@ async function tenue(page: Page, s: Sandbox): Promise<Locator> {
 }
 
 async function project(app: ElectronApplication, r1: Locator): Promise<Page> {
-  const opened = app.waitForEvent('window');
-  await r1.locator('[data-public-start]').click();
-  const pub = await opened;
-  await pub.waitForLoadState('domcontentloaded');
+  const pub = await ouvrirEcranPublic(app, () => r1.locator('[data-public-start]').click());
   return pub;
 }
 

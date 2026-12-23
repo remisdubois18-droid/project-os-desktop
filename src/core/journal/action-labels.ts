@@ -92,6 +92,8 @@ export const ACTION_LABELS: Record<string, string> = {
   shared_write_left: 'Enregistrement coupé dans un dossier partagé',
   // D-461 : dossier des fichiers mis de côté vidé à la demande de la personne (nombre et taille dans les données).
   set_aside_emptied: 'Fichiers mis de côté supprimés',
+  files_sealed: 'Anciens fichiers chiffrés',
+  uncited_files_removed: 'Fichiers gardés sans usage supprimés',
   // Chiffrement de l'espace (D-315).
   encrypted: 'Chiffrement de l’Espace de travail',
   password_set: 'Mot de passe de l’Espace de travail choisi',

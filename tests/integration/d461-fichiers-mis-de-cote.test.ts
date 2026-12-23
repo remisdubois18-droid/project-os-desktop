@@ -10,12 +10,15 @@
  */
 import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { SET_ASIDE_DIR } from '../../src/backend/workspace/orphan-files';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+
+/** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
+vi.mock('../../src/backend/workspace/document-contents', async (original) => ({ ...(await original<typeof import('../../src/backend/workspace/document-contents')>()), storesDocuments: () => false }));
 
 let env: TestEnv;
 let app: BackendApp;

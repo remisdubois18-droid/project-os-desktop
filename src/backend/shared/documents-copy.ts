@@ -35,6 +35,8 @@ export interface CopyDocuments {
   to: string;
   /** Retour dans l'Espace de travail : `to` y est, n'est pas contrôlé, et chaque version doit y être au contenu de la base. */
   home: boolean;
+  /** Le dossier en usage est un dossier commun, que la personne quitte : il peut être débranché, ou remplacé par un autre. */
+  leaves: boolean;
   /** Dossiers que la base connaît : le nouveau dossier peut déjà les contenir. */
   known: readonly string[];
   /** Versions enregistrées de documents et de modèles : chemin sous la racine, empreinte de la base. */
@@ -45,6 +47,11 @@ export interface CopyDocuments {
   leave: readonly string[];
   /** Disques montés sans lettre que la personne a autorisés sur ce poste. */
   permits: readonly MountedAt[];
+  /**
+   * Fichiers que l'Espace de travail garde chiffrés (D-500) : copies en clair prêtées sous `root`, aux mêmes chemins que dans l'ancien
+   * dossier, et lues là plutôt que dans celui-ci. `unread` : ceux qui n'ont pas pu être lus.
+   */
+  lent: { root: string; files: readonly string[]; unread: readonly string[] } | null;
 }
 
 /**
@@ -197,6 +204,7 @@ class FolderCopy {
   private readonly answered = new Map<Side, string>();
   private readonly from: string;
   private readonly to: string;
+  private readonly lent: ReadonlySet<string>;
 
   constructor(
     private readonly asked: CopyDocuments,
@@ -205,6 +213,12 @@ class FolderCopy {
     this.from = asked.from;
     this.to = asked.to;
     this.versions = new Map(asked.versions);
+    this.lent = new Set(asked.lent?.files);
+  }
+
+  /** Racine où lire `rel` du côté de l'ancien dossier : la copie prêtée s'il y en a une, sinon ce dossier. */
+  private sourceRoot(rel: string): string {
+    return this.lent.has(rel) ? this.asked.lent!.root : this.from;
   }
 
   /** Entre deux éléments : le dossier répond, et ce qui attend dans ce programme (l'abandon de ce geste, un autre geste) passe. */
@@ -259,7 +273,7 @@ class FolderCopy {
   private inUse(rel: string): Misplaced | null {
     const parts = rel.split('/');
     const unwalkable = parts.findIndex((part) => !isPlacePart(part));
-    const walked = walkPlaceSync(this.from, unwalkable === -1 ? parts : parts.slice(0, unwalkable), { reads: copyReads(), admits: this.admits });
+    const walked = walkPlaceSync(this.sourceRoot(rel), unwalkable === -1 ? parts : parts.slice(0, unwalkable), { reads: copyReads(), admits: this.admits });
     return walked?.cause === 'other' ? null : this.judged('old', walked);
   }
 
@@ -296,7 +310,7 @@ class FolderCopy {
    * avant de publier), fermeture. Rend la valeur de `use`, ou l'élément à refuser (jamais inscrit ici).
    */
   private async read<T>(side: Side, rel: string, use: (fd: number, verify: () => void) => Promise<T>, kept: (value: T) => boolean = () => true): Promise<Read<T>> {
-    const root = side === 'old' ? this.from : this.to;
+    const root = side === 'old' ? this.sourceRoot(rel) : this.to;
     const path = join(root, ...rel.split('/'));
     const directories = rel.split('/').slice(0, -1);
     // La cause précise d'un refus de marche reste ici : la suite ne rend que le chemin de l'élément en cause.
@@ -402,12 +416,17 @@ class FolderCopy {
 
   /**
    * Lecteur débranché avant le changement : le dossier quitté est absent, ou vide, et rien ne serait refusé. S'il ne montre aucune des
-   * versions enregistrées, lue ou refusée, c'est lui l'élément refusé (`rel` vide).
+   * versions enregistrées, lue ou refusée, c'est lui l'élément refusé (`rel` vide). Une version gardée par l'Espace de travail n'a pas à s'y
+   * trouver : si elles le sont toutes, ce sont les copies de travail qu'un dossier commun doit montrer.
    */
   private answersForAll(files: readonly string[]): void {
     const refused = [...this.refused.values()];
     const shown = (rel: string): boolean => refused.some((r) => rel === r.rel || rel.startsWith(`${r.rel}/`));
-    if (this.versions.size === 0 || files.some((rel) => this.versions.has(rel)) || [...this.versions.keys()].some(shown)) return;
+    const { lent } = this.asked;
+    const kept = new Set([...this.lent, ...(lent?.unread ?? [])]);
+    let expected = new Set([...this.versions.keys()].filter((rel) => !kept.has(rel)));
+    if (expected.size === 0 && this.asked.leaves) expected = new Set(this.asked.working);
+    if (expected.size === 0 || files.some((rel) => expected.has(rel)) || [...expected].some(shown)) return;
     this.refused.set('old:', { side: 'old', rel: '', cause: 'unreadable', directory: true });
   }
 
@@ -451,14 +470,14 @@ class FolderCopy {
     let copied = 0;
     for (const rel of todo) {
       await this.breathe();
-      FOLDER_CHANGE.betweenFiles?.(join(this.from, ...rel.split('/')));
+      FOLDER_CHANGE.betweenFiles?.(join(this.sourceRoot(rel), ...rel.split('/')));
       if (await this.copyOne(rel)) copied += 1;
     }
     return copied;
   }
 
   private async copyOne(rel: string): Promise<boolean> {
-    const src = join(this.from, ...rel.split('/'));
+    const src = join(this.sourceRoot(rel), ...rel.split('/'));
     const dst = join(this.to, ...rel.split('/'));
     const directories = rel.split('/').slice(0, -1);
     const blockedBy = (m: Misplaced | null): boolean => {
@@ -717,9 +736,11 @@ class FolderCopy {
     if (!same) {
       const foreign = home ? [] : this.foreign();
       if (foreign.length > 0) return { foreign };
-      const files = await this.list();
-      this.answersForAll(files);
-      const plan = await this.plan(files);
+      const there = await this.list();
+      this.answersForAll(there);
+      const files = new Set([...there, ...this.lent]);
+      for (const rel of this.asked.lent?.unread ?? []) if (!files.has(rel)) this.refuse('old', rel, 'unreadable', false);
+      const plan = await this.plan([...files]);
       if (plan.conflicts.length > 0) return { conflicts: plan.conflicts };
       alreadyThere = plan.alreadyThere;
       // Retour dans l'Espace : la racine seule est créée si elle manque, sans contrôle ; rien d'autre n'est créé en bloc.

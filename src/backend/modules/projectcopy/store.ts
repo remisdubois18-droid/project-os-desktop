@@ -11,7 +11,7 @@ import { createReadStream } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
-import { parseProjectCopyName } from '../../../core/contracts/project-copy';
+import { isProjectVersionName, parseProjectCopyName, PROJECT_VERSIONS_DIR } from '../../../core/contracts/project-copy';
 import { PROJECT_FOLDER_DIRS, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import type { AppFiles } from '../../shared/app-files';
 import { COPY_HOOKS } from '../../shared/files-io';
@@ -36,6 +36,14 @@ const CHUNK = 1024 * 1024;
 const copyTemp = (name: string): string => `provisoire-${name}${TEMP_SUFFIX}`;
 export const isCopyTemp = (name: string, stationTag: string): boolean =>
   name.endsWith(TEMP_SUFFIX) && name.startsWith('provisoire-') && parseProjectCopyName(name.slice('provisoire-'.length, -TEMP_SUFFIX.length))?.stationTag === stationTag;
+
+/** Le même pour une ancienne version, dont le nom ne dit pas quel poste l'écrit. */
+export const versionTemp = (stationTag: string, name: string): string => `provisoire-${stationTag}-${name}${TEMP_SUFFIX}`;
+/** `null` : quel que soit le poste. */
+export const isVersionTemp = (name: string, stationTag: string | null): boolean => {
+  const [, tag, version] = (name.endsWith(TEMP_SUFFIX) && /^provisoire-([0-9a-f]+)-(.+)$/.exec(name.slice(0, -TEMP_SUFFIX.length))) || [];
+  return version !== undefined && isProjectVersionName(version) && (stationTag === null || tag === stationTag);
+};
 
 export interface Written {
   size: number;
@@ -62,14 +70,33 @@ const quick = (): GestureOptions => ({ silenceMs: SHARED_FOLDER_RULES.gestureMs 
 /** `.project-os/` d'un dossier qui vient de répondre. Les noms ne viennent jamais du contenu d'un fichier. */
 export class AppDir {
   private readonly dir: string;
+  /** Devant le nom d'un fichier, depuis `.project-os/` : chaque dossier traversé est contrôlé. */
+  private readonly prefix: string;
 
   constructor(
     private readonly access: FolderAccess,
     private readonly target: StoreTarget,
     /** Abandon du travail en cours : les longues copies cessent aussitôt. */
     private readonly signal?: AbortSignal,
+    sub: typeof PROJECT_VERSIONS_DIR | null = null,
   ) {
-    this.dir = join(target.folder, PROJECT_FOLDER_DIRS.app);
+    this.dir = join(target.folder, PROJECT_FOLDER_DIRS.app, sub ?? '');
+    this.prefix = sub === null ? '' : `${sub}/`;
+  }
+
+  /** Sous-dossier des anciennes versions des documents. */
+  versions(): AppDir {
+    return new AppDir(this.access, this.target, this.signal, PROJECT_VERSIONS_DIR);
+  }
+
+  /** Retire ce sous-dossier, s'il est vide. */
+  async leave(): Promise<void> {
+    this.access.requireOwned();
+    await this.ask('leaveVersionsDir', { dir: this.dir }, quick());
+  }
+
+  private under(name: string): { root: string; name: string } {
+    return { root: join(this.target.folder, PROJECT_FOLDER_DIRS.app), name: `${this.prefix}${name}` };
   }
 
   private ask<N extends GestureName>(name: N, args: GestureArgs<N>, options?: GestureOptions): Promise<GestureResult<N>> {
@@ -118,7 +145,7 @@ export class AppDir {
   /** Lit un fichier entier, `max` octets au plus : apporté sur ce poste, puis lu par morceaux. `null` : absent. */
   read<T>(name: string, max: number, use: (parts: AsyncIterable<Buffer>, size: number) => Promise<T>): Promise<T | null> {
     return this.passage(async (local) => {
-      const brought = await this.ask('bring', { from: { root: this.dir, name }, target: local, reread: false, maxBytes: max }, { signal: this.signal }).catch((e: unknown) => {
+      const brought = await this.ask('bring', { from: this.under(name), target: local, reread: false, maxBytes: max }, { signal: this.signal }).catch((e: unknown) => {
         // Lire ne remplit pas un disque : c'est celui du poste qui est plein, ou qui refuse le fichier apporté.
         throw ['ENOSPC', 'EDQUOT'].includes(codeOf(e)) || (e as NodeJS.ErrnoException).path === local ? new LocalDisk(e) : e;
       });
@@ -144,9 +171,8 @@ export class AppDir {
    * Pose une copie entière ou rien : à côté sous un nom provisoire, vidée sur le disque, puis publiée d'un seul geste si le dossier est
    * toujours celui du projet. `null`, rien n'est touché : le nom est pris, ou `still` a répondu non.
    */
-  async write(name: string, parts: Iterable<Uint8Array>, still: () => boolean): Promise<Written | null> {
+  async write(name: string, parts: Iterable<Uint8Array>, still: () => boolean, temp = copyTemp(name)): Promise<Written | null> {
     const { dir } = this;
-    const temp = copyTemp(name);
     const path = join(dir, name);
     return this.passage(async (source) => {
       const made = await writeLocal(source, parts, still);
@@ -185,7 +211,7 @@ export class AppDir {
       if (!dropped) await this.confirm();
       return dropped;
     }
-    const file = { root: dir, name };
+    const file = this.under(name);
     // Même contenu, mais un attribut vient de changer (synchronisation, antivirus) : relu, sans jamais le tenir pour un autre fichier.
     for (let attempt = 0; attempt < 3; attempt++) {
       const now = await this.ask('content', file);
@@ -255,6 +281,12 @@ function causeOf(e: unknown): ProjectFolderCause | null {
   if (['ENOSPC', 'EDQUOT'].includes(code)) return 'full';
   return ['EACCES', 'EPERM', 'EROFS', 'EBUSY'].includes(code) ? 'noWrite' : 'location';
 }
+
+/** Un lien ou un fichier occupe la place d'un dossier de l'application. */
+export const isNoFolder = (e: unknown): boolean => causeOf(e) === 'notAFolder';
+
+/** Un seul fichier peut être en cause : tenu, refusé, illisible. Un disque plein ou un ennui de ce poste arrête tout le travail. */
+export const isOneFile = (e: unknown): boolean => !['full', null].includes(causeOf(e));
 
 /** Le dossier n'a pas répondu, ou ne sert pas pour l'instant : le fichier demandé n'est pas en cause. */
 export const isWaiting = (e: unknown): boolean => causeOf(e) !== null;

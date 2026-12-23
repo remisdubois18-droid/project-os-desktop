@@ -17,6 +17,7 @@ import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../../components/protection-scope';
 import { PasswordStrength } from '../../components/password-strength';
+import { ProjectKeysFollowUp, ProjectKeysNotice } from '../../components/recovery/ProjectKeys';
 import { RecoveryPanel } from './RecoveryPanel';
 import { WORKSPACE_PASSWORD_MIN as PASSWORD_MIN, workspacePasswordProblem } from '../../../core/domain/workspace-password';
 
@@ -70,6 +71,7 @@ export function EncryptionPanel() {
   const status = useQuery(() => call('workspace.keyStatus'), [], exceptProjectContent);
   const station = useQuery(() => call('workspace.stationProtection'), [], exceptProjectContent);
   const [renewKey, setRenewKey] = useState(false);
+  const [justRenewed, setJustRenewed] = useState(false);
   const toast = useToast();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -112,7 +114,8 @@ export function EncryptionPanel() {
         setNext('');
         setNext2('');
         setRenewKey(false);
-        toast.success(renewing ? 'Mot de passe de l’Espace de travail changé et clé renouvelée.' : s?.passwordSet ? 'Mot de passe de l’Espace de travail changé.' : 'Mot de passe de l’Espace de travail choisi.');
+        if (renewing) setJustRenewed(true);
+        toast.success(renewing ? 'Mot de passe de l’espace changé et clé renouvelée.' : s?.passwordSet ? 'Mot de passe de l’espace changé.' : 'Mot de passe de l’espace choisi.');
         status.reload();
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))
@@ -179,7 +182,8 @@ export function EncryptionPanel() {
             )}
             <LockAfter asksPassword={s.passwordSet && !s.remembered} />
           </div>
-          <RecoveryPanel passwordSet={s.passwordSet} />
+          <ProjectKeysFollowUp justRenewed={justRenewed} />
+          <RecoveryPanel passwordSet={s.passwordSet} onRenewed={() => setJustRenewed(true)} />
           {!s.passwordSet && (
             <p className="banner banner-warning" role="status">
               Cet Espace de travail n’a pas de mot de passe : il ne pourra pas être rouvert sur un autre poste ni après une réinstallation de Windows
@@ -216,6 +220,7 @@ export function EncryptionPanel() {
                     : 'Sans renouveler la clé, une copie ancienne du fichier de clé ouvre encore l’Espace de travail avec l’ancien mot de passe. Cochez la case si ce mot de passe a pu être connu de quelqu’un.'}
                 </p>
                 </MoreHelp>
+                {renewKey && <ProjectKeysNotice />}
               </div>
             )}
             {/* S2 (audit de simplicité) : changer un mot de passe déjà choisi est un geste rare, pas l'action de la page. */}

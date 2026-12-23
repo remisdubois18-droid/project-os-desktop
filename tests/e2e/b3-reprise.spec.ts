@@ -12,6 +12,7 @@ import { repriseMethod } from '../fixtures/reprise/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { versionLue } from './helpers/magasin';
 
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -101,8 +102,8 @@ test('cas 1 — régénérer en gardant les valeurs saisies dans le fichier : pa
   await expect(dialog).toBeHidden();
   // Décochée : la valeur reste aux données (version 3 sans la valeur saisie).
   const v3 = (await api<{ versions: { absolutePath: string }[] }>(page, 'documents.get', { documentId: id })).versions[2]!;
-  expect(readPart(v3.absolutePath)).toContain('Moderniser l’intranet');
-  expect(readPart(v3.absolutePath)).not.toContain('Objectif saisi dans Word');
+  expect(readPart(await versionLue(page, v3))).toContain('Moderniser l’intranet');
+  expect(readPart(await versionLue(page, v3))).not.toContain('Objectif saisi dans Word');
 
   // Cochée : la version 4 contient la valeur saisie ; la fiche du projet est inchangée ; l'écart apparaît.
   await view.getByRole('button', { name: 'Régénérer depuis le modèle' }).click();
@@ -119,7 +120,7 @@ test('cas 1 — régénérer en gardant les valeurs saisies dans le fichier : pa
   await expect(dialog).toBeHidden();
   const detail = await api<{ versions: { absolutePath: string; report: { carryOver?: { values: { key: string }[] }; notices?: string[] } | null }[] }>(page, 'documents.get', { documentId: id });
   const v5 = detail.versions[4]!;
-  expect(readPart(v5.absolutePath)).toContain('Deuxième saisie');
+  expect(readPart(await versionLue(page, v5))).toContain('Deuxième saisie');
   expect(v5.report!.carryOver!.values.map((v) => v.key)).toEqual(['objectif']);
   expect((await api<{ project: { fields: Record<string, string> } }>(page, 'projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser l’intranet');
   await expect(view.locator('[data-generation-notice]')).toContainText('1 valeur reprise du document N-1 (version 4)');
@@ -204,7 +205,7 @@ test('cas 2 — nouveau document à partir d’un autre : champs préremplis vis
   const created = list.find((d) => d.item.ref === 'N-2')!;
   const detail = await api<{ item: { fields: Record<string, string> }; versions: { absolutePath: string; report: { carryOver?: { values: { key: string; kind: string }[] } } }[] }>(page, 'documents.get', { documentId: created.item.id });
   expect(detail.item.fields).toMatchObject({ auteur: 'Alice', resume: 'Résumé source' });
-  expect(readPart(detail.versions[0]!.absolutePath)).toContain('But saisi dans la source');
+  expect(readPart(await versionLue(page, detail.versions[0]!))).toContain('But saisi dans la source');
   expect(detail.versions[0]!.report.carryOver!.values.map((v) => v.key).sort()).toEqual(['auteur', 'objectif', 'resume', 'taille']);
   await shot(page, 'b3-reprise-compte-rendu-cas2');
   await app.close();

@@ -29,7 +29,8 @@
  * de la mémoire est celle de T2b (`documents-sans-borne.test.ts`, en-tête) : pic de `arrayBuffers + heapUsed` relevé
  * toutes les 10 ms et à chaque bloc écrit, mémoire résidente relevée par un fil de travail ; mêmes seuils.
  */
-import { chmodSync, closeSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, symlinkSync, truncateSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, statSync, openSync, readSync } from '../../src/backend/util/fs';
+import { chmodSync, mkdtempSync, readdirSync, rmSync, symlinkSync, truncateSync, writeFileSync, writeSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -47,6 +48,7 @@ import { DocumentService } from '../../src/backend/modules/documents/service';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { surDisque } from '../helpers/magasin';
 
 const MIO = 1024 * 1024;
 const GROS = 17 * MIO;
@@ -629,13 +631,15 @@ describe('(8) pathToOpen d’un gros .one', () => {
     writeLarge(source, GROS, 17);
     const doc = await importFile(source, 'Gros carnet');
     const v1 = doc.versions[0]!;
-    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id })).toMatchObject({ path: v1.absolutePath, readOnly: true, protectedView: false });
-    chmodSync(v1.absolutePath, 0o644);
-    const fd = openSync(v1.absolutePath, 'r+');
+    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id })).toMatchObject({ path: expect.stringContaining('project-os-copies-'), readOnly: true, protectedView: false });
+    const kept = surDisque(app, v1.absolutePath);
+    const end = statSync(kept).size - 1;
+    chmodSync(kept, 0o644);
+    const fd = openSync(kept, 'r+');
     const last = Buffer.alloc(1);
     try {
-      readSync(fd, last, 0, 1, GROS - 1);
-      writeSync(fd, Buffer.from([last[0]! ^ 0xff]), 0, 1, GROS - 1);
+      readSync(fd, last, 0, 1, end);
+      writeSync(fd, Buffer.from([last[0]! ^ 0xff]), 0, 1, end);
     } finally {
       closeSync(fd);
     }

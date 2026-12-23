@@ -37,5 +37,5 @@ export function useLabelsState(ctx: ProjectContext, readOnly: boolean): LabelsUi
   useEffect(() => setFresh(null), [q.data]);
   const state = fresh ?? q.data ?? null;
   const labelsOf = useMemo(() => (itemId: string) => (state ? labelsOfItem(state.labels, state.assignments, itemId) : []), [state]);
-  return { canEdit: !readOnly && !copy && q.data !== undefined, state, copy, ready: copy || q.data !== undefined || q.error !== null, labelsOf, apply: setFresh, reload: q.reload };
+  return { canEdit: !readOnly && !copy && q.data !== undefined, state, copy, ready: copy || q.data !== undefined || q.failed, labelsOf, apply: setFresh, reload: q.reload };
 }

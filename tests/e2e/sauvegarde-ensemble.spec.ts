@@ -81,6 +81,8 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
     }
     const before = documentsOf(folderOf('École'));
     expect(before.map(([, text]) => text)).toEqual(['note du projet École']);
+    // La copie du projet se dépose seule, au calme : attendue ici, elle décide de ce que « Retrouver le dossier… » propose plus loin.
+    await expect.poll(() => readdirSync(join(folderOf('École'), '.project-os')).filter((name) => /^copie-.*\.project-os$/.test(name)).length, { timeout: 60_000 }).toBeGreaterThan(0);
 
     // 1. Programmation qui ne garde qu'une sauvegarde ; première sauvegarde : les deux dossiers sont pris, projet par projet.
     await rubrique(page, 'Sauvegarde et restauration');
@@ -143,9 +145,16 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
     // 4. Le dossier encore en place est repris, après accord puisqu'il sert à l'espace d'origine : rien n'y est doublé.
     await chooseNext(app, folderOf('École'));
     await card(page).getByRole('button', { name: 'Retrouver le dossier…' }).click();
-    const takeOver = page.getByRole('dialog', { name: 'Reprendre ce dossier ?' });
-    await expect(takeOver).toContainText('Ce dossier sert à un autre Espace de travail.');
-    await takeOver.getByRole('button', { name: 'Reprendre ce dossier' }).click();
+    const opening = page.getByRole('dialog', { name: 'Ouvrir le projet d’un dossier' });
+    await expect(opening).toContainText('Ce projet existe déjà dans cet Espace de travail.');
+    await opening.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+    await expect(opening).toContainText('Ce dossier sert à un autre Espace de travail.');
+    await opening.getByLabel('Pourquoi reprenez-vous ce projet ?').fill('Ordinateur remplacé');
+    await shot(page, 'd485-ensemble-reprendre');
+    await opening.getByRole('button', { name: 'Reprendre ce projet' }).click();
+    await expect(opening.getByTestId('open-folder-taken')).toBeVisible();
+    await opening.getByRole('button', { name: 'Ouvrir le projet' }).click();
+    await openSheet(page, 'École');
     await expect(card(page)).toContainText('Dossier joignable');
     expect(documentsOf(folderOf('École'))).toEqual(before);
     expect(documentsOf(folderOf('Piscine')).map(([, text]) => text)).toEqual(['note du projet Piscine']);

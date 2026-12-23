@@ -5,7 +5,6 @@
  * valeurs toujours écrites comme du texte (injection de formule impossible) ; ligne de liste mal placée refusée à la
  * publication ; contenu actif refusé sans confirmation ; export sans métadonnées identifiantes. UC-23 à UC-28.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -17,6 +16,7 @@ import { editZip, readZipPart, setBookmarkText } from '../fixtures/formats/odf-b
 import { writeXlsx } from '../fixtures/imports/xlsx-builder';
 import { DECL, hex, ic, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;

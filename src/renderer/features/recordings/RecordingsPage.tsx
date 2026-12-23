@@ -255,7 +255,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
   useEffect(() => {
     if (t && recordingId && takeFreshResult(recordingId)) textRef.current?.focus();
   }, [t?.id]);
-  if (!t) return <Spinner />;
+  if (!t) return transcript.failed ? null : <Spinner />;
   const readOnly = projectReadOnly(project.data?.project.status);
   const input = { transcriptId, configId: configId || assistants[0]?.id || '', targetTypeKey: typeKey || types[0]?.key || '' };
   // Mandat D-288, rd-4g (RD-4g) : une transcription partielle est toujours signalée, avec sa fin.
@@ -335,7 +335,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
         <fieldset className="recordings-box">
           <legend>Extraire des actions (propositions à valider)</legend>
           {readOnly && <ReadOnlyNote />}
-          {assistants.length === 0 ? (
+          {assistants.length === 0 && !configs.data ? null : assistants.length === 0 ? (
             <p className="small muted">Aucun assistant activé (rubrique « {rubriqueLabel('providers', 'Services d’IA')} »).</p>
           ) : (
             <>
@@ -585,7 +585,7 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
       <fieldset className="recordings-box">
         <legend>Audio</legend>
         <p className="small muted">
-          Importez un fichier audio existant ({settings.data?.limits.extensions.join(', ')}), {Math.round((settings.data?.limits.maxBytes ?? 0) / 1024 / 1024)} Mo au plus ; la
+          Importez un fichier audio existant{settings.data && ` (${settings.data.limits.extensions.join(', ')}), ${Math.round(settings.data.limits.maxBytes / 1024 / 1024)} Mo au plus`} ; la
           capture du micro se fait depuis la réunion (panneau « Enregistrement »).
         </p>
         <Button
@@ -678,7 +678,7 @@ export function RecordingsPage() {
             </select>
           </FormField>
         </div>
-        {projectId && meetings.length === 0 && <EmptyState title="Aucune réunion dans ce projet" />}
+        {projectId && detail.data && items.data && !detail.failed && !items.failed && meetings.length === 0 && <EmptyState title="Aucune réunion dans ce projet" />}
       </section>
       {meetingId && <MeetingPanel key={meetingId} meetingId={meetingId} />}
       {/* Audit de simplicité (S3) : la liste d'abord ; notice et règles de conservation repliées dessous. */}

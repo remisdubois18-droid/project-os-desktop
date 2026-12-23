@@ -14,7 +14,6 @@
  */
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -26,6 +25,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { readZipPart, zipEntries } from '../fixtures/formats/odf-builder';
 import { DECLARED_FONT, writeRecuPptx, writeRecuXlsx } from '../fixtures/formats/recus-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -118,7 +118,7 @@ describe('Modifier dans Project OS : présentation PowerPoint reçue', () => {
     const bin = python('pptx');
     if (bin) {
       const script = 'import sys, json\nfrom pptx import Presentation\np = Presentation(sys.argv[1])\nprint(json.dumps([[s.shapes.title.text if s.shapes.title else None, s.notes_slide.notes_text_frame.text if s.has_notes_slide else None] for s in p.slides]))';
-      const out = JSON.parse(execFileSync(bin, ['-I', '-c', script, v2.absolutePath], { encoding: 'utf8', timeout: 60_000 })) as [string | null, string | null][];
+      const out = JSON.parse(execFileSync(bin, ['-I', '-c', script, after.workingPath!], { encoding: 'utf8', timeout: 60_000 })) as [string | null, string | null][];
       expect(out[0]).toEqual(['Ouverture du portail des agents', 'Rappeler la date de mise en service\nRemercier Claire et Marie Martin']);
       expect(out[2]![0]).toBe('Diapositive de réserve');
     }
@@ -172,7 +172,7 @@ describe('Modifier dans Project OS : classeur Excel reçu', () => {
     const bin = python('openpyxl');
     if (bin) {
       const script = 'import sys, json\nfrom openpyxl import load_workbook\nwb = load_workbook(sys.argv[1])\ns = wb["Suivi"]\nprint(json.dumps([s["B2"].value, s["A2"].value, s["D2"].value, str(s["C3"].value), wb["Budget"]["B1"].value, wb.calculation.fullCalcOnLoad]))';
-      const out = JSON.parse(execFileSync(bin, ['-I', '-c', script, v2.absolutePath], { encoding: 'utf8', timeout: 60_000 })) as unknown[];
+      const out = JSON.parse(execFileSync(bin, ['-I', '-c', script, after.workingPath!], { encoding: 'utf8', timeout: 60_000 })) as unknown[];
       expect(out).toEqual([14.25, 'Recette fonctionnelle', '=SUM(B2:B4)', '2026-04-20 00:00:00', 1300, true]);
     }
   });

@@ -19,7 +19,7 @@
  * - Accès limité : Bob (actions seulement) — éditions et pièces ajoutées vides, aucun refus inscrit ; Véra (chaque élément vivant) —
  *   aucune mention de suppression ; lecteur de tout le projet — « 1 édition supprimée », sans titre.
  */
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,6 +38,8 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
+import { readFileSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -310,12 +312,13 @@ describe('mandat-l3-4b — édition diffusée et pièces ajoutées après le poi
     const w = await world();
     const before = rowOf(w, w.point.id);
     const v = (await w.app.call('documents.get', { documentId: w.recette.item.id })).versions[0]!;
-    chmodSync(v.absolutePath, 0o644);
-    writeFileSync(v.absolutePath, Buffer.concat([readFileSync(v.absolutePath), Buffer.from('%altere\n')]));
+    const kept = surDisque(w.app, v.absolutePath);
+    chmodSync(kept, 0o644);
+    writeFileSync(kept, Buffer.concat([readFileSync(kept), Buffer.from('%altere\n')]));
     const upd = () => w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité de janvier', rev: w.point.rev, edition: { documentId: w.recette.item.id, versionId: v.id } });
     await expect(upd()).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('a disparu ou a été altéré') });
     expect(rowOf(w, w.point.id)).toEqual(before);
-    rmSync(v.absolutePath, { force: true });
+    rmSync(kept, { force: true });
     await expect(upd()).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('a disparu ou a été altéré') });
     expect(rowOf(w, w.point.id)).toEqual(before);
   }, 90_000);

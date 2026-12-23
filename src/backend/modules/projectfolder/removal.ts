@@ -38,8 +38,8 @@ export interface Cleared {
 /** Le dossier peut répondre plus tard ; pour les autres causes, il n'y a plus rien que l'on puisse y retirer. */
 export const mayComeBack = (cause: ProjectFolderCause): boolean => ['otherStation', 'location', 'noAnswer', 'notChecked', 'noAccess', 'noWrite', 'notAFolder', 'full'].includes(cause);
 
-/** `inUse` : ce nom est de nouveau celui d'un fichier suivi, il est laissé. `whole` : retire aussi la fiche et les sous-dossiers vides ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (un compte rendu se réécrit depuis Project OS). */
-export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false, inUse: (f: PlacedFile) => boolean = () => false): Promise<Cleared> {
+/** `inUse` : ce nom est de nouveau celui d'un fichier suivi, il est laissé. `whole` : retire aussi la fiche et les sous-dossiers vides  (`keepMarker` : sauf la fiche, dont un autre retrait a encore besoin) ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (un compte rendu se réécrit depuis Project OS). */
+export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false, inUse: (f: PlacedFile) => boolean = () => false, keepMarker = false): Promise<Cleared> {
   const cause = await access.contact(target, false);
   const out: Cleared = { cause, left: [], again: [], edited: [], copiesLeft: 0, others: 0 };
   if (cause !== null) return out;
@@ -67,7 +67,9 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
       out.again.push({ ...f, sha256 });
     }
   }
-  if (whole && out.left.length === 0 && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
+  // Projet effacé : un document tenu par un autre logiciel ne retient pas sa clé, ses copies et ses anciennes versions.
+  const erased = access.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', target.project_id) === undefined;
+  if (whole && (erased || out.left.length === 0) && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
     // Avant la fiche : sans elle, plus rien ne prouverait que ce dossier est à ce projet, et le reste ne pourrait plus être repris.
     const copies = await access.clearCopies?.(target);
     if (copies !== undefined) {
@@ -76,7 +78,7 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
       out.others += copies.others;
     }
   }
-  if (whole && out.left.length === 0 && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
+  if (whole && !keepMarker && out.left.length === 0 && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
     access.requireOwned();
     const gone = await access.ask(target, 'leaveFolder', { folder: target.folder, expected: access.expected(target), dirs: JSON.parse(target.created_dirs) as ProjectFolderDir[] }).catch(() => false);
     if (!gone) out.left.push(PROJECT_FOLDER_MARKER);
@@ -132,17 +134,25 @@ async function removeAll(access: FolderAccess): Promise<FolderRemovalReport[]> {
   const { s } = access;
   if (s.isClosed || s.lockLost) return [];
   const reports: FolderRemovalReport[] = [];
+  /** Dossiers dont un retrait reste à faire, et ce qui en a été dit. */
+  const waiting = new Map<string, FolderRemovalReport>();
   for (const row of s.db.all<RemovalRow>('SELECT *, of_project AS project_id FROM project_folder_removals ORDER BY rowid')) {
-    const done = await clearFolder(access, row, JSON.parse(row.files) as PlacedFile[], row.whole === 1, false, (f) => access.uses(row, f));
+    // Le dossier a pu revenir entre deux retraits, ou un fichier y est tenu. Sa fiche part en dernier : sans elle, ce qui reste d'un retrait
+    // d'avant y resterait pour toujours. Tout le reste part.
+    const before = row.whole === 1 ? waiting.get(row.folder_id) : undefined;
+    const done = await clearFolder(access, row, JSON.parse(row.files) as PlacedFile[], row.whole === 1, false, (f) => access.uses(row, f), before !== undefined);
     // Un effacement demandé n'est pas oublié parce que le dossier a été renommé ou déplacé : il peut reprendre sa place.
     // Projet effacé, dossier jamais accepté ici : plus aucune carte ne permettra de l'accepter.
     const erased = s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', row.project_id) === undefined;
-    const again = done.cause === null ? done.left.length > 0 : done.cause === 'gone' || (mayComeBack(done.cause) && !(erased && done.cause === 'otherStation'));
+    const again = done.cause === null ? done.left.length > 0 || before !== undefined : done.cause === 'gone' || (mayComeBack(done.cause) && !(erased && done.cause === 'otherStation'));
     let message: string | null = null;
     if (done.cause !== null) message = explain(done.cause, row.folder, erased, again);
     else if (done.left.length > 0) message = `Des fichiers n’ont pas pu être retirés du dossier : ${done.left.join(', ')}.`;
-    if (message !== null && again) message += ' Project OS réessaiera à la prochaine ouverture de l’Espace de travail.';
-    reports.push({ projectId: row.project_id, folder: row.folder, message, others: done.others });
+    else if (before !== undefined) ({ message } = before);
+    if (message !== null && again && message !== before?.message) message += ' Project OS réessaiera à la prochaine ouverture de l’Espace de travail.';
+    const report = { projectId: row.project_id, folder: row.folder, message, others: done.others };
+    reports.push(report);
+    if (again) waiting.set(row.folder_id, report);
     await access.write(() => {
       if (!again) s.db.run('DELETE FROM project_folder_removals WHERE id = ?', row.id);
       else if (done.cause === null) s.db.run('UPDATE project_folder_removals SET files = ? WHERE id = ?', JSON.stringify(done.again), row.id);

@@ -11,8 +11,7 @@
  * Project OS) ont la même identité : elles se servent toutes deux du dossier, rien ne permet de les distinguer.
  */
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from '../../util/fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError, type ErrorCode } from '../../../core/contracts/errors';
@@ -29,6 +28,7 @@ import type { FolderLook, GestureArgs, GestureName, GestureResult } from '../../
 import { locationOf } from '../../shared/location';
 import { codeOf } from '../../shared/marker';
 import { SHARED_FOLDER_RULES } from '../../shared/rules';
+import { temporaryFolder } from '../../util/private-dir';
 import { presentSync, temporaryFor } from '../../util/temp-files';
 import { realPathOf } from '../../util/paths';
 import { refuseBroadFolder } from '../../util/system-folders';
@@ -598,7 +598,7 @@ export class ProjectFolderService {
   private async writeEach(projectId: string, row: FolderRow): Promise<boolean> {
     // Avec l'essai d'écriture : un ancien refus (disque plein, droits) ne vaut peut-être plus.
     if ((await this.access.probe(row, true)) !== null) return false;
-    const directory = await mkdtemp(join(tmpdir(), 'project-os-compte-rendu-'));
+    const directory = temporaryFolder('project-os-compte-rendu-');
     try {
       const root = join(row.folder, PROJECT_FOLDER_DIRS.minutes);
       const present = (await this.access.ask(row, 'names', { dir: root })) ?? [];

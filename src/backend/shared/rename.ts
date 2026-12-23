@@ -1,5 +1,5 @@
 /** Mise en place d'un fichier préparé à côté. */
-import { link, open, rename } from 'node:fs/promises';
+import { link, lstat, open, rename, unlink } from 'node:fs/promises';
 import { isTransientFsError } from '../../core/backup/errors';
 import { SHARED_FOLDER_RULES } from './rules';
 
@@ -27,7 +27,16 @@ export async function placeNew(temp: string, target: string): Promise<void> {
     await link(temp, target);
   } catch (e) {
     if (codeOf(e) === 'EEXIST') throw e;
-    await (await open(target, 'wx')).close();
-    await renameOver(temp, target);
+    const held = await open(target, 'wx');
+    const { ino } = await held.stat({ bigint: true });
+    await held.close();
+    try {
+      await renameOver(temp, target);
+    } catch (refused) {
+      // La place retenue n'est rendue que si elle est encore vide, et à nous.
+      const left = await lstat(target, { bigint: true }).catch(() => null);
+      if (left?.isFile() && left.size === 0n && left.ino === ino) await unlink(target).catch(() => undefined);
+      throw refused;
+    }
   }
 }

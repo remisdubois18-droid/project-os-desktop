@@ -4,7 +4,6 @@
  * versionné → modification externe → divergences → report ; aperçu ; export anonymisé ; document géré ; refus
  * expliqués (paquet corrompu, autre type ODF, contenu actif sans confirmation). UC-23 à UC-28.
  */
-import { copyFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -15,6 +14,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { IDENTIFYING_PROPS, writeDocx } from '../fixtures/documents/docx-builder';
 import { editZip, readZipPart, setBookmarkText, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { copyFileSync, existsSync, readFileSync, statSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;

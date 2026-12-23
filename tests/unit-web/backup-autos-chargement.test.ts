@@ -17,6 +17,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => unknown) => {
     const name = String(fn);
     if (name.includes('backup.listAutomatic')) return { ...state.autos, reload: () => undefined };
+    if (name.includes('backup.uncitedFiles')) return { data: null, error: null, loading: false, reload: () => undefined };
     return { data: { info: { name: 'Équipe', directory: '/espace' } }, error: null, loading: false, reload: () => undefined };
   },
 }));

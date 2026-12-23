@@ -43,7 +43,7 @@ function usePack(value: string) {
   const [key, version] = value ? value.split('@') : ['', ''];
   const detail = useQuery(() => (key ? call('packs.get', { key, version: version! }) : Promise.resolve(null)), [key, version], exceptProjectContent);
   const refs = useQuery(() => (key ? call('packs.resolveTemplates', { key, version: version! }) : Promise.resolve([])), [key, version], exceptProjectContent);
-  return { detail: detail.data ?? null, error: detail.error, refs: refs.data };
+  return { detail: detail.data ?? null, error: detail.error, refs: refs.data, refsFailed: refs.failed };
 }
 
 function ResultView({ result, onApply, label }: { result: InsertResult | null; onApply: () => void; label: string }) {
@@ -81,7 +81,7 @@ export function FormInsert({ draft, apply }: StudioDraftContext) {
   const [value, setValue] = useState('');
   const [formKey, setFormKey] = useState('');
   const [typeKey, setTypeKey] = useState('');
-  const { detail, error, refs } = usePack(open ? value : '');
+  const { detail, error, refs, refsFailed } = usePack(open ? value : '');
   const element = detail?.content.forms.find((f) => f.key === formKey) ?? detail?.content.forms[0];
   const target = typeKey || draft.objectTypes[0]?.key || '';
   const result = useMemo(() => (element && target ? insertForm(draft, element, target) : null), [draft, element, target]);
@@ -122,7 +122,7 @@ export function FormInsert({ draft, apply }: StudioDraftContext) {
           {detail && detail.content.templates.length > 0 && (
             <>
               <div className="studio-subtitle">Modèles documentaires référencés par l’ensemble</div>
-              <TemplateRefs resolutions={refs} />
+              <TemplateRefs resolutions={refs} failed={refsFailed} />
             </>
           )}
           <ResultView result={result} label="Insérer le formulaire dans le brouillon" onApply={() => result?.definition && (apply(result.definition), setOpen(false))} />
@@ -143,7 +143,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
   const [targetWf, setTargetWf] = useState('');
   const [states, setStates] = useState<string[]>([]);
   const [transitions, setTransitions] = useState<string[]>([]);
-  const { detail, error, refs } = usePack(open ? value : '');
+  const { detail, error, refs, refsFailed } = usePack(open ? value : '');
   const element = detail?.content.workflows.find((w) => w.workflow.key === wfKey) ?? detail?.content.workflows[0];
   const freeTypes = draft.objectTypes.filter((t) => !t.workflow);
   const targetKey = targetWf || draft.workflows[0]?.key || '';
@@ -253,7 +253,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
           {detail && detail.content.templates.length > 0 && (
             <>
               <div className="studio-subtitle">Modèles documentaires référencés par l’ensemble</div>
-              <TemplateRefs resolutions={refs} />
+              <TemplateRefs resolutions={refs} failed={refsFailed} />
             </>
           )}
           <ResultView

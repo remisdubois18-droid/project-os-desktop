@@ -143,15 +143,11 @@ function when(at: string): string {
 /* ------------------------------------------------------------------ État de la collecte (D-296) */
 
 /**
- * État de la collecte de la réunion : `recordings.captures` par `call` ; aucune capture ou lecture en échec : `null` (rien
- * n'est montré, jamais un état deviné).
+ * État de la collecte de la réunion : `recordings.captures` par `call` ; aucune capture : `null` (rien n'est montré).
+ * Lecture en échec : dite par l'encart de l'écran, jamais un état deviné.
  */
 export async function readCollection(meetingId: string, _projectId: string | null | undefined): Promise<CollectionState | null> {
-  try {
-    return collectionState(await call('recordings.captures', { meetingId }));
-  } catch {
-    return null;
-  }
+  return collectionState(await call('recordings.captures', { meetingId }));
 }
 
 /** État relayé à la fenêtre publique : titre, minuteur, noir, diapositive éventuelle, collecte éventuelle ; rien d'autre. */
@@ -296,7 +292,8 @@ export function SessionConsole({
   const [slide, setSlide] = useState<string | null>(null);
   // État de la collecte (D-296) : relu à chaque changement des enregistrements, pendant la Tenue seulement (console montée).
   const collectionQ = useQuery(() => (meetingId ? readCollection(meetingId, projectId) : Promise.resolve(null)), [meetingId, projectId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
-  const collecte = collectionQ.data ?? null;
+  // Relecture en échec : l'ancien état (« en cours ») n'est pas gardé, il est relayé à la fenêtre publique.
+  const collecte = collectionQ.failed ? null : (collectionQ.data ?? null);
   const publicState = buildPublicState({ titre: title, running, anchor, noir, slide, collecte });
   const callPublic = (method: string, params?: unknown) => {
     window.projectOs?.invoke(method, params).catch(() => undefined);

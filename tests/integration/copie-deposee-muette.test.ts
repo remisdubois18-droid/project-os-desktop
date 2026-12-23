@@ -2,7 +2,7 @@
  * Dépôt des copies vers un serveur qui se tait (D-485, D-490), sans réseau : à chaque étape, l'application répond, la copie attend, et la
  * suivante aboutit sans rien laisser. Puis un dépôt entier par le vrai programme des dossiers partagés.
  */
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -35,10 +35,11 @@ const work = (title: string) => call('items.create', { projectId, typeKey: 'acti
 const inside = () => readdirSync(join(folder, '.project-os'));
 const copies = () => inside().filter((name) => parseProjectCopyName(name) !== null);
 const leftovers = () => inside().filter((name) => name.endsWith('.project-os-tmp'));
+/** Le serveur revient, avec les attentes ordinaires : sur une machine chargée, une réponse lente n'est pas un silence. */
 const back = async () => {
   partage.muetA = null;
-  partage.retour();
-  await new Promise((done) => setTimeout(done, 30));
+  await partage.revenu();
+  Object.assign(SHARED_FOLDER_RULES, { probeMs: rules.probeMs, gestureMs: rules.gestureMs, chunkMs: rules.chunkMs });
 };
 /** Juste avant un geste demandé au dossier : ce qui arrive entre deux gestes. */
 const before = (gesture: GestureName, act: (args: any) => void) =>
@@ -74,9 +75,8 @@ beforeEach(async () => {
   await update();
 });
 afterEach(() => {
-  partage.retour();
+  partage.retire();
   env.cleanup();
-  sharedFolders.useProgram(launchHere);
   registerNodeProcessHost(null);
   Object.assign(SHARED_FOLDER_RULES, rules);
   Object.assign(COPY_TIMES, times);
@@ -85,7 +85,8 @@ afterEach(() => {
 
 it.each<GestureName>(['state', 'readSmallFile', 'listAppFiles', 'readStart', 'stageAppFile', 'publishAppFile', 'bring', 'writeSmallFile'])('silence au geste « %s » : la copie attend, l’application répond, la suivante aboutit sans reste', async (gesture) => {
   await work('Suite');
-  Object.assign(SHARED_FOLDER_RULES, { probeMs: 300, gestureMs: 300, chunkMs: 300, unreachableForMs: 0, reachableForMs: 0 });
+  Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 0, reachableForMs: 0 });
+  partage.attenteCourte(300);
   partage.muetA = gesture;
   const waiting = update();
   await quickly('liste des projets', () => call('projects.list'));
@@ -211,7 +212,10 @@ it('attribut changé pendant le retrait d’une ancienne copie : elle part quand
   }
   let touched = 0;
   before('remove', ({ file }) => {
-    if (touched++ === 0) chmodSync(join(file.root, file.name), 0o640);
+    if (touched++ > 0) return;
+    // Dates retouchées, contenu intact. Sous Windows, `chmod` ne changerait rien d'un fichier ordinaire.
+    const at = join(file.root, file.name);
+    utimesSync(at, new Date(0), statSync(at).mtime);
   });
   await work('Trois');
   await update();

@@ -9,8 +9,7 @@
  * Sans dossier partagé en jeu, le service est appelé tel quel.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { ProjectFolderCause } from '../../core/contracts/project-folder';
@@ -30,6 +29,7 @@ import { PENDING_WRITES_DIR, pendingWritesOf, type FileLine, type Owners, type P
 import { projectFoldersOf } from './project-folders';
 import type { WorkspaceSession } from './session';
 import { shareTrafficOf, type ShareTraffic } from './share-traffic';
+import { temporaryFolder } from '../util/private-dir';
 
 /** Essais d'un geste dont le partage a changé pendant qu'il se menait. */
 const ATTEMPTS = 3;
@@ -67,7 +67,7 @@ const scopes = new AsyncLocalStorage<CallScope>();
 /** Repris sur un autre poste, l'Espace de travail se lit encore, mais rien ne s'y écrit : le passage est alors un dossier privé du système. */
 async function withWorkDir<T>(s: WorkspaceSession, use: (path: string) => Promise<T>): Promise<T> {
   if (!s.lockLost) return withPassage(s.info.directory, use);
-  const own = mkdtempSync(join(tmpdir(), 'project-os-passage-'));
+  const own = temporaryFolder('project-os-passage-');
   try {
     return await use(join(own, 'contenu'));
   } finally {
@@ -126,7 +126,34 @@ export function onShares<T>(s: WorkspaceSession, work: () => T, bring?: (value: 
   });
 }
 
+/** Geste mené sur une vue, pendant qu'il se mène. */
+let leading: { ends: (() => void)[] } | null = null;
+function ledBy<R>(run: { ends: (() => void)[] }, work: () => R): R {
+  const outer = leading;
+  leading = run;
+  try {
+    return work();
+  } finally {
+    leading = outer;
+  }
+}
+
+/**
+ * Appelle `then` quand le geste en cours est fini, retenu ou annulé, l'opération en plusieurs étapes comprise. Pour ce qu'un geste écrit hors
+ * de la vue et de la base : mené plusieurs fois, il ne doit rien laisser d'un essai annulé. `then` ne lève jamais.
+ */
+export function afterGesture(s: WorkspaceSession, then: () => void): void {
+  if (inView() && leading !== null) leading.ends.push(then);
+  else whenSettled(s, then);
+}
+function whenSettled(s: WorkspaceSession, then: () => void): void {
+  if (s.inBatch) s.onBatchEnd(then);
+  else queueMicrotask(then);
+}
+
 class ShareRun<T> {
+  /** À appeler à la fin (`afterGesture`). */
+  readonly ends: (() => void)[] = [];
   private readonly view: ShareView;
   private readonly traffic: ShareTraffic;
   /** Tour d'écriture de chaque emplacement quand ses premiers faits ont été relevés. */
@@ -156,6 +183,14 @@ class ShareRun<T> {
   }
 
   async run(): Promise<T> {
+    try {
+      return await this.lead();
+    } finally {
+      for (const then of this.ends) whenSettled(this.s, then);
+    }
+  }
+
+  private async lead(): Promise<T> {
     const writes = pendingWritesOf(this.s);
     // Une écriture coupée sur ces dossiers est réglée d'abord : le geste ne part pas d'un état que la base ne connaît pas.
     if (!this.s.inBatch && writes.waiting((l) => this.roots.some((r) => r.location === l.location && r.dead === null))) await writes.settle(true);
@@ -213,7 +248,7 @@ class ShareRun<T> {
       const before = this.lastEvent();
       const outcome = underView(this.view, (): Outcome<T> => {
         try {
-          const value = this.work();
+          const value = ledBy(this, this.work);
           return { value: this.bring ? this.bring(value, (path) => this.view.localCopy(path)) : value };
         } catch (error) {
           return { error };

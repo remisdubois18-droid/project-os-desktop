@@ -22,6 +22,7 @@ import { noteMethod, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -85,7 +86,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
 
   // 1. DOCX annoté ajouté puis ouvert dans Project OS : commentaires et révisions listés, lecture seule dite, passages verrouillés.
   const cr = await addDocument(page, projectId, annotated, 'Compte rendu annoté');
-  const v1Sha = sha(cr.versions[0]!.absolutePath);
+  const v1Sha = sha(await versionLue(page, cr.versions[0]!));
   await page.locator(`.documents-row[data-item-ref="${cr.item.ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${cr.item.ref}"]`);
   await docView.getByTestId('document-native').click();
@@ -112,7 +113,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await expect(editor.getByTestId('native-review')).toBeVisible();
   await expect(editor.getByTestId('native-edit')).toContainText('Passage verrouillé (révisions (suivi des modifications))');
   await editor.getByRole('button', { name: /^Fermer/ }).click();
-  expect(sha(cr.versions[0]!.absolutePath)).toBe(v1Sha);
+  expect(sha(await versionLue(page, cr.versions[0]!))).toBe(v1Sha);
   expect((await api<Detail>(page, 'documents.get', { documentId: cr.item.id })).versions).toHaveLength(1);
   // Relance 1 (R5) : la page du document liste aussi, à l'ouverture de sa section.
   const pageReview = docView.getByTestId('document-review');
@@ -134,7 +135,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
 
   // 3. Panne (donnée abîmée) : partie des commentaires illisible, motif dit, éditeur du poste proposé.
   const bad = await addDocument(page, projectId, damaged, 'Compte rendu abîmé');
-  const badSha = sha(bad.versions[0]!.absolutePath);
+  const badSha = sha(await versionLue(page, bad.versions[0]!));
   await page.locator(`.documents-row[data-item-ref="${bad.item.ref}"]`).click();
   await page.locator(`.documents-document[data-document-ref="${bad.item.ref}"]`).getByTestId('document-native').click();
   const refusal = page.getByTestId('native-editor').locator('[data-native-refusal]');
@@ -146,7 +147,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   const badReview = page.locator(`.documents-document[data-document-ref="${bad.item.ref}"]`).getByTestId('document-review');
   await badReview.getByTestId('document-review-open').click();
   await expect(badReview.locator('[data-native-review-refusal]')).toContainText('Commentaires et révisions non lus : Ce fichier ne peut pas être lu en blocs : partie des commentaires (word/comments.xml) illisible');
-  expect(sha(bad.versions[0]!.absolutePath)).toBe(badSha);
+  expect(sha(await versionLue(page, bad.versions[0]!))).toBe(badSha);
 
   // 4. Livrable produit par Project OS depuis un modèle à en-tête et pied ; export PDF ; chaque page les porte.
   const tpl = await api<{ versions: { id: string }[] }>(page, 'documents.importTemplate', { sourcePath: template, name: 'Note de suivi', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });

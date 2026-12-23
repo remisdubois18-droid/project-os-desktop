@@ -304,7 +304,7 @@ describe('mise à jour du logiciel', () => {
     // Version « précédente » : le noyau ne connaît que sa première migration, et les modules pas encore celles qui s'appuient sur une table
     // du noyau venue plus tard (`stored_contents`, D-500).
     const oldCore: BackendModule = { ...coreModule, migrations: coreModule.migrations.slice(0, 1) };
-    const needNewerCore = ['cardfiles.0002_contents', 'meetings.0013_contents'];
+    const needNewerCore = ['cardfiles.0002_contents', 'meetings.0013_contents', 'documents.0008_contents', 'projectcopy.0004_aside_contents'];
     const older = (m: BackendModule): BackendModule => (m.migrations?.some((x) => needNewerCore.includes(x.id)) ? { ...m, migrations: m.migrations.filter((x) => !needNewerCore.includes(x.id)) } : m);
     const oldApp = makeApp(root, [oldCore, ...BACKEND_MODULES.filter((m) => m.id !== 'core').map(older)]);
     await oldApp.call('workspace.create', { directory: dir, name: 'Ancien' });

@@ -50,6 +50,8 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
 import { fermerFiche } from './helpers/fiche';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -280,7 +282,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     // 3. Documents : présentation reçue, tableau corrigé dans Project OS (V2) ; PV PDF ajouté.
     await ongletProjet(page, 'Documents', { exact: true });
     const recu = await ajouterDocument(page, projectId, pptxRecu, 'Tableau du partenaire');
-    const recuV1 = sha(recu.versions[0]!.absolutePath);
+    const recuV1 = sha(await versionLue(page, recu.versions[0]!));
     await page.locator(`.documents-row[data-item-ref="${recu.item.ref}"]`).click();
     await page.locator(`.documents-document[data-document-ref="${recu.item.ref}"]`).getByTestId('document-native').click();
     const editor = page.getByTestId('native-editor');
@@ -290,8 +292,8 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await expect(editor).toHaveAttribute('data-native-version', '2');
     const recuApres = await api<DocumentDetail>(page, 'documents.get', { documentId: recu.item.id });
     expect(recuApres.versions.map((v) => v.version)).toEqual([1, 2]);
-    expect(readZipPart(recuApres.versions[1]!.absolutePath, 'ppt/slides/slide2.xml')).toContain('40 tablettes livrées');
-    expect(sha(recuApres.versions[0]!.absolutePath)).toBe(recuV1);
+    expect(readZipPart(await versionLue(page, recuApres.versions[1]!), 'ppt/slides/slide2.xml')).toContain('40 tablettes livrées');
+    expect(sha(await versionLue(page, recuApres.versions[0]!))).toBe(recuV1);
     await editor.getByRole('button', { name: 'Fermer', exact: true }).click();
     const pv = await ajouterDocument(page, projectId, pvPdf, 'PV de recette métier');
 
@@ -334,9 +336,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await slides.getByLabel('Présentation').selectOption({ label: pvName });
     await slides.locator('[data-slides-open]').click();
     await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 1 sur 3', { timeout: 30_000 });
-    const pubOpened = app.waitForEvent('window');
-    await m1.locator('[data-public-start]').click();
-    const pub = await pubOpened;
+    const pub = await ouvrirEcranPublic(app, () => m1.locator('[data-public-start]').click());
     await expect(pub.locator('#diapo')).toBeVisible({ timeout: 15_000 });
     await expect(pub.locator('#titre')).toHaveText('Recette métier');
     // Écran simulé (x = 1440) sans moniteur réel derrière : Windows replace la fenêtre plein écran sur un moniteur existant.

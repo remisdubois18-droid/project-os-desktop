@@ -5,7 +5,7 @@
  * en clair. Rien n'est recopié (CH-12) :
  * - tables du projet : `collectProject`, la règle unique du fichier du projet (aucune table propre au poste : ni son, ni
  *   transcriptions, ni brouillon à texte parlé ; citations d'enregistrement neutralisées jusque dans les événements) ;
- * - chemin d'une pièce : `resolveDocumentPath` (dossier partagé de l'entreprise compris) ; état sans suivre de lien :
+ * - chemin d'une pièce : `documentPath` (dossier partagé de l'entreprise compris) ; état sans suivre de lien :
  *   `lstatOrNull` et `fileStateOf` (règles de x-b1) ; empreinte calculée pendant la copie, jamais relue après coup ;
  * - destination : `prepareExportTarget` (appelant) et `streamExportFile` (temporaire exclusif puis renommage) ;
  * - libellés de l'écran : `documents.list`, `docReview.list`, `projectfile.relays` (appels imbriqués, lecture seule) ;
@@ -62,8 +62,10 @@ import { isWithinDirectory, realPathOf, requireAbsolute } from '../../util/paths
 import { isSafeArchivePath } from '../../../core/domain/archive-paths';
 import { MANIFEST_FILE } from '../../workspace/layout';
 import { parseJson } from '../../util/json';
-import { attachmentSource, DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
+import { attachmentSource, DOCUMENTS_FILES_PREFIX, documentPath, documentsFolderOf, insideWorkspace } from '../../workspace/integrity';
+import { keptDocument } from '../../workspace/document-contents';
 import { isWhole, keptContentsOf, type KeptContents } from '../../workspace/kept-contents';
+import { SharedPieces } from '../../workspace/shared-pieces';
 import { stateBeforeHash } from '../../workspace/shared-documents-diagnostic';
 import type { WorkspaceSession } from '../../workspace/session';
 import { collectProject } from '../projectfile/select';
@@ -71,7 +73,8 @@ import type { ModuleContext } from '../types';
 import { ENTITY_KIND_LABELS } from './audit';
 import { BACKUP_MAX_TOTAL_BYTES, FREE_SPACE_MARGIN_BYTES, freeSpace } from './archive';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
-import { cancelledError, throwIfAborted, yieldToLoop, type RunControl } from './operation';
+import { newStationWork, requireOpen } from './away';
+import { cancelledError, finishTemp, throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
 
 /** Table collectée (forme rendue par `collectProject`). */
@@ -101,6 +104,8 @@ interface PlannedPiece {
   size: number;
   sha256: string;
   entry: string;
+  /** Dans le dossier des documents d'un serveur : apportée sur le poste au moment de la copie. */
+  away?: boolean;
   /** `null` : à copier (l'empreinte lue pendant la copie dira `copied` ou `altered-copied`). */
   before: DossierPieceState | null;
   /** Racine de la pièce (dossier partagé ou dossier de l'espace) et préfixe de son chemin relatif, pour le relevé juste avant la copie. */
@@ -140,11 +145,13 @@ function pieceStateBeforeCopy(root: string, rootPrefix: string, relativePath: st
   return null;
 }
 
-/** Même relevé pour un contenu gardé par l'application, relu en entier : abîmé, il n'est pas rendu, donc jamais copié. */
+/** Même relevé pour un contenu gardé par l'application, relu en entier : abîmé ou illisible, il n'est jamais copié. */
 async function keptStateBeforeCopy(contents: KeptContents, sha256: string, size: number): Promise<DossierPieceState | null> {
-  const found = contents.find(sha256);
-  if (found === null) return 'missing';
-  return found.size === size && (await isWhole(contents, sha256)) ? null : 'altered';
+  try {
+    return (await isWhole(contents, sha256)) && contents.find(sha256)?.size === size ? null : 'altered';
+  } catch (e) {
+    return PosError.is(e) && e.code === 'NOT_FOUND' ? 'missing' : 'unverified';
+  }
 }
 
 /** Racine lisible (dossier partagé ou dossier de l'espace) : sinon, rien n'est prouvé absent et tout y est « non vérifié ». */
@@ -178,10 +185,12 @@ export interface DossierRun {
   /** `null` : dossier en clair (choisi après l'avertissement). */
   password: string | null;
   ctl: RunControl;
+  /** Dossier préparé sur le poste pour un serveur : refuse ce qu'il n'a pas la place de préparer. */
+  requireRoom?: ((bytes: number) => void) | undefined;
 }
 
 /** Fabrique le dossier à la destination contrôlée ; rend le résultat (la trace est posée par l'appelant). */
-export async function exportProjectDossier({ ctx, s, projectId, target, password, ctl }: DossierRun): Promise<ProjectDossierResult> {
+export async function exportProjectDossier({ ctx, s, projectId, target, password, ctl, requireRoom }: DossierRun): Promise<ProjectDossierResult> {
   const progress = (phase: string, doneBytes: number, totalBytes: number, currentEntry: string | null) => ctl.onProgress?.({ phase, doneBytes, totalBytes, currentEntry });
   progress(DOSSIER_PHASES.data, 0, 0, null);
 
@@ -233,20 +242,29 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const sharedFolder = documentsFolderOf(s.db);
   const workspaceDir = s.info.directory;
   const readable = new Map<string, boolean>();
+  const away = SharedPieces.of(sharedFolder, workspaceDir, ctl.signal);
   const pieces: PlannedPiece[] = [];
   for (const doc of docs) {
     const versions = versionRows.filter((v) => String(v.document_id) === doc.id).sort((a, b) => Number(a.version) - Number(b.version));
     for (const v of versions) {
       const relativePath = String(v.relative_path);
       const size = Number(v.size);
-      const inShared = sharedFolder !== null && relativePath.startsWith(DOCUMENTS_FILES_PREFIX);
-      const root = inShared ? sharedFolder : workspaceDir;
-      if (!readable.has(root)) readable.set(root, rootReadable(root));
+      const content = { rel: relativePath, sha256: String(v.sha256) };
+      const kept = keptDocument(s.db, content) !== null;
+      let inShared = sharedFolder !== null && relativePath.startsWith(DOCUMENTS_FILES_PREFIX);
       let absolutePath: string | null = null;
       let before: DossierPieceState | null;
-      try {
-        absolutePath = resolveDocumentPath(s.db, workspaceDir, relativePath);
-        before = readable.get(root) ? pieceStateBeforeCopy(root, inShared ? DOCUMENTS_FILES_PREFIX : '', relativePath, absolutePath, size) : 'unverified';
+      let root = inShared ? sharedFolder! : workspaceDir;
+      let onServer = false;
+      if (kept) before = null;
+      else try {
+        absolutePath = documentPath(s.db, workspaceDir, content);
+        // Espace de travail restauré : le fichier est revenu dans l'Espace de travail, pas dans le dossier commun.
+        if (inShared && absolutePath === insideWorkspace(workspaceDir, relativePath)) [inShared, root] = [false, workspaceDir];
+        onServer = inShared && away !== null;
+        if (!onServer && !readable.has(root)) readable.set(root, rootReadable(root));
+        if (onServer) before = null;
+        else before = readable.get(root) ? pieceStateBeforeCopy(root, inShared ? DOCUMENTS_FILES_PREFIX : '', relativePath, absolutePath, size) : 'unverified';
       } catch {
         // Chemin enregistré qui sort de son dossier (`confined`) : jamais lu.
         before = 'unverified';
@@ -258,6 +276,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         fileName: String(v.file_name),
         relativePath,
         absolutePath,
+        ...(kept ? { kept: String(v.sha256) } : {}),
+        ...(onServer ? { away: true } : {}),
         size,
         sha256: String(v.sha256),
         entry: pieceEntryName(folders.get(doc.id)!, Number(v.version), String(v.file_name)),
@@ -267,6 +287,15 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         state: before ?? 'copied',
       });
     }
+  }
+
+  const onServer = pieces.filter((p) => p.away === true);
+  if (away !== null && onServer.length > 0) {
+    const states = (await away.readable()) ? await away.states(onServer.map((p) => ({ path: p.relativePath, size: p.size })), () => throwIfAborted(ctl)) : null;
+    throwIfAborted(ctl);
+    requireOpen(s);
+    for (const p of onServer) p.before = states === null ? 'unverified' : (states.get(p.relativePath) ?? null);
+    for (const p of onServer) p.state = p.before ?? 'copied';
   }
 
   // Pièces jointes des cartes et des réunions (s36a2) : même traitement que les versions (chemin unique confiné à l'espace,
@@ -383,6 +412,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const generatedAt = now.toISOString();
   const allPieces = [...pieces, ...attachmentPieces];
   const totalBytes = allPieces.filter((p) => p.before === null).reduce((n, p) => n + p.size, 0);
+  requireRoom?.(totalBytes);
   let doneBytes = 0;
   const failure = 'L’archive du projet n’a pas pu être écrite.';
   const written = await streamExportFile(target, failure, async (temp) => {
@@ -393,6 +423,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     }
   });
   async function writeArchive(temp: string): Promise<void> {
+    let work: string | null = null;
     const writer = new StreamZipWriter(temp, password !== null ? { sink: new PosencSink(temp, new PosencEncryptor({ kind: 'dossier', password })) } : {});
     try {
       const contents = keptContentsOf(s.db);
@@ -418,15 +449,23 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         if (p.before !== null || (p.absolutePath === null && p.kept === undefined)) continue;
         // Relevé de nouveau juste avant la copie : une pièce retirée, changée ou devenue un lien depuis le premier relevé est dite,
         // sans refus de l'export et sans entrée écrite.
-        const again = p.kept === undefined ? pieceStateBeforeCopy(p.root, p.rootPrefix, p.relativePath, p.absolutePath!, p.size) : await keptStateBeforeCopy(contents!, p.kept, p.size);
+        let from = p.absolutePath;
+        let again: DossierPieceState | null;
+        if (p.away === true && away !== null) {
+          from = join((work ??= newStationWork('pièces d’un dossier de projet')), randomUUID());
+          const read = await away.read(p.relativePath, from);
+          throwIfAborted(ctl);
+          again = typeof read === 'string' ? read : read.size === p.size ? null : 'altered';
+        } else again = p.kept === undefined ? pieceStateBeforeCopy(p.root, p.rootPrefix, p.relativePath, p.absolutePath!, p.size) : await keptStateBeforeCopy(contents!, p.kept, p.size);
         if (again !== null) {
+          if (p.away === true) rmSync(from!, { force: true });
           p.state = again;
           doneBytes += p.size;
           continue;
         }
         const hash = createHash('sha256');
         try {
-          const source: EntrySource = p.kept === undefined ? { kind: 'file', path: p.absolutePath!, size: p.size } : { kind: 'blocks', size: p.size, read: () => contents!.blocks(p.kept!) };
+          const source: EntrySource = p.kept === undefined ? { kind: 'file', path: from!, size: p.size } : { kind: 'blocks', size: p.size, read: () => contents!.blocks(p.kept!) };
           await drive(p.entry, source, (c) => hash.update(c));
         } catch (e) {
           // Panne de la destination (disque plein, clé retirée) : l'erreur reste celle de l'écriture, dite plus bas.
@@ -436,6 +475,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           const what = p.attachment ? `La pièce jointe « ${p.fileName} » (${p.attachment.item})` : `La pièce « ${p.fileName} » (version ${p.version})`;
           throw new PosError('VALIDATION', `${what} a changé ou est devenue illisible pendant l’écriture de l’archive : rien n’a été écrit. Recommencez l’export.`, { entry: p.entry });
         }
+        // Une pièce à la fois sur le poste : elle y est en clair.
+        if (p.away === true) rmSync(from!, { force: true });
         // Même taille, autre empreinte (vue à l'écriture) : copiée, marquée ; ne vaut pas preuve.
         p.archiveSha256 = hash.digest('hex');
         p.state = p.archiveSha256 === p.sha256 ? 'copied' : 'altered-copied';
@@ -563,6 +604,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       writer.finish();
     } finally {
       writer.close();
+      if (work !== null) finishTemp(work);
     }
   }
 
@@ -626,6 +668,10 @@ export interface DossierCheckRun {
   ctl: RunControl;
 }
 
+export const INSIDE_ANY_WORKSPACE = 'La destination est dans le dossier d’un espace Project OS : choisissez un emplacement hors de tout espace. Rien n’a été écrit.';
+export const INSIDE_OPEN_WORKSPACE = 'La copie du dossier doit être écrite en dehors du dossier de l’espace ouvert. Rien n’a été écrit.';
+export const OVER_READ_DOSSIER = 'La copie déchiffrée ne peut pas remplacer le dossier lu : choisissez un autre nom. Rien n’a été écrit.';
+
 /**
  * Refuse une destination située dans le dossier d'un espace Project OS, **ouvert ou non** : un dossier qui porte le manifeste
  * d'un espace (`MANIFEST_FILE`), sur le chemin réel de la destination ou de l'un de ses dossiers parents existants.
@@ -635,7 +681,7 @@ function refuseInsideAnyWorkspace(target: string): void {
   for (;;) {
     const st = lstatOrNull(dir);
     if (st?.isDirectory() && existsSync(join(dir, MANIFEST_FILE))) {
-      throw new PosError('VALIDATION', 'La destination est dans le dossier d’un Espace de travail Project OS : choisissez un autre emplacement. Rien n’a été écrit.', { path: target });
+      throw new PosError('VALIDATION', INSIDE_ANY_WORKSPACE, { path: target });
     }
     const parent = dirname(dir);
     if (parent === dir) return;
@@ -653,7 +699,7 @@ function writeFailure(e: unknown, failure: string): PosError {
 /** Refus d'une destination dans l'espace ouvert (règle commune `isWithinDirectory`, chemin réel), sans « (e) » dans la phrase. */
 function refuseInsideOpenWorkspace(workspaceDir: string | null, target: string): void {
   if (workspaceDir && isWithinDirectory(workspaceDir, target)) {
-    throw new PosError('VALIDATION', 'La copie de l’archive doit être écrite en dehors du dossier de l’Espace de travail ouvert. Rien n’a été écrit.', { path: target });
+    throw new PosError('VALIDATION', INSIDE_OPEN_WORKSPACE, { path: target });
   }
 }
 
@@ -743,8 +789,8 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
       const wanted = requireAbsolute(run.output.destination, 'C:\\Users\\vous\\Documents\\dossier.zip');
       refuseInsideOpenWorkspace(run.workspaceDir, wanted);
       // Jamais par-dessus le fichier lu (R3).
-      if (realPathOf(wanted) === realPathOf(path)) throw new PosError('VALIDATION', 'La copie déchiffrée ne peut pas remplacer l’archive lue : choisissez un autre nom. Rien n’a été écrit.', { path: wanted });
-      zipTarget = prepareExportTarget(run.output.destination, { workspaceDir: run.workspaceDir, overwrite: run.output.overwrite, what: 'La copie de l’archive', example: 'C:\\Users\\vous\\Documents\\dossier.zip' });
+      if (realPathOf(wanted) === realPathOf(path)) throw new PosError('VALIDATION', OVER_READ_DOSSIER, { path: wanted });
+      zipTarget = prepareExportTarget(run.output.destination, { workspaceDir: run.workspaceDir, overwrite: run.output.overwrite, what: 'La copie du dossier', example: 'C:\\Users\\vous\\Documents\\dossier.zip' });
       refuseInsideAnyWorkspace(zipTarget.path);
     } else if (run.output?.kind === 'directory') {
       dirTarget = prepareDirectoryTarget(run.output.destination, run.workspaceDir);

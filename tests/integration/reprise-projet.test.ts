@@ -2,29 +2,37 @@
  * D-485, chantier `reprise-projet`, demande A : reprendre un projet depuis son dossier. Vrais Espaces de travail, chacun avec son
  * application, ses réglages et son coffre ; un vrai dossier temporaire tient lieu de partage. Aucun vrai serveur de fichiers ici.
  */
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { projectKeysOf } from '../../src/backend/modules/projectcopy';
 import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
+import { CONVERTER_ENV, resetConverterCache } from '../../src/backend/modules/documents/converter';
+import { sha256Hex } from '../../src/backend/modules/projectcopy/crypto';
 import { keyFileWithPassword, parseKeyFile, serializeKeyFile } from '../../src/backend/modules/projectcopy/key-file';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { projectFolderService } from '../../src/backend/modules/projectfolder';
 import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
 import { ASIDE_TABLE, hasHeldFiles, liveEvent, settleAsideFiles } from '../../src/backend/workspace/aside-events';
+import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 import { findOrphanFiles } from '../../src/backend/workspace/orphan-files';
 import { parseProjectCopyName, projectKeyFileName, type FolderChoice, type FolderOpened, type FolderProof, type FolderTaken } from '../../src/core/contracts/project-copy';
 import { PROJECT_FOLDER_MARKER } from '../../src/core/contracts/project-folder';
 import { SPOKEN_SECTION_KEY } from '../../src/core/meetings/spoken';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { writeFakeConverter } from '../fixtures/formats/fake-converter';
+import { SEAL_PACE } from '../../src/backend/workspace/seal-existing';
+import { fichierGarde, lire, lireVersion, remettreEnClair } from '../helpers/magasin';
 import { demenagementMethod, METHOD_KEY, seedDemenagement, seedExtras, spaceFingerprint, sql, testEnv, type TestEnv } from './f1a-montage';
 
 type Station = { app: BackendApp; directory: string; secrets: MemorySecretStore; name: string };
 const SPACE_PW = 'essai-chiffrement';
 const PROJECT_PW = 'essai-du-projet-ouvert';
 const TIMES = { ...COPY_TIMES };
+const PACE = { ...SEAL_PACE };
 
 let env: TestEnv;
 let folder: string;
@@ -53,6 +61,8 @@ const deposit = async (x: Station, projectId: string) => {
   expect(state).toMatchObject({ status: 'upToDate' });
   return state;
 };
+/** Contenu gardé par cet Espace de travail (D-500), même si seule une suite mise de côté le cite. */
+const keptText = (x: Station, sha256: string): string => lire(keptContentsOf(x.app.requireSession().db)!, { sha256 });
 const copies = (path = folder) => readdirSync(join(path, '.project-os')).filter((n) => parseProjectCopyName(n) !== null).sort();
 const open = (x: Station, proof: FolderProof | null, accepted: string[] = [], folderPath = folder): Promise<FolderOpened> => call(x, 'projectcopy.open', { folderPath, ...proof, accepted });
 /** Ouvre, reconnaît tous les signataires montrés, et ouvre de nouveau : le parcours de l'écran. */
@@ -89,6 +99,8 @@ async function withPassword(x: Station, projectId: string): Promise<void> {
 
 beforeEach(() => {
   Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000 });
+  // Un fichier remis en clair pour l'essai le reste : le passage qui suit l'ouverture a ses propres essais.
+  Object.assign(SEAL_PACE, { startMs: 24 * 3600_000 });
   env = testEnv();
   folder = join(env.root, 'entreprise', 'École');
   mkdirSync(folder, { recursive: true });
@@ -96,6 +108,7 @@ beforeEach(() => {
 afterEach(() => {
   delete COPY_HOOKS.step;
   Object.assign(COPY_TIMES, TIMES);
+  Object.assign(SEAL_PACE, PACE);
   env.cleanup();
 });
 
@@ -128,7 +141,7 @@ describe('ordinateur neuf', () => {
     expect(spaceFingerprint(b.app.requireSession().db)).toBe(empty);
 
     const taken = await take(b, proof);
-    expect(taken).toMatchObject({ projectId, projectName: 'Déménagement', mode: 'created', missing: [], versionsLeft: 2, unsettled: null });
+    expect(taken).toMatchObject({ projectId, projectName: 'Déménagement', mode: 'created', missing: [], versionsLeft: 0, versionsComing: 2, unsettled: null });
     const after = rowsOf(b, projectId);
     // Seules traces ajoutées : la reprise et son motif.
     const added = after.events!.map((e) => JSON.parse(e) as { actor_name: string; action: string }).filter((e) => e.actor_name === 'Bob');
@@ -145,7 +158,10 @@ describe('ordinateur neuf', () => {
     const motive = sql<{ changes: string }>(b.app, "SELECT changes FROM events WHERE action = 'relay_taken_over'");
     expect(motive).toHaveLength(1);
     expect(motive[0]!.changes).toContain('Reprise pour l’essai');
-    // La sauvegarde ne réclame pas les anciennes versions restées sur l'ordinateur perdu.
+    // Les anciennes versions ont été reprises du dossier : elles s'ouvrent, et la sauvegarde les emporte.
+    expect(await call(b, 'projectcopy.state', { projectId })).toMatchObject({ versions: { total: 2, left: 0, unfit: 0, absent: 0 } });
+    const carried = sql<{ path: string }>(b.app, 'SELECT relative_path AS path FROM document_versions');
+    expect(carried.map(({ path }) => lireVersion(b.app, path) !== null)).toEqual([true, true]);
     await call(b, 'backup.create', { destination: join(env.root, 'sauvegardes') });
   });
 
@@ -480,8 +496,8 @@ describe('ce que l’autre suite n’a pas', () => {
     expect(opened.continuations[0]!.staysHere).toEqual(['1 document ou pièce jointe, dont le fichier reste où il est']);
     await take(a, null);
     const { db, info } = a.app.requireSession();
-    const [version] = sql<{ path: string }>(a.app, 'SELECT path FROM project_files_aside');
-    expect(readFileSync(join(info.directory, version!.path), 'utf8')).toBe('Contenu d’Alice');
+    const [version] = sql<{ sha256: string }>(a.app, 'SELECT sha256 FROM project_files_aside');
+    expect(keptText(a, version!.sha256)).toBe('Contenu d’Alice');
     expect(findOrphanFiles(db, info.directory)).toEqual([]);
     await deposit(a, projectId);
     // Sa suite revient : la version enregistrée est de nouveau celle du document.
@@ -505,11 +521,13 @@ describe('ce que l’autre suite n’a pas', () => {
     await take(a, null);
     const tables = ['project_events_aside', 'project_rows_aside', 'project_files_aside', 'meeting_private_notes'];
     for (const table of tables) expect(sql(a.app, `SELECT 1 FROM ${table}`).length, table).toBeGreaterThan(0);
-    const place = join(info.directory, 'files', 'documents', item.id);
+    const [{ sha256 } = { sha256: '' }] = sql<{ sha256: string }>(a.app, 'SELECT sha256 FROM project_files_aside');
+    const place = fichierGarde({ db, info }, sha256);
     expect(existsSync(place)).toBe(true);
     await eraseProject(a);
     for (const table of [...tables, 'project_takes_begun', 'trash_pending_files']) expect(sql(a.app, `SELECT 1 FROM ${table}`), table).toEqual([]);
     expect(existsSync(place)).toBe(false);
+    expect(existsSync(join(info.directory, 'files', 'documents', item.id))).toBe(false);
     for (const { data } of sql<{ data: string }>(a.app, 'SELECT data FROM events WHERE entity_id IN (?, ?)', item.id, mine)) expect(data).toContain('purged');
   });
 
@@ -573,10 +591,14 @@ describe('ce que l’autre suite n’a pas', () => {
   };
   const newVersion = (x: Station, documentId: string, text: string) => call(x, 'documents.importVersion', { documentId, sourcePath: written(text) });
   const versions = (x: Station, documentId: string) =>
-    sql<{ path: string; version: number }>(x.app, 'SELECT relative_path AS path, version FROM document_versions WHERE document_id = ? ORDER BY version', documentId).map(({ path, version }) => {
-      const at = join(x.app.requireSession().info.directory, path);
-      return `${version} ${existsSync(at) ? readFileSync(at, 'utf8') : 'restée ailleurs'}`;
-    });
+    sql<{ path: string; version: number }>(x.app, 'SELECT relative_path AS path, version FROM document_versions WHERE document_id = ? ORDER BY version', documentId).map(({ path, version }) => `${version} ${lireVersion(x.app, path) ?? 'restée ailleurs'}`);
+  /** Met en clair la dernière version de ce document, comme dans un Espace de travail d'avant D-500. */
+  const inClear = (x: Station, documentId: string): string =>
+    remettreEnClair(x.app, sql<{ path: string }>(x.app, 'SELECT relative_path AS path FROM document_versions WHERE document_id = ? ORDER BY version DESC LIMIT 1', documentId)[0]!.path);
+  const newClearVersion = async (x: Station, documentId: string, text: string) => {
+    await newVersion(x, documentId, text);
+    return inClear(x, documentId);
+  };
   /** La sauvegarde relit chaque fichier attendu : elle refuse un fichier manquant ou différent. */
   const backUp = (x: Station, name: string) => call(x, 'backup.create', { destination: join(env.root, `${name}.posbackup`), password: `${PROJECT_PW}-sauvegarde` });
 
@@ -629,18 +651,21 @@ describe('ce que l’autre suite n’a pas', () => {
     await deposit(b, projectId);
     const { opened } = await openAll(a, null);
     expect(opened.continuations).toMatchObject([{ relation: 'split', problems: [], staysHere: ['1 version enregistrée d’un document'] }]);
-    expect(await take(a, null)).toMatchObject({ mode: 'updated', versionsLeft: 1 });
-    expect(versions(a, id)).toEqual(['1 restée ailleurs', '2 restée ailleurs']);
+    expect(await take(a, null)).toMatchObject({ mode: 'updated', versionsLeft: 0, versionsComing: 1 });
+    expect(versions(a, id)).toEqual(['1 Première version', '2 restée ailleurs']);
+    // Rapportée du dossier par le premier dépôt, puis mise de côté à son tour.
+    await deposit(a, projectId);
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux de Bob']);
     const { db, info } = a.app.requireSession();
-    const [kept] = sql<{ path: string }>(a.app, 'SELECT path FROM project_files_aside');
-    expect(readFileSync(join(info.directory, kept!.path), 'utf8')).toBe('Deux d’Alice');
+    const [kept] = sql<{ sha256: string }>(a.app, 'SELECT sha256 FROM project_files_aside');
+    expect(keptText(a, kept!.sha256)).toBe('Deux d’Alice');
     expect(findOrphanFiles(db, info.directory)).toEqual([]);
     await backUp(a, 'suite-de-bob');
     await newVersion(a, id, 'Trois, après Bob');
     await deposit(a, projectId);
     const again = (o: FolderOpened) => o.continuations.findIndex((c) => c.setAside);
     await take(a, null, again);
-    expect(versions(a, id)).toEqual(['1 restée ailleurs', '2 Deux d’Alice']);
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux d’Alice']);
     await backUp(a, 'suite-d-alice');
     intact(a);
   });
@@ -653,18 +678,76 @@ describe('ce que l’autre suite n’a pas', () => {
     await deposit(b, projectId);
     await take(a, null);
     await newVersion(a, id, 'Deux, après Bob');
-    expect(versions(a, id)).toEqual(['1 restée ailleurs', '2 Deux, après Bob']);
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux, après Bob']);
     // Supprimé pour de bon : ce qui en était gardé à part l'est aussi.
-    const [kept] = sql<{ path: string }>(a.app, 'SELECT path FROM project_files_aside');
+    const [kept] = sql<{ sha256: string }>(a.app, 'SELECT sha256 FROM project_files_aside');
+    const place = fichierGarde(a.app.requireSession(), kept!.sha256);
+    expect(existsSync(place)).toBe(true);
     await erase(a, id);
     expect(sql(a.app, 'SELECT 1 FROM project_files_aside')).toEqual([]);
-    expect(existsSync(join(a.app.requireSession().info.directory, kept!.path))).toBe(false);
+    expect(existsSync(place)).toBe(false);
   });
 
-  it('coupure avant le rangement des versions : repris à l’ouverture suivante', async () => {
+  it('suite mise de côté : ses pièces, ses versions et leur fichier d’origine sont dans la sauvegarde ; restaurée, la suite revient et tout s’ouvre', async () => {
     const id = await sharedDocument();
     await call(a, 'projectfolder.recover', { projectId });
     await newVersion(a, id, 'Deux d’Alice');
+    const task = await work(a, projectId, 'Par Alice, avec une pièce');
+    writeFileSync(join(env.root, 'plan.txt'), 'Plan d’Alice');
+    await call(a, 'cardfile.add', { itemId: task, sourcePath: join(env.root, 'plan.txt') });
+    // Fichier d'origine d'un ancien format, gardé avec la version importée.
+    const saved = process.env[CONVERTER_ENV];
+    process.env[CONVERTER_ENV] = writeFakeConverter(mkdtempSync(join(env.root, 'conv-')));
+    resetConverterCache();
+    const old = join(env.root, 'cadrage.doc');
+    cpSync(join(CORPUS_DIR, 'texte', 'note.docx'), old);
+    const imported = await call(a, 'documents.importFile', { projectId, typeKey: 'document', sourcePath: old, title: 'Cadrage' }).finally(() => {
+      if (saved === undefined) delete process.env[CONVERTER_ENV];
+      else process.env[CONVERTER_ENV] = saved;
+      resetConverterCache();
+    });
+    await newVersion(b, id, 'Deux de Bob');
+    await deposit(b, projectId);
+    await take(a, null);
+    const aside = (x: Station) => sql<{ sha256: string }>(x.app, "SELECT sha256 FROM stored_contents WHERE use = 'project_aside' ORDER BY sha256").map((r) => r.sha256);
+    const ofAlice = [Buffer.from('Deux d’Alice'), Buffer.from('Plan d’Alice'), readFileSync(old)].map(sha256Hex);
+    // Deux versions, une pièce et un fichier d'origine, celui-ci égal à sa version : le convertisseur d'essai recopie.
+    expect(aside(a)).toHaveLength(4);
+    expect([...new Set(aside(a))].sort()).toEqual([...ofAlice].sort());
+    await backUp(a, 'deux-suites');
+
+    const secrets = new MemorySecretStore();
+    const app = env.makeApp({ settingsDir: join(env.root, 'reglages-restaure'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Alice', secrets });
+    const directory = join(env.root, 'espaces', 'restaure');
+    await call({ app }, 'backup.restore', { path: join(env.root, 'deux-suites.posbackup'), password: `${PROJECT_PW}-sauvegarde`, directory });
+    await call({ app }, 'workspace.open', { directory, password: SPACE_PW });
+    const r: Station = { app, directory, secrets, name: 'Alice' };
+    const again = (o: FolderOpened) => o.continuations.findIndex((c) => c.setAside);
+    // Leur fichier n'est plus dans le dossier : c'est dit, et leur contenu gardé dans la sauvegarde le remet.
+    expect((await take(r, proof, again)).missing).toEqual(['DOC-2 « Cadrage »', '« plan.txt » (A-3 Par Alice, avec une pièce)']);
+    expect(titles(r, projectId)).toEqual(expect.arrayContaining(['Par Alice, avec une pièce', 'Cadrage']));
+    expect(versions(r, id)).toEqual(['1 Première version', '2 Deux d’Alice']);
+    const list = async () => ((await call(r, 'cardfile.list', { itemId: task })) as { files: { id: string; absolutePath: string }[] }).files[0]!;
+    const piece = await list();
+    rmSync(piece.absolutePath, { force: true });
+    await call(r, 'projectfolder.recreateAttachment', { fileId: piece.id });
+    for (const params of [{}, { versionId: imported.versions[0].id }]) {
+      const opened = await call(r, 'documents.pathToOpen', { documentId: imported.item.id, ...params });
+      expect(sha256Hex(readFileSync(opened.path))).toBe(imported.versions[0].sha256);
+    }
+    expect(readFileSync(piece.absolutePath, 'utf8')).toBe('Plan d’Alice');
+    const target = join(env.root, 'origine.doc');
+    await call(r, 'documents.exportOriginal', { documentId: imported.item.id, versionId: imported.versions[0].id, targetPath: target });
+    expect(readFileSync(target).equals(readFileSync(old))).toBe(true);
+    // C'est au tour de la version de Bob, restée chez lui.
+    expect(aside(r)).toEqual([sha256Hex(Buffer.from('Deux de Bob'))]);
+    expect(sql(r.app, "SELECT 1 FROM stored_contents WHERE use = 'document_original'")).toHaveLength(1);
+  });
+
+  it('versions en clair d’avant, coupure avant le rangement des versions : repris à l’ouverture suivante', async () => {
+    const id = await sharedDocument();
+    await call(a, 'projectfolder.recover', { projectId });
+    await newClearVersion(a, id, 'Deux d’Alice');
     await newVersion(b, id, 'Deux de Bob');
     await deposit(b, projectId);
     await take(a, null);
@@ -681,7 +764,7 @@ describe('ce que l’autre suite n’a pas', () => {
   const twoSecondVersions = async () => {
     const id = await sharedDocument();
     await call(a, 'projectfolder.recover', { projectId });
-    await newVersion(a, id, 'Deux d’Alice');
+    await newClearVersion(a, id, 'Deux d’Alice');
     await work(b, projectId, 'Encore Bob');
     await deposit(b, projectId);
     await take(a, null);
@@ -694,10 +777,13 @@ describe('ce que l’autre suite n’a pas', () => {
     return take(a, null, (o) => o.continuations.findIndex((c) => c.setAside));
   };
 
-  it('fichier retenu pendant le rangement : une nouvelle version attend, sans jamais prendre sa place', async () => {
+  it('fichier retenu pendant le rangement : une nouvelle version ne le confond pas avec le sien', async () => {
     const { id, kept, origin } = await twoSecondVersions();
     renameSync(kept, origin);
-    expect(await refusal(newVersion(a, id, 'Deux, après Bob'))).toMatchObject({ code: 'CONFLICT' });
+    // Elle va dans le magasin : la place encore prise ne la gêne pas, et n'est pas prise pour elle.
+    await newVersion(a, id, 'Deux, après Bob');
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux, après Bob']);
+    await backUp(a, 'fichier-retenu');
     expect(readFileSync(origin, 'utf8')).toBe('Deux d’Alice');
     const { db, info } = a.app.requireSession();
     settleAsideFiles(db, info.directory, () => {
@@ -706,9 +792,9 @@ describe('ce que l’autre suite n’a pas', () => {
     expect(hasHeldFiles(db)).toBe(true);
     settleAsideFiles(db, info.directory);
     expect(hasHeldFiles(db)).toBe(false);
-    await newVersion(a, id, 'Deux, après Bob');
     expect(readFileSync(kept, 'utf8')).toBe('Deux d’Alice');
-    expect(readFileSync(origin, 'utf8')).toBe('Deux, après Bob');
+    expect(existsSync(origin)).toBe(false);
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux, après Bob']);
   });
 
   it('dossier de documents commun réglé entre-temps : la version qui revient y est déposée', async () => {
@@ -738,7 +824,7 @@ describe('ce que l’autre suite n’a pas', () => {
   it('version abîmée avant la mise de côté : elle reste signalée quand sa suite revient', async () => {
     const id = await sharedDocument();
     await call(a, 'projectfolder.recover', { projectId });
-    await newVersion(a, id, 'Deux d’Alice');
+    await newClearVersion(a, id, 'Deux d’Alice');
     const { info } = a.app.requireSession();
     const [v] = sql<{ path: string }>(a.app, 'SELECT relative_path AS path FROM document_versions WHERE document_id = ? AND version = 2', id);
     const at = join(info.directory, v!.path);

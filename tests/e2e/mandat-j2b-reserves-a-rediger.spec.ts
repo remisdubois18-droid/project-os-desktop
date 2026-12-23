@@ -17,7 +17,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { overwriteFile } from '../helpers/remplacer-fichier';
+import { abimerVersion } from './helpers/magasin';
 import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>;
@@ -174,7 +174,7 @@ test('visa avec réserves exclu par la méthode, sections « à rédiger » mont
   await expect(page.locator('.project-history')).toContainText('Preuve gardée avec la décision : « PV de recette » version 2');
 
   // Panne : la version 2 est altérée sur le disque. L'encart ne dit plus de nombre (jamais 0) ; le circuit et ses visas restent.
-  overwriteFile(v2.absolutePath, 'fichier altéré');
+  await abimerVersion(page, v2);
   await ongletProjet(page, 'Documents');
   await page.getByRole('button', { name: /PV-1 PV de recette/ }).first().click();
   await page.getByRole('button', { name: 'Fiche et statut' }).click();

@@ -18,9 +18,9 @@ export function serveGestures(answer: (message: FromProgram) => void, after: (id
     const late = () => dropped.has(id) || isDead();
     const tick: Tick = {
       late,
-      alive: () => {
+      alive: (moved) => {
         if (late()) throw new Abandoned();
-        answer({ id, alive: true });
+        answer(moved === undefined ? { id, alive: true } : { id, alive: true, moved });
       },
     };
     const gesture = GESTURES[message.do as GestureName] as (args: unknown, tick: Tick) => Promise<unknown>;

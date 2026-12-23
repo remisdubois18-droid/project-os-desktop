@@ -298,7 +298,7 @@ sont modifiables ; chaque enregistrement fait une nouvelle version, et l’édit
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
 l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
-**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une ancienne version en lecture seule. Les
+**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une copie en lecture seule de cette ancienne version, retirée à la fermeture de l’espace. Les
 versions ne sont jamais remplacées.
 
 - Au retour dans l’application, le relevé est automatique et rapide : une copie dont la taille et les dates n’ont pas
@@ -547,7 +547,8 @@ donner un dossier, où vous voulez : sur le PC, sur un serveur ou dans un dossie
 - Un compte rendu modifié ou effacé dans le dossier ne change rien dans Project OS, et n’est pas récrit.
 - Si le dossier est absent quand vous validez un compte rendu, la validation se fait. Le fichier est écrit au retour du dossier.
 - Vos fichiers déjà présents ne sont ni remplacés, ni déplacés, ni effacés.
-- Les anciennes versions des documents restent dans l’Espace de travail pour l’instant.
+- Les anciennes versions des documents restent dans l’Espace de travail, chiffrées. Le dossier en reçoit une copie, qui ne se lit pas sans
+  Project OS.
 - Fermez Word avant de déplacer un projet : un document ouvert est nommé, et rien ne commence.
 
 | Ce que vous voyez | Que faire |
@@ -583,6 +584,9 @@ en entier celle du dossier. Les trois dernières sont gardées.
 - Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.
 - Dossier absent : vous travaillez comme d’habitude. La copie se fait au retour du dossier.
 
+**Anciennes versions des documents.** Elles suivent la copie, peu à peu, chacune dans un fichier chiffré à part. La carte dit combien y sont
+déjà. Un document supprimé définitivement les emporte. Celles qui étaient dans le dossier des documents commun y restent, sans être copiées ici. Le dossier grossit donc avec le temps : il garde tout l’historique des documents.
+
 | Ce que vous voyez | Ce que cela veut dire |
 | --- | --- |
 | **En attente** | La copie n’a pas pu se faire. La raison est à côté. Project OS réessaie tout seul. |
@@ -613,8 +617,10 @@ les copies suivantes. Pour l’écarter :
 2. Faites retirer à cette personne l’accès au dossier.
 
 Les copies faites ensuite ne s’ouvrent plus avec l’ancien mot de passe. Les copies déjà faites, et ce qu’elle a lu ou copié, restent lisibles pour
-elle. Votre Espace de travail et sa feuille de secours ouvrent toujours le projet. Une personne qui garde une ancienne sauvegarde de votre Espace de travail, avec son mot
-de passe ou sa feuille de secours, ouvre encore ce projet. Pour elle, seul l’accès au dossier compte.
+elle. Votre espace et sa feuille de secours ouvrent toujours le projet.
+
+**Une personne garde une ancienne sauvegarde de votre espace ?** Ce geste ne suffit pas : renouvelez la clé de tous vos projets
+([Renouveler la clé des projets](02-espace-sauvegarde.md#renouveler-la-clé-des-projets)).
 
 **Des copies « faites avec une autre clé », à l’ouverture d’un dossier.** L’ancienne clé du projet a pu être remise dans le dossier. Il peut manquer des changements récents. Demandez à la personne qui tenait le projet. Si vous le reprenez, changez ensuite sa clé.
 
@@ -636,7 +642,8 @@ prouver que vous pouvez l’ouvrir.
    vous le reprenez : c’est écrit au Journal.
 
 Vos fichiers ne bougent pas : ils restent dans le dossier. **Ne reviennent pas** : le son, les transcriptions, les notes privées, les temps passés,
-les affectations, les taux, et les anciennes versions des documents. Les fiches de personnes, les jours de travail, les modèles, les connexions et
+les affectations et les taux. Les anciennes versions des documents reviennent du dossier dans les minutes qui suivent ; celles que l’autre
+ordinateur n’avait pas encore copiées y restent, et l’écran dit combien. Les fiches de personnes, les jours de travail, les modèles, les connexions et
 les extensions se règlent sur chaque ordinateur.
 
 **Le projet a changé des deux côtés ?** Les deux suites sont montrées côte à côte, avec leurs dates et ce que chacune a de plus. Vous choisissez
@@ -661,7 +668,8 @@ modèles sont dans l’Espace de travail. Vous pouvez les ranger dans un dossier
 
 1. **Choisir un dossier…** : un dossier **vide**, en dehors du dossier de l’Espace de travail. ProjectOS le contrôle (joignable, droit d’écrire) puis **copie** les documents existants en vérifiant leur empreinte.
    Il n’écrase rien et ne supprime rien : en cas de fichier différent déjà présent, la copie est refusée et le réglage
-   reste inchangé. Les anciennes copies restent dans l’Espace de travail, inutilisées.
+   reste inchangé. Les anciennes copies restent dans l’espace.
+   Les versions et les modèles rangés dans ce dossier y sont **lisibles sans Project OS** par toute personne qui y a accès : ils ne sont pas chiffrés.
    - **Éléments refusés.** ProjectOS ne lit ni n’écrit jamais à travers un lien, un dossier qui mène ailleurs, un fichier
      qui a un autre nom sur le disque (lien physique) ou un disque monté sans lettre de lecteur qui n’est pas autorisé sur
      ce poste. Un tel élément, dans l’ancien dossier ou dans le nouveau, n’est pas copié : il est **listé à l’écran**, avec

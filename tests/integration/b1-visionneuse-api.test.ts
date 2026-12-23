@@ -20,6 +20,7 @@ import { estLibreOffice, exigerLibreOffice } from '../helpers/exigence-composant
 import { writePptx } from '../fixtures/formats/pptx-builder';
 import { makeGif, makeJpeg, makePng, makeWebp } from '../fixtures/visionneuse/image-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
+import { surDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -154,7 +155,7 @@ describe('(c) intégrité : jamais d’octets d’une version altérée', () => 
   it('version altérée sur le disque : WORKSPACE_INVALID, aucun octet', async () => {
     const doc = await importBytes('alt.pdf', makePdf(2));
     const v = doc.versions[0]!;
-    const abs = join(app.requireSession().info.directory, ...v.relativePath.split('/'));
+    const abs = surDisque(app, v.absolutePath);
     expect(existsSync(abs)).toBe(true);
     const { chmodSync } = await import('node:fs');
     chmodSync(abs, 0o644);

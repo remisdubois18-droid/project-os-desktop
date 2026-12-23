@@ -34,8 +34,7 @@ import { hostname } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { PosError } from '../../../core/contracts/errors';
-import { writePrivateFileDurable } from '../../util/files';
-import { renameWithRetrySync } from './archive';
+import { renameWithRetrySync, writePrivateFileDurable } from '../../util/files';
 
 export const SCHEDULE_DIR = 'backup';
 export const SCHEDULE_FILE = 'programmation.json';
