@@ -286,7 +286,7 @@ describe.skipIf(!available)('LibreOffice sous Linux : aucun réseau avec le prof
         const child = spawn(soffice, [`-env:UserInstallation=${pathToFileURL(join(plainOut, 'profil')).href}`, '--headless', '--convert-to', 'pdf', '--outdir', plainOut, linked], { stdio: 'ignore' });
         const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('Le témoin LibreOffice n’a pas terminé.')); }, 120_000);
         child.once('error', (e) => { clearTimeout(timer); reject(e); });
-        child.once('close', (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(new Error(`Témoin LibreOffice : code ${code}`)); });
+        child.once('close', (code) => { clearTimeout(timer); if (code === 0) resolve(); else reject(new Error(`Témoin LibreOffice : code ${code}`)); });
       });
       expect(hits).toBeGreaterThan(0);
       hits = 0;

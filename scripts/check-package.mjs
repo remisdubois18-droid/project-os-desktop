@@ -602,17 +602,6 @@ export function inspectShippedPins(dir) {
   return pinsProblems(resources, pins, win ? 'win32-x64' : 'linux-x64');
 }
 
-/** Empreinte d'un gros fichier sans le charger en entier. */
-function sha256File(path) {
-  const hash = createHash('sha256');
-  const fd = openSync(path, 'r');
-  try {
-    const buf = Buffer.alloc(8 * 1024 * 1024);
-    for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0;) hash.update(buf.subarray(0, n));
-  } finally { closeSync(fd); }
-  return hash.digest('hex');
-}
-
 /**
  * `resources/engine` du paquet (extraResources du moteur de transcription local, SEC-H-3) :
  *   - aucun modèle livré (`models/`, D-334) ;

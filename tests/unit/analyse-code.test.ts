@@ -47,6 +47,36 @@ describe('analyse du code : pièges refusés', () => {
     expect(r.out).toMatch(/no-unreachable/);
   });
 
+  it('règles de justesse : expression sans effet et variable jamais lue refusées', () => {
+    const dir = tree({ 'j.ts': 'export function f(a: boolean, g: () => void): void {\n  let n = 0;\n  n++;\n  a && g();\n}\n' });
+    const r = lint(join(dir, 'j.ts'));
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/no-unused-expressions/);
+    expect(r.out).toMatch(/no-unused-vars/);
+  });
+
+  it('un bloc d’erreur vide : refusé, sauf s’il dit pourquoi', () => {
+    const texte = (corps: string) => `export function f(g: () => void): void {\n  try {\n    g();\n  } catch {${corps}}\n}\n`;
+    const dir = tree({ 'vide.ts': texte(''), 'dit.ts': texte(' /* déjà fermé */ ') });
+    const vide = lint(join(dir, 'vide.ts'));
+    expect(vide.status).toBe(1);
+    expect(vide.out).toMatch(/no-empty/);
+    expect(lint(join(dir, 'dit.ts')).status).toBe(0);
+  });
+
+  it('deux fichiers qui s’importent l’un l’autre : refusés, sauf pour un type seul', () => {
+    const dir = tree({
+      'a.ts': "import { b } from './b';\nexport const a = 1;\nexport const c = (): number => b;\n",
+      'b.ts': "import { a } from './a';\nexport const b = a + 1;\n",
+      't.ts': "import type { U } from './u';\nexport type T = U | null;\nexport const t = 1;\n",
+      'u.ts': "import { t } from './t';\nexport type U = string;\nexport const u = t;\n",
+    });
+    const cercle = lint(join(dir, 'a.ts'), join(dir, 'b.ts'));
+    expect(cercle.status).toBe(1);
+    expect(cercle.out).toMatch(/no-cycle/);
+    expect(lint(join(dir, 't.ts'), join(dir, 'u.ts')).status).toBe(0);
+  });
+
   it('un « eslint-disable » qui ne désactive plus rien : erreur', () => {
     const dir = tree({ 'c.ts': 'export const x = 1; // eslint-disable-line @typescript-eslint/no-explicit-any\n' });
     const r = lint(join(dir, 'c.ts'));

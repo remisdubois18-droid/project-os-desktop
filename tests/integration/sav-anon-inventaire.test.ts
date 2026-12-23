@@ -71,7 +71,7 @@ const TABLES_FIGEES = [
   // D-485 : dossier de chaque projet sur ce poste.
   'project_folders',
   'project_folder_asides', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
-  'project_copy_keys', 'project_copy_own_signatures',
+  'project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders',
 ];
 
 /**
@@ -101,6 +101,8 @@ const HORS_EXPORT: Record<string, string> = {
   project_folder_removals: 'retraits à finir dans un dossier, avec son chemin sur ce poste (D-485)',
   project_copy_keys: 'fichier de clé du dossier de chaque projet (D-485) : des enveloppes, sans valeur hors de cet Espace de travail',
   project_copy_own_signatures: 'empreintes des clés de signature de cet Espace de travail (D-485)',
+  project_copies: 'copies chiffrées posées dans les dossiers : noms tirés au hasard et empreintes (D-485)',
+  project_copy_folders: 'dossiers où une copie a été posée, avec leur chemin sur ce poste et le dernier compte passé (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
 };
@@ -594,6 +596,13 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       ...removed.map((t) => `Table « ${t} » absente de l’espace : retirez-la de TABLES_FIGEES (et d’INVENTAIRE) de ${ICI}.`),
     ].join('\n');
     expect(message, message).toBe('');
+  });
+
+  it('toute colonne qui dit « par qui » ou « avec qui » est traitée, même dans une table hors de l’inventaire', () => {
+    const oublis = [...columns]
+      .filter(([table]) => !STATION_ONLY_TABLES.has(table))
+      .flatMap(([table, cols]) => cols.filter((c) => /_by(_name)?$|^counterpart_|(^|_)(account|author_id)$/.test(c) && treated(table, c).length === 0).map((c) => `${table}.${c}`));
+    expect(oublis).toEqual([]);
   });
 
   it('chaque colonne des tables de l’inventaire est classée, une seule fois', () => {

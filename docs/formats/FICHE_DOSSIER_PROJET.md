@@ -24,7 +24,7 @@ Le dossier peut déjà contenir des fichiers, et même un sous-dossier du même 
 quatre sous-dossiers. Elle ne remplace, ne déplace et n'efface jamais un fichier qu'elle n'a pas posé. Si un fichier ou un lien
 porte le nom d'un des quatre sous-dossiers, le dossier est refusé.
 
-`.project-os/` est réservé aux anciennes versions et à la copie complète du projet, qui seront chiffrées (chantiers suivants ; format : `CLE_ET_COPIE_DU_PROJET.md`).
+`.project-os/` est réservé à la copie complète du projet, chiffrée et déposée toute seule (`CLE_ET_COPIE_DU_PROJET.md`), et plus tard aux anciennes versions.
 Aujourd'hui, seuls y passent des fichiers provisoires (essai d'écriture, préparation de la fiche), retirés aussitôt.
 
 ## Format
