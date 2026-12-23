@@ -18,6 +18,7 @@ import { MoreButton, useSlices } from '../../../components/slices';
 import { sameProps, useStableCallbacks } from '../../../components/stable-callbacks';
 import { plural } from '../../../components/text';
 import { EmptyState, ErrorBanner } from '../../../components/ui';
+import { Avatar } from '../../../components/Avatar';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
@@ -51,6 +52,19 @@ interface ListRowProps {
 /** Une ligne, redessinée seulement si ce qu'elle montre a changé (RCI-11). */
 const ListRow = memo(function ListRow({ item: i, def, columns, cells, lateColumn, labels, onOpen }: ListRowProps) {
   const type = findType(def, i.typeKey);
+  const due = type?.roles?.due ? i.fields[type.roles.due] : undefined;
+  const plain = (c: string) => {
+    const field = type?.fields.find((f) => f.key === c);
+    const text = displayValue(field, i.fields[c]);
+    return field?.type === 'person' && text ? (
+      <span className="list-person">
+        <Avatar name={text} />
+        {text}
+      </span>
+    ) : (
+      text
+    );
+  };
   return (
     <tr data-item-ref={i.ref} className={lateColumn ? 'is-overdue' : undefined}>
       {columns.map((c) => (
@@ -62,10 +76,10 @@ const ListRow = memo(function ListRow({ item: i, def, columns, cells, lateColumn
             </button>
           )}
           {c === 'state' && <StateBadge workflow={findWorkflow(def, i.typeKey)} state={i.state} />}
-          {c === lateColumn && <> <OverdueTag compact /></>}
+          {c === lateColumn && <> <OverdueTag compact due={typeof due === 'string' ? due : undefined} /></>}
           {c === 'phase' && (def.phases.find((p) => p.key === i.phase)?.label ?? '')}
           {isModuleColumn(c) && <ModuleCellView cell={cells[c]} column={c} />}
-          {c !== 'ref' && c !== 'title' && c !== 'state' && c !== 'phase' && !isModuleColumn(c) && displayValue(type?.fields.find((f) => f.key === c), i.fields[c])}
+          {c !== 'ref' && c !== 'title' && c !== 'state' && c !== 'phase' && !isModuleColumn(c) && plain(c)}
         </td>
       ))}
       {labels && <ListLabelsCell labels={labels} />}
