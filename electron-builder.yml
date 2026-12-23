@@ -14,7 +14,8 @@ asar: true
 # Fusibles Electron (décision 3B du propriétaire, 2026-10-15 ; audit du 2026-12-11, constat SEC-02) : basculés dans
 # l'exécutable à la construction et contrôlés par `scripts/check-package.mjs` (EXPECTED_FUSES).
 # - runAsNode coupé (SEC-02) : l'exécutable installé ne sert plus d'interpréteur Node (ELECTRON_RUN_AS_NODE ignoré) ;
-#   transcription locale, export XLSB et lecteur ONE passent par `utilityProcess` (src/main/node-process-host.ts) ;
+#   la transcription locale passe par `utilityProcess` (src/main/node-process-host.ts), les fichiers reçus par des pages en
+#   bac à sable (SAP-06, src/main/sealed-page.ts) ;
 # - enableNodeOptionsEnvironmentVariable coupé : NODE_OPTIONS n'est plus lu par l'application installée (vérifié,
 #   52f7acea) ;
 # - enableNodeCliInspectArguments coupé (SEC-02) : --inspect et --inspect-brk sont ignorés ; seul le paquet de recette

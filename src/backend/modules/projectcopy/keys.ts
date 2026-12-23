@@ -16,7 +16,7 @@ import { awayFromQueue, inBackground } from '../../shared/call-place';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import { copyError, sha256Hex } from './crypto';
 import { drawProjectKey, keyFileWithPassword, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
-import { ensureProjectsKey, identityOf, keyRow, keyRows, openedRow, projectsKeyDue, readProjectsKeys, renewRow, replaceProjectsKey, storeKeyFile, wantedKeyId, type KeyRow, type ProjectsKeys } from './projects-key';
+import { ensureProjectsKey, identityOf, keyRow, keyRows, openedRow, projectsKeyDue, readProjectsKeys, refuseFull, renewRow, replaceProjectsKey, storeKeyFile, wantedKeyId, type KeyRow, type ProjectsKeys } from './projects-key';
 import { ProjectStore, type AppDir } from './store';
 
 /** Où en est le fichier de clé d'un dossier, après un essai de le poser. */
@@ -148,19 +148,26 @@ export class ProjectKeys {
 
   /** Ce fichier s'ouvre avec la clé des projets d'avant une restauration, qu'une autre personne a pu garder. */
   opensFromBefore(file: ProjectKeyFile): boolean {
-    return closedWith(file, this.projectsKeys()) === 'before';
+    const closed = closedWith(file, this.projectsKeys());
+    return closed === 'before' || (closed === 'now' && projectsKeyDue(this.s.db));
   }
 
   /**
-   * Une preuve l'ouvre, mais sa clé ne doit plus rien fermer. Ni elle ni la clé des projets qui l'enferme ne sont d'ici, alors que ce dossier
-   * est ou a été à cet Espace de travail ; ou cette clé des projets a été renouvelée ici. C'est un vrai fichier, si cette base est revenue à un
-   * état d'avant ; c'est peut-être aussi celui d'une personne écartée, qui le ferme pour la feuille de secours avec une clé à elle. Rien ne les
-   * distingue : il sert à lire, puis le dossier reçoit une clé neuve.
+   * Une preuve l'ouvre, mais sa clé ne doit plus rien fermer : ni elle ni une clé des projets d'ici ne l'ouvrent, alors que ce dossier ou ce
+   * projet est ou a été à cet Espace de travail. C'est un vrai fichier, si cette base est revenue à un état d'avant ; c'est peut-être aussi
+   * celui d'une personne écartée, qui le ferme pour la feuille de secours avec une clé à elle. Rien ne les distingue : il sert à lire, puis le
+   * dossier reçoit une clé neuve.
+   *
+   * Rien de ce que le fichier ou la fiche du dossier annonce ne suffit à l'éviter : ni numéro de clé des projets, ni numéro de dossier.
    */
-  private onlyReads(file: ProjectKeyFile, known: ProjectKeyring | null, held: boolean): boolean {
-    if (known?.has(file.keyId)) return false;
-    const closed = closedWith(file, this.projectsKeys());
-    return closed === 'replaced' || (closed === 'unknown' && (held || known !== null));
+  onlyReads(file: ProjectKeyFile, held: boolean): boolean {
+    const known = this.knownRing(file.folderId);
+    if (known?.has(file.keyId) || openQuietly(file, opening(this.projectsKeys()), undefined)) return false;
+    const { db } = this.s;
+    const ours = known !== null || db.get('SELECT 1 AS x FROM project_copy_keys WHERE project_id = ? UNION SELECT 1 FROM project_folders WHERE project_id = ?', file.projectId, file.projectId) !== undefined;
+    const sheet = recoveryReference(db)?.publicKey;
+    const forOurSheet = sheet !== undefined && file.envelopes.recovery?.publicKey === sheet;
+    return held || ours || forOurSheet || closedWith(file, this.projectsKeys()) !== 'unknown';
   }
 
   /** Trousseau par la preuve donnée : mot de passe du projet, ou mots de la feuille de secours. Rien n'en est gardé. */
@@ -176,34 +183,33 @@ export class ProjectKeys {
 
   /**
    * Dossier repris par cet Espace de travail, dans la transaction de l'appelant : même clé, enveloppes refaites pour lui. Il avait déjà changé
-   * cette clé : la sienne l'emporte, et le fichier trouvé (`bytes`) sera remplacé. `held` : la fiche du dossier disait déjà qu'il est à cet
-   * Espace de travail.
+   * cette clé : la sienne l'emporte, et le fichier trouvé (`bytes`) sera remplacé. `next` : le fichier ne sert qu'à lire (`onlyReads`), et la clé neuve de ce trousseau ferme la suite.
    */
-  inherit(file: ProjectKeyFile, ring: ProjectKeyring, bytes: Uint8Array, held: boolean): void {
+  inherit(file: ProjectKeyFile, ring: ProjectKeyring, bytes: Uint8Array, next: ProjectKeyring | null): void {
     const known = this.knownRing(file.folderId);
     if (known !== null && known.keyId !== file.keyId && known.has(file.keyId)) this.store(this.opened(this.row(file.folderId)!).file, bytes);
-    else this.takeIn(file, ring, known, bytes, held, PROJECT_KEY_MAX_PREVIOUS);
+    else this.takeIn(file, ring, known, bytes, next, PROJECT_KEY_MAX_PREVIOUS);
   }
 
   /**
    * Un fichier fermé avec une clé des projets inconnue, alors que le dossier est ou a été à nous : cette base est peut-être revenue à un état
    * d'avant, et la clé des projets y a été renouvelée depuis. Refermer avec celle d'ici rendrait les dossiers à qui l'on avait écarté.
    */
-  private takeIn(file: ProjectKeyFile, ring: ProjectKeyring, known: ProjectKeyring | null, bytes: Uint8Array, held: boolean, most?: number): void {
+  private takeIn(file: ProjectKeyFile, ring: ProjectKeyring, known: ProjectKeyring | null, bytes: Uint8Array, next: ProjectKeyring | null, most?: number): void {
     const { db } = this.s;
-    const reads = this.onlyReads(file, known, held);
-    if (reads && closedWith(file, this.projectsKeys()) === 'unknown' && this.projectsKeys() !== null && !projectsKeyDue(db)) {
+    const { folderId } = file;
+    if (next && closedWith(file, this.projectsKeys()) === 'unknown' && this.projectsKeys() !== null && !projectsKeyDue(db)) {
       replaceProjectsKey(db, this.s.now());
       this.placeSoon();
     }
     const projects = this.ensureProjectsKey();
-    const sheet = recoveryReference(db);
-    this.store(takeOverKeyFile(file, ring, known, { projects, sheet }, most), bytes);
-    this.forgetDropped(file.folderId);
-    if (reads) {
-      const row = this.row(file.folderId)!;
-      renewRow(db, row, projects, this.opened(row), this.s.now());
-    }
+    const { password, dropped } = this.sharing(folderId);
+    // Il faut encore une place pour la clé que la neuve remplace.
+    this.store(takeOverKeyFile(file, ring, known, { projects, sheet: recoveryReference(db) }, next ? PROJECT_KEY_MAX_PREVIOUS - 1 : most), bytes);
+    if (!next) return this.forgetDropped(folderId);
+    const at = this.s.now();
+    renewRow(db, this.row(folderId)!, projects, this.opened(this.row(folderId)!), at, next);
+    if (password || dropped) db.run('UPDATE project_copy_keys SET password_dropped_at = ? WHERE folder_id = ?', at, folderId);
   }
 
   /* ------------------------------------------------------------------ Dossier */
@@ -413,7 +419,7 @@ export class ProjectKeys {
         const known = row && this.opened(row).ring;
         // Clé déjà remplacée ici : la reprendre rendrait l'accès à qui en a été écarté.
         if (known && known.keyId !== ring.keyId && known.has(ring.keyId)) throw copyError('keyRefused');
-        this.takeIn(file, ring, known, bytes, true);
+        this.takeIn(file, ring, known, bytes, this.onlyReads(file, true) ? ring.successor() : null);
       });
       return this.place(projectId);
     });
@@ -446,6 +452,7 @@ export class ProjectKeys {
           await this.access.write(() => {
             const row = this.stillThere(folder) ? this.row(folderId) : null;
             const before = row && this.opened(row);
+            if (before) refuseFull(before.file, this.s.projects.get(projectId).name);
             const projects = this.projectsKeys() === null ? null : replaceProjectsKey(this.s.db, this.s.now());
             if (row && projects) renewRow(this.s.db, row, projects, before, this.s.now());
           });

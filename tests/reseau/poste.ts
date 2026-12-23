@@ -10,8 +10,12 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { probeFolder, probeFolderSync } from '../../src/backend/modules/documents/folder';
 import { writeNewFile } from '../../src/backend/modules/projectfile/write';
 import { copyFileAtomic, removeTreeSync, renameWithRetrySync, writeFileAtomic } from '../../src/backend/util/files';
+import { sharedFolders } from '../../src/backend/shared/folders';
+import { programLauncher } from '../../src/backend/shared/runner';
 import { WorkspaceLock } from '../../src/backend/workspace/lock';
 import { isNetworkDirectory } from '../../src/backend/workspace/network';
+import { fieldsOf } from '../../src/backend/shared/inspect';
+import { partieServie, roots } from '../helpers/partie-servie';
 
 const FAILURE = 'Écriture impossible (essai).';
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -19,6 +23,7 @@ const codeOf = (e: unknown): string => String((e as { code?: unknown }).code ?? 
 const verrous = new Map<string, WorkspaceLock>();
 const ouverts = new Map<string, number>();
 let app: BackendApp | null = null;
+let servie: Awaited<ReturnType<typeof partieServie>> | null = null;
 
 /** Contenu reconnaissable : une lettre répétée. Un fichier entier n'en contient qu'une. */
 const contenu = (lettre: string, taille: number) => Buffer.alloc(taille, lettre);
@@ -176,6 +181,19 @@ const ORDRES: Record<string, (a: Args) => unknown> = {
     });
   },
   appeler: (a) => app!.call(a.methode, a.params ?? {}),
+  /** Ce qui fait reconnaître un dossier : numéro du disque, numéro du dossier, date de création. */
+  repere: (a) => fieldsOf(statSync(a.dossier, { bigint: true })),
+  /** Partie locale servie comme dans l'application (file des opérations, fichiers choisis), avec le vrai programme des dossiers partagés. */
+  servir: async (a) => {
+    servie = await partieServie({ chosenRoots: a.choisis });
+    sharedFolders.useProgram(programLauncher(a.programme));
+    return { projectId: servie.projectId, racine: roots[0] };
+  },
+  ecran: async (a) => {
+    const r = await servie!.invoke(a.methode, a.params);
+    if (r.ok) return r.data;
+    throw Object.assign(new Error(r.error.message), { code: r.error.code, details: r.error.details });
+  },
   /** Crée des éléments jusqu'à la première erreur ; rend le nombre d'éléments que l'application a dits enregistrés. */
   saisirSansArret: async (a) => {
     let dits = 0;

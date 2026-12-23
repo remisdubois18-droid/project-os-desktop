@@ -32,7 +32,8 @@ import { libraryBindings } from '../../../core/documents/library-minutes';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { plural } from '../../../core/domain/text';
 import { type RecordTemplateParams, type RecordTemplateVersionParams, type RecordedTemplateVersion, TEMPLATE_ENTITY, type TemplateRow, type TemplateVersionRow, WRITE_FAILURE, fileSize, safeFileName } from './service-support';
-import { OTHER_NAME_KEPT, chosenSourceLink, closeQuietly, hasOtherName, linkTookPlace, onWindows, templateLinkRefusal, templateOtherNameRefusal } from './copy-io';
+import { closeQuietly, onWindows } from '../../util/checked-source';
+import { OTHER_NAME_KEPT, chosenSourceLink, hasOtherName, linkTookPlace, templateLinkRefusal, templateOtherNameRefusal } from './copy-io';
 import { DocumentServiceBase } from './service-base';
 
 /** Couche des modèles du service des documents (voir `service.ts`). */

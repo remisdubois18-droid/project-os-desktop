@@ -131,10 +131,10 @@ export function storeKeyFile(db: Db, file: ProjectKeyFile, found?: Uint8Array): 
 }
 
 /** Clé neuve pour ce dossier, sans mot de passe ; s'il en avait un, la base retient que la personne doit en choisir un autre. */
-export function renewRow(db: Db, row: KeyRow, projects: ProjectsKey, before: { file: ProjectKeyFile; ring: ProjectKeyring } | null, at: string): void {
+export function renewRow(db: Db, row: KeyRow, projects: ProjectsKey, before: { file: ProjectKeyFile; ring: ProjectKeyring } | null, at: string, next?: ProjectKeyring): void {
   const sheet = recoveryReference(db);
   // Ligne abîmée : sa clé est déjà perdue, une neuve la remplace.
-  storeKeyFile(db, before ? renewedKeyFile(before.file, before.ring, { projects, sheet }, PROJECT_KEY_MAX_PREVIOUS).file : drawProjectKey(identityOf(row), projects, sheet));
+  storeKeyFile(db, before ? renewedKeyFile(before.file, before.ring, { projects, sheet }, PROJECT_KEY_MAX_PREVIOUS, next).file : drawProjectKey(identityOf(row), projects, sheet));
   if (before?.file.envelopes.password) db.run('UPDATE project_copy_keys SET password_dropped_at = ? WHERE folder_id = ?', at, row.folder_id);
 }
 
@@ -146,7 +146,12 @@ export function refuseCrowded(db: Db): void {
   for (const row of keyRows(db)) {
     const name = held.get(row.folder_id);
     const reading = name === undefined ? null : parseKeyFile(row.key_file, identityOf(row));
-    if (reading?.kind !== 'ok' || reading.file.previous.length < PROJECT_KEY_MAX_PREVIOUS) continue;
+    if (reading?.kind === 'ok') refuseFull(reading.file, name!);
+  }
+}
+/** Une clé de plus ferait tomber la plus ancienne, et ce qu'elle seule ouvre. */
+export function refuseFull(file: ProjectKeyFile, name: string): void {
+  if (file.previous.length >= PROJECT_KEY_MAX_PREVIOUS) {
     throw new PosError('CONFLICT', `Le projet « ${name} » a déjà changé ${PROJECT_KEY_MAX_PREVIOUS} fois de clé : son dossier ne peut pas en recevoir une autre. Ramenez ce projet dans l’Espace de travail, puis rangez-le de nouveau dans son dossier. Le mot de passe peut être changé sans renouveler la clé. Aucune clé n’a changé.`, { reason: 'keyCrowded' });
   }
 }

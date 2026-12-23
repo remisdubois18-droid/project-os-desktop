@@ -333,12 +333,16 @@ export class ProjectTakeOver {
       throw new PosError('CONFLICT', `Une copie de ce dossier vient d’un ordinateur inconnu. Dites d’abord si vous la reconnaissez, ou si vous continuez sans elle. ${UNCHANGED}`, { reason: 'stranger' });
     }
 
-    const act = new Taking(this, shown, { file, bytes, ring }, survey, new Set(seen));
+    // Un fichier de clé qui ne sert qu'à lire ne ferme rien, pas même la suite d'ici gardée à part.
+    const held = reason === null;
+    const next = this.keys.onlyReads(file, held) ? ring.successor() : null;
+    const act = new Taking(this, shown, next ?? ring, survey, new Set(seen));
     const inTx = (names: readonly BoundFile[], stored: boolean) => {
+      if (this.keys.onlyReads(file, held) !== (next !== null)) throw changed();
       act.keep.forEach((id) => act.seen.add(id));
       this.folders.register(shown, names, stored);
       this.noteTake(shown.marker.folderId, false);
-      this.keys.inherit(file, ring, bytes, reason === null);
+      this.keys.inherit(file, ring, bytes, next);
       this.copies.taken(this.target(shown), survey.tags, [...act.seen]);
       // Seule la personne dont la copie est reprise est reconnue pour la suite.
       const signed = picked?.copy;
@@ -561,7 +565,8 @@ class Taking {
   constructor(
     private readonly by: ProjectTakeOver,
     readonly shown: ShownFolder,
-    private readonly key: { file: ProjectKeyFile; bytes: Buffer; ring: ProjectKeyring },
+    /** Trousseau qui ferme la suite d'ici gardée à part. */
+    private readonly ring: ProjectKeyring,
     private readonly survey: Survey<FolderContinuation>,
     readonly seen: Set<string>,
   ) {}
@@ -585,7 +590,7 @@ class Taking {
   }
 
   async keepLocal(here: Here): Promise<string> {
-    const { head, fileId, drop } = await this.by.keepHere(this.shown, this.key.ring, this.survey.current);
+    const { head, fileId, drop } = await this.by.keepHere(this.shown, this.ring, this.survey.current);
     if (drop) this.back.push(drop);
     if (head !== here.head) throw changed();
     this.keep.push(fileId);
