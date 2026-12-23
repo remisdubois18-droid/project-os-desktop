@@ -1177,7 +1177,7 @@ export class ProviderService {
     const audio = await this.call('recordings.redeemSendConsent', { recordingId: p.recordingId, configId: p.configId, consentToken: p.consentToken });
     // Le fichier remis doit être le son gardé, ou être dans le dossier des enregistrements de l'espace (défense en profondeur).
     const path = soundPath(this.s.db, this.s.info.directory, { path: audio.audioPath, sha256: audio.sha256 });
-    if (path === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace : rien n’a été envoyé.');
+    if (path === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail : rien n’a été envoyé.');
     if (statSync(path).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`);
     const bytes = new Uint8Array(readFileSync(path));
     if (sha256(bytes) !== audio.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.');

@@ -407,7 +407,7 @@ export class RecordingService extends RecordingCapture {
     if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
     if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé ${goneBy(r).words} : rien à lire.`);
     const path = soundPath(this.s.db, this.s.info.directory, { path: join(this.s.info.directory, r.file_path), sha256: r.sha256 });
-    if (path === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
+    if (path === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail.');
     if (statSync(path).size > RECORDING_MAX_BYTES) throw new PosError('VALIDATION', 'Audio au-delà de la taille maximale d’un enregistrement : refusé.');
     const data = new Uint8Array(readFileSync(path));
     if (sha256(data) !== r.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : lecture refusée.');
@@ -447,7 +447,7 @@ export class RecordingService extends RecordingCapture {
     };
     const { r } = check();
     const audioPath = soundPath(this.s.db, this.s.info.directory, { path: join(this.s.info.directory, r.file_path), sha256: r.sha256 });
-    if (audioPath === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
+    if (audioPath === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
     // Fichier remis contrôlé ici, avant de consommer le jeton (M2R6-M-3) : dans le dossier des enregistrements (`soundPath`), taille
     // d'envoi, contenu inchangé depuis l'import. `providers.transcribe` refait ces contrôles (défense en profondeur).
     if (statSync(audioPath).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
