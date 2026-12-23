@@ -45,7 +45,7 @@ export function UncitedFilesLine({ busy }: { busy: boolean }) {
       {data && data.files > 0 && (
         <>
           <p className="muted" data-testid="backup-uncited-count">
-            {filesText(data)} : anciennes versions ou pièces dont ni un document ni un projet ne se sert plus. {data.files > 1 ? 'Ils ne sont' : 'Il n’est'} dans aucune sauvegarde.
+            {filesText(data)} que plus aucun document ni projet n’utilise. {data.files > 1 ? 'Ils ne sont' : 'Il n’est'} dans aucune sauvegarde.
           </p>
           <Button disabled={busy || working} onClick={() => setConfirm(true)}>
             Supprimer…

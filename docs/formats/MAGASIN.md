@@ -44,8 +44,8 @@ Ce qui se voit sans la clé : le nombre de fichiers, leur taille et leur date.
 
 ## Lire, prêter, sauvegarder
 
-- Un contenu d'avant D-500, ou posé par une restauration, porte son empreinte pour nom et reste en clair. Il se lit encore. L'application n'en
-  écrit plus ; ajouté de nouveau, le même contenu est chiffré et l'ancien fichier est retiré.
+- Un contenu d'avant D-500, ou posé par une restauration, porte son empreinte pour nom et est en clair. Il se lit ainsi jusqu'au passage
+  (ci-dessous). L'application n'en écrit plus.
 - Les modules lisent par `keptContentsOf(db)` (`workspace/kept-contents.ts`), bloc par bloc, chaque bloc contrôlé avant d'être rendu. Un
   programme extérieur reçoit une copie en clair par `FilesPort.lend`, dans un dossier privé du poste, retirée à la fin du geste. Après un
   arrêt brutal, elle part au lancement suivant.
@@ -61,6 +61,28 @@ Ce qui se voit sans la clé : le nombre de fichiers, leur taille et leur date.
   gardée jusqu'à la fermeture) ou `withRealFile` (copie retirée après usage).
 - Dossier commun réglé (D-33) : les nouveaux fichiers des projets sans dossier propre, et les modèles, y vont en clair.
 - `keepContent` range un contenu dans la transaction qui le cite. Annulée, elle ne laisse que ce qui était déjà là.
+
+## Passage des fichiers déjà là
+
+`ExistingFilesSeal` (`workspace/seal-existing.ts`), à chaque ouverture, en arrière-plan, après le contrôle de fond des fichiers. Pour chaque
+contenu cité et encore en clair dans l'Espace de travail :
+
+1. le fichier est lu, comparé à l'empreinte de la base, et écrit chiffré sous un nom provisoire vidé sur le disque ; une copie déjà
+   chiffrée est relue en entier, et refaite si elle est abîmée ;
+2. le provisoire est relu et comparé ;
+3. l'application au repos (aucun appel de l'écran, aucune sauvegarde, aucun lot), la citation est relue, puis le nom est donné ;
+4. les fichiers en clair sont retirés, s'ils n'ont pas changé, puis les dossiers restés vides.
+
+Aucun avancement n'est noté. Un fichier modifié, un lien, ou un fichier que rien ne cite reste à sa place. Le Journal reçoit une ligne avec le nombre
+(`files_sealed`) ; un échec, une ligne du journal technique (`FILES_NOT_SEALED`).
+
+## Ce que rien ne cite
+
+`backup.uncitedFiles` rapproche les noms du magasin et ceux que la base cite. Un fichier est montré après un jour. Cité par une colonne sans l'être
+par la table, il est compté à part et gardé. `backup.removeUncitedFiles` retire les autres, à la demande de la personne seulement.
+
+`fichiers-verifies.json`, dans les réglages du poste, ne garde plus d'empreinte simple : ses marques sont calculées avec une clé tirée de
+celle du magasin. Le fichier d'avant est effacé à l'ouverture, donc tout est relu une fois.
 
 ## À qui sert un contenu
 
