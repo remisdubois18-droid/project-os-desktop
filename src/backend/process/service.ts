@@ -12,7 +12,7 @@ import type { ApiResponse } from '../../core/contracts/api';
 import { packResponse, type PackedResponse } from '../../core/contracts/bridge-pack';
 import { BackendApp } from '../app/backend-app';
 import { PathGrants, type PathGateContext } from '../app/path-grants';
-import { isPathGuarded } from '../../core/contracts/path-access';
+import { guardedPathParams, isPathGuarded, PATH_CHOICE_METHODS } from '../../core/contracts/path-access';
 import { declarePackaged } from '../app/packaged';
 import type { HtmlPrinter } from '../app/print-gate';
 import { FileSecretStore } from '../app/secrets';
@@ -28,6 +28,7 @@ import { registerPdfPageReader } from '../util/pdf-text';
 import { projectFoldersOf } from '../workspace/project-folders';
 import { documentsFolderOf } from '../workspace/integrity';
 import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeMessage, NodeOut, SettingsPatch } from './protocol';
+import { ChosenFiles } from './chosen-files';
 import type { RpcPeer } from './rpc';
 
 export interface BackendService {
@@ -85,6 +86,8 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
   let app: BackendApp | null = null;
   // Chemins hors de l'espace choisis dans une fenêtre du système (SEC-N11, D-425) : seule garde des appels de l'écran.
   let grants = new PathGrants();
+  let settingsDir: string | null = null;
+  const chosen = new ChosenFiles(() => [settingsDir, app?.currentInfo()?.directory ?? null]);
   let settingsAck = 0;
   let lastMirror = '';
 
@@ -114,6 +117,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
   peer.handle<BackendInit, BackendMirror>('init', (init) => {
     if (app) throw new Error('Partie locale déjà démarrée.');
     declarePackaged(init.packaged);
+    settingsDir = init.settingsDir;
     if (init.testRequire && !init.packaged) createRequire(__filename)(init.testRequire);
     configureTechLog(init.techLogDir);
     // OPS-N02 : version et construction à chaque démarrage, erreurs non rattrapées de la partie locale.
@@ -156,7 +160,8 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     for (const method of init.hostMethods)
       host[method] = async (params: unknown) => {
         const result = await peer.request('host', { method, params });
-        grants.noteChoice(method, params, result);
+        const facts = (PATH_CHOICE_METHODS as readonly string[]).includes(method) ? await chosen.factsOf([result, (result as { path?: unknown } | null)?.path], false) : null;
+        grants.noteChoice(method, params, result, facts ?? undefined);
         return result;
       };
     built.registerHandlers(host, { override: true });
@@ -212,11 +217,22 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
   peer.handle<InvokeRequest, ApiResponse | PackedResponse>('invoke', async (r) => {
     const a = need();
     // SEC-N11 (D-425) : un chemin hors de l'espace n'est lu ou écrit pour l'écran que s'il a été choisi par la personne.
-    const judged = isPathGuarded(r.method) ? grants.check(r.method, r.params, pathContext(a)) : null;
-    const refused = judged instanceof Promise ? await judged : judged;
-    if (refused) return refused;
-    const res = await a.invoke(r.method, r.params, r.batch === undefined ? undefined : { batch: r.batch });
-    grants.settle(r.method, r.params, res.ok);
+    const inBatch = r.batch !== undefined;
+    const run = (params: unknown) => a.invoke(r.method, params, r.batch === undefined ? undefined : { batch: r.batch });
+    let res: ApiResponse;
+    if (isPathGuarded(r.method)) {
+      const context = pathContext(a);
+      const paths = Object.keys(guardedPathParams(r.method)).map((key) => (r.params as Record<string, unknown> | null | undefined)?.[key]);
+      // Rien n'est attendu quand tout est sur le poste : l'ordre des appels de l'écran est gardé.
+      const facts = chosen.factsOf(paths.some((p) => typeof p === 'string') ? [...paths, context.documentsDir] : [], inBatch);
+      const judged = grants.check(r.method, r.params, context, facts === null ? undefined : await facts);
+      const refused = judged instanceof Promise ? await judged : judged;
+      if (refused) return refused;
+      const session = a.currentSession;
+      const settled = { documentsDir: context.documentsDir, projectFolders: session ? (projectFoldersOf(session.db)?.folders() ?? []) : [] };
+      res = await chosen.run(r.method, r.params, inBatch, settled, run);
+      grants.settle(r.params, res.ok);
+    } else res = await run(r.params);
     pushMirror();
     // Grande réponse emballée en un texte : le principal la relaie sans la recopier champ par champ (bridge-pack.ts).
     return packResponse(res);
