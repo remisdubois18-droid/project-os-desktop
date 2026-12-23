@@ -409,7 +409,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await expect.poll(async () => (await api<Json[]>(page, 'items.list', { projectId: a.id })).length).toBe(1);
     // Le document créé s'ouvre ; il n'est « fourni » que terminé (Q-FOURNI).
     await expect(documents.locator('[data-expected-document="missing"]')).toHaveCount(1);
-    await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Terminé', exact: true }).click();
+    await dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Terminé', exact: true }).click();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(documents.locator('[data-expected-document="provided"]')).toHaveCount(1);

@@ -268,7 +268,7 @@ export function Modal({
   footer,
   wide,
 }: {
-  title: string;
+  title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;

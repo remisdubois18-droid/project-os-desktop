@@ -93,12 +93,12 @@ describe('bloc « Commentaires »', () => {
 
 describe('compteur de la carte du tableau', () => {
   const badge = (n: number | undefined) => renderToStaticMarkup(createElement(KanbanCardBadges, { itemRef: 'A-3', counts: n === undefined ? undefined : { comments: n, files: 0 } }));
-  it('« 1 commentaire », « 3 commentaires », rien à zéro, nom complet pour les technologies d’assistance, aucune icône', () => {
+  it('« 1 commentaire », « 3 commentaires », rien à zéro, nom complet pour les technologies d’assistance, une icône et un chiffre pour l’œil', () => {
     expect(plain(badge(1))).toContain('1 commentaire');
     expect(plain(badge(1))).not.toContain('1 commentaires');
     expect(plain(badge(3))).toContain('3 commentaires');
     expect(plain(badge(3))).toContain('sur A-3');
-    expect(badge(3)).not.toContain('<svg');
+    expect(badge(3)).toMatch(/data-short="3"><svg[^>]*aria-hidden="true"/); // Frise (D-514) : une icône et un chiffre pour l’œil
     expect(badge(3)).not.toContain('<button');
     expect(badge(0)).toBe('');
     expect(badge(undefined)).toBe('');

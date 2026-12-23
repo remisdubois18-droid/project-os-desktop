@@ -30,6 +30,7 @@ export type CardGestures = {
   key: (e: KeyboardEvent<HTMLElement>, item: Item) => void;
   labels: (item: Item) => void;
   archive: (item: Item, columnKey: string) => void;
+  assign: (item: Item, name: string | null) => void;
   choose: (item: Item) => void;
   done: (item: Item, next: boolean) => void;
   doneFocus: (item: Item) => void;
@@ -39,6 +40,7 @@ export type CardGestures = {
 /** Ce qu'une carte montre, hors de l'élément lui-même. */
 export interface CardFacts {
   overdue: boolean;
+  blocked: { label: string; days: number | null } | undefined;
   datePassed: boolean;
   labels: readonly LabelRecord[];
   counts: CardCount;
@@ -57,6 +59,7 @@ export interface CardCommon {
   readOnly: boolean;
   canLabel: boolean;
   canArchive: boolean;
+  today: string;
 }
 
 interface CardSlotProps extends CardFacts, CardCommon {
@@ -88,6 +91,7 @@ const CardSlot = memo(function CardSlot({ item, columnKey, cells, on, done, canL
       onDragEnd={on.dragEnd}
       onKeyDown={(e) => on.key(e, item)}
       onLabels={canLabel ? () => on.labels(item) : undefined}
+      onAssign={facts.readOnly ? undefined : (name) => on.assign(item, name)}
       done={done && { ...done, box: box ?? null }}
       archive={canArchive ? { busy: archiving, onArchive: () => on.archive(item, columnKey) } : undefined}
       choice={chosen === undefined ? undefined : { checked: chosen, onChange: () => on.choose(item) }}
@@ -121,6 +125,8 @@ export interface KanbanColumnProps {
   canArrange: boolean;
   menuKeys: ColumnMenuKey[];
   isIntake: boolean;
+  /** Colonne d'un statut qui bloque : son nom en rouge. */
+  blocking: boolean;
   onEntry: (key: ColumnMenuKey) => void;
   menus: BoardMenus;
   quickAdd: Omit<KanbanQuickAddProps, 'readOnly'>;
@@ -129,7 +135,7 @@ export interface KanbanColumnProps {
   canAdd: boolean;
 }
 
-export function KanbanColumn({ projectId, col, index, columnCount, limit, pinned, onMore, common, factsOf, cellsOf, on, dragging, over, lineAt, moving, dropZone, grip, done, canArrange, menuKeys, isIntake, onEntry, menus, quickAdd, rankAtTop, canAdd }: KanbanColumnProps) {
+export function KanbanColumn({ projectId, col, index, columnCount, limit, pinned, onMore, common, factsOf, cellsOf, on, dragging, over, lineAt, moving, dropZone, grip, done, canArrange, menuKeys, isIntake, blocking, onEntry, menus, quickAdd, rankAtTop, canAdd }: KanbanColumnProps) {
   // Rang de chaque carte parmi les autres (carte glissée exclue) : celui du trait d'insertion.
   const others = new Map(col.shown.filter((c) => c.id !== dragging).map((c, rank) => [c.id, rank]));
   const lastDrawn = col.shown.slice(0, limit).findLast((c) => c.id !== dragging)?.id;
@@ -146,7 +152,7 @@ export function KanbanColumn({ projectId, col, index, columnCount, limit, pinned
   const far = pinned === null ? undefined : col.shown.slice(limit).find((c) => c.id === pinned);
   return (
     <section
-      className={`kanban-col ${over ? 'drop-target' : ''}${col.category ? ` cat-${col.category}` : ''}${moving.dragging ? ' col-dragging' : ''}${moving.spot ? ` col-drop-${moving.spot}` : ''}`}
+      className={`kanban-col ${over ? 'drop-target' : ''}${col.category ? ` cat-${col.category}` : ''}${blocking ? ' is-blocking' : ''}${moving.dragging ? ' col-dragging' : ''}${moving.spot ? ` col-drop-${moving.spot}` : ''}`}
       aria-label={`Colonne ${col.label}`}
       aria-describedby={`kanban-position-${col.key}`}
       data-column-id={col.key}

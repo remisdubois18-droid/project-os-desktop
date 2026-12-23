@@ -200,7 +200,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await expect(dialog.getByTestId('item-save-state')).toBeVisible();
   const ordre = await dialog.evaluate((d) => {
     const titres = Array.from(d.querySelectorAll('.editor-side h3')).map((h) => String((h as { textContent?: unknown }).textContent ?? ''));
-    return { statut: titres.findIndex((t) => t.startsWith('Statut')), historique: titres.findIndex((t) => t.startsWith('Historique')), titres };
+    return { statut: Array.from(d.querySelectorAll('[data-testid="item-state-now"], #item-form, .editor-side')).findIndex((e) => (e as { matches(s: string): boolean }).matches('[data-testid="item-state-now"]')), historique: titres.findIndex((t) => t.startsWith('Historique')), titres };
   });
   mesures['fiche-colonne'] = ordre.titres;
   expect(ordre.statut).toBe(0);

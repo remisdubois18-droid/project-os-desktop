@@ -5,6 +5,7 @@
 import { plural } from '../../../components/text';
 import type { DueRange } from './kanban-filter';
 
+export const PEOPLE_ROW = 'Voir les cartes de';
 export const FILTER_BUTTON = 'Filtrer';
 export const FILTER_TITLE = 'Filtrer les cartes';
 export const FILTER_NOTE = 'Le filtre ne change aucune donnée : il cache seulement des cartes sur cet écran.';

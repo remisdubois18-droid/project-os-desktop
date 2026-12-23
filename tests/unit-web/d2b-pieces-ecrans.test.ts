@@ -107,7 +107,8 @@ describe('compteurs de la carte (commentaires et pièces jointes)', () => {
     expect(both).toContain('3 commentaires');
     expect(both).toContain('2 pièces jointes');
     expect(badge(0, 0)).toBe('');
-    expect(badge(0, 2)).not.toContain('<svg');
+    // Frise (D-514) : une icône et un chiffre pour l'œil, les mots entiers lus.
+    expect(badge(0, 2)).toMatch(/data-short="2"><svg[^>]*aria-hidden="true"/);
     expect(badge(0, 2)).not.toContain('<button');
     expect(plain(badge(0, 2))).toContain('sur A-3');
   });

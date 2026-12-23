@@ -12,7 +12,7 @@ import { DATE_PASSED, DATE_PASSED_FILTER_NOTE } from '../../src/renderer/feature
 const JARGON = /\b(rôle|flux|clé|identifiant)\b|\(s\)/i;
 const card = { id: 'c1', ref: 'C-1', title: 'Acheter', typeKey: 'carte', state: '', fields: { echeance: '2026-10-01', responsable: 'Camille' }, deletedAt: null } as unknown as Item;
 const base = {
-  item: card, def: boardMethod_1_2_0, stateLabels: {}, dragging: false, overdue: false, dropSpot: undefined, readOnly: false, computedKeys: [], computed: undefined,
+  item: card, def: boardMethod_1_2_0, stateLabels: {}, dragging: false, overdue: false, today: '2026-12-23', dropSpot: undefined, readOnly: false, computedKeys: [], computed: undefined,
   onOpen: () => undefined, onDragStart: () => undefined, onDragEnd: () => undefined, onKeyDown: () => undefined,
 };
 const html = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(KanbanCard, { ...base, ...props } as never));

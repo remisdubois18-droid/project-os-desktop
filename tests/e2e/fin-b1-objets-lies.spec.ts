@@ -71,7 +71,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   // Fiche de l'action : « Terminée » bloquée, explication de la méthode ; « En cours » reste permis (autre transition).
   await ongletProjet(page, 'Actions');
   await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: 'Déployer' }).click();
-  const statut = dialog.locator('aside[aria-label="Statut et historique"]');
+  const statut = dialog.locator('section[aria-label="Statut"]');
   await expect(statut.getByRole('button', { name: 'Terminée', exact: true })).toBeDisabled();
   await expect(dialog.getByText('1 décision(s) liée(s) restent à instruire.')).toBeVisible();
   await statut.getByRole('button', { name: 'En cours', exact: true }).click();
@@ -88,7 +88,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await page.locator('.project-card', { hasText: 'Projet à décisions' }).click();
   await ongletProjet(page, 'Actions');
   await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: 'Déployer' }).click();
-  const statut2 = dialog2.locator('aside[aria-label="Statut et historique"]');
+  const statut2 = dialog2.locator('section[aria-label="Statut"]');
   await expect(statut2.getByRole('button', { name: 'Terminée', exact: true })).toBeDisabled();
   await expect(dialog2.getByText('1 décision(s) liée(s) restent à instruire.')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -101,12 +101,12 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await enregistrerEtFermer(dialog2);
   await expect(dialog2).toBeHidden();
   await page.locator('tr[data-item-ref="D-1"]').getByRole('button', { name: 'Choisir la solution' }).click();
-  await dialog2.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await dialog2.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(page.getByRole('status').filter({ hasText: /» : Prise \(D-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await ongletProjet(page, 'Actions');
   await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: 'Déployer' }).click();
-  await dialog2.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Terminée', exact: true }).click();
+  await dialog2.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Terminée', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /» : Terminée \(A-1\)/ })).toBeVisible();
   await app.close();
 });

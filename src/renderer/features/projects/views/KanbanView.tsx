@@ -18,7 +18,9 @@ import { BOARD_MAX_COLUMNS, boardMode, compareFreeColumns } from '../../../../co
 import { cardHasDoneBox, countedCards, doneAnnouncement } from '../../../../core/domain/board-done';
 import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
+import { findType } from '../../../../core/domain/method-model';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
+import { call, toApiError } from '../../../api/client';
 import { useSlices } from '../../../components/slices';
 import { useStableCallbacks } from '../../../components/stable-callbacks';
 import { Spinner } from '../../../components/ui';
@@ -48,6 +50,7 @@ import { KanbanModeNote } from './KanbanModeNote';
 import { MODE_MIXED } from './kanban-columns-messages';
 import { applyFilter, dueRangesOf, hiddenCardCount, isFilterActive, labelIdsByItem, matchesFilter, peopleIn } from './kanban-filter';
 import { addedButHidden, labelFilterRemoved, leftTheFilter } from './kanban-filter-messages';
+import { useBlockedSince } from './use-blocked-since';
 import { useCardCounts } from './use-card-counts';
 import { useDoneState } from './use-done-state';
 import { useLabelsState } from './use-labels-state';
@@ -98,7 +101,7 @@ const FOLDED_TRACK = '48px';
 
 const noop = (): void => undefined;
 /** Avant que le tableau soit lu, il n'y a aucune carte : aucun geste ne part. */
-const NO_GESTURES: CardGestures = { open: noop, dragStart: noop, dragEnd: noop, key: noop, labels: noop, archive: noop, choose: noop, done: noop, doneFocus: noop, doneBlur: noop };
+const NO_GESTURES: CardGestures = { open: noop, dragStart: noop, dragEnd: noop, key: noop, labels: noop, archive: noop, assign: noop, choose: noop, done: noop, doneFocus: noop, doneBlur: noop };
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -250,6 +253,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   useEffect(() => {
     if (((open.board === 'copy' || open.board === 'model') && !canCopyBoard) || (open.board === 'export' && !canExportProject)) show({ board: null });
   }, [open.board, canCopyBoard, canExportProject, show]);
+  const blockedStates = new Map((workflow?.states ?? []).filter((s) => s.blocked).map((s) => [s.key, s.label]));
+  const blockedSince = useBlockedSince(ctx.project.id, ctx.items.filter((i) => view.typeKeys.includes(i.typeKey) && blockedStates.has(i.state ?? '')), copy);
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return <Spinner />;
   // Une carte archivée n'est plus sur le tableau (ni « 2 sur 5 », ni limite, ni glisser, ni ajout) : la règle est celle du noyau.
@@ -514,6 +519,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const doneRows = new Map(done.rows.map((r) => [r.itemId, r.doneAt]));
   const factsOf = (i: Item): CardFacts => ({
     overdue: late.has(i.id),
+    blocked: blockedStates.has(i.state ?? '') ? { label: blockedStates.get(i.state ?? '')!, days: blockedSince.get(i.id) ?? null } : undefined,
     datePassed: datePassed.has(i.id),
     labels: labels.labelsOf(i.id),
     counts: cardCounts.of(i.id),
@@ -541,6 +547,23 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     archive: (item, columnKey) => {
       const col = shownColumns.find((c) => c.key === columnKey);
       if (col) void gestures.archiveCard(item, col);
+    },
+    assign: (item, name) => {
+      const key = findType(def, item.typeKey)?.roles?.assignee;
+      if (!key) return;
+      call('items.update', { id: item.id, rev: item.rev, fields: { [key]: name } }).then(
+        () => {
+          toast.success(name ? `« ${item.title} » : ${name} est responsable` : `« ${item.title} » : plus de responsable`);
+          // La carte quitte le filtre « Personnes » : une phrase le dit et le focus va au bouton « Filtrer ».
+          if (!filtering || !matchesFilter(item, filter, filterEnv) || matchesFilter(item, filter, { ...filterEnv, personOf: () => name })) return;
+          say(leftTheFilter(item.ref), null);
+          focus.focusFilter();
+        },
+        (failure: unknown) => {
+          const err = toApiError(failure);
+          toast.error(err.message, err.reasons);
+        },
+      );
     },
     choose: (item) => select.toggle(item.id),
     done: (item, next) => void toggleDone(item, next),
@@ -695,7 +718,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               limit={slices.limitOf(col.key)}
               pinned={pinned}
               onMore={() => slices.more(col.key)}
-              common={{ def, stateLabels, readOnly: moveLocked, canLabel: labels.canEdit, canArchive: archive.canWrite && !moveLocked }}
+              common={{ def, stateLabels, readOnly: moveLocked, canLabel: labels.canEdit, canArchive: archive.canWrite && !moveLocked, today }}
               factsOf={factsOf}
               cellsOf={cellsOf}
               on={cardGestures}
@@ -717,6 +740,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               canArrange={board.canArrange}
               menuKeys={menuKeysOf(col, index)}
               isIntake={col.key === intakeKey}
+              blocking={statusLayout?.follows === true && blockedStates.has(stateOfColumn(statusLayout, col.key) ?? '')}
               onEntry={(key) => onColumnEntry(col.key, key)}
               menus={menus}
               quickAdd={quickAddOf(col)}

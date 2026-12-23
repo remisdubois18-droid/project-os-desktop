@@ -12,10 +12,10 @@ import editorSource from '../../src/renderer/features/projects/ItemEditor.tsx?ra
 const render = (counts: Parameters<typeof KanbanCardBadges>[0]['counts']) => renderToStaticMarkup(createElement(KanbanCardBadges, { itemRef: 'C-4', counts }));
 
 describe('T7a : repère de la carte du tableau', () => {
-  it('« Cases 2/5 » en mots, avec la référence de la carte pour les lecteurs d’écran, sans icône', () => {
+  it('« Cases 2/5 » lu en mots avec la référence de la carte ; une icône et « 2/5 » pour l’œil (D-514)', () => {
     const html = render({ comments: 0, files: 0, cases: { done: 2, total: 5 } });
-    expect(html).toMatch(/data-count="cases"[^>]*>Cases 2\/5<span class="sr-only"> sur C-4<\/span>/);
-    expect(html).not.toMatch(/<svg|<img|role="img"|progress/);
+    expect(html).toMatch(/data-count="cases" data-short="2\/5"><svg[^>]*aria-hidden="true".*<span class="sr-only">Cases 2\/5 sur C-4<\/span>/);
+    expect(html).not.toMatch(/<img|role="img"|progress/);
   });
   it('rien quand la carte n’a pas de case ou que rien n’est lu', () => {
     expect(render({ comments: 0, files: 0, cases: null })).toBe('');

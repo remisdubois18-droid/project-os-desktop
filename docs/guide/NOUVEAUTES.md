@@ -13,6 +13,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à
   venir sont dessinées dans le temps, avec le nombre de jours de retard. Un retard est maintenant en jaune partout.
+- Kanban : des cartes plus faciles à lire. Une carte bloquée porte un bandeau rouge qui dit depuis combien de jours, un
+  retard s’écrit en jours. Un clic sur les initiales change le responsable, un clic ailleurs ouvre la fiche. Au-dessus du
+  tableau, un clic sur une personne ne montre que ses cartes.
+- Fiche d’une tâche : tout est sous les yeux. Le titre en grand, le statut et ce qui bloque, puis le responsable,
+  l’échéance, la priorité, l’étape et les étiquettes, à changer d’un clic. Les commentaires et l’historique sont à droite.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
   s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
