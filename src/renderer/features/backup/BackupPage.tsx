@@ -3,6 +3,7 @@ import { useContext, useEffect, useState } from 'react';
 import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { RETENTION_RULES } from '../../../core/retention/rules';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -490,7 +491,7 @@ export function BackupResult({ result, onRestore }: { result: Result; onRestore:
 }
 
 export function BackupPage() {
-  const ws = useQuery(() => call('workspace.current'), []);
+  const ws = useQuery(() => call('workspace.current'), [], exceptProjectContent);
   const autos = useQuery(() => call('backup.listAutomatic'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);

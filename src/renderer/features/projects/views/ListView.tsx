@@ -6,12 +6,16 @@
  * Copie partielle (`project.copy`, L5-3b) : aucun appel de colonne de module (leurs données ne sont pas rendues en
  * copie), compteur et liste vide parlent du périmètre, jamais d'une consigne de création.
  */
-import { useMemo } from 'react';
-import type { ViewDef } from '../../../../core/contracts/method';
+import { memo, useMemo } from 'react';
+import type { Item, ModuleCell } from '../../../../core/contracts/entities';
+import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import type { LabelRecord } from '../../../../core/domain/labels';
+import { MoreButton, useSlices } from '../../../components/slices';
+import { sameProps, useStableCallbacks } from '../../../components/stable-callbacks';
 import { plural } from '../../../components/text';
 import { EmptyState, ErrorBanner } from '../../../components/ui';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
@@ -30,6 +34,46 @@ import { ModuleCellView, useModuleColumnValues } from './module-columns';
 import { useViewFilter } from './use-shared-filter';
 import { ViewActions } from './view-actions';
 import { Sign } from '../../../components/icons';
+
+interface ListRowProps {
+  item: Item;
+  def: MethodDefinition;
+  columns: readonly string[];
+  /** Valeurs des colonnes calculées par un module. */
+  cells: Readonly<Record<string, ModuleCell | undefined>>;
+  /** Colonne qui porte la mention « En retard » ; `null` : l'élément n'est pas en retard. */
+  lateColumn: string | null;
+  /** Étiquettes de l'élément ; `null` : la colonne n'est pas affichée. */
+  labels: readonly LabelRecord[] | null;
+  onOpen: (id: string) => void;
+}
+
+/** Une ligne, redessinée seulement si ce qu'elle montre a changé (RCI-11). */
+const ListRow = memo(function ListRow({ item: i, def, columns, cells, lateColumn, labels, onOpen }: ListRowProps) {
+  const type = findType(def, i.typeKey);
+  return (
+    <tr data-item-ref={i.ref} className={lateColumn ? 'is-overdue' : undefined}>
+      {columns.map((c) => (
+        <td key={c}>
+          {c === 'ref' && <span className="ref">{i.ref}</span>}
+          {c === 'title' && (
+            <button type="button" className="link-button" onClick={() => onOpen(i.id)}>
+              {i.title}
+            </button>
+          )}
+          {c === 'state' && <StateBadge workflow={findWorkflow(def, i.typeKey)} state={i.state} />}
+          {c === lateColumn && <> <OverdueTag compact /></>}
+          {c === 'phase' && (def.phases.find((p) => p.key === i.phase)?.label ?? '')}
+          {isModuleColumn(c) && <ModuleCellView cell={cells[c]} column={c} />}
+          {c !== 'ref' && c !== 'title' && c !== 'state' && c !== 'phase' && !isModuleColumn(c) && displayValue(type?.fields.find((f) => f.key === c), i.fields[c])}
+        </td>
+      ))}
+      {labels && <ListLabelsCell labels={labels} />}
+    </tr>
+  );
+}, sameProps<ListRowProps>);
+
+const NO_GESTURES = { open: (_id: string): void => undefined };
 
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -70,6 +114,12 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const labels = filter.labels;
   const labelledIds = useMemo(() => new Set((labels.state?.assignments ?? []).map((a) => a.itemId)), [labels.state]);
   const showLabels = !copy && rows.some((i) => labelledIds.has(i.id));
+  // RCI-11 : lignes affichées par tranches ; le compte, le tri, le filtre et l'export portent sur toutes les lignes.
+  const slices = useSlices();
+  const sliceKey = `${ctx.project.id} ${view.key}`;
+  const limit = slices.limitOf(sliceKey);
+  const [gestures, latest] = useStableCallbacks(NO_GESTURES);
+  latest.current = { open: (id) => ctx.openItem(id) };
 
   return (
     <div className="view view-list" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
@@ -127,29 +177,25 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
               </tr>
             </thead>
             <tbody>
-              {rows.map((i) => {
-                const type = findType(def, i.typeKey);
-                return (
-                  <tr key={i.id} data-item-ref={i.ref} className={late.has(i.id) ? 'is-overdue' : undefined}>
-                    {columns.map((c) => (
-                      <td key={c}>
-                        {c === 'ref' && <span className="ref">{i.ref}</span>}
-                        {c === 'title' && (
-                          <button type="button" className="link-button" onClick={() => ctx.openItem(i.id)}>
-                            {i.title}
-                          </button>
-                        )}
-                        {c === 'state' && <StateBadge workflow={findWorkflow(def, i.typeKey)} state={i.state} />}
-                        {c === lateColumn && late.has(i.id) && <> <OverdueTag compact /></>}
-                        {c === 'phase' && (def.phases.find((p) => p.key === i.phase)?.label ?? '')}
-                        {isModuleColumn(c) && <ModuleCellView cell={cells?.[c]?.[i.id]} column={c} />}
-                        {c !== 'ref' && c !== 'title' && c !== 'state' && c !== 'phase' && !isModuleColumn(c) && displayValue(type?.fields.find((f) => f.key === c), i.fields[c])}
-                      </td>
-                    ))}
-                    {showLabels && <ListLabelsCell labels={labels.labelsOf(i.id)} />}
-                  </tr>
-                );
-              })}
+              {rows.slice(0, limit).map((i) => (
+                <ListRow
+                  key={i.id}
+                  item={i}
+                  def={def}
+                  columns={columns}
+                  cells={Object.fromEntries(columns.filter((c) => isModuleColumn(c)).map((c) => [c, cells?.[c]?.[i.id]]))}
+                  lateColumn={late.has(i.id) ? lateColumn : null}
+                  labels={showLabels ? labels.labelsOf(i.id) : null}
+                  onOpen={gestures.open}
+                />
+              ))}
+              {rows.length > limit && (
+                <tr>
+                  <td colSpan={columns.length + (showLabels ? 1 : 0)}>
+                    <MoreButton what="lignes" rest={rows.length - limit} onMore={() => slices.more(sliceKey)} />
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

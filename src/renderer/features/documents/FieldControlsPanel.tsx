@@ -12,6 +12,7 @@ import { describeField, needsCopyToChange } from '../../../core/documents/field-
 import { usedDocFieldKeys } from '../../../core/documents/generation-fields';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
 import { MOTS } from './mots-modeles';
@@ -108,6 +109,7 @@ export function useDocFields(t: TemplateDetail, version: TemplateVersion, draftM
   const record = useQuery(
     () => (t.methodKey && t.typeKey && methodVersion ? call('methods.get', { key: t.methodKey, version: methodVersion }) : Promise.resolve(null)),
     [t.methodKey, t.typeKey, methodVersion],
+    exceptProjectContent,
   );
   const type = record.data?.definition.objectTypes.find((o) => o.key === t.typeKey);
   return { record, methodVersion, fields: type?.fields ?? [], type };

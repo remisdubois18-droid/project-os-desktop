@@ -15,6 +15,7 @@ import { Badge, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { ConverterStatusBlock } from './ExportPdfAction';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import type { OneReaderStatus } from '../../../core/documents/one';
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
@@ -91,7 +92,7 @@ export function OneReaderStatusView({ status }: { status: OneReaderStatus }) {
 }
 
 function OneReaderStatusBlock() {
-  const status = useQuery(() => call('documents.oneStatus', {}), []);
+  const status = useQuery(() => call('documents.oneStatus', {}), [], exceptProjectContent);
   return (
     <div className="documents-block">
       <h3 aria-level={2}>Lecteur OneNote (import des fichiers .one)</h3>

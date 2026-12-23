@@ -5,6 +5,7 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { FileChoice } from '../../components/file-choice';
@@ -13,8 +14,8 @@ import { ContentReviewDetails } from '../projects/content-review';
 
 export function CreateDialog({ onClose }: { onClose: () => void }) {
   const toast = useToast();
-  const methods = useQuery(() => call('methods.list'), []);
-  const templates = useQuery(() => call('documents.listTemplates', {}), []);
+  const methods = useQuery(() => call('methods.list'), [], exceptProjectContent);
+  const templates = useQuery(() => call('documents.listTemplates', {}), [], exceptProjectContent);
   const [id, setId] = useState('');
   const [name, setName] = useState('');
   const [version, setVersion] = useState('1.0.0');

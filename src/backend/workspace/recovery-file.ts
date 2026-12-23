@@ -14,14 +14,15 @@ import { CONTENTS_KEY_META } from './contents-key';
 import { DB_KEY_BYTES, SqliteDb, type Db } from '../db/sqlite';
 import { keyOpensDatabase, readRenewKeyFile } from './key-renewal';
 import { KEY_FORMAT, keyFileCopies, recoverySheetOf, unreadableKeyFileError, withRecovery, type RecoveryBlock, type WorkspaceKeyFile } from './keys';
+import { PENDING_WRITES_KEY_META } from './pending-writes-key';
 import { PROJECTS_KEY_META, tellProjectKeys } from './project-keys';
 import { ProofSchema, PublicKeySchema, sealRecoveryEnvelope, type RecoverySecret } from './recovery-key';
 
 /** Ligne de `workspace_meta` qui note la clé de secours de l'espace. */
 export const RECOVERY_META = 'cle_de_secours';
 
-/** Clé de secours (sa ligne porte la preuve), clé des projets, clé du magasin des contenus. */
-const SECRET_META: ReadonlySet<unknown> = new Set([RECOVERY_META, PROJECTS_KEY_META, CONTENTS_KEY_META]);
+/** Clé de secours (sa ligne porte la preuve), clé des projets, clé du carnet des écritures en attente, clé du magasin des contenus. */
+const SECRET_META: ReadonlySet<unknown> = new Set([RECOVERY_META, PROJECTS_KEY_META, PENDING_WRITES_KEY_META, CONTENTS_KEY_META]);
 /** Ligne `row` de la table `table` : porte-t-elle un secret de l'espace ? Jamais montrée, ni exportée. */
 export const isSecretRow = (table: string, row: Record<string, unknown>): boolean => table === 'workspace_meta' && SECRET_META.has(row.key);
 

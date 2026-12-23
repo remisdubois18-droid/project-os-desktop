@@ -1,5 +1,5 @@
 /** Fichiers entiers posés dans un dossier partagé hors d'un dossier de projet, et contrôle qu'il s'écrit. */
-import { chmod, lstat, mkdir, rmdir, stat, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isSilent, removeTemporary, sweepLeftovers, temporaryFor } from '../util/temp-files';
 import { copyChecked, copyToNew, stampOf } from './files-io';
@@ -36,6 +36,8 @@ export interface Deposit {
   name: string;
   /** Droits du fichier (sans effet sous Windows) ; absent : ceux d'un fichier ordinaire. */
   mode?: number | undefined;
+  /** Nom provisoire noté dans le carnet ; un reste d'un dépôt arrêté y est repris. */
+  temp?: string | undefined;
   /** Le dossier est créé s'il manque, et retiré si rien n'a pu y être posé. */
   create: boolean;
   /** Essais seulement (une fonction ne traverse pas un message) : avant la première écriture, puis juste avant la publication. */
@@ -43,7 +45,7 @@ export interface Deposit {
 }
 
 /** Pose un fichier neuf, jamais à la place d'un autre. `taken` : ce nom est pris ; `notAFolder` : le dossier est un lien ou un fichier. */
-export async function depositNew({ source, dir, name, mode, create, seams }: Deposit, tick: Tick): Promise<'written' | 'taken' | 'notAFolder'> {
+export async function depositNew({ source, dir, name, mode, create, seams, temp: noted }: Deposit, tick: Tick): Promise<'written' | 'taken' | 'notAFolder'> {
   const target = join(dir, name);
   let created = false;
   let written = false;
@@ -62,7 +64,8 @@ export async function depositNew({ source, dir, name, mode, create, seams }: Dep
     tick.alive();
     seams?.beforeWrite?.(target);
     sweepLeftovers(dir);
-    const temp = temporaryFor(target);
+    const temp = noted ?? temporaryFor(target);
+    if (noted !== undefined) await rm(noted, { force: true });
     if ((await copyChecked(source, temp, target, tick, { mode, beforePublish: () => seams?.beforePublish?.(target) })) === null) throw new Error('Le fichier à déposer n’est plus sur ce poste.');
     written = true;
     return 'written';
