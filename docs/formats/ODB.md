@@ -265,8 +265,8 @@ décrit dans `CORR-ODB.md` (voir le deuxième point ci-dessous).
   Le refus réseau suffit toutefois à trancher.
 - Conséquence : `tests/integration/imports-odb.test.ts` est ignoré en entier et
   `tests/unit/formats-matrix.test.ts` échoue sur la seule marque `formats:odb:import`
-  « manquante » : 1 échec et 16 réussis, le 16 octobre sur `b50cb240` comme le 17 sur
-  `c1ceb05e` (composants ONE et Access préparés, copiés de la copie de travail
+  « manquante » : 1 échec et 16 réussis, le 16 octobre sur `a667641f` comme le 17 sur
+  `8ed8ee64` (composants ONE et Access préparés, copiés de la copie de travail
   principale). L’exception de la matrice ne couvre que les plates-formes autres que Linux x64 ; ce
   comportement voulu n’est pas assoupli.
 
@@ -303,7 +303,7 @@ bases LibreOffice (.odb) n'est pas préparé, la preuve de l'import .odb peut ê
 « non éprouvée sur ce poste » (jamais comptée comme preuve), quand `PROJECT_OS_ODB_TEST_RUNTIME` n'est pas posée
 (`tests/fixtures/imports/odb/runtime.ts`), sauf si `PROJECT_OS_REQUIRE_ODB=1` (recette qui a préparé le lecteur) ; hors Linux x64
 elle reste écartée. `FORMATS_PROOF_STRICT=1` supprime toujours l'exception. Seuls les essais lisent ces variables, jamais le
-produit. Le commit `5c2e80a5` avait retiré l'ancienne exception (profil Debian 13) en attendant cette décision.
+produit. Le commit `4a8f0e30` avait retiré l'ancienne exception (profil Debian 13) en attendant cette décision.
 
 La preuve réelle reste à produire sur une machine Debian 13 amd64 préparée (option C ci-dessous), qui pose
 `PROJECT_OS_REQUIRE_ODB=1` ou `FORMATS_PROOF_STRICT=1`. Historique des options étudiées, pour mémoire :

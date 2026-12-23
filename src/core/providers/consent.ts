@@ -48,9 +48,9 @@ export const DATA_KIND_LABELS: Readonly<Record<DataKind, string>> = {
  * donné. Libellé absent de la table : aucun genre.
  */
 export const LEGACY_CONSENT_LABELS: Readonly<Record<string, readonly DataKind[]>> = Object.freeze({
-  // Libellé d'avant le commit 15f716f6 (2026-09-28) : texte saisi ou collé seulement.
+  // Libellé d'avant le commit 11fc8be1 (2026-09-28) : texte saisi ou collé seulement.
   'le texte du compte rendu que vous saisissez ou collez': Object.freeze(['meeting.text'] as const),
-  // Libellé depuis 15f716f6 : texte saisi ou collé, ou transcription choisie.
+  // Libellé depuis 11fc8be1 : texte saisi ou collé, ou transcription choisie.
   'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez': Object.freeze(['meeting.text', 'meeting.transcription'] as const),
   'des consignes fixes (ci-dessous), sans aucune autre donnée du projet': Object.freeze(['instructions.fixed'] as const),
 });

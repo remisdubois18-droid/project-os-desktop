@@ -4,7 +4,7 @@
  * lien, une jonction hors de sa place ni un second nom quand il est choisi sous le « Dossier des documents » ou le dossier de
  * l'espace, par son chemin ou par son chemin réel. Ailleurs, rien ne change (point 17 (d) : le choix de la personne).
  *
- * Défaut reproduit sur la base (`8d3602eb`) : un `.docx`, un `.pdf` ou un `.txt` remplacé par un lien sous la racine, un dossier
+ * Défaut reproduit sur la base (`744063fb`) : un `.docx`, un `.pdf` ou un `.txt` remplacé par un lien sous la racine, un dossier
  * lié, un second nom d'un fichier hors de l'espace étaient copiés dans l'espace ; les anciens formats, les publications et les
  * petits `.one` étaient lus par leur chemin avant le service ; le texte de recherche était relu par le chemin choisi.
  *

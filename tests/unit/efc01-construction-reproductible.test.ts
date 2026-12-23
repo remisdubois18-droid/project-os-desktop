@@ -19,11 +19,11 @@ afterEach(() => {
 
 const maintenant = () => new Date('2026-12-21T09:15:42.123Z');
 const git = (status: string, log = '2026-12-18T17:48:03+01:00\n') => (args: string[]) =>
-  args[0] === 'rev-parse' ? { status: 0, stdout: 'e1751fd7b\n' } : args[0] === 'status' ? { status: 0, stdout: status } : args[0] === 'log' ? { status: 0, stdout: log } : { status: 1 };
+  args[0] === 'rev-parse' ? { status: 0, stdout: '6a4c7e512\n' } : args[0] === 'status' ? { status: 0, stdout: status } : args[0] === 'log' ? { status: 0, stdout: log } : { status: 1 };
 
 describe('date de la construction', () => {
   it('copie propre : date du commit (UTC), jamais l’heure de la construction', () => {
-    expect(buildStamp({ git: git(''), now: maintenant, env: {} })).toEqual({ commit: 'e1751fd7b', dirty: false, builtAt: '2026-12-18T16:48:03Z' });
+    expect(buildStamp({ git: git(''), now: maintenant, env: {} })).toEqual({ commit: '6a4c7e512', dirty: false, builtAt: '2026-12-18T16:48:03Z' });
   });
   it('SOURCE_DATE_EPOCH prime sur tout', () => {
     expect(buildStamp({ git: git(''), now: maintenant, env: { SOURCE_DATE_EPOCH: '1798761600' } }).builtAt).toBe('2027-01-01T00:00:00Z');

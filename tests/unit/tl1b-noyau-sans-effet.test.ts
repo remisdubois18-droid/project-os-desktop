@@ -1,5 +1,5 @@
 /**
- * TL1B, étape 1 (D-66, D-69) — **vert d'emblée** : valeurs de référence relevées sur le code de départ (tête `b0c9f9c4`, étape 0)
+ * TL1B, étape 1 (D-66, D-69) — **vert d'emblée** : valeurs de référence relevées sur le code de départ (tête `36f2543b`, étape 0)
  * et écrites ici. Pour un projet à étapes daté (retard, échéance proche, réunion, décision), `computeReminders`,
  * `computeCockpit` et `reminderText` donnent exactement les mêmes valeurs, avec ou sans cartes datées d'un Tableau libre
  * voisin. Le nom du bouton, `skippedMessages` et le rendu statique de `ReminderPanel` (code de l'interface, projet « web »)
@@ -56,7 +56,7 @@ describe('le noyau des rappels du projet ne bouge pas', () => {
   });
 });
 
-/** Valeurs relevées sur le code de départ (étape 0, tête b0c9f9c4) : ne pas les « corriger » pour faire passer un essai. */
+/** Valeurs relevées sur le code de départ (étape 0, tête 36f2543b) : ne pas les « corriger » pour faire passer un essai. */
 const REFERENCE = {
   // D-262 (BAO-11 étape 4) : groupe nouveau « modules » (échéances des modules), vide ici ; les valeurs relevées ne changent pas.
   counts: { overdue: 1, milestones: 0, meetings: 1, soon: 1, decisions: 1, modules: 0 },

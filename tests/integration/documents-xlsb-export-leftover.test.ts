@@ -1,6 +1,6 @@
 /**
  * Export XLSB par l'API (`documents.exportOfficeFile`, UC-23) : avertissement d'un dossier de travail resté après la
- * conversion. Suite de la relecture du correctif cleanup-readonly (0887b14f) : quand le retrait du dossier de travail
+ * conversion. Suite de la relecture du correctif cleanup-readonly (51a44e57) : quand le retrait du dossier de travail
  * échoue (`runInWorkDirectory`, xlsb.ts), l'avertissement voyage dans `result.warnings` ; office-export.ts l'abandonnait
  * dès qu'un contrôle d'après la conversion refusait la publication (source modifiée pendant l'export, destination apparue
  * entre-temps, écriture impossible…). Le dossier, avec une copie du classeur, restait alors sans avertissement ni trace.

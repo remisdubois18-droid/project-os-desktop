@@ -3,7 +3,7 @@
  * rejoué : `documents.createDiagram`, `documents.saveDiagramVersion`), ou un fichier de tableau blanc venu d'un autre poste.
  *
  * Le poste ancien est joué par le produit lui-même, monté avec le **lecteur v1 figé** à la place de `model.ts`
- * (`tests/fixtures/tableau-blanc/lecteur-v1.ts`, copie de `git show 961c5dc1:src/core/diagrams/model.ts`) : son contrat des
+ * (`tests/fixtures/tableau-blanc/lecteur-v1.ts`, copie de `git show 2c7fedad:src/core/diagrams/model.ts`) : son contrat des
  * documents et son service valident alors comme avant TB-3. Le contenu présenté est celui qu'écrit le code d'aujourd'hui
  * (`encodeWhiteboard`).
  * - Appel rejoué : refusé par le contrat, « Version de format inconnue », **sans** marque de format plus récent ; aucun
