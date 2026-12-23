@@ -374,9 +374,38 @@ describe('réglage du carnet', () => {
       expect((await refus(nouvelleVersion(documentId))).message).toMatch(/n’est pas reconnu.*lire et exporter/);
       expect(contenu()).toEqual(partagé);
       await produire('Un autre');
+      // Rien ne retient la personne dans ce dossier : le document part avec sa dernière version enregistrée ou sa copie de travail.
+      const neuf = join(env.root, 'neuf');
+      mkdirSync(neuf);
+      await app.call('documents.setFolder', { folderPath: neuf, acceptRefused: true });
+      expect((await app.call('documents.get', { documentId })).versions.every((v) => v.intact)).toBe(true);
+      await regler();
+      expect(carnet()).toEqual([]);
+      await nouvelleVersion(documentId);
     } finally {
       FOLDER_ID.hasSerial = avant;
     }
+  });
+
+  it('projet déplacé après une coupure : l’enregistrement coupé est réglé d’abord, sinon le déplacement attend', async () => {
+    const doc = (await produire()).document;
+    const redige = readFileSync(doc.workingPath!);
+    Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+    await refus(nouvelleVersion(doc.item.id));
+    Object.assign(partage, { muetA: null, faitQuandMeme: false });
+    partage.retour();
+    const dossier = join(env.root, 'projet');
+    mkdirSync(dossier);
+    const tenu = vi.spyOn(pendingWritesOf(app.requireSession()), 'reachable').mockReturnValue(false);
+    expect((await refus(app.call('projectfolder.move', { projectId, folderPath: dossier }))).message).toMatch(/enregistrement coupé attend encore/);
+    expect(readdirSync(dossier)).toEqual([]);
+    tenu.mockRestore();
+    await app.call('projectfolder.move', { projectId, folderPath: dossier });
+    expect(carnet()).toEqual([]);
+    const { workingPath, workingCopy } = await app.call('documents.get', { documentId: doc.item.id });
+    expect(workingPath!.startsWith(dossier)).toBe(true);
+    expect(workingCopy).toBe('unchanged');
+    expect(readFileSync(workingPath!).equals(redige)).toBe(true);
   });
 
   it('dossier du document effacé par quelqu’un : la ligne n’attend pas pour rien', async () => {

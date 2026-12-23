@@ -94,6 +94,8 @@ export class PendingWrites {
   private readonly tried = new Map<string, number>();
   /** Lignes dont le dossier répond mais qui n'ont pas pu être réglées (fichier tenu ouvert). */
   private readonly stuck = new Set<string>();
+  /** Lignes dont le dossier répond, mais n'est pas reconnu comme celui où l'écriture a commencé. */
+  private readonly strange = new Set<string>();
   private timer: NodeJS.Timeout | undefined;
 
   constructor(private readonly s: WorkspaceSession) {}
@@ -148,9 +150,23 @@ export class PendingWrites {
     return [...this.lines.values()].filter((l) => this.stuck.has(l.id)).flatMap((l) => this.pathsOf(l)).find(concerned) ?? null;
   }
 
-  /** Fichier d'une écriture passée qui attend son dossier : celui qui est là n'est pas reconnu, ou la ligne n'a pas encore été réglée. */
-  waitingOn(concerned: (path: string) => boolean): string | null {
-    return [...this.lines.values()].filter((l) => !this.busy.has(l.id)).flatMap((l) => this.pathsOf(l)).find(concerned) ?? null;
+  /** Fichier d'une écriture passée dont le dossier répond sans être reconnu. */
+  strangeOn(concerned: (path: string) => boolean): string | null {
+    return [...this.lines.values()].filter((l) => this.strange.has(l.id)).flatMap((l) => this.pathsOf(l)).find(concerned) ?? null;
+  }
+
+  /** Fichiers neufs que ces écritures ont pu laisser : la base n'en a retenu aucun. */
+  leftoversIn(folder: string): string[] {
+    return [...this.lines.values()].filter((l) => this.strange.has(l.id) && this.whereNow(l).folder === folder).flatMap((l) => l.files.filter((f) => f.op === 'put' && f.old === null).map((f) => this.hereOf(l)(f.path)));
+  }
+
+  /**
+   * Avant de déplacer des documents : règle ce qui peut l'être. Vrai : un enregistrement coupé attend encore. Celui dont le dossier n'est pas
+   * reconnu ne retient personne : son ancien contenu reste gardé, et il attendrait des semaines.
+   */
+  async stillHolds(concerned: (line: PendingLine) => boolean): Promise<boolean> {
+    if (this.waiting(concerned)) await this.settle(true);
+    return this.waiting((l) => concerned(l) && !this.strange.has(l.id));
   }
 
   /** Une ligne attend encore pour ce dossier. */
@@ -317,6 +333,7 @@ export class PendingWrites {
     this.busy.add(line.id);
     this.tried.set(line.id, Date.now());
     this.stuck.delete(line.id);
+    this.strange.delete(line.id);
     try {
       this.s.requireLockOwned();
       this.eraseIfGone(line);
@@ -419,6 +436,7 @@ export class PendingWrites {
       this.eraseIfGone(line);
       // Dossier absent : le fichier y est peut-être encore. Un dossier qui ne sert plus à cet Espace de travail n'est pas attendu ; un
       // projet donné l'est toujours, quelqu'un d'autre pourrait y prendre son fichier ; un projet effacé aussi, rien d'autre ne le retirera.
+      if (result.state === 'other') this.strange.add(line.id);
       const tooLate = result.state === 'other' && Date.now() - line.since > PENDING_WRITES_RULES.otherFolderMs;
       if ((result.state === 'away' || result.state === 'other') && (line.kind === 'relay' || ((line.erased || this.inUse(now.folder)) && !tooLate))) return 'keep';
       if (result.state === 'left') edited.push(f.path);
