@@ -15,6 +15,8 @@
  * Après la validation : fichiers du projet retirés (pièces, documents, réunions, enregistrements, imports), puis contenus rangés
  * qui ne sont plus cités. Le code du projet redevient libre. Les sauvegardes déjà faites gardent leur copie (limite écrite).
  */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { asideBelongings } from '../../workspace/aside-events';
 import { forgetChainCheck } from '../../workspace/event-chain';
 import { PosError } from '../../../core/contracts/errors';
@@ -86,7 +88,8 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
     files.add(path);
     contents.add(sha256);
   }
-  for (const id of aside.itemIds) for (const dir of ['cards', 'meetings', 'documents', 'recordings']) objectDirs.push({ dir, id });
+  for (const id of aside.itemIds) for (const dir of ['cards', 'meetings', 'documents', 'recordings']) if (existsSync(join(s.info.directory, 'files', dir, id))) objectDirs.push({ dir, id });
+  for (const id of aside.imports) objectDirs.push({ dir: 'imports', id });
   let rows = 0;
 
   const events = s.tx(() =>
@@ -109,6 +112,11 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
       for (let i = 0; i < known.length; i += CHUNK) {
         const part = known.slice(i, i + CHUNK);
         for (const m of modules) if (m.purgeItemData) owned.push(m.purgeItemData(s, { projectId, itemIds: part }));
+      }
+      // Liens d'un autre projet vers un élément qui n'est plus dans celui-ci : aucune ligne du projet n'y mène.
+      for (const id of aside.itemIds) {
+        db.run('DELETE FROM link_ends WHERE link_id IN (SELECT id FROM links WHERE to_id = ?)', id);
+        rows += db.run('DELETE FROM links WHERE to_id = ?', id).changes;
       }
       for (const m of modules) if (m.purgeProjectData) rows += m.purgeProjectData(s, projectId);
       const entityIds = new Set<string>([projectId, ...itemIds]);
@@ -151,7 +159,7 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
           token,
         ).changes;
       }
-      for (const id of [projectId, ...itemIds]) {
+      for (const id of [projectId, ...known]) {
         n += db.run(
           `UPDATE events SET changes = '[]', data = ? WHERE (project_id IS NULL OR project_id <> ?) AND (instr(data, ?) > 0 OR instr(changes, ?) > 0) AND (data IS NULL OR data <> ?)`,
           token,

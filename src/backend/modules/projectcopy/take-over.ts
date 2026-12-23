@@ -35,7 +35,7 @@ import { judgeMotive, summarizeAbsence, type AbsenceEvent, type AbsenceSummary }
 import { notCarriedText } from '../../../core/domain/sharing-text';
 import { plural } from '../../../core/domain/text';
 import type { SecretStore } from '../../app/secrets';
-import { asideEvents, liveEvent } from '../../workspace/aside-events';
+import { asideEvents, comesBack, liveEvent, settleAsideFiles } from '../../workspace/aside-events';
 import { checkFileOnDisk, documentsFolderOf, writeDeclaredLost } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { applyProjectFile } from '../projectfile/apply';
@@ -158,8 +158,12 @@ export class ProjectTakeOver {
   }
 
   /** Le dossier est déjà à cet Espace de travail : sa fiche le dit, et ce n'est pas la trace d'une reprise coupée au milieu. */
-  private holds({ marker }: ShownFolder): boolean {
-    return marker.workspaceId === this.s.info.id && !this.begun(marker.folderId);
+  private holds(shown: ShownFolder): boolean {
+    return this.named(shown) && !this.begun(shown.marker.folderId);
+  }
+  /** La fiche du dossier porte déjà le nom de cet Espace de travail. */
+  named({ marker }: ShownFolder): boolean {
+    return marker.workspaceId === this.s.info.id;
   }
 
   private begun(folderId: string): boolean {
@@ -203,7 +207,7 @@ export class ProjectTakeOver {
       projectId: marker.projectId,
       projectName: displayText(marker.projectName) || '—',
       mine: this.holds(shown),
-      begun: marker.workspaceId === this.s.info.id && this.begun(marker.folderId),
+      begun: this.named(shown) && this.begun(marker.folderId),
       holder: holder && { account: displayText(holder.account), sameAccount: holder.account === this.host.account, at: holder.at },
       here: row === undefined ? (this.erased(marker.projectId) ? 'erased' : 'absent') : row.deleted_at === null ? 'present' : 'trash',
       opens: found.kind === 'ok' && this.opensAlone(found.file),
@@ -267,7 +271,7 @@ export class ProjectTakeOver {
       brings: plan?.absence ?? null,
       lacks,
       problems: inspection.blockers.map((b) => b.message),
-      warnings: [...inspection.warnings, ...returningLines(plan?.returning ?? [])],
+      warnings: [...inspection.warnings, ...erasedLines(plan?.erasedTitles ?? []), ...returningLines(plan?.returning ?? [])],
       notCarried: leftBehind(body.notCarried),
       staysHere: staysHereLines(plan?.left ?? {}),
     };
@@ -407,7 +411,7 @@ export class ProjectTakeOver {
       const { plan, blockers } = planUpdate({ session: s, modules: host.modules, header, body, folder });
       if (plan === null) throw new PosError('CONFLICT', blockers[0]?.message ?? changed().message, { reason: 'blocked' });
       const stored = this.folders.access.row(projectId) === null;
-      const before = new Set(s.db.all<{ path: string }>(VERSIONS, projectId).map((v) => v.path));
+      const before = new Set(s.db.all<Version>(VERSIONS, projectId).map(versionKey));
       if (inspection.method.status === 'to-add') s.methods.importDefinition(body.method);
       ({ cleared } = writeUpdate({
         session: s,
@@ -434,16 +438,17 @@ export class ProjectTakeOver {
   }
 
   /**
-   * Anciennes versions de documents restées sur l'autre poste : notées comme telles, pour que la sauvegarde ne les réclame pas. Avec un
-   * dossier de documents commun (D-33), c'est lui qui les porte.
+   * Anciennes versions de documents restées sur l'autre poste : notées comme telles, pour que la sauvegarde ne les réclame pas. À leur place
+   * peut se trouver encore celle de l'autre suite, de même numéro. Avec un dossier de documents commun (D-33), c'est lui qui les porte.
    */
   private leaveVersions(projectId: string, before: ReadonlySet<string>): number {
-    if (documentsFolderOf(this.s.db) !== null) return 0;
-    const missing = this.s.db
-      .all<{ path: string; sha256: string; size: number }>(VERSIONS, projectId)
-      .filter((v) => !before.has(v.path))
+    const { db, info } = this.s;
+    if (documentsFolderOf(db) !== null) return 0;
+    const missing = db
+      .all<Version>(VERSIONS, projectId)
+      .filter((v) => !before.has(versionKey(v)))
       .map((v) => ({ table: 'document_versions', path: v.path, sha256: v.sha256, size: Number(v.size) }))
-      .filter((f) => checkFileOnDisk(this.s.info.directory, f) === 'missing');
+      .filter((f) => ['missing', 'altered'].includes(checkFileOnDisk(info.directory, f) ?? '') && !comesBack(db, info.directory, f));
     writeDeclaredLost(this.s.db, ...missing.map((f) => ({ ...f, declaredAt: this.s.now() })));
     return missing.length;
   }
@@ -451,6 +456,7 @@ export class ProjectTakeOver {
   /** Après la transaction, le projet est repris. Ce qui suit se rattrape tout seul : un dossier parti entre-temps ne le défait pas. */
   private async settle(shown: ShownFolder, bound: readonly BoundFile[]): Promise<Pick<FolderTaken, 'projectId' | 'projectName' | 'missing' | 'unsettled'>> {
     const { projectId } = shown.marker;
+    settleAsideFiles(this.s);
     let unsettled: string | null = null;
     try {
       await this.folders.settleIn(projectId);
@@ -506,6 +512,12 @@ interface Written {
   cleared: number;
 }
 
+interface Version {
+  path: string;
+  sha256: string;
+  size: number;
+}
+const versionKey = (v: Version): string => `${v.path}\n${v.sha256}`;
 const VERSIONS = 'SELECT v.relative_path AS path, v.sha256, v.size FROM document_versions v JOIN items i ON i.id = v.document_id WHERE i.project_id = ?';
 
 /** Ce qu'une reprise a déjà fait dans le dossier, et comment le défaire. */
@@ -527,11 +539,13 @@ class Taking {
   async prepare(files: readonly TrackedFile[], name: string): Promise<void> {
     this.bound = await this.by.bind(this.shown, files);
     const { folderId } = this.shown.marker;
-    this.by.noteTake(folderId, true);
+    // Fiche déjà à ce nom : rien ne commence, et une reprise coupée avant celle-ci reste notée tant qu'aucune n'est allée au bout.
+    const starts = !this.by.named(this.shown);
+    if (starts) this.by.noteTake(folderId, true);
     const putBack = await this.by.claim(this.shown, name);
     this.back.push(async () => {
       await putBack();
-      this.by.noteTake(folderId, false);
+      if (starts) this.by.noteTake(folderId, false);
     });
   }
 
@@ -578,8 +592,9 @@ const STAYS_HERE: Record<string, [one: string, many: string]> = {
   meeting_private_notes: ['note privée', 'notes privées'],
   recordings: ['enregistrement sonore', 'enregistrements sonores'],
   recording_transcripts: ['transcription', 'transcriptions'],
-  links: ['lien vers un autre projet', 'liens vers d’autres projets'],
+  links: ['lien avec un autre projet', 'liens avec d’autres projets'],
   meeting_minutes_drafts: ['brouillon de compte rendu tiré d’un enregistrement', 'brouillons de compte rendu tirés d’un enregistrement'],
+  document_versions: ['version enregistrée d’un document', 'versions enregistrées de documents'],
   files: ['document ou pièce jointe, dont le fichier reste où il est', 'documents ou pièces jointes, dont les fichiers restent où ils sont'],
 };
 const staysHereLines = (left: Readonly<Record<string, number>>): string[] => Object.entries(left).map(([table, n]) => plural(n, ...STAYS_HERE[table]!));
@@ -587,12 +602,20 @@ const staysHereLines = (left: Readonly<Record<string, number>>): string[] => Obj
 const clearedLines = (n: number): string[] =>
   n === 0 ? [] : [`${plural(n, 'document n’est plus relié à son modèle, qui n’existe', 'documents ne sont plus reliés à leur modèle, qui n’existe')} pas dans cet Espace de travail.`];
 
+/** Trois titres au plus, puis le nombre des autres. */
+const named = (titles: readonly string[]): string =>
+  titles.slice(0, 3).map((t) => `« ${displayText(t)} »`).join(', ') + (titles.length > 3 ? ` et ${plural(titles.length - 3, 'autre', 'autres')}` : '');
+
 /** Supprimé pour de bon ici, et encore dans la copie : dit avant le choix. */
 function returningLines(titles: readonly string[]): string[] {
   if (titles.length === 0) return [];
-  const named = titles.slice(0, 3).map((t) => `« ${displayText(t)} »`).join(', ');
-  const more = titles.length > 3 ? ` et ${plural(titles.length - 3, 'autre', 'autres')}` : '';
-  return [titles.length === 1 ? `Vous avez supprimé pour de bon ${named}. Cette copie le contient encore : il reviendra.` : `Vous avez supprimé pour de bon ${named}${more}. Cette copie les contient encore : ils reviendront.`];
+  return [`Vous avez supprimé pour de bon ${named(titles)}. ${titles.length === 1 ? 'Cette copie le contient encore : il reviendra.' : 'Cette copie les contient encore : ils reviendront.'}`];
+}
+
+/** Supprimé pour de bon dans l'autre suite, et encore ici : dit avant le choix. */
+function erasedLines(titles: readonly string[]): string[] {
+  if (titles.length === 0) return [];
+  return [`Supprimé pour de bon dans cette copie : ${named(titles)}. ${titles.length === 1 ? 'Il disparaîtra aussi d’ici.' : 'Ils disparaîtront aussi d’ici.'}`];
 }
 
 async function holderIn(dir: AppDir): Promise<{ account: string; at: string } | null> {
