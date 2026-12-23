@@ -89,7 +89,7 @@ describe('s36a1 : panne de la destination ou d’une pièce pendant l’écritur
     const e = await failure(call('backup.exportProjectDossier', { projectId, destination: join(out, 'd.zip'), plain: true }));
     fault.read = null;
     expect(e.code).toBe('VALIDATION');
-    expect(e.message).toMatch(/^La pièce « [^»]*Cahier des charges[^»]* » \(version 1\) a changé ou est devenue illisible pendant l’écriture du dossier/);
+    expect(e.message).toMatch(/^La pièce « [^»]*Cahier des charges[^»]* » \(version 1\) a changé ou est devenue illisible pendant l’écriture de l’archive/);
     expect(e.message).not.toContain('Espace disque');
     expect(readdirSync(out)).toEqual([]);
   }, 120_000);

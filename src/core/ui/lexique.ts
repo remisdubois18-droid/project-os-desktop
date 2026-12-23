@@ -37,7 +37,7 @@ export const BANNED_WORDS: readonly { word: string; pattern: RegExp; instead: st
   { word: 'nœud', pattern: banned('nœuds?'), instead: 'poste' },
   // Mots finaux (audit du 21/12/2026) : « espace » seul ne dit pas de quoi l'on parle. Permis : le disque et les noms d'un fichier XML.
   { word: 'espace', pattern: banned('espaces?(?!\\s+(?:de travail|disque|de noms))'), instead: '« Espace de travail » en entier, ou « volet » pour une partie du menu d’un projet' },
-  { word: 'dossier exporté', pattern: banned('dossiers? exportés?'), instead: 'archive du projet' },
+  { word: 'dossier exporté', pattern: banned('dossiers? (?:exportés?|en clair|chiffrés?)|exporter le dossier (?:du|d[’\']un) projet'), instead: 'archive du projet' },
 ];
 
 /** Mot entier, accents compris : `\b` de JavaScript prend « é » pour une coupure. */

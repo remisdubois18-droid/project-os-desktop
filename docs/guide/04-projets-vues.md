@@ -142,7 +142,7 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
   haut défile de lui-même près du bord (voir « Ordre des cartes et ajout rapide »). **Les colonnes sont à vous** : vous les
   créez, nommez, déplacez et archivez, quelle que soit la méthode du projet (voir « Les colonnes du tableau sont à vous »).
   **Le tableau est facultatif et ne fait jamais avancer le projet** : ranger une carte ne change ni son étape, ni
-  l’avancement, ni le tableau de bord, ni les rappels. Pour changer le statut d’une carte, ouvrez-la (volet « Statut ») ;
+  l’avancement, ni le tableau de bord, ni les rappels. Pour changer le statut d’une carte, ouvrez-la (cadre « Statut ») ;
 
 ![Kanban](images/04-kanban.webp)
 
@@ -160,7 +160,7 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 ![Calendrier](images/06-calendrier.webp)
 
 Quand une transition est interdite par la méthode, l’application **explique pourquoi** (par exemple « Le champ
-« Décideur » doit être renseigné. ») au lieu de l’appliquer. Ces règles se jouent dans la fiche de la carte, volet « Statut ».
+« Décideur » doit être renseigné. ») au lieu de l’appliquer. Ces règles se jouent dans la fiche de la carte, cadre « Statut ».
 
 ![Transition bloquée expliquée](images/07-transition-bloquee.webp)
 
@@ -187,9 +187,9 @@ règle de la méthode n’est contournée), puis rangée dans la colonne où vou
 
 **Le tableau ne refuse rien.** Ranger une carte ne passe par aucune règle de la méthode : ni passage à vérifier, ni
 commentaire obligatoire, ni justification. Les règles de passage jouent quand vous **changez le statut** dans la fiche
-(volet « Statut ») : un passage que la méthode ne prévoit pas est refusé avec « Le passage de « … » à « … » n’est pas prévu par les statuts du type. » ; un passage bloqué par une condition garde ses explications (« Le champ
+(cadre « Statut ») : un passage que la méthode ne prévoit pas est refusé avec « Le passage de « … » à « … » n’est pas prévu par les statuts du type. » ; un passage bloqué par une condition garde ses explications (« Le champ
 « Responsable » doit être renseigné. ») ; quand la méthode permet de passer outre, **Exception justifiée…** demande un motif,
-tracée dans l’historique ; un passage qui demande un commentaire ouvre, dans le volet « Statut », un champ « Commentaire pour « … » » à remplir puis à valider par **Confirmer**.
+tracée dans l’historique ; un passage qui demande un commentaire ouvre, dans le cadre « Statut », un champ « Commentaire pour « … » » à remplir puis à valider par **Confirmer**.
 
 Un projet clôturé, archivé ou une copie reçue est en lecture seule (aucune carte glissable, aucun ajout).
 
@@ -210,7 +210,7 @@ reviendraient dans la colonne où elles sont rangées.
 
 Avec **Oui**, les **colonnes de départ** (celles qui portent le nom d’un statut de la méthode, créées avec le projet ou à la
 mise à jour) suivent ce statut : une carte s’y affiche dans la colonne de son statut, et la **déposer** (ou **Alt + ←/→**) dans
-la colonne d’un autre statut **change son statut**, exactement comme le volet **Statut** de la fiche — mêmes
+la colonne d’un autre statut **change son statut**, exactement comme le cadre **Statut** de la fiche — mêmes
 conditions, commentaire demandé si la méthode l’exige, **Exception justifiée…** avec un motif quand la méthode la permet. Un
 passage que la méthode ne prévoit pas, ou refusé, laisse la carte à sa place et dit pourquoi. Le statut changé se voit
 partout : fiche, liste, tableau de bord (dont la répartition des cartes par colonne), Planning regroupé par colonne, chiffres du
@@ -232,7 +232,7 @@ pour un statut ajouté par une nouvelle version de la méthode : le « Pourquoi 
 posée. Un Espace de travail mis à jour ne se rouvre plus avec une version plus ancienne, et une version plus ancienne refuse tout
 fichier de projet fabriqué par cette version, que le projet porte ce choix ou non.
 
-**Changer le statut d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par statut
+**Changer le statut d’une carte.** Ouvrez la carte (clic ou Entrée), puis le cadre **Statut** de la fiche : un bouton par statut
 permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. En « Non » ou sans réponse, la carte garde sa colonne et sa place (en « Oui », elle rejoint la colonne de son nouveau statut) ; son statut
 est écrit en texte sur la carte (« Statut « En cours » »), pour que la colonne ne soit pas prise pour le statut.
 
@@ -854,7 +854,7 @@ Une carte dont l'échéance **revient** (une réunion mensuelle, un rapport hebd
 
 La section précédente dit que la carte doit être sans étapes ; **une action qui suit des statuts** (« À faire », « Fait »…) a désormais, elle aussi, une section « Échéance qui se répète » dans sa **fiche**, à condition que son type soit dans un tableau et ait au moins un statut **terminé**. Le réglage est le même que pour une carte : « Répéter l'échéance », tous les N jours, jours de travail, semaines ou mois, pause, « Changer la façon de compter… ». Un type sans statut terminé est refusé : « Ce type n'a pas de statut terminé : son échéance ne se répète pas. »
 
-- **Ce qui se passe quand vous passez l'action à un statut terminé** depuis sa fiche (volet « Statut », sur ce poste, application ouverte) : **l'action suivante est créée** par votre écran. Elle a le même titre, les mêmes informations, les mêmes étiquettes et la même liste à cocher (cases décochées), **l'échéance suivante** (calculée comme pour une carte, à partir de l'ancienne échéance), **aucun commentaire**, et le **statut de départ** de la méthode. Elle se range juste sous l'action terminée dans le tableau. Un message dit « Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. L’action terminée reste telle quelle. » avec **« Annuler »**.
+- **Ce qui se passe quand vous passez l'action à un statut terminé** depuis sa fiche (cadre « Statut », sur ce poste, application ouverte) : **l'action suivante est créée** par votre écran. Elle a le même titre, les mêmes informations, les mêmes étiquettes et la même liste à cocher (cases décochées), **l'échéance suivante** (calculée comme pour une carte, à partir de l'ancienne échéance), **aucun commentaire**, et le **statut de départ** de la méthode. Elle se range juste sous l'action terminée dans le tableau. Un message dit « Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. L’action terminée reste telle quelle. » avec **« Annuler »**.
 - **Une sous-tâche garde son élément parent** : l'action suivante a le même parent que l'action terminée (vue Arbre). Si ce parent a été supprimé entre-temps, l'action suivante est créée sans parent, à la racine, et le message le dit.
 - **Ce que l'action suivante ne reprend pas** : l'**étape** (elle prend l'étape courante du projet, comme toute action créée), les **pièces jointes**, les **dépendances** et les **commentaires**. Ajoutez-les à la main si vous en avez besoin.
 - **L'action terminée reste telle quelle** : son statut, ses commentaires, ses cases cochées, son historique. Elle n'est **ni archivée ni changée**, et compte comme terminée dans l'avancement. **L'action suivante compte comme une action du projet** : avancement, retards, rappels, tableau de bord, portefeuille. Le logiciel ne change le statut d'aucune action.

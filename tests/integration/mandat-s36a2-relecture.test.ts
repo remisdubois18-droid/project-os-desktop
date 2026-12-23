@@ -186,7 +186,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     // Autre genre : une sauvegarde chiffrée, un ZIP qui n'est pas un dossier.
     const backup = join(env.root, 'sauvegarde.posbackup');
     await callA('backup.create', { destination: backup, password: PASSWORD });
-    expect((await failure(callB('backup.verifyProjectDossier', { path: backup, password: PASSWORD }))).message).toMatch(/n’est pas une archive de projet/);
+    expect((await failure(callB('backup.verifyProjectDossier', { path: backup, password: PASSWORD }))).message).toMatch(/n’est pas l’archive d’un projet/);
     const other = join(desk, 'autre.zip');
     execFileSync('python3', ['-I', '-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1],"w");z.writestr("a.txt","x");z.close()', other]);
     expect((await failure(callB('backup.verifyProjectDossier', { path: other }))).message).toMatch(/n’est pas une archive de projet/);
@@ -206,7 +206,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     expect(existsSync(twinOut)).toBe(false);
 
     // Examiner un dossier comme une sauvegarde : le message dit que c'est le dossier d'un projet.
-    expect((await failure(callB('backup.inspect', { path: enc.path, password: PASSWORD }))).message).toMatch(/dossier d’un projet/);
+    expect((await failure(callB('backup.inspect', { path: enc.path, password: PASSWORD }))).message).toMatch(/archive d’un projet/);
   }, 180_000);
 
   it('somme de contrôle fausse : pièce altérée, sa copie retirée ; pièce « autre contenu » dès l’export : conforme à l’archive ; dossier vide existant accepté', async () => {

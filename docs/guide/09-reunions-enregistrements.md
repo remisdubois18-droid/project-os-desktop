@@ -182,7 +182,7 @@ projetée. Il suit l’état enregistré par l’application, pas le micro lui-m
 refusé, la salle lit aussi « Enregistrement interrompu ». Si l’arrêt n’a pas pu être enregistré, la salle peut encore lire « Enregistrement en cours » alors que
 rien n’enregistre. Les invités à distance ne voient rien.
 
-**Diapositives.** Si une présentation (`.pptx`, `.ppt`, `.odp`…) est jointe à la réunion, le volet « Diapositives » de la
+**Diapositives.** Si une présentation (`.pptx`, `.ppt`, `.odp`…) est jointe à la réunion, le cadre « Diapositives » de la
 console (étape « Tenue ») la propose : **Afficher les diapositives** montre la diapositive courante et la suivante, avec
 **Diapositive précédente** et **Diapositive suivante**, indépendamment du point en cours (aucun lien automatique entre
 diapositive et point). Les **notes de l’orateur** de la diapositive courante s’affichent dans la console seulement.
@@ -192,7 +192,7 @@ l’écran public au titre et au chronomètre. Le rendu passe par LibreOffice s�
 sinon (sous Windows) par PowerPoint du poste : sans l’un ni l’autre, la console écrit « Pour voir ce fichier dans l’application, installez LibreOffice (gratuit). », donne la marche à suivre
 (l’adresse s’affiche en texte à copier) et propose **Vérifier de nouveau** ; si le rendu échoue, elle l’indique et propose
 **Ouvrir le .pptx**. Les images sont jetables : rien n’est enregistré.
-Le volet propose aussi les documents du projet que vous pouvez lire (PDF et images sans LibreOffice, fichiers Office
+Ce cadre propose aussi les documents du projet que vous pouvez lire (PDF et images sans LibreOffice, fichiers Office
 convertis ; version courante, dont le numéro s’affiche) et l’on y change de diapositive au clavier ou à la télécommande
 (Page suivante ou flèche droite, Page précédente ou flèche gauche, **B** pour l’écran noir), sauf pendant une saisie. Si
 l’écran de projection est débranché, l’écran public se replie dans une fenêtre ordinaire et revient en plein écran au
