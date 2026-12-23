@@ -62,7 +62,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
   const projectName = new Map((projects.data ?? []).map((p) => [p.id, p.name]));
   // Éléments supprimés (A5B) : lus à part de l'historique (une panne ici ne touche pas l'historique), une fois par projet, relus
   // quand la liste des éléments change, jamais dans une copie.
-  const loader = useMemo(createDeletedItemsLoader, []);
+  const loader = useMemo(() => createDeletedItemsLoader(), []);
   useEffect(() => () => loader.cancel(), [loader]);
   const deleted = useQuery(() => loader.load(ctx.project), [ctx.project.id, ctx.items], () => false);
   const byId = new Map(withDeleted(ctx.items, deleted.data ?? [], ctx.project.id).map((i) => [i.id, i]));

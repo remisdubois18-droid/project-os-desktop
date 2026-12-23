@@ -33,6 +33,8 @@ export interface PersonEntry {
   readonly name: string;
   /** Autres écritures du nom, dans l'ordre où elles ont été fusionnées. */
   readonly aliases: readonly string[];
+  /** La fiche marquée « moi » (D-319) ; absent : elle ne l'est pas. */
+  readonly me?: true;
 }
 
 export interface PeopleDirectory {
@@ -46,7 +48,7 @@ export interface PeopleDirectory {
 
 /** Ce que la fabrique lit d'un état de la liste (`people.list`) : les personnes, leurs autres écritures, les refus mémorisés. */
 export interface PeopleDirectoryInput {
-  readonly people: readonly { readonly id: string; readonly name: string; readonly aliases: readonly { readonly name: string }[] }[];
+  readonly people: readonly { readonly id: string; readonly name: string; readonly aliases: readonly { readonly name: string }[]; readonly me?: boolean }[];
   readonly distinct?: readonly { readonly names: readonly [string, string] }[];
 }
 
@@ -56,7 +58,7 @@ export interface PeopleDirectoryInput {
  */
 export function directoryOf(state: PeopleDirectoryInput): PeopleDirectory {
   return {
-    people: state.people.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases.map((a) => a.name) })),
+    people: state.people.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases.map((a) => a.name), ...(p.me ? { me: true as const } : {}) })),
     distinct: (state.distinct ?? []).map((d) => [d.names[0], d.names[1]] as const),
   };
 }

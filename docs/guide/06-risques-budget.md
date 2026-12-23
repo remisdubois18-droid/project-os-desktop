@@ -560,8 +560,8 @@ une liste : « — », les personnes de la liste, puis « Ajouter une personne�
 d’une personne déjà inscrite (« camille auditrice » face à « Camille Auditrice ») est refusé : la fenêtre propose la personne de la liste. Une valeur
 ancienne qui n’est pas dans la liste reste affichée « (hors liste) » jusqu’au prochain choix. Renommer une personne ou fusionner deux personnes met le
 nom à jour partout, si bien que **Mon travail** garde toutes ses tâches ; une personne encore citée ne peut pas être retirée de la liste (choisissez une
-autre personne dans ces champs, ou fusionnez). « C’est moi » marque votre propre fiche, celle que suit Mon travail (par défaut, la fiche qui porte le
-nom de votre profil).
+autre personne dans ces champs, ou fusionnez). « C’est moi » marque votre propre fiche, celle que suivent Mon travail et vos temps passés (par
+défaut, la fiche qui porte le nom de votre profil).
 
 **Tout ce qui la concerne.** Ce bouton, sur chaque personne de la liste, cherche son nom et ses autres écritures dans tout l’espace : champs,
 commentaires, notes, comptes rendus, Journal. La fenêtre montre ce qui est trouvé, par famille. **Enregistrer l’export chiffré…** écrit la liste

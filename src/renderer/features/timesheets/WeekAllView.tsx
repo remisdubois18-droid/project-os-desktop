@@ -37,7 +37,7 @@ import { Sign } from '../../components/icons';
 
 const NO_DRAFT: Draft = new Map();
 const NO_PERSON =
-  'Aucune personne de la liste des personnes ne porte le nom de votre profil : vos temps ne peuvent pas être rattachés à vous ici. Inscrivez-vous dans la liste des personnes, ou saisissez dans la rubrique « Temps » d’un projet en choisissant la personne. Aucune personne n’est créée automatiquement.';
+  'Aucune fiche de la liste des personnes n’est marquée « moi » ni ne porte le nom de votre profil. Vos temps ne peuvent pas être rattachés à vous ici. Inscrivez-vous dans la liste des personnes, ou saisissez dans la rubrique « Temps » d’un projet en choisissant la personne. Aucune personne n’est créée automatiquement.';
 const LOST_NOTE = 'Les cases non enregistrées ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail » ou fermez l’application.';
 
 export interface WeekAllViewProps {
