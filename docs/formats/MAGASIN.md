@@ -71,7 +71,7 @@ contenu cité et encore en clair dans l'Espace de travail :
    chiffrée est relue en entier, et refaite si elle est abîmée ;
 2. le provisoire est relu et comparé ;
 3. l'application au repos (aucun appel de l'écran, aucune sauvegarde, aucun lot), la citation est relue, puis le nom est donné ;
-4. le nom est vidé sur le disque, au mieux de ce que le système permet, puis les fichiers en clair sont retirés, s'ils n'ont pas changé, avec les
+4. le nom est vidé sur le disque ; refusé, le clair reste jusqu'au passage suivant ; puis les fichiers en clair sont retirés, s'ils n'ont pas changé, avec les
    dossiers restés vides.
 
 Aucun avancement n'est noté. Un fichier modifié, un lien, ou un fichier que rien ne cite reste à sa place. Un fichier refusé (antivirus, secteur illisible) n'arrête pas
@@ -82,7 +82,7 @@ fin, le Journal reçoit une ligne avec le nombre de fichiers (`files_sealed`), c
 ## Ce que rien ne cite
 
 `backup.uncitedFiles` rapproche les noms du magasin et ceux que la base cite. Un fichier est montré après un jour. Cité par une colonne sans l'être
-par la table, il est compté à part et gardé. `backup.removeUncitedFiles` retire les autres, à la demande de la personne seulement.
+par la table, il est compté à part, gardé, et part dans les sauvegardes. `backup.removeUncitedFiles` retire les autres, à la demande de la personne seulement.
 
 `fichiers-verifies.json`, dans les réglages du poste, ne garde plus d'empreinte simple : ses marques sont calculées avec une clé tirée de
 celle du magasin. Le fichier d'avant est effacé à l'ouverture, donc tout est relu une fois.

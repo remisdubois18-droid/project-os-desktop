@@ -574,8 +574,11 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     return { key, storeIds: after ? this.walkIdents(after, 3) : this.identsOf(this.storeChain()) };
   }
 
-  /** Donne son nom au contenu chiffré `tmp`, écrit et vérifié. En cas de refus, l'appelant retire `tmp`. */
-  private publish(tmp: string, got: WrittenTemp, sha256: string, { key, storeIds }: { key: ContentsKey; storeIds: Ident[] }): void {
+  /**
+   * Donne son nom au contenu chiffré `tmp`, écrit et vérifié. En cas de refus, l'appelant retire `tmp`. `retry` : attendre sur place un
+   * antivirus qui le retient, 1,8 s au plus ; un travail en arrière-plan revient plutôt plus tard.
+   */
+  private publish(tmp: string, got: WrittenTemp, sha256: string, { key, storeIds }: { key: ContentsKey; storeIds: Ident[] }, retry = true): void {
     const target = this.sealedPath(key, sha256);
     const existing = lstatOrNull(target);
     // Un lien rangé à l'empreinte est **remplacé** par le renommage (jamais sa cible, revue MC50-K-3) ; un dossier refuse.
@@ -586,7 +589,8 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     // Toujours remplacé par la copie vérifiée (revue MC48-K-6) ; sous Windows, un rangé en lecture seule ordinaire et à
     // lien unique est rendu inscriptible avant (le renommage y refuse sinon).
     if (existing && process.platform === 'win32' && existing.isFile() && existing.nlink === 1) chmodSync(target, 0o644);
-    renameWithRetrySync(tmp, target, fs.renameSync);
+    if (retry) renameWithRetrySync(tmp, target, fs.renameSync);
+    else fs.renameSync(tmp, target);
     if (!sameIdents(this.storeChain(), storeIds)) {
       // « Retiré » seulement si notre fichier a été retiré (revue MC55-K-2) ; sinon il est resté dans le magasin déplacé.
       const removed = isOurs(lstatBig(target), got);
@@ -597,35 +601,39 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     if (!isOurs(lstatBig(target), got) && !this.isSealedWhole(key, sha256)) requireOurPlaced(target, got);
     // Le même contenu d'avant D-500, en clair et peut-être abîmé, est remplacé lui aussi. Retenu, il part à l'effacement.
     const clear = this.clearPath(sha256);
-    if (lstatOrNull(clear)?.isFile()) {
-      this.settle(target);
-      removeTemporary(clear);
-    }
+    if (lstatOrNull(clear)?.isFile() && this.settle(target)) removeTemporary(clear);
   }
 
   /**
    * Avant de retirer l'autre copie d'un contenu : le nom que `target` vient de recevoir est vidé sur le disque. Sans cela, une coupure de
-   * courant pourrait garder le retrait et perdre le nom, sur un support sans journal (FAT32, exFAT). Au mieux : le système peut le refuser.
+   * courant pourrait garder le retrait et perdre le nom, sur un support sans journal (FAT32, exFAT). Faux : retenu par un autre programme,
+   * l'autre copie reste.
    */
-  private settle(target: string): void {
-    if (process.platform !== 'win32') return syncDirectory(this.root);
+  private settle(target: string): boolean {
+    if (process.platform !== 'win32') {
+      syncDirectory(this.root);
+      return true;
+    }
+    let settled = false;
     // Windows ne vide un fichier que s'il est ouvert en écriture ; sur FAT32 et exFAT, ses dossiers suivent.
     try {
       chmodSync(target, 0o600);
       const fd = openSync(target, 'r+');
       try {
         fsyncSync(fd);
+        settled = true;
       } finally {
         closeSync(fd);
       }
     } catch {
-      /* retenu : NTFS garde de lui-même l'ordre des deux gestes */
+      /* retenu */
     }
     try {
       chmodSync(target, STORED_MODE);
     } catch {
       /* au pire inscriptible */
     }
+    return settled;
   }
 
   async stage(absolutePath: string, opts: { maxBytes?: number } = {}): Promise<FileRef> {
@@ -695,13 +703,23 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     let tmp: string | null = null;
     let written: WrittenTemp | null = null;
     try {
-      const same: { path: string; stamp: string; size: number }[] = [];
-      for (const path of places) {
-        const seen = await this.clearCopy(path, sha256, stillOn);
-        if (seen !== null) same.push({ path, ...seen });
-      }
-      if (same.length === 0) return done;
+      // Avant toute lecture : un magasin refusé l'est pour tous les fichiers.
       const ready = this.readyToWrite();
+      const same: { path: string; stamp: string; size: number }[] = [];
+      const unread: { path: string; error: unknown }[] = [];
+      for (const path of places) {
+        try {
+          const seen = await this.clearCopy(path, sha256, stillOn);
+          if (seen !== null) same.push({ path, ...seen });
+        } catch (error) {
+          if (error instanceof Stopped) throw error;
+          unread.push({ path, error });
+        }
+      }
+      if (same.length === 0) {
+        if (unread.length > 0) throw unread[0]!.error;
+        return done;
+      }
       const content = { sha256, size: same[0]!.size };
       const target = this.sealedPath(ready.key, sha256);
       if (!(await this.yieldsWhole(ready.key, target, content, stillOn))) {
@@ -713,15 +731,17 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
           closeSync(src);
         }
         // Relue avant de retirer la seule autre copie.
-        if (!(await this.yieldsWhole(ready.key, tmp, content, stillOn))) throw storedError('altered');
+        if (!(await this.yieldsWhole(ready.key, tmp, content, stillOn)))
+          throw new PosError('INTERNAL', 'La copie chiffrée ne se relit pas à l’identique : l’ancien fichier est gardé.', { reason: UNREADABLE });
       }
       await atCalm(() => {
         // `publish` retire lui-même la place d'avant, dans le magasin.
         const inPlace = same.filter(({ path, stamp }) => stampOf(path) === stamp && this.isInside(path));
-        if (written !== null) this.publish(tmp!, written, sha256, ready);
-        this.settle(target);
+        if (written !== null) this.publish(tmp!, written, sha256, ready, false);
+        const settled = this.settle(target);
+        done.held.push(...unread.map(({ path }) => path));
         for (const { path } of inPlace) {
-          removeTemporary(path);
+          if (settled) removeTemporary(path);
           (lstatOrNull(path) === null ? done.removed : done.held).push(path);
         }
         return done;
