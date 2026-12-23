@@ -4,7 +4,7 @@
  * passage reçu ; relancer refait la transcription complète, qui remplace la partielle sans doublon. Par l'API réelle, avec
  * le faux moteur à passages `tests/helpers/mandat-rd-4g-stt-stub.cjs` (aucun vrai moteur ici).
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -13,6 +13,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { LOCAL_STT_SAMPLE_RATE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+import { sonsDuMoteur } from '../helpers/magasin';
 
 let root: string;
 let app: BackendApp;
@@ -73,8 +74,7 @@ afterEach(() => {
 
 const NOTICE = { purpose: 'CR du comité', controller: 'Direction', recipients: 'Membres', contact: 'p@x.invalid', other: '' };
 const wav = () => encodeWavPcm16Mono(new Float32Array(LOCAL_STT_SAMPLE_RATE), LOCAL_STT_SAMPLE_RATE);
-const workdir = () => join(wsDir, 'files', 'recordings', '.local-stt');
-const workFiles = () => (existsSync(workdir()) ? readdirSync(workdir()) : []);
+const workFiles = () => sonsDuMoteur(app);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const MIN = 60_000;
 

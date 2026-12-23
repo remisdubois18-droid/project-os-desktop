@@ -139,6 +139,7 @@ export function keepFileAside(db: Db, projectId: string, { path, sha256, origin 
 /** Un fichier resté à sa place et de nouveau cité par le projet n'est plus à part. */
 export function returnFiles(db: Db, projectId: string): void {
   for (const table of FILE_TABLES) db.run(`DELETE FROM ${FILES_ASIDE_TABLE} AS f WHERE of_project = ? AND origin IS NULL AND EXISTS (SELECT 1 FROM ${table} t WHERE t.relative_path = f.path AND t.sha256 = f.sha256)`, projectId);
+  db.run(`DELETE FROM ${FILES_ASIDE_TABLE} AS f WHERE of_project = ? AND origin IS NULL AND EXISTS (SELECT 1 FROM import_batches b WHERE b.stored_path = f.path AND b.file_sha256 = f.sha256)`, projectId);
   db.run(
     `DELETE FROM ${FILES_ASIDE_TABLE} AS f WHERE of_project = ? AND origin IS NULL
        AND EXISTS (SELECT 1 FROM ${STORED_CONTENTS_TABLE} c WHERE c.use = ? AND c.sha256 = f.sha256 AND instr(f.path, '/originals/' || c.owner_id || '/') > 0)`,

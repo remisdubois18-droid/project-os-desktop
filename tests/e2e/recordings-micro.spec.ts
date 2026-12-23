@@ -11,7 +11,7 @@
  * Lancement propre à ce fichier (les options du faux périphérique ne sont pas dans `app.ts`, fichier de la coordination).
  */
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -19,6 +19,7 @@ import { cheminsChoisisEnv, choisirRacinesEssaiEmpaquete, moteurLocalAbsentEnv, 
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { deplierOutilsReunion } from './helpers/blocs-replies';
+import { sonLu, sonsHorsMagasin } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -162,11 +163,8 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
     const recs = await api<{ id: string; size: number; mimeType: string }[]>(page, 'recordings.list', { meetingId: meeting.id });
     expect(recs).toHaveLength(1);
     expect(recs[0]!.mimeType).toBe('audio/webm');
-    const dir = join(wsDir, 'files', 'recordings', meeting.id);
-    const files = readdirSync(dir);
-    expect(files.filter((f) => f.endsWith('.webm'))).toHaveLength(1);
-    expect(files.some((f) => f.endsWith('.project-os-partial'))).toBe(false);
-    const bytes = readFileSync(join(dir, files.find((f) => f.endsWith('.webm'))!));
+    expect(sonsHorsMagasin(wsDir)).toEqual([]);
+    const bytes = await sonLu(page, recs[0]!.id);
     expect(bytes.length).toBe(recs[0]!.size);
     expect(bytes.length).toBe(done.bytes);
     expect([...bytes.subarray(0, 4)]).toEqual([0x1a, 0x45, 0xdf, 0xa3]); // en-tête EBML (WebM)

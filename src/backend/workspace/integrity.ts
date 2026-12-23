@@ -8,7 +8,7 @@ import { quoteIdent, type Db } from '../db/sqlite';
 import { cardFileName } from '../../core/domain/card-notes';
 import { UUID_PATTERN } from '../../core/domain/ids';
 import { CORE_JSON_COLUMNS, invalidJsonCondition, jsonGuarded } from './json-guards';
-import { documentContents, keptDocument, type DocumentContent } from './document-contents';
+import { documentContents, keptDocument, STORED_TABLES, type DocumentContent } from './document-contents';
 import { isAltered, isUnreadable, keptContentsOf } from './kept-contents';
 import { projectFoldersOf } from './project-folders';
 
@@ -92,9 +92,9 @@ export const documentsFolderOf = (db: Db): string | null => documentsFolders.get
 export type SkippedDocuments = boolean | ReadonlySet<string>;
 const isSkipped = (db: Db, file: RequiredFile, skip: SkippedDocuments | undefined): boolean =>
   !!skip && DOCUMENT_TABLES.includes(file.table) && file.path.startsWith(DOCUMENTS_FILES_PREFIX) && (skip === true ? keptFile(db, file) === null : (skip as ReadonlySet<string>).has(file.path));
-/** Un document rangé dans le magasin (D-500) : par quel chemin le lire. `null` : le fichier est à sa place, en clair. */
+/** Un fichier rangé dans le magasin (D-500) : par quel chemin le lire. `null` : le fichier est à sa place, en clair. */
 const keptFile = (db: Db, file: RequiredFile): string | null =>
-  DOCUMENT_TABLES.includes(file.table) && file.sha256 !== null ? keptDocument(db, { rel: file.path, sha256: file.sha256 }) : null;
+  STORED_TABLES.includes(file.table) && file.sha256 !== null ? keptDocument(db, { rel: file.path, sha256: file.sha256 }) : null;
 const invalid = (message: string, details: unknown) => new PosError('WORKSPACE_INVALID',
   `${message} Les données originales ont été conservées. Faites une copie du dossier de l’espace pour sa récupération ; cette copie ne constitue pas une sauvegarde validée.`, details);
 const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((r) => r.name));

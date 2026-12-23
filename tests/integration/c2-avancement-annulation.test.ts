@@ -2,7 +2,7 @@
  * C2 (UC-31) — avancement, annulation, échec et nettoyage du moteur de transcription du poste, par l'API réelle avec le
  * faux moteur à étapes (`POS_STUB_DELAY_MS` : lignes de phase puis quatre lignes d'avancement). Aucun vrai moteur ici.
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { LOCAL_STT_SAMPLE_RATE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
+import { sonsDuMoteur } from '../helpers/magasin';
 
 let root: string;
 let app: BackendApp;
@@ -63,7 +64,7 @@ afterEach(() => {
 const NOTICE = { purpose: 'CR du comité', controller: 'Direction', recipients: 'Membres', contact: 'p@x.invalid', other: '' };
 const wav = (seconds = 1) => encodeWavPcm16Mono(new Float32Array(seconds * LOCAL_STT_SAMPLE_RATE), LOCAL_STT_SAMPLE_RATE);
 const workdir = () => join(wsDir, 'files', 'recordings', '.local-stt');
-const workFiles = () => (existsSync(workdir()) ? readdirSync(workdir()) : []);
+const workFiles = () => sonsDuMoteur(app);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function setup() {

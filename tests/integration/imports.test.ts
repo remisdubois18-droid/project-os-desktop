@@ -4,13 +4,14 @@
  * contrôles bloquants et conditions de transition respectés, empreinte d'aperçu, projet clôturé refusé, nouveau
  * projet créé seulement à l'exécution, annulation d'un lot, compte rendu, documents, persistance après réouverture.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ImportPreview, ImportSettings } from '../../src/core/contracts/api/imports';
 import { encodeWindows1252, reportCsv } from '../../src/core/imports';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { octetsImportes } from '../helpers/magasin';
 import { documentsSimpleMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
 
@@ -181,7 +182,8 @@ describe('exécution', () => {
     const batch = await execute(path, await preview(path));
     expect(batch.fileName).toBe('aux.csv');
     expect(batch.storedPath).toMatch(/^files\/imports\/[^/]+\/aux_\.csv$/);
-    expect(readFileSync(join(wsDir, batch.storedPath!))).toEqual(readFileSync(path));
+    expect(octetsImportes(app, batch.id)).toEqual(readFileSync(path));
+    expect(existsSync(join(wsDir, batch.storedPath!))).toBe(false); // gardée chiffrée, jamais en clair
     // L'espace reste sauvegardable et restaurable sous Windows.
     mkdirSync(join(env.root, 'sorties'), { recursive: true });
     await app.call('backup.create', { destination: join(env.root, 'sorties', 'apres-import.posbackup'), password: 'mot-de-passe-de-test' });
@@ -192,7 +194,8 @@ describe('exécution', () => {
     const batch = await execute(path, await preview(path));
     expect(batch.fileName).toBe('suivi   projet.csv');
     expect(batch.storedPath).toMatch(/^files\/imports\/[^/]+\/suivi projet\.csv$/);
-    expect(readFileSync(join(wsDir, batch.storedPath!))).toEqual(readFileSync(path));
+    expect(octetsImportes(app, batch.id)).toEqual(readFileSync(path));
+    expect(existsSync(join(wsDir, batch.storedPath!))).toBe(false); // gardée chiffrée, jamais en clair
     mkdirSync(join(env.root, 'sorties'), { recursive: true });
     await app.call('backup.create', { destination: join(env.root, 'sorties', 'apres-import.posbackup'), password: 'mot-de-passe-de-test' });
   });
@@ -204,10 +207,8 @@ describe('exécution', () => {
     expect(batch.counts).toEqual({ created: 2, updated: 0, unchanged: 0, skipped: 1, error: 3 });
     expect(batch).toMatchObject({ kind: 'items', typeKey: 'action', typeLabel: 'Action', fileName: 'suivi-projet.csv', encoding: 'windows-1252', delimiter: ';', createdBy: 'Testeur' });
     expect(batch.fileSha256).toBe(p.source.sha256);
-    // Fichier source conservé en lecture seule dans l'espace.
-    const stored = join(wsDir, batch.storedPath!);
-    expect(readFileSync(stored)).toEqual(readFileSync(path));
-    expect(statSync(stored).mode & 0o222).toBe(0);
+    // Fichier source conservé, chiffré, dans l'espace.
+    expect(octetsImportes(app, batch.id)).toEqual(readFileSync(path));
 
     const items = await app.call('items.list', { projectId });
     expect(items.map((i) => [i.ref, i.title, i.state])).toEqual([
