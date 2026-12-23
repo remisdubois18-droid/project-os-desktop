@@ -47,9 +47,10 @@ function ComponentsTable({ caption, components, roles }: { caption: string; comp
 }
 
 export function FreeSoftwareHelp() {
-  const { data, error, loading } = useQuery(() => call('app.components'), [], () => false);
-  if (error) return <ErrorBanner error={error} />;
-  if (loading) return <Spinner />;
+  const components = useQuery(() => call('app.components'), [], () => false);
+  if (components.error) return <ErrorBanner error={components.error} />;
+  const data = components.data;
+  if (components.loading) return <Spinner />;
   if (!data) return <p className="muted">La liste des logiciels libres est écrite à la construction de l’application : elle n’est pas disponible ici.</p>;
   const main = data.components.filter((c) => c.role !== null);
   const libraries = data.components.filter((c) => c.role === null);

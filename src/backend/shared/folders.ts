@@ -113,6 +113,15 @@ export class SharedFolders {
   }
 
   /**
+   * Lance le programme d'un emplacement s'il ne l'est pas, et attend qu'il réponde, sans toucher à l'emplacement : un premier lancement
+   * ralenti (antivirus) n'est alors pas compté comme un silence du disque.
+   */
+  async warmUp(location: string, path: string): Promise<void> {
+    const at = this.at(location, path);
+    if (at.runner === null && at.muteSince === null) await this.send(at, 'ready', {}, SHARED_FOLDER_RULES.probeMs);
+  }
+
+  /**
    * Avant d'ouvrir une opération en plusieurs étapes : les emplacements déjà utilisés sont essayés, hors de la file. Un emplacement qui
    * vient de se taire est alors connu, et les gestes de l'opération y sont refusés sans attendre. Un emplacement muet ne retient pas ceux
    * qui ne s'en servent pas : au-delà de `beforeBatchMs`, l'opération s'ouvre.

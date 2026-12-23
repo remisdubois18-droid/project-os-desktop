@@ -411,6 +411,17 @@ describe('programmées', () => {
     muet.retour();
   });
 
+  it('programme lent à se lancer (antivirus) : le dossier, qui répond, n’est pas dit injoignable', async () => {
+    await t.schedule(3);
+    await t.nextDay();
+    sharedFolders.useProgram((events) => {
+      const vrai = muet.launch(events);
+      const pret = new Promise((done) => setTimeout(done, 1_200));
+      return { send: (m) => void pret.then(() => vrai.send(m)), stop: () => vrai.stop() };
+    });
+    expect((await vue()).trackedCount).toBe(1);
+  });
+
   it('serveur muet au réglage : refusé, l’ancien réglage reste', async () => {
     await t.schedule(3);
     muet.attenteCourte(100);
