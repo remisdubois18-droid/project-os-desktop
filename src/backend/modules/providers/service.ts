@@ -29,8 +29,10 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
 import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordings';
-import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
-import { join, relative, isAbsolute } from 'node:path';
+import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from '../../util/fs';
+import { keptContentsOf } from '../../workspace/kept-contents';
+import { soundPath } from '../../workspace/sound-file';
+import { relative, isAbsolute } from 'node:path';
 import { engineReadiness, LocalSttError, localSelfTest, runLocalTranscription } from './localEngine';
 import { modelInstallProgress } from './localModel';
 import { localWavHeaderProblem, LOCAL_STT_MAX_SECONDS, LOCAL_STT_MODEL_BYTES } from '../../../core/providers/localStt';
@@ -1173,13 +1175,11 @@ export class ProviderService {
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
     // Accord d'envoi : vérifié et consommé par le module qui l'a émis ; sinon refus (rien n'est lu ni envoyé).
     const audio = await this.call('recordings.redeemSendConsent', { recordingId: p.recordingId, configId: p.configId, consentToken: p.consentToken });
-    // Le fichier remis doit être dans le dossier des enregistrements de l'espace (défense en profondeur).
-    const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
-    const real = realpathSync(audio.audioPath);
-    const rel = relative(root, real);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’espace : refusé.');
-    if (statSync(real).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`);
-    const bytes = new Uint8Array(readFileSync(real));
+    // Le fichier remis doit être le son gardé, ou être dans le dossier des enregistrements de l'espace (défense en profondeur).
+    const path = soundPath(this.s.db, this.s.info.directory, { path: audio.audioPath, sha256: audio.sha256 });
+    if (path === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace : rien n’a été envoyé.');
+    if (statSync(path).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`);
+    const bytes = new Uint8Array(readFileSync(path));
     if (sha256(bytes) !== audio.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.');
     try {
       const spec = buildTranscriptionRequest({ baseUrl: endpoint.url!, model: r.model }, secret, bytes, audio);
@@ -1200,7 +1200,7 @@ export class ProviderService {
   /**
    * Transcription par le moteur embarqué (R-34, `local-sherpa`) : l'accord d'envoi est vérifié et consommé comme pour
    * un envoi externe (trace identique, destination « ce poste ») ; le WAV décodé par l'écran (`localWavPath`, écrit
-   * par `recordings.transcribe` sous `files/recordings/`) est confiné, borné et contrôlé avant le processus de
+   * par `recordings.transcribe` dans le dossier privé du poste) est confiné, borné et contrôlé avant le processus de
    * travail ; aucune donnée ne quitte le poste.
    */
   private async transcribeLocal(p: { recordingId: string; configId: string; consentToken: string; localWavPath?: string | undefined }, r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions): Promise<TranscribeResult> {
@@ -1210,10 +1210,10 @@ export class ProviderService {
     const run = startTranscriptionRun({ recordingId: p.recordingId, audioSeconds: null });
     try {
       const audio = await this.call('recordings.redeemSendConsent', { recordingId: p.recordingId, configId: p.configId, consentToken: p.consentToken });
-      const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
+      const root = realpathSync(keptContentsOf(this.s.db)!.privateDir());
       const real = realpathSync(p.localWavPath);
       const rel = relative(root, real);
-      if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Le fichier de travail est hors du dossier des enregistrements de l’espace : refusé.');
+      if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Le fichier de travail est hors du dossier privé de l’application : refusé.');
       const bytes = statSync(real).size;
       if (bytes > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `Le son préparé dépasse la borne du moteur (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
       // En-tête contrôlé ici ; le contenu complet est relu par le processus de travail (défense en profondeur).

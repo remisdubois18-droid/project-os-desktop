@@ -416,6 +416,7 @@ export function RecordingCard({
   compact,
   access,
   captureSeconds,
+  lost,
 }: {
   rec: RecordingSummary;
   onChanged: () => void;
@@ -423,6 +424,8 @@ export function RecordingCard({
   compact?: boolean;
   access?: Access;
   captureSeconds?: number | null;
+  /** Ce que le disque n'a pas rendu de ce son, après une interruption. */
+  lost?: string | null;
 }) {
   const project = useQuery(() => call('projects.get', { id: rec.projectId }), [rec.projectId]);
   const own: Access = projectReadOnly(project.data?.project.status) ? 'project_closed' : 'ok';
@@ -449,6 +452,11 @@ export function RecordingCard({
             <li key={g}>{g}</li>
           ))}
         </ul>
+      )}
+      {lost && (
+        <p className="small" data-sound-lost>
+          Attention : {lost}.
+        </p>
       )}
       {rec.audioRetention && (
         <p className="small" data-retention-due="audio">

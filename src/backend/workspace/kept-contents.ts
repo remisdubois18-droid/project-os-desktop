@@ -9,6 +9,7 @@ import { basename } from 'node:path';
 import { SHA256_HEX } from '../../core/contracts/capture';
 import { PosError } from '../../core/contracts/errors';
 import type { Db } from '../db/sqlite';
+import type { AppendWriter } from '../util/files';
 import { keptAt } from '../util/kept-files';
 import { CONTENTS_DIR } from './layout';
 import { contentUse, type KnownContents } from './stored-contents';
@@ -39,6 +40,20 @@ export interface KeptContents {
   holds(sha256: string): boolean;
   /** Range un contenu sans rendre la main. Déjà rangé et entier, il n'est pas récrit. Rend vrai si le contenu n'y était pas du tout. */
   put(content: { sha256: string; size: number }, from: { bytes: Buffer } | { path: string }): boolean;
+  /**
+   * Range un gros fichier du poste, en rendant la main, avant la transaction qui le cite (`citeTaken`). `stopped`, demandé juste avant de
+   * poser le contenu : vrai si l'Espace de travail s'est fermé.
+   */
+  take(absolutePath: string, opts: { maxBytes?: number; stopped?: () => boolean }): Promise<TakenContent>;
+  /** Son en cours d'enregistrement : chaque morceau est chiffré avant d'être écrit dans `<target>.project-os-partial`. */
+  captureWriter(target: string, opts: { failure: string; maxBytes: number }): Promise<AppendWriter>;
+  /** Octets de son que porte ce fichier en cours, chiffré ou, d'une version d'avant, en clair. */
+  captureSize(partialPath: string): number;
+  /**
+   * Range le son d'un fichier en cours, qui reste. Un morceau abîmé est sauté ; un début abîmé est refusé. `settled` : le son rangé est sûr sur
+   * le disque, le fichier en cours peut partir.
+   */
+  takeCapture(partialPath: string, stopped: () => boolean): Promise<TakenContent & { settled: boolean }>;
   /** Chemin par lequel un lecteur de l'application lit ce contenu (`util/kept-files.ts`) ; un autre programme n'y trouve rien. */
   pathOf(sha256: string, fileName: string): string;
   /** Retire le contenu. L'appelant a vérifié que plus rien ne le cite (`contentUse`). */
@@ -57,6 +72,13 @@ export interface KeptContents {
   removeFile(name: string): boolean;
   /** Fermeture ou verrouillage : les copies prêtées partent, plus rien n'est prêté. */
   close(): void;
+}
+
+/** `added` : le contenu n'était pas dans le magasin. */
+export interface TakenContent {
+  sha256: string;
+  size: number;
+  added: boolean;
 }
 
 /** Places d'un contenu maintenant chiffré : `removed` retirées, `held` encore en clair parce qu'un autre programme les retient ou qu'elles ne se lisent pas. */

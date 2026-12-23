@@ -46,7 +46,8 @@ const PHRASES: Record<StoredRefusal, string> = {
 };
 export const storedError = (reason: StoredRefusal): PosError => new PosError(reason === 'missing' ? 'NOT_FOUND' : reason === 'tooNew' ? 'UNSUPPORTED' : 'WORKSPACE_INVALID', PHRASES[reason], { reason });
 
-const derive = (key: ContentsKey, salt: Uint8Array, ...use: (string | number)[]): Buffer => Buffer.from(hkdfSync('sha256', key.key, salt, JSON.stringify(['project-os/magasin/1', ...use]), CONTENTS_KEY_BYTES));
+/** Clé tirée de celle du magasin pour un seul usage. */
+export const deriveKey = (key: ContentsKey, salt: Uint8Array, ...use: (string | number)[]): Buffer => Buffer.from(hkdfSync('sha256', key.key, salt, JSON.stringify(['project-os/magasin/1', ...use]), CONTENTS_KEY_BYTES));
 
 function requireSha(sha256: string): string {
   if (!SHA256_HEX.test(sha256)) throw new PosError('VALIDATION', 'Empreinte SHA-256 attendue (64 caractères hexadécimaux minuscules).');
@@ -54,9 +55,9 @@ function requireSha(sha256: string): string {
 }
 
 /** Nom du contenu d'empreinte `sha256`, le même à chaque fois : un contenu n'est rangé qu'une fois. */
-export const storedName = (key: ContentsKey, sha256: string): string => createHmac('sha256', derive(key, Buffer.alloc(0), 'nom', key.keyId)).update(requireSha(sha256), 'hex').digest('hex');
+export const storedName = (key: ContentsKey, sha256: string): string => createHmac('sha256', deriveKey(key, Buffer.alloc(0), 'nom', key.keyId)).update(requireSha(sha256), 'hex').digest('hex');
 
-const fileKey = (key: ContentsKey, h: StoredHeader): Buffer => derive(key, Buffer.from(h.salt, 'base64'), 'contenu', h.format, h.formatVersion, h.keyId, h.name, h.size);
+const fileKey = (key: ContentsKey, h: StoredHeader): Buffer => deriveKey(key, Buffer.from(h.salt, 'base64'), 'contenu', h.format, h.formatVersion, h.keyId, h.name, h.size);
 const blockCount = (size: number): number => Math.max(1, Math.ceil(size / STORED_BLOCK_BYTES));
 
 /** D'où viennent les octets à fermer : remplit `into` depuis `position` ; faux si la source s'arrête avant. */
@@ -98,7 +99,7 @@ export function* sealStored(key: ContentsKey, content: { sha256: string; size: n
 const changed = () => new PosError('CONFLICT', 'Le fichier a changé pendant sa copie : rien n’est gardé. Recommencez.');
 
 /** Remplit `into` depuis `position` ; faux si le fichier s'arrête avant. */
-function readFully(fd: number, into: Buffer, position: number): boolean {
+export function readFully(fd: number, into: Buffer, position: number): boolean {
   for (let done = 0; done < into.length; ) {
     const n = readSync(fd, into, done, into.length - done, position + done);
     if (n === 0) return false;
