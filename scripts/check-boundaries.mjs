@@ -124,14 +124,14 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/workspace/manager.ts', to: 'node:fs', names: ['chmodSync', 'existsSync', 'mkdirSync', 'readdirSync', 'rmSync', 'statSync'] },
   { from: 'backend/workspace/pending-writes.ts', to: 'node:fs', names: ['createReadStream', 'createWriteStream', 'existsSync', 'mkdirSync', 'readdirSync', 'readFileSync', 'renameSync', 'rmSync', 'writeFileSync'] },
   { from: 'backend/workspace/pending-writes.ts', to: 'node:fs/promises', names: ['open'] },
-  { from: 'backend/workspace/share-run.ts', to: 'node:fs', names: ['chmodSync', 'copyFileSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'renameSync', 'rmSync'] },
+  { from: 'backend/workspace/share-run.ts', to: 'node:fs', names: ['chmodSync', 'copyFileSync', 'lstatSync', 'mkdirSync', 'renameSync', 'rmSync'] },
   // Fichier de projet choisi, déjà apporté sur le poste ; fichiers de l'Espace de travail.
   { from: 'backend/modules/projectfile/read.ts', to: 'node:fs', names: ['constants', 'Stats'] },
   { from: 'backend/modules/projectfile/read.ts', to: 'node:fs/promises', names: ['FileHandle', 'lstat', 'open'] },
   { from: 'backend/modules/projectfile/file-states.ts', to: 'node:fs/promises', names: ['stat'] },
   // Originaux gardés dans l'Espace de travail, et dossiers provisoires du poste.
   { from: 'backend/modules/projectfolder/originals.ts', to: 'node:fs/promises', names: ['mkdir', 'readdir', 'unlink'] },
-  { from: 'backend/modules/projectfolder/service.ts', to: 'node:fs/promises', names: ['mkdir', 'mkdtemp', 'rm', 'writeFile'] },
+  { from: 'backend/modules/projectfolder/service.ts', to: 'node:fs/promises', names: ['mkdir', 'rm', 'writeFile'] },
   // Texte du programme écrit dans un dossier provisoire du poste, qui n'y lit et n'y pose que ses propres fichiers (sources et essais).
   { from: 'backend/modules/documents/xlsb.ts', to: 'node:fs', names: ['readFileSync', 'writeFileSync'] },
   // Sauvegardes : elles lisent encore elles-mêmes le dossier des documents, après l'avoir essayé (docs/conception/DOSSIER_PARTAGE_ACCES.md).

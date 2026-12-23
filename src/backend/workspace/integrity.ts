@@ -8,7 +8,7 @@ import { quoteIdent, type Db } from '../db/sqlite';
 import { cardFileName } from '../../core/domain/card-notes';
 import { UUID_PATTERN } from '../../core/domain/ids';
 import { CORE_JSON_COLUMNS, invalidJsonCondition, jsonGuarded } from './json-guards';
-import { keptDocument, type DocumentContent } from './document-contents';
+import { documentContents, keptDocument, type DocumentContent } from './document-contents';
 import { isAltered, isUnreadable, keptContentsOf } from './kept-contents';
 import { projectFoldersOf } from './project-folders';
 
@@ -129,6 +129,14 @@ export function documentPath(db: Db, workspaceDir: string, content: DocumentCont
     if (isMissingFact(e)) throw e;
     return place;
   }
+}
+
+/** `path`, ou, s'il désigne la place d'avant d'un document que le passage au chiffré vient de ranger, le chemin qui le lit dans le magasin. */
+export function placeNow(db: Db, workspaceDir: string, path: string): string {
+  const rel = pathRelative(workspaceDir, path).split(sep).join('/');
+  if (!rel.startsWith(DOCUMENTS_FILES_PREFIX) || lstatSync(path, { throwIfNoEntry: false }) !== undefined) return path;
+  const content = documentContents(db).find((c) => c.rel === rel);
+  return (content && keptDocument(db, content)) ?? path;
 }
 
 /** Fichier à lire, ou contenu gardé par l'application, qui se lit par `KeptContents`. */

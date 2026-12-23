@@ -5,6 +5,7 @@
  * Un contenu n'est retiré que si cette table **et** toutes les colonnes d'empreinte de la base ne le citent plus. En cas de désaccord, il est
  * gardé : une citation oubliée ne doit jamais coûter une ancienne version.
  */
+import { SHA256_HEX } from '../../core/contracts/capture';
 import { quoteIdent, type Db } from '../db/sqlite';
 
 export const STORED_CONTENTS_TABLE = 'stored_contents';
@@ -26,11 +27,22 @@ export type ContentUse = 'cited' | 'disputed' | 'free';
 
 export function contentUse(db: Db, sha256: string): ContentUse {
   if (db.get(`SELECT 1 AS x FROM ${STORED_CONTENTS_TABLE} WHERE sha256 = ? LIMIT 1`, sha256)) return 'cited';
+  return hashColumns(db).some(([table, column]) => db.get(`SELECT 1 AS x FROM ${table} WHERE ${column} = ? LIMIT 1`, sha256)) ? 'disputed' : 'free';
+}
+
+/** Toutes les colonnes d'empreinte de la base, hors la table des contenus : table et colonne, prêtes pour une requête. */
+function hashColumns(db: Db): [table: string, column: string][] {
   const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> ?", STORED_CONTENTS_TABLE);
-  for (const t of tables) {
-    for (const c of db.all<{ name: string }>('SELECT name FROM pragma_table_info(?)', t.name).filter((x) => /sha256$/i.test(x.name))) {
-      if (db.get(`SELECT 1 AS x FROM ${quoteIdent(t.name)} WHERE ${quoteIdent(c.name)} = ? LIMIT 1`, sha256)) return 'disputed';
-    }
-  }
-  return 'free';
+  return tables.flatMap((t) => db.all<{ name: string }>('SELECT name FROM pragma_table_info(?)', t.name).filter((c) => /sha256$/i.test(c.name)).map((c): [string, string] => [quoteIdent(t.name), quoteIdent(c.name)]));
+}
+
+/** Ce que la base connaît, en une fois : contenus cités, et ceux que seule une autre colonne cite. */
+export interface KnownContents {
+  cited: ReadonlySet<string>;
+  disputed: ReadonlySet<string>;
+}
+export function knownContents(db: Db): KnownContents {
+  const all = (table: string, column: string) => db.all<{ sha: unknown }>(`SELECT DISTINCT ${column} AS sha FROM ${table} WHERE ${column} IS NOT NULL`).flatMap(({ sha }) => (typeof sha === 'string' && SHA256_HEX.test(sha) ? [sha] : []));
+  const cited = new Set(all(STORED_CONTENTS_TABLE, 'sha256'));
+  return { cited, disputed: new Set(hashColumns(db).flatMap(([table, column]) => all(table, column)).filter((sha) => !cited.has(sha))) };
 }
