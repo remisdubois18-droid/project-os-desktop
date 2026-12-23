@@ -1,7 +1,7 @@
 /**
  * Lot G3 de l'audit du 17/12/2026 — pièces reçues (pièce d'une carte, pièce jointe d'une réunion ou de sa copie invitée).
  *
- * - SEC-N17 : `prepareReceivedFileOpen` (appel `documents.prepareFileOpen`) pose la marque « venu d'Internet » sur Windows
+ * - SEC-N17 : `documents.prepareFileOpen` (de bout en bout dans `tests/integration/partage-coupe-documents.test.ts`) pose la marque « venu d'Internet » sur Windows
  *   (double du disque) et rend le contenu actif pour l'avis ; refus hors de l'espace ouvert.
  * - SEC-R01 : l'aide d'écran `openReceivedFile` montre dans son dossier un type non ouvrable au lieu d'un refus qui renvoie à un
  *   bouton absent (essai d'écran : tests/unit-web/g3-ouverture-pieces.test.ts).
@@ -10,9 +10,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { prepareReceivedFileOpen } from '../../src/backend/modules/documents/origin-mark';
+import { activeContentOfReceived } from '../../src/backend/modules/documents/origin-mark';
 import { ZipWriter } from '../../src/backend/util/zip';
-import type { ZoneMarkIo } from '../../src/backend/util/zone-mark';
+import { INTERNET_ZONE, writeZoneMark, type ZoneMarkIo } from '../../src/backend/util/zone-mark';
 
 const workspace = mkdtempSync(join(tmpdir(), 'pos-g3-'));
 mkdirSync(join(workspace, 'files', 'cards'), { recursive: true });
@@ -48,27 +48,26 @@ describe('SEC-N17 (lot G3) : pièce reçue préparée pour l’ouverture', () =>
   it('Windows : marque « venu d’Internet » posée sur la pièce de l’espace ; macros rendues pour l’avis', () => {
     const { io, streams } = fakeWindows();
     const path = macroDocx(join(workspace, 'files', 'cards', 'piece.docx'));
-    const r = prepareReceivedFileOpen(workspace, path, io);
-    expect(r.protectedView).toBe(true);
+    const activeContent = activeContentOfReceived(workspace, path);
+    expect(writeZoneMark(path, INTERNET_ZONE, io)).toBe(true);
     expect(streams.get(`${path}:Zone.Identifier`)).toBe('[ZoneTransfer]\r\nZoneId=3\r\n');
-    expect(r.activeContent.some((a) => a.startsWith('Macros'))).toBe(true);
+    expect(activeContent.some((a) => a.startsWith('Macros'))).toBe(true);
   });
 
   it('pièce ordinaire : aucun avis ; hors de Windows, aucune marque', () => {
     const { io, streams } = fakeWindows('linux');
     const path = join(workspace, 'files', 'cards', 'note.txt');
     writeFileSync(path, 'texte');
-    expect(prepareReceivedFileOpen(workspace, path, io)).toEqual({ protectedView: false, activeContent: [] });
+    expect(activeContentOfReceived(workspace, path)).toEqual([]);
+    expect(writeZoneMark(path, INTERNET_ZONE, io)).toBe(false);
     expect(streams.size).toBe(0);
   });
 
   it('refus hors de l’espace ouvert, chemin relatif ou dossier de l’espace lui-même', () => {
-    const { io, streams } = fakeWindows();
     const foreign = join(outside, 'f.docx');
     writeFileSync(foreign, 'x');
     for (const p of [foreign, join(workspace, '..', 'f.docx'), 'files/cards/piece.docx', workspace]) {
-      expect(() => prepareReceivedFileOpen(workspace, p, io), p).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }));
+      expect(() => activeContentOfReceived(workspace, p), p).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }));
     }
-    expect([...streams.keys()].some((k) => k.startsWith(outside))).toBe(false);
   });
 });

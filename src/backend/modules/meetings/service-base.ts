@@ -13,6 +13,8 @@ import { proposalAlerts } from '../../../core/meetings/similarity';
 import type { FilesPort } from '../types';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
+import { onShares } from '../../workspace/share-run';
+import { inView } from '../../util/fs';
 import { fileStateOf } from '../../util/managed-file';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { type AgendaRow, type AttachmentRefCall, type AttachmentRow, type DetailsRow, type DraftRow, MEETING_SOURCE_KIND, type MeetingContext, type MinutesRow, PRESENTED_ACTION, type ParticipantRow, parsePresentedEvent, toAgenda, toDraft, toParticipant, toVersion } from './service-support';
@@ -178,14 +180,17 @@ export abstract class MeetingServiceBase {
   /** Dernier état relevé de chaque pièce rangée dans un dossier de projet. */
   private readonly lastStates = new Map<string, AttachmentFile>();
 
-  /** Le dossier du projet n'est lu que si un contrôle vient de réussir ; sinon, le dernier état connu sert, sans toucher au disque. */
+  /**
+   * Le dossier du projet n'est relevé que par un geste mené sur une vue (`onShares`), si un contrôle vient de réussir ; sinon, le dernier
+   * état connu sert, sans toucher au disque.
+   */
   private attachmentFile(r: AttachmentRow, absolutePath: string): AttachmentFile {
     const folders = projectFoldersOf(this.s.db);
     const place = folders?.placeOf(r.relative_path) ?? null;
     if (place === null) return this.fileStateOf(r, absolutePath);
     const unknown: AttachmentFile = { state: 'inaccessible', detail: FOLDER_UNREACHABLE, restorable: false };
     if (folders!.unreachable(place.projectId)) return unknown;
-    if (!folders!.fresh(place.projectId)) return this.lastStates.get(r.id) ?? unknown;
+    if (!inView() || !folders!.fresh(place.projectId)) return this.lastStates.get(r.id) ?? unknown;
     const state = this.fileStateOf(r, absolutePath);
     this.lastStates.set(r.id, state);
     return state;
@@ -205,6 +210,11 @@ export abstract class MeetingServiceBase {
       addedBy: r.added_by,
       file: this.attachmentFile(r, absolutePath),
     };
+  }
+
+  /** La même, son fichier relevé dans le dossier du projet. */
+  protected seenAttachment(id: string): Attachment | Promise<Attachment> {
+    return onShares(this.s, () => this.toAttachment(this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id)!));
   }
 
   protected attachments(meetingId: string): Attachment[] {

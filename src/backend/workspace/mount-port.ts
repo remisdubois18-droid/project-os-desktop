@@ -36,6 +36,8 @@ export interface MountConsultation {
 export interface MountPort {
   /** Une autorisation correspond-elle à ce dossier ? Sinon le refus est noté dans la mémoire des refus récents, sauf `{ note: false }`. */
   permitted(key: MountKey, seenIn: MountSeenIn, label: string, options?: MountConsultation): boolean;
+  /** Tous les dossiers autorisés en ce lieu, pour un contrôle mené dans le programme des dossiers partagés, sans la base. */
+  allowed(place: MountPlace): { path: string; dev: string; ino: string }[];
 }
 
 const ports = new WeakMap<Db, MountPort>();
@@ -58,6 +60,15 @@ export function mountPermitted(db: Db, key: MountKey, seenIn: MountSeenIn, label
     return port.permitted(key, seenIn, label, options);
   } catch {
     return false;
+  }
+}
+
+/** Dossiers autorisés sous `root` (chemin dans l'espace) ; aucun sans port, ou si le port échoue. */
+export function mountsPermitted(db: Db, place: MountPlace, root: string): { rel: string; dev: string; ino: string }[] {
+  try {
+    return (ports.get(db)?.allowed(place) ?? []).filter((m) => m.path.startsWith(`${root}/`)).map(({ path, dev, ino }) => ({ rel: path.slice(root.length + 1), dev, ino }));
+  } catch {
+    return [];
   }
 }
 

@@ -661,6 +661,7 @@ describe('fichier de clé fabriqué par l’ancien détenteur', () => {
   it('fermé avec la clé des projets d’avant : jamais suivi seul ; repris avec la feuille, sa clé ne ferme rien', async () => {
     const school = await project('École');
     const words = await sheet();
+    await call(alice, 'projectcopy.setPassword', { projectId: school.id, password: FIRST });
     const old = readProjectsKeys(alice.requireSession().db)!.now;
     await renew();
     await update(school);
@@ -672,11 +673,12 @@ describe('fichier de clé fabriqué par l’ancien détenteur', () => {
     expect(closing(school.folder, copiesIn(school.folder).filter((n) => !known.has(n)))).toEqual([mine]);
     expect(await call(alice, 'projectcopy.look', { folderPath: school.folder })).toMatchObject({ opens: false });
     expect(await refusal(open(alice, school.folder))).toMatchObject({ details: { proof: 'needed' } });
+    expect((await state(school)).sharing.dropped).toBe(true);
     await call(alice, 'projectcopy.adoptKey', { projectId: school.id });
     expect(keyFileIn(school.folder).keyId).toBe(forged.keyId);
     await take(alice, school.folder, { passphrase: words });
     await work(school, 'Repris');
-    expect(await update(school)).toMatchObject({ status: 'upToDate', keyRefusal: null });
+    expect(await update(school)).toMatchObject({ status: 'upToDate', keyRefusal: null, sharing: { password: false, dropped: true } });
     expect([mine, forged.keyId]).not.toContain(keyFileIn(school.folder).keyId);
     expect(closing(school.folder)).not.toContain(forged.keyId);
   });
@@ -699,6 +701,74 @@ describe('fichier de clé fabriqué par l’ancien détenteur', () => {
     expect(await call(alice, 'projectcopy.restoreKey', { projectId: school.id })).toMatchObject({ status: 'upToDate', keyRefusal: null });
     expect(closing(school.folder)).not.toContain(next.keyId);
   });
+
+  it('fermé en citant une clé des projets d’aujourd’hui, qui ne l’ouvre pas : sa clé ne ferme rien', async () => {
+    const school = await project('École');
+    const words = await sheet();
+    await renew();
+    await update(school);
+    const { keyId } = readProjectsKeys(alice.requireSession().db)!.now;
+    const forged = plant(school, { keyId, key: randomBytes(32) });
+    await take(alice, school.folder, { passphrase: words });
+    await work(school, 'Repris');
+    expect(await update(school)).toMatchObject({ status: 'upToDate', keyRefusal: null });
+    expect(keyFileIn(school.folder).keyId).not.toBe(forged.keyId);
+    expect(closing(school.folder)).not.toContain(forged.keyId);
+  });
+
+  it('fiche du dossier réécrite, au nom d’un autre et sous un autre numéro : sa clé ne ferme rien', async () => {
+    const school = await project('École');
+    const words = await sheet();
+    await renew();
+    await update(school);
+    const marker = join(school.folder, PROJECT_FOLDER_MARKER);
+    writeFileSync(marker, JSON.stringify({ ...JSON.parse(readFileSync(marker, 'utf8')), folderId: randomUUID(), workspaceId: randomUUID() }));
+    const forged = plant(school, { keyId: randomUUID(), key: randomBytes(32) });
+    expect(await call(alice, 'projectcopy.look', { folderPath: school.folder })).toMatchObject({ mine: false });
+    await take(alice, school.folder, { passphrase: words });
+    await work(school, 'Repris');
+    expect(await update(school)).toMatchObject({ status: 'upToDate', keyRefusal: null });
+    expect(keyFileIn(school.folder).keyId).not.toBe(forged.keyId);
+    expect(closing(school.folder)).not.toContain(forged.keyId);
+  });
+
+  it('deux suites : celle d’ici, gardée à part, est déjà fermée avec la clé neuve', async () => {
+    const school = await project('École');
+    const words = await sheet();
+    await keepImage();
+    await work(school, 'Suite du dossier');
+    await update(school);
+    await backToImage();
+    await work(school, 'Suite d’ici');
+    const forged = plant(school, { keyId: randomUUID(), key: randomBytes(32) });
+    const present = new Set(copiesIn(school.folder));
+    const { found } = await open(alice, school.folder, { passphrase: words });
+    expect(found.continuations).toMatchObject([{ relation: 'split' }]);
+    await take(alice, school.folder, { passphrase: words });
+    expect(sql(alice, "SELECT title FROM items WHERE title LIKE 'Suite%'")).toEqual([{ title: 'Suite du dossier' }]);
+    const kept = copiesIn(school.folder).filter((n) => !present.has(n));
+    expect(kept.length).toBeGreaterThan(0);
+    expect(closing(school.folder)).not.toContain(forged.keyId);
+    expect(new Set(closing(school.folder, kept))).toEqual(new Set([keyFileIn(school.folder).keyId]));
+    // Elle se rouvre d'ici : la clé neuve est bien celle que la base a retenue.
+    expect((await open(alice, school.folder)).found.continuations).toMatchObject([{ relation: 'split' }]);
+  });
+
+  it('63 anciennes clés déjà : la reprise et « Remettre le bon fichier » n’en font tomber aucune', async () => {
+    const school = await project('École');
+    const words = await sheet();
+    const keys = projectKeysOf(alice.requireSession());
+    for (let i = 0; i < PROJECT_KEY_MAX_PREVIOUS - 1; i++) await keys.renew(school.id, null);
+    const all = keys.ring(school.id)!.ids();
+    plant(school, { keyId: randomUUID(), key: randomBytes(32) });
+    expect(await refusal(take(alice, school.folder, { passphrase: words }))).not.toBeNull();
+    expect(keys.ring(school.id)!.ids()).toEqual(all);
+    expect(await call(alice, 'projectcopy.restoreKey', { projectId: school.id })).toMatchObject({ status: 'upToDate' });
+    expect(keys.ring(school.id)!.ids()).toEqual(expect.arrayContaining(all));
+    plant(school, { keyId: randomUUID(), key: randomBytes(32) });
+    expect(await refusal(call(alice, 'projectcopy.restoreKey', { projectId: school.id }))).toMatchObject({ details: { reason: 'keyCrowded' } });
+    expect(keys.ring(school.id)!.ids()).toEqual(expect.arrayContaining(all));
+  }, 60_000);
 
   it('clé au bon numéro, mais d’une autre valeur : refusé aussi', async () => {
     const school = await project('École');
