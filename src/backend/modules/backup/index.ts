@@ -380,7 +380,7 @@ export const backupModule: BackendModule = {
     });
     // Clé de la base d'une sauvegarde d'espace chiffré (D-315) : gardée sur ce poste, sinon ouverte par le mot de passe de l'espace saisi.
     const dbKey = (workspacePassword: string | undefined, sheet: RecoverySecret | undefined) => (file: WorkspaceKeyFile, archived: Uint8Array | undefined) =>
-      resolveWorkspaceKey(file, ctx.app.keys, 'sauvegarde', workspacePassword, archived ?? (sheet && databaseKeyBySheet(sheet, file))).key;
+      sheet && !archived ? databaseKeyBySheet(sheet, file) : resolveWorkspaceKey(file, ctx.app.keys, 'sauvegarde', workspacePassword, archived).key;
     return {
       'backup.create': (p) => {
         // Session qui lance la sauvegarde : le refus n'est expliqué que si c'est encore elle (espace changé entre-temps).

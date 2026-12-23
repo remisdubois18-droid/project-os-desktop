@@ -97,8 +97,8 @@ Le premier message n'aide pas à deviner un mot de passe : qui a le fichier peut
 - **Mot de passe** : saisi par la personne, avec confirmation dans l'interface ; un nouveau fichier exige 12 caractères au moins et
   refuse les mots de passe courants (règle de l'espace, `secretPasswordProblem`, audit du 21/12/2026, FDP-02) — avant,
   8 caractères : ces fichiers s'ouvrent toujours, la règle ne vaut qu'à l'écriture ; jamais
-  stocké, jamais journalé, jamais dans le fichier. Sans lui le contenu est irrécupérable — aucune récupération
-  n'est possible. Le mot de passe saisi est normalisé en Unicode NFC à l'écriture ; à la lecture, le programme
+  stocké, jamais journalé, jamais dans le fichier. Sans lui ni clé de secours imprimée (sauvegardes seulement, voir plus bas), le
+  contenu est irrécupérable. Le mot de passe saisi est normalisé en Unicode NFC à l'écriture ; à la lecture, le programme
   essaie la forme normalisée, puis la saisie d'origine (sauvegardes écrites avant cette normalisation, 2026-11-13,
   V2-4) : les deux formes Unicode d'un même mot de passe (« é » en un ou en deux signes) ouvrent la même sauvegarde.
 - **Sauvegardes automatiques** : clé d'espace de 32 octets tirée au sort, conservée dans le coffre du poste
@@ -106,7 +106,8 @@ Le premier message n'aide pas à deviner un mot de passe : qui a le fichier peut
   **utilisable** (CH-87) : jamais de repli en clair (D-325, le mode « sans coffre » est retiré) ; l'ouverture
   échoue (`details.vaultRequired`) ; coffre
   applicatif verrouillé : erreur dédiée (`details.vaultLocked`), jamais le repli. Sur un
-  autre poste, une archive automatique chiffrée rend « clé absente du coffre ».
+  autre poste, ou si le coffre a été recréé, une archive automatique chiffrée rend `details.keyMissing` ; la clé de secours l'ouvre si elle en
+  porte l'enveloppe.
 - **Clé de secours imprimée** (D-485 question 6, D-501 ; `src/backend/modules/backup/sheet.ts`) : si la base sauvegardée note une clé de
   secours, l'en-tête porte une enveloppe de plus (`recovery`). Elle ferme la clé que scrypt tire du mot de passe : la feuille ouvre donc
   le fichier sans dérivation, et le mot de passe l'ouvre comme avant. Toute sauvegarde chiffrée est concernée : à la main, programmée,
@@ -130,7 +131,7 @@ Le premier message n'aide pas à deviner un mot de passe : qui a le fichier peut
 ## Compatibilité
 
 Un `.posbackup` ZIP en clair (versions ≤ 0.8) s'ouvre sans mot de passe ; un fichier POSENC exige le mot de
-passe (ou la clé référencée par `keyId` présente dans le coffre). La distinction se fait à la première ligne
+passe (ou la clé référencée par `keyId` présente dans le coffre, ou la clé de secours s'il en porte l'enveloppe). La distinction se fait à la première ligne
 (JSON `{"format":"project-os/encrypted"`).
 
 Le bloc `recovery` ne change pas la version : une application qui ne le connaît pas l'ignore et ouvre le fichier avec son mot de passe
