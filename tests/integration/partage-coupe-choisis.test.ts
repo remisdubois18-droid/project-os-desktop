@@ -13,6 +13,7 @@ vi.mock('node:fs/promises', async (o) => (await import('../helpers/partage-coupe
 
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { sharedFolders } from '../../src/backend/shared/folders';
+import { readFileSync as readKept } from '../../src/backend/util/fs';
 import type { GestureName } from '../../src/backend/shared/gestures';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
@@ -108,7 +109,7 @@ describe('fichier choisi sur un serveur', () => {
     expect(directs).toEqual([]);
     expect(JSON.stringify(r)).not.toContain('project-os-passage-');
     expect(passages()).toEqual(avant);
-    expect(readFileSync((r as { data: { versions: { absolutePath: string }[] } }).data.versions[0]!.absolutePath, 'utf8')).toBe('Contenu à garder');
+    expect(readKept((r as { data: { versions: { absolutePath: string }[] } }).data.versions[0]!.absolutePath, 'utf8')).toBe('Contenu à garder');
   });
 
   it('absent, dossier, lien : dit comme pour un fichier du poste, avec le chemin choisi', async () => {
@@ -233,7 +234,8 @@ describe('export vers un serveur', () => {
     expect(second.r).toMatchObject({ ok: true, data: { path, replaced: true } });
     expect(second.directs).toEqual([]);
     expect(readFileSync(path, 'utf8')).not.toBe('ancien');
-    expect(statSync(path).mode & 0o777).toBe(0o640);
+    // Windows ne tient de ces droits que la lecture seule.
+    expect(statSync(path).mode & 0o777).toBe(process.platform === 'win32' ? 0o666 : 0o640);
     expect(readdirSync(serveur)).toEqual(['journal.txt']);
   });
 

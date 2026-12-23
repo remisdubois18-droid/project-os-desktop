@@ -58,11 +58,7 @@ export async function loadVisaSections(projectId: string, documentId: string, lo
  * `null`, et l'encart ne dit aucun rôle ; cette panne ne cache jamais les visas (requête distincte de celle de l'encart).
  */
 export async function loadVisaRoles(projectId: string): Promise<ProjectRoleView[] | null> {
-  try {
-    return (await call('phases.overview', { projectId })).roles ?? null;
-  } catch {
-    return null;
-  }
+  return (await call('phases.overview', { projectId })).roles ?? null;
 }
 
 const DONE: Readonly<Record<string, string>> = {

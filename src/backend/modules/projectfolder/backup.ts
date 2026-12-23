@@ -90,10 +90,11 @@ async function collectBackup(access: FolderAccess, control: FolderBackupControl 
             continue;
           }
           const kept = file.versions.find((v) => v.sha256 === now.sha256);
-          const inStore = kept !== undefined && keptSha(kept.rel) !== null;
           const contents = keptContentsOf(s.db);
+          const inStore = kept !== undefined && (keptSha(kept.rel) !== null || contents?.holds(kept.sha256) === true);
           // Abîmé dans l'Espace de travail, le contenu est apporté du dossier, qui l'a encore.
           if (inStore && contents?.find(kept.sha256)?.size === now.size && (await isWhole(contents, kept.sha256))) {
+            await COPY_HOOKS.step?.('backup', place.path);
             taken.push({ rel: file.rel, kept: kept.sha256, size: now.size, mtime: now.mtime });
             continue;
           }

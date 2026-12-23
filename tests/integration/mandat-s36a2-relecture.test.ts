@@ -10,7 +10,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statfsSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, statfsSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -19,6 +19,8 @@ import { encryptPayload } from '../../src/backend/modules/backup/crypto';
 import { DOSSIER_CHECK_PHASES } from '../../src/core/backup/dossier';
 import { poste, seedDemenagement, testEnv, type TestEnv } from './f1a-montage';
 import { overwriteFile } from '../helpers/remplacer-fichier';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 // Python écrit en UTF-8 sous Windows aussi (sinon la console cp1252 refuse les lettres accentuées de dossier.json).
 const PY_ENV = { ...process.env, PYTHONUTF8: '1' };
@@ -210,7 +212,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
   }, 180_000);
 
   it('somme de contrôle fausse : pièce altérée, sa copie retirée ; pièce « autre contenu » dès l’export : conforme à l’archive ; dossier vide existant accepté', async () => {
-    const { callA, seed, callB, desk } = await twoStations();
+    const { a, callA, seed, callB, desk } = await twoStations();
     // Archive stockée sans compression, puis un octet du contenu d'une pièce changé : la somme de contrôle ne correspond plus.
     const out = join(env.root, 'sorties-A');
     const clear = await callA('backup.exportProjectDossier', { projectId: seed.projectId, destination: join(out, 'stocke.zip'), plain: true });
@@ -231,10 +233,10 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const rcCheck = await callB('backup.verifyProjectDossier', { path: stored });
     expect(rcCheck.counts).toMatchObject({ altered: 1 });
 
-    // Pièce de même taille, autre contenu, avant l'export : copiée et marquée à l'export ; l'archive intacte est conforme.
+    // Pièce abîmée dans l'espace avant l'export : gardée chiffrée, elle ne se lit plus ; dite à l'export, jamais copiée ; l'archive intacte est conforme.
     const plan = await callA('documents.get', { documentId: seed.items.document });
     const v1 = plan.versions[0];
-    overwriteFile(v1.absolutePath, 'Plan version UN\n');
+    overwriteFile(surDisque(a.app, v1.absolutePath), 'Plan version UN\n');
     const marked = await callA('backup.exportProjectDossier', { projectId: seed.projectId, destination: join(out, 'marque.zip'), plain: true });
     expect(marked.counts.altered).toBe(1);
     const rm = await callB('backup.verifyProjectDossier', { path: marked.path });

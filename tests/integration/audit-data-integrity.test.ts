@@ -10,6 +10,7 @@ import { openWorkspaceDb, testEnv, type TestEnv } from '../helpers/backend';
 import { StationKeyStore } from '../../src/backend/workspace/keys';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
+import { octetsDeVersion, versionSurDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 beforeEach(() => { env = testEnv(); });
@@ -115,7 +116,7 @@ describe('ARCH-001 : intégrité référentielle et fichiers conservés', () => 
 
   it('une version absente bloque la sauvegarde ; la réouverture la signale sans fermer l’espace (D-372) ; la source reste récupérable', async () => {
     const { app, directory, versionPath, source } = await document();
-    rmSync(join(directory, versionPath));
+    rmSync(versionSurDisque(app, versionPath));
     await expect(app.call('backup.create', { destination: join(env.root, 'absente.zip') })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { integrity: 'missing_file', path: versionPath } });
     await app.call('workspace.close');
     await app.call('workspace.open', { directory });
@@ -124,8 +125,8 @@ describe('ARCH-001 : intégrité référentielle et fichiers conservés', () => 
   });
 
   it('témoin complet : nouvelle copie restaurée, version identique et données relues', async () => {
-    const { app, directory, versionPath, item } = await document();
-    const sourceBytes = readFileSync(join(directory, versionPath));
+    const { app, versionPath, item, source } = await document();
+    const sourceBytes = readFileSync(source);
     const archive = join(env.root, 'complete.zip');
     await app.call('backup.create', { destination: archive });
     expect(await app.call('backup.inspect', { path: archive })).toMatchObject({ valid: true });
@@ -134,7 +135,7 @@ describe('ARCH-001 : intégrité référentielle et fichiers conservés', () => 
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: restored });
     expect(await app.call('items.get', { id: item.id })).toMatchObject({ title: item.title, fields: item.fields });
-    expect(readFileSync(join(restored, versionPath))).toEqual(sourceBytes);
+    expect(octetsDeVersion(app, versionPath)).toEqual(sourceBytes);
   });
 
   it('documents rangés hors de l’espace (P4B) : écartés du contrôle, seulement ceux du dossier réglé ou notés par une sauvegarde', () => {
@@ -175,12 +176,12 @@ describe('ARCH-001 : intégrité référentielle et fichiers conservés', () => 
 
 describe('ARCH-002 : un COMMIT ne devient pas un rollback de notification', () => {
   it('garde le résultat, le fichier et l’historique après une exception app.onChange', async () => {
-    const { app, directory, documentProject, source } = await document();
+    const { app, documentProject, source } = await document();
     app.onChange(() => { throw new Error('panne de fenêtre simulée'); });
     const saved = await app.call('documents.importFile', { projectId: documentProject.id, typeKey: 'note', sourcePath: source, title: 'Commit durable' });
     const rows = app.requireSession().db.all<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', saved.item.id);
     expect(rows).toHaveLength(1);
-    expect(existsSync(join(directory, rows[0]!.relative_path))).toBe(true);
+    expect(existsSync(versionSurDisque(app, rows[0]!.relative_path))).toBe(true);
     expect((await app.call('history.list', { entityId: saved.item.id })).length).toBeGreaterThan(0);
   });
 

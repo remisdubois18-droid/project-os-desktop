@@ -152,7 +152,7 @@ function FormulaRuns({ sends }: { sends: number }) {
 
 export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
   const uid = useId();
-  const configs = useQuery(() => call('providers.list', {}).catch(() => [] as ProviderConfig[]), [], () => false);
+  const configs = useQuery(() => call('providers.list', {}), [], () => false);
   const connections = formulaConnections(configs.data ?? []);
   const [typeKey, setTypeKey] = useState('');
   const [fieldKey, setFieldKey] = useState('');

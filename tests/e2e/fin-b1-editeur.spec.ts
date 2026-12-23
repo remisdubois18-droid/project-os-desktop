@@ -17,6 +17,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -85,13 +86,13 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   await expect(doc.locator('.documents-header')).toContainText('Version 1');
   const lire = async () => api<Detail>(page, 'documents.get', { documentId: (await api<{ item: { id: string } }[]>(page, 'documents.list', { projectId: projet.id }))[0]!.item.id });
   let detail = await lire();
-  const empreinte1 = sha(detail.versions[0]!.absolutePath);
+  const empreinte1 = sha(await versionLue(page, detail.versions[0]!));
 
   // Ouvrir : le système reçoit la copie de travail (pas le fichier de la version 1).
   await simulerOuverture(app);
   await doc.getByRole('button', { name: 'Ouvrir pour modifier' }).click();
   await expect.poll(() => ouverts(app)).toEqual([detail.workingPath]);
-  expect(detail.workingPath).not.toBe(detail.versions[0]!.absolutePath);
+  expect(detail.workingPath).not.toBe(await versionLue(page, detail.versions[0]!));
 
   // Modification dans l'éditeur (octets réécrits), retour dans l'application : version 2.
   ajouter(detail.workingPath, AJOUT_1);
@@ -101,11 +102,11 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   detail = await lire();
   expect(detail.versions).toHaveLength(2);
   const v2 = detail.versions.find((v) => v.version === 2)!;
-  expect(readPart(v2.absolutePath)).toContain(AJOUT_1);
-  expect(sha(v2.absolutePath)).not.toBe(empreinte1);
+  expect(readPart(await versionLue(page, v2))).toContain(AJOUT_1);
+  expect(sha(await versionLue(page, v2))).not.toBe(empreinte1);
   // La version 1 est intacte (octets identiques à l'origine) : une version ne se réécrit jamais.
-  expect(sha(detail.versions.find((v) => v.version === 1)!.absolutePath)).toBe(empreinte1);
-  expect(readPart(detail.versions.find((v) => v.version === 1)!.absolutePath)).not.toContain(AJOUT_1);
+  expect(sha(await versionLue(page, detail.versions.find((v) => v.version === 1)!))).toBe(empreinte1);
+  expect(readPart(await versionLue(page, detail.versions.find((v) => v.version === 1)!))).not.toContain(AJOUT_1);
 
   // Retour sans modification : aucune version nouvelle.
   await retour(page);
@@ -119,8 +120,8 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   await expect(doc.locator('tr[data-version="3"]')).toContainText('Modifiée hors application');
   detail = await lire();
   const v3 = detail.versions.find((v) => v.version === 3)!;
-  expect(readPart(v3.absolutePath)).toContain(AJOUT_1);
-  expect(readPart(v3.absolutePath)).toContain(AJOUT_2);
+  expect(readPart(await versionLue(page, v3))).toContain(AJOUT_1);
+  expect(readPart(await versionLue(page, v3))).toContain(AJOUT_2);
 
   // Éditeur indisponible : le message du système est montré, rien n'est enregistré.
   await simulerOuverture(app, 'Aucune application n’est associée à ce type de fichier');
@@ -139,7 +140,7 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   await expect(apres.locator('tbody tr[data-version]')).toHaveCount(3);
   await expect(apres.locator('.documents-header')).toContainText('Version 3');
   const reloaded = await api<Detail>(page, 'documents.get', { documentId: detail.item.id });
-  expect(sha(reloaded.versions.find((v) => v.version === 3)!.absolutePath)).toBe(sha(v3.absolutePath));
+  expect(sha(await versionLue(page, reloaded.versions.find((v) => v.version === 3)!))).toBe(sha(await versionLue(page, v3)));
   expect(reloaded.workingPath).toBe(detail.workingPath);
   await simulerOuverture(app);
   await apres.getByRole('button', { name: 'Ouvrir pour modifier' }).click();

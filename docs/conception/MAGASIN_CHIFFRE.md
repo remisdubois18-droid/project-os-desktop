@@ -260,14 +260,24 @@ La mesure sous Windows se fait une seule fois, avec la recette d'avant la remise
 La première peut être coupée en deux : le magasin et les contenus d'origine des pièces jointes d'abord, les documents ensuite. Le branchement
 attend l'arrivée dans `main` de la deuxième demande de `partage-coupe`.
 
-**État** : la première moitié de la demande 1 est écrite. Elle couvre le module, la clé, le format, la table, l'effacement, la sauvegarde et les
-contenus d'origine des pièces jointes. Limites jusqu'à la suite :
+**État** : la demande 1 est écrite, en deux moitiés. La première couvre le module, la clé, le format, la table, l'effacement, la sauvegarde et
+les contenus d'origine des pièces jointes ; la seconde, les versions, les modèles et les fichiers d'origine des documents. Limites
+jusqu'à la suite :
 
-- Les contenus déjà là restent en clair jusqu'au passage (demande 2) ; ceux qu'une restauration pose aussi.
+- Les contenus déjà là restent en clair jusqu'au passage (demande 2) ; ceux qu'une restauration pose aussi. Si un dossier commun est réglé, ces
+  derniers se lisent dans l'Espace de travail, mais ni l'ouverture ni la liste des fichiers à vérifier ne les contrôle, et la sauvegarde
+  suivante les emporte en les comptant parmi les fichiers restés dans le dossier commun.
+- Une copie abîmée du magasin passe avant un fichier d'avant resté en clair : le passage devra relire l'une avant de retirer l'autre.
 - Un contenu gardé à cause d'un désaccord entre la table et les colonnes l'est sans rien dire. L'écran qui le montre vient avec la demande 2.
 - Un contenu chiffré que la base ne cite plus reste à sa place et n'entre pas dans une sauvegarde : son empreinte n'est plus connue.
 - Un original abîmé est nommé à la fin d'une sauvegarde faite à la main. Une sauvegarde programmée n'en note que le nombre, au Journal.
-- Une copie prêtée demande de la place sur le disque du dossier temporaire, autant que le fichier.
+- Un projet donné à un autre poste par fichier garde ses versions sur le poste de départ : l'autre poste ne les lit que dans un dossier commun.
+- Dossier commun abandonné : les versions rapatriées reviennent en clair dans l'Espace de travail, jusqu'au passage.
+- Un lien posé à la place d'un contenu chiffré est dit « absent ».
+- Une copie prêtée demande de la place sur le disque du dossier temporaire, autant que le fichier. Choisir un dossier commun les prête toutes
+  à la fois : il y faut la taille des anciennes versions, le temps du changement.
+- **La clé du magasin ne change jamais**, même avec un nouveau mot de passe ou une clé de la base renouvelée. Une vieille sauvegarde et son
+  mot de passe la donnent : avec un accès au dossier de l'Espace de travail, elle ouvre encore tous les fichiers gardés, neufs compris.
 
 | Demande | Contenu | L'application après |
 |---|---|---|

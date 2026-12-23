@@ -4,7 +4,6 @@
 import { basename, extname } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { freshTemporary } from '../../util/temp-files';
 import { sha256 } from '../../util/hash';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
@@ -53,7 +52,7 @@ export abstract class DocumentSync extends DocumentVersions {
     }
     // Dossier où le relevé écrit (`versions/`) remplacé par un lien (décision (4)) : rien n'y est écrit, avant même de
     // relire la copie ; relevé automatique : passé.
-    const folderLink = this.copyLink(`files/documents/${details.document_id}/versions`);
+    const folderLink = this.stores(details.project_id) ? null : this.copyLink(`files/documents/${details.document_id}/versions`);
     if (folderLink) {
       if (mode === 'automatic') return null;
       throw folderLinkRefusal(folderLink, this.abs(`files/documents/${details.document_id}`), false, this.placeRefusalOf(folderLink));
@@ -65,8 +64,8 @@ export abstract class DocumentSync extends DocumentVersions {
     if (check !== 'different') return null;
     const oneRefusal = () => new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
     if (isOne && !oneBeyondReader(workingPath)) throw oneRefusal();
-    // Copie en flux à côté des versions (même volume : publiée ensuite par lien, sans recopie).
-    const temp = freshTemporary(this.absWrite(`files/documents/${details.document_id}/versions`), '.releve-');
+    // Copie en flux, à côté des versions quand elle y est ensuite publiée.
+    const temp = this.provisional(`files/documents/${details.document_id}/versions`, '.releve-');
     // Lien jamais suivi, quel que soit le format (D229-COPIES-SANS-LIEN).
     const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque', { noFollow: true });
     if (typeof copied !== 'object') {
@@ -152,7 +151,7 @@ export abstract class DocumentSync extends DocumentVersions {
     if (this.projectPlace(details.working_path) !== null && this.folderRefusal(details.project_id) !== null) return mode !== 'automatic';
     // Copie-lien, ou dossier des versions remplacé par un lien : relevé demandé, le document est relevé pour que son refus
     // soit dit (`prepareReleve`) ; automatique, passé.
-    if (this.copyLink(details.working_path) || this.copyLink(`files/documents/${documentId}/versions`)) return mode !== 'automatic';
+    if (this.copyLink(details.working_path) || (!this.stores(details.project_id) && this.copyLink(`files/documents/${documentId}/versions`))) return mode !== 'automatic';
     return this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different';
   }
 

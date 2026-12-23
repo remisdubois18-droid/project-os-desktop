@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { WorkspaceInfo, WorkspaceOpening } from '../core/contracts/entities';
 import type { PosErrorData } from '../core/contracts/errors';
 import { call, hasBridge, onAppEvent } from './api/client';
+import { ReadZoneAround } from './components/read-failures';
 import { Spinner } from './components/ui';
 import { refuseOpenConfirms } from './components/confirm-dialog';
 import { clearToasts, ToastProvider } from './components/toast';
@@ -89,7 +90,10 @@ export function App() {
             <Spinner label="Ouverture…" />
           </main>
         ) : workspace ? (
-          <WorkspaceLayout key={`${workspace.id}:${workspace.directory}`} workspace={workspace} />
+          // Lectures du cadre (menu, nom, bandeaux) : leur encart est posé par le cadre, en tête de la zone principale.
+          <ReadZoneAround key={`${workspace.id}:${workspace.directory}`}>
+            <WorkspaceLayout workspace={workspace} />
+          </ReadZoneAround>
         ) : (
           <Welcome startupError={startupError} startupDirectory={startupDirectory} />
         )}

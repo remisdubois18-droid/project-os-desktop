@@ -5,7 +5,7 @@
  * l'espace, anonymisé ou non (TB-D7 : aucun passage sur `anonymize.ts`). (La relecture sur un second poste, le lecteur seul
  * et le nom d'un autre compte ont été retirés avec le mode équipe, D-313.)
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -16,6 +16,7 @@ import { exif, EXIF_AUTHOR, jpeg, jpegImage, pngImage, base64 } from '../fixture
 import { sampleWhiteboard } from '../fixtures/tableau-blanc/models';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter } from '../helpers/print';
+import { readFileSync } from '../../src/backend/util/fs';
 
 const PW = 'mot-de-passe-de-test';
 
