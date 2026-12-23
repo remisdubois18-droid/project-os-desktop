@@ -1,7 +1,6 @@
 /**
  * L'application entière, dossier des documents et dossier d'un projet sur un serveur où tout accès direct échoue (D-490) : seul le programme
- * à part y touche. Tout nouvel écran qui se sert d'un fichier de ces dossiers s'ajoute ici. Les sauvegardes n'y sont pas encore : elles
- * lisent elles-mêmes le dossier (docs/conception/DOSSIER_PARTAGE_ACCES.md).
+ * à part y touche. Tout nouvel écran qui se sert d'un fichier de ces dossiers s'ajoute ici.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -116,6 +115,21 @@ describe('aucun accès direct', () => {
     await ecran('documents.setFolder', { folderPath: documents });
     await ecran('documents.getFolder', {});
     const { documentId } = await vieDUnDocument(p);
+    // Sauvegardes et dossier exporté : les documents sont lus sur le serveur, et le fichier y est posé.
+    const sauvegarde = join(serveur, 'espace.posbackup');
+    await ecran('backup.create', { destination: sauvegarde, password: MOT_DE_PASSE });
+    expect((await ecran('backup.inspect', { path: sauvegarde, password: MOT_DE_PASSE })).sharedDocuments).toBeGreaterThan(0);
+    const restauree = await ecran('backup.restore', { path: sauvegarde, password: MOT_DE_PASSE, directory: join(s.root, 'workspaces', 'Restauré') });
+    expect(restauree.documents).toMatchObject({ problems: 0 });
+    expect(restauree.documents.present).toBeGreaterThan(0);
+    const rejeu = await ecran('backup.diagnoseDocuments', undefined);
+    expect(rejeu).toMatchObject({ folder: 'reachable', documents: { problems: 0, present: restauree.documents.present } });
+    const exporte = await ecran('backup.exportProjectDossier', { projectId: p.projectId, destination: join(serveur, 'École.posdossier'), password: MOT_DE_PASSE });
+    expect(exporte.counts).toMatchObject({ missing: 0, altered: 0, unverified: 0 });
+    expect(exporte.counts.pieces).toBeGreaterThan(0);
+    expect(await ecran('backup.verifyProjectDossier', { path: join(serveur, 'École.posdossier'), password: MOT_DE_PASSE })).toMatchObject({ total: 0 });
+    await ecran('backup.checkDirectory', { path: serveur });
+    await ecran('backup.copiesBefore', {});
     await ecran('documents.exportTemplateFile', { versionId: p.versionId, targetPath: join(serveur, 'modele.odt') });
     await ecran('documents.copyTemplate', { templateId: p.templateId, name: 'Copie' });
     expect(fichiersDe(documents).length).toBeGreaterThan(5);

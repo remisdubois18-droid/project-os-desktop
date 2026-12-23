@@ -134,11 +134,11 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/projectfolder/service.ts', to: 'node:fs/promises', names: ['mkdir', 'mkdtemp', 'rm', 'writeFile'] },
   // Texte du programme écrit dans un dossier provisoire du poste, qui n'y lit et n'y pose que ses propres fichiers (sources et essais).
   { from: 'backend/modules/documents/xlsb.ts', to: 'node:fs', names: ['readFileSync', 'writeFileSync'] },
-  // Sauvegardes : elles lisent encore elles-mêmes le dossier des documents, après l'avoir essayé (docs/conception/DOSSIER_PARTAGE_ACCES.md).
+  // Sauvegardes : ce qui est lu ou écrit ici est sur le poste ; un serveur passe par `backup/away.ts` (docs/conception/SAUVEGARDE_PARTAGE.md).
   {
     from: 'backend/modules/backup/archive.ts',
     to: 'node:fs',
-    names: ['closeSync', 'existsSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'openSync', 'readdirSync', 'readFileSync', 'rmdirSync', 'rmSync', 'statfsSync', 'statSync', 'writeFileSync'],
+    names: ['existsSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'readdirSync', 'readFileSync', 'rmdirSync', 'rmSync', 'statfsSync', 'statSync', 'writeFileSync'],
   },
   { from: 'backend/modules/backup/archive.ts', to: 'node:fs/promises', names: ['open', 'rename'] },
   {

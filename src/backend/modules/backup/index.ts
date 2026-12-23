@@ -28,10 +28,11 @@ import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from 
 import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readMeta, restoreArchive, toInfo } from './archive';
 import { peekPosencHeader, type PosencKeySource } from './crypto';
 import { databaseKeyBySheet } from './sheet';
+import { AwayPlaces, requireOpen } from './away';
 import { OperationTracker, cleanStaleTemps, throwIfAborted, yieldToLoop } from './operation';
 import { AuditService } from './audit';
 import { exportData, writePosencExport } from './export';
-import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
+import { exportProjectDossier, INSIDE_ANY_WORKSPACE, INSIDE_OPEN_WORKSPACE, OVER_READ_DOSSIER, verifyProjectDossier, type DossierCheckRun } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { folderReport, trackedProjects, watchBackup } from './last-copies';
@@ -41,7 +42,7 @@ import { beforeErasureCopies, beforeUpdateCopies, lastManualBefore, scheduledCop
 import { declareFileLost, explainBackupRefusal, filesToCheck, replaceDamagedFile } from './damaged-files';
 import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
 import { documentsFolderOf } from '../../workspace/integrity';
-import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
+import { suggestLocalAlternative, type SyncedFolder } from './synced-folder';
 import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
 import { formatSize } from '../../../core/domain/text';
 import { recordAfterCopy } from './copy-journal';
@@ -49,6 +50,7 @@ import { BEFORE_UPDATE_KEEP, databaseFingerprint, deleteBeforeUpdateCopy, pruneB
 import { backupPort } from './port';
 import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/backup/port';
 
+const insideWorkspace = (what: string) => `${what} doit se trouver en dehors du dossier de l’espace ouvert.`;
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
   refuseInsideDirectory(ctx.app.currentSession?.info.directory, target, what);
@@ -290,8 +292,7 @@ function keepRecentBeforeUpdateCopies(s: WorkspaceSession): void {
 }
 
 /** Dossier proposé pour un espace (SAV-6b) : service de nuage reconnu et dossier du PC proposé, jamais d'exception. */
-function checkDirectory(path: string, name: string | undefined): DirectoryCheck {
-  const synced = detectSyncedFolder(path);
+function checkDirectory(path: string, name: string | undefined, synced: SyncedFolder | null): DirectoryCheck {
   return { synced, alternative: synced ? suggestLocalAlternative(path, name !== undefined ? { name } : {}) : null, deepFolder: deepFolderWarning(path, process.platform) };
 }
 
@@ -367,7 +368,8 @@ export const backupModule: BackendModule = {
   createHandlers: (ctx): Handlers<keyof BackupApi & string> => {
     const ops = new OperationTracker();
     // Sauvegarde programmée (P8b) : minuteur dans l'application de bureau seulement.
-    const schedule = new ScheduleRunner(ctx, ops);
+    const places = new AwayPlaces(ctx);
+    const schedule = new ScheduleRunner(ctx, ops, places);
     attachSchedule(ctx.app, schedule, { timer: ctx.app.opts.desktop });
     // Port interne (D-469) : copie de sécurité avant effacement à l'échéance, export chiffré d'un document lisible.
     ctx.app.onWorkspaceChanged(() => {
@@ -394,7 +396,7 @@ export const backupModule: BackendModule = {
           if (p.password === undefined && ctx.app.opts.desktop && s.callInfo().depth === 0) {
             throw new PosError('VALIDATION', 'Une sauvegarde est toujours chiffrée : choisissez un mot de passe (sans lui ni clé de secours imprimée, le fichier sera illisible).', { destination });
           }
-          refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
+          if (!places.isAway(destination)) refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
           // V-09 : espace repris ailleurs : c'est à l'autre poste de le sauvegarder ; refus avant toute écriture.
           s.requireLockOwned();
           // « .posbackup » est réservé aux archives chiffrées (SEC-01) : sans mot de passe, seuls les
@@ -407,22 +409,29 @@ export const backupModule: BackendModule = {
           // archive héritée en clair pour les instantanés internes (point de synchronisation, archive
           // initiale d'un point) — transport interne hors périmètre SEC-01.
           const watch = watchBackup(s.db);
-          const info = await createArchive(
-            {
-              ...watch.hooks,
-              isClosed: () => s.isClosed,
-              db: s.db,
-              directory: s.info.directory,
-              destination,
-              appVersion: s.appVersion,
-              createdBy: s.actor,
-              reason: 'manual',
-              now: new Date(s.now()),
-              ...(p.password !== undefined ? { encryption: { password: p.password } } : {}),
-              workspaceKey: stationKeyOf(ctx.app.keys, s.info.directory),
-            },
-            ctl,
-          );
+          const isClosed = () => s.isClosed;
+          const info = await places.toFile(destination, { ctl, isClosed, what: 'La sauvegarde', action: 'préparer la sauvegarde', inside: { open: insideWorkspace('La sauvegarde') } }, (to) => {
+            // Clé USB ou disque branché au poste : le chemin choisi, jugé ici.
+            refuseInsideWorkspace(ctx, to.path, 'La sauvegarde');
+            return createArchive(
+              {
+                ...watch.hooks,
+                isClosed,
+                db: s.db,
+                directory: s.info.directory,
+                destination: to.path,
+                deliver: to.deliver,
+                requireRoom: to.requireRoom,
+                appVersion: s.appVersion,
+                createdBy: s.actor,
+                reason: 'manual',
+                now: new Date(s.now()),
+                ...(p.password !== undefined ? { encryption: { password: p.password } } : {}),
+                workspaceKey: stationKeyOf(ctx.app.keys, s.info.directory),
+              },
+              ctl,
+            );
+          });
           // L'espace a pu être fermé ou repris ailleurs pendant la copie : la sauvegarde reste valable, sans inscription au journal.
           recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted, ...(watch.damagedCount() > 0 ? { damagedOriginals: watch.damagedCount() } : {}) });
           if (s.isClosed) return info;
@@ -439,10 +448,11 @@ export const backupModule: BackendModule = {
       },
       'backup.inspect': (p) =>
         ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
-          const path = resolve(p.path);
           const sheet = p.passphrase === undefined ? undefined : readRecoveryKey(p.passphrase);
-          const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl, decrypt(p.password, sheet), dbKey(p.workspacePassword, sheet));
-          return { ...toInfo(path, v.manifest, v.encrypted), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks, ...(v.sharedDocuments > 0 ? { sharedDocuments: v.sharedDocuments } : {}) };
+          return places.fromFile(resolve(p.path), { ctl }, async (path) => {
+            const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl, decrypt(p.password, sheet), dbKey(p.workspacePassword, sheet));
+            return { ...toInfo(path, v.manifest, v.encrypted), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks, ...(v.sharedDocuments > 0 ? { sharedDocuments: v.sharedDocuments } : {}) };
+          });
         }),
       'backup.restore': (p) =>
         ops.run('restore', 'Restauration', async (ctl) => {
@@ -457,7 +467,9 @@ export const backupModule: BackendModule = {
           // Poste neuf (P4C, D-33) : le dossier peut être donné ici ; contrôlé avant toute restauration, réglé après sa réussite
           // (et seulement si la sauvegarde range bien ses documents dans un dossier partagé).
           const offered = p.documentsFolderPath === undefined ? null : await checkNewStationFolder(p.documentsFolderPath, directory);
-          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password, sheet), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null, dbKey(p.workspacePassword, sheet));
+          const r = await places.fromFile(resolve(p.path), { ctl }, (path) =>
+            restoreArchive(path, directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password, sheet), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null, dbKey(p.workspacePassword, sheet)),
+          );
           // Clé de la base restaurée (jointe à la sauvegarde ou ouverte par le mot de passe de l'espace) : gardée seulement
           // maintenant que la base restaurée a été ouverte et contrôlée avec elle (D-315, revue I2) ; écrite sur ce poste si
           // l'espace n'a pas de mot de passe, sinon tenue en mémoire pour l'ouverture qui suit (case « Se souvenir sur ce
@@ -525,21 +537,26 @@ export const backupModule: BackendModule = {
           if ((p.password !== undefined) === (p.plain === true)) {
             throw new PosError('VALIDATION', 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.');
           }
-          const target = prepareExportTarget(p.destination, {
-            workspaceDir: s.info.directory,
-            overwrite: p.overwrite,
-            what: 'Le dossier du projet',
-            example: 'C:\\Users\\vous\\Documents\\dossier.zip',
+          const what = 'Le dossier du projet';
+          const r = await places.toFile(p.destination, { ctl, isClosed: () => s.isClosed, what, action: 'préparer le dossier du projet', inside: { open: insideWorkspace(what) } }, async (to) => {
+            const target = prepareExportTarget(to.path, {
+              workspaceDir: s.info.directory,
+              overwrite: p.overwrite,
+              what,
+              example: 'C:\\Users\\vous\\Documents\\dossier.zip',
+            });
+            // Un dossier en clair ne porte jamais un nom réservé aux fichiers chiffrés : il paraîtrait protégé.
+            if (p.plain === true && hasEncryptedExtension(basename(target.path))) {
+              throw new PosError('VALIDATION', 'Un dossier en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
+            }
+            // Un dossier chiffré n'est pas une archive ZIP : un nom « .zip » ferait échouer « Extraire tout » chez le tiers.
+            if (p.password !== undefined && basename(target.path).toLowerCase().endsWith('.zip')) {
+              throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
+            }
+            const written = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl, requireRoom: to.requireRoom });
+            await to.deliver?.();
+            return written;
           });
-          // Un dossier en clair ne porte jamais un nom réservé aux fichiers chiffrés : il paraîtrait protégé.
-          if (p.plain === true && hasEncryptedExtension(basename(target.path))) {
-            throw new PosError('VALIDATION', 'Un dossier en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
-          }
-          // Un dossier chiffré n'est pas une archive ZIP : un nom « .zip » ferait échouer « Extraire tout » chez le tiers.
-          if (p.password !== undefined && basename(target.path).toLowerCase().endsWith('.zip')) {
-            throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
-          }
-          const r = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl });
           // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).
           recordAfterCopy(ctx, s, 'dossier.exported', {
             projectId: r.project.id,
@@ -555,15 +572,29 @@ export const backupModule: BackendModule = {
         }),
       // Mandat D-288, s36a2 (S36-a, suite) : ouvrir et vérifier un dossier exporté, sans espace ouvert comme avec ; aucune trace.
       'backup.verifyProjectDossier': (p) =>
-        ops.run('inspect', DOSSIER_CHECK_PHASES.open, (ctl) =>
-          verifyProjectDossier({
-            path: p.path,
-            password: p.password,
-            output: p.output === 'zip' ? { kind: 'zip', destination: p.destination!, overwrite: p.overwrite } : p.output === 'directory' ? { kind: 'directory', destination: p.destination! } : undefined,
-            workspaceDir: ctx.app.currentSession?.info.directory ?? null,
-            ctl,
-          }),
-        ),
+        ops.run('inspect', DOSSIER_CHECK_PHASES.open, async (ctl) => {
+          const { destination } = p;
+          const what = 'La copie du dossier';
+          const inside = { open: INSIDE_OPEN_WORKSPACE, any: INSIDE_ANY_WORKSPACE };
+          const isClosed = () => false;
+          if (p.output === 'zip' && (await places.sameFile(p.path, destination!, 'Rien n’a été écrit.', ctl.signal))) throw new PosError('VALIDATION', OVER_READ_DOSSIER, { path: destination });
+          return places.fromFile(p.path, { ctl }, (path) => {
+            const check = (output: DossierCheckRun['output']) => verifyProjectDossier({ path, password: p.password, output, workspaceDir: ctx.app.currentSession?.info.directory ?? null, ctl });
+            if (p.output === 'zip') {
+              return places.toFile(destination!, { ctl, isClosed, what, action: 'préparer la copie du dossier', inside }, async (to) => {
+                const checked = await check({ kind: 'zip', destination: to.path, overwrite: p.overwrite });
+                await to.deliver?.();
+                return checked;
+              });
+            }
+            if (p.output !== 'directory') return check(undefined);
+            return places.toTree(destination!, { ctl, isClosed, what, inside }, async (to) => {
+              const checked = await check({ kind: 'directory', destination: to.path });
+              await to.deliver?.();
+              return checked;
+            });
+          });
+        }),
       // Mandat D-288, x-b4 (EXT-B4 sans Q9) : rejouer le diagnostic des pièces sur l'espace ouvert, en lecture seule.
       'backup.diagnoseDocuments': async () => {
         const s = ctx.requireSession();
@@ -581,6 +612,7 @@ export const backupModule: BackendModule = {
               stillOpen();
             },
             pause: yieldToLoop,
+            signal: ctl.signal,
           });
           stillOpen();
           return { folder: r.folder, checkedAt: s.now(), documents: r.documents };
@@ -614,7 +646,7 @@ export const backupModule: BackendModule = {
         return r;
       },
       // SAV-6b : dossier d'un espace sous un service de nuage ? Dit seulement (jamais un refus), sans espace ouvert comme avec.
-      'backup.checkDirectory': (p) => checkDirectory(p.path, p.name),
+      'backup.checkDirectory': (p) => checkDirectory(p.path, p.name, places.synced(p.path)),
       'backup.progress': () => ops.progress(),
       'backup.cancel': () => {
         // Passage d'un espace resté en cours après l'ouverture d'un autre (D-253) : il s'annule depuis son espace.
@@ -634,9 +666,11 @@ export const backupModule: BackendModule = {
       'backup.copiesBefore': async (p) => {
         const { entry, running, now, session } = await schedule.scheduleForCopies();
         const at = p.at ?? now.toISOString();
+        const sight = await places.sightOf(entry?.files ?? [], entry?.destination ?? '');
+        requireOpen(session);
         return {
           at,
-          scheduled: entry ? scheduledCopies(entry, at, now, running, session.info.directory, copiesPlacement(entry.files, entry.destination, session.info.directory, now, () => trackedProjects(session.db))) : null,
+          scheduled: entry ? scheduledCopies(entry, at, now, running, session.info.directory, copiesPlacement(entry.files, entry.destination, session.info.directory, now, () => trackedProjects(session.db), sight)) : null,
           beforeUpdate: beforeUpdateCopies(session.info.directory, at),
           ...beforeErasureCopies(session.info.directory, at),
           lastManual: lastManualBefore(session, at),
@@ -650,7 +684,7 @@ export const backupModule: BackendModule = {
       },
       'backup.replaceDamagedFile': (p) => {
         const s = ctx.requireSession();
-        return replaceDamagedFile(s, { path: p.path, from: p.from, source: resolve(p.source), ...(p.password !== undefined ? { password: p.password } : {}), resolveKey: resolveAutoKey(ctx) });
+        return places.fromFile(resolve(p.source), { isClosed: () => s.isClosed }, (source) => replaceDamagedFile(s, { path: p.path, from: p.from, source, ...(p.password !== undefined ? { password: p.password } : {}), resolveKey: resolveAutoKey(ctx) }));
       },
       'backup.declareFileLost': (p) => declareFileLost(ctx.requireSession(), p.path),
       // D-461 : dossier des fichiers mis de côté (D-420), vidé seulement à la demande de la personne.

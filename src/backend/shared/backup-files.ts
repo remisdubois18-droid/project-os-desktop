@@ -11,7 +11,7 @@ import { isOurCopy, ON_DISK, pruneScheduledFiles, type PruneInput, type PruneRes
 import type { TrackedProject } from '../modules/backup/last-holders';
 import type { ScheduleWrittenFile } from '../modules/backup/schedule-store';
 import { removeTemporary, sweepLeftovers, temporaryFor } from '../util/temp-files';
-import { contentOf, copyToNew, stampOf } from './files-io';
+import { contentOf, COPY_HOOKS, copyToNew, stampOf } from './files-io';
 import { isAbsent, lstatOrNull } from './marker';
 import { codeOf, placeNew, renameOver } from './rename';
 import type { Tick } from './tick';
@@ -30,6 +30,7 @@ function sweep(dir: string): void {
 async function copyReread(source: string, temp: string, tick: Tick): Promise<void> {
   const copied = await copyToNew(source, temp, tick);
   if (copied === null) throw new Error('Le fichier à déposer n’est plus sur ce poste.');
+  await COPY_HOOKS.step?.('reread', temp);
   if ((await contentOf(temp, tick))?.sha256 !== copied.sha256) throw new PosError('INTERNAL', 'Le fichier copié ne se relit pas à l’identique : il n’a pas été gardé. Vérifiez le disque du serveur, puis recommencez.', { path: temp });
 }
 
