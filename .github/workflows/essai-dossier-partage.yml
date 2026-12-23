@@ -24,7 +24,7 @@ jobs:
         systeme:
           - { nom: Windows, machine: windows-2025 }
           - { nom: Linux, machine: ubuntu-24.04 }
-        partie: [ecritures, coupures, produit, abandon, parcours]
+        partie: [ecritures, coupures, produit, abandon, application, parcours]
         exclude: # le produit est livré pour Windows ; Linux (Samba) sert de second avis sur les écritures et les coupures
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: produit }
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: abandon }
