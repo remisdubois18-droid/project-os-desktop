@@ -91,7 +91,7 @@ const OWNER_COLUMNS = ['item_id', 'document_id', 'meeting_id'];
 type ManagedFiles = NonNullable<NonNullable<BackendModule['replication']>['managedFiles']>[number];
 
 /** Fichier désigné par une ligne reprise, où le trouver, et la ligne de l'élément qui le porte. Le disque n'est pas touché. */
-export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: readonly string[], row: readonly unknown[]): { entry: ProjectFileInventoryEntry; absolute: string; owner: string | null } {
+export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: readonly string[], row: readonly unknown[]): { entry: ProjectFileInventoryEntry; absolute: string | null; owner: string | null } {
   const at = (col: string): unknown => row[columns.indexOf(col)];
   const relative = String(at(d.pathColumn));
   const absolute = d.locate ? d.locate(session, relative) : join(session.info.directory, ...relative.split('/'));
@@ -105,7 +105,7 @@ export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: r
       name: String(at('file_name') ?? basename(relative)),
       size: Number(at(d.sizeColumn)),
       sha256: typeof sha256 === 'string' ? sha256 : null,
-      location: relationOf(absolute, session.info.directory) === 'inside' ? 'workspace' : 'shared',
+      location: absolute === null || relationOf(absolute, session.info.directory) === 'inside' ? 'workspace' : 'shared',
       presentAtOrigin: 'unreachable',
     },
     absolute,
@@ -115,7 +115,7 @@ export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: r
 
 /** Fichiers désignés par les lignes reprises (déclarations `managedFiles` des tables reprises), sans en lire le contenu. */
 async function inventoryOf(session: WorkspaceSession, modules: readonly BackendModule[], c: Collected): Promise<ProjectFileInventoryEntry[]> {
-  const out: { entry: ProjectFileInventoryEntry; absolute: string }[] = [];
+  const out: { entry: ProjectFileInventoryEntry; absolute: string | null }[] = [];
   const items = c.tables.find((t) => t.name === 'items');
   const refOf = new Map<string, string>();
   if (items) {

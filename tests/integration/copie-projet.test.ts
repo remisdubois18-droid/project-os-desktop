@@ -20,6 +20,7 @@ import { applyProjectFile } from '../../src/backend/modules/projectfile/apply';
 import { readProjectFileBytes } from '../../src/backend/modules/projectfile/read';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { stationDataOf } from '../../src/backend/modules/projectfile/station-data';
+import { CONTENTS_KEY_META, contentsKeyOf } from '../../src/backend/workspace/contents-key';
 import { PROJECTS_KEY_META } from '../../src/backend/workspace/project-keys';
 import { recoveryReference } from '../../src/backend/workspace/recovery-file';
 import { drawRecoveryKey, readRecoveryKey } from '../../src/backend/workspace/recovery-key';
@@ -482,8 +483,9 @@ describe('copie du projet : aller et retour', () => {
   });
 });
 
-describe('la clé des projets ne sort jamais de la base', () => {
-  const secrets = () => [projectsKey().key.toString('base64'), PROJECTS_KEY_META, projectsKey().keyId];
+describe('la clé des projets et celle des contenus gardés ne sortent jamais de la base', () => {
+  const contentsKey = () => contentsKeyOf(a.app.requireSession().db)!;
+  const secrets = () => [projectsKey().key.toString('base64'), PROJECTS_KEY_META, projectsKey().keyId, Buffer.from(contentsKey().key).toString('base64'), contentsKey().keyId, CONTENTS_KEY_META];
   beforeEach(async () => {
     await keys().ensure(projectId);
   });
@@ -494,10 +496,10 @@ describe('la clé des projets ne sort jamais de la base', () => {
       await call(a.app, 'backup.exportData', { destination, plain: true, ...(anonymize ? { privacy: { anonymizeOthers: true } } : {}) });
       const text = readFileSync(destination, 'utf8');
       expect(text).toContain('created_at');
-      for (const s of [projectsKey().key.toString('base64'), projectsKey().keyId, keyFileIn().keyId]) expect(text.includes(s)).toBe(false);
+      for (const s of [projectsKey().key.toString('base64'), projectsKey().keyId, keyFileIn().keyId, Buffer.from(contentsKey().key).toString('base64'), contentsKey().keyId]) expect(text.includes(s)).toBe(false);
       // Son nom n'est cité que dans la notice, qui dit qu'elle n'y est pas.
       const rows = (JSON.parse(text) as { tables: { name: string; rows: { key: string }[] }[] }).tables.find((t) => t.name === 'workspace_meta')!.rows;
-      expect(rows.map((r) => r.key)).not.toContain(PROJECTS_KEY_META);
+      for (const key of [PROJECTS_KEY_META, CONTENTS_KEY_META]) expect(rows.map((r) => r.key)).not.toContain(key);
     });
   }
 

@@ -59,7 +59,7 @@ export const DIRECTORY_PURPOSES = {
   /** Dossier des documents de l'espace (réglage, contrôle, ouverture, restauration). */
   documentsFolder: { access: WD, uses: ['documents.setFolder.folderPath', 'documents.checkFolder.folderPath', 'workspace.open.documentsFolderPath', 'workspace.openWithRecovery.documentsFolderPath', 'backup.restore.documentsFolderPath'] },
   /** Dossier propre à un projet (D-485) : contrôle, puis reprise par « Retrouver le dossier… ». */
-  projectFolder: { access: WD, uses: ['projectfolder.check.folderPath', 'projectfolder.move.folderPath', 'projectfolder.relocate.folderPath'] },
+  projectFolder: { access: WD, uses: ['projectfolder.check.folderPath', 'projectfolder.move.folderPath', 'projectfolder.relocate.folderPath', 'projectcopy.look.folderPath', 'projectcopy.open.folderPath', 'projectcopy.take.folderPath'] },
   /** Dossier des copies de l'espace (sauvegarde programmée, copie immédiate). */
   backupDestination: { access: WD, uses: ['backup.scheduleSet.destination', 'backup.create.destination'] },
   /** Dossier de documents existants à importer : lu seulement (relevé du dossier, puis ajout de chaque fichier). */
@@ -171,6 +171,9 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'projectfolder.move': { folderPath: WD },
   'projectfolder.relocate': { folderPath: WD },
   'projectfolder.findFile': { filePath: R },
+  'projectcopy.look': { folderPath: WD },
+  'projectcopy.open': { folderPath: WD },
+  'projectcopy.take': { folderPath: WD },
   // Fichier d'échange d'une connexion : choisi par la personne (« Parcourir… » ou chemin tapé puis autorisé), puis lu et
   // écrit par la synchronisation, qui est son rôle ; le fichier déjà réglé d'une connexion est reconnu sans question.
   'connectors.inspect': { filePath: R },

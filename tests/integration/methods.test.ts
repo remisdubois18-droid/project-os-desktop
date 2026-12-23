@@ -20,6 +20,7 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
     expect(list.map((m) => `${m.key}@${m.version}:${m.status}`).sort()).toEqual([
       'builtin.blank@1.0.0:published',
       'builtin.blank@1.1.0:published',
+      'builtin.blank@1.2.0:published',
       'builtin.board@1.0.0:published',
       'builtin.board@1.2.0:published',
       'builtin.phases@1.0.0:published',
@@ -54,7 +55,7 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
 
   it('associe la méthode et sa version au projet ; la méthode vierge reste utilisable', async () => {
     const p = await app.call('projects.create', { name: 'Minimal', methodKey: 'builtin.blank' });
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.blank', '1.1.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.blank', '1.2.0']);
     const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Première action' });
     const done = await app.call('items.transition', { id: a.id, rev: a.rev, to: 'fait' });
     expect(done.state).toBe('fait');
@@ -217,10 +218,11 @@ describe('dépréciation d’une version de méthode (demande B-3)', () => {
   });
 
   it('une méthode fournie peut être dépréciée dans l’espace sans être modifiée', async () => {
-    // La méthode vierge a deux versions publiées : elle n'est plus proposée que si les deux sont dépréciées.
+    // La méthode vierge a trois versions publiées : elle n'est plus proposée que si les trois sont dépréciées.
     const old = await app.call('methods.deprecate', { key: 'builtin.blank', version: '1.0.0', reason: 'Non utilisée dans notre service' });
     expect(old.status).toBe('deprecated');
-    const dep = await app.call('methods.deprecate', { key: 'builtin.blank', version: '1.1.0', reason: 'Non utilisée dans notre service' });
+    await app.call('methods.deprecate', { key: 'builtin.blank', version: '1.1.0', reason: 'Non utilisée dans notre service' });
+    const dep = await app.call('methods.deprecate', { key: 'builtin.blank', version: '1.2.0', reason: 'Non utilisée dans notre service' });
     expect(dep.status).toBe('deprecated');
     await expect(app.call('projects.create', { name: 'X', methodKey: 'builtin.blank' })).rejects.toMatchObject({ code: 'VALIDATION' });
   });

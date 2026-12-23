@@ -35,7 +35,8 @@ export class PartageMuet {
   constructor(private readonly racine: string) {}
 
   private vise(args: unknown): boolean {
-    return inspect(args, { depth: 6, maxStringLength: null }).includes(this.racine);
+    // `inspect` double les barres obliques inverses d'un chemin de Windows : la racine est cherchée sous la même forme.
+    return inspect(args, { depth: 6, maxStringLength: null }).includes(this.racine.replaceAll('\\', '\\\\'));
   }
 
   /**

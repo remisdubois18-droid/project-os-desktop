@@ -23,6 +23,8 @@ import { plural } from '../../../core/domain/text';
 import { PEOPLE_FICHES_PORT, type PeopleFichesPort } from '../../../core/people/port';
 import { TRASH_PORT, type TrashPort } from '../../../core/trash/port';
 import { checksumOf } from '../../util/hash';
+import { liveEvent } from '../../workspace/aside-events';
+import type { Db } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { StationMarks } from './station-mark';
 
@@ -59,9 +61,9 @@ interface ProjectRow {
 type Reviewed = RetentionProject & { notice: RetentionNotice | null; lent: boolean };
 
 // `lent` : prêté, donné, ou tenu pour quelqu'un d'autre ; un projet reçu définitivement est à la personne et compte comme les siens.
-const PROJECTS_SQL = `
+const projectsSql = (db: Db): string => `
   SELECT p.id, p.name, p.status, p.deleted_at,
-    (SELECT e.at FROM events e WHERE e.project_id = p.id AND e.entity_kind = 'project' AND e.entity_id = p.id AND e.action = 'closed' ORDER BY e.seq DESC LIMIT 1) AS closed_at,
+    (SELECT e.at FROM events e WHERE e.project_id = p.id AND e.entity_kind = 'project' AND e.entity_id = p.id AND e.action = 'closed' AND ${liveEvent(db, 'e')} ORDER BY e.seq DESC LIMIT 1) AS closed_at,
     EXISTS (SELECT 1 FROM project_relays r WHERE r.project_id = p.id AND r.state = 'open' AND (r.role = 'gave' OR r.kind = 'lend')) AS lent,
     h.reason AS hold_reason, h.held_at, h.held_by,
     a.closed_on AS notice_closed_on, a.announced_on, a.erase_on, a.reminded_on,
@@ -105,7 +107,7 @@ export class RetentionService {
   /** Les projets clôturés ou archivés (et un projet rouvert encore gelé, que rien ne rend « à échéance ») sous une règle de `n` années (`null` : aucune), avec leur annonce telle qu'elle est notée. */
   private projects(n: number | null): Reviewed[] {
     const today = this.s.today();
-    return this.s.db.all<ProjectRow>(PROJECTS_SQL).map((r) => {
+    return this.s.db.all<ProjectRow>(projectsSql(this.s.db)).map((r) => {
       const c = { closedOn: r.closed_at === null ? null : toIsoDate(new Date(r.closed_at)), lent: r.lent === 1 || this.s.handedBack(r.id) !== null, held: r.hold_reason !== null };
       const notice = r.announced_on === null ? null : { closedOn: r.notice_closed_on!, announcedOn: r.announced_on, eraseOn: r.erase_on!, remindedOn: r.reminded_on };
       return {
