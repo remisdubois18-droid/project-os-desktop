@@ -122,7 +122,7 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `sauvegarde-ensemble` | un fil | 20 h 48 | 78890c78e |
 | `mots-finaux`, lecture isolée des fichiers reçus | un fil chacun | 23/12, 3 h 01 | 6cbdd919c |
 | `lectures-en-echec`, `cle-des-projets` | un fil chacun | 23/12, 3 h 10 | 1a8256122 |
-| `sauvegarde-partage` | un fil | demandé le 23/12, 4 h 30 | copie du dossier du projet, puis lot 12 |
+| `sauvegarde-partage` | un fil | 23/12, 4 h 28 | copie dans le dossier du projet, versée au dépôt avec le lot 12 |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
