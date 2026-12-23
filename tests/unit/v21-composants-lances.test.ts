@@ -30,6 +30,7 @@ const savedResources = proc.resourcesPath;
 let resources: string;
 let launched: string;
 
+const prepared = (name: string): boolean => existsSync(resolve('build', name, 'component.json'));
 const put = (rel: string, content: string, mode = 0o644): void => {
   const path = join(resources, ...rel.split('/'));
   mkdirSync(dirname(path), { recursive: true });
@@ -54,7 +55,11 @@ beforeEach(() => {
   put('engine/node_modules/sherpa-onnx-node/sherpa-onnx.js', '// liaison');
   put('engine/node_modules/sherpa-onnx-win-x64/onnxruntime.dll', 'bibliothèque');
   put('engine/THIRD_PARTY_NOTICES.txt', 'avis');
-  for (const name of ['access', 'mpp']) if (existsSync(resolve('build', name, 'component.json'))) cpSync(resolve('build', name), join(resources, name), { recursive: true });
+  // Composant non préparé sur cette machine : sa place suffit, Java est jugé avant lui.
+  for (const name of ['access', 'mpp']) {
+    if (prepared(name)) cpSync(resolve('build', name), join(resources, name), { recursive: true });
+    else put(`${name}/component.json`, '{}');
+  }
   pinShippedFilesForTests(pinsNow());
   pinWorkerForTests(createHash('sha256').update('// moteur').digest('hex'));
 });
@@ -113,7 +118,7 @@ describe('Java livré : imports Access et .mpp', () => {
   });
 
   it.runIf(process.platform !== 'win32')('intact : les lecteurs le lancent (témoin des deux refus ci-dessous)', async (context) => {
-    if (!existsSync(join(resources, 'access'))) context.skip('Composant Access non préparé');
+    if (!prepared('access')) context.skip('Composant Access non préparé');
     await accessStatus(true);
     expect(existsSync(launched)).toBe(true);
   });

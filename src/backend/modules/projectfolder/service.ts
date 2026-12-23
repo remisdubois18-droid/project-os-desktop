@@ -13,7 +13,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { existsSync } from 'node:fs';
+import { existsSync } from '../../util/fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError, type ErrorCode } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_FORMAT, PROJECT_FOLDER_VERSION, type ProjectFolderCause, type ProjectFolderCheck, type ProjectFolderDir, type ProjectFolderFileIssue, type ProjectFolderFormer, type ProjectFolderMarker, type ProjectFolderRefusal, type ProjectFolderState } from '../../../core/contracts/project-folder';
@@ -402,6 +402,12 @@ export class ProjectFolderService {
     this.trace(row.project_id, row.rebind === 1 ? 'projectfolder.relocated' : 'projectfolder.attached', row.rebind === 1 ? 'Dossier du projet repris' : 'Projet rangé dans son propre dossier');
   }
 
+  /** Un enregistrement coupé attend encore sur les fichiers de ce projet : déplacés maintenant, ils emporteraient ce que la base n'a pas retenu. */
+  private async refuseWaiting(projectId: string): Promise<void> {
+    if (!(await pendingWritesOf(this.s).stillHolds((l) => l.kind !== 'relay' && l.about?.projects.includes(projectId) === true))) return;
+    throw new PosError('CONFLICT', `Un enregistrement coupé attend encore sur un fichier de ce projet. Fermez les documents ouverts, puis réessayez. ${UNCHANGED}`);
+  }
+
   private refuseStartedMove(projectId: string): void {
     if (this.moves.row(projectId) !== null) throw refuse('moveStarted', 'Un déplacement est déjà commencé pour ce projet. Reprenez-le ou annulez-le.', {}, 'CONFLICT');
   }
@@ -412,6 +418,7 @@ export class ProjectFolderService {
       this.refuseReadOnly(projectId);
       this.refuseStartedMove(projectId);
       this.refuseSecondFolder(projectId);
+      await this.refuseWaiting(projectId);
       await this.moves.refuseOpened(this.moves.openable(projectId, 'out'), null);
       const { folder, real, marker, created } = await this.prepare(projectId, folderPath);
       this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
@@ -430,6 +437,7 @@ export class ProjectFolderService {
       if (row === null) throw new PosError('NOT_FOUND', `Ce projet est déjà rangé dans l’Espace de travail. ${UNCHANGED}`);
       const cause = await this.access.probe(row, false);
       if (blocksReading(cause)) throw refuseCause(cause, row.folder);
+      await this.refuseWaiting(projectId);
       await this.moves.refuseOpened(this.moves.openable(projectId, 'back'), row);
       // Dit avant de commencer : un déplacement commencé empêcherait « Retrouver le fichier… ».
       const missing = (await this.issues(projectId)).filter((i) => i.kind === 'missing').map((i) => i.label);
