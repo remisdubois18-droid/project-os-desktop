@@ -79,12 +79,12 @@ test('SAP-06 — dans l’application, l’export XLSB (et la section OneNote so
   test.setTimeout(120_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Lecture');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Lecture'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Lecture');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Lecture'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet fictif', code: 'PF', methodKey: 'test.documents' });
