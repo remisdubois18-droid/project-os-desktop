@@ -3,13 +3,13 @@
  * version. PDF et images sont rendus tels quels, leur genre contrôlé sur l'en-tête (jamais sur le seul nom) ; texte,
  * classeur, présentation et dessin passent par la dérivation commune du PDF (`derivePdf`). Rien n'est écrit, aucun cache.
  */
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readSync } from '../../util/fs';
 import { extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { derivePdf, notesOf } from './conversions';
 import { previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
-import type { DocumentService } from './service';
+import type { Documents } from './on-shares';
 import { viewKindOf, type ViewKind } from '../../../core/documents/view-formats';
 import { sha256 as sha256Hex } from '../../util/hash';
 
@@ -115,9 +115,9 @@ export function readVerifiedBytes(path: string, sha256: string, fileName: string
   }
 }
 
-export async function viewVersion(d: DocumentService, p: ApiParams<'documents.viewVersion'>): Promise<ApiResult<'documents.viewVersion'>> {
+export async function viewVersion(d: Documents, p: ApiParams<'documents.viewVersion'>): Promise<ApiResult<'documents.viewVersion'>> {
   // `versionFile` contrôle déjà l'empreinte (WORKSPACE_INVALID si altérée) ; la lecture ci-dessous la recontrôle sur les octets envoyés.
-  const v = d.versionFile(p.documentId, p.versionId);
+  const v = await d.versionFile(p.documentId, p.versionId);
   const kind = decideViewable(v.fileName, size(v.path));
   const base = { fileName: v.fileName, version: v.version };
   if (kind === 'converted') {

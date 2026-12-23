@@ -12,6 +12,7 @@ import nouveautes from '../../../../docs/guide/NOUVEAUTES.md?raw';
 import { buildLine } from '../../../core/domain/app-build';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { neverChanges } from '../../api/refresh';
 import { Button, ErrorBanner, Tabs } from '../../components/ui';
 import { plural } from '../../components/text';
 import { OtherActions } from '../../components/OtherActions';
@@ -135,7 +136,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
 
 /** OPS-N01 (audit du 2026-12-16, chantier B8) : version installée, construction d'où elle vient, puis `docs/guide/NOUVEAUTES.md`. */
 function ReleaseNotes() {
-  const info = useQuery(() => call('app.info'), []);
+  const info = useQuery(() => call('app.info'), [], neverChanges);
   return (
     <section className="help-nouveautes" data-testid="help-nouveautes">
       {info.data && (

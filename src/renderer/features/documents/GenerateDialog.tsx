@@ -10,6 +10,7 @@ import { checkGenerationValues, generationFieldGroups, generationStartValues, is
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
+import { exceptProjectContent } from '../../api/refresh';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
@@ -53,7 +54,7 @@ export function GenerateDialog({
 }) {
   const restriction = !documentId && restrictLists ? restrictLists : undefined;
   // Modèles qui servent le projet : ceux de sa méthode, puis ceux de sa méthode d'origine s'il a été passé à une copie (SM-19, STU-5 b).
-  const templates = useQuery(() => call('documents.listTemplates', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.methodKey]);
+  const templates = useQuery(() => call('documents.listTemplates', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.methodKey], exceptProjectContent);
   const docTypes = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
   const usable = (templates.data ?? []).filter((t) => t.publishedVersion !== null && !!t.typeKey && docTypes.includes(t.typeKey));
   /** NOV-01 : aucun modèle prêt pour ce projet (liste lue). */
@@ -80,7 +81,7 @@ export function GenerateDialog({
   // le chargement ne peut plus recevoir le nom du modèle devant elle (recette Windows du 18/12).
   const title = typedTitle ?? (template && !documentId ? (initialTitle ?? template.name) : '');
 
-  const detail = useQuery(() => (template ? call('documents.getTemplate', { templateId: template.id }) : Promise.resolve(null)), [template?.id]);
+  const detail = useQuery(() => (template ? call('documents.getTemplate', { templateId: template.id }) : Promise.resolve(null)), [template?.id], exceptProjectContent);
   const published = (detail.data?.versions ?? []).filter((v) => v.status === 'published').reverse();
 
   const docType = ctx.method.definition.objectTypes.find((t) => t.key === template?.typeKey);

@@ -12,7 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 
 function PreviewModal({ documentId, versionId, version, onClose }: { documentId: string; versionId: string; version: number; onClose: () => void }) {
-  const preview = useQuery(() => call('documents.previewFile', { documentId, versionId }), [documentId, versionId]);
+  const preview = useQuery(() => call('documents.previewFile', { documentId, versionId }), [documentId, versionId], undefined, { long: true });
   return (
     <Modal title={`Aperçu du texte — version ${version}`} onClose={onClose} wide footer={<Button onClick={onClose}>Fermer</Button>}>
       <p className="muted small">Texte seul : la mise en forme, les images et les pièces jointes ne sont pas montrées. Pour voir le document tel quel, utilisez « Voir ».</p>

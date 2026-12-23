@@ -52,3 +52,10 @@ export function sharesNameWithIdLine(t: Target, people: readonly WorkcalPerson[]
 export function personOf(people: readonly WorkcalPerson[], t: Target): WorkcalPerson | null {
   return people.find((p) => (t.account !== null ? p.account === t.account : p.account === null && sameName(p.name, t.name))) ?? null;
 }
+
+/** Autres écritures de « moi » sous lesquelles des jours restent notés : dites à qui ouvre sa fiche, jamais déplacées. */
+export function daysUnderOtherNames(self: WorkcalSelf, people: readonly WorkcalPerson[], t: Target | null): string[] {
+  if (!t || !sameName(t.account === null ? t.name : personOf(people, t)?.name, self.name)) return [];
+  const noted = (p: WorkcalPerson) => p.off.length > 0 || p.worked.length > 0 || p.rhythm !== null || (p.rhythms ?? []).length > 0;
+  return people.filter((p) => noted(p) && (self.otherNames ?? []).some((n) => sameName(n, p.name))).map((p) => p.name);
+}

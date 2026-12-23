@@ -28,6 +28,8 @@ const TEXTS = await import('../../src/renderer/features/projects/status-texts');
 const editorSource = (await import('../../src/renderer/features/projects/ItemEditor.tsx?raw')).default as string;
 const dialogSource = (await import('../../src/renderer/features/projects/views/KanbanTransitionDialog.tsx?raw')).default as string;
 const viewSource = (await import('../../src/renderer/features/projects/views/KanbanView.tsx?raw')).default as string;
+const gesturesSource = (await import('../../src/renderer/features/projects/views/kanban-column-gestures.ts?raw')).default as string;
+const columnDialogsSource = (await import('../../src/renderer/features/projects/views/KanbanColumnDialogs.tsx?raw')).default as string;
 const followSource = (await import('../../src/renderer/features/projects/views/use-status-follow.ts?raw')).default as string;
 
 const def = { objectTypes: [{ key: 'tache', label: 'Tâche', fields: [] }], workflows: [], views: [] } as unknown as MethodDefinition;
@@ -67,8 +69,8 @@ describe('passage 7 : une seule lecture de colonne, la règle d’affichage en �
   });
   it('`readColumnShown` n’existe plus ; la vue appelle `readColumn`', () => {
     expect(followSource).not.toContain('readColumnShown');
-    expect(viewSource).not.toContain('readColumnShown');
-    expect(viewSource.match(/await readColumn\(/g)).toHaveLength(2);
+    expect(viewSource + gesturesSource).not.toContain('readColumnShown');
+    expect(gesturesSource.match(/await readColumn\(/g)).toHaveLength(2);
   });
 });
 
@@ -81,7 +83,7 @@ describe('fenêtre « Colonnes… » : les rangements affichés', () => {
     expect(shownPlacements(items, [{ itemId: 't3', columnId: 'k3' }], null)).toEqual([{ itemId: 't3', columnId: 'k3' }]);
   });
   it('la vue passe ces rangements à la fenêtre', () => {
-    expect(viewSource).toContain('placements={shownPlacements(items, visibleBoard?.placements ?? [], statusLayout)}');
+    expect(columnDialogsSource).toContain('placements={shownPlacements(items, visibleBoard?.placements ?? [], statusLayout)}');
   });
   it('geste groupé vers une colonne-statut en « Oui » : les cartes d’un autre statut sont dites rangées, pas déplacées', () => {
     const cards = [{ state: 'a_faire' }, { state: 'en_cours' }, { state: 'a_faire' }];

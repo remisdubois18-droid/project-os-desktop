@@ -8,17 +8,18 @@
 import type * as Fs from 'node:fs';
 import type * as Promesses from 'node:fs/promises';
 
-export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; appels: string[]; /** Appels venus d'ailleurs que du programme à part (`src/backend/shared`). */ directs: string[] } = {
+export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; /** Le serveur ne connaît pas les liens physiques. */ sansLien: boolean; appels: string[]; /** Appels venus d'ailleurs que du programme à part (`src/backend/shared`). */ directs: string[] } = {
   racine: '',
   coupe: false,
   coupeAu: 0,
   tenu: '',
+  sansLien: false,
   appels: [],
   directs: [],
 };
 
 export function retablirPartage(): void {
-  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', appels: [], directs: [] });
+  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', sansLien: false, appels: [], directs: [] });
 }
 
 const erreur = (code: string, syscall: string, path: string) => Object.assign(new Error(`${code}: ${syscall} '${path}'`), { code, syscall, path });
@@ -44,6 +45,7 @@ export function partagePromesses(real: typeof Promesses): typeof Promesses {
       const chemin = [a[0], a[1]].find(dessous);
       if (chemin !== undefined) passe(nom, chemin);
       if (nom === 'rename' && partage.tenu !== '' && a[1] === partage.tenu) throw erreur('EPERM', nom, partage.tenu);
+      if (nom === 'link' && partage.sansLien && chemin !== undefined) throw erreur('ENOTSUP', nom, chemin);
       const r = await vrai(...a);
       return nom === 'open' && chemin !== undefined ? fichierDuPartage(r as Promesses.FileHandle) : r;
     };

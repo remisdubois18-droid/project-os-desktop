@@ -5,7 +5,7 @@
  *   conversion vers le format OOXML de la même famille ; le fichier converti suit ensuite le chemin ordinaire (adaptateur,
  *   budget de nœuds, contenu actif, métadonnées), comme un fichier importé : le résultat du convertisseur n'est jamais cru.
  */
-import { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -20,6 +20,7 @@ import { isOfficeConverter } from './office-converter';
 import { readerFor } from './readers';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import type { ConvertedPieceText } from './service-support';
+import type { Documents } from './on-shares';
 import type { DocumentService } from './service';
 import { slideNotes } from './pptx';
 import { withOutboundSource } from './pptx-outbound';
@@ -168,11 +169,11 @@ export function unsupportedPdfFormat(what: string, fileName: string): PosError {
   return new PosError('UNSUPPORTED', `${what} : le format « ${extension || 'sans extension'} » n’est pas pris en charge par la conversion en PDF.`, { extension });
 }
 
-export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportPdf'>): Promise<ApiResult<'documents.exportPdf'>> {
+export async function exportPdf(ctx: ModuleContext, d: Documents, p: ApiParams<'documents.exportPdf'>): Promise<ApiResult<'documents.exportPdf'>> {
   const session = ctx.requireSession();
   // Destination : aide commune R-41 (jamais dans l'espace ; remplacement seulement s'il est confirmé ; dossier existant).
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le fichier PDF exporté', example: 'C:\\Users\\vous\\Documents\\document.pdf' });
-  const v = d.versionFile(p.documentId, p.versionId);
+  const v = await d.versionFile(p.documentId, p.versionId);
   const family = converterFamilyOf(v.fileName);
   if (!family) throw unsupportedPdfFormat(WHAT, v.fileName);
   const converter = await requireConverter(family, WHAT);
@@ -184,9 +185,9 @@ export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiPa
 }
 
 /** Aperçu fidèle d'une version de document : PDF écrit dans le dossier temporaire du système, chemin rendu. */
-export async function previewPdf(d: DocumentService, store: PreviewStore, p: ApiParams<'documents.previewPdf'>): Promise<ApiResult<'documents.previewPdf'>> {
+export async function previewPdf(d: Documents, store: PreviewStore, p: ApiParams<'documents.previewPdf'>): Promise<ApiResult<'documents.previewPdf'>> {
   const what = 'Aperçu fidèle';
-  const v = d.versionFile(p.documentId, p.versionId);
+  const v = await d.versionFile(p.documentId, p.versionId);
   const family = converterFamilyOf(v.fileName);
   if (!family) throw unsupportedPdfFormat(what, v.fileName);
   // Capacité de l'outil (D-SD-5) : un document plus gros reste accepté et intact ; son aperçu est dit indisponible avant
@@ -478,8 +479,8 @@ async function withPdfText<T>(sourcePath: string, fn: (path: string, read?: Conv
  * conversion par le convertisseur facultatif (copie isolée, profil jetable) en un fichier temporaire privé, lu par le
  * lecteur du format produit, puis supprimé. Sans convertisseur : refus expliqué (« à faire sur ce poste »).
  */
-export async function previewFileText(d: DocumentService, p: ApiParams<'documents.previewFile'>, resolved?: ReturnType<DocumentService['versionFile']>): Promise<ApiResult<'documents.previewFile'>> {
-  const v = resolved ?? d.versionFile(p.documentId, p.versionId);
+export async function previewFileText(d: Documents, p: ApiParams<'documents.previewFile'>, resolved?: ReturnType<DocumentService['versionFile']>): Promise<ApiResult<'documents.previewFile'>> {
+  const v = resolved ?? await d.versionFile(p.documentId, p.versionId);
   const target = CONVERTED_PIECES[extname(v.fileName).toLowerCase()];
   if (!target) return d.previewFile(p.documentId, p.versionId, v);
   const what = `Aperçu du texte de « ${v.fileName} » (par conversion)`;
