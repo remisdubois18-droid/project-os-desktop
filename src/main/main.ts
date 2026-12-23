@@ -23,7 +23,7 @@ import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminder
 import { ElectronHtmlPrinter } from './print-host';
 import { ElectronPdfTextReader } from './pdf-text-host';
 import { convertXlsbInPage, readOneInPage } from './received-file-hosts';
-import { SEALED_MODULES_SCHEME_PRIVILEGES } from './sealed-page';
+import { SEALED_MODULES_SCHEME_PRIVILEGES, stopSealedPages } from './sealed-page';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { cleanStalePrivateDirs } from '../backend/util/private-dir';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
@@ -596,6 +596,7 @@ function createWindow(): void {
     saveWindowNow();
     appQuitting = true;
     extensionHost?.dispose();
+    stopSealedPages();
     background?.dispose();
     backend?.dispose();
     backend = null;
@@ -607,8 +608,9 @@ function createWindow(): void {
     closeConfirmed = false;
     mainWindow = null;
     closePublicWindow();
-    // Les fenêtres cachées des exécutions isolées ne doivent ni survivre à l'interface ni empêcher la fermeture.
+    // Les fenêtres cachées (exécutions isolées, lecture des fichiers reçus) ne doivent ni survivre à l'interface ni empêcher la fermeture.
     extensionHost?.dispose();
+    stopSealedPages();
   });
   if (DEV_URL) void mainWindow.loadURL(DEV_URL);
   else void mainWindow.loadURL(interfaceUrl('index.html'));
@@ -1053,6 +1055,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     updater?.launchPendingAtQuit();
   });
   app.on('will-quit', (event) => {
+    stopSealedPages();
     // Secret copié par `shell.copySecret` (P-8) : retiré du presse-papiers s'il y est encore (lecture asynchrone
     // attendue au plus 2 s, puis nouvelle demande de fermeture au tour suivant ; une seule fois, MC17-P8-2).
     if (deferQuitForSecret(secretClipboard, () => app.quit())) {

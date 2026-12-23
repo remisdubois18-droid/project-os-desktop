@@ -213,6 +213,8 @@ const resultSchema = z.strictObject({ protocol: z.literal(1), sourceSha256: z.st
 const messages: Record<string, string> = { FORMULAS: 'les formules ne sont pas conservées', ROUNDTRIP_LOSS: 'une valeur, un type ou une structure change à la relecture du XLSB', NUMERIC_LOSS: 'une valeur numérique ne peut pas être conservée', LIMIT: 'les bornes du profil sont dépassées' };
 let running = false;
 function defaultPort(): XlsbPort {
+  // Application installée : jamais hors de la page en bac à sable (SAP-06).
+  if (appIsPackaged() && !pageConverter) return reject('conversion isolée indisponible');
   const resources = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
   const componentDirectory = appIsPackaged() ? (resources ? join(resources, 'sheetjs') : reject('ressources installées absentes')) : join(process.cwd(), 'build', 'sheetjs');
   return { componentDirectory, run: (options) => runNodeModule(options), page: pageConverter };
