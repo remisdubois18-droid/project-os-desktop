@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
 
 export const ENGINE_SHA256 = '1a0fb062ee9781b13f6687371b202aaefc53b6ce55b530c027e01f9c087b77db';
-export const WORKER_SHA256 = '34a684ae4bdb02211595f4e78be07ae1d68092a8443303521b05cdc3b0ded92b';
+export const WORKER_SHA256 = '1768265a8306969f4b570205ebf353686be7c2395cc91e6d8379caaa08593839';
 export const FIXTURE_BLOB = '375c2125b85dc9bab603eb72f0de73f368d040fe';
 export const CASES = Object.freeze([
   Object.freeze({ id: 'xlsb-1900', date1904: false, template: false }),

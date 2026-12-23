@@ -24,7 +24,9 @@ import { configureSqliteBinding } from '../db/sqlite';
 import { registerExtensionHost, type ExtensionHost, type HostCall, type HostReply, type HostRunOutcome, type HostRunRequest, type RunClock } from '../modules/extensions/host-port';
 import type { HandlerTable } from '../modules/types';
 import { registerNodeProcessHost, type NodeChild, type NodeProcessHost } from '../util/node-process';
+import { registerOnePageReader } from '../util/one-wasm-host';
 import { registerPdfPageReader } from '../util/pdf-text';
+import { registerXlsbPageConverter } from '../modules/documents/xlsb';
 import { projectFoldersOf } from '../workspace/project-folders';
 import { documentsFolderOf } from '../workspace/integrity';
 import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeMessage, NodeOut, SettingsPatch } from './protocol';
@@ -123,6 +125,9 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     registerNodeProcessHost(relayedNodeHost(peer));
     // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable du processus principal (octets passés, jamais le chemin).
     registerPdfPageReader((bytes) => peer.request<unknown>('pdf.text', { bytes }));
+    // SAP-06 : sections OneNote (Windows) et export XLSB, de même.
+    registerOnePageReader((input, timeoutMs) => peer.request<unknown>('one.read', { input, timeoutMs }));
+    registerXlsbPageConverter((input) => peer.request<unknown>('xlsb.convert', { input }));
     const keyCipher = stationCipher(init.stationKey ? Uint8Array.from(init.stationKey) : null);
     const keyringStore = new FileSecretStore(join(init.settingsDir, 'secrets.json'), keyCipher);
     const vault = new VaultManager({

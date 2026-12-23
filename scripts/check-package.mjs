@@ -281,7 +281,7 @@ export function inspectSheetjsComponent(dir, required = false) {
     if (readdirSync(dir).some((name) => !files.includes(name))) throw new Error('SheetJS : ressource inattendue.');
     const component = JSON.parse(readOdbResource(join(dir, 'component.json'), 4096, 'SheetJS/component.json').toString('utf8'));
     const engine = '1a0fb062ee9781b13f6687371b202aaefc53b6ce55b530c027e01f9c087b77db';
-    const worker = '34a684ae4bdb02211595f4e78be07ae1d68092a8443303521b05cdc3b0ded92b';
+    const worker = '1768265a8306969f4b570205ebf353686be7c2395cc91e6d8379caaa08593839';
     if (component.protocol !== 1 || component.version !== '0.20.3' || component.license !== 'Apache-2.0' ||
       component.engineSha256 !== engine || component.workerSha256 !== worker ||
       Object.keys(component).some((key) => !['protocol', 'version', 'license', 'engineSha256', 'workerSha256'].includes(key))) throw new Error('SheetJS : identité de composant invalide.');

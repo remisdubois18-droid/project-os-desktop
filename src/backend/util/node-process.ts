@@ -1,6 +1,7 @@
 /**
- * Processus Node séparés de l'application (transcription locale, export XLSB, lecteur ONE en WebAssembly) — constat
- * d'audit SEC-02 du 2026-12-11.
+ * Processus Node séparés — constat d'audit SEC-02 du 2026-12-11. Dans l'application, il n'en reste qu'un, la transcription
+ * locale : les fichiers reçus (PDF, sections OneNote, export XLSB) sont lus dans des pages en bac à sable (SAP-06,
+ * `src/main/sealed-page.ts`), et leurs processus ne servent plus qu'aux essais sous Node.
  *
  * Jusqu'ici, ces processus étaient lancés avec le binaire de l'application et `ELECTRON_RUN_AS_NODE=1`, ce qui obligeait
  * à laisser actif le fusible Electron `RunAsNode` : l'exécutable installé servait alors d'interpréteur Node à n'importe
@@ -11,8 +12,7 @@
  *
  * Limite connue (2026-12-11, essai sur Electron 44.10.2) : un processus utilitaire d'Electron reçoit `execArgv` mais
  * n'applique pas les options de Node (`--permission`, `--max-old-space-size`…) : dans l'application, le confinement de
- * ces processus repose sur le processus séparé, le dossier de travail privé, l'environnement fixé, le délai et les bornes
- * de sortie, plus, pour le lecteur ONE, l'absence de tout import du module WebAssembly. Voir docs/securite/SEC02_FUSIBLES.md.
+ * ces processus repose sur le processus séparé, l'environnement fixé, le délai et les bornes de sortie.
  * ATQ-04 (audit du 21/12/2026) : à la place de `--max-old-space-size`, un plafond de mémoire (`maxMemoryBytes`) est surveillé
  * par l'hôte d'Electron, qui arrête le processus au-delà.
  *
