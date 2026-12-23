@@ -62,7 +62,7 @@ import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMP
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { SHA256_HEX } from '../../../core/contracts/capture';
 import { isAltered, keptContentsOf, keptName, type KeptContents } from '../../workspace/kept-contents';
-import { STORED_CONTENTS_TABLE } from '../../workspace/stored-contents';
+import { contentUse, knownContents, STORED_CONTENTS_TABLE } from '../../workspace/stored-contents';
 import { CONTENTS_DIR, FILES_DIR, isSealedContent, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, withRecovery, type WorkspaceKeyFile } from '../../workspace/keys';
 import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
@@ -71,6 +71,7 @@ import { copyShared, sharedContents } from './shared-contents';
 import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader, type PosencKeySource } from './crypto';
 import { ensureOpensWithSheet, sheetOfDatabase, type BackupSheet } from './sheet';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
 export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
@@ -255,13 +256,18 @@ const fromKept = (contents: KeptContents, rel: string, sha256: string, { size, m
 
 /**
  * Empreintes des contenus que la base cite (D-500), relevées dans le même pas que l'instantané. Base d'avant : aucune, tout est en clair.
- * Sans ceux des documents, qui partent sous leur propre nom (`keptDocuments`).
+ * Sans ceux des documents, qui partent sous leur propre nom (`keptDocuments`). Ceux que seule une autre colonne cite sont gardés par prudence :
+ * ils partent aussi.
  */
-const citedContents = (db: Db): string[] => {
+const citedContents = (db: Db, contents: KeptContents): string[] => {
   const documents = Object.values(DOCUMENT_USES);
-  return tableExists(db, STORED_CONTENTS_TABLE)
-    ? db.all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} WHERE use NOT IN (${documents.map(() => '?').join(', ')}) ORDER BY sha256`, ...documents).map((r) => r.sha256).filter((sha256) => SHA256_HEX.test(sha256))
-    : [];
+  if (!tableExists(db, STORED_CONTENTS_TABLE)) return [];
+  const disputed = [...knownContents(db).disputed].filter((sha256) => contents.holds(sha256));
+  return db
+    .all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} WHERE use NOT IN (${documents.map(() => '?').join(', ')}) ORDER BY sha256`, ...documents)
+    .map((r) => r.sha256)
+    .filter((sha256) => SHA256_HEX.test(sha256))
+    .concat(disputed);
 };
 
 /**
@@ -477,7 +483,9 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Dossiers de projet (D-485) : leurs fichiers entrent sous le chemin qu'ils auraient dans l'Espace de travail.
     const inFolders = new Set(folders?.files.map((f) => f.rel));
     const contents = keptContentsOf(input.db);
-    const cited = contents === null ? [] : citedContents(input.db);
+    // De même pour un contenu d'avant D-500 encore en clair dans le magasin, que plus rien ne cite.
+    if ((input.pendingMigrations?.length ?? 0) === 0) for (const sha256 of contents?.clearNames() ?? []) if (contentUse(input.db, sha256) === 'free') orphans.add(keptName(sha256));
+    const cited = contents === null ? [] : citedContents(input.db, contents);
     // Un contenu cité, chiffré ou en clair, est lu à travers le magasin : jamais une copie abîmée prise telle quelle.
     const documents = contents === null ? [] : storedDocuments(input.db);
     const throughStore = new Set([...cited.map(keptName), ...documents.map((d) => d.rel)]);
@@ -675,7 +683,7 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
         if (workDir !== null) return workDir;
         // Copies de travail laissées par un arrêt brutal : des documents en clair, sur le disque du poste.
         cleanStaleTemps(tmpdir(), FOLDERS_TEMP_PREFIX);
-        workDir = mkdtempSync(join(tmpdir(), FOLDERS_TEMP_PREFIX));
+        workDir = temporaryFolder(FOLDERS_TEMP_PREFIX);
         writeMarker(workDir, 'relevé des dossiers de projet');
         return workDir;
       },
@@ -1096,7 +1104,7 @@ export async function inspectArchive(
   dbKey?: (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array,
 ): Promise<VerifiedArchive> {
   cleanStaleTemps(tmpdir(), 'pos-controle-');
-  const work = mkdtempSync(join(tmpdir(), 'pos-controle-'));
+  const work = temporaryFolder('pos-controle-');
   writeMarker(work, 'vérification');
   try {
     return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl, dbKey, decrypt });

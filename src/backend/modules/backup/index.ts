@@ -42,6 +42,7 @@ import { declareFileLost, explainBackupRefusal, filesToCheck, replaceDamagedFile
 import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
+import { removeUncitedFiles, uncitedFiles } from './uncited-files';
 import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
 import { formatSize } from '../../../core/domain/text';
 import { recordAfterCopy } from './copy-journal';
@@ -52,6 +53,15 @@ import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/back
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
   refuseInsideDirectory(ctx.app.currentSession?.info.directory, target, what);
+}
+
+/** Un retrait de fichiers demandé par la personne : jamais pendant une opération de sauvegarde, ni au milieu d'un autre geste. */
+function requireAtRest(ops: OperationTracker, s: WorkspaceSession): void {
+  if (ops.progress()) {
+    throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est en cours : attendez sa fin pour supprimer ces fichiers. Rien n’a été supprimé.');
+  }
+  if (s.db.inTransaction) throw new PosError('CONFLICT', 'Ces fichiers ne se suppriment pas au milieu d’un autre geste : rien n’a été supprimé.');
+  s.requireLockOwned();
 }
 
 const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m.migrations.map((x) => x.id));
@@ -657,12 +667,7 @@ export const backupModule: BackendModule = {
       'backup.setAsideFiles': () => setAsideContent(ctx.requireSession().info.directory),
       'backup.emptySetAside': () => {
         const s = ctx.requireSession();
-        // Jamais pendant une opération de sauvegarde (même règle d'exclusion que les autres opérations du module) ni dans un lot.
-        if (ops.progress()) {
-          throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est en cours : attendez sa fin pour vider les fichiers mis de côté. Rien n’a été supprimé.');
-        }
-        if (s.db.inTransaction) throw new PosError('CONFLICT', 'Les fichiers mis de côté ne se vident pas au milieu d’un autre geste : rien n’a été supprimé.');
-        s.requireLockOwned();
+        requireAtRest(ops, s);
         const r = emptySetAside(s.info.directory);
         if (r.removed > 0) {
           s.tx(() =>
@@ -676,6 +681,12 @@ export const backupModule: BackendModule = {
           );
         }
         return r;
+      },
+      'backup.uncitedFiles': () => uncitedFiles(ctx.requireSession()),
+      'backup.removeUncitedFiles': () => {
+        const s = ctx.requireSession();
+        requireAtRest(ops, s);
+        return removeUncitedFiles(s);
       },
       'backup.reminderAnswer': (p) => schedule.answerReminder(p.answer),
 

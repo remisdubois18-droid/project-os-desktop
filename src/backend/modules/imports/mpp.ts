@@ -14,8 +14,7 @@
  * `<réglages du poste>/composants/mpp/` remplace le MPXJ livré (même interface attendue) ; son empreinte n'est pas
  * figée, elle est dite dans l'état du lecteur. Les autres bibliothèques et la passerelle restent contrôlées.
  */
-import { existsSync, lstatSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, lstatSync, statSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { z } from 'zod';
 import { IMPORT_MAX_BYTES } from '../../../core/contracts/api/imports';
@@ -27,6 +26,7 @@ import { runExternal } from '../../util/external-process';
 import { readBoundedFile } from '../../util/bounded-file';
 import { runInWorkDirectory } from '../../util/files';
 import { trustedJava, type TrustedJava } from '../../util/java-runtime';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Bibliothèques attendues et leurs empreintes (mêmes valeurs que `scripts/prepare-mpp.mjs`) : un manifeste réécrit ne qualifie rien. */
 export const MPP_LIBRARY_HASHES: Readonly<Record<string, string>> = {
@@ -202,7 +202,7 @@ async function inspect(options: MppReaderOptions, refresh: boolean): Promise<{ s
   }
   const key = JSON.stringify([java, statSync(java).mtimeMs, sha256(c.bridge), c.replacement]);
   if (!refresh && cache?.key === key) return { status: structuredClone(cache.status), component: c, java };
-  const { value, leftover } = await runInWorkDirectory(mkdtempSync(join(tmpdir(), PROBE_PREFIX)), async (directory): Promise<MppReaderStatus> => {
+  const { value, leftover } = await runInWorkDirectory(temporaryFolder(PROBE_PREFIX), async (directory): Promise<MppReaderStatus> => {
     try {
       const version = await javaVersion(java, directory);
       if (!version) return { state: 'incomplete', message: `Le lecteur .mpp nécessite Java 21 minimum ; ce runtime est incompatible ou illisible. ${MPP_FALLBACK}`, javaVersion: null };
@@ -233,7 +233,7 @@ export async function readMpp(content: Uint8Array, maxRows: number, options: Mpp
   if (content.byteLength > IMPORT_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${IMPORT_MAX_BYTES / 1024 / 1024} Mo pour un import.`);
   const { status, component, java } = await inspect(options, false);
   if (status.state !== 'available' || !component || !java) throw new PosError('UNSUPPORTED', status.message);
-  const { value, leftover } = await runInWorkDirectory(mkdtempSync(join(tmpdir(), READ_PREFIX)), async (directory) => {
+  const { value, leftover } = await runInWorkDirectory(temporaryFolder(READ_PREFIX), async (directory) => {
     const source = join(directory, 'source.mpp');
     writeFileSync(source, content, { mode: 0o400, flag: 'wx' });
     const output = join(directory, 'result.json');

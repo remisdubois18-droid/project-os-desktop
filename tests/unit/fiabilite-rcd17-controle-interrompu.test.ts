@@ -32,7 +32,7 @@ describe('RCD-17 — contrôle des fichiers interrompu', () => {
   it('erreur en cours de contrôle : « interrompu », fichiers non relus comptés, plus rien en attente', async () => {
     const files = workspaceWithFiles(3);
     const dir = files[0]!.dir;
-    const db = {} as Db;
+    const db = { get: () => undefined } as unknown as Db;
     // Mémoire du poste qui échoue (disque plein, accès refusé) au premier fichier relu.
     const verified = { remember: () => { throw Object.assign(new Error('EIO'), { code: 'EIO' }); }, forget: () => undefined } as unknown as VerifiedFiles;
     const required = files.map((f) => f.file);

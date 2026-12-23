@@ -10,12 +10,11 @@
  * `util/pdf-text.ts`), formats lus par le module Documents (Word, Excel, PowerPoint, OpenDocument, RTF, courriels, Visio…), texte
  * brut (`.txt`, `.md`, `.csv`). Tout autre format, ou toute lecture qui échoue : nom seulement, jamais une erreur.
  */
-import { closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { readPdfText } from '../../util/pdf-text';
-import { LENT_PREFIX } from '../../util/private-dir';
+import { temporaryFolder } from '../../util/private-dir';
 import { adapterFor } from '../documents/adapters';
 import { readerFor } from '../documents/readers';
 import { SHA256_HEX } from '../../../core/contracts/capture';
@@ -81,7 +80,7 @@ export async function readAttachmentText({ directory, contents }: AttachmentSpac
   const ext = extname(ref.fileName).toLowerCase();
   if (PLAIN.has(ext)) return cut(bytes.toString('utf8'));
   if (ext !== '.pdf' && !readerFor(ref.fileName) && !hasAdapter(ref.fileName)) return '';
-  const dir = mkdtempSync(join(tmpdir(), LENT_PREFIX));
+  const dir = temporaryFolder('project-os-recherche-');
   try {
     const copy = join(dir, `piece${ext}`);
     writeFileSync(copy, bytes, { mode: 0o600 });
