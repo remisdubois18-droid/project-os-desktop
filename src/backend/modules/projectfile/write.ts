@@ -4,7 +4,7 @@
  * coupure en laisse un, il n'empêche pas l'écriture suivante, qui le retire (`util/temp-files.ts`).
  * Le temporaire est dans le dossier de destination (condition d'une publication sans remplacement) : limite écrite à la fiche.
  */
-import { closeSync, fchmodSync, fsyncSync, openSync, writeSync } from 'node:fs';
+import { closeSync, fchmodSync, fsyncSync, openSync, writeSync } from '../../util/fs';
 import { dirname } from 'node:path';
 import { publishWithoutReplace } from '../../util/files';
 import { removeTemporary, requireNameFits, sweepLeftovers, temporaryFor } from '../../util/temp-files';
