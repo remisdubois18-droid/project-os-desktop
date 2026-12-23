@@ -548,6 +548,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   pour ces deux documents. Si vous utilisez déjà une méthode prête à l’emploi, ajoutez sa nouvelle version par « Méthodes prêtes à
   l’emploi… ». Le tableau des mises en production reste à remplir à la main, sauf dans « Services et changements ». Dans la méthode
   vierge, celui des réserves aussi.
+- Page Méthodes : « Ajouter à l’espace », sur la carte d’une méthode, ajoute sa version la plus récente, et non plus la première.
+  Une méthode déjà ajoutée par « Nouveau projet » n’y est plus dite « Pas encore dans l’espace ».
 - Sécurité : Project OS vérifie son moteur de transcription et son Java avant de les utiliser. Si un fichier a été modifié ou
   manque, il le dit et ne le lance pas ; le reste de l’application fonctionne.
 - Sécurité : les fenêtres de Project OS n’ouvrent plus aucune connexion par elles-mêmes, même par les fonctions d’appel vidéo du
