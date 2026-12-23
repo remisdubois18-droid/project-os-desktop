@@ -90,7 +90,7 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
     const check = page.getByRole('dialog', { name: 'Vérifiez votre feuille' });
     for (const label of await check.locator('label').allTextContents()) {
       const n = Number(/Mot (\d+)/.exec(label)![1]);
-      await check.getByLabel(`Mot ${n}`).fill(words[n - 1]!);
+      await check.getByLabel(new RegExp(`^Mot ${n}\\b`)).fill(words[n - 1]!);
     }
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
