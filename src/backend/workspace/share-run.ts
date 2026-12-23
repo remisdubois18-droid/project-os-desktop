@@ -163,7 +163,12 @@ class ShareRun<T> {
       const tried = await this.rehearse();
       if ('done' in tried) {
         // Le reste d'un enregistrement coupé peut occuper la place : c'est lui que la personne doit libérer.
-        if ('error' in tried.done && PosError.is(tried.done.error) && tried.done.error.code === 'CONFLICT') this.requireSettled(writes, (path) => this.view.saw(path));
+        if ('error' in tried.done && PosError.is(tried.done.error) && tried.done.error.code === 'CONFLICT') {
+          this.requireSettled(writes, (path) => this.view.saw(path));
+          // Le reste de cet enregistrement occupe la place, et rien ne dit qu'il est à nous.
+          const waiting = writes.waitingOn((path) => this.view.saw(path));
+          if (waiting !== null) throw new PosError('CONFLICT', notRecognized(waiting));
+        }
         return this.give(tried.done);
       }
       const done = await this.traffic.write(tried.planned.shared.map((e) => this.view.shareOf(e.path)!.location), this.s.inBatch, async () => {
@@ -419,6 +424,9 @@ class ShareRun<T> {
     }
   }
 }
+
+const notRecognized = (path: string): string =>
+  `L’enregistrement coupé de « ${basename(path)} » n’est pas remis en ordre : ce dossier n’est pas reconnu comme celui d’avant la coupure. En attendant, vous pouvez lire et exporter ce document.`;
 
 const isSystem = (e: unknown): e is NodeJS.ErrnoException => e instanceof Error && typeof (e as NodeJS.ErrnoException).code === 'string';
 

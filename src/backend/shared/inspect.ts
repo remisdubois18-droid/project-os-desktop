@@ -19,17 +19,25 @@ export const fieldsOf = (st: BigIntStats): StatFields => Object.fromEntries(STAT
 
 /** Ce qui fait reconnaître un dossier choisi : le même chemin peut mener ailleurs demain (lecteur relié à un autre partage). */
 export interface FolderId {
+  /** Numéro du dossier sur son disque. */
   ino: string;
+  /** Date de création. */
   born: string;
+  /** Numéro de série du disque, ou du partage ; absent ou `0` : le système n'en donne pas. */
+  volume?: string;
 }
-export const folderIdOf = (s: Pick<StatFields, 'ino' | 'birthtimeNs'>): FolderId => ({ ino: s.ino, born: s.birthtimeNs });
+/** Seul Windows rend un numéro de série : ailleurs, ce champ est un rang, qu'un autre disque branché plus tard peut reprendre. */
+export const FOLDER_ID = { hasSerial: process.platform === 'win32' };
+export const folderIdOf = (s: Pick<StatFields, 'dev' | 'ino' | 'birthtimeNs'>): FolderId => ({ ino: s.ino, born: s.birthtimeNs, volume: FOLDER_ID.hasSerial ? s.dev : '0' });
 /**
  * Tout ce qui est connu des deux côtés doit être égal : la racine de chaque disque porte souvent le même numéro. Dans le doute, ce n'est
- * pas le même, et rien n'est oublié.
+ * pas le même, et rien n'est oublié. Seule la date de création est laissée de côté quand le disque et le numéro suffisent : un serveur qui
+ * ne la garde pas (Samba sans « store dos attributes ») la tire des autres dates, et elle change à chaque écriture dans le dossier.
  */
 export function sameFolder(a: FolderId, b: FolderId): boolean {
-  const known = (['ino', 'born'] as const).filter((k) => a[k] !== '0' && b[k] !== '0');
-  return known.length > 0 && known.every((k) => a[k] === b[k]);
+  const known = (k: keyof FolderId) => (a[k] ?? '0') !== '0' && (b[k] ?? '0') !== '0';
+  const keys = known('volume') && known('ino') ? (['volume', 'ino'] as const) : (['volume', 'ino', 'born'] as const).filter(known);
+  return keys.some((k) => k !== 'volume') && keys.every((k) => a[k] === b[k]);
 }
 
 /** Un niveau d'un chemin : son relevé et son chemin réel (`null` : il ne se lit pas), ou le code du refus du système. */

@@ -148,6 +148,11 @@ export class PendingWrites {
     return [...this.lines.values()].filter((l) => this.stuck.has(l.id)).flatMap((l) => this.pathsOf(l)).find(concerned) ?? null;
   }
 
+  /** Fichier d'une écriture passée qui attend son dossier : celui qui est là n'est pas reconnu, ou la ligne n'a pas encore été réglée. */
+  waitingOn(concerned: (path: string) => boolean): string | null {
+    return [...this.lines.values()].filter((l) => !this.busy.has(l.id)).flatMap((l) => this.pathsOf(l)).find(concerned) ?? null;
+  }
+
   /** Une ligne attend encore pour ce dossier. */
   waiting(match: (line: PendingLine) => boolean): boolean {
     return [...this.lines.values()].some(match);
