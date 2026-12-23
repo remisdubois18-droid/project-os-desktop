@@ -119,12 +119,13 @@ describe('j2b (a) — Studio : réglage gardé au niveau « visas » seulement ;
 
   it('bibliothèque inchangée : aucune méthode fournie ne porte le membre « reserves » de la preuve', () => {
     // CH-RD-M (D-294) : le bloc `modules.quality` porte désormais un rôle `reserves` ; seul le membre de la preuve est visé ici.
+    // Suite de STU-08 : un champ du type Document s'appelle aussi « reserves » ; on cherche donc le membre (`"reserves":`), pas le mot.
     for (const e of METHOD_LIBRARY) {
       const { modules, ...rest } = e.definition as MethodDefinition & { modules?: Record<string, unknown> };
       const { quality, ...others } = modules ?? {};
-      expect(JSON.stringify({ ...rest, modules: others }), e.definition.key).not.toContain('"reserves"');
-      // Tranche atelier-exigence (2026-12-10) : Cycle en V 2.3.0 et AgilePM 1.3.0 déclarent aussi le rôle « Exigences ».
-      const exigences = ['pret.cycle_v@2.3.0', 'pret.agilepm@1.3.0'].includes(`${e.definition.key}@${e.definition.version}`);
+      expect(JSON.stringify({ ...rest, modules: others }), e.definition.key).not.toContain('"reserves":');
+      // Tranche atelier-exigence (2026-12-10) : Cycle en V 2.3.0 et AgilePM 1.3.0 déclarent aussi le rôle « Exigences » ; leurs suivantes le gardent.
+      const exigences = ['pret.cycle_v@2.3.0', 'pret.agilepm@1.3.0', 'pret.cycle_v@2.4.0', 'pret.agilepm@1.4.0'].includes(`${e.definition.key}@${e.definition.version}`);
       if (quality !== undefined) expect(quality, e.definition.key).toEqual(exigences ? { requirements: { typeKey: 'exigence' }, reserves: { typeKey: 'reserve' } } : { reserves: { typeKey: 'reserve' } });
     }
   });

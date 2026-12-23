@@ -21,7 +21,7 @@ import { rubrique as ouvrirRubrique, nouveauProjet } from './helpers/espaces';
 
 const RESTORE_NOTE = 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.';
 const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée).';
-const REFERENCES = ['Étapes contrôlées (inspirée de PRINCE2®)', 'Management de projet (inspirée du PMBOK® Guide)', 'Scrum : itérations courtes', 'Kanban : flux continu', 'Cycle en V', 'Services et changements (inspirée d’ITIL®)'];
+const REFERENCES = ['Étapes contrôlées (inspirée de PRINCE2® 7)', 'Management de projet (inspirée du PMBOK® Guide, 8e édition)', 'Scrum : itérations courtes', 'Kanban : flux continu', 'Cycle en V', 'Services et changements (inspirée d’ITIL®)'];
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -124,8 +124,8 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   for (const nom of REFERENCES) {
     await expect(carte(page, nom)).toBeVisible();
     await expect(carte(page, nom)).toContainText('Pas encore dans l’espace');
-    await expect(carte(page, nom)).toContainText('version 1.0.0');
-    await expect(bouton(carte(page, nom), `Utiliser la version 1.0.0 de « ${nom} »`)).toHaveCount(0);
+    await expect(carte(page, nom)).toContainText('version 2.4.0');
+    await expect(bouton(carte(page, nom), `Utiliser la version 2.4.0 de « ${nom} »`)).toHaveCount(0);
   }
   await expect(carte(page, 'Cycle en V')).toContainText('7 étapes : Exigences → Conception générale');
   await expect(carte(page, 'Méthode par phases')).toContainText('3 étapes : Cadrage → Réalisation → Clôture');
@@ -335,24 +335,24 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await expect(rubrique(page, 'provided').getByText(ADD_NOTE)).toBeAttached();
   await expect(bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »')).toHaveAccessibleDescription(ADD_NOTE);
   await bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »').click();
-  await expect(bouton(page, 'Utiliser la version 1.0.0 de « Cycle en V »')).toBeVisible();
-  await expect(carte(page, 'Cycle en V')).toContainText('Publiée · version 1.0.0');
+  await expect(bouton(page, 'Utiliser la version 2.4.0 de « Cycle en V »')).toBeVisible();
+  await expect(carte(page, 'Cycle en V')).toContainText('Publiée · version 2.4.0');
   await expect(carte(page, 'Cycle en V')).not.toContainText('Pas encore dans l’espace');
   expect(await nomsDesCartes(rubrique(page, 'provided'))).toEqual(['Méthode simple', 'Méthode par phases', 'Méthode vierge', 'Tableau libre', ...REFERENCES]);
   await expect(bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »')).toHaveCount(0);
-  await bouton(page, 'Utiliser la version 1.0.0 de « Cycle en V »').click();
+  await bouton(page, 'Utiliser la version 2.4.0 de « Cycle en V »').click();
   // NOV-09 (audit du 21/12/2026) : la version n'est plus dans la phrase, elle reste dans « Paramètres avancés ».
   await expect(dialog).toContainText('Méthode : Cycle en V.');
-  await expect(dialog.locator('#np-version')).toHaveValue('1.0.0');
+  await expect(dialog.locator('#np-version')).toHaveValue('2.4.0');
   await creerLeProjet(page, 'Projet en V', true);
   expect((await api<{ name: string; methodKey: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet en V')!.methodKey).toBe('pret.cycle_v');
 
-  // Les deux versions de « Méthode vierge » archivées : une seule carte, dans « Fournies ».
-  for (const version of ['1.0.0', '1.1.0']) await api(page, 'methods.deprecate', { key: 'builtin.blank', version, reason: 'Non retenue' });
+  // Les trois versions de « Méthode vierge » archivées : une seule carte, dans « Fournies ».
+  for (const version of ['1.0.0', '1.1.0', '1.2.0']) await api(page, 'methods.deprecate', { key: 'builtin.blank', version, reason: 'Non retenue' });
   await ouvrirMethodes(page);
   await expect(carte(page, 'Méthode vierge')).toHaveCount(1);
   await expect(rubrique(page, 'provided').locator('[data-gallery-card]').filter({ hasText: 'Méthode vierge' })).toHaveCount(1);
-  await expect(carte(page, 'Méthode vierge')).toContainText('Archivée · version 1.1.0');
+  await expect(carte(page, 'Méthode vierge')).toContainText('Archivée · version 1.2.0');
   await expect(carte(page, 'Méthode vierge').getByRole('button')).toHaveText(['Ouvrir', 'Restaurer']);
   await expect(rubrique(page, 'archived').locator('summary')).toHaveText('Archivées (0)');
   await app.close();
@@ -432,6 +432,7 @@ test('(vi) noms accessibles de la vue simple : tous distincts, deux méthodes de
   await publier(page, 'user.atelier', 'Méthode Atelier');
   await publier(page, 'user.atelier_bis', 'Méthode Atelier');
   await publier(page, 'user.simple', 'Méthode simple');
+  await api(page, 'methods.deprecate', { key: 'builtin.blank', version: '1.2.0', reason: 'Essai' });
   await api(page, 'methods.deprecate', { key: 'builtin.blank', version: '1.1.0', reason: 'Essai' });
   await api(page, 'methods.deprecate', { key: 'builtin.blank', version: '1.0.0', reason: 'Essai' });
   await ouvrirMethodes(page);
@@ -574,7 +575,7 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
 
   // « Ajouter … à l’espace ».
   await activer(page, bouton(page, 'Ajouter à l’espace la méthode « Kanban : flux continu »'));
-  await expect(bouton(page, 'Utiliser la version 1.0.0 de « Kanban : flux continu »')).toBeVisible();
+  await expect(bouton(page, 'Utiliser la version 2.4.0 de « Kanban : flux continu »')).toBeVisible();
 
   // Liste « Versions » : « Restaurer », « Ouvrir la version », « Ouvrir le brouillon ».
   await publierVersion(page, 'user.clavier', '1.0.0', '1.1.0');
