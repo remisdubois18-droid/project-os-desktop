@@ -204,6 +204,10 @@ export function settleAsideFiles(db: Db, directory: string, requireLockOwned: ()
   }
 }
 
+/** Les mêmes, avec le contenu attendu à chaque place. */
+export const asideContents = (db: Db): { rel: string; sha256: string }[] =>
+  hasTable(db) ? db.all(`SELECT path AS rel, sha256 FROM ${FILES_ASIDE_TABLE} UNION SELECT origin, sha256 FROM ${FILES_ASIDE_TABLE} WHERE origin IS NOT NULL`) : [];
+
 /** Un élément supprimé pour de bon l'est aussi de ce qui est gardé à part ici : lignes qui le citent, fichiers de son dossier. */
 export function purgeAside(db: Db, projectId: string, itemIds: readonly string[]): { files: string[]; contents: string[] } {
   const files: AsideFile[] = [];

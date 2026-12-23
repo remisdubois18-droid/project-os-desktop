@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PreviewStore } from '../../src/backend/modules/documents/conversions';
-import { cleanStalePrivateDirs, LENT_PREFIX, PREVIEW_PREFIX } from '../../src/backend/util/private-dir';
+import { cleanStalePrivateDirs, LENT_PREFIX, PREVIEW_PREFIX, temporaryFolder } from '../../src/backend/util/private-dir';
 
 const parent = mkdtempSync(join(tmpdir(), 'pos-fdp05-'));
 afterAll(() => rmSync(parent, { recursive: true, force: true }));
@@ -40,6 +40,22 @@ describe('ménage des aperçus au lancement (FDP-05)', () => {
     expect(existsSync(legacy)).toBe(false);
     expect(existsSync(alive)).toBe(true);
     rmSync(alive, { recursive: true });
+  });
+
+  it('dossiers de travail (D-500) : celui d’un processus disparu part avec sa copie en clair, celui d’un processus vivant et un nom voisin restent', () => {
+    const own = temporaryFolder('project-os-converti-', parent);
+    const dead = join(parent, `project-os-converti-p${deadPid()}-aB3dE_`);
+    const other = join(parent, 'project-os-converti-du-mois');
+    for (const dir of [dead, other]) mkdirSync(dir);
+    writeFileSync(join(dead, 'copie.docx'), 'en clair', { mode: 0o400 });
+    expect(cleanStalePrivateDirs(parent)).toEqual([dead]);
+    expect([existsSync(dead), existsSync(own), existsSync(other)]).toEqual([false, true, true]);
+  });
+
+  it('tout dossier provisoire de la partie locale passe par `temporaryFolder`, que le lancement suivant sait retirer', () => {
+    const sources = (readdirSync(join(__dirname, '../../src/backend'), { recursive: true }) as string[]).filter((f) => f.endsWith('.ts'));
+    const direct = sources.filter((f) => /mkdtempSync\(\s*join\(\s*tmpdir\(\)/.test(readFileSync(join(__dirname, '../../src/backend', f), 'utf8')));
+    expect(direct).toEqual([join('util', 'private-dir.ts')]);
   });
 
   it('ne suit jamais un lien et ne touche à rien d’autre du dossier temporaire', () => {

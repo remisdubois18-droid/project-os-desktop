@@ -1,8 +1,7 @@
 /**
  * Documents — socle du service : chemins de l'espace, empreintes, place des dossiers, sources choisies, lignes et historique (US-053).
  */
-import { constants, copyFileSync, isMissingFact, linkSync, lstatSync, mkdtempSync, rmSync, statSync, unlinkSync, type BigIntStats, type Stats } from '../../util/fs';
-import { tmpdir } from 'node:os';
+import { constants, copyFileSync, isMissingFact, linkSync, lstatSync, rmSync, statSync, unlinkSync, type BigIntStats, type Stats } from '../../util/fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Binding, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
 import type { Item, Project } from '../../../core/contracts/entities';
@@ -34,6 +33,7 @@ import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { type DetailsRow, type MountRefusal, type PlaceRefusal, type TemplateRow, type TemplateVersionRow, type VersionRow, fileSize, identityOf, isAbsent, readDigest } from './service-support';
 import { type CopyOutcome, type FileCheck, type StagedFile, type TemplateGesture, atItsPlace, chosenSourceLink, copyCheckedTo, copyFdToNewFile, copyWriteFailure, folderLinkRefusal, hasOtherName, linkTookPlace, removeQuietly, removeTemp, templateLinkRefusal } from './copy-io';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Socle commun des couches du service des documents (voir `service.ts`). */
 export abstract class DocumentServiceBase {
@@ -330,7 +330,7 @@ export abstract class DocumentServiceBase {
    */
   protected async inPrivateDirectory<T>(task: (directory: string) => Promise<T>, work: 'modele' | 'import' = 'modele'): Promise<T> {
     const { value, leftover } = await runInWorkDirectory(
-      mkdtempSync(join(tmpdir(), work === 'import' ? 'project-os-import-document-' : 'project-os-modele-')),
+      temporaryFolder(work === 'import' ? 'project-os-import-document-' : 'project-os-modele-'),
       task,
       (directory) =>
         work === 'import'

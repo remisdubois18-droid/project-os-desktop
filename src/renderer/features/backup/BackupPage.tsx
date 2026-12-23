@@ -10,6 +10,7 @@ import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { VerifyFilesCard } from './FilesToCheck';
 import { SetAsideLine } from './SetAsideLine';
+import { UncitedFilesLine } from './UncitedFilesLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DamagedOriginals, FolderReport, HeldCopies } from './FolderReport';
@@ -704,6 +705,7 @@ export function BackupPage() {
         <VerifyFilesCard disabled={running} />
         {/* D-461 : fichiers mis de côté (D-420), vidés seulement par ce geste ; rien quand il n'y en a pas. */}
         <SetAsideLine busy={running} />
+        <UncitedFilesLine busy={running} />
         <section className="card backup-card" aria-labelledby="backup-restore">
           <h2 id="backup-restore">Restaurer une sauvegarde</h2>
           <p className="muted">Crée un nouvel espace dans un dossier vide. L’espace ouvert n’est pas modifié.</p>
