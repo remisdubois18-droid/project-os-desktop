@@ -193,7 +193,7 @@ describe('changer la clé du projet', () => {
     const cutting = vi.spyOn(sharedFolders, 'ask').mockImplementation(((...args: unknown[]) =>
       args[2] === 'writeSmallFile' && (args[3] as { path: string }).path === keyPath ? Promise.reject(Object.assign(new Error('essai de coupure'), { code: 'EIO' })) : ask(...args)) as never);
     const cut = await changeKey(SECOND);
-    expect(cut.sharing).toEqual({ password: true, waiting: true });
+    expect(cut.sharing).toEqual({ password: true, waiting: true, dropped: false });
     expect(cut.status).not.toBe('upToDate');
     cutting.mockRestore();
     // Le dossier a encore l'ancien fichier de clé, et les copies qu'il ouvre.

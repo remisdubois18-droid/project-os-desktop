@@ -11,6 +11,7 @@ import { portableFileName } from '../../core/domain/archive-paths';
 import { quoteIdent, type Db } from '../db/sqlite';
 import type { ShareRoot } from '../shared/view';
 import { relationOf } from '../util/folder-relation';
+import { markProjectsKeyDue } from './project-keys';
 
 /** Sous-dossier où vivent des fichiers suivis. */
 export type ProjectFilesDir = Exclude<ProjectFolderDir, 'app'>;
@@ -194,6 +195,8 @@ export function detachProjectFolders(db: Db, projects: readonly FolderBackupRepo
     }
   }
   for (const table of STATION_STATE) if (exists(table)) db.run(`DELETE FROM ${quoteIdent(table)}`);
+  // Restaurée après un renouvellement, elle refermerait sinon les dossiers avec une clé qu'une autre personne a pu garder.
+  markProjectsKeyDue(db);
 }
 
 /** Premier projet dont le dossier recoupe l'un des chemins donnés (texte choisi et chemin réel d'un même dossier) ; `null` sinon. */

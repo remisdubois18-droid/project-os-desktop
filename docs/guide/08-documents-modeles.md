@@ -613,8 +613,10 @@ les copies suivantes. Pour l’écarter :
 2. Faites retirer à cette personne l’accès au dossier.
 
 Les copies faites ensuite ne s’ouvrent plus avec l’ancien mot de passe. Les copies déjà faites, et ce qu’elle a lu ou copié, restent lisibles pour
-elle. Votre espace et sa feuille de secours ouvrent toujours le projet. Une personne qui garde une ancienne sauvegarde de votre espace, avec son mot
-de passe ou sa feuille de secours, ouvre encore ce projet. Pour elle, seul l’accès au dossier compte.
+elle. Votre espace et sa feuille de secours ouvrent toujours le projet.
+
+**Une personne garde une ancienne sauvegarde de votre espace ?** Ce geste ne suffit pas : renouvelez la clé de tous vos projets
+([Renouveler la clé des projets](02-espace-sauvegarde.md#renouveler-la-clé-des-projets)).
 
 **Des copies « faites avec une autre clé », à l’ouverture d’un dossier.** L’ancienne clé du projet a pu être remise dans le dossier. Il peut manquer des changements récents. Demandez à la personne qui tenait le projet. Si vous le reprenez, changez ensuite sa clé.
 

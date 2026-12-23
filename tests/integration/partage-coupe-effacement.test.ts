@@ -61,7 +61,7 @@ const gardes = () => readdirSync(join(ws, PENDING_WRITES_DIR)).map((id) => readd
 const regler = () => pendingWritesOf(app.requireSession()).settle(true);
 const retour = () => {
   Object.assign(partage, { muetA: null, faitQuandMeme: false });
-  partage.retour();
+  return partage.revenu();
 };
 const effacer = {
   async projet() {
@@ -93,7 +93,7 @@ it.each([
   else await effacer.document(doc.item.id);
   // Le dossier ne répond toujours pas.
   await vi.waitFor(() => expect(gardes()).toEqual([['ligne']]));
-  retour();
+  await retour();
   rmSync(doc.workingPath!, { force: true });
   await regler();
   expect(existsSync(doc.workingPath!)).toBe(false);
@@ -113,7 +113,7 @@ it('retrait coupé, puis projet effacé : le fichier retiré ne revient pas', as
   expect(await refus(Promise.resolve(retrait))).not.toBeNull();
   await vi.waitFor(() => expect(existsSync(doc.workingPath!)).toBe(false));
   await effacer.projet();
-  retour();
+  await retour();
   await regler();
   expect(existsSync(doc.workingPath!)).toBe(false);
   expect(readdirSync(join(ws, PENDING_WRITES_DIR))).toEqual([]);
@@ -128,21 +128,21 @@ it('application arrêtée juste après l’effacement : le contenu part à l’o
   await app.call('workspace.close', {});
   await app.call('workspace.open', { directory: ws });
   expect(gardes()).toEqual([['ligne']]);
-  retour();
+  await retour();
 });
 
 it('document encore là, un autre effacé : l’ancien contenu revient', async () => {
   const autre = await produire();
   const doc = await remplacementCoupe(true);
   await effacer.document(autre.item.id);
-  retour();
+  await retour();
   await regler();
   expect(readFileSync(doc.workingPath!, 'utf8')).toBe('travail de Marie');
 });
 
 it('contenu mis de côté après une coupure : il part avec le projet', async () => {
   const doc = await remplacementCoupe(true);
-  retour();
+  await retour();
   writeFileSync(doc.workingPath!, 'encore autre chose');
   await regler();
   const misDeCote = () => readdirSync(join(ws, SET_ASIDE_DIR), { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
@@ -171,7 +171,7 @@ it('écriture locale impossible pendant l’effacement : rien ne s’arrête, l�
   rmSync(gene, { recursive: true });
   await regler();
   expect(gardes()).toEqual([['ligne']]);
-  retour();
+  await retour();
   await vi.waitFor(async () => {
     await regler();
     expect(readdirSync(join(ws, PENDING_WRITES_DIR))).toEqual([]);
@@ -182,7 +182,7 @@ it('projet effacé pendant que le dossier est débranché : le fichier jamais en
   Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
   const avant = readdirSync(shared, { recursive: true }).length;
   expect(await refus(app.call('documents.generate', { projectId, templateId, title: 'Secret' }))).not.toBeNull();
-  retour();
+  await retour();
   const ailleurs = `${shared}-ailleurs`;
   renameSync(shared, ailleurs);
   await effacer.projet();
@@ -197,7 +197,7 @@ it('projet effacé pendant que le dossier est débranché : le fichier jamais en
 
 it('projet effacé pendant le règlement de sa ligne : aucun contenu mis de côté, rien au Journal', async () => {
   const doc = await remplacementCoupe(true);
-  retour();
+  await retour();
   writeFileSync(doc.workingPath!, 'encore autre chose');
   Object.assign(SHARED_FOLDER_RULES, { chunkMs: 2_000, probeMs: 2_000 });
   partage.delaiMs = 300;
@@ -216,7 +216,7 @@ it('projet effacé pendant le règlement de sa ligne : aucun contenu mis de côt
 
 it('phrase du Journal qui nomme un document : effacée avec lui', async () => {
   const doc = await remplacementCoupe(true);
-  retour();
+  await retour();
   writeFileSync(doc.workingPath!, 'encore autre chose');
   await regler();
   const phrase = () => app.requireSession().db.get<{ data: string }>("SELECT data FROM events WHERE action = 'shared_write_left'")!.data;

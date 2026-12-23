@@ -16,6 +16,7 @@ import { withdraw } from './clear';
 import { COPY_TIMES, ProjectCopies } from './deposit';
 import { ProjectKeys } from './keys';
 import { projectcopyMigrations } from './migrations';
+import { refuseCrowded, renewEveryKey } from './projects-key';
 import { ProjectTakeOver } from './take-over';
 
 export const projectKeysOf = (s: WorkspaceSession): ProjectKeys => s.service('projectcopy', () => new ProjectKeys(s, projectFolderService(s).access));
@@ -67,6 +68,8 @@ function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof Projectco
     // Attendus jusqu'au bout : la personne donnera ce mot de passe, elle doit savoir s'il est en place.
     'projectcopy.setPassword': (p) => awayFromQueue(() => outside().setPassword(p.projectId, p.password)),
     'projectcopy.changeKey': (p) => awayFromQueue(() => outside().changeKey(p.projectId, p.password)),
+    'projectcopy.keys': () => copies().keysReport(),
+    'projectcopy.keysSeen': () => copies().keysSeen(),
     'projectcopy.look': (p) => takeOverOf(ctx.requireSession(), ctx).look(p.folderPath),
     'projectcopy.open': (p) => takeOverOf(ctx.requireSession(), ctx).open(p),
     'projectcopy.take': (p) => {
@@ -83,7 +86,15 @@ export const projectcopyModule: BackendModule = {
   onSessionOpen: (session) => {
     const keys = projectKeysOf(session);
     const { access } = projectFolderService(session);
-    attachProjectKeys(session.db, (sheet) => keys.onSheet(sheet));
+    attachProjectKeys(session.db, {
+      onSheet: (sheet) => keys.onSheet(sheet),
+      beforeRenewal: () => refuseCrowded(session.db),
+      renewIn: (copy) => copy.transaction(() => renewEveryKey(copy, session.now())),
+      afterRenewal: () => {
+        live.get(session)?.renewed();
+        keys.placeSoon();
+      },
+    });
     // Posé avant le premier retrait repris à l'ouverture.
     access.clearCopies = (target) => {
       const run = () => withdraw(session, access, keys, target);

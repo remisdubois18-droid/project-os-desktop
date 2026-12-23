@@ -3,6 +3,7 @@
  * programme d'essai (canal de `fork`). Un partage coupé peut bloquer un appel synchrone plusieurs minutes : ce blocage reste
  * ici, et se mesure de l'extérieur. Regroupé par esbuild (`montage.ts`), jamais livré.
  */
+import { tmpdir } from 'node:os';
 import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { BackendApp } from '../../src/backend/app/backend-app';
@@ -15,6 +16,7 @@ import { programLauncher } from '../../src/backend/shared/runner';
 import { WorkspaceLock } from '../../src/backend/workspace/lock';
 import { isNetworkDirectory } from '../../src/backend/workspace/network';
 import { fieldsOf } from '../../src/backend/shared/inspect';
+import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { partieServie, roots } from '../helpers/partie-servie';
 
 const FAILURE = 'Écriture impossible (essai).';
@@ -185,10 +187,21 @@ const ORDRES: Record<string, (a: Args) => unknown> = {
   repere: (a) => fieldsOf(statSync(a.dossier, { bigint: true })),
   /** Partie locale servie comme dans l'application (file des opérations, fichiers choisis), avec le vrai programme des dossiers partagés. */
   servir: async (a) => {
+    // Répétition sans réseau (montage FUSE gelé) : le système n'y voit pas un partage, ce réglage le dit à sa place.
+    if (process.env.POS_RESEAU_REPETITION) TEST_SERVERS.push(process.env.POS_RESEAU_REPETITION);
     servie = await partieServie({ chosenRoots: a.choisis });
     sharedFolders.useProgram(programLauncher(a.programme));
     return { projectId: servie.projectId, racine: roots[0] };
   },
+  /** La personne choisit ce fichier dans une fenêtre, ce qui vaut accord. */
+  choisir: async (a) => {
+    servie!.dialogs.confirm = true;
+    const r = await servie!.invoke('shell.confirmPath', { path: a.path, access: a.access });
+    if (!r.ok) throw new Error(r.error.message);
+    return r.data;
+  },
+  /** Lancement d'un programme des dossiers partagés, jusqu'à sa première réponse, sans toucher à aucun disque. */
+  lancement: (a) => sharedFolders.warmUp(a.nom, tmpdir()),
   ecran: async (a) => {
     const r = await servie!.invoke(a.methode, a.params);
     if (r.ok) return r.data;

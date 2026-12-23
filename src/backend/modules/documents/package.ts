@@ -3,7 +3,7 @@
  * des parties. Commun à tous les adaptateurs du module Documents (lot FMT-1 : généralisé depuis l'adaptateur DOCX, sans
  * second moteur ZIP — CH-07). Chaque adaptateur fournit son libellé d'erreur et ses parties obligatoires.
  */
-import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from '../../util/fs';
+import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
@@ -19,6 +19,7 @@ import { readRefusal, rethrowSilence } from '../../util/temp-files';
 import { ZipReader, ZipWriter } from '../../util/zip';
 import { plural } from '../../../core/domain/text';
 import { sha256 } from '../../util/hash';
+import { temporaryFolder } from '../../util/private-dir';
 
 /**
  * Capacité des outils de lecture du module (paquets ZIP ou XML, lecteurs en lecture seule, ODF à plat, RTF, lecture des
@@ -640,7 +641,7 @@ function writtenBytes(entries: Entry[], write: (out: string, entries: Entry[]) =
     });
   let directory: string;
   try {
-    directory = mkdtempSync(join(tmpdir(), 'project-os-anon-'));
+    directory = temporaryFolder('project-os-anon-');
   } catch (e) {
     throw unusable(e);
   }

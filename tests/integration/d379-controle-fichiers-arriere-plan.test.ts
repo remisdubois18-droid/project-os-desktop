@@ -9,6 +9,7 @@
 import { chmodSync, closeSync, openSync, readFileSync, statSync, utimesSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sha256 } from '../../src/backend/util/hash';
 import { fileChecksFinished, VERIFIED_FILES_FILE } from '../../src/backend/workspace/file-checks';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
@@ -74,6 +75,8 @@ describe('D-379 : contrôle des fichiers conservés en arrière-plan', () => {
     expect(memory).toMatch(/"[0-9a-f]{32}":\[\d+,/);
     expect(memory).not.toContain(path.split('/').pop()!);
     expect(memory).not.toContain('Compte rendu');
+    // Ni l'empreinte simple du contenu ou du chemin, qui dirait à qui a le document que cet espace l'a aussi (D-500).
+    for (const simple of [sha256(path), sha256(readFileSync(file))]) expect(memory).not.toContain(simple.slice(0, 32));
 
     await app.call('workspace.open', { directory });
     expect(await app.call('backup.filesCheckProgress')).toMatchObject({ pending: 0, total: 0 });

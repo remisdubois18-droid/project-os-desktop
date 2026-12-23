@@ -79,14 +79,15 @@ import {
   type Purpose,
   type Walk,
 } from '../util/ancestry';
-import { removeTreeSync } from '../util/files';
+import { removeTreeSync, renameWithRetrySync, requireConfinedPath, syncDirectory } from '../util/files';
 import { closeSync as closeSource, fstatSync as statSource, openSync as openSource, readAsync as readSource } from '../util/fs';
 import { sha256File } from '../util/hash';
 import { attachKeptSource, keptPath, type KeptReader, type KeptSource } from '../util/kept-files';
 import { LENT_PREFIX, PrivateDir, removeWhatCan } from '../util/private-dir';
 import { releaseBlock } from '../util/sealed-blocks';
 import type { ContentsKey } from '../workspace/contents-key';
-import { isAltered, UNREADABLE, type KeptContents } from '../workspace/kept-contents';
+import { isAltered, UNREADABLE, type KeptContents, type SealedPlaces, type UncitedFile } from '../workspace/kept-contents';
+import type { KnownContents } from '../workspace/stored-contents';
 import { CONTENTS_DIR_NAME, isReservedFilesEntry, isShortNameAlias, isUnderContentsDir, resolvedFilesSegment, SEALED_CONTENT_SUFFIX, workspacePaths } from '../workspace/layout';
 import { bufferBytes, sealStored, sourceBytes, STORED_BLOCK_BYTES, storedError, storedName, StoredReader } from './sealed-content';
 
@@ -169,7 +170,7 @@ interface WrittenTemp extends FileIdentity {
 }
 
 /** Empreinte et taille du descripteur ouvert `fd`, lu depuis son début, sans rien écrire ; refus au-delà de `limit`. Il reste ouvert. */
-async function measure(fd: number, limit: number | null): Promise<{ sha256: string; size: number }> {
+async function measure(fd: number, limit: number | null, stillOn = () => {}): Promise<{ sha256: string; size: number }> {
   const hash = createHash('sha256');
   const block = Buffer.allocUnsafe(STORED_BLOCK_BYTES);
   let size = 0;
@@ -177,8 +178,17 @@ async function measure(fd: number, limit: number | null): Promise<{ sha256: stri
     size += n;
     if (limit !== null && size > limit) throw new PosError('VALIDATION', `Fichier trop volumineux (au-delà de ${limit} octets) : rien n’est copié.`);
     hash.update(block.subarray(0, n));
+    stillOn();
   }
   return { sha256: hash.digest('hex'), size };
+}
+/** Le travail demandé en arrière-plan n'a plus lieu d'être : l'Espace de travail se ferme. */
+class Stopped extends Error {}
+function* whileOn(blocks: Iterable<Buffer>, stillOn: () => void): Generator<Buffer> {
+  for (const block of blocks) {
+    stillOn();
+    yield block;
+  }
 }
 
 /**
@@ -188,22 +198,33 @@ async function measure(fd: number, limit: number | null): Promise<{ sha256: stri
  */
 async function writeBlocks(blocks: Iterable<Buffer>, to: string, finalMode: number): Promise<WrittenTemp> {
   const steps = writing(blocks, to, finalMode);
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-    await new Promise<void>((resolve) => setImmediate(resolve));
+  let step = steps.next();
+  while (!step.done) {
+    let failed: unknown = null;
+    if (step.value === null) await breath();
+    else await flushed(step.value).catch((e: unknown) => (failed = e));
+    step = failed === null ? steps.next() : steps.throw(failed);
   }
+  return step.value;
 }
+/** Rend la main. */
+const breath = () => new Promise<void>((resolve) => setImmediate(resolve));
+/** Vider un gros fichier sur un disque lent prend des secondes : pas pendant que l'application attend. */
+const flushed = (fd: number) => new Promise<void>((resolve, reject) => fs.fsync(fd, (e) => (e ? reject(e) : resolve())));
 /** La même écriture, sans rendre la main. */
 function writeBlocksSync(blocks: Iterable<Buffer>, to: string, finalMode: number): WrittenTemp {
   const steps = writing(blocks, to, finalMode);
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
+    if (step.value !== null) fsyncSync(step.value);
   }
 }
-/** Chaque bloc de `blocks` est écrit puis rendu à la mémoire : celui qui les donne ne les relit pas. */
-function* writing(blocks: Iterable<Buffer>, to: string, finalMode: number): Generator<void, WrittenTemp> {
+/**
+ * Chaque bloc de `blocks` est écrit puis rendu à la mémoire : celui qui les donne ne les relit pas. Rend `null` entre deux blocs, puis le
+ * descripteur que l'appelant vide sur le disque.
+ */
+function* writing(blocks: Iterable<Buffer>, to: string, finalMode: number): Generator<number | null, WrittenTemp> {
   const fd = openSync(to, 'wx', 0o600);
   try {
     const created = lstatBig(to);
@@ -211,9 +232,9 @@ function* writing(blocks: Iterable<Buffer>, to: string, finalMode: number): Gene
       let off = 0;
       while (off < chunk.length) off += writeSync(fd, chunk, off, chunk.length - off);
       releaseBlock(chunk);
-      yield;
+      yield null;
     }
-    fsyncSync(fd);
+    yield fd;
     fchmodSync(fd, finalMode);
     const st = fstatSync(fd, { bigint: true });
     return { dev: st.dev, ino: st.ino, named: created?.isFile() && created.size === 0n && created.nlink === 1n ? { dev: created.dev, ino: created.ino } : null };
@@ -553,8 +574,11 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     return { key, storeIds: after ? this.walkIdents(after, 3) : this.identsOf(this.storeChain()) };
   }
 
-  /** Donne son nom au contenu chiffré `tmp`, écrit et vérifié. En cas de refus, l'appelant retire `tmp`. */
-  private publish(tmp: string, got: WrittenTemp, sha256: string, { key, storeIds }: { key: ContentsKey; storeIds: Ident[] }): void {
+  /**
+   * Donne son nom au contenu chiffré `tmp`, écrit et vérifié. En cas de refus, l'appelant retire `tmp`. `retry` : attendre sur place un
+   * antivirus qui le retient, 1,8 s au plus ; un travail en arrière-plan revient plutôt plus tard.
+   */
+  private publish(tmp: string, got: WrittenTemp, sha256: string, { key, storeIds }: { key: ContentsKey; storeIds: Ident[] }, retry = true): void {
     const target = this.sealedPath(key, sha256);
     const existing = lstatOrNull(target);
     // Un lien rangé à l'empreinte est **remplacé** par le renommage (jamais sa cible, revue MC50-K-3) ; un dossier refuse.
@@ -565,7 +589,8 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     // Toujours remplacé par la copie vérifiée (revue MC48-K-6) ; sous Windows, un rangé en lecture seule ordinaire et à
     // lien unique est rendu inscriptible avant (le renommage y refuse sinon).
     if (existing && process.platform === 'win32' && existing.isFile() && existing.nlink === 1) chmodSync(target, 0o644);
-    fs.renameSync(tmp, target);
+    if (retry) renameWithRetrySync(tmp, target, fs.renameSync);
+    else fs.renameSync(tmp, target);
     if (!sameIdents(this.storeChain(), storeIds)) {
       // « Retiré » seulement si notre fichier a été retiré (revue MC55-K-2) ; sinon il est resté dans le magasin déplacé.
       const removed = isOurs(lstatBig(target), got);
@@ -576,7 +601,39 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     if (!isOurs(lstatBig(target), got) && !this.isSealedWhole(key, sha256)) requireOurPlaced(target, got);
     // Le même contenu d'avant D-500, en clair et peut-être abîmé, est remplacé lui aussi. Retenu, il part à l'effacement.
     const clear = this.clearPath(sha256);
-    if (lstatOrNull(clear)?.isFile()) removeTemporary(clear);
+    if (lstatOrNull(clear)?.isFile() && this.settle(target)) removeTemporary(clear);
+  }
+
+  /**
+   * Avant de retirer l'autre copie d'un contenu : le nom que `target` vient de recevoir est vidé sur le disque. Sans cela, une coupure de
+   * courant pourrait garder le retrait et perdre le nom, sur un support sans journal (FAT32, exFAT). Faux : retenu par un autre programme,
+   * l'autre copie reste.
+   */
+  private settle(target: string): boolean {
+    if (process.platform !== 'win32') {
+      syncDirectory(this.root);
+      return true;
+    }
+    let settled = false;
+    // Windows ne vide un fichier que s'il est ouvert en écriture ; sur FAT32 et exFAT, ses dossiers suivent.
+    try {
+      chmodSync(target, 0o600);
+      const fd = openSync(target, 'r+');
+      try {
+        fsyncSync(fd);
+        settled = true;
+      } finally {
+        closeSync(fd);
+      }
+    } catch {
+      /* retenu */
+    }
+    try {
+      chmodSync(target, STORED_MODE);
+    } catch {
+      /* au pire inscriptible */
+    }
+    return settled;
   }
 
   async stage(absolutePath: string, opts: { maxBytes?: number } = {}): Promise<FileRef> {
@@ -636,6 +693,115 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     } finally {
       if (src !== null) closeSource(src);
     }
+  }
+
+  async sealExisting(sha256: string, places: readonly string[], atCalm: (gesture: () => SealedPlaces) => Promise<boolean>, stopped: () => boolean): Promise<SealedPlaces> {
+    const stillOn = () => {
+      if (stopped()) throw new Stopped();
+    };
+    const done: SealedPlaces = { removed: [], held: [] };
+    let tmp: string | null = null;
+    let written: WrittenTemp | null = null;
+    try {
+      // Avant toute lecture : un magasin refusé l'est pour tous les fichiers.
+      const ready = this.readyToWrite();
+      const same: { path: string; stamp: string; size: number }[] = [];
+      const unread: { path: string; error: unknown }[] = [];
+      for (const path of places) {
+        try {
+          const seen = await this.clearCopy(path, sha256, stillOn);
+          if (seen !== null) same.push({ path, ...seen });
+        } catch (error) {
+          if (error instanceof Stopped) throw error;
+          unread.push({ path, error });
+        }
+      }
+      if (same.length === 0) {
+        if (unread.length > 0) throw unread[0]!.error;
+        return done;
+      }
+      const content = { sha256, size: same[0]!.size };
+      const target = this.sealedPath(ready.key, sha256);
+      if (!(await this.yieldsWhole(ready.key, target, content, stillOn))) {
+        const src = openSync(same[0]!.path, READ_NOFOLLOW);
+        try {
+          tmp = this.tempPath();
+          written = await writeBlocks(whileOn(sealStored(ready.key, content, sourceBytes(src)), stillOn), tmp, STORED_MODE);
+        } finally {
+          closeSync(src);
+        }
+        // Relue avant de retirer la seule autre copie.
+        if (!(await this.yieldsWhole(ready.key, tmp, content, stillOn)))
+          throw new PosError('INTERNAL', 'La copie chiffrée ne se relit pas à l’identique : l’ancien fichier est gardé.', { reason: UNREADABLE });
+      }
+      await atCalm(() => {
+        // `publish` retire lui-même la place d'avant, dans le magasin.
+        const inPlace = same.filter(({ path, stamp }) => stampOf(path) === stamp && this.isInside(path));
+        if (written !== null) this.publish(tmp!, written, sha256, ready, false);
+        const settled = this.settle(target);
+        done.held.push(...unread.map(({ path }) => path));
+        for (const { path } of inPlace) {
+          if (settled) removeTemporary(path);
+          (lstatOrNull(path) === null ? done.removed : done.held).push(path);
+        }
+        return done;
+      });
+      return done;
+    } catch (e) {
+      // Changé pendant qu'il était chiffré, ou Espace de travail qui se ferme : il reste.
+      if (isAltered(e) || e instanceof Stopped) return done;
+      throw e;
+    } finally {
+      if (tmp !== null) removeTemporary(tmp);
+    }
+  }
+
+  /** Aucun lien ne mène à cette place, dans l'Espace de travail. */
+  private isInside(path: string): boolean {
+    try {
+      requireConfinedPath(path, dirname(this.files));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Le fichier en clair à cette place, s'il porte ce contenu et n'a pas changé pendant sa lecture ; sinon `null`. */
+  private async clearCopy(path: string, sha256: string, stillOn: () => void): Promise<{ stamp: string; size: number } | null> {
+    const stamp = stampOf(path);
+    if (stamp === null || !this.isInside(path)) return null;
+    let fd: number;
+    try {
+      fd = openSync(path, READ_NOFOLLOW);
+    } catch (e) {
+      if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes((e as NodeJS.ErrnoException).code ?? '')) return null; // parti, ou devenu un lien
+      throw e;
+    }
+    try {
+      if (!fstatSync(fd).isFile()) return null;
+      const got = await measure(fd, null, stillOn);
+      return got.sha256 === sha256 && stampOf(path) === stamp ? { stamp, size: got.size } : null;
+    } finally {
+      closeSync(fd);
+    }
+  }
+
+  /** Le fichier chiffré `path` rend ce contenu, en entier. */
+  private async yieldsWhole(key: ContentsKey, path: string, { sha256, size }: { sha256: string; size: number }, stillOn: () => void): Promise<boolean> {
+    if (!lstatOrNull(path)?.isFile()) return false;
+    let read = 0;
+    try {
+      for (const block of this.read({ path, key }, sha256)) {
+        read += block.length;
+        releaseBlock(block);
+        await breath();
+        stillOn();
+      }
+    } catch (e) {
+      if (isAltered(e)) return false;
+      throw e;
+    }
+    return read === size;
   }
 
   /** `expected` : la taille du contenu ; sans elle, celle que porte le fichier chiffré. */
@@ -833,6 +999,32 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     for (const path of paths) removeTemporary(path);
     if (paths.length === 0) return 'none';
     return paths.some((path) => lstatOrNull(path) !== null) ? 'left' : 'removed';
+  }
+
+  clearNames(): string[] {
+    return this.names().filter((name) => SHA256_HEX.test(name));
+  }
+
+  private names(): string[] {
+    this.requireRoot(false);
+    return lstatOrNull(this.root) === null ? [] : readdirSync(this.root);
+  }
+
+  uncited({ cited, disputed }: KnownContents, before: number): UncitedFile[] {
+    const key = this.key();
+    const sealed = (known: ReadonlySet<string>) => new Set(key === null ? [] : [...known].map((sha256) => `${storedName(key, sha256)}${SEALED_CONTENT_SUFFIX}`));
+    const [citedNames, disputedNames] = [sealed(cited), sealed(disputed)];
+    const out: UncitedFile[] = [];
+    for (const name of this.names()) {
+      if (cited.has(name) || citedNames.has(name) || !(SHA256_HEX.test(name) || name.endsWith(SEALED_CONTENT_SUFFIX))) continue;
+      const st = lstatOrNull(join(this.root, name));
+      if (st?.isFile() && Math.max(st.mtimeMs, st.ctimeMs) < before) out.push({ name, bytes: st.size, disputed: disputed.has(name) || disputedNames.has(name) });
+    }
+    return out;
+  }
+
+  removeFile(name: string): boolean {
+    return basename(name) === name && removeTemporary(join(this.root, name));
   }
 
   close(): void {

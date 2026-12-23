@@ -6,10 +6,11 @@
 import { inspect } from 'node:util';
 import type { GestureName } from '../../src/backend/shared/gestures';
 import { sharedFolders } from '../../src/backend/shared/folders';
+import { locationOf } from '../../src/backend/shared/location';
 import { launchHere, type Launch } from '../../src/backend/shared/runner';
 
 /** Seul point par lequel un geste part, contrôles compris : c'est là que son attente est fixée. */
-type Envoi = { send: (at: unknown, name: GestureName, args: unknown, limit: number, signal?: AbortSignal) => unknown };
+type Envoi = { send: (at: unknown, name: GestureName, args: unknown, limit: number, signal?: AbortSignal, onMoved?: (bytes: number) => void) => unknown };
 const envoi = sharedFolders as unknown as Envoi;
 const envoiOrdinaire = envoi.send;
 
@@ -44,9 +45,9 @@ export class PartageMuet {
    * geste qui répond en retard n'est pas pris pour un silence.
    */
   attenteCourte(ms: number): void {
-    envoi.send = (at, name, args, limit, signal) => {
+    envoi.send = (at, name, args, limit, signal, onMoved) => {
       const muet = (this.muet || name === this.muetA) && this.vise(args);
-      return envoiOrdinaire.call(sharedFolders, at, name, args, muet ? Math.min(limit, ms) : limit, signal);
+      return envoiOrdinaire.call(sharedFolders, at, name, args, muet ? Math.min(limit, ms) : limit, signal, onMoved);
     };
   }
 
@@ -87,5 +88,11 @@ export class PartageMuet {
   retour(): void {
     this.muet = false;
     for (const fin of this.fins.splice(0)) fin();
+  }
+
+  /** Le même, une fois le dernier ordre de ces programmes fini : le produit n'y remet rien en ordre avant, et l'essai n'y regarde pas. */
+  async revenu(): Promise<void> {
+    this.retour();
+    while (!sharedFolders.settled(locationOf(this.racine))) await new Promise((fait) => setTimeout(fait, 5));
   }
 }
