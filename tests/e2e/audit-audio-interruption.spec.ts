@@ -1,12 +1,12 @@
 /** QA-003 : vrai MediaRecorder Chromium, source simulée, fin des pistes avant le clic (aucun matériel). */
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { deplierOutilsReunion } from './helpers/blocs-replies';
+import { sonLu, sonsHorsMagasin } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -76,16 +76,15 @@ for (const paused of [false, true]) for (const keep of [true, false]) {
       await expect(panel.locator('[data-capture]')).toHaveCount(0);
       await expect.poll(async () => (await caps())[0]?.status).toBe(keep ? 'finished' : 'aborted');
       await expect(panel.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeEnabled();
-      const recs = await api<{ size: number }[]>(page, 'recordings.list', { meetingId: meeting.id });
+      const recs = await api<{ id: string; size: number }[]>(page, 'recordings.list', { meetingId: meeting.id });
       expect(recs).toHaveLength(keep ? 1 : 0);
-      const files = readdirSync(join(ws, 'files', 'recordings', meeting.id));
-      expect(files.some((f) => f.endsWith('.project-os-partial'))).toBe(false);
+      expect(sonsHorsMagasin(ws)).toEqual([]);
       if (keep) {
-        const audio = readFileSync(join(ws, 'files', 'recordings', meeting.id, files.find((f) => f.endsWith('.webm'))!));
+        const audio = await sonLu(page, recs[0]!.id);
         expect(audio.length).toBe(recs[0]!.size);
         expect(audio.length).toBe((await caps())[0]!.bytes);
         expect([...audio.subarray(0, 4)]).toEqual([0x1a, 0x45, 0xdf, 0xa3]);
-      } else expect(files.filter((f) => f.endsWith('.webm'))).toEqual([]);
+      }
     } finally { await app.close(); }
   });
 }

@@ -1,5 +1,6 @@
 /** Schéma du module Enregistrements (UC-30, UC-31). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
+import { citationTriggers } from '../../workspace/stored-contents';
 
 export const recordingsMigrations: Migration[] = [
   {
@@ -412,6 +413,15 @@ export const recordingsMigrations: Migration[] = [
         ALTER TABLE recordings DROP COLUMN created_by_account_id;
         ALTER TABLE recording_transcripts DROP COLUMN created_by_account_id;
       `);
+    },
+  },
+  {
+    id: 'recordings.0015_contents',
+    description: 'Son de chaque enregistrement cité dans la table des contenus, tant qu’il n’est pas supprimé (D-500)',
+    up(db) {
+      db.exec(citationTriggers('recordings', 'recording', { sha256: 'sha256', size: (row) => `${row}size`, held: (row) => `${row}audio_deleted_at IS NULL`, columns: ['audio_deleted_at'] }));
+      // Une capture gardée avant D-500 a encore la note de son interruption : l'écran n'y lit plus que ce qui manque au son.
+      db.exec("UPDATE recording_captures SET note = NULL WHERE status = 'recovered'");
     },
   },
 ];

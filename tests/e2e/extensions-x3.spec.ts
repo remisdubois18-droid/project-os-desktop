@@ -95,7 +95,7 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
     await expect(install).toBeDisabled();
     const hosts = consent.getByLabel('Hôtes accordés');
     await expect(hosts).toContainText('hôte local');
-    await hosts.getByLabel(/https:\/\/api\.exemple\.org/).check();
+    await hosts.getByLabel('https://api.exemple.org').check();
     // Accès au réseau local : accord distinct, jamais coché par défaut, possible seulement pour l'hôte déclaré local
     // et coché (M2-N-1).
     const localAccess = hosts.getByRole('checkbox', { name: 'Accorder l’accès au réseau local pour https://nas.exemple.lan' });

@@ -1,8 +1,6 @@
 /**
  * Imports — constantes, lignes de la base et aides sans état partagées par les couches du service (`service.ts`, US-053).
  */
-import { lstatSync, realpathSync, rmdirSync, unlinkSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
 import type { ImportOutcome, ImportPreview, ImportSettings } from '../../../core/contracts/api/imports';
 import { IMPORT_MAX_ROWS } from '../../../core/contracts/api/imports';
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
@@ -10,8 +8,6 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import type { PlannedRow } from '../../../core/imports';
-import { removeTreeSync } from '../../util/files';
-import { samePlace } from '../../util/place';
 import type { AccessResult } from '../../../core/imports/access';
 import { WORK_DIRECTORY_LEFT } from './access';
 import type { OdbResult } from '../../../core/imports/odb';
@@ -140,71 +136,6 @@ export function withLeftoverNotice(e: unknown, leftover: readonly TypedImportDia
   if (PosError.is(e)) return new PosError(e.code, `${e.message} ${notice}`, e.details);
   const translated = toErrorData(e);
   return Object.assign(new PosError(translated.code, `${translated.message} ${notice}`, translated.details), { cause: e });
-}
-
-/**
- * Supprime un fichier ou un dossier (fichiers en lecture seule compris), sans lever d'erreur. Relevé sans suivre de lien
- * (`lstat`, D229-COPIES-SANS-LIEN (G)) : un lien (symbolique ou jonction) à cet emplacement est retiré lui-même ; un
- * dossier ou un fichier par `removeTreeSync` (relance 2, décision (2) : retrait sans `rmSync` ni `chmod`, lecture seule
- * comprise sous le Node d'Electron, D-226 TECH.retrait-lecture-seule), qui retire un lien du dossier lui-même et ne
- * parcourt jamais un dossier d'un autre volume (jonction de montage que Node ne voit pas comme un lien).
- */
-/**
- * Chemin réel et plate-forme pour le contrôle de place du retrait d'un lot (`removeQuietly`) : ceux de Node pour le produit ;
- * un essai les remplace pour jouer une jonction que Node ne voit pas comme un lien.
- */
-export const IMPORT_PLACE: { realpath?: (path: string) => string; platform?: NodeJS.Platform; deviceOf?: (path: string) => number | bigint } = {};
-
-/**
- * `path` est-il à sa place ? Même volume que son dossier parent (revue des corrections d'ORCH, I1-a : un point de montage
- * sous Linux ou macOS, ou une jonction vers un volume sans lettre de lecteur sous Windows, dont le chemin réel ne se relève
- * pas, change de volume), et chemin réel égal à celui du dossier parent suivi de son nom (à la casse près sous Windows, à la
- * casse et à la forme Unicode près sous macOS : `samePlace`, D-231). Volume ou chemin réel qui ne se relève pas : à sa place (retrait comme avant).
- */
-export function atItsPlace(path: string): boolean {
-  const deviceOf = IMPORT_PLACE.deviceOf ?? ((p: string) => lstatSync(p).dev);
-  try {
-    if (deviceOf(path) !== deviceOf(dirname(path))) return false;
-  } catch {
-    /* volume illisible : le chemin réel décide */
-  }
-  const real = IMPORT_PLACE.realpath ?? ((p: string) => realpathSync.native(p));
-  let expected: string;
-  let actual: string;
-  try {
-    expected = join(real(dirname(path)), basename(path));
-    actual = real(path);
-  } catch {
-    return true;
-  }
-  return samePlace(actual, expected, IMPORT_PLACE.platform ?? process.platform);
-}
-
-export function removeQuietly(path: string): void {
-  try {
-    const st = lstatSync(path, { throwIfNoEntry: false });
-    if (!st) return;
-    if (st.isSymbolicLink()) {
-      unlinkSync(path);
-      return;
-    }
-    // Revue de D229-COPIES-SANS-LIEN (I1) : sous Windows, une jonction vers un chemin de volume (« \\??\\Volume{…}\\… »)
-    // n'est pas vue comme un lien par Node ; son chemin réel n'est alors pas celui du dossier parent suivi de son nom. Une
-    // telle entrée n'est jamais parcourue : seule l'entrée elle-même est retirée (rmdirSync retire une jonction sans
-    // toucher à sa cible ; un vrai dossier non vide refuse et reste, sans conséquence). Chemin réel qui ne se relève pas :
-    // retrait comme avant (jamais un reliquat de plus pour un dossier sain).
-    if (st.isDirectory() && !atItsPlace(path)) {
-      try {
-        rmdirSync(path);
-      } catch {
-        /* l'entrée reste : rien n'est parcouru */
-      }
-      return;
-    }
-    removeTreeSync(path);
-  } catch {
-    /* sans conséquence : le fichier orphelin n'est référencé par aucun lot */
-  }
 }
 
 /** Numéro de ticket et outil de chaque ligne du plan qui en porte un (S28, x-c-connecteurs), par indice de ligne. */

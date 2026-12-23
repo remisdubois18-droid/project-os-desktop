@@ -50,7 +50,9 @@ const duree = async (work: () => Promise<unknown>) => {
 
 describe('serveur lent', () => {
   it('une série de cinq documents, à 3 s par fichier, réussit alors qu’elle dure trois fois le silence toléré', async () => {
-    partage.delaiMs = 300;
+    // Au cinquième ici : l'écart entre un fichier et le silence toléré doit tenir sur une machine chargée.
+    SHARED_FOLDER_RULES.batchMs = 1_000;
+    partage.delaiMs = 600;
     const lot = await ouvre();
     const total = await duree(async () => {
       for (let i = 0; i < 5; i++) expect(await range(lot)).toMatchObject({ ok: true });
