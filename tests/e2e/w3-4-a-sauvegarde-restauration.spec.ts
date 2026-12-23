@@ -9,7 +9,7 @@
  * Rien n’est vu par une personne ; ni Windows ni deux vrais ordinateurs.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
@@ -168,7 +168,23 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
   const fait = page.getByRole('dialog', { name: 'Espace restauré' });
   await expect(fait).toContainText(cible);
-  await fait.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+  // Première ouverture refusée (dossier déplacé un instant) : la suivante demande le mot de passe de l'espace, dans la même fenêtre.
+  const ouvrir = fait.getByRole('button', { name: 'Ouvrir l’espace restauré' });
+  renameSync(cible, `${cible} parti`);
+  await ouvrir.click();
+  await expect(fait.getByRole('alert')).toBeVisible();
+  renameSync(`${cible} parti`, cible);
+  await ouvrir.click();
+  const motDePasse = fait.getByLabel('Mot de passe de l’espace');
+  await expect(motDePasse).toBeFocused();
+  await expect(fait.getByRole('alert')).toHaveCount(0);
+  await expect(ouvrir).toBeDisabled();
+  await motDePasse.fill('mot-de-passe-faux');
+  await motDePasse.press('Enter');
+  await expect(fait.getByRole('alert')).toContainText('n’ouvre pas cet espace');
+  await controlerEcran(page, 'Espace restauré (mot de passe demandé)');
+  await motDePasse.fill('essai-chiffrement');
+  await ouvrir.click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
 
   // Données retrouvées par l’écran.
