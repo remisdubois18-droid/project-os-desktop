@@ -134,7 +134,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
       <aside className="comm-side" aria-label="Vos communications">
         <h2>Vos communications</h2>
         <ErrorBanner error={list.error} />
-        {records.length === 0 ? (
+        {records.length === 0 && !list.data ? null : records.length === 0 ? (
           <p className="small muted">Aucune communication pour ce projet. Ajoutez un modèle standard ou créez le vôtre.</p>
         ) : (
           <ul className="comm-list" data-comm="liste">

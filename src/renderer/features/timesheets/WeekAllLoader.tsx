@@ -35,7 +35,8 @@ export function WeekAllLoader({ openItem }: { openItem: ModulePanelContext['open
   const q = useQuery(() => loadWeekAll(weekOf, generations.start()), [weekOf], undefined, { everyMs: 500 });
   usePeopleChanged(q.reload);
 
-  if (q.error) return touched ? <ErrorBanner error={q.error} title="Impossible de lire vos temps de la semaine." /> : null;
+  // Panneau jamais ouvert : l'échec va à l'encart de la page.
+  if (q.failed) return touched ? <ErrorBanner error={q.error} title="Impossible de lire vos temps de la semaine." /> : null;
   const data = q.data;
   if (!data) return null;
 

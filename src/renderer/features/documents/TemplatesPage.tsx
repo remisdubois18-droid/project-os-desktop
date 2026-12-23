@@ -289,27 +289,23 @@ export interface MinutesTemplateChoice {
 }
 
 /**
- * Modèles de compte rendu de l'espace, le dernier publié d'abord (présélection C-b). En cas d'erreur : liste
- * vide (l'export sans modèle reste possible). Règle écrite de la marque : sans rattachement à une méthode, non
+ * Modèles de compte rendu de l'espace, le dernier publié d'abord (présélection C-b). Lecture en échec : dite par
+ * l'encart de la page (l'export sans modèle reste possible). Règle écrite de la marque : sans rattachement à une méthode, non
  * archivé, correspondances de la dernière version nommant `cr.*`, `reunion.*` ou `@cr.sections` (`isMinutesTemplate`).
  */
 export function useMinutesTemplates() {
   const q = useQuery(
     async (): Promise<MinutesTemplateChoice[]> => {
-      try {
-        const list = await call('documents.listTemplates', {});
-        const candidates = list.filter((t) => !t.methodKey && !t.archived && t.scope === 'private' && (t.format === 'docx' || t.format === 'odt'));
-        const details = await Promise.all(candidates.map((t) => call('documents.getTemplate', { templateId: t.id })));
-        return details
-          .filter((d) => isMinutesTemplate(d.methodKey, d.versions.at(-1)?.bindings ?? []))
-          .map((d) => {
-            const published = d.versions.filter((v) => v.status === 'published').at(-1);
-            return { id: d.id, name: d.name, format: d.format as 'docx' | 'odt', publishedVersion: published?.version ?? null, publishedAt: published?.publishedAt ?? null };
-          })
-          .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '') || a.name.localeCompare(b.name, 'fr'));
-      } catch {
-        return [];
-      }
+      const list = await call('documents.listTemplates', {});
+      const candidates = list.filter((t) => !t.methodKey && !t.archived && t.scope === 'private' && (t.format === 'docx' || t.format === 'odt'));
+      const details = await Promise.all(candidates.map((t) => call('documents.getTemplate', { templateId: t.id })));
+      return details
+        .filter((d) => isMinutesTemplate(d.methodKey, d.versions.at(-1)?.bindings ?? []))
+        .map((d) => {
+          const published = d.versions.filter((v) => v.status === 'published').at(-1);
+          return { id: d.id, name: d.name, format: d.format as 'docx' | 'odt', publishedVersion: published?.version ?? null, publishedAt: published?.publishedAt ?? null };
+        })
+        .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '') || a.name.localeCompare(b.name, 'fr'));
     },
     [],
     concernsDocuments(null),
@@ -481,8 +477,8 @@ export function TemplatesPage() {
           {current ? (
             <TemplateView key={current} templateId={current} onCopied={show} minutesIntent={minutesIntent === current} />
           ) : (
-            <EmptyState title={templates.length ? 'Sélectionnez un modèle' : noTemplate && examples ? MOTS.aucunModeleAVous(examples) : 'Aucun modèle de document'}>
-              {templates.length ? 'Sa fiche s’ouvre ici.' : noTemplate && examples ? MOTS.aucunModeleAVousSuite : 'Commencez par « Ajouter un modèle… ».'}
+            <EmptyState title={templates.length || !list.data ? 'Sélectionnez un modèle' : noTemplate && examples ? MOTS.aucunModeleAVous(examples) : 'Aucun modèle de document'}>
+              {templates.length || !list.data ? 'Sa fiche s’ouvre ici.' : noTemplate && examples ? MOTS.aucunModeleAVousSuite : 'Commencez par « Ajouter un modèle… ».'}
             </EmptyState>
           )}
         </section>

@@ -196,6 +196,9 @@ export function minePlannedText(planned: number, format: (n: number) => string):
 export const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
 /** Calendrier de la personne affichée : jours notés sous son nom, sinon sous une de ses autres écritures ; `null` : jours non lus. */
+/** Jours fériés, congés et jours non travaillés inconnus : la feuille ne signale rien, elle le dit. */
+export const WORKDAYS_UNREAD = 'Les jours de travail n’ont pas pu être lus : les jours non travaillés ne sont pas signalés.';
+
 export function calendarOf(calendars: WorkcalCalendars | null, week: Pick<TimesheetWeek, 'person' | 'personAliases'>): WorkCalendar | null {
   if (!calendars || !week.person) return null;
   const people = personResolver({ people: [{ id: week.person.id, name: week.person.name, aliases: week.personAliases }] });

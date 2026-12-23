@@ -143,15 +143,11 @@ function when(at: string): string {
 /* ------------------------------------------------------------------ État de la collecte (D-296) */
 
 /**
- * État de la collecte de la réunion : `recordings.captures` par `call` ; aucune capture ou lecture en échec : `null` (rien
- * n'est montré, jamais un état deviné).
+ * État de la collecte de la réunion : `recordings.captures` par `call` ; aucune capture : `null` (rien n'est montré).
+ * Lecture en échec : dite par l'encart de l'écran, jamais un état deviné.
  */
 export async function readCollection(meetingId: string, _projectId: string | null | undefined): Promise<CollectionState | null> {
-  try {
-    return collectionState(await call('recordings.captures', { meetingId }));
-  } catch {
-    return null;
-  }
+  return collectionState(await call('recordings.captures', { meetingId }));
 }
 
 /** État relayé à la fenêtre publique : titre, minuteur, noir, diapositive éventuelle, collecte éventuelle ; rien d'autre. */

@@ -24,17 +24,17 @@ interface Detail {
 }
 
 async function readOccurrence(_projectId: string, cardId: string): Promise<Detail> {
-  const item = await call('items.get', { id: cardId }).catch(() => null);
-  const comments = item ? await call('comment.list', { itemId: cardId }).catch(() => null) : null;
-  const checklist = item ? await call('checklist.list', { itemId: cardId }).catch(() => null) : null;
+  const item = await call('items.get', { id: cardId });
+  const comments = await call('comment.list', { itemId: cardId });
+  const checklist = await call('checklist.list', { itemId: cardId });
   return { item, comments, checklist };
 }
 
 function OccurrenceBody({ projectId, o }: { projectId: string; o: DueOccurrenceRecord }) {
   const q = useQuery(() => readOccurrence(projectId, o.cardId), [projectId, o.cardId]);
   const d = q.data;
-  if (!d) return <p className="small muted">…</p>;
-  if (!d.item) return <p className="small muted">Cette occurrence n’a pas pu être lue.</p>;
+  if (!d && !q.failed) return <p className="small muted">…</p>;
+  if (!d?.item) return <p className="small muted">Cette occurrence n’a pas pu être lue.</p>;
   const comments = (d.comments?.comments ?? []).filter((c) => c.deletedAt === null);
   const entries = d.checklist?.entries ?? [];
   return (

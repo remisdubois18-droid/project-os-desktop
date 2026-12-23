@@ -21,7 +21,7 @@ export interface ExtensionOrigins {
 
 export function useExtensionOrigins(): ExtensionOrigins {
   const origins = useQuery(() => call('extensions.origins', {}), [], (n) => n.some((x) => x.entityKind === 'extension'));
-  const data = origins.error ? undefined : (origins.data ?? undefined);
+  const data = origins.failed ? undefined : (origins.data ?? undefined);
   return {
     method: (key, version) => extensionOriginText(data?.methods[`${key}@${version}`]),
     template: (templateId) => extensionOriginText(data?.templates[templateId]),

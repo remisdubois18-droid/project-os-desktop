@@ -576,7 +576,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           <ErrorBanner error={list.error} />
           {list.loading && !list.data && <Spinner />}
           <h3>À venir</h3>
-          {upcoming.length === 0 ? (
+          {!list.data ? null : upcoming.length === 0 ? (
             <p className="muted small">Aucune réunion à venir.</p>
           ) : (
             <ul className="meetings-rows">
@@ -586,7 +586,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
             </ul>
           )}
           <h3>Passées</h3>
-          {past.length === 0 ? (
+          {!list.data ? null : past.length === 0 ? (
             <p className="muted small">Aucune réunion passée.</p>
           ) : (
             <ul className="meetings-rows">
@@ -607,7 +607,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           {current ? (
             <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} />
           ) : (
-            <EmptyState title={meetings.length ? 'Sélectionnez une réunion' : 'Aucune réunion pour l’instant'}>
+            <EmptyState title={meetings.length || !list.data ? 'Sélectionnez une réunion' : 'Aucune réunion pour l’instant'}>
               Planifiez une réunion pour préparer son ordre du jour à partir des actions et décisions du projet, prendre des notes et
               rédiger le compte rendu.
             </EmptyState>
