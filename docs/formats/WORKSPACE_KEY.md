@@ -199,7 +199,8 @@ du même dossier ne le remet pas à zéro.
 1. fichier de clé neuf écrit à part, `project-os-key.json.renouvellement` (chiffré par le nouveau mot de passe) ; clé neuve
    gardée sur le poste comme l'ancienne (écrite si la case est cochée, sinon en mémoire) ;
 2. copie de la base `workspace.sqlite.renouvellement`, rechiffrée avec la clé neuve, contrôlée (`quick_check`, même
-   identifiant d'espace, l'ancienne clé ne l'ouvre plus), mise sur disque ;
+   identifiant d'espace, l'ancienne clé ne l'ouvre plus), mise sur disque ; la clé des projets et celle de chaque dossier de
+   projet sont changées dans cette copie ([`CLE_ET_COPIE_DU_PROJET.md`](CLE_ET_COPIE_DU_PROJET.md), D-506) ;
 3. bascule : la copie remplace la base par un renommage, la connexion de la session est rouverte avec la clé neuve ;
    La clé de secours, si l'espace en a une, est fermée pour la clé neuve dès l'étape 1 : la feuille imprimée reste valable ;
 4. l'ancienne clé gardée sur le poste est oubliée, puis `project-os-key.json` et sa copie de secours prennent le contenu

@@ -152,12 +152,30 @@ Si le poste ouvre l’espace sans rien demander (**Se souvenir sur ce poste**) e
 **La refaire ou la retirer.** Au même endroit : **Refaire la feuille…** ou **Retirer la clé de secours…**, mot de passe exigé.
 L’ancienne feuille ouvre encore les anciennes copies du fichier de clé, tant que la clé des données n’est pas renouvelée : cochez
 **Renouveler aussi la clé des données** si la feuille a pu être vue ou perdue. Les anciennes sauvegardes et les anciennes copies du
-dossier s’ouvrent toujours avec l’ancienne feuille, même après. Un projet rangé dans son propre dossier a sa clé à lui : si la feuille a été vue par
-quelqu’un qui a accès à ce dossier, changez aussi la clé du projet ([Partager un projet](08-documents-modeles.md#partager-un-projet)).
+dossier de l’espace s’ouvrent toujours avec l’ancienne feuille, même après.
 
 **Bon à savoir.** Un espace qui a une clé de secours ne s’ouvre plus avec une version de Project OS antérieure à la 0.9.1 : elle
 demande de mettre le logiciel à jour et ne modifie rien. Si la clé de secours est modifiée hors de l’application, celle-ci refuse la
 modification, remet la bonne et vous le dit.
+
+## Renouveler la clé des projets
+
+Une personne a pu garder une ancienne sauvegarde, avec son mot de passe ou sa feuille ? Elle ouvre encore les projets dont elle voit le dossier.
+Pour lui fermer la suite :
+
+1. Dans **Paramètres > Coffre à mots de passe**, changez le mot de passe et cochez **Renouveler aussi la clé**. La même case existe quand vous
+   refaites ou retirez la feuille de secours. Si la feuille a pu être vue, refaites-la : la case seule la laisse valable.
+2. L’écran nomme les projets qui **perdront leur mot de passe**. Choisissez-en ensuite un nouveau dans leur Fiche projet, ou cliquez
+   **Je ne le partage plus**.
+3. Suivez l’avancement au même endroit : « Clé changée dans 3 dossiers sur 5 ». Un dossier absent est nommé, et se met à jour à son retour.
+4. **Faites une sauvegarde juste après** : celles d’avant n’ouvriront plus seules ces dossiers.
+
+**Ce que ce geste ne reprend pas.** Les copies déjà faites restent lisibles pour cette personne. Les documents, comptes rendus et pièces jointes
+aussi : retirez-lui l’accès au dossier. Si un collègue a repris un projet, c’est à lui de changer sa clé ; l’écran vous le nomme.
+
+**Retour à une sauvegarde d’avant.** Vos dossiers demandent alors la feuille de secours du moment, ou le mot de passe du projet. Sans l’un des deux,
+**Retrouver le dossier…** vous rend les documents, mais pas les changements faits depuis la sauvegarde. Repris, un projet partagé attend un nouveau mot de passe. Ensuite,
+renouvelez de nouveau la clé.
 
 ## Sauvegarder
 

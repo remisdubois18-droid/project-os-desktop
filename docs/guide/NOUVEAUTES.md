@@ -597,6 +597,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   En attendant, le document se lit et s’exporte toujours.
 - Quand une partie d’un écran n’a pas pu être chargée, Project OS le dit et propose « Réessayer ». Une liste non lue n’est plus montrée
   comme une liste vide, et rien ne s’enregistre à partir d’une valeur qui n’a pas été lue.
+- « Renouveler aussi la clé des données » change maintenant la clé de tous vos projets rangés dans leur dossier : une ancienne
+  sauvegarde n’ouvre plus leurs prochaines copies. L’écran nomme les projets qui perdent leur mot de passe et les dossiers qui restent à mettre à jour.
 
 ## 0.9.0
 

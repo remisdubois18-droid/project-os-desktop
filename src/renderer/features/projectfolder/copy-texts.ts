@@ -61,6 +61,11 @@ export const OPENER_PROBLEMS: Record<ProjectKeyRefusal, { line: string; action: 
     action: 'adoptKey',
     label: 'Utiliser celui du dossier',
   },
+  unknown: {
+    line: 'Le fichier qui sert à rouvrir les copies a changé, et cet Espace de travail ne le connaît pas. Cela arrive après le retour à un état d’avant. Aucune copie ne se fait d’ici votre choix.',
+    action: 'restoreKey',
+    label: 'Remettre le bon fichier…',
+  },
   foreign: { line: 'Le fichier qui sert à rouvrir les copies a été remplacé hors de Project OS.', action: 'restoreKey', label: 'Remettre le bon fichier' },
   damaged: { line: 'Le fichier qui sert à rouvrir les copies est abîmé.', action: 'restoreKey', label: 'Remettre le bon fichier' },
   tooNew: { line: 'Le fichier qui sert à rouvrir les copies vient d’une version plus récente. Mettez Project OS à jour.', action: null, label: '' },
@@ -69,6 +74,14 @@ export const ADOPT_LINES = [
   'À faire si vous êtes revenu à une ancienne sauvegarde, ou si vous avez remis ce poste dans un état plus ancien.',
   'Sinon, choisissez « Annuler » : une autre personne a pu changer ce fichier.',
 ];
+/** Fichier inconnu : l'ouvrir d'abord, avec une preuve. */
+export const OPEN_FIRST = 'Avec la feuille de secours ou le mot de passe du projet, ouvrez plutôt ce dossier : vous retrouverez ce qu’il contient de plus récent.';
+export const OPEN_THIS = 'Ouvrir ce dossier…';
+export const RESTORE_UNKNOWN_LINES = [
+  'À faire seulement si personne n’a de quoi ouvrir ce dossier : ni feuille de secours, ni mot de passe du projet.',
+  'Le projet continue tel qu’il est ici, avec une clé neuve. Les copies plus récentes de ce dossier ne s’ouvriront plus d’ici.',
+];
+export const RESTORE_DROPS_PASSWORD = 'Son mot de passe disparaît : choisissez-en un autre si vous partagez encore ce projet.';
 export const SET_ASIDE = 'L’autre fichier sera gardé à côté, dans « .project-os ».';
 
 export const holderLine = (h: NonNullable<ProjectCopyState['holder']>, at: string): string =>
