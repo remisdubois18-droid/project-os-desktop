@@ -12,6 +12,7 @@ import { AI_SUMMARY_SECTION_KEY } from '../../../core/meetings/spoken';
 import { consentCovers } from '../../../core/providers/consent';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { ProcessingPlace } from '../../components/processing-place';
 import { localFirst } from '../../../core/providers/local-first';
@@ -54,7 +55,7 @@ export const hasSummarySection = (detail: Pick<MeetingDetail, 'minutesDraft'>) =
 
 /** Connexions utilisables pour les résumés, lues par `providers.list` (vide si la lecture est refusée). */
 export function useSummaryConnections() {
-  const list = useQuery(() => call('providers.list', {}).catch(() => [] as ProviderConfig[]), []);
+  const list = useQuery(() => call('providers.list', {}).catch(() => [] as ProviderConfig[]), [], exceptProjectContent);
   return { loading: list.loading && !list.data, connections: summaryConnections(list.data ?? []) };
 }
 

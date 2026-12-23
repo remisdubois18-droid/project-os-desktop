@@ -21,6 +21,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { loadCalendarsFor } from '../../api/workcal';
 import type { ProjectContext } from '../types';
 
@@ -109,7 +110,7 @@ export function useCommunicationContext(
   chosen: ChosenPointState | null = null,
 ) {
   const today = toIsoDate(new Date());
-  const profile = useQuery(() => call('profile.get'), []);
+  const profile = useQuery(() => call('profile.get'), [], exceptProjectContent);
   const projectId = ctx.project.id;
   // Jours de travail (CAL-e) : « N jours de travail de retard » compte avec les jours de la personne responsable, sinon de l'équipe. Non lus : `null`, le retard reste en jours du calendrier.
   const workdays = useQuery(

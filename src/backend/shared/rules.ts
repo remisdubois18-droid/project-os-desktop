@@ -12,8 +12,8 @@
  * 2. Un programme arrêté peut ne finir qu'au retour du serveur : on n'en laisse que quelques-uns.
  * 3. Un renommage dans un même dossier partagé est entier (l'ancien nom ou le nouveau, jamais un mélange). Un antivirus ou
  *    l'indexation peut le refuser un instant : quelques nouveaux essais suffisent.
- * 4. Un lien physique peut ne pas exister (FAT, certains serveurs) : la création sans remplacement passe alors par une copie
- *    exclusive, qui échoue si le nom est pris.
+ * 4. Un lien physique peut ne pas exister (FAT, certains serveurs) : la création sans remplacement retient alors la place par un
+ *    fichier vide, refusé si le nom est pris, puis le remplace d'un coup.
  * 5. Un lecteur ou un serveur absent ne répond pas à sa racine (`Z:\`, `\\serveur\partage`) : c'est ce qui distingue
  *    « injoignable » de « introuvable ». Sous Linux et macOS, un point de montage vide est tenu pour un disque absent.
  * 6. Word et Excel tiennent un document ouvert (`EBUSY`) et posent « ~$nom » à côté ; LibreOffice pose « .~lock.nom# ».

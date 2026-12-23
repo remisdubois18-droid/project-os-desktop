@@ -12,6 +12,7 @@ import { mergeRowValues, mergeTitle } from '../../../core/documents/merge-list';
 import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { useToast } from '../../components/toast';
 import { FileChoice } from '../../components/file-choice';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
@@ -25,7 +26,7 @@ const PREVIEW_ROWS = 5;
 
 export function MergeDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onClose: () => void; onDone: (firstId: string) => void }) {
   const toast = useToast();
-  const templates = useQuery(() => call('documents.listTemplates', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.methodKey]);
+  const templates = useQuery(() => call('documents.listTemplates', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.methodKey], exceptProjectContent);
   const docTypes = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
   const usable = (templates.data ?? []).filter((t) => t.publishedVersion !== null && !!t.typeKey && docTypes.includes(t.typeKey));
   const [chosen, setChosen] = useState('');
@@ -41,7 +42,7 @@ export function MergeDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onC
   const [errors, setErrors] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null);
 
-  const detail = useQuery(() => (template ? call('documents.getTemplate', { templateId: template.id }) : Promise.resolve(null)), [template?.id]);
+  const detail = useQuery(() => (template ? call('documents.getTemplate', { templateId: template.id }) : Promise.resolve(null)), [template?.id], exceptProjectContent);
   const shownVersion = (detail.data?.versions ?? []).filter((v) => v.status === 'published').pop();
   const docType = ctx.method.definition.objectTypes.find((t) => t.key === template?.typeKey);
   const groups = useMemo(() => generationFieldGroups(docType?.fields ?? [], usedDocFieldKeys(shownVersion?.bindings ?? [])), [docType, shownVersion]);

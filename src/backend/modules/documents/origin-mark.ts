@@ -15,7 +15,7 @@
  */
 import type { Db } from '../../db/sqlite';
 import { INTERNET_ZONE, PROTECTED_ZONE_MIN, writeZoneMark, zoneMarkIo, type ZoneMarkIo } from '../../util/zone-mark';
-import { closeSync, openSync, readSync } from 'node:fs';
+import { closeSync, openSync, readSync } from '../../util/fs';
 import { isAbsolute } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isWithinDirectory } from '../../util/paths';
@@ -105,12 +105,6 @@ function generatedTemplatesZone(db: Db, documentId: string): number {
   let zone = 0;
   for (const { id } of ids) zone = Math.max(zone, templateZone(db, id));
   return zone;
-}
-
-/** Pose la marque sur le fichier à ouvrir quand la zone retenue la demande (Windows seulement). Rend vrai si posée. */
-export function markForOpening(db: Db, documentId: string, path: string, io: ZoneMarkIo = zoneMarkIo): boolean {
-  const zone = openingZone(db, documentId);
-  return zone >= PROTECTED_ZONE_MIN ? writeZoneMark(path, zone, io) : false;
 }
 
 /** Messages de contenu actif qui disent un accès hors du poste (modèle ou image liés, liaisons, connexions…). */

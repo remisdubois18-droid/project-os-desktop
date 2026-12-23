@@ -30,6 +30,7 @@ import { remoteKindSlot, type SourceValues } from './sources/registry';
 import { offeredSourceKinds, restDescriptorsOffered, sourceAddressHint, sourceCreateRequest } from './sources/source-choice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { neverChanges } from '../../api/refresh';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { SOURCE_MASTER_LABEL, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
@@ -115,7 +116,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const uid = useId();
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
   /** Catalogue des connecteurs : genres de source proposés (vide sans entrée activable, donc choix caché en CF1a). */
-  const catalog = useQuery(() => call('connectors.catalog'), []);
+  const catalog = useQuery(() => call('connectors.catalog'), [], neverChanges);
   const offeredSources = offeredSourceKinds(catalog.data ?? []);
   const [projectId, setProjectId] = useState(existing?.projectId ?? '');
   const [kind, setKind] = useState<ConnectorKind>(existing?.kind ?? 'spreadsheet');

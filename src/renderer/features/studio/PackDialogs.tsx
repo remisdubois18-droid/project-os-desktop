@@ -8,6 +8,7 @@ import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/co
 import { METHOD_KEY_PATTERN } from '../../../core/contracts/method';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { ShortText } from '../../components/short-text';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { FileChoice } from '../../components/file-choice';
@@ -53,7 +54,7 @@ export function ExportDialog({
    * avec la raison et le geste « Préparer pour la signature » (D-470). Format lu sur la version (pas encore lu : case active, le noyau
    * reste l'autorité).
    */
-  const format = useQuery(() => call('methods.get', { key: method.key, version: method.version }).then((r) => r.definition.formatVersion), [method.key, method.version]);
+  const format = useQuery(() => call('methods.get', { key: method.key, version: method.version }).then((r) => r.definition.formatVersion), [method.key, method.version], exceptProjectContent);
   const unsignable = format.data === 1;
   const fileName = `${method.key}-${method.version}.json`;
 

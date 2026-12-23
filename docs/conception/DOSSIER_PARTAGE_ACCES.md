@@ -83,47 +83,80 @@ fichiers avant de les remplacer : une mise à jour pendant une panne passe. À e
 
 ## Écrire un fichier et le dire dans la base
 
-La transaction de la base reste courte et ne contient plus aucun accès au partage.
+**[vérifié]** Les services des documents lisent, contrôlent et écrivent d'un trait, avec beaucoup de contrôles. Les réécrire un à un aurait
+été long et risqué. Ils sont donc menés, tels quels, sur une **vue** du partage tenue sur le disque du poste.
 
-1. **Carnet.** Dans l'Espace de travail, hors des sauvegardes : quels fichiers vont être posés, où, avec quelle empreinte. Pour un fichier remplacé, son
-   ancien contenu est d'abord gardé dans le dossier de passage.
-2. **Pose.** Le programme écrit chaque fichier sous un nom provisoire propre au poste, le vide sur le disque, le relit.
-3. **Publication.** Sur un ordre séparé, il donne aux fichiers leur vrai nom. Un fichier remplacé doit encore avoir le contenu connu ;
-   sinon rien n'est touché et la personne lit que le document a changé.
-4. **Base.** La transaction inscrit les lignes. Le carnet est ensuite effacé.
+1. **Essai.** Le geste est mené dans une transaction annulée à la fin. Un fait qui manque (ce fichier est-il là, que contient-il ?)
+   l'arrête ; le programme à part l'apporte, et le geste recommence. Ce qu'il écrit reste dans la vue.
+2. **Carnet.** Dans l'Espace de travail (`.carnet`), hors des sauvegardes : quels fichiers vont être posés, où, avec quelle empreinte.
+   L'ancien contenu d'un fichier remplacé y est gardé.
+3. **Pose.** Le programme écrit chaque fichier sous un nom provisoire propre au poste, le vide sur le disque, le relit.
+4. **Publication.** Sur un ordre séparé, il donne aux fichiers leur vrai nom. Le partage doit être resté tel que l'essai l'a vu ; sinon tout
+   est remis et le geste est refait, trois fois au plus.
+5. **Base.** Le geste est refait à l'identique : mêmes identifiants, même heure, mêmes fichiers. La transaction inscrit les lignes **et la
+   preuve** que le carnet attend (`ecriture_partagee:…` dans `workspace_meta`). La ligne du carnet est ensuite retirée.
 
-La base fait foi : au retour du partage, ou à l'ouverture suivante, chaque ligne restée au carnet est réglée en regardant si la base
-cite le fichier.
+La base fait foi : au retour du partage, ou à l'ouverture suivante, chaque ligne restée au carnet est réglée en cherchant sa preuve.
 
 | Coupure ou arrêt | La personne lit | Au retour du partage |
 |---|---|---|
-| Pendant 1 | échec | rien n'a été posé |
-| Pendant 2 | échec | noms provisoires de ce poste retirés |
-| Pendant 3, réponse jamais reçue | échec : « injoignable, rien n'est enregistré » | la base ne cite pas le fichier : le neuf est retiré, le remplacé retrouve son ancien contenu |
-| Entre 3 et 4, ou base refusée | échec | même chose |
-| Après 4, avant l'effacement du carnet | enregistré | la base cite le fichier : il reste, le carnet s'efface |
+| Pendant 1 ou 2 | échec | rien n'a été posé |
+| Pendant 3 | échec | noms provisoires de ce poste et dossiers vides retirés |
+| Pendant 4, réponse jamais reçue | échec : « injoignable » | pas de preuve : le neuf est retiré, le remplacé retrouve son ancien contenu |
+| Entre 4 et 5, ou base refusée | échec | même chose |
+| Après 5, avant le retrait de la ligne | enregistré | la preuve est là : le fichier reste, la ligne est retirée |
 
-- **Jamais « enregistré » pour un fichier absent** : l'étape 4 n'a lieu qu'après la réponse du serveur à l'étape 3.
+- **Jamais « enregistré » pour un fichier absent** : l'étape 5 n'a lieu qu'après la réponse du serveur à l'étape 4.
 - **Un fichier écrit après « échec »** : il peut exister le temps de la panne, car le serveur a pu exécuter un ordre sans répondre. Aucun
-  programme ne peut l'empêcher. Il est retiré dès le retour, sauf si quelqu'un l'a modifié : il reste alors, et l'écran le dit.
+  programme ne peut l'empêcher. Il est retiré dès le retour, sauf si quelqu'un l'a modifié : il reste alors, et le Journal le dit.
 - **Le carnet est un fichier, pas une table** : dans une opération en plusieurs étapes, la base est tenue par une seule transaction, et
-  une annulation effacerait le carnet avec elle. Il est chiffré avec la clé de l'Espace de travail, car il porte des noms de documents.
-
+  une annulation effacerait le carnet avec elle. Il est chiffré, avec une clé tirée au hasard et gardée dans la base (D-485).
 - **Un seul poste règle le carnet** : celui qui tient le verrou de l'Espace de travail (`requireLockOwned`).
-- **L'ancien contenu d'un fichier remplacé est une ancienne version** : il est chiffré dans le dossier de passage, comme le carnet (D-485).
-  Le dossier de passage est vidé dès que la ligne est réglée.
+- **Plusieurs écritures du même fichier dans une opération annulée** sont défaites la dernière d'abord.
+- **Le dossier est reconnu avant d'être touché**, à son numéro et à sa date de création : le même chemin peut mener à un autre partage.
+  Absent ou remplacé, rien n'est oublié et la ligne attend. Remplacé depuis plus de 30 jours, elle est fermée. Un projet donné attend
+  toujours, et n'est jamais déposé ailleurs. Un serveur qui ne tient ni numéro ni date n'est pas reconnu : la ligne attend.
+  Une copie du dossier remise à sa place n'est pas reconnue non plus. À contrôler sur le vrai partage : que la date y reste stable.
+- **L'ancien contenu n'est jamais perdu** : s'il ne peut pas reprendre sa place (dossier effacé, fichier modifié depuis), il est mis de côté
+  dans `fichiers-mis-de-cote`, sauf s'il est celui d'une version enregistrée. Le Journal dit où.
+- **Une seule écriture à la fois par emplacement**, règlement du carnet compris (`share-traffic.ts`) ; une lecture faite pendant ce temps
+  recommence.
+- **Un projet ou un document effacé définitivement** ne laisse aucun contenu au carnet, même si le dossier ne répond pas, et une écriture
+  coupée ne le remet jamais dans le dossier. Un projet donné ou rendu dont le fichier attend encore ne s'efface pas : ce fichier est le seul.
+- **Limite connue** : un fichier vide apparu au nom exact que nous allions poser est tenu pour notre place retenue, et retiré.
+- **Une pièce jointe** ne passe pas par la vue : sa copie est notée au carnet, faite, puis inscrite avec sa preuve.
+- **Un projet donné ou rendu** : la ligne garde le fichier du projet. Coupé, le don reste donné, l'écran dit « Fichier en attente », et le
+  fichier est déposé au retour. Repris en main avant cela, il est retiré.
+- **Sans dossier partagé réglé**, rien de tout cela n'a lieu : le service est appelé directement.
 
-C'est la forme déjà acceptée pour les pièces jointes (`FolderAccess.place` : noter, copier, inscrire), étendue aux documents.
+Ce que le code doit respecter : un geste mené par `onShares` peut l'être plusieurs fois. Il ne tire donc ni heure, ni nom, ni identifiant
+hors de `s.now()`, `newId()`, `gestureTime()` et `freshTemporary()`, et ne garde rien en mémoire d'un fait qui manque (`isMissingFact`).
+`partage-coupe-identique.test.ts` mène chaque enregistrement deux fois, à un jour d'écart, dans sept formats de fichier : une production
+PowerPoint tirait son sceau au hasard et ne pouvait jamais s'enregistrer. Un tel défaut a maintenant son propre message.
 
 ## Lire
 
-Un service des documents est synchrone et lit la base et le disque dans le même geste. **[proposition]** Avant chaque appel qui touche un
-partage, la partie locale demande **un relevé** au programme : présence, date, taille et empreinte des fichiers utiles. Un contenu
-nécessaire (aperçu, texte, export) est apporté dans le dossier de passage. Le service travaille ensuite sur ce relevé, sans toucher au
-partage. Un fichier absent du relevé est une erreur de programmation : l'appel s'arrête et l'essai le voit. Il n'y a jamais de lecture
-directe de secours.
+Les mêmes gestes servent aux lectures : la vue répond, et ce qui manque est apporté par le programme à part, jamais lu directement. Un fichier
+à montrer ou à exporter est copié dans le dossier de passage, et y reste jusqu'à la fin de l'appel.
 
-Dossier muet : le relevé dit « injoignable ». Les listes et les fiches s'affichent depuis la base, sans dire qu'un fichier manque (règle 3).
+**Abandonner un geste** n'a qu'une forme : son `signal` (`GestureOptions`). Le programme à part s'arrête au morceau suivant et retire son
+fichier provisoire. Un ordre déjà parti vers un serveur muet ne finit qu'à son retour, comme pour un geste sans réponse.
+
+**[vérifié]** 500 documents dans un dossier où chaque accès coûte 1 ms, avant puis après (23/12/2026, serveur joué sur le poste) :
+
+| Geste | Avant | Après | Plus long arrêt de l'application, avant puis après |
+|---|---|---|---|
+| Première liste | 5,9 s | 2,8 s | 5,9 s, puis 0,2 s |
+| Ouvrir une fiche | 16 ms | 29 ms | 16 ms, puis 7 ms |
+| Importer un document | 74 ms | 104 ms | 74 ms, puis 14 ms |
+| Enregistrer une version | 133 ms | 178 ms | 133 ms, puis 17 ms |
+| Produire un document | 151 ms | 158 ms | 151 ms, puis 18 ms |
+
+Les lectures partent par quatre à la fois (`side-by-side.ts`). Dans l'Espace de travail, avec 300 documents, rien ne change (liste :
+environ 0,1 s ; import : 10 ms).
+
+Dossier muet : la vue rend le code d'un serveur coupé, et le service dit ce qu'il a l'habitude de dire. Les listes et les fiches s'affichent
+depuis la base, sans dire qu'un fichier manque (règle 3).
 
 ## Opérations en plusieurs étapes
 
@@ -178,18 +211,14 @@ encore l'application par ce chemin, même avec le programme à part.
 |---|---|---|
 | 1 | Le module, le programme, les délais, la sortie de file | écrit, première demande |
 | 2 | Contrôles, fiche, déplacement et retraits d'un dossier de projet ; `projets-partages` ; contrôle du dossier des documents | écrit, première demande |
-| 3 | Le carnet, puis les écritures : documents, modèles, pièces jointes | deuxième demande |
-| 4 | Les lectures par relevé | troisième demande |
+| 3 | Le carnet, puis les écritures : projets donnés et rendus, documents, modèles, pièces jointes | écrit, deuxième demande |
+| 4 | Les lectures : celles des documents sont écrites avec l'ordre 3 ; il reste les fichiers choisis par la personne, le changement de dossier et les exports | troisième demande |
 | 5 | Le contrôle qui interdit un accès direct, puis le second passage sur le vrai partage | troisième demande |
 
-Chaque étape laisse l'application en état de marche. **Avant les ordres 3 et 4**, ouvrir, créer ou modifier un document rangé sur un serveur
-muet peut encore figer l'application : ces accès sont toujours directs.
+Chaque étape laisse l'application en état de marche. **Avant l'ordre 4**, importer un fichier choisi sur un serveur qui se coupe, ou changer
+le dossier des documents pendant une coupure, peut encore figer l'application : ces accès sont toujours directs.
 
-**Condition de livraison, à lever en premier par l'ordre 3.** Un projet donné ou rendu pendant une coupure : la personne lit « injoignable »
-et la ligne de relais est annulée, mais le fichier peut apparaître au retour si le serveur avait reçu le dernier ordre. Deux personnes
-pourraient alors tenir le même projet. L'application n'est pas remise à quelqu'un avant que ce cas soit fermé : la ligne est notée au carnet
-avant le dépôt, et le fichier arrivé après un « échec » est retiré ou repris au retour. Un enregistrement ordinaire refait, lui, est reconnu
-et n'est pas doublé.
+**Condition de livraison levée par l'ordre 3** : un projet donné ou rendu pendant une coupure ne peut plus être tenu par deux personnes.
 
 ## Précisions de la coordination (22/12/2026)
 
