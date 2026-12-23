@@ -1,6 +1,6 @@
 /**
  * Dossiers créés pour un fichier qui n'est finalement pas gardé (D-490) : ils repartent. Sous Windows, `mkdir` rend le dossier créé avec le
- * préfixe « \\?\ » ; joué ici, car le système de l'essai ne le met pas (quatre refus de la recette Windows 51243727783).
+ * préfixe « \\?\ » ; joué ici, car les autres systèmes ne le mettent pas (quatre refus de la recette Windows 51243727783).
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ vi.mock('node:fs/promises', async (original) => {
   const vrai = await original<typeof import('node:fs/promises')>();
   const mkdir = async (...a: Parameters<typeof vrai.mkdir>) => {
     const cree = await vrai.mkdir(...a);
-    return cree === undefined ? undefined : `${prefixe.valeur}${cree}`;
+    return cree === undefined || cree.startsWith('\\\\?\\') ? cree : `${prefixe.valeur}${cree}`;
   };
   return { ...vrai, mkdir, default: { ...vrai, mkdir } };
 });
