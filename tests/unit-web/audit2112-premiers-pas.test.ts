@@ -114,7 +114,7 @@ describe('NOV-16 — « Rechercher ou demander » hors d’un projet et avec un 
 describe('NOV-10, FDP-15 — nom proposé et « Moi » en tête', () => {
   it('nom lisible tiré de l’identifiant ; rien pour un identifiant technique', () => {
     expect(displayNameFromAccount('jean.dupont')).toBe('Jean Dupont');
-    expect(displayNameFromAccount('MAIRIE\\agnes_dupont-martin')).toBe('Agnes Dupont Martin');
+    expect(displayNameFromAccount('MAISON\\agnes_dupont-martin')).toBe('Agnes Dupont Martin');
     expect(displayNameFromAccount('Hélène')).toBe('Hélène');
     expect(displayNameFromAccount('root')).toBe('');
     expect(displayNameFromAccount('Administrateur')).toBe('');

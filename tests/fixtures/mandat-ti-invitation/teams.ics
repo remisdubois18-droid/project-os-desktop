@@ -12,7 +12,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 ORGANIZER;CN=Marie Martin:mailto:marie.martin@partenaire.example.invalid
-ATTENDEE;CN=Claire:mailto:claire@mairie.example.invalid
+ATTENDEE;CN=Claire:mailto:claire@maison.example.invalid
 DESCRIPTION:Réunion Microsoft Teams\nRejoindre : https://teams.microsoft.com/l/meetup-join/19%3ameeting_COPILFICTIF%40thread.v2/0?context=fictif\nCode secret : Fictif42
 UID:040000008200E00074C5B7101A82E0080000000000FICTIF000000000000000001
 SUMMARY;LANGUAGE=fr-FR:COPIL du partenaire\, lot 2

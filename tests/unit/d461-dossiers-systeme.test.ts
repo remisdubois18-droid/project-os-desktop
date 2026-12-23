@@ -104,10 +104,10 @@ describe('D-461 : dossiers trop larges ou du système', () => {
     expect(bare('C:\\Windows\\x', { windir: 'C:\\Windows' })).toBe('system');
     // Écritures de ce poste ramenées au disque : bouclage sous ses formes courtes, `localhost.`, nom complet du poste.
     const host = hostname().split('.')[0]!;
-    for (const server of ['127.1', '127.0.1', '127.255.255.254', '0177.0.0.1', 'localhost.', 'LOCALHOST', host.toUpperCase(), `${host}.mairie.local`, `${host}.mairie.local.`]) {
+    for (const server of ['127.1', '127.0.1', '127.255.255.254', '0177.0.0.1', 'localhost.', 'LOCALHOST', host.toUpperCase(), `${host}.maison.local`, `${host}.maison.local.`]) {
       expect(win(`\\\\${server}\\C$\\Windows\\x`), server).toBe('system');
     }
-    for (const server of ['128.0.0.1', '10.127.0.1', '127', `autre-${host}.mairie.local`]) expect(win(`\\\\${server}\\C$\\Windows\\x`), server).toBeNull();
+    for (const server of ['128.0.0.1', '10.127.0.1', '127', `autre-${host}.maison.local`]) expect(win(`\\\\${server}\\C$\\Windows\\x`), server).toBeNull();
     // IPv6 de bouclage sous ses écritures ; adresse du poste écrite en un seul nombre hexadécimal.
     for (const server of ['[::1]', '0--1.ipv6-literal.net', '0-0-0-0-0-0-0-1.ipv6-literal.net']) expect(win(`\\\\${server}\\C$\\Windows\\x`), server).toBe('system');
     const own = Object.values(networkInterfaces()).flat().find((a) => a && a.family === 'IPv4' && !a.internal);

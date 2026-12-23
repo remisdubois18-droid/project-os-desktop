@@ -60,7 +60,7 @@ marquée « non vérifiée ».
 
 **Éditeur vérifié ou non reconnu.** Une signature prouve que le paquet n’a pas été modifié et qu’il est signé
 par une certaine clé ; elle ne prouve pas le nom d’éditeur que le paquet déclare (n’importe qui peut signer sous le nom
-« Mairie de … »). Seule une clé **approuvée** dans l’Espace de travail vaut « Éditeur vérifié », sous le nom donné à
+« Société … »). Seule une clé **approuvée** dans l’Espace de travail vaut « Éditeur vérifié », sous le nom donné à
 l’approbation. Une autre clé est présentée comme « Signée par la clé … — **éditeur non reconnu** (nom déclaré par le
 paquet, non prouvé) ». Tant que la signature est exigée, l’installation d’une extension signée par une clé inconnue
 montre son **empreinte** (64 caractères, par groupes de quatre) et une case « L’empreinte est identique à celle que

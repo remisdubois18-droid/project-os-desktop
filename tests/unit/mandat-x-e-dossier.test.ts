@@ -36,7 +36,7 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
     const t = DELIVERABLE_TEMPLATES.at(-1)!;
     expect(t).toMatchObject({ key: KEY, version: 1, name: 'Dossier d’exploitation (modèle générique)' });
     const all = JSON.stringify(t);
-    for (const mot of ['Montluçon', 'Mairie', 'DSI', 'Expression', 'besoin']) expect(all).not.toContain(mot);
+    for (const mot of ['DSI', 'Expression', 'besoin']) expect(all).not.toContain(mot);
     // Ordre de lecture des emplacements : rien d'autre que ce que le dossier demande.
     expect(slots().map((s) => s.slot).sort()).toEqual(
       ['chef_projet', 'code', 'contacts', 'date', 'date_mise_en_service', 'date_remise', 'exploitation', 'nom', 'pieces_a_remettre', 'remis_a', 'reprise', 'reserves_suivies', 'responsable_service', 'sauvegardes', 'service', 'supervision'].sort(),

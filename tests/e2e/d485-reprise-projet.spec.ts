@@ -64,7 +64,7 @@ test('deux profils : ordinateur neuf depuis l’accueil, ancien poste prévenu, 
   let projectId = '';
   let directory = '';
   try {
-    directory = await createWorkspace(page, old, 'Mairie');
+    directory = await createWorkspace(page, old, 'Maison');
     await ensureTestVault(page);
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'École', code: 'ECO', methodKey: 'test.documents' })).id;
@@ -88,7 +88,7 @@ test('deux profils : ordinateur neuf depuis l’accueil, ancien poste prévenu, 
     await page.locator('[data-welcome-restore]').getByRole('button', { name: 'Ouvrir le projet d’un dossier…' }).click();
     await expect(page.locator('[data-welcome-folder]')).toContainText('Créez d’abord votre Espace de travail');
     await shot(page, 'd485-reprise-accueil');
-    await createWorkspace(page, fresh, 'Mairie bis');
+    await createWorkspace(page, fresh, 'Maison bis');
     await ensureTestVault(page);
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Choisir le dossier…' }).click();

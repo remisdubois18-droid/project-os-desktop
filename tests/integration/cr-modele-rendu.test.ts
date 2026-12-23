@@ -80,7 +80,7 @@ const docxBody = () =>
   [p('Réunion {{ref}} — {{objet}}'), p('Participants : {{participants}}'), p('Faits : {{faits}}'), p('Version {{version}} du projet {{projet}}'), '<w:sectPr/>'].join('');
 const odtBody = () => [tp('Réunion {{ref}} — {{objet}}'), tp('Participants : {{participants}}'), tp('Faits : {{faits}}'), tp('Version {{version}} du projet {{projet}}')].join('');
 
-async function minutesTemplate(format: 'docx' | 'odt', name = `CR Mairie ${format}`): Promise<TemplateDetail> {
+async function minutesTemplate(format: 'docx' | 'odt', name = `CR Maison ${format}`): Promise<TemplateDetail> {
   const dir = mkdtempSync(join(env.root, 'modele-'));
   const sourcePath = format === 'docx' ? writeDocx(join(dir, 'cr.docx'), docxBody(), 'Compte rendu') : writeOdt(join(dir, 'cr.odt'), { content: contentXml(odtBody()) });
   const t = await app.call('documents.importTemplate', { sourcePath, name });
@@ -154,7 +154,7 @@ describe('rendu depuis la version publiée', () => {
     const { meetingId, ref } = await meetingWithVersions();
     const t = await minutesTemplate('docx');
     const r = await renderer().render(reader, { templateId: t.id, meetingId, version: 2, format: 'docx' });
-    expect(r).toMatchObject({ extension: 'docx', templateName: 'CR Mairie docx', templateVersion: 1 });
+    expect(r).toMatchObject({ extension: 'docx', templateName: 'CR Maison docx', templateVersion: 1 });
     expect(r.digest).toMatch(/^[0-9a-f]{8}$/);
     const xml = asText(r.bytes, 'docx');
     expect(xml).toContain(ref);

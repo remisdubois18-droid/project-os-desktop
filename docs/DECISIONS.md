@@ -19,7 +19,7 @@ Ce registre évite de transformer une ancienne proposition en exigence confirmé
 | D-06 | Composants open source privilégiés | Vérifier licences et intégrabilité avant sélection. [détail](decisions/D-06.md) |
 | D-07 | IA facultative, de préférence locale lorsque possible | Le produit essentiel reste utilisable sans IA. [détail](decisions/D-07.md) |
 | D-08 | Toute proposition IA qui modifie l'état officiel exige validation humaine | Source, auteur de validation et historique conservés [détail](decisions/D-08.md) |
-| D-09 | La méthodologie Montluçon est une configuration possible du produit | Aucune phase ou règle Montluçon codée en dur dans le noyau. [détail](decisions/D-09.md) |
+| D-09 | La méthodologie d'une organisation est une configuration possible du produit | Aucune phase ou règle propre à une organisation codée en dur dans le noyau. [détail](decisions/D-09.md) |
 | D-10 | Possibilité future de collaboration | Prévoir la séparation des responsabilités sans imposer un serveur en V1 [détail](decisions/D-10.md) |
 | D-11 | Nouveau dépôt de conception pour Project OS | Le code de l'application actuelle n'est pas importé automatiquement. [détail](decisions/D-11.md) |
 | D-12 | Version diffusée = application finie, avec droits d'équipe  | Jalon de sortie revu (`DELIVERY_PLAN.md`) ; versions de travail non diffusées. [détail](decisions/D-12.md) |
@@ -369,9 +369,9 @@ Ce registre évite de transformer une ancienne proposition en exigence confirmé
 
 ## Faits historiques utiles, sans portée universelle
 
-- Dans la méthodologie Montluçon, le livrable autonome `Expression_Besoin` a été retiré et son contenu pertinent fusionné dans la Note de cadrage. Une ancienne référence à ce fichier ne rétablit pas le livrable.
+- Dans une ancienne méthodologie, le livrable autonome `Expression_Besoin` a été retiré et son contenu pertinent fusionné dans la Note de cadrage. Une ancienne référence à ce fichier ne rétablit pas le livrable.
 - Les statuts documentaires historiques de l'application actuelle sont `Brouillon`, `À valider`, `Validé`, `Validé sous réserve`, `Refusé`. Ils ne deviennent pas des statuts universels du nouveau noyau.
-- Les dossiers historiques `04_Lancement` et `06_REALISATION` appartiennent au corpus Montluçon. Leur nommage ne doit pas être changé au cours d'une éventuelle migration sans décision explicite.
+- Les dossiers historiques `04_Lancement` et `06_REALISATION` appartiennent à cet ancien corpus. Leur nommage ne doit pas être changé au cours d'une éventuelle migration sans décision explicite.
 
 ## Pistes étudiées, non retenues comme décisions définitives
 
@@ -397,7 +397,7 @@ décisions confirmées ci-dessus.
 | H-06 | Vérification Windows sur le poste de l'utilisateur (pas de GitHub Actions, confirmé le 2026-09-26) *(confirmée à nouveau, R-10)* | `VERIFICATION_WINDOWS.md` | Procédure |
 
 Les méthodes fournies « simple », « par phases » et « vierge » sont des exemples génériques de produit, modifiables par
-copie ; elles ne contiennent aucune règle Montluçon.
+copie ; elles ne contiennent aucune règle propre à une organisation.
 
 ## Arbitrages à documenter avant la tranche concernée
 
@@ -832,4 +832,5 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-508 | Lecture en échec toujours dite (RCI-03, audit du 21/12/2026, demande 222) : quand une partie d'un écran n'a pas pu être lue, l'écran le dit lui-même, sinon un encart commun le dit, avec « Réessayer » | Choix de la coordination [détail](decisions/D-508.md) |
 | D-509 | Sauvegarde vers un dossier partagé (D-490, suite de D-496 et D-501, demande 227) : elle se prépare en entier sur le poste, puis se pose par le programme à part, sous son nom seulement une fois relue | Choix de la coordination [détail](decisions/D-509.md) |
 | D-510 | Mots finaux (audit du 21/12/2026, demande 221) : « Espace de travail » s'écrit toujours en entier | Choix de la coordination, après l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` [détail](decisions/D-510.md) |
-| D-513 | Apparence « Frise » (23/12/2026) : une seule barre de gauche grise, la page posée dessus comme une feuille blanche ; bouton principal à l'encre ; un blocage est rouge avec une main et passe avant un retard, qui devient jaune ; le tableau de bord dessine les tâches en retard et à venir dans le temps | Choix du propriétaire (23/12/2026), parmi quatre maquettes [détail](decisions/D-513.md) |
+| D-511 | Accord d'un envoi (suite de l'audit du 21/12/2026, demande 235) : l'aperçu d'un courriel, d'une invitation ou d'un dépôt dans Microsoft 365 vaut dix minutes, tant que Project OS reste ouvert, et pour un seul envoi | Choix de la coordination, réversible (`ACCORD_MINUTES`, `src/backend/modules/connectors/accord.ts`) : assez pour relire un compte rendu joint, assez court pour qu'un aperçu oublié ne parte pas [détail](decisions/D-511.md) |
+| D-512 | Aucune trace d'une ville ni d'une autre organisation réelle dans l'application, les méthodes, le guide, les essais et le dépôt, qui est public | Choix du propriétaire du 2026-12-23 (« il faut aucune trace de la ville […] ou autre ») [détail](decisions/D-512.md) |

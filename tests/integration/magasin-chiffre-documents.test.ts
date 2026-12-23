@@ -157,7 +157,7 @@ describe('lire une ancienne version', () => {
     const other = env.makeApp({ settingsDir: join(env.root, 'autre') });
     await other.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre', password: PW });
     await other.call('methods.importDefinition', { definition: noteMethod() });
-    const foreign = await other.call('projects.create', { name: 'Mairie', methodKey: NOTE_METHOD_KEY });
+    const foreign = await other.call('projects.create', { name: 'Maison', methodKey: NOTE_METHOD_KEY });
     const same = await other.call('documents.importFile', { projectId: foreign.id, typeKey: 'note', sourcePath: received('texte/note.docx', 'note.docx'), title: 'Même contenu' });
     expect(same.versions[0]!.sha256).toBe(v1!.sha256);
     const bad = Buffer.from(good);
@@ -201,7 +201,7 @@ it('contenu retenu par un autre programme : l’Espace de travail s’ouvre, la 
 
 it('la table des contenus suit les colonnes : espace complet, puis document et projets effacés ; un contenu partagé reste', async () => {
   const a = await newProject('École');
-  const b = await newProject('Mairie');
+  const b = await newProject('Maison');
   const one = await importDoc(a, received('texte/note.docx', 'note.doc'));
   await app.call('documents.importVersion', { documentId: one.item.id, sourcePath: next() });
   await app.call('documents.importVersion', { documentId: one.item.id, sourcePath: next('note-2.doc') });

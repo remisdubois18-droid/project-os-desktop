@@ -305,7 +305,7 @@ export function cellValues(grid: SheetGrid, edits: readonly { ref: string; value
       return { line: at.line, col: at.col, value: value.trim() };
     }
     if (c.kind === 'empty') {
-      // Zéro de tête (« 03100 », « 0612345678 ») : un code, gardé en texte. Point décimal : refusé comme pour un nombre.
+      // Zéro de tête (« 01234 », « 0612345678 ») : un code, gardé en texte. Point décimal : refusé comme pour un nombre.
       if (/^-?0\d/.test(value.trim())) return { line: at.line, col: at.col, value };
       if (DOT_DECIMAL.test(value.trim())) throw new SheetCellError(numberMotif(e.ref));
       const n = parseFrenchNumber(value);

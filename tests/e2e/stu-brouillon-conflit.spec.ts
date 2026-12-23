@@ -1,5 +1,5 @@
 /**
- * stu-T5a — Brouillon jamais écrasé en silence (REV-ST-3 e), dans l'application réelle : le brouillon « Méthode Mairie » est
+ * stu-T5a — Brouillon jamais écrasé en silence (REV-ST-3 e), dans l'application réelle : le brouillon « Méthode Maison » est
  * ouvert au Studio ; une autre fenêtre l'enregistre entre-temps (appel par le pont, même contrat que les écrans) ;
  * « Enregistrer le brouillon » ouvre « Brouillon modifié ailleurs » sans rien écraser ; « Copier la mienne dans un nouveau
  * brouillon » range ma version dans la version 1.1.0 et reprend l'autre ici ; second conflit tranché par « Garder la mienne » ;
@@ -27,19 +27,19 @@ test('brouillon modifié ailleurs : rien d’écrasé ; copier, garder, prendre 
   const s = sandbox();
   let { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
-  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Mairie'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Maison');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Maison'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const dialog = page.getByRole('dialog');
 
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
-  await dialog.getByLabel('Nom de la méthode').fill('Méthode Mairie');
+  await dialog.getByLabel('Nom de la méthode').fill('Méthode Maison');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   // La description de la méthode est dans les réglages avancés, partie « Général ».
   await ouvrirReglagesDetailles(page);
@@ -95,7 +95,7 @@ test('brouillon modifié ailleurs : rien d’écrasé ; copier, garder, prendre 
   await app.close();
   ({ app, page } = await launch(s));
   await rubrique(page, 'Méthodes');
-  await page.getByRole('button', { name: 'Modifier « Méthode Mairie » v1.1.0' }).click();
+  await page.getByRole('button', { name: 'Modifier « Méthode Maison » v1.1.0' }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Général', exact: true }).click();
   await expect(page.getByLabel('Description')).toHaveValue('Ma version');

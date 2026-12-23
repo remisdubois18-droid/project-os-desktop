@@ -34,9 +34,9 @@ export const AZURE_DEVOPS_SERVER_DESCRIPTOR: RestSourceDescriptor = {
   version: 1,
   label: 'Azure DevOps Server : éléments de travail',
   family: 'Gestion de projet',
-  baseUrl: { suggested: null, hint: 'Adresse de votre collection Azure DevOps Server (par exemple https://devops.ma-collectivite.fr/tfs/MaCollection), sans le projet ni « /_apis ».' },
+  baseUrl: { suggested: null, hint: 'Adresse de votre collection Azure DevOps Server (par exemple https://devops.mon-organisation.fr/tfs/MaCollection), sans le projet ni « /_apis ».' },
   auth: ['basic'],
-  tokenHint: 'Adresse de base : celle de votre collection (par exemple https://devops.ma-collectivite.fr/tfs/MaCollection). Identifiant : un mot quelconque non vide (par exemple « pat »). Jeton : votre jeton d’accès personnel (Paramètres utilisateur, Jetons d’accès personnels), en lecture des éléments de travail. Rien n’est renvoyé à Azure DevOps.',
+  tokenHint: 'Adresse de base : celle de votre collection (par exemple https://devops.mon-organisation.fr/tfs/MaCollection). Identifiant : un mot quelconque non vide (par exemple « pat »). Jeton : votre jeton d’accès personnel (Paramètres utilisateur, Jetons d’accès personnels), en lecture des éléments de travail. Rien n’est renvoyé à Azure DevOps.',
   resource: {
     path: '{project}/_apis/wit/reporting/workitemrevisions',
     params: [{ key: 'project', label: 'Projet (nom exact)', pattern: '[A-Za-z0-9À-ÿ_. \\-]+' }],

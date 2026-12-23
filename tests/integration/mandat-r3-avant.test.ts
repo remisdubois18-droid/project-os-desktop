@@ -60,7 +60,7 @@ describe('modalité et lien d’accès (RD-1a)', () => {
 
   it('lien refusé à la planification (javascript:, file:, courriel) : VALIDATION, aucune réunion créée', async () => {
     const before = (await call('meetings.list', { projectId })).length;
-    for (const bad of ['javascript:alert(1)', 'file:///C:/Users/claire/reunion.lnk', 'mailto:claire@mairie.example']) {
+    for (const bad of ['javascript:alert(1)', 'file:///C:/Users/claire/reunion.lnk', 'mailto:claire@maison.example']) {
       await expect(call('meetings.schedule', { projectId, title: 'Mauvais lien', date: '2026-12-15', modality: 'remote', accessLink: bad })).rejects.toMatchObject({ code: 'VALIDATION', message: MEETING_ACCESS_LINK_REFUSAL });
     }
     expect((await call('meetings.list', { projectId })).length).toBe(before);

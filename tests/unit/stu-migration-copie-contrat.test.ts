@@ -11,16 +11,16 @@ const ID = '01HZZZZZZZZZZZZZZZZZZZZZZZ';
 describe('stu-C2 : contrat de la migration vers une copie', () => {
   it('`toKey` facultatif, accepté par le plan et la migration ; appels existants inchangés', () => {
     expect(coreParams['projects.migrationPlan'].safeParse({ id: ID, toVersion: '1.0.0' }).success).toBe(true);
-    expect(coreParams['projects.migrationPlan'].safeParse({ id: ID, toVersion: '1.0.0', toKey: 'user.mairie' }).success).toBe(true);
+    expect(coreParams['projects.migrationPlan'].safeParse({ id: ID, toVersion: '1.0.0', toKey: 'user.maison' }).success).toBe(true);
     expect(coreParams['projects.migrate'].safeParse({ id: ID, rev: 3, toVersion: '1.0.0' }).success).toBe(true);
-    expect(coreParams['projects.migrate'].safeParse({ id: ID, rev: 3, toVersion: '1.0.0', toKey: 'user.mairie', stateMappings: {} }).success).toBe(true);
+    expect(coreParams['projects.migrate'].safeParse({ id: ID, rev: 3, toVersion: '1.0.0', toKey: 'user.maison', stateMappings: {} }).success).toBe(true);
   });
 
   it('`toKey` vide ou trop long refusé ; propriété inconnue toujours refusée (schéma strict)', () => {
     expect(coreParams['projects.migrationPlan'].safeParse({ id: ID, toVersion: '1.0.0', toKey: '' }).success).toBe(false);
-    expect(coreParams['projects.migrationPlan'].safeParse({ id: ID, toVersion: '1.0.0', toKey: 'User Mairie' }).success).toBe(false);
+    expect(coreParams['projects.migrationPlan'].safeParse({ id: ID, toVersion: '1.0.0', toKey: 'User Maison' }).success).toBe(false);
     expect(coreParams['projects.migrationPlan'].safeParse({ id: ID, toVersion: '1.0.0', toKey: 'x'.repeat(121) }).success).toBe(false);
-    expect(coreParams['projects.migrationPlan'].safeParse({ id: ID, toVersion: '1.0.0', toMethod: 'user.mairie' }).success).toBe(false);
+    expect(coreParams['projects.migrationPlan'].safeParse({ id: ID, toVersion: '1.0.0', toMethod: 'user.maison' }).success).toBe(false);
     expect(coreParams['projects.migrate'].safeParse({ id: ID, rev: 3, toVersion: '1.0.0', fromKey: 'builtin.simple' }).success).toBe(false);
   });
 });

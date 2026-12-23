@@ -20,7 +20,6 @@ import { unfoldIcs } from '../../src/core/connectors/ics';
 import { readableCalendar, readableMessage } from '../../src/core/connectors/send-choice';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
-import { debutDeMinute } from '../helpers/minute';
 
 let sim: SimulatedMail;
 let env: TestEnv;
@@ -43,7 +42,7 @@ beforeEach(async () => {
   sim.fail = {};
   sim.mode = {};
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
+  app = env.makeApp({ secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
   meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité de pilotage', date: '2026-11-17' })).meeting.id;
@@ -67,7 +66,7 @@ const invite = (over: Record<string, unknown> = {}, inv: Record<string, unknown>
   subject: 'Comité de pilotage',
   body: 'Ordre du jour : budget, planning.',
   meetingId,
-  invitation: { start: '2026-11-17T14:00', end: '2026-11-17T15:30', timeZone: 'Europe/Paris', location: 'Salle 2, mairie', ...inv },
+  invitation: { start: '2026-11-17T14:00', end: '2026-11-17T15:30', timeZone: 'Europe/Paris', location: 'Salle 2, maison', ...inv },
   ...over,
 });
 const preview = (input: unknown) => loose()('connectors.mailPreviewSend', input) as Promise<{ message: string; size: number; fingerprint: string; to: string[] }>;
@@ -110,7 +109,7 @@ describe('US-021 — invitation par la messagerie du projet (SMTP)', () => {
     expect(ics).toContain('DTSTART;TZID=Europe/Paris:20261117T140000');
     expect(ics).toContain('DTEND;TZID=Europe/Paris:20261117T153000');
     expect(ics).toContain('SUMMARY:Comité de pilotage');
-    expect(ics).toContain('LOCATION:Salle 2\\, mairie');
+    expect(ics).toContain('LOCATION:Salle 2\\, maison');
     expect(ics).toContain('DESCRIPTION:Ordre du jour : budget\\, planning.');
     expect(ics).toContain('ORGANIZER:mailto:projet@exemple.test');
     expect(ics).toContain('ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:alice@exemple.test');

@@ -27,7 +27,7 @@ describe('Doc-B2 — livrables proposés depuis le projet', () => {
     // x-e (mandat D-288) : dossier d'exploitation ajouté à la fin (essai recalé, dit dans la note x-e).
     expect(PROJECT_DELIVERABLES.map((d) => d.key)).toEqual(['generique.note_cadrage', 'generique.releve_decisions', 'generique.pv_mep', 'generique.dossier_exploitation']);
     for (const d of PROJECT_DELIVERABLES) expect(LIBRARY.some((t) => t.key === d.key)).toBe(true);
-    expect(JSON.stringify(PROJECT_DELIVERABLES)).not.toMatch(/expression.?besoin|montlu/i);
+    expect(JSON.stringify(PROJECT_DELIVERABLES)).not.toMatch(/expression.?besoin/i);
   });
 
   it('relevé de décisions (hybride 1.0.0) : tout se relie par le nom, liste des décisions comprise, filtre « tous »', () => {

@@ -5,7 +5,7 @@
  * 1.8.0 = 1.7.0 + mots de la navigation en cinq parties (D-348, suite de D-359 ; D-362) : la description dit où se trouve chaque
  * chose dans le menu du projet (Piloter, Gouverner, Produire) et nomme « Marchés et achats » comme la rubrique ; « l'onglet « X » »
  * devient « la rubrique « X » » (« Méthodes » reste le nom de la rubrique du Studio : ce mot ne change pas). Aucun type,
- * champ, état, vue, phase ni réglage ne change : un projet passe de la 1.7.0 à la 1.8.0 sans perte. Aucune règle Montluçon.
+ * champ, état, vue, phase ni réglage ne change : un projet passe de la 1.7.0 à la 1.8.0 sans perte. Aucune règle propre à une organisation.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 

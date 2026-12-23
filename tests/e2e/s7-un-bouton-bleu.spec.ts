@@ -51,12 +51,12 @@ test('C1 : au plus un bouton bleu sur chaque page ; NOV-22 : phrases courtes, sa
   await fenetre(app, 1366, 768, 1);
   await mesurer(page, 'Ouverture / premier lancement');
 
-  await page.getByLabel('Nom de l’Espace de travail').fill('DSI Ville');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Bureau Projets');
   await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('DSI Ville');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Bureau Projets');
   await mesurer(page, 'Ouverture / espace neuf');
   const plusTard = page.getByRole('button', { name: 'Plus tard' });
   if (await plusTard.count()) await plusTard.first().click();

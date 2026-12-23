@@ -37,7 +37,7 @@ Attribués à ce chantier :
 
 - src/backend/modules/connectors/mail-service.ts, microsoft/service.ts, microsoft/service-suite.ts et leur migration s'il en faut une
 - src/renderer/components/send-by-mail/ et src/renderer/features/connectors/microsoft/ : seulement les phrases qui parlent de durée
-- les essais des envois ; `tests/helpers/minute.ts` peut disparaître s'il ne sert plus
+- les essais des envois ; `minute.ts` (aide des essais) peut disparaître s'il ne sert plus
 
 À ne pas modifier :
 

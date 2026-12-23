@@ -35,8 +35,8 @@ interface Seen { boxes: Box[]; attached: boolean[]; opened: string[]; windows: n
 interface Stub { boxes: Box[]; attached: boolean[]; opened: string[]; answer: number; hold: Promise<void> | null; release: () => void }
 
 const TEXT =
-  'voir [le site](HTTPS://Exemple.FR/page?q=1) puis [https://banque.fr](https://autre.fr/x) et [intranet](http://intranet.mairie.example/) ou ' +
-  '[écrire](mailto:jean.dupont@mairie.example) ; [x](javascript:alert(1)) [y](https://a.fr@b.fr)';
+  'voir [le site](HTTPS://Exemple.FR/page?q=1) puis [https://banque.fr](https://autre.fr/x) et [intranet](http://intranet.maison.example/) ou ' +
+  '[écrire](mailto:jean.dupont@maison.example) ; [x](javascript:alert(1)) [y](https://a.fr@b.fr)';
 
 async function setup(s: Sandbox) {
   const { app, page } = await launch(s);
@@ -166,12 +166,12 @@ test('lien en lecture : bouton sans adresse dans la page, confirmation posée pa
   state = await seen(app);
   expect(state.boxes[3]).toMatchObject({
     type: 'warning',
-    message: 'Ouvrir intranet.mairie.example ?',
-    detail: 'http://intranet.mairie.example/\n\nCe lien ouvre votre navigateur.\nAdresse non chiffrée : ce que vous y envoyez peut être lu en chemin.',
+    message: 'Ouvrir intranet.maison.example ?',
+    detail: 'http://intranet.maison.example/\n\nCe lien ouvre votre navigateur.\nAdresse non chiffrée : ce que vous y envoyez peut être lu en chemin.',
   });
-  expect(state.boxes[4]).toMatchObject({ message: 'Écrire à jean.dupont@mairie.example ?', detail: 'mailto:jean.dupont@mairie.example\n\nCe lien ouvre votre messagerie.' });
+  expect(state.boxes[4]).toMatchObject({ message: 'Écrire à jean.dupont@maison.example ?', detail: 'mailto:jean.dupont@maison.example\n\nCe lien ouvre votre messagerie.' });
   expect(state.boxes[0]!.detail).not.toContain('non chiffrée');
-  expect(state.opened).toEqual(['https://exemple.fr/page?q=1', 'https://autre.fr/x', 'http://intranet.mairie.example/', 'mailto:jean.dupont@mairie.example']);
+  expect(state.opened).toEqual(['https://exemple.fr/page?q=1', 'https://autre.fr/x', 'http://intranet.maison.example/', 'mailto:jean.dupont@maison.example']);
 
   // Une seule confirmation à la fois : pendant qu'une est ouverte, tout autre appel rend { opened: false }, sans seconde fenêtre.
   await app.evaluate(() => {

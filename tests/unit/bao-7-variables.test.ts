@@ -6,7 +6,7 @@
  * - Sans `report`, le rendu de chacun des seize textes fournis (quatre formats) est identique à l'octet à celui d'avant
  *   BAO-7 : empreinte relevée sur `claude/bao-7-meteo-rapport` à `0ece8f8` (code des communications inchangé depuis
  *   `4963815`), avant toute modification de `context.ts`.
- * - Texte `rapport_comite` ajouté en fin de liste : neutre, brouillon, toutes ses variables connues, aucune règle Montluçon,
+ * - Texte `rapport_comite` ajouté en fin de liste : neutre, brouillon, toutes ses variables connues, aucune règle d'une organisation,
  *   jamais `Expression_Besoin`. Prochaines échéances : `{{prochaine_action}}` et `{{prochaine_reunion}}` existantes.
  */
 import { createHash } from 'node:crypto';
@@ -115,7 +115,7 @@ describe('BAO-7 — texte fourni « Rapport d’avancement ou de comité »', ()
   });
   it('neutre : aucune règle d’une organisation, jamais `Expression_Besoin`', () => {
     const all = `${t!.title} ${t!.purpose} ${t!.subject} ${t!.body}`;
-    expect(all).not.toMatch(/Montlu[cç]on|Expression_Besoin|expression de besoin|DSI|mairie/i);
+    expect(all).not.toMatch(/Expression_Besoin|expression de besoin|DSI/i);
   });
   it('rendu complet avec un point : aucune variable inconnue, seules les valeurs absentes restent à compléter', () => {
     const r = renderCommunication(t!, buildCommunicationContext({ ...fixtureInput(), report: REPORT }), 'text');

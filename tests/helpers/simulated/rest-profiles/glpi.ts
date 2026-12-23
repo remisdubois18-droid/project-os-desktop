@@ -60,7 +60,7 @@ export function glpiTickets(n: number, from = 1, project = 12, status = 2): Glpi
       solveDate: null,
       closeDate: null,
       dateMod: '2026-12-01 10:00:00',
-      entity: 'Entité racine > Mairie',
+      entity: 'Entité racine > Maison',
       projects: [project],
       requester: 'Camille Durand',
       content: 'Texte libre du ticket.',

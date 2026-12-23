@@ -115,7 +115,7 @@ const PERMUTED_GAP = /^[ \u00A0\u202F,'’-]{1,3}$/u;
 
 /** Espace, espace insécable, espace fine insécable. */
 const SP = String.raw`   `;
-/** Courriel : lettres accentuées comprises (« hélène@mairie-montluçon.example ») ; commencé en tête d'un mot seulement (SEC-N19 : sinon une longue suite de lettres sans « @ » était relue depuis chaque lettre). */
+/** Courriel : lettres accentuées comprises (« hélène@société-modèle.example ») ; commencé en tête d'un mot seulement (SEC-N19 : sinon une longue suite de lettres sans « @ » était relue depuis chaque lettre). */
 const EMAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 /** Même motif, essayé seulement juste à la fin d'un courriel déjà trouvé (« a@b.fr_marie@x.fr » : deux courriels collés). */
 const EMAIL_AT = new RegExp(EMAIL.source.replace(/^\(\?<!\[[^\]]*\]\)/u, ''), 'uy');
@@ -542,11 +542,11 @@ function givenNamesOf(name: string): string[] {
 
 /**
  * Civilités qui annoncent un nom (D-344) : « M. Dupont », « Mme Durand », « madame Sophie Bernard », « MME DURAND »,
- * « M.Dupont », « Mme. Durand », « Dr Petit », « Me Garnier », « M. J. Dupont », « M. le Maire Jean Dupont »,
+ * « M.Dupont », « Mme. Durand », « Dr Petit », « Me Garnier », « M. J. Dupont », « M. le Directeur Jean Dupont »,
  * « MM. Dupont et Durand ». Le nom qui suit (initiales permises, puis un à quatre mots à capitale initiale, particule
  * permise) est tenu pour une personne **même s'il n'est pas dans la liste** ; il est alors cherché partout dans le texte,
  * **écrit avec une capitale** (« Dupont » seul plus loin ; jamais « lundi » ni « claire » en minuscules). Un titre ou une
- * fonction après la civilité est sauté (« M. le Maire Jean Dupont ») ; seul, il n'est pas un nom (« M. le Maire a signé »).
+ * fonction après la civilité est sauté (« M. le Directeur Jean Dupont ») ; seul, il n'est pas un nom (« M. le Directeur a signé »).
  */
 const SPACE = String.raw`[   ]`;
 /** Abréviations : point facultatif, puis une espace (ou rien après un point : « M.Dupont ») ; en capitales aussi. */
@@ -561,10 +561,10 @@ const CIVILITY_INITIAL = String.raw`\p{Lu}\.(?:${SPACE}|-)?`;
 const CIVILITY_WORD = String.raw`(?:${CIVILITY_PARTICLE})?(?:[dDlL]['’])?\p{Lu}[\p{L}'’-]*`;
 /** Initiales (deux au plus) puis un à quatre mots. */
 const CIVILITY_NAME = new RegExp(String.raw`^(?:${CIVILITY_INITIAL}){0,2}${CIVILITY_WORD}(?:${SPACE}+${CIVILITY_WORD}){0,3}`, 'u');
-/** Article et titre sautés après une civilité (« le Maire », « la Directrice générale »). */
+/** Article et titre sautés après une civilité (« le Directeur », « la Directrice générale »). */
 const CIVILITY_TITLE = new RegExp(String.raw`^(?:(?:le|la|les)${SPACE}+|l['’])?([\p{L}-]+)${SPACE}+`, 'iu');
 const CIVILITY_NEXT = new RegExp(String.raw`^(?:${SPACE}*,${SPACE}*|${SPACE}+(?:et|&)${SPACE}+)`, 'u');
-/** Titres et fonctions qui suivent une civilité sans être un nom (« M. le Maire », « Madame la Directrice »). */
+/** Titres et fonctions qui suivent une civilité sans être un nom (« M. le Directeur », « Madame la Directrice »). */
 const NOT_A_NAME = new Set([
   'maire', 'directeur', 'directrice', 'president', 'presidente', 'adjoint', 'adjointe', 'chef', 'responsable', 'personne', 'prefet', 'prefete', 'ministre',
   'depute', 'deputee', 'senateur', 'senatrice', 'conseiller', 'conseillere', 'delegue', 'deleguee', 'secretaire', 'gerant', 'gerante', 'juge', 'tresorier',
@@ -581,7 +581,7 @@ const NAME_STOP = new Set(['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 's
 /** Nom écrit après une civilité, à partir de `at` ; titres sautés, mots d'arrêt retirés. */
 function nameAt(text: string, at: number): { written: string; end: number } | null {
   let pos = at;
-  // Article et titres sautés (trois au plus) : « le Maire », « la Directrice générale », « le Professeur ».
+  // Article et titres sautés (trois au plus) : « le Directeur », « la Directrice générale », « le Professeur ».
   for (let n = 0; n < 3; n += 1) {
     const t = CIVILITY_TITLE.exec(text.slice(pos));
     if (!t || !NOT_A_NAME.has(normalizeLabel(t[1]!).split(' ')[0] ?? '')) break;
@@ -829,8 +829,8 @@ function patternHits(text: string, known: KnownData): Hit[] {
     // Une particule laissée en fin (« rue de la Paix et ») n'appartient pas à l'adresse.
     for (let tail = /[ ]+([\p{L}]+)$/u.exec(text.slice(m.index, end)); tail && STREET_PARTICLES.has(tail[1]!.toLowerCase()); tail = /[ ]+([\p{L}]+)$/u.exec(text.slice(m.index, end))) end -= tail[0].length;
     const city = POSTCODE_CITY.exec(text.slice(end));
-    // Sans numéro, une voie n'est une adresse que suivie de son code postal (« rue Victor Hugo, 03100 Montluçon ») :
-    // « la rue est barrée », « en cours de validation » ou « place de la Mairie » restent.
+    // Sans numéro, une voie n'est une adresse que suivie de son code postal (« rue Victor Hugo, 01234 Exempleville ») :
+    // « la rue est barrée », « en cours de validation » ou « place du Marché » restent.
     if (m[1] === undefined && !city) continue;
     if (city) end += city[0].length;
     hits.push({ start: m.index, end, kind: 'address', key: normalizeLabel(text.slice(m.index, end)) });

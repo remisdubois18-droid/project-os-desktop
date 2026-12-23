@@ -217,7 +217,7 @@ describe('bibliothèque standard', () => {
 
   it('générique : aucun terme propre à une organisation', () => {
     const all = JSON.stringify(STANDARD_COMMUNICATIONS);
-    expect(all).not.toMatch(/Montluçon|DSI|Mairie|Expression_Besoin/i);
+    expect(all).not.toMatch(/DSI|Expression_Besoin/i);
   });
 
   it('chaque standard se rend dans les quatre formats avec des valeurs réelles, sans accolade restante', () => {

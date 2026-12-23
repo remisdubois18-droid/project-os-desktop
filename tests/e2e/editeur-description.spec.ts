@@ -377,7 +377,7 @@ test('éditeur : lien posé par la barre et par Ctrl+K, adresse refusée dite en
   await bar.getByRole('button', { name: 'Lien', exact: true }).click();
   await expect(linkDialog.getByLabel('Texte du lien')).toHaveValue('courriel');
   await expect(linkDialog.getByLabel('Adresse')).toBeFocused();
-  await page.keyboard.type('mailto:jean.dupont@mairie.example');
+  await page.keyboard.type('mailto:jean.dupont@maison.example');
   await page.keyboard.press('Enter');
   await expect(linkDialog).toBeHidden();
   await expect(editorOf(dialog).locator('.rich-editor-link')).toHaveCount(2);
@@ -396,7 +396,7 @@ test('éditeur : lien posé par la barre et par Ctrl+K, adresse refusée dite en
   await expect(dialog).toBeVisible();
 
   // Le texte stocké : la grammaire décidée, adresses normalisées.
-  const TEXT = 'voir [le site](https://exemple.fr/page) et [courriel](mailto:jean.dupont@mairie.example)';
+  const TEXT = 'voir [le site](https://exemple.fr/page) et [courriel](mailto:jean.dupont@maison.example)';
   await bar.getByRole('button', { name: MARKS_MODE, exact: true }).click();
   const area = dialog.locator('textarea#item-f-description');
   await expect(area).toHaveValue(TEXT);

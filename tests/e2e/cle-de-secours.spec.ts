@@ -78,7 +78,7 @@ test('créer la clé de secours, oublier le mot de passe, rouvrir : au clavier e
   try {
     await page.evaluate(`localStorage.setItem('projectos.ui.text-size', 'tres-grande')`);
     await page.reload();
-    const dir = await createWorkspace(page, s, 'Mairie');
+    const dir = await createWorkspace(page, s, 'Maison');
     await expect(page.locator('html')).toHaveAttribute('data-text-size', 'tres-grande');
     await page.evaluate(PROBE);
 
@@ -107,7 +107,7 @@ test('créer la clé de secours, oublier le mot de passe, rouvrir : au clavier e
     await press(page, 'Imprimer la feuille…');
     const printed = await page.evaluate<string[]>('window.__printed');
     expect(printed).toHaveLength(1);
-    for (const t of [...words, mark, 'Mairie', 'J’ai ma clé de secours']) expect(printed[0]).toContain(t);
+    for (const t of [...words, mark, 'Maison', 'J’ai ma clé de secours']) expect(printed[0]).toContain(t);
     for (const t of [WS_PW, dir, 'Imprimer la feuille']) expect(printed[0]).not.toContain(t);
     // Imprimée, elle tient sur une page.
     await page.evaluate(`document.documentElement.classList.add('pos-printing'); document.querySelector('[data-recovery-sheet]').setAttribute('data-print-active', '')`);
@@ -177,7 +177,7 @@ test('créer la clé de secours, oublier le mot de passe, rouvrir : au clavier e
     ({ app, page } = await launch(s));
     await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’Espace de travail').fill(NEW_PW);
     await page.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
     await app.close();
     // Ni l'espace, ni les réglages, ni les fichiers de la fenêtre (stockage, caches) ne portent les mots.
     expect(filesWithWords(s.root, words)).toEqual([]);

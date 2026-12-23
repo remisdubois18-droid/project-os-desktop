@@ -236,7 +236,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     }
     // Un seul champ est déplié à la fois (le dernier ajouté) : « Canal » se déplie pour recevoir ses options.
     await page.getByRole('button', { name: 'Modifier le champ Canal' }).click();
-    await remplirOptions(page, 'Canal', ['Réunion publique', 'Courrier', 'Registre en mairie']);
+    await remplirOptions(page, 'Canal', ['Réunion publique', 'Courrier', 'Registre papier']);
 
     await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Vues', exact: true }).click();

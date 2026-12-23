@@ -57,8 +57,8 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   // --- Accueil (UX-N03, UX-N04) ---
   await expect(page.getByLabel('Nom de l’Espace de travail')).toBeVisible();
   await expect(page.getByText(/12 caractères au minimum/)).toBeVisible();
-  await page.getByLabel('Nom de l’Espace de travail').fill('DSI Ville');
-  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'DSI Ville'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Bureau Projets');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Bureau Projets'));
   await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('court');
   await page.locator('#ws-password2').fill('court');
@@ -86,7 +86,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   mesures['accueil-creer-bas'] = Math.round(boite.y + boite.height);
   expect.soft(boite.y + boite.height, 'Accueil : bas de « Créer l’espace »').toBeLessThanOrEqual(HAUTEUR);
   await creerEspace.click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('DSI Ville');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Bureau Projets');
   const plusTard = page.getByRole('button', { name: 'Plus tard' });
   if (await plusTard.count()) await plusTard.first().click();
 

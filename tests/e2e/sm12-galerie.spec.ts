@@ -229,17 +229,17 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   await expect(dialog).toBeHidden();
 
   // Importer un fichier : le fichier est lu, puis importé.
-  const fichier = fichierDeMethode(s, 'user.mairie', 'Méthode Mairie');
+  const fichier = fichierDeMethode(s, 'user.maison', 'Méthode Maison');
   await bouton(band, 'Importer un fichier').click();
   await choisirFichier(dialog, fichier, 'open');
-  await expect(dialog.getByLabel('Aperçu du fichier de méthode')).toContainText('Méthode Mairie');
+  await expect(dialog.getByLabel('Aperçu du fichier de méthode')).toContainText('Méthode Maison');
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('heading', { name: /Méthode Mairie v1\.0\.0/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Méthode Maison v1\.0\.0/ })).toBeVisible();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await cartesCompletes(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Importées (1)', exact: true })).toBeVisible();
-  expect(await nomsDesCartes(rubrique(page, 'imported'))).toEqual(['Méthode Mairie']);
+  expect(await nomsDesCartes(rubrique(page, 'imported'))).toEqual(['Méthode Maison']);
   await app.close();
 });
 
