@@ -9,8 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import type { GestureName } from '../../src/backend/shared/gestures';
+import { FOLDER_ID } from '../../src/backend/shared/inspect';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
-import { PENDING_WRITES_DIR, PENDING_WRITES_RULES, pendingWritesOf } from '../../src/backend/workspace/pending-writes';
+import { PENDING_WRITES_DIR, PENDING_WRITES_RULES, pendingWritesOf, type PendingLine } from '../../src/backend/workspace/pending-writes';
 import { DIGEST_REUSE } from '../../src/backend/modules/documents/service-support';
 import { SET_ASIDE_DIR } from '../../src/backend/workspace/orphan-files';
 import { SHARE_RUN_HOOKS } from '../../src/backend/workspace/share-run';
@@ -330,6 +331,52 @@ describe('réglage du carnet', () => {
     expect(contenu()).toEqual(avant);
     expect(carnet()).toEqual([]);
     expect(misDeCote()).toEqual([]);
+  });
+
+
+  /** Version coupée après son arrivée ; au retour, la date de création du dossier n'est plus celle qui a été notée. */
+  async function dateQuiBouge(): Promise<string> {
+    const doc = (await produire()).document;
+    Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+    await refus(nouvelleVersion(doc.item.id));
+    Object.assign(partage, { muetA: null, faitQuandMeme: false });
+    partage.retour();
+    const { lines } = pendingWritesOf(app.requireSession()) as unknown as { lines: Map<string, PendingLine> };
+    for (const line of lines.values()) line.root = { ...line.root, born: '1' };
+    await regler();
+    return doc.item.id;
+  }
+
+  it('Samba sans « store dos attributes » : la date de création du dossier a bougé, tout est remis comme avant', async () => {
+    const avant = FOLDER_ID.hasSerial;
+    FOLDER_ID.hasSerial = true;
+    try {
+      const documentId = await dateQuiBouge();
+      expect(carnet()).toEqual([]);
+      await nouvelleVersion(documentId);
+      await daccord('retour');
+    } finally {
+      FOLDER_ID.hasSerial = avant;
+    }
+  });
+
+  it('dossier impossible à reconnaître : le document se lit, s’ouvre et s’exporte ; une nouvelle version dit pourquoi elle attend', async () => {
+    const avant = FOLDER_ID.hasSerial;
+    FOLDER_ID.hasSerial = false;
+    try {
+      const documentId = await dateQuiBouge();
+      expect(carnet()).toHaveLength(1);
+      const partagé = contenu();
+      expect((await app.call('documents.previewFile', { documentId })).paragraphs.join()).toContain('Note');
+      expect(existsSync((await app.call('documents.pathToOpen', { documentId })).path)).toBe(true);
+      await app.call('documents.exportNative', { documentId, format: 'original', targetPath: join(env.root, 'ailleurs.odt') });
+      expect(existsSync(join(env.root, 'ailleurs.odt'))).toBe(true);
+      expect((await refus(nouvelleVersion(documentId))).message).toMatch(/n’est pas reconnu.*lire et exporter/);
+      expect(contenu()).toEqual(partagé);
+      await produire('Un autre');
+    } finally {
+      FOLDER_ID.hasSerial = avant;
+    }
   });
 
   it('dossier du document effacé par quelqu’un : la ligne n’attend pas pour rien', async () => {
