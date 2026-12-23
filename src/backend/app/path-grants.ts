@@ -69,6 +69,8 @@ export interface PathGrantsOptions {
   freeRoots?: readonly string[] | null;
   /** Nombre d'accords gardés au plus (les plus anciens partent d'abord). */
   max?: number;
+  /** Chemin d'un autre disque ou d'un serveur (D-490) : jamais touché d'ici, son texte seul le compare. */
+  away?: (path: string) => boolean;
 }
 
 /** Chemin avec un segment `..` : refusé avant toute lecture. */
@@ -93,6 +95,7 @@ export class PathGrants {
   private readonly ttl: number;
   private readonly maxMs: number;
   private readonly max: number;
+  private readonly away: (path: string) => boolean;
   private readonly freeRoots: string[];
   /** Accords d'écriture d'un fichier réservés par un appel en cours (clé : l'objet des paramètres de l'appel). */
   private readonly reserved = new WeakMap<object, Grant[]>();
@@ -105,6 +108,7 @@ export class PathGrants {
     this.ttl = opts.ttlMs ?? PATH_GRANT_TTL_MS;
     this.maxMs = opts.maxMs ?? PATH_GRANT_MAX_MS;
     this.max = opts.max ?? 500;
+    this.away = opts.away ?? (() => false);
     this.freeRoots = (opts.freeRoots ?? []).filter((r) => isAbsolute(r)).map((r) => this.canon(r));
   }
 
@@ -282,7 +286,7 @@ export class PathGrants {
       for (const p of pending) {
         try {
           const list = await known(method, p.key);
-          if (list.some((k) => typeof k === 'string' && this.absolute(k) && (this.textOf(k) === this.textOf(p.path) || (!facts.has(p.path) && this.canon(k) === p.target)))) continue;
+          if (list.some((k) => typeof k === 'string' && this.absolute(k) && (this.textOf(k) === this.textOf(p.path) || (!facts.has(p.path) && !this.away(k) && this.canon(k) === p.target)))) continue;
         } catch {
           /* chemins connus illisibles : refus ci-dessous */
         }

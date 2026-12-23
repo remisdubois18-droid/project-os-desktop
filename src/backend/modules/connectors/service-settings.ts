@@ -14,6 +14,7 @@ import { jsonEqual } from '../../../core/domain/canonical';
 import { findType } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
 import { icsTable } from '../../../core/imports/ics';
+import { locationOf } from '../../shared/location';
 import { isWithinDirectory } from '../../util/paths';
 import { parseJson } from '../../util/json';
 import { requireRev } from '../core/errors';
@@ -220,7 +221,8 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       // distante. Source (CF1a) : la **même** source seulement (même adresse de base, même genre, même descripteur et mêmes valeurs).
       .find((c) => {
         if (c.id === selfId) return false;
-        if (!remote) return c.transport !== 'webdav' && isWithinDirectory(c.file_path, filePath) && isWithinDirectory(filePath, c.file_path);
+        // Un fichier d'un autre emplacement n'est pas touché : son serveur est peut-être coupé (D-490).
+        if (!remote) return c.transport !== 'webdav' && locationOf(c.file_path) === locationOf(filePath) && isWithinDirectory(c.file_path, filePath) && isWithinDirectory(filePath, c.file_path);
         if (c.transport !== 'webdav' || c.file_path !== filePath) return false;
         const other = parseJson<{ kind?: unknown; source?: unknown } | null>(c.remote ?? 'null', null);
         if (!source && !isSourceKind(other?.kind)) return true;

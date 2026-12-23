@@ -82,6 +82,11 @@ function pathContext(app: BackendApp): PathGateContext {
   };
 }
 
+const WORKSPACE_CHANGED: ApiResponse = {
+  ok: false,
+  error: { code: 'WORKSPACE_NOT_OPEN', message: 'L’Espace de travail a été fermé ou changé pendant cette opération : rien n’a été enregistré. Rouvrez-le, puis recommencez.' },
+};
+
 export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): BackendService {
   let app: BackendApp | null = null;
   // Chemins hors de l'espace choisis dans une fenêtre du système (SEC-N11, D-425) : seule garde des appels de l'écran.
@@ -154,7 +159,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
         });
     app = built;
     // Méthodes servies par le principal : appelées ici comme les autres (lot atomique, gardes, filtres compris), puis relayées.
-    grants = new PathGrants({ freeRoots: init.packaged ? null : (init.e2eChosenRoots ?? null) });
+    grants = new PathGrants({ freeRoots: init.packaged ? null : (init.e2eChosenRoots ?? null), away: (path) => chosen.isAway(path) });
     const host: HandlerTable = {};
     // Chemin rendu par une fenêtre du système (ou une confirmation) : noté comme accord avant d'être rendu à l'écran.
     for (const method of init.hostMethods)
@@ -219,20 +224,22 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     // SEC-N11 (D-425) : un chemin hors de l'espace n'est lu ou écrit pour l'écran que s'il a été choisi par la personne.
     const inBatch = r.batch !== undefined;
     const run = (params: unknown) => a.invoke(r.method, params, r.batch === undefined ? undefined : { batch: r.batch });
-    let res: ApiResponse;
-    if (isPathGuarded(r.method)) {
+    const guarded = async (): Promise<ApiResponse> => {
+      const session = a.currentSession;
       const context = pathContext(a);
+      const settled = { documentsDir: context.documentsDir, projectFolders: session ? (projectFoldersOf(session.db)?.folders() ?? []) : [] };
       const paths = Object.keys(guardedPathParams(r.method)).map((key) => (r.params as Record<string, unknown> | null | undefined)?.[key]);
       // Rien n'est attendu quand tout est sur le poste : l'ordre des appels de l'écran est gardé.
       const facts = chosen.factsOf(paths.some((p) => typeof p === 'string') ? [...paths, context.documentsDir] : [], inBatch);
       const judged = grants.check(r.method, r.params, context, facts === null ? undefined : await facts);
       const refused = judged instanceof Promise ? await judged : judged;
       if (refused) return refused;
-      const session = a.currentSession;
-      const settled = { documentsDir: context.documentsDir, projectFolders: session ? (projectFoldersOf(session.db)?.folders() ?? []) : [] };
-      res = await chosen.run(r.method, r.params, inBatch, settled, run);
-      grants.settle(r.params, res.ok);
-    } else res = await run(r.params);
+      // Pendant l'attente d'un serveur, la personne a pu fermer cet espace, ou en ouvrir un autre : l'appel n'était pas pour celui-là.
+      const done = await chosen.run(r.method, r.params, inBatch, settled, (params) => (a.currentSession === session ? run(params) : Promise.resolve(WORKSPACE_CHANGED)));
+      grants.settle(r.params, done.ok);
+      return done;
+    };
+    const res = isPathGuarded(r.method) ? await a.busyWith(guarded) : await run(r.params);
     pushMirror();
     // Grande réponse emballée en un texte : le principal la relaie sans la recopier champ par champ (bridge-pack.ts).
     return packResponse(res);

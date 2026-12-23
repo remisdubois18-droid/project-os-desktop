@@ -2,6 +2,7 @@
  * Fichiers choisis et exports sur un serveur (D-490), par la porte de l'écran : la partie locale n'y touche jamais elle-même, un serveur
  * muet reçoit une réponse nette, et un export ne prend la place de rien qu'il n'ait vu. `ailleurs` joue le serveur.
  */
+import { randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,9 +13,10 @@ vi.mock('node:fs/promises', async (o) => (await import('../helpers/partage-coupe
 
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { sharedFolders } from '../../src/backend/shared/folders';
+import type { GestureName } from '../../src/backend/shared/gestures';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
-import { wayOf } from '../../src/backend/process/chosen-files';
+import { JOURNALLED, wayOf } from '../../src/backend/process/chosen-files';
 import type { ApiResponse } from '../../src/core/contracts/api';
 import { GUARDED_PATH_PARAMS } from '../../src/core/contracts/path-access';
 import { partage, retablirPartage } from '../helpers/partage-coupe';
@@ -137,6 +139,77 @@ describe('fichier choisi sur un serveur', () => {
   });
 });
 
+describe('Espace de travail fermé ou changé pendant que le serveur se fait attendre', () => {
+  /** Retient ce geste pendant que `pendant` est mené, puis rend la réponse de l'appel. */
+  const pendantLe = async (geste: GestureName, method: string, params: unknown, pendant: () => Promise<unknown>): Promise<ApiResponse> => {
+    let lacher = () => {};
+    muet.retenu = { geste, quand: new Promise((fait) => (lacher = fait)) };
+    const appel = s.invoke(method, params);
+    await vi.waitFor(() => expect(muet.gestes).toContain(geste));
+    await pendant();
+    lacher();
+    return appel;
+  };
+  const changer = async () => {
+    await s.invoke('workspace.close');
+    expect(await s.invoke('workspace.create', { directory: join(s.root, 'workspaces', 'Autre'), name: 'Autre', password: `autre-${randomUUID()}` })).toMatchObject({ ok: true });
+  };
+  const refuse = { ok: false, error: { code: 'WORKSPACE_NOT_OPEN', message: expect.stringContaining('a été fermé ou changé pendant cette opération : rien n’a été enregistré.') } };
+
+  // Les choix faits dans un espace tombent avec lui : pendant le contrôle du chemin, c'est l'accord qui manque.
+  it.each([
+    ['whereAre', { ok: false, error: { code: 'FORBIDDEN' } }],
+    ['fetchChosen', refuse],
+  ] as const)('modèle importé, autre espace ouvert pendant « %s » : il n’y entre pas', async (geste, attendu) => {
+    const fichier = s.make('modele.odt', 'modèle');
+    await choisir(fichier);
+    expect(await pendantLe(geste, 'documents.importTemplate', { sourcePath: fichier, name: 'Note', methodKey: 'builtin.simple', typeKey: 'document' }, changer)).toMatchObject(attendu);
+    expect(await s.app().call('documents.listTemplates', {})).toEqual([]);
+  });
+
+  it('données exportées, autre espace ouvert avant : les siennes ne partent pas', async () => {
+    const path = join(serveur, 'donnees.json');
+    await destination(path);
+    expect(await pendantLe('lookAtTarget', 'backup.exportData', { destination: path, plain: true }, changer)).toMatchObject(refuse);
+    expect(readdirSync(serveur)).toEqual([]);
+  });
+
+  it('espace fermé quand l’export est fini : il est posé, il ne lui manque rien', async () => {
+    const path = join(serveur, 'donnees.json');
+    await destination(path);
+    expect(await pendantLe('depositNew', 'backup.exportData', { destination: path, plain: true }, () => s.invoke('workspace.close'))).toMatchObject({ ok: true });
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toBeTruthy();
+  });
+
+  it.each(['fetchChosen', 'depositNew'] as const)('verrouillage demandé pendant « %s » : l’espace est dit occupé, puis prêt', async (geste) => {
+    const note = join(serveur, 'note.txt');
+    if (geste === 'fetchChosen') writeFileSync(note, 'Note');
+    await (geste === 'fetchChosen' ? choisir(note) : destination(note));
+    const [method, params] = geste === 'fetchChosen' ? ['documents.importFile', { projectId: s.projectId, typeKey: 'document', sourcePath: note, title: 'Note' }] : ['techlog.export', { path: note }];
+    const r = await pendantLe(geste, method as string, params, async () => expect(await s.client.lockReadiness()).toBe('busy'));
+    expect(r).toMatchObject({ ok: true });
+    expect(await s.client.lockReadiness()).toBe('ready');
+  });
+});
+
+it('fichier d’échange d’une connexion sur un serveur coupé : une autre connexion se crée et se règle sans y toucher', async () => {
+  const agenda = (label: string, filePath: string) => ({ projectId: s.projectId, kind: 'calendar', label, filePath, calendar: { calendarName: label, include: { actions: true, milestones: false, meetings: false } } });
+  const icone = (path: string) => (writeFileSync(path, 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:essai\r\nEND:VCALENDAR\r\n'), path);
+  const [loin, ici, puis] = [icone(join(serveur, 'loin.ics')), icone(join(s.root, 'ici.ics')), icone(join(s.root, 'puis.ics'))];
+  for (const path of [loin, ici, puis]) await choisir(path);
+  expect((await mener('connectors.create', agenda('Loin', loin))).r).toMatchObject({ ok: true });
+  Object.assign(partage, { directs: [], directsRefuses: true });
+  const { r, directs } = await mener('connectors.create', agenda('Ici', ici));
+  expect(r).toMatchObject({ ok: true });
+  const { id, rev } = (r as { data: { id: string; rev: number } }).data;
+  const regle = await mener('connectors.update', { id, rev, filePath: puis });
+  expect(regle.r).toMatchObject({ ok: true });
+  // Chemin jamais choisi : cherché parmi les fichiers connus, sur leur texte.
+  const refus = await mener('connectors.inspect', { kind: 'calendar', filePath: icone(join(s.root, 'jamais.ics')) });
+  expect(refus.r).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+  expect([...directs, ...regle.directs, ...refus.directs]).toEqual([]);
+});
+
 describe('export vers un serveur', () => {
   it('fichier neuf, puis remplacement confirmé : posé par le programme à part, droits gardés', async () => {
     const path = join(serveur, 'journal.txt');
@@ -214,6 +287,55 @@ describe('export vers un serveur', () => {
     muet.muetA = null;
     muet.retour();
     expect((await mener('techlog.export', { path, overwrite: true })).r).toMatchObject({ ok: true });
+  });
+
+  it('coupé au moment de poser un export déjà inscrit : la réponse dit que le Journal en garde la trace', async () => {
+    muet.attenteCourte(150);
+    const path = join(serveur, 'donnees.json');
+    await destination(path);
+    muet.muetA = 'depositNew';
+    expect((await mener('backup.exportData', { destination: path, plain: true })).r).toMatchObject({ ok: false, error: { message: expect.stringContaining('Le Journal garde la trace de cet export, qui n’est pas arrivé.') } });
+  });
+
+  it('chaque export dit s’il est inscrit au Journal : un nouvel export se range ici', () => {
+    const poses = Object.entries(GUARDED_PATH_PARAMS).flatMap(([method, keys]) => (Object.keys(keys).some((key) => wayOf(method, key) === 'deliver') ? [method] : []));
+    expect(poses.filter((m) => JOURNALLED.has(m)).sort()).toEqual([...JOURNALLED].sort());
+    expect(poses.filter((m) => !JOURNALLED.has(m)).sort()).toMatchInlineSnapshot(`
+      [
+        "analysis.exportPdf",
+        "backup.auditExportCsv",
+        "connectors.m365Fetch",
+        "documents.exportBoardPdf",
+        "documents.exportDashboard",
+        "documents.exportDiagram",
+        "documents.exportDiagramPng",
+        "documents.exportNative",
+        "documents.exportOfficeFile",
+        "documents.exportOriginal",
+        "documents.exportPdf",
+        "documents.exportPlanningPdf",
+        "documents.exportPortfolio",
+        "documents.exportProjectPlanXml",
+        "documents.exportProjectXml",
+        "documents.exportTemplateFile",
+        "documents.exportTimelinePdf",
+        "documents.exportView",
+        "finance.exportBudget",
+        "imports.exportReport",
+        "meetings.exportMinutes",
+        "people.openEverything",
+        "portfolio.exportDependenciesVsdx",
+        "projectfile.build",
+        "report.exportDeck",
+        "report.exportPdf",
+        "report.exportWord",
+        "survey.exportForm",
+        "survey.exportResponses",
+        "survey.exportResults",
+        "survey.writeResponseFile",
+        "techlog.export",
+      ]
+    `);
   });
 
   it('dossier du serveur qui mène à l’Espace de travail : refusé, rien n’y est écrit', async () => {
