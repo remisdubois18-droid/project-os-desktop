@@ -22,12 +22,12 @@ test('météo du projet : point créé à l’écran, météo au tableau de bord
   const { app, page } = await launch(s);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Météo');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Meteo'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Météo');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Meteo'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

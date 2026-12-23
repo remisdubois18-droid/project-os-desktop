@@ -16,12 +16,12 @@ const SPACE_PASSWORD = 'essai-chiffrement';
 const PROJECT_PASSWORD = 'essai-du-projet-partage';
 
 async function createWorkspace(page: Page, s: Sandbox, name: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name));
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, name));
   await page.locator('#ws-password').fill(SPACE_PASSWORD);
   await page.locator('#ws-password2').fill(SPACE_PASSWORD);
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
   await ensureTestVault(page);
 }

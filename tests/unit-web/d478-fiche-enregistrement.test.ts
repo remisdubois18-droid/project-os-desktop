@@ -425,7 +425,7 @@ describe('phrase et annonce', () => {
     const said = lostNotice(item, type, lost, new ApiError('VALIDATION', 'Refusé.'), () => '');
     expect(said).toEqual({ title: '« Câblage » : une saisie n’a pas été enregistrée (A-1)', lines: ['Titre : « Licenciement de Paul »', 'Refusé.'] });
     const closed = lostNotice(item, type, lost, new ApiError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.'), () => '');
-    expect(closed).toEqual({ title: 'Une saisie n’a pas été enregistrée : l’espace s’est fermé avant.', lines: [] });
+    expect(closed).toEqual({ title: 'Une saisie n’a pas été enregistrée : l’Espace de travail s’est fermé avant.', lines: [] });
   });
 
   it('heure en français', () => {

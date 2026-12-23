@@ -98,11 +98,11 @@ describe('littéraux que le contrôle du guide épingle (docs/guide/verifier-gui
   const EPINGLES: [string, string][] = [
     ['TemplatesPage.tsx', 'Partir d’un exemple fourni'],
     ['TemplatesPage.tsx', 'Ajouter à mes modèles'],
-    ['TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace'],
+    ['TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’Espace de travail'],
     ['TemplatesPage.tsx', '<option value="all">Tous les modèles'],
     ['TemplatesPage.tsx', '<option value="none">Sans méthode'],
     ['TemplatesPage.tsx', '<FormField label="Afficher" htmlFor="documents-filter"'],
-    ['TemplateView.tsx', "setTarget('library')} /> Bibliothèque générique de l’espace"],
+    ['TemplateView.tsx', "setTarget('library')} /> Bibliothèque générique de l’Espace de travail"],
     ['TemplatesPage.tsx', 'onClick={() => void add(open.key)}> Ajouter à mes modèles'],
   ];
   it.each(EPINGLES)('%s garde « %s » écrit tel quel, et le contrôle du guide le cite', (fichier, extrait) => {

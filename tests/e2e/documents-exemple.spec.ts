@@ -27,12 +27,12 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
     'Référence {{reference}}',
   );
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Documents');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Documents'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Documents');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Documents'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Documents');
   await page.evaluate(async (definition) => {
     const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
@@ -49,7 +49,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
 
   // Modèle rattaché à la méthode fournie et à son type « Document ».
   const dialog = page.getByRole('dialog');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
   await stubOpenDialog(app, template);
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();

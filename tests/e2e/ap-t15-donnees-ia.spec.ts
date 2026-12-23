@@ -37,20 +37,20 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
   const { app, page } = await launch(s);
   const chats = () => server.requests.filter((r) => r.method === 'POST' && !r.body.includes('Test de connexion'));
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace données');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace données'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace données');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace données'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace données');
     await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'pret.hybride' });
     await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Action alpha', fields: { description: LONG, responsable: PERSON } });
     await api(page, 'items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: AMOUNT, categorie: 'materiel' } });
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
@@ -137,7 +137,7 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     panel = await askPreview();
     await expect(panel.locator('[data-data-classes]')).toContainText('le minimum, plus montants');
     const withAmounts = panel.locator('[data-ask-preview]');
-    await expect(withAmounts).toContainText('Données ajoutées par le réglage de l’espace : montants (1)');
+    await expect(withAmounts).toContainText('Données ajoutées par le réglage de l’Espace de travail : montants (1)');
     await expect(withAmounts).toContainText('textes longs (1), personnes (1)');
     await withAmounts.getByText('Contenu exact de la requête').click();
     const shown = (await withAmounts.locator('pre').textContent()) ?? '';

@@ -327,7 +327,7 @@ describe('relance 1 — auteur d’une version importée (constat 11)', () => {
     ({ key: 'user.x', version: '1.0.0', status: 'published', origin: 'user', createdAt: '2026-11-08T10:00:00.000Z', createdBy: 'Camille', publishedAt: '2026-11-08T10:00:00.000Z', publishedBy: 'Camille', ...over }) as never;
   it('une version importée ou prête à l’emploi ne nomme jamais la personne qui l’a importée ; une version publiée ici garde « Publiée le … par … »', () => {
     const imported = versionAuthorship(rec({ origin: 'imported' }));
-    expect(imported).toMatch(/^Ajoutée à cet espace le /);
+    expect(imported).toMatch(/^Ajoutée à cet Espace de travail le /);
     expect(imported).not.toContain('Camille');
     expect(imported).not.toContain('Publiée');
     expect(versionAuthorship(rec({ origin: 'user' }))).toMatch(/^Publiée le .* par Camille$/);

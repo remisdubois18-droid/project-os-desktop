@@ -24,14 +24,14 @@ async function titles(page: Page, projectName: string): Promise<string[]> {
 test('éléments de départ : édités au Studio, proposés et décochables à la création d’un projet', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Départ');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Départ'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Départ');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Départ'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Départ');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const dialog = page.getByRole('dialog');
 
   // Méthode sans éléments de départ : assistant inchangé, deux étapes.
@@ -43,7 +43,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   // Studio : Scrum ajouté puis copié ; ses éléments de départ sont éditables ; un élément ajouté.
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' }).first().click();
+  await dialog.getByRole('button', { name: 'Ajouter à l’Espace de travail « Scrum : itérations courtes »' }).first().click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Copier « Scrum : itérations courtes » v1.0.0' }).click();

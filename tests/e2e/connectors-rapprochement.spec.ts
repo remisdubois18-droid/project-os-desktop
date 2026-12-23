@@ -34,13 +34,13 @@ test('rapprochement sûr : rien d’écrit par défaut, liaison et création sur
   const fileText = () => readFileSync(sheet, 'utf8').replace(/^﻿/, '');
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace rapprochement');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace rapprochement'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace rapprochement');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace rapprochement'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace rapprochement');
     type It = { id: string; ref: string; rev: number; title: string };
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet rapprochement', methodKey: 'builtin.simple' });
@@ -62,7 +62,7 @@ test('rapprochement sûr : rien d’écrit par défaut, liaison et création sur
     const before = fileText();
     const items = async () => (await api<It[]>(page, 'items.list', { projectId: project.id, typeKeys: ['action'] })).map((i) => [i.ref, i.title]);
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Connecteurs');
     await page.getByRole('button', { name: 'Détail de « Suivi rapprochement »' }).click();
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
@@ -108,7 +108,7 @@ test('rapprochement sûr : rien d’écrit par défaut, liaison et création sur
     await page.locator('tr[data-row="ligne-4"]').getByRole('combobox').selectOption('create');
     await expect(page.locator('tr[data-row="ligne-4"]')).toHaveAttribute('data-status', 'create');
     await expect(page.locator('tr[data-row="ligne-4"]')).toContainText('Ligne 4 créée par votre choix.');
-    await expect(page.locator('tr[data-row="ligne-4"]')).toContainText('Le poste ou l’espace qui a écrit A-7 reliera ensuite cette ligne à un autre de ses objets.');
+    await expect(page.locator('tr[data-row="ligne-4"]')).toContainText('Le poste ou l’Espace de travail qui a écrit A-7 reliera ensuite cette ligne à un autre de ses objets.');
     await shot(page, 'cf-e1a-02-creer-sur-choix');
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Suivi rapprochement » appliquée' })).toBeVisible();

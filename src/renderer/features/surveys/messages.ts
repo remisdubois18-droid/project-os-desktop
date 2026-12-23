@@ -19,7 +19,7 @@ export const ANONYMITY_LIMITS: readonly string[] = [
   'L’organisateur a pu lire les bulletins papier qu’il recopie.',
   'Si tout le monde répond la même chose, chacun sait ce que chacun a répondu.',
   'Un commentaire peut révéler son auteur (un nom, un style, un fait connu).',
-  'Tant que le sondage est ouvert, une sauvegarde complète de l’espace contient les bulletins, sans nom ni date, et les garde après la clôture ; une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes faites entre deux bulletins, peut retrouver une réponse.',
+  'Tant que le sondage est ouvert, une sauvegarde complète de l’Espace de travail contient les bulletins, sans nom ni date, et les garde après la clôture ; une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes faites entre deux bulletins, peut retrouver une réponse.',
   'Si ce poste est perdu avant la clôture, ses bulletins sont perdus ; restauré depuis une sauvegarde, il perd les bulletins déposés après elle.',
 ];
 
@@ -51,6 +51,6 @@ export const THRESHOLD_HINT = 'Nombre de réponses à partir duquel la synthèse
 export const SEND_CANCELLED = 'Envoi annulé : rien n’a été enregistré.';
 /** Sondage anonyme ouvert, sur le poste de l'urne (réponse du propriétaire du 2026-11-19, D-260 : « Garder et prévenir »). */
 export const BACKUP_OPEN_NOTE =
-  'Tant que ce sondage est ouvert, une sauvegarde complète de l’espace faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’espace ne les contient pas.';
+  'Tant que ce sondage est ouvert, une sauvegarde complète de l’Espace de travail faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’Espace de travail ne les contient pas.';
 /** Retrait d'un sondage anonyme ouvert (D-326) : ses bulletins le suivent en corbeille, effacés seulement par la suppression définitive. */
 export const REMOVE_OPEN_ANONYMOUS = 'Les bulletins déjà déposés le suivent dans la corbeille ; ils ne sont effacés qu’à sa suppression définitive.';

@@ -36,12 +36,12 @@ const PHRASE = 'Le bordereau trimestriel des cotisations est transmis sans écar
 test('Ctrl + K, phrase de la version 1, groupe « Documents », Entrée : onglet « Documents » du projet, au clavier', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Recette');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Recette');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recette'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
   // Monde : PV importé (version 1, avec la phrase), visa reçu sur la version 1, version 2 écrite par l'éditeur natif.

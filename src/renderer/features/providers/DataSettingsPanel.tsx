@@ -15,7 +15,7 @@ import { Button, ErrorBanner, Spinner, formatDateTime } from '../../components/u
 import { MoreHelp } from '../../components/MoreHelp';
 
 export const DATA_SETTINGS_INTRO =
-  'Par défaut, l’assistant « Projet » n’envoie que le minimum : le nom du projet et son étape ; pour chaque élément des types choisis, sa référence, son type, son titre, son état, son étape et ses dates. Cochez ici ce qui peut partir en plus. Ce choix vaut pour tous les projets de l’espace.';
+  'Par défaut, l’assistant « Projet » n’envoie que le minimum : le nom du projet et son étape ; pour chaque élément des types choisis, sa référence, son type, son titre, son état, son étape et ses dates. Cochez ici ce qui peut partir en plus. Ce choix vaut pour tous les projets de l’Espace de travail.';
 // Phrases de portée : dans le cœur (`data-classes.ts`), où un essai les relit avec le guide.
 export { DATA_SETTINGS_NEVER, DATA_SETTINGS_SCOPE };
 

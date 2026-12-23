@@ -41,12 +41,12 @@ async function publishTestMethod(page: Page): Promise<void> {
 test('registre et matrice : mêmes risques, cotation modifiée, historique, relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Risques');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Risques'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Risques');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Risques'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page);
 
@@ -139,12 +139,12 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
 test('exemple de pilotage appliqué explicitement : risques, budget et charge, synthèse au tableau de bord', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Simple');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Simple'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Simple');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Simple'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // La méthode simple fournie (depuis la 1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312) ; depuis la 1.12.0
@@ -154,7 +154,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet fourni');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.14.0.')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.15.0.')).toBeVisible();
   // Audit US-020 : les risques sont dans l'onglet « RAID » (l'onglet « Risques » y est fusionné).
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('RAID');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Risques');

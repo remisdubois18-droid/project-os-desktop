@@ -48,7 +48,7 @@ export interface ApplyInternals {
   afterTable?: (name: string) => void;
 }
 
-const RECEIVED_SUMMARY = 'Fichier du projet repris dans cet espace.';
+const RECEIVED_SUMMARY = 'Fichier du projet repris dans cet Espace de travail.';
 
 export async function applyProjectFile(input: ApplyInput, internals: ApplyInternals = {}): Promise<ProjectFileApplied> {
   const { session, modules, read } = input;
@@ -154,7 +154,7 @@ export async function applyProjectFile(input: ApplyInput, internals: ApplyIntern
   const files: Record<ProjectFileState, number> = { found: 0, 'size-differs': 0, missing: 0, unreachable: 0 };
   for (const f of inspection.files) files[f.state] += 1;
   const warnings = [...inspection.warnings];
-  if (cleared > 0) warnings.push(`${plural(cleared, 'lien vers un modèle de document a été vidé', 'liens vers un modèle de document ont été vidés')} : ${cleared > 1 ? 'ces modèles n’existent' : 'ce modèle n’existe'} pas dans cet espace.`);
+  if (cleared > 0) warnings.push(`${plural(cleared, 'lien vers un modèle de document a été vidé', 'liens vers un modèle de document ont été vidés')} : ${cleared > 1 ? 'ces modèles n’existent' : 'ce modèle n’existe'} pas dans cet Espace de travail.`);
   return {
     projectId: P,
     name: header.project.name,

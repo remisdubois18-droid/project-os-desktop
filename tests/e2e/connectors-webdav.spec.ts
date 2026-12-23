@@ -37,13 +37,13 @@ test('fichier sur un serveur WebDAV : test, première synchronisation, conflit t
   const s = sandbox();
   try {
     const { app, page } = await launch(s);
-    await page.getByLabel('Nom de l’espace').fill('Espace WebDAV');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace WebDAV'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace WebDAV');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace WebDAV'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace WebDAV');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     type It = { id: string; ref: string; rev: number };

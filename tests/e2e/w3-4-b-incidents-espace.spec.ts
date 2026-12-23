@@ -58,13 +58,13 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
 
   // ---------------------------------------------------------------- Mise en place par l’écran
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace B');
-  await page.getByLabel('Dossier de l’espace').fill(wsDir);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace B');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace B');
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -89,13 +89,13 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   );
   ({ app, page } = await launch(s));
   const panneau = page.locator('[data-lock-takeover]');
-  await expect(panneau).toContainText('Espace ouvert sur un autre poste');
+  await expect(panneau).toContainText('Espace de travail ouvert sur un autre poste');
   await expect(panneau).toContainText('ouvert sur un autre poste par le compte « Alex »'); // FDP-15
   await controlerEcran(page, 'espace ouvert ailleurs');
-  const reprendre = panneau.getByRole('button', { name: 'Reprendre l’espace sur ce poste' });
+  const reprendre = panneau.getByRole('button', { name: 'Reprendre l’Espace de travail sur ce poste' });
   await expect(reprendre).toBeDisabled();
   // Au clavier : la case, puis le bouton, puis Entrée. Le focus est visible sur la case.
-  const case_ = panneau.getByLabel('Je confirme que l’autre poste (compte « Alex ») n’utilise plus cet espace');
+  const case_ = panneau.getByLabel('Je confirme que l’autre poste (compte « Alex ») n’utilise plus cet Espace de travail');
   await case_.focus();
   await expect(case_).toBeFocused();
   await page.keyboard.press('Space');
@@ -112,11 +112,11 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   writeFileSync(manifeste, original.replace(/"formatVersion":\s*\d+/, '"formatVersion": 999'));
   const posee = readFileSync(manifeste, 'utf8');
   ({ app, page } = await launch(s));
-  await expect(page.getByText('Le dernier espace utilisé n’a pas pu être rouvert.')).toBeVisible();
-  await expect(page.getByText('Cet espace utilise un format plus récent que ce logiciel. Mettez le logiciel à jour pour l’ouvrir.')).toBeVisible();
+  await expect(page.getByText('Le dernier Espace de travail utilisé n’a pas pu être rouvert.')).toBeVisible();
+  await expect(page.getByText('Cet Espace de travail utilise un format plus récent que ce logiciel. Mettez le logiciel à jour pour l’ouvrir.')).toBeVisible();
   await controlerEcran(page, 'espace plus récent');
   // L’accueil reste utilisable, l’espace reste dans la liste, rien n’a été modifié dans le dossier de l’espace.
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer un Espace de travail' })).toBeVisible();
   await expect(page.locator('.recent-open', { hasText: 'Espace B' })).toBeVisible();
   expect(readFileSync(manifeste, 'utf8')).toBe(posee);
   // Le même refus, par le clic sur l’espace récent, est dit au même endroit — et c’est bien un second message, pas la bannière
@@ -141,10 +141,10 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
     execFileSync('chattr', ['+i', base]);
     try {
       ({ app, page } = await launch(s));
-      await expect(page.getByText('Le dernier espace utilisé n’a pas pu être rouvert.')).toBeVisible();
-      await expect(page.getByText(/La base de données de l’espace est en lecture seule/)).toBeVisible();
+      await expect(page.getByText('Le dernier Espace de travail utilisé n’a pas pu être rouvert.')).toBeVisible();
+      await expect(page.getByText(/La base de données de l’Espace de travail est en lecture seule/)).toBeVisible();
       await expect(page.getByText(/droits sur le dossier/)).toBeVisible();
-      await controlerEcran(page, 'espace en lecture seule');
+      await controlerEcran(page, 'Espace de travail en lecture seule');
       await app.close();
     } finally {
       execFileSync('chattr', ['-i', base]);
@@ -167,7 +167,7 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await expect(page.getByText('dossier injoignable')).toBeVisible();
   const alerte = page.getByText(/est injoignable : il est introuvable/);
   await expect(alerte).toBeVisible();
-  await expect(alerte).toContainText('rien n’est écrit dans l’espace à la place');
+  await expect(alerte).toContainText('Rien n’est écrit ailleurs à la place');
   await controlerEcran(page, 'dossier des documents absent');
   // Une écriture de document est réellement tentée pendant que le dossier est absent : elle est refusée en français, et rien
   // n’est replié dans l’espace (revue g47 `essais-e2e-456-5`). Dit : l’import passe par l’API, le dialogue natif n’étant pas l’objet.
@@ -184,7 +184,7 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
     (e: Error) => e.message,
   );
   expect(refusEcriture, 'l’import doit être refusé tant que le dossier des documents est injoignable').toContain('injoignable');
-  expect(refusEcriture).toContain('Rien n’a été écrit : les documents ne sont jamais rangés dans l’espace local à la place.');
+  expect(refusEcriture).toContain('Rien n’a été écrit : les documents ne sont jamais rangés dans l’Espace de travail local à la place.');
   // Message pour une personne : aucun code système (le préfixe « page.evaluate: Error: » vient du harnais, pas du produit).
   expect(refusEcriture.replace(/^page\.evaluate: Error: /, '')).not.toMatch(/ENOENT|EPERM|EACCES|Error:/);
   await app.close();

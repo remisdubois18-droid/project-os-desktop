@@ -192,7 +192,7 @@ function UnscheduledBanner({ reminder, onAnswered }: { reminder: UnscheduledRemi
       <p>
         {reminder.kind === 'never' ? (
           <>
-            <strong>Cet espace n’a jamais été sauvegardé.</strong> Il existe depuis {plural(reminder.days, 'jour', 'jours')} : une panne, un vol ou un fichier abîmé ferait tout
+            <strong>Cet Espace de travail n’a jamais été sauvegardé.</strong> Il existe depuis {plural(reminder.days, 'jour', 'jours')} : une panne, un vol ou un fichier abîmé ferait tout
             perdre.
           </>
         ) : (
@@ -264,7 +264,7 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
     });
   const choose = () =>
     act(async () => {
-      const dir = await call('shell.chooseDirectory', { title: 'Dossier de la copie de l’espace (clé USB, disque externe…)', purpose: 'backupDestination' });
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier de la copie de l’Espace de travail (clé USB, disque externe…)', purpose: 'backupDestination' });
       if (dir) await schedule(dir);
     });
   const later = () =>
@@ -278,15 +278,15 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
   if (!ws.data || !info.data) return null;
   return (
     <section className="card backup-offer" aria-labelledby={titleId} data-testid="backup-offer">
-      <h2 id={titleId}>Où garder une copie de cet espace ?</h2>
+      <h2 id={titleId}>Où garder une copie de cet Espace de travail ?</h2>
       <p>
-        L’espace n’existe que sur ce PC. Choisissez un dossier ailleurs (clé USB, disque externe, lecteur réseau) : une copie chiffrée y sera écrite chaque vendredi à
+        L’Espace de travail n’existe que sur ce PC. Choisissez un dossier ailleurs (clé USB, disque externe, lecteur réseau) : une copie chiffrée y sera écrite chaque vendredi à
         12 h 00, tant que l’application est ouverte. Les {OFFER_KEEP} dernières copies sont gardées : à chaque nouvelle, la plus ancienne est effacée.
       </p>
       {held ? (
         <p className="muted small">
-          La copie est protégée par le mot de passe actuel de l’espace, que vous venez de choisir ; il est gardé dans le coffre de ce PC pour les copies. Si vous changez
-          plus tard le mot de passe de l’espace, les copies gardent celui-ci.
+          La copie est protégée par le mot de passe actuel de l’Espace de travail, que vous venez de choisir ; il est gardé dans le coffre de ce PC pour les copies. Si vous changez
+          plus tard le mot de passe de l’Espace de travail, les copies gardent celui-ci.
         </p>
       ) : (
         <>

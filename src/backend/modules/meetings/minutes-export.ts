@@ -60,7 +60,7 @@ function serialized<T>(key: string, job: () => Promise<T>): Promise<T> {
 /** Service interne de rendu du module des documents (inscrit à l'ouverture de l'espace) ; absent : refus net, jamais un export simple à la place. */
 function renderer(session: ReturnType<ModuleContext['requireSession']>): MinutesRenderService {
   return session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, () => {
-    throw new PosError('UNSUPPORTED', 'Le rendu du compte rendu avec un modèle n’est pas disponible dans cet espace.');
+    throw new PosError('UNSUPPORTED', 'Le rendu du compte rendu avec un modèle n’est pas disponible dans cet Espace de travail.');
   });
 }
 
@@ -120,7 +120,7 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     // V-07 : la conversion en PDF peut durer ; l'espace ouvert maintenant doit être celui de la demande, même si l'autre est
     // une copie qui contient la même réunion.
     if (session.isClosed || ctx.app.currentSession !== session) {
-      throw new PosError('CONFLICT', 'Compte rendu : l’espace n’est plus ouvert. Rien n’a été rangé ; rouvrez l’espace puis recommencez.');
+      throw new PosError('CONFLICT', 'Compte rendu : l’Espace de travail n’est plus ouvert. Rien n’a été rangé ; rouvrez l’Espace de travail puis recommencez.');
     }
     const existing = current.attachments.find((a) => a.fileName === fileName);
     if (existing) return { fileName, attachment: existing, written: null };

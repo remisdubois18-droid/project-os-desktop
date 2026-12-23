@@ -46,12 +46,12 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
 
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace partage');
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace partage');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
     await page.evaluate(async (definition) => {
       const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
@@ -67,7 +67,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
 
     // Modèle publié avant le réglage : il sera copié (copie vérifiée) dans le partage.
     const dialog = page.getByRole('dialog');
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Modèles de documents');
     await stubChoose(app, template);
     await page.getByRole('button', { name: 'Importer un modèle…' }).click();
@@ -90,14 +90,14 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await rubrique(nav, 'Dossier des documents');
     const screen = page.locator('.documents-folder');
     await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
-    await expect(screen).toContainText('Les documents sont rangés dans l’espace (réglage par défaut).');
-    await expect(screen.getByRole('button', { name: 'Ranger de nouveau les documents dans l’espace' })).toHaveCount(0);
+    await expect(screen).toContainText('Les documents sont rangés dans l’Espace de travail (réglage par défaut).');
+    await expect(screen.getByRole('button', { name: 'Ranger de nouveau les documents dans l’Espace de travail' })).toHaveCount(0);
 
     // 2. Un dossier situé dans l'espace est refusé, message en français, réglage inchangé.
     await stubChoose(app, join(wsDir, 'files'));
     await screen.getByRole('button', { name: 'Choisir un dossier…' }).click();
-    await expect(screen.getByRole('alert')).toContainText('en dehors du dossier de l’espace');
-    await expect(screen).toContainText('Les documents sont rangés dans l’espace (réglage par défaut).');
+    await expect(screen.getByRole('alert')).toContainText('en dehors du dossier de l’Espace de travail');
+    await expect(screen).toContainText('Les documents sont rangés dans l’Espace de travail (réglage par défaut).');
 
     // 3. Dossier « partage » : réglé, copie vérifiée du modèle, état joignable.
     await stubChoose(app, share);
@@ -131,7 +131,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     renameSync(share, coupe);
     await screen.getByRole('button', { name: 'Contrôler le dossier' }).click();
     await expect(screen.locator('.badge', { hasText: 'dossier injoignable' })).toBeVisible();
-    await expect(screen.getByRole('alert')).toContainText('rien n’est écrit dans l’espace à la place');
+    await expect(screen.getByRole('alert')).toContainText('Rien n’est écrit ailleurs à la place');
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
@@ -150,8 +150,8 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await rubrique(nav, 'Dossier des documents');
     await screen.getByRole('button', { name: 'Contrôler le dossier' }).click();
     await expect(screen.locator('.badge', { hasText: 'joignable' })).toBeVisible();
-    await screen.getByRole('button', { name: 'Ranger de nouveau les documents dans l’espace' }).click();
-    await expect(screen).toContainText('Les documents sont rangés dans l’espace (réglage par défaut).');
+    await screen.getByRole('button', { name: 'Ranger de nouveau les documents dans l’Espace de travail' }).click();
+    await expect(screen).toContainText('Les documents sont rangés dans l’Espace de travail (réglage par défaut).');
     await expect(screen.getByRole('button', { name: 'Choisir un dossier…' })).toBeVisible();
     expect(docxUnder(join(wsDir, 'files', 'documents')).filter((f) => f.includes('DOC-1'))).toHaveLength(2);
     expect(docxUnder(share).length).toBeGreaterThan(0); // aucune suppression dans le partage

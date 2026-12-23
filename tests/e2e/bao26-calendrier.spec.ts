@@ -27,7 +27,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 type Item = { id: string; ref: string; fields: Record<string, unknown> };
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 const chip = (page: Page, iso: string, ref: string) => page.locator(`td[data-date="${iso}"] li[data-item-ref="${ref}"] .calendar-chip`);
 const announce = (page: Page) => page.getByTestId('calendar-move-announce');
 const undo = (page: Page) => page.getByTestId('calendar-move').getByRole('button', { name: 'Annuler', exact: true });
@@ -88,12 +88,12 @@ test('glisser une date dans le calendrier : souris, suivantes par le bouton, un 
   test.setTimeout(300_000);
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Glisser');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Glisser'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Glisser');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Glisser'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(nav(page)).toBeVisible();
 
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'builtin.simple', fields: {} });

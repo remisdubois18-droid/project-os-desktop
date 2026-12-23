@@ -57,7 +57,7 @@ point ; elle écrit « — » pour un projet sans point, au-delà des 2 000 prem
 « Dépassement du payé », après « Dépassement », reprend la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du
 commandé ») et écrit « — » sans marque. Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur la vue
 « Projets à surveiller », s’il y a au moins un projet affiché ; le fichier est enregistré hors du
-dossier de l’espace.
+dossier de l’Espace de travail.
 
 **Imprimer**, à côté, imprime la vue « Projets à surveiller » telle qu’elle est affichée (recherche et filtres compris, graphique
 d’avancement compris) par la fenêtre d’impression de votre système, sous le titre « Indicateurs du portefeuille » : le
@@ -97,7 +97,7 @@ charge ne change, dans ce projet comme dans les autres ; les liens entre projets
 
 Le bouton **Exporter le graphe (.vsdx)…**, dans la rubrique **Dépendances** d’un projet et dans le **Portefeuille**,
 enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’amont vers l’aval, les conflits comptés. Le
-fichier n’est jamais écrit dans le dossier de l’espace, et un fichier existant n’est remplacé qu’après confirmation.
+fichier n’est jamais écrit dans le dossier de l’Espace de travail, et un fichier existant n’est remplacé qu’après confirmation.
 
 ![Export du graphe des dépendances](images/l13-export-vsdx-projet.webp)
 
@@ -120,7 +120,7 @@ de la personne, réduite des jours non travaillés de la ressource ; elle est di
 
 **Disponible de la semaine et reste à replanifier.** Sous chaque nom, l’écran dit le **disponible sur le plan** de la semaine (ou du mois) en cours : la capacité de la période moins la charge prévue, ou la surcharge ; et, à part, le reste **en retard à replanifier**, qui n’entre pas dans ce disponible. Exemple : 4 j de capacité, 3 j prévus cette semaine et 2 j en retard donnent « 1 j disponible sur le plan » et « 2 j à replanifier ». Sans capacité saisie, le disponible n’est pas calculé. Chaque cellule sans surcharge dit aussi son disponible (une cellule en surcharge n’affiche que « surcharge », précédée d’un triangle d’alerte).
 
-**Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme sa rubrique « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre espace ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre espace.
+**Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme sa rubrique « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre Espace de travail : ils réduisent la capacité de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre Espace de travail ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre Espace de travail.
 
 **Simuler un arbitrage.** Sous chaque personne chargée, le bouton **« Simuler un arbitrage »** ouvre une fenêtre où l’on compose un ou deux scénarios : reporter un élément de quelques jours de travail (les tâches qui le suivent dans le même projet sont repoussées avec lui, comme dans le Gantt et le lissage), le réaffecter à une autre personne en entier ou en partie (renfort ; la personne se choisit dans la liste des personnes de l’unité, et un nom hors de cette liste est signalé), ou reprendre un reste en retard sur la semaine en cours ou les suivantes. La fenêtre compare côte à côte l’état actuel et chaque scénario : capacité, charge de la période en cours et disponible ou surcharge, reste en retard, charge par période, éléments déplacés, jalons et fin de chaque projet. À côté du reste en retard d’une personne, **« Simuler la reprise cette semaine »** ouvre la même fenêtre avec la reprise de tout ce reste déjà composée. Simulation : rien n’est écrit. Projets, éléments, personnes et capacités restent inchangés tant que vous n’appliquez pas un scénario.
 
@@ -148,7 +148,7 @@ ne change rien aux projets.
 
 ## Priorités et score
 
-Vue **Priorités** (sous **Autres vues**) : une aide pour comparer les projets selon des critères communs à l’espace. **Le score est une
+Vue **Priorités** (sous **Autres vues**) : une aide pour comparer les projets selon des critères communs à l’Espace de travail. **Le score est une
 aide, jamais une décision** : l’écran le rappelle en permanence (« Aide à la décision : ce classement ne change rien aux
 projets. »). Le classement ne change ni le statut, ni l’étape, ni les dates d’un projet, ni la priorité de ses éléments ;
 un arbitrage se consigne comme une décision dans le projet, avec les outils habituels.
@@ -165,7 +165,7 @@ un arbitrage se consigne comme une décision dans le projet, avec les outils hab
   jamais 0.
 - **Rang proposé** : du plus haut score au plus bas ; deux scores égaux partagent le rang (« 2e ex aequo »). Le
   graphique montre le score de chaque projet.
-- **Auteur des critères** : chaque critère porte le nom de la personne qui l’a créé et de celle qui l’a modifié en dernier ; ces noms accompagnent le critère dans ce que lisent tous ceux qui ont accès au portefeuille (l’écran ne les affiche pas, l’historique de l’espace les montre). Ne mettez pas de remarque personnelle dans le nom d’un critère.
+- **Auteur des critères** : chaque critère porte le nom de la personne qui l’a créé et de celle qui l’a modifié en dernier ; ces noms accompagnent le critère dans ce que lisent tous ceux qui ont accès au portefeuille (l’écran ne les affiche pas, l’historique de l’Espace de travail les montre). Ne mettez pas de remarque personnelle dans le nom d’un critère.
 - Un projet clôturé ou archivé ne se note pas. Pour un projet que ce poste a prêté ou donné, l’enregistrement d’une note demande l’accord habituel de la personne ; sans lui il est refusé et l’écran le dit dans un bandeau (l’écran ne distingue pas ces projets d’avance).
 - Les notes ne voyagent pas avec le fichier du projet (prêt, don, « Exporter le projet ») et l’historique du projet dit
   seulement « Note de priorité modifiée ».

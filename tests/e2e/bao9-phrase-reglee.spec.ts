@@ -72,13 +72,13 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace phrase réglée');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Phrase reglee'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace phrase réglée');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Phrase reglee'));
     await page.getByLabel('Votre nom').fill('Camille Essai');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace phrase réglée');
     await ensureTestVault(page);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte', code: 'P-12', methodKey: 'builtin.simple' });
@@ -101,7 +101,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     await connectM365(app, page, sim);
     await autresGestes(page, 'Texte d’envoi des comptes rendus');
     const ws = page.locator('[data-mailsend-phrase="workspace"]');
-    await expect(ws.getByRole('heading', { name: 'Phrase d’envoi du compte rendu (espace)' })).toBeVisible();
+    await expect(ws.getByRole('heading', { name: 'Phrase d’envoi du compte rendu (Espace de travail)' })).toBeVisible();
     await expect(ws).toContainText('Les crochets qui entourent une variable ne sont jamais envoyés');
     await expect(ws.locator('[data-mailsend-phrase-source="product"]')).toBeVisible();
     const wsField = ws.getByLabel('Phrase', { exact: true });
@@ -109,9 +109,9 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     await expect(ws.locator('[data-mailsend-phrase-block]')).toHaveText(
       'Variable non permise dans la phrase d’envoi : {{retards}}. Variables permises : projet, réunion, version du compte rendu, date.',
     );
-    await expect(ws.getByRole('button', { name: 'Régler pour l’espace' })).toBeDisabled();
+    await expect(ws.getByRole('button', { name: 'Régler pour l’Espace de travail' })).toBeDisabled();
     await wsField.fill(ESPACE);
-    await ws.getByRole('button', { name: 'Régler pour l’espace' }).click();
+    await ws.getByRole('button', { name: 'Régler pour l’Espace de travail' }).click();
     await expect(ws.locator('[data-mailsend-phrase-saved]')).toHaveText('Phrase enregistrée.');
     await expect(ws.locator('[data-mailsend-phrase-source="workspace"]')).toBeVisible();
     await expect(ws.getByRole('button', { name: 'Revenir à la phrase du produit' })).toBeVisible();
@@ -166,7 +166,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     // 5. « Revenir à la phrase de l'espace » : les deux panneaux reprennent la phrase de l'espace.
     await ongletProjet(page, 'Communications', { exact: true });
     await autresGestes(page, 'Texte d’envoi des comptes rendus');
-    await pj.getByRole('button', { name: 'Revenir à la phrase de l’espace' }).click();
+    await pj.getByRole('button', { name: 'Revenir à la phrase de l’Espace de travail' }).click();
     await expect(pj.locator('[data-mailsend-phrase-saved]')).toHaveText('Réglage retiré.');
     await expect(pj.locator('[data-mailsend-phrase-source="workspace"]')).toBeVisible();
     await openMeeting();

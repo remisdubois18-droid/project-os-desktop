@@ -24,11 +24,11 @@ export function OpeningOverlay({ opening }: { opening: WorkspaceOpening }) {
   return (
     <div className="opening-overlay" data-opening>
       <div className="opening-card" role="dialog" aria-modal="true" aria-labelledby="opening-title" aria-describedby="opening-help" tabIndex={-1} ref={dialog}>
-        <h2 id="opening-title">Mise à jour de l’espace</h2>
+        <h2 id="opening-title">Mise à jour de l’Espace de travail</h2>
         <p className="opening-path">{opening.directory}</p>
         <p id="opening-help">
-          Cette version du logiciel fait évoluer la structure des données de l’espace. Une sauvegarde de sécurité est d’abord créée
-          dans le dossier <code>files/backup/auto</code> de l’espace ; elle permet de revenir à l’état d’avant. L’espace n’est
+          Cette version du logiciel fait évoluer la structure des données de l’Espace de travail. Une sauvegarde de sécurité est d’abord créée
+          dans le dossier <code>files/backup/auto</code> de l’Espace de travail ; elle permet de revenir à l’état d’avant. L’Espace de travail n’est
           modifié qu’ensuite.
         </p>
         <div className="opening-progress" role="group" aria-label="Ouverture en cours">

@@ -95,16 +95,16 @@ export function phraseSaveBlock(draft: string, own: string | null): string | nul
 
 const LEVEL_WORDS: Record<PhraseLevel, { title: string; save: string; back: string; scope: string }> = {
   workspace: {
-    title: 'Phrase d’envoi du compte rendu (espace)',
-    save: 'Régler pour l’espace',
+    title: 'Phrase d’envoi du compte rendu (Espace de travail)',
+    save: 'Régler pour l’Espace de travail',
     back: 'Revenir à la phrase du produit',
     scope: 'Phrase par défaut de tous les projets ; un projet peut régler la sienne dans sa rubrique « Communications ».',
   },
   project: {
     title: 'Phrase d’envoi du compte rendu (projet)',
     save: 'Régler pour ce projet',
-    back: 'Revenir à la phrase de l’espace',
-    scope: 'Elle l’emporte sur la phrase de l’espace pour ce projet seulement.',
+    back: 'Revenir à la phrase de l’Espace de travail',
+    scope: 'Elle l’emporte sur la phrase de l’Espace de travail pour ce projet seulement.',
   },
 };
 

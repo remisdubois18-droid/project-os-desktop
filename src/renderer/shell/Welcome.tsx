@@ -83,7 +83,7 @@ export const FULL_PATH_NEEDED = 'Indiquez le chemin complet du dossier, depuis l
 
 /** FSE-07 : confirmation pour garder un dossier synchronisé par un service de nuage. */
 export const SYNCED_CONFIRM_LABEL =
-  'Je garde ce dossier quand même : je sais qu’il est copié dans le nuage et qu’un espace ouvert sur deux postes à la fois peut s’abîmer.';
+  'Je garde ce dossier quand même : je sais qu’il est copié dans le nuage et qu’un Espace de travail ouvert sur deux postes à la fois peut s’abîmer.';
 export const SYNCED_CONFIRM_NEEDED = 'Ce dossier est synchronisé : choisissez un dossier du PC, ou cochez la case pour le garder quand même.';
 
 /** NOV-23 : au cinquième essai refusé, l'aide en cas d'oubli s'ouvre d'elle-même. */
@@ -93,7 +93,7 @@ const FORGOTTEN_OPEN_AFTER = 5;
 const PLACEHOLDER_NAME = 'Utilisateur';
 
 function sanitize(name: string): string {
-  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon espace';
+  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon Espace de travail';
 }
 
 export function Welcome({ startupError, startupDirectory = null }: { startupError: PosErrorData | null; startupDirectory?: string | null }) {
@@ -106,7 +106,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   useEffect(() => () => {
     if (settingsRepairedRead) settingsNotice.done = true;
   }, [settingsRepairedRead]);
-  const [name, setName] = useState('Mon espace');
+  const [name, setName] = useState('Mon Espace de travail');
   const [directory, setDirectory] = useState('');
   const [dirEdited, setDirEdited] = useState(false);
   const [userName, setUserName] = useState('');
@@ -258,7 +258,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     if (!ABSOLUTE_PATH.test(target)) found['ws-dir'] = FULL_PATH_NEEDED;
     const passwordProblem = workspacePasswordProblem(wsPassword);
     if (passwordProblem) found['ws-password'] = passwordProblem;
-    else if (wsPassword !== wsPassword2) found['ws-password2'] = 'Les deux saisies du mot de passe de l’espace ne sont pas identiques.';
+    else if (wsPassword !== wsPassword2) found['ws-password2'] = 'Les deux saisies du mot de passe de l’Espace de travail ne sont pas identiques.';
     // FSE-07 : vérification du dossier pas encore revenue (saisie ou collage suivi aussitôt d'Entrée) : elle est faite ici,
     // avant de créer ; une vérification impossible ne bloque pas (jamais un refus).
     let syncedNow = synced;
@@ -292,7 +292,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const browseCreate = () =>
     void run(async () => {
-      const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel créer l’espace', purpose: 'workspaceLocation' });
+      const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel créer l’Espace de travail', purpose: 'workspaceLocation' });
       if (parent) {
         setDirectory(joinPath(parent, sanitize(name)));
         setDirEdited(true);
@@ -429,7 +429,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const browseOpen = () =>
     void run(async () => {
-      const dir = await call('shell.chooseDirectory', { title: 'Dossier de l’espace à ouvrir', purpose: 'workspaceLocation' });
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier de l’Espace de travail à ouvrir', purpose: 'workspaceLocation' });
       if (dir) await open(dir);
     });
 
@@ -486,7 +486,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   /** Espaces déjà ouverts sur ce poste : un clic les rouvre (S1 : le seul chemin de la réouverture). */
   const recentCard = hasRecent && (
     <section className="card" aria-labelledby="recent-title" data-recent-card>
-      <h2 id="recent-title">Mes espaces</h2>
+      <h2 id="recent-title">Mes Espaces de travail</h2>
       <ul className="recent-list">
         {recentList.map((r) => (
           <li key={r.directory}>
@@ -514,19 +514,19 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   /** Ouvrir un espace qui n'est pas dans la liste : dossier, chemin ou sauvegarde. */
   const openCard = (
     <section className="card" aria-labelledby="open-title" data-open-card>
-      <h2 id="open-title">Ouvrir un espace existant</h2>
+      <h2 id="open-title">Ouvrir un Espace de travail existant</h2>
       {desktop && (
         <p>
           <Button onClick={browseOpen} disabled={busy}>
-            Choisir le dossier d’un espace…
+            Choisir le dossier d’un Espace de travail…
           </Button>
         </p>
       )}
       <form onSubmit={openTyped} className="input-row">
         <label htmlFor="open-path" className="sr-only">
-          Chemin d’un espace existant
+          Chemin d’un Espace de travail existant
         </label>
-        <input id="open-path" placeholder="Chemin d’un espace existant" value={openPath} onChange={(e) => setOpenPath(e.target.value)} />
+        <input id="open-path" placeholder="Chemin d’un Espace de travail existant" value={openPath} onChange={(e) => setOpenPath(e.target.value)} />
         <Button type="submit" disabled={busy || !openPath.trim()}>
           Ouvrir
         </Button>
@@ -547,10 +547,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const createCard = (
     <section className="card" aria-labelledby="create-title" data-create-card>
-      <h2 id="create-title">{hasRecent ? 'Créer un espace de travail' : 'Créer mon espace'}</h2>
+      <h2 id="create-title">{hasRecent ? 'Créer un Espace de travail' : 'Créer mon Espace de travail'}</h2>
       <p className="muted">Vos projets sont rangés dans un dossier de votre PC. Le mot de passe chiffre leurs données ; les fichiers joints restent lisibles.</p>
       <form onSubmit={create} noValidate>
-        <FormField label="Nom de l’espace" htmlFor="ws-name" required>
+        <FormField label="Nom de l’Espace de travail" htmlFor="ws-name" required>
           <input
             id="ws-name"
             value={name}
@@ -579,7 +579,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           <input id="ws-user" value={userName} onChange={(e) => setUserName(e.target.value)} maxLength={120} readOnly={nameConfirmed} placeholder="Prénom Nom" autoComplete="name" />
         </FormField>
         <FormField
-          label="Mot de passe de l’espace"
+          label="Mot de passe de l’Espace de travail"
           htmlFor="ws-password"
           required
           hint={`${WORKSPACE_PASSWORD_MIN} caractères au minimum. Notez-le sur papier : personne ne pourra le retrouver.`}
@@ -610,7 +610,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         <MoreHelp label="Ce que protège ce mot de passe" testId="ws-password-more">
           <p>{PROTECTED_SCOPE}</p>
           <p>{UNPROTECTED_FILES}</p>
-          <p>Il sert aussi à rouvrir l’espace sur un autre poste ou après une réinstallation de Windows.</p>
+          <p>Il sert aussi à rouvrir l’Espace de travail sur un autre poste ou après une réinstallation de Windows.</p>
         </MoreHelp>
         <FormField label="Confirmer le mot de passe" htmlFor="ws-password2" required error={fieldErrors['ws-password2']}>
           <div className="input-row">
@@ -676,7 +676,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             sur le dossier rouvre ce bloc. « Votre nom » est sorti du bloc (NOV-10, choix du propriétaire du 21/12/2026). */}
         <details className="welcome-more welcome-options" data-create-options open={optionsOpen} onToggle={(e) => setOptionsOpen((e.currentTarget as HTMLDetailsElement).open)}>
           <summary><Sign kind="closed" /> Changer l’emplacement</summary>
-          <FormField label="Dossier de l’espace" htmlFor="ws-dir" required hint="Le dossier sera créé s’il n’existe pas ; il doit être vide." error={fieldErrors['ws-dir']}>
+          <FormField label="Dossier de l’Espace de travail" htmlFor="ws-dir" required hint="Le dossier sera créé s’il n’existe pas ; il doit être vide." error={fieldErrors['ws-dir']}>
             <div className="input-row">
               <input
                 id="ws-dir"
@@ -699,7 +699,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         </details>
         {/* S2 (D-434) : avec un espace récent ou une question en cours, le bouton bleu est celui de l'ouverture. */}
         <Button variant={hasRecent || prompting ? 'secondary' : 'primary'} type="submit" disabled={busy || !name.trim() || !directory.trim()}>
-          Créer l’espace
+          Créer l’Espace de travail
         </Button>
       </form>
     </section>
@@ -713,7 +713,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const others = (
     <details className="welcome-more welcome-others" data-welcome-others>
       {/* Premier lancement : la sauvegarde a son lien sous la carte (FSE-15), le bloc replié ne sert plus qu'à ouvrir un espace. */}
-      <summary><Sign kind="closed" /> {hasRecent || prompting ? 'Ouvrir un autre espace ou en créer un' : 'J’ai déjà un espace'}</summary>
+      <summary><Sign kind="closed" /> {hasRecent || prompting ? 'Ouvrir un autre Espace de travail ou en créer un' : 'J’ai déjà un Espace de travail'}</summary>
       <div className="welcome-grid">
         {prompting && recentCard}
         {openCard}
@@ -735,12 +735,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         !(startupDirectory && keyNeeded(startupError)?.passwordSet && !keyNeeded(startupError)?.wrong) &&
         (isCancelled(startupError) ? (
           <p className="banner banner-warning" role="status" data-startup-cancelled>
-            Réouverture du dernier espace annulée à votre demande : l’espace n’a pas été modifié. Sa mise à jour et la sauvegarde de
+            Réouverture du dernier Espace de travail annulée à votre demande : rien n’a été modifié. Sa mise à jour et la sauvegarde de
             sécurité qui la précède seront refaites à sa prochaine ouverture.
           </p>
         ) : (
           <>
-            <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />
+            <ErrorBanner error={startupError} title="Le dernier Espace de travail utilisé n’a pas pu être rouvert." />
             {!error && restoreAdvised(startupError) && <RestoreAdvice busy={busy} onRestore={() => setRestoring(true)} />}
           </>
         ))}
@@ -749,27 +749,27 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       {settingsRepaired && <SettingsRepairedNotice repaired={settingsRepaired} canBrowse={info.data?.desktop ?? false} busy={busy} onReopen={browseOpen} />}
       {keyPrompt && (
         <section className="card" aria-labelledby="ws-key-title" data-workspace-key-prompt>
-          <h2 id="ws-key-title">{lockedHere ? `« ${lockedHere.name} » est verrouillé` : nameOf(keyPrompt.directory) ? `Ouvrir « ${nameOf(keyPrompt.directory)} »` : 'Mot de passe de l’espace'}</h2>
+          <h2 id="ws-key-title">{lockedHere ? `« ${lockedHere.name} » est verrouillé` : nameOf(keyPrompt.directory) ? `Ouvrir « ${nameOf(keyPrompt.directory)} »` : 'Mot de passe de l’Espace de travail'}</h2>
           {lockedHere ? (
             <p className="muted" data-workspace-locked>
-              L’espace s’est verrouillé {lockedHere.why}. Saisissez {sheetWords ? 'les mots de votre feuille' : 'son mot de passe'} pour reprendre : si vous étiez en train d’écrire, votre saisie vous sera proposée.
+              L’Espace de travail s’est verrouillé {lockedHere.why}. Saisissez {sheetWords ? 'les mots de votre feuille' : 'son mot de passe'} pour reprendre : si vous étiez en train d’écrire, votre saisie vous sera proposée.
             </p>
           ) : (
             <p className="muted">
               {sheetWords
                 ? 'Saisissez les mots de la feuille, dans l’ordre.'
                 : nameOf(keyPrompt.directory)
-                  ? 'Saisissez le mot de passe de cet espace.'
-                  : `Saisissez le mot de passe de l’espace du dossier « ${folderName(keyPrompt.directory)} ».`}
+                  ? 'Saisissez le mot de passe de cet Espace de travail.'
+                  : `Saisissez le mot de passe de l’Espace de travail du dossier « ${folderName(keyPrompt.directory)} ».`}
             </p>
           )}
           {/* NOV-21 (audit du 21/12/2026) : l'espace est nommé ; son chemin complet est derrière « Détails ». */}
           <MoreHelp label="Détails" testId="workspace-key-details">
-            <p>Dossier de l’espace : {keyPrompt.directory}</p>
+            <p>Dossier de l’Espace de travail : {keyPrompt.directory}</p>
           </MoreHelp>
           {keyPrompt.takeOver && (
             <p className="small" data-workspace-key-takeover>
-              L’espace sera repris sur ce poste une fois {sheetWords ? 'les mots vérifiés' : 'le mot de passe vérifié'}. D’ici là, rien n’est repris.
+              L’Espace de travail sera repris sur ce poste une fois {sheetWords ? 'les mots vérifiés' : 'le mot de passe vérifié'}. D’ici là, rien n’est repris.
             </p>
           )}
           {sheetWords ? (
@@ -812,7 +812,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             </form>
           ) : (
             <form onSubmit={openWithPassword}>
-              <FormField label="Mot de passe de l’espace" htmlFor={keyId} required>
+              <FormField label="Mot de passe de l’Espace de travail" htmlFor={keyId} required>
                 <div className="input-row">
                   <input id={keyId} type={showOpenPassword ? 'text' : 'password'} autoComplete="current-password" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
                   {/* NOV-23 (audit du 21/12/2026) : comme à la création, la saisie se lit en clair à la demande. */}
@@ -850,7 +850,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               )}
               <RememberOnStation id="ws-key-remember" checked={openRemember} onChange={setOpenRemember} />
               <Button variant="primary" type="submit" disabled={busy || !openPassword}>
-                Ouvrir l’espace
+                Ouvrir l’Espace de travail
               </Button>
               <Button
                 onClick={() => {
@@ -868,11 +868,11 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       {protectPrompt && <ProtectWorkspacePrompt directory={protectPrompt.directory} busy={busy} onProtect={openProtected} onCancel={() => setProtectPrompt(null)} />}
       {docsPrompt && (
         <section className="card" aria-labelledby="docs-folder-title">
-          <h2 id="docs-folder-title">Les documents de cet espace sont-ils dans un dossier partagé de l’entreprise ?</h2>
+          <h2 id="docs-folder-title">Les documents de cet Espace de travail sont-ils dans un dossier partagé de l’entreprise ?</h2>
           <p className="muted">
-            Les fichiers de documents de l’espace « {docsPrompt.directory} » ne sont pas dans son dossier. S’ils sont rangés dans un
+            Les fichiers de documents de l’Espace de travail « {docsPrompt.directory} » ne sont pas dans son dossier. S’ils sont rangés dans un
             dossier partagé de l’entreprise, indiquez où il se trouve sur ce poste (lecteur réseau ou dossier synchronisé). Il doit
-            contenir les documents de cet espace, et vous devez pouvoir y écrire.
+            contenir les documents de cet Espace de travail, et vous devez pouvoir y écrire.
           </p>
           <form onSubmit={openWithDocumentsFolder}>
             <FormField label="Dossier des documents partagé de l’entreprise" htmlFor={docsId} required>
@@ -886,7 +886,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               </div>
             </FormField>
             <Button variant="primary" type="submit" disabled={busy || !documentsFolder.trim()}>
-              Ouvrir l’espace avec ce dossier
+              Ouvrir l’Espace de travail avec ce dossier
             </Button>
             <Button onClick={openWithoutDocuments} disabled={busy}>
               Ouvrir sans ces documents
@@ -903,7 +903,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       )}
       {cancelled && (
         <p className="banner banner-warning" role="status">
-          Ouverture annulée à votre demande : l’espace n’a pas été modifié. Vous pourrez l’ouvrir plus tard ; la mise à jour et
+          Ouverture annulée à votre demande : rien n’a été modifié. Vous pourrez l’ouvrir plus tard ; la mise à jour et
           sa sauvegarde de sécurité seront alors refaites.
         </p>
       )}
@@ -946,8 +946,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 const settingsNotice = { done: false };
 
 /** Phrases de FSE-09 (réglages du poste abîmés au lancement), vérifiées par les essais. */
-export const SETTINGS_RESET_TEXT = 'Vos réglages de ce poste étaient abîmés : ils ont été réinitialisés. Vos espaces ne sont pas touchés : rouvrez le vôtre depuis son dossier.';
-export const SETTINGS_FROM_COPY_TEXT = 'Vos réglages de ce poste étaient abîmés : ils ont été repris de leur copie de secours (dernier enregistrement réussi). Vos espaces ne sont pas touchés.';
+export const SETTINGS_RESET_TEXT = 'Vos réglages de ce poste étaient abîmés : ils ont été réinitialisés. Vos Espaces de travail ne sont pas touchés : rouvrez le vôtre depuis son dossier.';
+export const SETTINGS_FROM_COPY_TEXT = 'Vos réglages de ce poste étaient abîmés : ils ont été repris de leur copie de secours (dernier enregistrement réussi). Vos Espaces de travail ne sont pas touchés.';
 
 /** Avis de l'accueil (FSE-09) : réglages repris de leur copie, ou remis à zéro avec « Rouvrir un espace ». */
 function SettingsRepairedNotice({ repaired, canBrowse, busy, onReopen }: { repaired: 'copy' | 'reset'; canBrowse: boolean; busy: boolean; onReopen: () => void }) {
@@ -957,7 +957,7 @@ function SettingsRepairedNotice({ repaired, canBrowse, busy, onReopen }: { repai
       {repaired === 'reset' && canBrowse && (
         <p>
           <Button onClick={onReopen} disabled={busy}>
-            Rouvrir un espace…
+            Rouvrir un Espace de travail…
           </Button>
         </p>
       )}

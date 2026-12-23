@@ -32,7 +32,7 @@ import type { WorkspaceSession } from '../workspace/session';
 /** Durée sans appel après laquelle un lot ouvert est annulé (une fenêtre de confirmation peut s'ouvrir au milieu d'un geste). */
 export const BATCH_IDLE_MS = 120_000;
 
-export const BATCH_GONE_MESSAGE = 'L’opération a été interrompue avant la fin (délai dépassé ou espace fermé) : rien n’a été enregistré. Recommencez.';
+export const BATCH_GONE_MESSAGE = 'L’opération a été interrompue avant la fin (délai dépassé ou Espace de travail fermé) : rien n’a été enregistré. Recommencez.';
 
 const COMMIT_OR_ABORT = new Set(['batch.commit', 'batch.abort']);
 

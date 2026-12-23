@@ -45,8 +45,8 @@ const claireOf = (w: ReturnType<typeof computeSharedWorkload>) => w.groups[0]!.r
 const loads = (w: ReturnType<typeof computeSharedWorkload>) => claireOf(w).cells.map((c) => [c.period, c.load]);
 const shared = (inputs: Input[], days: WorkloadDaysInput | null | undefined, capacities: SharedCapacity[] = []) => computeSharedWorkload(inputs, 'week', capacities, false, days);
 
-const PHRASE_CARRIED = `Projet emprunté « ${NAME} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans sa rubrique « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
-const PHRASE_UNREADABLE = `Projet emprunté « ${NAME} » : les jours de travail portés par le prêt ne se lisent pas ; sa charge est répartie en jours du calendrier, jamais avec les jours de votre espace.`;
+const PHRASE_CARRIED = `Projet emprunté « ${NAME} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans sa rubrique « Charge » ; les jours dits sous chaque nom sont ceux de votre Espace de travail : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
+const PHRASE_UNREADABLE = `Projet emprunté « ${NAME} » : les jours de travail portés par le prêt ne se lisent pas ; sa charge est répartie en jours du calendrier, jamais avec les jours de votre Espace de travail.`;
 
 describe('CAL-l 4 : charge partagée d’un projet emprunté (noyau)', () => {
   it('4.1 un projet porté compte sa charge avec les jours portés, cellule à cellule comme `computeWorkload` (10 et 0, jamais 5 et 5) [rouge attendu]', () => {
@@ -156,7 +156,7 @@ describe('CAL-l 4.6 : guides de la charge partagée d’un projet emprunté', ()
   it('guide 07, « Charge partagée » : un projet emprunté compte avec les jours portés ; les jours dits sous chaque nom restent ceux de l’espace [rouge attendu]', () => {
     expect(g07).not.toBe('');
     expect(g07).toContain('un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme sa rubrique « Charge »');
-    expect(g07).toContain('les jours dits sous chaque nom restent ceux de votre espace');
+    expect(g07).toContain('les jours dits sous chaque nom restent ceux de votre Espace de travail');
     expect(g07).toContain('la capacité de chaque période');
   });
 
@@ -174,12 +174,12 @@ describe('CAL-l 4.6 : guides de la charge partagée d’un projet emprunté', ()
     expect(puce).not.toContain('pas avec ceux d’un prêt');
     expect(puce).not.toContain('point à décider avec le propriétaire');
     expect(puce).toContain('jours de travail portés par le prêt');
-    expect(puce).toContain('de votre espace');
+    expect(puce).toContain('de votre Espace de travail');
   });
 
   it('guide 04 (« Limites actuelles ») : plus de « la charge partagée du portefeuille garde les jours de votre espace », la clause du projet emprunté [rouge attendu]', () => {
     expect(paragraphe04).not.toBe('');
-    expect(paragraphe04).not.toContain('la charge partagée du portefeuille garde les jours de votre espace');
+    expect(paragraphe04).not.toContain('la charge partagée du portefeuille garde les jours de votre Espace de travail');
     expect(paragraphe04).toContain('la charge partagée du portefeuille compte un projet emprunté avec les jours portés par le prêt');
   });
 

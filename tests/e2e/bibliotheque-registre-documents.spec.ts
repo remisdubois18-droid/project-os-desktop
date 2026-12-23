@@ -47,7 +47,7 @@ const tousLesOnglets = async (page: Page) => (await ongletsProjet(page)).flatMap
 const combien = (liste: string[], nom: string) => liste.filter((o) => o === nom).length;
 
 async function ouvrirProjet(page: Page, nom: string) {
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   // Entrée du projet dans la navigation (toujours là) : la carte des récents, qui paraît plus tard, porte le même nom.
   await rubrique(nav, nom);
@@ -65,14 +65,14 @@ async function verifierRegistre(page: Page, document: string) {
 test('Registre des documents : 56 entrées de bibliothèque, projets neufs et projet migré', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Registre');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Registre'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Registre');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Registre'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Registre');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   // La fenêtre « Méthodes prêtes à l'emploi » : seize versions d'avant D-265, les dix de D-265 et les dix de D-271.
   await rubrique(nav, 'Méthodes');

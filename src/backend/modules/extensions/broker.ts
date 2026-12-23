@@ -256,7 +256,7 @@ export class RunBroker {
         throw new Refusal('permission', `La version exécutée ne demande pas la permission « ${permission} » : l’appel est refusé.`);
       }
       const scopes = this.scopes(permission);
-      if (scopes.length === 0 && this.activeGrants(permission).length > 0) throw new Refusal('permission', `${ONE_PROJECT_RULE} Aucun accord de lecture en vigueur ne désigne un seul projet présent dans l’espace : l’appel est refusé.`);
+      if (scopes.length === 0 && this.activeGrants(permission).length > 0) throw new Refusal('permission', `${ONE_PROJECT_RULE} Aucun accord de lecture en vigueur ne désigne un seul projet présent dans l’Espace de travail : l’appel est refusé.`);
       if (scopes.length === 0) throw new Refusal('permission', `La permission « ${permission} » n’est pas accordée (ou a été retirée) : l’appel est refusé.`);
       this.inflight++;
       let performed: Awaited<ReturnType<RunBroker['perform']>>;
@@ -661,7 +661,7 @@ export class RunBroker {
       (d): d is string => typeof d === 'string' && d.length > 0,
     );
     if (forbidden.some((dir) => isWithinDirectory(realPathOf(dir), real))) {
-      throw new Refusal('file', 'Ce fichier appartient à un espace de travail du poste ou aux réglages de l’application : il ne peut pas être remis à une extension.');
+      throw new Refusal('file', 'Ce fichier appartient à un Espace de travail du poste ou aux réglages de l’application : il ne peut pas être remis à une extension.');
     }
     let fd: number;
     try {

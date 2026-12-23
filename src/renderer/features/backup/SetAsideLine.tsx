@@ -69,7 +69,7 @@ export function SetAsideLine({ busy }: { busy: boolean }) {
           }
         >
           <p data-testid="backup-set-aside-confirm">
-            {filesText(data.files)} ({formatSize(data.bytes)}) du dossier « fichiers-mis-de-cote » de l’espace {data.files > 1 ? 'seront supprimés' : 'sera supprimé'} définitivement.
+            {filesText(data.files)} ({formatSize(data.bytes)}) du dossier « fichiers-mis-de-cote » de l’Espace de travail {data.files > 1 ? 'seront supprimés' : 'sera supprimé'} définitivement.
           </p>
           <p>
             {data.files > 1 ? 'Ces fichiers ne sont' : 'Ce fichier n’est'} dans aucune sauvegarde : {data.files > 1 ? 'ils ne pourront pas être récupérés' : 'il ne pourra pas être récupéré'}. Si vous

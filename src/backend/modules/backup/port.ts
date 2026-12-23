@@ -42,7 +42,7 @@ export function backupPort(ctx: ModuleContext, s: WorkspaceSession, ops: Operati
         const encryption = autoKey(s.info.id);
         if (encryption === null) throw new PosError('VALIDATION', 'Le coffre du poste a refusé de garder la clé de la copie de sécurité : la copie n’a pas été faite, rien n’a été effacé.', { vaultRequired: true });
         mkdirSync(dir, { recursive: true });
-        if (!inside()) throw new PosError('VALIDATION', 'Le dossier des sauvegardes de sécurité mène hors de l’espace (lien ou jonction) : la copie n’a pas été faite, rien n’a été effacé.');
+        if (!inside()) throw new PosError('VALIDATION', 'Le dossier des sauvegardes de sécurité mène hors de l’Espace de travail (lien ou jonction) : la copie n’a pas été faite, rien n’a été effacé.');
         const now = new Date(s.now());
         const fileName = `${SAFETY_COPY_PREFIX}${now.toISOString().replace(/[:.]/g, '-')}.${BACKUP_EXTENSION}`;
         await createArchive(

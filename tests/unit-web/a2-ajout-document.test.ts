@@ -94,7 +94,7 @@ describe('fenêtre « Ajouter un document »', () => {
     expect(html).toMatch(/<button(?=[^>]*type="submit")(?=[^>]*disabled)[^>]*>Ajouter<\/button>/);
     expect(html).not.toContain('Type de document');
     expect(html).toContain(ADD_COPY_NOTE);
-    expect(ADD_COPY_NOTE).toBe('Le fichier est copié dans l’espace ; l’original n’est pas modifié.');
+    expect(ADD_COPY_NOTE).toBe('Le fichier est copié dans l’Espace de travail ; l’original n’est pas modifié.');
     expect(html).not.toContain(ADD_LEGACY_NOTE);
   });
   it('aucun mot interne, aucun « (s) »', () => {

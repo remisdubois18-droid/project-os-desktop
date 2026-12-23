@@ -29,7 +29,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     const dir = join(parent, 'x'.repeat(300), 'Espace');
     await expect(app.call('workspace.create', { directory: dir, name: 'Long' })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringMatching(/^L’espace n’a pas pu être créé dans ce dossier\. Chemin trop long pour le système\. Choisissez un emplacement plus proche/),
+      message: expect.stringMatching(/^L’Espace de travail n’a pas pu être créé dans ce dossier\. Chemin trop long pour le système\. Choisissez un emplacement plus proche/),
       details: expect.objectContaining({ code: 'ENAMETOOLONG', length: dir.length }),
     });
     expect(readdirSync(parent)).toEqual([]);
@@ -64,7 +64,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     expect(err).not.toBeNull();
     expect(err?.code).not.toBe('INTERNAL');
     expect(err?.code).toBe('WORKSPACE_LOCKED');
-    expect(err?.message).toContain('Le verrou de cet espace est incomplet ou illisible.');
+    expect(err?.message).toContain('Le verrou de cet Espace de travail est incomplet ou illisible.');
     app2.dispose();
   });
 
@@ -74,16 +74,16 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     expect(PosError.is(short)).toBe(true);
     // Sous Windows (CH-102, SEC-D-5) : l'indice « droits NTFS d'un espace copié d'un autre poste » est joint.
     expect((short as PosError).message).toBe(
-      'L’espace n’a pas pu être créé dans ce dossier. La base de données de l’espace n’a pas pu être créée à cet emplacement. Vérifiez que le dossier est accessible en écriture.' +
+      'L’Espace de travail n’a pas pu être créé dans ce dossier. La base de données de l’Espace de travail n’a pas pu être créée à cet emplacement. Vérifiez que le dossier est accessible en écriture.' +
         (process.platform === 'win32'
-          ? ' Si cet espace a été copié ou déplacé depuis un autre poste, ses droits NTFS peuvent encore appartenir à un autre compte : reprenez-en possession (Propriétés du dossier, onglet Sécurité).'
+          ? ' Si cet Espace de travail a été copié ou déplacé depuis un autre poste, ses droits NTFS peuvent encore appartenir à un autre compte : reprenez-en possession (Propriétés du dossier, onglet Sécurité).'
           : ''),
     );
     // Chemin long fait de noms courts (séparateur du système) : un seul nom au-delà de 255 relèverait de « chemin trop long ».
     const longDir = join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
     expect(longDir.length).toBeGreaterThan(LONG_WORKSPACE_PATH);
     const long = explainWorkspaceFsFailure(cantOpen, longDir, 'ouvert') as PosError;
-    expect(long.message).toContain('La base de données de l’espace n’a pas pu être ouverte à cet emplacement.');
+    expect(long.message).toContain('La base de données de l’Espace de travail n’a pas pu être ouverte à cet emplacement.');
     expect(long.message).toContain(`Le chemin du dossier est long (${longDir.length} caractères)`);
     expect(long.details).toMatchObject({ code: 'SQLITE_CANTOPEN', length: longDir.length, message: 'unable to open database file' });
   });
@@ -98,7 +98,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     const app2 = env.makeApp();
     await expect(app2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('La base de données de l’espace n’a pas pu être ouverte à cet emplacement.'),
+      message: expect.stringContaining('La base de données de l’Espace de travail n’a pas pu être ouverte à cet emplacement.'),
     });
     app2.dispose();
   });
@@ -120,7 +120,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     try {
       await expect(app2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
         code: 'VALIDATION',
-        message: 'L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace n’a pas pu être ouverte à cet emplacement. Vérifiez que le dossier est accessible en écriture.',
+        message: 'L’Espace de travail n’a pas pu être ouvert dans ce dossier. La base de données de l’Espace de travail n’a pas pu être ouverte à cet emplacement. Vérifiez que le dossier est accessible en écriture.',
         details: expect.objectContaining({ directory: dir, code: 'SQLITE_CANTOPEN' }),
       });
       expect(close).toHaveBeenCalled();
@@ -137,7 +137,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     const dir = join(env.root, 'x'.repeat(300), 'Espace');
     const enoent = explainWorkspaceFsFailure(Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' }), dir, 'créé') as PosError;
     expect(enoent.message).toBe(
-      'L’espace n’a pas pu être créé dans ce dossier. Chemin trop long pour le système. Choisissez un emplacement plus proche de la racine du disque ou un nom plus court.',
+      'L’Espace de travail n’a pas pu être créé dans ce dossier. Chemin trop long pour le système. Choisissez un emplacement plus proche de la racine du disque ou un nom plus court.',
     );
     expect(enoent.details).toMatchObject({ code: 'ENAMETOOLONG', systemCode: 'ENOENT', length: dir.length });
     const cantOpen = Object.assign(new Error('unable to open database file'), { name: 'SqliteError', code: 'SQLITE_CANTOPEN' });
@@ -155,13 +155,13 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     const sqlite = (code: string, message: string) => Object.assign(new Error(message), { name: 'SqliteError', code });
     const readOnly = explainWorkspaceFsFailure(sqlite('SQLITE_READONLY', 'attempt to write a readonly database'), '/Espaces/E', 'ouvert') as PosError;
     expect(readOnly.message).toBe(
-      'L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace est en lecture seule : vérifiez l’attribut « Lecture seule » du fichier workspace.sqlite et les droits sur le dossier.',
+      'L’Espace de travail n’a pas pu être ouvert dans ce dossier. La base de données de l’Espace de travail est en lecture seule : vérifiez l’attribut « Lecture seule » du fichier workspace.sqlite et les droits sur le dossier.',
     );
     expect(readOnly.details).toMatchObject({ code: 'SQLITE_READONLY', message: 'attempt to write a readonly database' });
     // Code étendu (SQLITE_READONLY_DBMOVED) : même famille.
     expect((explainWorkspaceFsFailure(sqlite('SQLITE_READONLY_DBMOVED', 'x'), '/Espaces/E', 'ouvert') as PosError).details).toMatchObject({ code: 'SQLITE_READONLY' });
     const full = explainWorkspaceFsFailure(sqlite('SQLITE_FULL', 'database or disk is full'), '/Espaces/E', 'créé') as PosError;
-    expect(full.message).toBe('L’espace n’a pas pu être créé dans ce dossier. Espace disque insuffisant à l’emplacement choisi. Libérez de la place ou choisissez un autre support.');
+    expect(full.message).toBe('L’Espace de travail n’a pas pu être créé dans ce dossier. Espace disque insuffisant à l’emplacement choisi. Libérez de la place ou choisissez un autre support.');
     expect(full.details).toMatchObject({ code: 'SQLITE_FULL' });
     const longDir = join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
     const io = explainWorkspaceFsFailure(sqlite('SQLITE_IOERR_READ', 'disk I/O error'), longDir, 'ouvert') as PosError;
@@ -191,7 +191,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       }) as unknown as Db;
     /** Coffre du poste disponible : la sauvegarde automatique est chiffrée par une clé d'espace qu'il garde. */
     const secrets = () => new MemorySecretStore();
-    const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « files/backup/auto ») n’a pas pu être menée : ouverture annulée, l’espace n’a pas été modifié. ';
+    const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’Espace de travail (sous-dossier « files/backup/auto ») n’a pas pu être menée : ouverture annulée, l’Espace de travail n’a pas été modifié. ';
 
     it('sauvegarde préalable refusée par le système sur un chemin long : expliquée, rien laissé', async () => {
       const dir = longDir();
@@ -212,7 +212,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
         expect(err!.details).toMatchObject({ code: 'SQLITE_CANTOPEN' });
         expect(err!.message.match(/caractères\)/g)).toHaveLength(1);
         // Cause liée au chemin : la longueur constatée est dite avant la cause (revue MC80-CO-5).
-        expect(err!.message.startsWith(`${prefix}Le chemin du dossier de l’espace est long (${dir.length} caractères)`)).toBe(true);
+        expect(err!.message.startsWith(`${prefix}Le chemin du dossier de l’Espace de travail est long (${dir.length} caractères)`)).toBe(true);
         expect(err!.message).toContain('La sauvegarde n’a pas pu être créée : Fichier impossible à créer ou à ouvrir à cet emplacement');
       } else {
         // Sous Windows : la cause réelle est le refus de `mkdtemp` — ENOENT ou ENAMETOOLONG ; pour ENOENT, la
@@ -298,7 +298,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
 
   describe('restauration refusée par le système (revue MC80-CO-5 : longueur constatée citée, information d’abord)', () => {
     it('dossier de restauration au chemin trop long (nom > 255) : refus expliqué, longueur constatée en tête', async () => {
-      const target = join(env.root, 'x'.repeat(300), 'Espace restauré');
+      const target = join(env.root, 'x'.repeat(300), 'Espace de travail restauré');
       const err = await restoreArchive('archive-inexistante.posbackup', target, []).then(
         () => null,
         (e: unknown) => e as PosError,
@@ -311,7 +311,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     });
 
     it('dossier de restauration long au-delà de la borne Windows : refus du temporaire expliqué ; archive introuvable non imputée au dossier', async () => {
-      const target = join(env.root, ...Array<string>(12).fill('dossier-au-nom-assez-long'), 'Espace restauré');
+      const target = join(env.root, ...Array<string>(12).fill('dossier-au-nom-assez-long'), 'Espace de travail restauré');
       expect(target.length).toBeGreaterThan(LONG_WORKSPACE_PATH);
       const archive = join(env.root, 'archive-inexistante.posbackup');
       const err = await restoreArchive(archive, target, []).then(
@@ -348,14 +348,14 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     expect(eacces.message).toContain('Accès refusé');
     expect(eacces.message).toContain(`(${longDir.length} caractères)`);
     const odd = explainWorkspaceFsFailure(Object.assign(new Error('EWHATEVER'), { code: 'EWHATEVER' }), '/court', 'ouvert') as PosError;
-    expect(odd.message).toBe('L’espace n’a pas pu être ouvert dans ce dossier. Le système a refusé l’opération (EWHATEVER).');
+    expect(odd.message).toBe('L’Espace de travail n’a pas pu être ouvert dans ce dossier. Le système a refusé l’opération (EWHATEVER).');
   });
 
   it('code libuv UNKNOWN (lecteur réseau ou support amovible interrompu sous Windows) : expliqué, jamais une erreur interne (MC66-CO-5)', () => {
     const e = explainWorkspaceFsFailure(Object.assign(new Error('UNKNOWN: unknown error, mkdir'), { code: 'UNKNOWN' }), '/Espaces/E', 'créé') as PosError;
     expect(PosError.is(e)).toBe(true);
     expect(e.message).toBe(
-      'L’espace n’a pas pu être créé dans ce dossier. Erreur inconnue du système de fichiers (lecteur réseau ou support amovible interrompu ?).',
+      'L’Espace de travail n’a pas pu être créé dans ce dossier. Erreur inconnue du système de fichiers (lecteur réseau ou support amovible interrompu ?).',
     );
     expect(e.details).toMatchObject({ code: 'UNKNOWN', message: 'UNKNOWN: unknown error, mkdir' });
     // Le code porté par `info.code` est admis de même.

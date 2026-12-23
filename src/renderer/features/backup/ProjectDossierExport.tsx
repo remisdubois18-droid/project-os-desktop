@@ -37,7 +37,7 @@ export const dossierPasswordOk = passwordOk;
 
 /** Pourquoi le bouton d'export est grisé (ERG-17) : projet à choisir, puis mot de passe de la forme chiffrée ; `null` sinon. */
 export function dossierWhy(projectId: string, plain: boolean, pw: string, pw2: string): string | null {
-  if (projectId === '') return 'Choisissez d’abord le projet dont vous voulez exporter le dossier.';
+  if (projectId === '') return 'Choisissez d’abord le projet dont vous voulez exporter une archive.';
   return plain ? null : passwordBlocker(pw, pw2);
 }
 
@@ -50,14 +50,14 @@ export function dossierCanExport(s: { projectId: string; plain: boolean; pw: str
 /** Paramètres de la fenêtre d'enregistrement : nom `AAAAMMJJ-<projet>-dossier.posdossier` ou `.zip`. */
 export function dossierSaveRequest(projectName: string, plain: boolean, now: Date) {
   return plain
-    ? { title: 'Exporter le dossier du projet (en clair)', defaultPath: dossierFileName(now, projectName, false), filters: [{ name: 'Archive ZIP', extensions: [DOSSIER_PLAIN_EXTENSION] }] }
-    : { title: 'Exporter le dossier du projet (chiffré)', defaultPath: dossierFileName(now, projectName, true), filters: [{ name: 'Dossier chiffré Project OS', extensions: [DOSSIER_EXTENSION] }] };
+    ? { title: 'Exporter une archive du projet (en clair)', defaultPath: dossierFileName(now, projectName, false), filters: [{ name: 'Archive ZIP', extensions: [DOSSIER_PLAIN_EXTENSION] }] }
+    : { title: 'Exporter une archive du projet (chiffrée)', defaultPath: dossierFileName(now, projectName, true), filters: [{ name: 'Archive chiffrée Project OS', extensions: [DOSSIER_EXTENSION] }] };
 }
 
 /** Phrase du résultat : forme, nombres, puis pièces manquantes, différentes ou non vérifiées. */
 export function dossierResultText(r: ProjectDossierResult): string {
   const c = r.counts;
-  const head = `Dossier exporté (${r.encrypted ? 'chiffré' : 'en clair'}) : ${plural(c.documents, 'document', 'documents')}, ${plural(c.versions, 'version', 'versions')}, ${plural(c.pieces, 'pièce', 'pièces')}, ${c.attachments ? `${plural(c.attachments, 'pièce jointe', 'pièces jointes')}, ` : ''}${plural(c.visas, 'visa', 'visas')}, ${plural(c.events, 'événement', 'événements')}.`;
+  const head = `Archive exportée (${r.encrypted ? 'chiffrée' : 'en clair'}) : ${plural(c.documents, 'document', 'documents')}, ${plural(c.versions, 'version', 'versions')}, ${plural(c.pieces, 'pièce', 'pièces')}, ${c.attachments ? `${plural(c.attachments, 'pièce jointe', 'pièces jointes')}, ` : ''}${plural(c.visas, 'visa', 'visas')}, ${plural(c.events, 'événement', 'événements')}.`;
   const issues = [
     c.missing > 0 ? plural(c.missing, 'pièce introuvable', 'pièces introuvables') : null,
     c.altered > 0 ? `${plural(c.altered, 'pièce', 'pièces')} d’un autre contenu` : null,
@@ -110,7 +110,7 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
       setPw('');
       setPw2('');
       setResult(r);
-      toast.success(`Dossier exporté (${r.encrypted ? 'chiffré' : 'en clair'})`);
+      toast.success(`Archive exportée (${r.encrypted ? 'chiffrée' : 'en clair'})`);
     } catch (e) {
       if (isCancelled(e)) toast.info(cancelledMessage(e));
       else setError(toApiError(e));
@@ -122,17 +122,17 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
 
   return (
     <section className="card backup-card" aria-labelledby="backup-dossier" data-testid="backup-dossier">
-      <h2 id="backup-dossier">Exporter le dossier d’un projet</h2>
+      <h2 id="backup-dossier">Exporter une archive du projet (à lire)</h2>
       <p className="muted">
         Archive à remettre à un auditeur ou à un tiers : documents et toutes leurs versions avec leur pièce, pièces jointes des cartes et des réunions,
         visas, journal du projet et un index lisible sans Project OS.
       </p>
       <p className="muted small">
-        Le dossier est nominatif : il nomme les personnes du projet et contient les pièces des documents, y compris celles du dossier partagé de
-        l’entreprise. Il ne contient ni le son des réunions, ni les transcriptions, ni les données propres à ce PC.
+        L’archive est nominative : elle nomme les personnes du projet et contient les pièces des documents, y compris celles du dossier partagé de
+        l’entreprise. Elle ne contient ni le son des réunions, ni les transcriptions, ni les données propres à ce PC.
       </p>
       <ErrorBanner error={projects.error} />
-      <ErrorBanner error={error} title={error ? 'Le dossier n’a pas été exporté' : undefined} />
+      <ErrorBanner error={error} title={error ? 'L’archive n’a pas été exportée' : undefined} />
       {fixed ? (
         <p data-testid="backup-dossier-fixed">
           Projet : <strong>{fixed.name}</strong>
@@ -151,9 +151,9 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
         </div>
       )}
       <fieldset className="form-field">
-        <legend>Forme du dossier</legend>
+        <legend>Forme de l’archive</legend>
         <label className="checkbox">
-          <input type="radio" name="backup-dossier-form" checked={!plain} onChange={() => setPlain(false)} disabled={active} /> Dossier chiffré par un mot de passe
+          <input type="radio" name="backup-dossier-form" checked={!plain} onChange={() => setPlain(false)} disabled={active} /> Archive chiffrée par un mot de passe
           (recommandé)
         </label>
         <label className="checkbox">
@@ -169,28 +169,28 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
             }}
             disabled={active}
           />{' '}
-          Dossier en clair, lisible sans Project OS
+          Archive en clair, lisible sans Project OS
         </label>
       </fieldset>
       {!plain && (
         <>
           <div className="form-field">
-            <label htmlFor="backup-dossier-pw">Mot de passe du dossier</label>
+            <label htmlFor="backup-dossier-pw">Mot de passe de l’archive</label>
             <input id="backup-dossier-pw" type="password" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} disabled={active} />
           </div>
           <div className="form-field">
-            <label htmlFor="backup-dossier-pw2">Confirmer le mot de passe du dossier</label>
+            <label htmlFor="backup-dossier-pw2">Confirmer le mot de passe de l’archive</label>
             <input id="backup-dossier-pw2" type="password" autoComplete="off" value={pw2} onChange={(e) => setPw2(e.target.value)} disabled={active} />
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-          <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le dossier est illisible, aucune récupération possible.</p>
+          <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe l’archive est illisible, aucune récupération possible.</p>
           {/* S2 (audit de simplicité) : le bouton bleu de la page Sauvegarde est « Créer une sauvegarde… ». */}
           <Button
             disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })}
             onClick={() => void run(false)}
             aria-describedby={dossierWhy(projectId, plain, pw, pw2) ? 'backup-dossier-pw-why' : undefined}
           >
-            Exporter le dossier…
+            Exporter l’archive…
           </Button>
         </>
       )}
@@ -200,7 +200,7 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
           onClick={() => setWarning(true)}
           aria-describedby={dossierWhy(projectId, plain, pw, pw2) ? 'backup-dossier-pw-why' : undefined}
         >
-          Exporter le dossier en clair…
+          Exporter l’archive en clair…
         </Button>
       )}
       {dossierWhy(projectId, plain, pw, pw2) && (
@@ -208,7 +208,7 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
           {dossierWhy(projectId, plain, pw, pw2)}
         </p>
       )}
-      {fixed && running && <OperationProgress label="Export du dossier" progress={progress} />}
+      {fixed && running && <OperationProgress label="Export de l’archive" progress={progress} />}
       {result && (
         <p className="banner banner-info" role="status" data-testid="backup-dossier-result">
           {dossierResultText(result)}
@@ -223,7 +223,7 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
 export function DossierPlainWarning({ busy, onCancel, onConfirm }: { busy: boolean; onCancel: () => void; onConfirm: () => void }) {
   return (
     <Modal
-      title="Exporter le dossier en clair ?"
+      title="Exporter l’archive en clair ?"
       onClose={onCancel}
       footer={
         <>
@@ -235,7 +235,7 @@ export function DossierPlainWarning({ busy, onCancel, onConfirm }: { busy: boole
       }
     >
       <p data-testid="backup-dossier-warning">{DOSSIER_PLAIN_WARNING}</p>
-      <p>Aucun mot de passe ne le protège. Il nomme les personnes du projet.</p>
+      <p>Aucun mot de passe ne la protège. Elle nomme les personnes du projet.</p>
       <p className="muted small">
         Si l’application s’arrête brutalement pendant l’écriture, un fichier temporaire en clair dont le nom finit par « .project-os-tmp » peut rester dans le
         dossier choisi : supprimez-le.
@@ -256,9 +256,9 @@ export function ProjectDossierShortcut({ project }: { project: { id: string; nam
   if (!dossierShortcutShown(project)) return null;
   return (
     <section className="card" aria-labelledby="project-dossier-shortcut" data-testid="project-dossier-shortcut">
-      <h3 id="project-dossier-shortcut">Dossier du projet</h3>
+      <h3 id="project-dossier-shortcut">Archive du projet</h3>
       <p className="muted small">Archive à remettre à un auditeur : documents et toutes leurs versions, pièces jointes, visas, journal, index lisible sans Project OS.</p>
-      <Button onClick={() => setOpen(true)}>Exporter le dossier du projet…</Button>
+      <Button onClick={() => setOpen(true)}>Exporter une archive du projet (à lire)…</Button>
       {open && <ProjectDossierDialog project={{ id: project.id, name: project.name }} onClose={() => setOpen(false)} />}
     </section>
   );
@@ -273,7 +273,7 @@ export function ProjectDossierDialog({ project, onClose }: { project: { id: stri
   };
   return (
     <Modal
-      title="Exporter le dossier du projet"
+      title="Exporter une archive du projet (à lire)"
       onClose={close}
       footer={
         <Button onClick={close} disabled={running}>

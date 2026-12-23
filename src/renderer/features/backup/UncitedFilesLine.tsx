@@ -54,7 +54,7 @@ export function UncitedFilesLine({ busy }: { busy: boolean }) {
       )}
       {data && data.kept.files > 0 && (
         <p className="muted" data-testid="backup-uncited-kept">
-          {filesText(data.kept)} {data.kept.files > 1 ? 'sont gardés' : 'est gardé'} par prudence : une donnée de l’espace {data.kept.files > 1 ? 'les' : 'le'} cite encore.
+          {filesText(data.kept)} {data.kept.files > 1 ? 'sont gardés' : 'est gardé'} par prudence : une donnée de l’Espace de travail {data.kept.files > 1 ? 'les' : 'le'} cite encore.
         </p>
       )}
       {confirm && data && (
@@ -74,7 +74,7 @@ export function UncitedFilesLine({ busy }: { busy: boolean }) {
             {filesText(data)} {data.files > 1 ? 'seront supprimés' : 'sera supprimé'} définitivement.
           </p>
           <p>
-            Si le dossier de l’espace a été remis à un état plus ancien (par OneDrive, par exemple), {data.files > 1 ? 'ils peuvent venir' : 'il peut venir'} du travail fait depuis. Dans le doute, gardez-{data.files > 1 ? 'les' : 'le'}.
+            Si le dossier de l’Espace de travail a été remis à un état plus ancien (par OneDrive, par exemple), {data.files > 1 ? 'ils peuvent venir' : 'il peut venir'} du travail fait depuis. Dans le doute, gardez-{data.files > 1 ? 'les' : 'le'}.
           </p>
         </Modal>
       )}

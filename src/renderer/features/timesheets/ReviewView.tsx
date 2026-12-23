@@ -171,7 +171,7 @@ export function ReviewView(props: ReviewViewProps) {
           </table>
         </div>
       )}
-      <p className="muted small">Réglage et visas sont enregistrés dans cet espace.</p>
+      <p className="muted small">Réglage et visas sont enregistrés dans cet Espace de travail.</p>
     </section>
   );
 }

@@ -93,7 +93,7 @@ export function lostNotice(
   error: ApiError | null,
   phaseLabel: (key: string | null) => string,
 ): { title: string; lines: string[] } {
-  if (error?.code === 'WORKSPACE_NOT_OPEN') return { title: 'Une saisie n’a pas été enregistrée : l’espace s’est fermé avant.', lines: [] };
+  if (error?.code === 'WORKSPACE_NOT_OPEN') return { title: 'Une saisie n’a pas été enregistrée : l’Espace de travail s’est fermé avant.', lines: [] };
   return {
     title: `« ${item.title} » : une saisie n’a pas été enregistrée (${item.ref})`,
     lines: [...lost.map((l) => `${l.label} : ${shownValue(type, l.key, l.value, phaseLabel)}`), ...(error ? [error.message] : [])],

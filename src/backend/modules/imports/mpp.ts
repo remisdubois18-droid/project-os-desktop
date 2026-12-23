@@ -219,7 +219,7 @@ async function inspect(options: MppReaderOptions, refresh: boolean): Promise<{ s
       if (c.replacement && !message.includes(MPP_REPLACEMENT_FILE)) return { state: 'incomplete', message: `Le lecteur .mpp ne fonctionne pas avec le MPXJ de remplacement (${join(replacementDirectoryOf(options) ?? '', MPP_REPLACEMENT_FILE)}) : retirez-le pour revenir au MPXJ livré. Détail : ${message}`, javaVersion: null };
       return { state: 'incomplete', message, javaVersion: null };
     }
-  }, (d) => `Le dossier de travail temporaire du témoin .mpp n’a pas pu être supprimé (copies du composant, aucune donnée de l’espace) : supprimez-le (${d}).`);
+  }, (d) => `Le dossier de travail temporaire du témoin .mpp n’a pas pu être supprimé (copies du composant, aucune donnée de l’Espace de travail) : supprimez-le (${d}).`);
   return { status: leftover ? { ...value, message: `${value.message} ${leftover}` } : value, component: c, java };
 }
 

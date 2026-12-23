@@ -86,13 +86,13 @@ test('galerie : espace neuf, 30 méthodes, grosse méthode ×1 et ×3 (mesures �
   test.setTimeout(600_000);
   const s = sandbox();
   const { app, page } = await launch(s, { depliages: false });
-  await page.getByLabel('Nom de l’espace').fill('Mesure galerie');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mesure galerie');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Mesure galerie'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Mesure galerie'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Mesure galerie');
   console.log(`POSTE | ${process.platform} ${process.arch}, un seul ouvrier, Electron réel sous serveur X virtuel`);
 

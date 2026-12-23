@@ -17,13 +17,13 @@ test('aide des essais installés : fichiers du dossier temporaire lus et écrits
   mkdirSync(s.profile, { recursive: true });
   const { app, page } = await launch(s, { cheminsLibres: false, env: { HOME: s.profile, USERPROFILE: s.profile } });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace aide');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace aide'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace aide');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace aide'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace aide');
     const projet = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Projet aide', code: 'AIDE', methodKey: 'builtin.simple', fields: {} });
     const fichiers = ['un.txt', 'deux.txt', 'trois.txt'].map((nom) => join(s.root, nom));

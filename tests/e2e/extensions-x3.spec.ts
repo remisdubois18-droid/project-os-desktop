@@ -51,12 +51,12 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
     sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' },
   });
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('X3');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'X3'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('X3');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'X3'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await autoriserExtensionsNonSignees(page);
   await api(page, 'projects.create', { name: 'Projet de démonstration', methodKey: 'builtin.simple' });
@@ -126,7 +126,7 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
   }
 
   // Politique : avertissement réseau et plafond.
-  await page.getByText('Politique de signature de l’espace').click();
+  await page.getByText('Politique de signature de l’Espace de travail').click();
   await expect(page.getByText(/ne peut pas vérifier ce qu’elle fait des données envoyées/)).toBeVisible();
   await page.getByRole('button', { name: /Fixer un plafond/ }).click();
   await expect(page.getByText('Plafond vide : aucune permission ne peut être accordée.')).toBeVisible();
@@ -147,12 +147,12 @@ test('M2R1-N-2 : « déjà accordée » et « Reconduire » affichent « origine
   const b1 = buildCodeExtension(join(s.root, 'b1.posext'), 'return 1;', commonB);
   const b2 = buildCodeExtension(join(s.root, 'b2.posext'), 'return 2;', { ...commonB, version: '1.1.0' });
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Textes');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Textes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Textes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Textes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await autoriserExtensionsNonSignees(page);
   const hosts = ['https://api.exemple.org', { origin: 'https://nas.exemple.lan', local: true }];
@@ -160,7 +160,7 @@ test('M2R1-N-2 : « déjà accordée » et « Reconduire » affichent « origine
   await api(page, 'extensions.install', { path: v1, checksum: i1.checksum, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts }] });
   const ib1 = await api<{ checksum: string }>(page, 'extensions.inspect', { path: b1 });
   await api(page, 'extensions.install', { path: b1, checksum: ib1.checksum, acceptUnsigned: true, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts }] });
-  const attendu = 'tout l’espace ; hôtes : https://api.exemple.org, https://nas.exemple.lan (local)';
+  const attendu = 'tout l’Espace de travail ; hôtes : https://api.exemple.org, https://nas.exemple.lan (local)';
 
   await nav(page, 'Extensions');
   // Mise à jour signée par la même clé, déclaration inchangée : « déjà accordée : … ».
@@ -192,12 +192,12 @@ test('FDP-12 : une extension qui lit et envoie ne lit qu’un seul projet à la 
     sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' },
   });
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('FDP12');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'FDP12'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('FDP12');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'FDP12'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await autoriserExtensionsNonSignees(page);
   await api(page, 'projects.create', { name: 'Projet A', methodKey: 'builtin.simple' });

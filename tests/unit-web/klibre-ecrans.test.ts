@@ -138,7 +138,7 @@ describe('ligne du tableau et « Pourquoi ? »', () => {
     expect(open).toContain('aria-expanded="true"');
     const why = text(open);
     expect(why).toContain('déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels');
-    expect(why).toContain('ouvrez-la et utilisez le volet « Statut »');
+    expect(why).toContain('ouvrez-la et utilisez le cadre « Statut »');
     noInternal(open);
   });
   it('cartes sans étapes : la même ligne, la phrase de D1B pour « Pourquoi ? » (sans dire que le tableau de bord les compte)', () => {

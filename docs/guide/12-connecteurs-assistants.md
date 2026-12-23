@@ -278,7 +278,7 @@ Trois connecteurs, un par ressource :
    « Enregistrer dans le coffre » : les deux sont exigés ensemble. Ils sont gardés **ensemble, dans une seule entrée du coffre
    du poste**, liée à l’adresse de l’API : « Effacer le secret » efface la clé et le jeton ; un changement d’adresse demande de
    les ressaisir. Ils partent **dans un en-tête** de la requête (`Authorization`), **jamais dans l’adresse**, et ne sont jamais
-   écrits dans l’espace, ses sauvegardes, l’historique ni un message d’erreur. Une valeur de moins de 4 caractères, ou qui
+   écrits dans l’Espace de travail, ses sauvegardes, l’historique ni un message d’erreur. Une valeur de moins de 4 caractères, ou qui
    contient un espace, un retour à la ligne, un guillemet, une barre oblique inverse ou un caractère accentué, est refusée (les
    blancs d’un copier-coller en début et en fin sont retirés par l’écran). Si la fiche affiche « Secret à ressaisir », la
    valeur gardée n’est pas une clé et un jeton valables pour cette adresse : saisissez les deux de nouveau.
@@ -354,19 +354,19 @@ phrase type** la rétablit. Avec **Ne rien joindre** (Outlook), la phrase ne par
 (réunion sans titre) est retirée de la phrase, jamais écrite « à compléter ». Rien n’est envoyé au remplissage : le texte
 passe, comme tout texte, par l’aperçu exact et l’accord.
 
-**Phrase réglée par l’espace et par le projet.** La section **Phrase d’envoi du compte rendu
-(espace)**, sur cette page (sous **Texte d’envoi des comptes rendus**), règle la phrase par défaut de tous les projets ; la rubrique **Communications** d’un projet, sous le même titre, règle
-la sienne, qui l’emporte. Ordre : phrase du projet, sinon de l’espace, sinon celle du produit. La phrase choisie est
+**Phrase réglée par l’Espace de travail et par le projet.** La section **Phrase d’envoi du compte rendu
+(Espace de travail)**, sur cette page (sous **Texte d’envoi des comptes rendus**), règle la phrase par défaut de tous les projets ; la rubrique **Communications** d’un projet, sous le même titre, règle
+la sienne, qui l’emporte. Ordre : phrase du projet, sinon de l’Espace de travail, sinon celle du produit. La phrase choisie est
 préremplie dans les deux panneaux (messagerie du projet et Outlook) et reste modifiable à chaque envoi. Quand rien n’est
 joint (**Ne rien joindre**), c’est toujours la phrase du produit sans pièce jointe qui sert, même si une phrase est réglée.
 Variables permises : `{{projet}}`, `{{reunion}}`, `{{version_compte_rendu}}`, `{{date}}` ; toute autre variable est refusée à
 l’enregistrement, avec la liste des variables permises ; 1 000 caractères au plus. Un morceau entre crochets, par exemple
 `[ « {{reunion}} »]`, disparaît quand une de ses variables n’a pas de valeur, et les crochets qui entourent une variable ne
 sont jamais envoyés ; hors crochets, une variable sans valeur est retirée seule (les mots autour restent), jamais écrite
-« à compléter ». **Revenir à la phrase du produit** retire le réglage de l’espace. La phrase réglée est
-gardée dans l’espace ; l’export anonymisé y remplace les noms connus et les adresses. Si une phrase réglée dans une autre fenêtre arrive
+« à compléter ». **Revenir à la phrase du produit** retire le réglage de l’Espace de travail. La phrase réglée est
+gardée dans l’Espace de travail ; l’export anonymisé y remplace les noms connus et les adresses. Si une phrase réglée dans une autre fenêtre arrive
 pendant que vous modifiez le champ du réglage, votre modification est gardée : l’écran dit qu’une version plus récente est
-arrivée et propose **Reprendre la version reçue** ; **Régler pour l’espace** enregistre alors votre texte à sa place.
+arrivée et propose **Reprendre la version reçue** ; **Régler pour l’Espace de travail** enregistre alors votre texte à sa place.
 À l’ouverture d’un panneau d’envoi, le temps de lire les réglages, le champ « Texte » reste vide et inactif, puis montre la
 phrase réglée (un texte déjà modifié n’est jamais remplacé).
 
@@ -419,7 +419,7 @@ organisation sur un nuage national saisit en plus ses deux adresses (connexion e
 3. Le navigateur affiche « Connexion réussie » ; de retour dans Project OS, le compte est marqué **Connecté**, avec votre
    nom et votre adresse. **Tester** vérifie la liaison sans rien écrire ni envoyer.
 
-Les jetons de connexion sont gardés dans le **coffre des secrets de ce poste**, jamais dans l’espace, une sauvegarde,
+Les jetons de connexion sont gardés dans le **coffre des secrets de ce poste**, jamais dans l’Espace de travail, une sauvegarde,
 l’historique ni un message d’erreur. Sans coffre utilisable, la connexion est refusée. Si le compte passe à
 **Reconnexion nécessaire** (jeton refusé ou expiré, coffre en échec), plus rien n’est lu ni envoyé tant que vous ne vous
 êtes pas reconnecté. **Déconnecter** efface les jetons de ce poste ; pour retirer aussi l’autorisation donnée à
@@ -431,7 +431,7 @@ les traces d’envoi sont conservées.
 
 1. Sur le compte connecté, **Proposer des réunions de mon agenda à un projet** : choisissez le **Projet**, les dates
    **Du** et **Au** (comprises, 366 jours au plus), puis **Choisir le fichier du relevé…** : le relevé est un fichier
-   d’agenda `.ics`, enregistré hors de l’espace, à l’endroit que vous choisissez.
+   d’agenda `.ics`, enregistré hors de l’Espace de travail, à l’endroit que vous choisissez.
 2. **Lire mon agenda** : Project OS lit les événements de la période (lecture seule). **Les événements marqués « privé »,
    « personnel » ou « confidentiel » dans Outlook sont écartés par défaut** : ils ne sont ni enregistrés dans le relevé ni
    montrés, seul leur nombre est dit. La case **Lire aussi mes événements privés, personnels ou confidentiels** les fait
@@ -501,7 +501,7 @@ peut pas être activé, et la compatibilité avec votre service se contrôle par
 ![Catalogue des fournisseurs](images/m01-fournisseurs.webp)
 
 Pour en utiliser un : **Configurer…**, renseignez l’adresse et, si besoin, la clé, **Tester la connexion**, choisissez
-le **Modèle**. Les clés sont gardées dans le **coffre du poste**, jamais dans l’espace. **Activer…** n’est possible
+le **Modèle**. Les clés sont gardées dans le **coffre du poste**, jamais dans l’Espace de travail. **Activer…** n’est possible
 qu’après un test réussi et un accord explicite. Pour une connexion d’assistant, l’accord se donne **assistant par
 assistant** : le dialogue « Activer … » propose une case par assistant, aucune cochée d’avance, et refuse d’activer si
 aucune n’est cochée. Pour la transcription, il faut cocher « J’accepte que ces données soient envoyées à cette
@@ -559,7 +559,7 @@ plus bas) et sans aucun effet sur vos données : leur réponse n’est jamais of
 | Assistant | Où le trouver | Ce qu’il fait |
 |---|---|---|
 | **Projet — questions et point** | Rubrique **Assistant IA** du menu, ou onglet **Assistant IA** du projet | Conversation sur le projet : questions de suite, **Faire le point sur le projet**, réponses citées |
-| **Administration — configuration** | Section **Services d’IA** | Répond sur la configuration des méthodes publiées de l’espace : ni vos projets, ni le journal |
+| **Administration — configuration** | Section **Services d’IA** | Répond sur la configuration des méthodes publiées de l’Espace de travail : ni vos projets, ni le journal |
 | **Réunion — résumé** | Compte rendu d’une réunion, choix « Un résumé rédigé par une IA » | Rédige un résumé de la transcription de la réunion |
 
 **Pour commencer.** Dans **Services d’IA**, configurez une connexion, testez-la, puis **Activer…** en cochant les
@@ -816,13 +816,13 @@ Project OS ne promet donc jamais qu’un service en ligne ne garde rien : lisez 
 **Limites.**
 
 - **Réglages et clés par poste.** La connexion, sa clé et l’accord ne valent que pour ce poste ; ils ne suivent pas
-  l’espace sur un autre poste. L’écran le rappelle pour Projet et Administration.
+  l’Espace de travail sur un autre poste. L’écran le rappelle pour Projet et Administration.
 - **Données minimales envoyées, selon l’assistant.** Projet : le nom du projet et son étape, et les éléments des types
   du projet (référence, type, titre, état, étape, dates). Administration : les versions publiées des méthodes (types,
   champs, états, étapes) ; les textes de configuration partent **tels que saisis** et peuvent nommer un projet.
   Résumé : des consignes fixes et la transcription de la réunion, en une seule demande. L’aperçu liste les « classes de données autorisées » par l’accord de la connexion. Les
   textes longs, personnes et montants que vous avez cochés pour l’assistant « Projet » ne figurent pas dans cette
-  liste : l’aperçu les dit dans ses mentions (« Données ajoutées par le réglage de l’espace », « Données retirées avant
+  liste : l’aperçu les dit dans ses mentions (« Données ajoutées par le réglage de l’Espace de travail », « Données retirées avant
   l’envoi ») et dans « Contenu exact de la requête » (« Choisir les données envoyées à l’IA », plus haut).
 - **Conditions.** Le résumé n’est
   proposé que si la réunion a une transcription sur ce poste.

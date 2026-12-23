@@ -71,7 +71,7 @@ export function scopeContains(outer: ExtensionScope, inner: ExtensionScope, look
 export function scopeText(scope: ExtensionScope, projectName: (id: string) => string): string {
   switch (scope.kind) {
     case 'workspace':
-      return 'tout l’espace';
+      return 'tout l’Espace de travail';
     case 'project':
       return `le projet « ${projectName(scope.projectId)} »`;
     case 'type':

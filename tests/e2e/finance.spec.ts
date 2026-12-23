@@ -63,12 +63,12 @@ const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + (s.includes(',') ?
 test('budget expliqué, dépassements, annulation, charge au-delà de la capacité, relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Finances');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Finances'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Finances');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Finances'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page);
 
@@ -175,12 +175,12 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
 test('capacité : deux ressources dont les noms ne diffèrent que par un accent restent distinctes', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Accents');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Accents'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Accents');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Accents'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Les méthodes fournies n'ont plus de charge d'exemple (retrait avant diffusion) : méthode de test publiée explicitement.
   await publishTestMethod(page);

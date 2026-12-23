@@ -85,7 +85,7 @@ export function distributeCopy(extra = ''): OperationDeclaration {
     fidelity: 3,
     proofs: [DOC_E_FLOW],
     partial: 'Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie.',
-    detail: `copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’espace, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit${extra}`,
+    detail: `copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’Espace de travail, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit${extra}`,
   };
 }
 
@@ -211,7 +211,7 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
   ], false, 'diapositives'),
   withOperations(wordProcessing('pptx', SLIDES_FLOW, 'une présentation .pptx (un modèle .potx ou un diaporama .ppsx produit une présentation .pptx)', [
     SLIDES_PREVIEW,
-    'Relecture des valeurs d’une présentation modifiée (écarts, FMT-PPTX) par des repères invisibles posés autour de chaque valeur générée (caractères d’étiquette Unicode dans le texte : seul le texte survit à un enregistrement par LibreOffice Impress) ; conservation éprouvée avec LibreOffice Impress 24.2 sous Linux (`tests/integration/fmt-pptx-libreoffice.test.ts`), non vérifiée dans PowerPoint ; un repère coupé dans l’éditeur fait refuser la relecture, jamais une valeur devinée ; les repères sont retirés de ce qui sort de l’espace par l’application (PDF exporté, aperçu fidèle, visionneuse, copie `.ppt`/`.pot`/`.pps`, copie du fichier d’un modèle : FMT-PPTX2), jamais du fichier gardé dans l’espace ; ils suivent le texte copié depuis l’éditeur du poste (presse-papiers, « Enregistrer sous », PDF de l’éditeur) ; un objet incorporé n’est pas nettoyé.',
+    'Relecture des valeurs d’une présentation modifiée (écarts, FMT-PPTX) par des repères invisibles posés autour de chaque valeur générée (caractères d’étiquette Unicode dans le texte : seul le texte survit à un enregistrement par LibreOffice Impress) ; conservation éprouvée avec LibreOffice Impress 24.2 sous Linux (`tests/integration/fmt-pptx-libreoffice.test.ts`), non vérifiée dans PowerPoint ; un repère coupé dans l’éditeur fait refuser la relecture, jamais une valeur devinée ; les repères sont retirés de ce qui sort de l’Espace de travail par l’application (PDF exporté, aperçu fidèle, visionneuse, copie `.ppt`/`.pot`/`.pps`, copie du fichier d’un modèle : FMT-PPTX2), jamais du fichier gardé dans l’Espace de travail ; ils suivent le texte copié depuis l’éditeur du poste (presse-papiers, « Enregistrer sous », PDF de l’éditeur) ; un objet incorporé n’est pas nettoyé.',
     'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées ; le marqueur de valeur absente n’est pas surligné.',
     OOXML_ACTIVE,
     ...METADATA_LIMITS,

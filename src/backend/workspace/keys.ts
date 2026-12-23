@@ -190,7 +190,7 @@ export const KEY_COPY_FILE = 'project-os-key.copie.json';
 const invalidKeyFile = (directory: string) =>
   new PosError(
     'WORKSPACE_INVALID',
-    'Le fichier de clé de l’espace (project-os-key.json) est endommagé ou d’un format inconnu : l’espace ne peut pas être ouvert. Remettez le fichier d’origine dans le dossier de l’espace, ouvrez l’espace sur le poste qui garde sa clé (« Se souvenir sur ce poste »), ou restaurez une sauvegarde de l’espace.',
+    'Le fichier de clé de l’Espace de travail (project-os-key.json) est endommagé ou d’un format inconnu : l’Espace de travail ne peut pas être ouvert. Remettez le fichier d’origine dans le dossier de l’Espace de travail, ou restaurez une sauvegarde. Vous pouvez aussi l’ouvrir sur le poste qui garde sa clé (« Se souvenir sur ce poste »).',
     { directory },
   );
 
@@ -208,7 +208,7 @@ type KeyFileCopy =
 export const unreadableKeyFileError = (directory: string) =>
   new PosError(
     'WORKSPACE_INVALID',
-    'Le fichier de clé de l’espace (project-os-key.json) ne peut pas être lu pour l’instant (accès refusé ou fichier retenu par un antivirus) : rien n’a été modifié. Réessayez dans un instant.',
+    'Le fichier de clé de l’Espace de travail (project-os-key.json) ne peut pas être lu pour l’instant (accès refusé ou fichier retenu par un antivirus) : rien n’a été modifié. Réessayez dans un instant.',
     { directory, keyFileUnreadable: true },
   );
 
@@ -292,8 +292,8 @@ export function repairKeyFiles(directory: string, file: WorkspaceKeyFile, now: s
     writeFileAtomic(join(directory, name), expected, { failure });
     return true;
   };
-  const mainWritten = put(KEY_FILE, main, 'Le fichier de clé de l’espace n’a pas pu être écrit.');
-  const copyWritten = put(KEY_COPY_FILE, copy!, 'La copie de secours du fichier de clé de l’espace n’a pas pu être écrite.');
+  const mainWritten = put(KEY_FILE, main, 'Le fichier de clé de l’Espace de travail n’a pas pu être écrit.');
+  const copyWritten = put(KEY_COPY_FILE, copy!, 'La copie de secours du fichier de clé de l’Espace de travail n’a pas pu être écrite.');
   return mainWritten ? 'main' : copyWritten ? 'copy' : null;
 }
 
@@ -308,7 +308,7 @@ export function parseKeyFile(raw: Uint8Array, where: string): WorkspaceKeyFile {
   }
   const head = parsed as { format?: unknown; formatVersion?: unknown } | null;
   if (head?.format === KEY_FORMAT && typeof head.formatVersion === 'number' && head.formatVersion > KEY_FORMAT_VERSION_RECOVERY) {
-    throw new PosError('WORKSPACE_TOO_NEW', 'La clé de cet espace a été créée par une version plus récente du logiciel : mettez le logiciel à jour pour l’ouvrir.', { directory: where });
+    throw new PosError('WORKSPACE_TOO_NEW', 'La clé de cet Espace de travail a été créée par une version plus récente du logiciel : mettez le logiciel à jour pour l’ouvrir.', { directory: where });
   }
   const r = KeyFileSchema.safeParse(parsed);
   if (!r.success) throw invalidKeyFile(where);
@@ -322,10 +322,10 @@ export function parseKeyFile(raw: Uint8Array, where: string): WorkspaceKeyFile {
  */
 export function writeKeyFile(directory: string, file: WorkspaceKeyFile, name: string = KEY_FILE): void {
   const text = JSON.stringify(file, null, 2);
-  writeFileAtomic(join(directory, name), text, { failure: 'Le fichier de clé de l’espace n’a pas pu être écrit.' });
+  writeFileAtomic(join(directory, name), text, { failure: 'Le fichier de clé de l’Espace de travail n’a pas pu être écrit.' });
   if (name !== KEY_FILE) return;
   try {
-    writeFileAtomic(join(directory, KEY_COPY_FILE), text, { failure: 'La copie de secours du fichier de clé de l’espace n’a pas pu être écrite.' });
+    writeFileAtomic(join(directory, KEY_COPY_FILE), text, { failure: 'La copie de secours du fichier de clé de l’Espace de travail n’a pas pu être écrite.' });
   } catch {
     // Copie périmée (ancien mot de passe) retirée plutôt que gardée : recréée à la prochaine ouverture.
     try {
@@ -377,10 +377,10 @@ export interface StationKey {
 }
 
 const unreadableProtected = (file: string) =>
-  new PosError('INTERNAL', 'La liste des espaces protégés de ce poste (protected-workspaces.json) est illisible ou d’une version inconnue : elle n’a pas été modifiée.', { file });
+  new PosError('INTERNAL', 'La liste des Espaces de travail protégés de ce poste (protected-workspaces.json) est illisible ou d’une version inconnue : elle n’a pas été modifiée.', { file });
 
 const unreadableStation = (file: string) =>
-  new PosError('INTERNAL', 'Le fichier des clés des espaces de ce poste est illisible ou d’une version inconnue : il n’a pas été modifié.', { file });
+  new PosError('INTERNAL', 'Le fichier des clés des Espaces de travail de ce poste est illisible ou d’une version inconnue : il n’a pas été modifié.', { file });
 
 /**
  * Clés des espaces gardées sur ce poste (`workspace-keys.json`, réglages du poste, privé au compte, ACL Windows posée).
@@ -598,12 +598,12 @@ export const workspacePasswordNeededError = (directory: string, state: 'needed' 
   new PosError(
     'WORKSPACE_KEY_NEEDED',
     state === 'wrong'
-      ? 'Ce mot de passe n’ouvre pas cet espace. Vérifiez-le (majuscules, accents) et réessayez.'
+      ? 'Ce mot de passe n’ouvre pas cet Espace de travail. Vérifiez-le (majuscules, accents) et réessayez.'
       : state === 'none'
         ? sheet
-          ? 'Cet espace est chiffré, sa clé n’est pas sur ce poste et il n’a pas de mot de passe : il s’ouvre ici avec sa clé de secours imprimée.'
-          : 'Cet espace est chiffré, sa clé n’est pas sur ce poste et aucun mot de passe n’a été choisi pour lui : il ne peut être ouvert que sur le poste qui l’a créé. Ouvrez-le là-bas pour lui choisir un mot de passe, ou restaurez une de ses sauvegardes.'
-        : 'Cet espace est chiffré et sa clé n’est pas encore sur ce poste : saisissez le mot de passe de l’espace pour l’ouvrir ici.',
+          ? 'Cet Espace de travail est chiffré, sa clé n’est pas sur ce poste et il n’a pas de mot de passe : il s’ouvre ici avec sa clé de secours imprimée.'
+          : 'Cet Espace de travail est chiffré, sa clé n’est pas sur ce poste et aucun mot de passe n’a été choisi pour lui : il ne peut être ouvert que sur le poste qui l’a créé. Ouvrez-le là-bas pour lui choisir un mot de passe, ou restaurez une de ses sauvegardes.'
+        : 'Cet Espace de travail est chiffré et sa clé n’est pas encore sur ce poste : saisissez son mot de passe pour l’ouvrir ici.',
     { directory, wrongPassword: state === 'wrong', passwordSet: state !== 'none', ...(sheet ? { recoverySheet: sheet } : {}) },
   );
 

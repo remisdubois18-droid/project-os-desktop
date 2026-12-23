@@ -31,13 +31,13 @@ test('réinitialiser la comparaison d’une source Redmine après un coffre remp
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace sources');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Sources'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace sources');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Sources'));
     await page.getByLabel('Votre nom').fill('Recette fictive');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace sources');
     await ensureTestVault(page);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Intranet', methodKey: 'builtin.simple' });

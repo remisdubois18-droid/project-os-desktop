@@ -61,12 +61,12 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   // EFC-10 : ce parcours éprouve le cas « aucun environnement isolé vérifié » (bac à sable coupé) ; le parcours positif réel,
   // bac à sable actif, est `extensions-host.spec.ts`.
   const { app, page } = await launch(s, { noSandbox: true });
-  await page.getByLabel('Nom de l’espace').fill('Extensions à code');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Code'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Extensions à code');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Code'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await autoriserExtensionsNonSignees(page);
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet de démonstration', methodKey: 'builtin.simple' });

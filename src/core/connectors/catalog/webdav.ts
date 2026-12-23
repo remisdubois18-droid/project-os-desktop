@@ -13,7 +13,7 @@ export const webdavEntries: readonly ConnectorCatalogDescriptor[] = [
       'agenda ICS : export',
       'conflits : modification concurrente détectée (ETag), jamais écrasée',
       'authentification : aucune, mot de passe d’application (Basic) ou jeton',
-      'reprise : relancer l’analyse ; version précédente conservée dans l’espace',
+      'reprise : relancer l’analyse ; version précédente conservée dans l’Espace de travail',
       'limites : taille des fichiers d’échange',
     ],
     status: 'simulated',

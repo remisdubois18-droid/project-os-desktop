@@ -35,12 +35,12 @@ async function openElementPacks(page: Page): Promise<void> {
 }
 
 async function createWorkspace(page: Page, dir: string, name: string) {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
 }
 
@@ -142,7 +142,7 @@ test('ensembles d’éléments réutilisables : créer, exporter, importer dans 
   await api(page, 'packs.export', { key: 'suivi_des_taches', version: '1.1.0', path: fileExt });
 
   // 3. Autre espace : aperçu puis import par copie.
-  await page.getByRole('button', { name: 'Changer d’espace' }).click();
+  await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
   await createWorkspace(page, join(s.workspaces, 'Cible'), 'Cible');
   await openElementPacks(page);
   await page.getByRole('button', { name: 'Importer un ensemble…' }).click();

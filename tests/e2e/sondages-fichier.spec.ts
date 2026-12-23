@@ -55,7 +55,7 @@ test('questionnaire exporté, réponse écrite sur un autre poste, importée ; s
   await choisir(rep.app, formPath, replyPath);
   await rep.page.locator('[data-survey="racine"]').getByRole('button', { name: 'Répondre à un questionnaire reçu' }).click();
   const dialog = rep.page.getByRole('dialog');
-  await expect(dialog).toContainText('Rien n’est enregistré dans cet espace');
+  await expect(dialog).toContainText('Rien n’est enregistré dans cet Espace de travail');
   await dialog.getByRole('button', { name: 'Ouvrir un fichier de questionnaire' }).click();
   await expect(dialog.getByRole('heading', { name: 'Réunion de mai' })).toBeVisible();
   // Sans nom ni note : refusé, aucun fichier.

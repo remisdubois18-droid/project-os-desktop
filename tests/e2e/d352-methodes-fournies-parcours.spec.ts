@@ -29,12 +29,12 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 type Projet = { id: string; rev: number; name: string; methodKey: string; methodVersion: string };
 
 async function espace(page: Page, dossier: string, workspaces: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(dossier);
-  await page.getByLabel('Dossier de l’espace').fill(join(workspaces, dossier));
+  await page.getByLabel('Nom de l’Espace de travail').fill(dossier);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(workspaces, dossier));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(dossier);
 }
 
@@ -122,7 +122,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
   try {
     await espace(page, 'Simple', s.workspaces);
     const p = await nouveauProjet(page, /Méthode simple/, 'Portail des demandes');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.14.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.15.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Mises en production']));
     const dialog = page.getByRole('dialog');
 
@@ -182,7 +182,7 @@ test('Méthode par phases : livrable, jalon de cadrage, parties prenantes, march
   try {
     await espace(page, 'Phases', s.workspaces);
     const p = await nouveauProjet(page, /Méthode par phases/, 'Téléphonie');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.12.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.13.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Marchés et achats', 'Recette']));
     const dialog = page.getByRole('dialog');
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });
@@ -255,7 +255,7 @@ test('Méthode vierge et Tableau libre : un élément chacun, puis clôture', as
   try {
     await espace(page, 'Libres', s.workspaces);
     const dialog = page.getByRole('dialog');
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
     const v = await nouveauProjet(page, /Méthode vierge/, 'Inventaire');
     expect([v.methodKey, v.methodVersion]).toEqual(['builtin.blank', '1.2.0']);

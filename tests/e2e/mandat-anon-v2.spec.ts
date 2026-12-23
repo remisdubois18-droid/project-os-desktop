@@ -87,13 +87,13 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
   writeFileSync(clockFile, '0');
   const { app, page } = await launch(s, { env: { PROJECT_OS_E2E_BACKEND_REQUIRE: join(__dirname, 'helpers', 'horloge-decalee.cjs'), POS_E2E_CLOCK_FILE: clockFile } });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace partenaire');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace partenaire'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace partenaire');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace partenaire'));
     await page.getByLabel('Votre nom').fill('Claire');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partenaire');
     if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
     // Rôles du projet (j4a) : Marie Martin, Luc Petit, absence datée de Marie qui nomme Luc.
@@ -150,7 +150,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await expect(r1.locator('[data-publish-info]')).toContainText('La version 1 est publiée');
 
     // Conservation des transcriptions : règle d'un jour.
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Enregistrements');
     await autresGestes(page, 'Réglages : notice et conservation');
     const rule = page.locator('[data-retention="transcript"]');

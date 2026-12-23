@@ -30,18 +30,18 @@ test('restauration : sauvegarde tronquée et dossier non vide refusés avec un m
   const PW = 'mot-de-passe-w3-4-a2';
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace');
     await rubrique(page, 'Sauvegarde et restauration');
     await autresGestes(page);
     await stub(app, { save: archive });
-    const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+    const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
     await carte.getByLabel('Mot de passe de la sauvegarde').fill(PW);
     await carte.getByLabel('Confirmation').fill(PW);
     await carte.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
@@ -88,7 +88,7 @@ test('restauration : sauvegarde tronquée et dossier non vide refusés avec un m
     mkdirSync(occupe, { recursive: true });
     writeFileSync(join(occupe, 'important.txt'), 'à garder');
     // Le dossier suggéré arrive après l'inspection : l'attendre, sinon il écraserait le dossier saisi.
-    const dossier = restore.getByLabel('Dossier du nouvel espace');
+    const dossier = restore.getByLabel('Dossier du nouvel Espace de travail');
     await expect(dossier).not.toHaveValue('');
     await dossier.fill(occupe);
     await expect(dossier).toHaveValue(occupe);

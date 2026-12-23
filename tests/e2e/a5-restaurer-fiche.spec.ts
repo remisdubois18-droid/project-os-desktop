@@ -31,7 +31,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 const rev = async (page: Page, id: string) => (await api<{ project: { rev: number } }>(page, 'projects.get', { id })).project.rev;
 
 async function openProject(page: Page, name: string) {
@@ -51,12 +51,12 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   const { app, page } = await launch(s);
   page.setDefaultTimeout(5_000);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Fiche');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fiche'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Fiche');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Fiche'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   // Espace ouvert avant les appels directs (la création se fait dans le processus de la partie locale, US-017).
   await expect(nav(page)).toBeVisible();
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });

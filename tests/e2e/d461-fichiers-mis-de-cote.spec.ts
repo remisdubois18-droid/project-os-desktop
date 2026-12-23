@@ -23,13 +23,13 @@ test('fichiers mis de côté : ligne, confirmation, vidage, lien piégé intact'
   const s = sandbox();
   const dossier = join(s.workspaces, 'Espace D461');
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace D461');
-  await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace D461');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dossier);
   await page.getByLabel('Votre nom').fill('Camille Essai');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace D461');
 
   // Aucun fichier mis de côté : rien n'est montré.
@@ -54,7 +54,7 @@ test('fichiers mis de côté : ligne, confirmation, vidage, lien piégé intact'
   // « Annuler » : rien n'est supprimé.
   await ligne.getByRole('button', { name: 'Vider…' }).click();
   const fenetre = page.getByRole('dialog', { name: 'Vider les fichiers mis de côté ?' });
-  await expect(fenetre.getByTestId('backup-set-aside-confirm')).toHaveText('2 fichiers (3 Ko) du dossier « fichiers-mis-de-cote » de l’espace seront supprimés définitivement.');
+  await expect(fenetre.getByTestId('backup-set-aside-confirm')).toHaveText('2 fichiers (3 Ko) du dossier « fichiers-mis-de-cote » de l’Espace de travail seront supprimés définitivement.');
   await expect(fenetre).toContainText('Ces fichiers ne sont dans aucune sauvegarde : ils ne pourront pas être récupérés.');
   await shot(page, 'd461-2-confirmation');
   await fenetre.getByRole('button', { name: 'Annuler' }).click();

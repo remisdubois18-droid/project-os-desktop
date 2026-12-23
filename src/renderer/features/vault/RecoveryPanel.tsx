@@ -26,7 +26,7 @@ export function RecoveryPanel({ passwordSet, onRenewed }: { passwordSet: boolean
           await call('workspace.close');
         } catch (e) {
           reopenWithRecovery(null);
-          toast.error('Impossible de fermer l’espace', [toApiError(e).message]);
+          toast.error('Impossible de fermer l’Espace de travail', [toApiError(e).message]);
         }
       })();
     });
@@ -48,25 +48,25 @@ export function RecoveryPanel({ passwordSet, onRenewed }: { passwordSet: boolean
             <p>
               <Badge tone="ok">Clé de secours créée</Badge> Feuille {sheet.mark}, du {sheetDay(sheet.createdAt)}.
             </p>
-            <p className="muted">Elle rouvre l’espace si le mot de passe est oublié, et les sauvegardes faites avec elle. Changer le mot de passe ne la périme pas.</p>
+            <p className="muted">Elle rouvre l’Espace de travail si le mot de passe est oublié, et les sauvegardes faites avec elle. Changer le mot de passe ne la périme pas.</p>
             <div className="recovery-actions">
               <Button onClick={() => setOpen('create')}>Refaire la feuille…</Button>
               <Button onClick={() => setOpen('remove')}>Retirer la clé de secours…</Button>
             </div>
             <MoreHelp label="Mot de passe oublié ?">
-              <p>Avec la feuille, vous choisissez un nouveau mot de passe. L’espace se ferme, puis l’accueil vous demande les mots.</p>
+              <p>Avec la feuille, vous choisissez un nouveau mot de passe. L’Espace de travail se ferme, puis l’accueil vous demande les mots.</p>
               <Button size="sm" onClick={closeAndUseSheet}>
-                Fermer l’espace et utiliser la feuille
+                Fermer l’Espace de travail et utiliser la feuille
               </Button>
             </MoreHelp>
           </>
         ) : passwordSet ? (
           <>
-            <p className="muted">Une feuille imprimée rouvre l’espace si vous oubliez son mot de passe, et vos prochaines sauvegardes. Sans elle, chaque sauvegarde demande son mot de passe.</p>
+            <p className="muted">Une feuille imprimée rouvre l’Espace de travail si vous oubliez son mot de passe, et vos prochaines sauvegardes. Sans elle, chaque sauvegarde demande son mot de passe.</p>
             <Button onClick={() => setOpen('create')}>Créer la clé de secours…</Button>
           </>
         ) : (
-          <p className="muted">Choisissez d’abord un mot de passe ci-dessous : la clé de secours sert à rouvrir l’espace quand il est oublié.</p>
+          <p className="muted">Choisissez d’abord un mot de passe ci-dessous : la clé de secours sert à rouvrir l’Espace de travail quand il est oublié.</p>
         ))}
       {open === 'create' && <RecoverySheetDialog replacing={sheet !== null} onClose={close} onRenewed={onRenewed} />}
       {open === 'remove' && <RemoveDialog onClose={close} onRenewed={onRenewed} />}
@@ -121,9 +121,9 @@ function RemoveDialog({ onClose, onRenewed }: { onClose: () => void; onRenewed: 
         </>
       }
     >
-      <p>La feuille n’ouvrira plus cet espace. Un mot de passe oublié ne pourra plus être remplacé.</p>
+      <p>La feuille n’ouvrira plus cet Espace de travail. Un mot de passe oublié ne pourra plus être remplacé.</p>
       <form id={`${id}-form`} onSubmit={(e) => void submit(e)} data-typing-ignored>
-        <FormField label="Mot de passe de l’espace" htmlFor={`${id}-password`} required error={failure ?? undefined}>
+        <FormField label="Mot de passe de l’Espace de travail" htmlFor={`${id}-password`} required error={failure ?? undefined}>
           <input id={`${id}-password`} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </FormField>
         <RenewChoice id={`${id}-renew`} checked={renew} onChange={setRenew} />

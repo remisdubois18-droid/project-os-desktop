@@ -17,7 +17,7 @@ describe('call-targets : textes du journal des appels', () => {
       [callTarget.change('update', o), `proposition de modification de l’objet ${o}`],
       [callTarget.change('transition', o), `proposition de changement d’état de l’objet ${o}`],
       [callTarget.panel({ placement: 'project', projectId: p }), `panneau (projet ${p})`],
-      [callTarget.panel({ placement: 'workspace', projectId: null }), 'panneau (accueil de l’espace)'],
+      [callTarget.panel({ placement: 'workspace', projectId: null }), 'panneau (accueil de l’Espace de travail)'],
       [callTarget.panel(null), 'panneau (aucun)'],
     ];
     for (const [made, text] of cases) expect(made).toBe(text);

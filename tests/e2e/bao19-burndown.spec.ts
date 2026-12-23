@@ -27,7 +27,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   ) as Promise<T>;
 }
 type ItemLite = { id: string; ref: string; title: string; rev: number };
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 // Jour de travail de l'équipe par défaut : lundi à vendredi, hors jours fériés (un sprint autour du 25 décembre en compte un).
 const isWeekday = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !holidayDates(Number(iso.slice(0, 4))).includes(iso);
 
@@ -48,12 +48,12 @@ test('Burndown : historique sous les droits, jours de travail, courbe et ligne i
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
 
-  await page.getByLabel('Nom de l’espace').fill('Burndown');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Burndown'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Burndown');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Burndown'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(nav(page)).toBeVisible();
   // Méthode : copie de la méthode fournie avec un bloc `modules.agile` (l'insertion par le Studio est couverte par bao19-sprints).
   const lib = structuredClone(iterationsCourtes_2_0_0);

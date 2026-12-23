@@ -15,13 +15,13 @@ async function ouvrirBrouillon(nom: string) {
   const s = sandbox();
   const { app, page } = await launch(s, { depliages: false });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel('Nom de l’espace').fill('Gestes');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Gestes');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Gestes'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Gestes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Gestes');
   await rubrique(page, 'Méthodes');
   await ouvrirToutesLesVersions(page);

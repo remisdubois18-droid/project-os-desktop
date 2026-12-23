@@ -26,7 +26,7 @@ export const MODE_LABELS: Record<ExtensionInstallMode, string> = {
 export const SEVERITY_LABELS: Record<ExtensionFindingSeverity, string> = { blocking: 'Bloquant', warning: 'Attention', info: 'Information' };
 export const SEVERITY_BANNERS: Record<ExtensionFindingSeverity, string> = { blocking: 'banner-error', warning: 'banner-warning', info: 'banner-info' };
 /** Statut d'une méthode apportée : libellés communs du statut d'une version (CH-29), plus « absente de l'espace ». */
-export const METHOD_STATUS_LABELS: Record<string, string> = { ...COMMON_METHOD_STATUS_LABELS, missing: 'Absente de l’espace' };
+export const METHOD_STATUS_LABELS: Record<string, string> = { ...COMMON_METHOD_STATUS_LABELS, missing: 'Absente de l’Espace de travail' };
 
 export const FILE_FILTERS = [{ name: 'Extension Project OS', extensions: ['posext', 'zip'] }];
 

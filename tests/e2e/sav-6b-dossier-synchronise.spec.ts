@@ -51,24 +51,24 @@ test('accueil : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC> » 
   const poste = sandbox();
   const { app, page } = await lancerAvecProfil(poste);
   try {
-    const dossier = page.getByLabel('Dossier de l’espace');
-    await page.getByLabel('Nom de l’espace').fill('Mon espace');
+    const dossier = page.getByLabel('Dossier de l’Espace de travail');
+    await page.getByLabel('Nom de l’Espace de travail').fill('Mon Espace de travail');
     // Dossier proposé par défaut (dossier des espaces du bac à sable) : aucun avis.
-    await expect(dossier).toHaveValue(join(defaultWorkspacesDir(poste), 'Mon espace'));
+    await expect(dossier).toHaveValue(join(defaultWorkspacesDir(poste), 'Mon Espace de travail'));
     await page.waitForTimeout(800); // attente voulue : vérification négative : aucun avis pour ce dossier
     await expect(avis(page)).toHaveCount(0);
 
-    await dossier.fill(join(poste.profile, 'Dropbox', 'Projets', 'Mon espace'));
+    await dossier.fill(join(poste.profile, 'Dropbox', 'Projets', 'Mon Espace de travail'));
     await expect(avis(page)).toBeVisible();
     await expect(avis(page)).toContainText('synchronisé par Dropbox');
-    const local = join(poste.profile, 'Project OS', 'Mon espace');
+    const local = join(poste.profile, 'Project OS', 'Mon Espace de travail');
     await avis(page).getByRole('button', { name: `Utiliser ${local}` }).click();
     await expect(dossier).toHaveValue(local);
     await expect(avis(page)).toHaveCount(0);
 
     // Jamais un refus : le dossier synchronisé reste permis (choix de la personne), après une confirmation explicite (FSE-07,
     // audit du 21/12/2026) : « Créer l'espace » sans la case la demande, sans rien créer.
-    await dossier.fill(join(poste.profile, 'Dropbox', 'Espace gardé'));
+    await dossier.fill(join(poste.profile, 'Dropbox', 'Espace de travail gardé'));
     await expect(avis(page)).toBeVisible();
     const garder = page.getByLabel(/Je garde ce dossier quand même/);
     await expect(garder).not.toBeChecked();
@@ -76,7 +76,7 @@ test('accueil : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC> » 
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     const refus = page.getByText('Ce dossier est synchronisé : choisissez un dossier du PC, ou cochez la case pour le garder quand même.');
     await expect(refus).toBeVisible();
     await expect(garder).toBeFocused();
@@ -84,17 +84,17 @@ test('accueil : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC> » 
     // Autre dossier synchronisé collé puis Entrée aussitôt, avant la vérification différée de l'avis : la création la fait
     // elle-même et redemande la case (revue du chantier, FSE-07).
     await garder.check();
-    await dossier.fill(join(poste.profile, 'Dropbox', 'Autre espace'));
+    await dossier.fill(join(poste.profile, 'Dropbox', 'Autre Espace de travail'));
     await expect(refus).toHaveCount(0);
     await dossier.press('Enter');
     await expect(refus).toBeVisible();
     await expect(page.locator('.sidebar-ws-name')).toHaveCount(0);
     await expect(garder).not.toBeChecked();
-    await dossier.fill(join(poste.profile, 'Dropbox', 'Espace gardé'));
+    await dossier.fill(join(poste.profile, 'Dropbox', 'Espace de travail gardé'));
     await expect(avis(page)).toBeVisible();
     await garder.check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mon espace');
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mon Espace de travail');
   } finally {
     await app.close();
   }
@@ -107,13 +107,13 @@ test('restauration : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC
   {
     const { app, page } = await launch(source);
     try {
-      await page.getByLabel('Nom de l’espace').fill('Espace DSI');
-      await page.getByLabel('Dossier de l’espace').fill(join(source.workspaces, 'Espace DSI'));
+      await page.getByLabel('Nom de l’Espace de travail').fill('Espace DSI');
+      await page.getByLabel('Dossier de l’Espace de travail').fill(join(source.workspaces, 'Espace DSI'));
       await page.getByLabel('Votre nom').fill('Camille Test');
       await page.locator('#ws-password').fill('essai-chiffrement');
       await page.locator('#ws-password2').fill('essai-chiffrement');
       await page.locator('#ws-remember').check();
-      await page.getByRole('button', { name: 'Créer l’espace' }).click();
+      await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
       await api(page, 'backup.create', { destination: archive, password: PW });
     } finally {
@@ -131,7 +131,7 @@ test('restauration : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC
     await restore.getByLabel('Mot de passe de la sauvegarde').fill(PW);
     await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
-    const dossier = restore.getByLabel('Dossier du nouvel espace');
+    const dossier = restore.getByLabel('Dossier du nouvel Espace de travail');
     await expect(dossier).toHaveValue(join(defaultWorkspacesDir(poste), 'Espace DSI (restauré)'));
     await page.waitForTimeout(800); // attente voulue : vérification négative : aucun avis pour ce dossier
     await expect(avis(restore)).toHaveCount(0);
@@ -145,7 +145,7 @@ test('restauration : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC
     await expect(avis(restore)).toHaveCount(0);
 
     await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
-    const fait = page.getByRole('dialog', { name: 'Espace restauré' });
+    const fait = page.getByRole('dialog', { name: 'Espace de travail restauré' });
     await expect(fait).toContainText(local);
   } finally {
     await app.close();

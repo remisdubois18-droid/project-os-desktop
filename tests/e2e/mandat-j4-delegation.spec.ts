@@ -66,12 +66,12 @@ test('visa par délégation : pannes dites, relance, absence corrigée, visa cha
   let { app, page } = await launch(s);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Quartiers');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Quartiers'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Quartiers');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Quartiers'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Quartiers');
 
   // Méthode publiée par l'API ; projet ; rôles ; absence de Marie à de mauvaises dates (à venir) ; délibération produite par un modèle.

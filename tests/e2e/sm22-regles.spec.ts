@@ -36,12 +36,12 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   await page.setViewportSize({ width: 1366, height: 768 });
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Regles');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Regles'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Regles');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Regles'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Regles');
 
   const key = 'user.methode_regles';

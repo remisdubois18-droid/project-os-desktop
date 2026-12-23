@@ -15,13 +15,13 @@ import { rubrique } from './helpers/espaces';
 async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { depliages?: boolean; pret?: RegExp } = {}) {
   const s = sandbox();
   const { app, page } = await launch(s, options);
-  await page.getByLabel('Nom de l’espace').fill('Frise');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Frise');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Frise'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Frise'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Frise');
   await rubrique(page, 'Méthodes');
   if (options.pret) {
@@ -138,7 +138,7 @@ test('retrait confirmé avec la liste des citations, focus rendu, annulation du 
 });
 
 test('V2-1 — retrait d’une étape qui porte des documents et une réunion attendus : la fenêtre les liste', async () => {
-  const { app, page } = await ouvrirBrouillon(/^Copier « Étapes contrôlées[^»]*» v2\.0\.0$/, 'Atelier documents attendus', { pret: /^Ajouter à l’espace « Étapes contrôlées[^»]*» v2\.0\.0/ });
+  const { app, page } = await ouvrirBrouillon(/^Copier « Étapes contrôlées[^»]*» v2\.0\.0$/, 'Atelier documents attendus', { pret: /^Ajouter à l’Espace de travail « Étapes contrôlées[^»]*» v2\.0\.0/ });
   await tabUntilFocused(page, frise(page).getByRole('button', { name: /^1\. Lancement/ }), 120);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 2, name: 'Lancement' })).toBeFocused();

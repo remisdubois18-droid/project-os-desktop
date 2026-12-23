@@ -35,13 +35,13 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 async function createSpace(page: Page, folder: string, name: string) {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(folder);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(folder);
   await page.getByLabel('Votre nom').fill('Camille Essai');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
   await ensureTestVault(page);
 }

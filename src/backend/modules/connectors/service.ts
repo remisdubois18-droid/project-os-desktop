@@ -123,7 +123,7 @@ export class ConnectorService extends ConnectorSettings {
     const writable = project.status === 'active';
     // Contrôle refait à chaque analyse (donc à chaque application) : le dossier a pu changer depuis la création.
     const insideWorkspace = !remote && isWithinDirectory(this.s.info.directory, conn.file_path)
-      ? ['Le fichier d’échange se trouve désormais dans le dossier de l’espace (lien ou dossier déplacé) : rien n’est écrit. Choisissez un fichier hors de l’espace.']
+      ? ['Le fichier d’échange se trouve désormais dans le dossier de l’Espace de travail (lien ou dossier déplacé) : rien n’est écrit. Choisissez un fichier hors de l’Espace de travail.']
       : [];
     let result: Analysis;
 
@@ -344,8 +344,8 @@ export class ConnectorService extends ConnectorSettings {
       if (changedOutside) {
         warnings.push(
           lastApplied
-            ? `Le fichier « ${fileName} » a été modifié hors de Project OS depuis le dernier export : Project OS est maître de l’agenda, il sera remplacé (la version actuelle est conservée dans l’espace).`
-            : `Un fichier « ${fileName} » existe déjà à cet emplacement : il sera remplacé par l’agenda (la version actuelle est conservée dans l’espace).`,
+            ? `Le fichier « ${fileName} » a été modifié hors de Project OS depuis le dernier export : Project OS est maître de l’agenda, il sera remplacé (la version actuelle est conservée dans l’Espace de travail).`
+            : `Un fichier « ${fileName} » existe déjà à cet emplacement : il sera remplacé par l’agenda (la version actuelle est conservée dans l’Espace de travail).`,
         );
       }
       if (bytes && !problems.length) warnings.push(...this.agendaReport(conn, bytes, previous));
@@ -483,7 +483,7 @@ export class ConnectorService extends ConnectorSettings {
           this.recordFailure(analysis, syncId, cause, null, this.howOf(conn, mode), error);
           throw PosError.is(error) ? error : new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
         }
-        const message = `La synchronisation a échoué après l’écriture du fichier distant : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(conn.file_path)} » ${'bytes' in snap && snap.bytes ? 'a été réécrit' : 'a été créé'} sur le serveur et ${why}${previousCopy ? ` ; la version précédente est conservée dans l’espace : ${this.relativeCopy(previousCopy)}` : ''}.`;
+        const message = `La synchronisation a échoué après l’écriture du fichier distant : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(conn.file_path)} » ${'bytes' in snap && snap.bytes ? 'a été réécrit' : 'a été créé'} sur le serveur et ${why}${previousCopy ? ` ; la version précédente est conservée dans l’Espace de travail : ${this.relativeCopy(previousCopy)}` : ''}.`;
         this.recordFailure(analysis, syncId, message, { fileAfter: this.stateSha(conn, dry.content!), previousCopy: previousCopy ? this.relativeCopy(previousCopy) : null }, this.howOf(conn, mode), error);
         throw new PosError('INTERNAL', message);
       }

@@ -17,12 +17,12 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   const s = sandbox();
   const today = isoToday();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Personnalisation');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Perso'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Personnalisation');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Perso'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
 
   // D-348 : arrivée sur « Mon travail », dans « Ma journée » ; aucun choix de menu demandé.
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();

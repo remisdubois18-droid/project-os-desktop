@@ -134,10 +134,10 @@ export function pruneBeforeUpdateCopies(directory: string, justWritten: string, 
  */
 export function deleteBeforeUpdateCopy(directory: string, fileName: string): { fileName: string; size: number } {
   if (basename(fileName) !== fileName || fileName.startsWith('.') || !fileName.toLowerCase().endsWith(`.${BACKUP_EXTENSION}`)) {
-    throw new PosError('VALIDATION', 'Ce fichier n’est pas une sauvegarde de sécurité de cet espace : rien n’a été supprimé.', { fileName });
+    throw new PosError('VALIDATION', 'Ce fichier n’est pas une sauvegarde de sécurité de cet Espace de travail : rien n’a été supprimé.', { fileName });
   }
   if (!insideWorkspace(directory)) {
-    throw new PosError('VALIDATION', 'Le dossier des sauvegardes de sécurité mène hors de l’espace (lien ou jonction) : rien n’a été supprimé.', { fileName });
+    throw new PosError('VALIDATION', 'Le dossier des sauvegardes de sécurité mène hors de l’Espace de travail (lien ou jonction) : rien n’a été supprimé.', { fileName });
   }
   const path = join(autoDir(directory), fileName);
   let file: { size: number } | null;

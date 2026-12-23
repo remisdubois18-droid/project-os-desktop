@@ -19,7 +19,7 @@ import { rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
 const PW = 'mot-de-passe-programme-e2e';
-const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 /** Barre de tête d'un passage programmé, dans l'emplacement `moduleBanners`. */
 const barreDeTete = (page: Page) => page.locator('[data-module-banners]').getByRole('group', { name: 'Sauvegarde programmée en cours' });
 /** Zone d'état de la barre de tête (toujours montée, masquée visuellement) et ses phrases (`SCHEDULED_ANNOUNCE`). */
@@ -54,13 +54,13 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 async function creerEspace(page: Page, s: Sandbox, nom: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 
@@ -161,7 +161,7 @@ test('sauvegarde faite à la main (« Créer une sauvegarde… ») : le bandeau 
     await expect(bandeau).toContainText('Aucune sauvegarde n’a réussi');
 
     await stubSaveDialog(app, join(sorties, 'a-la-main.posbackup'));
-    const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+    const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
     await carte.getByLabel('Mot de passe de la sauvegarde').fill(PW);
     await carte.getByLabel('Confirmation').fill(PW);
     await carte.getByRole('button', { name: 'Créer une sauvegarde…' }).click();

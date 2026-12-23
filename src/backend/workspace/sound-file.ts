@@ -17,7 +17,7 @@ export function soundPath(db: Db, workspaceDir: string, { path, sha256 }: { path
   if (!existsSync(path)) return null;
   const real = realpathSync(path);
   const inside = relative(realpathSync(join(workspaceDir, 'files', 'recordings')), real);
-  if (!inside || inside.startsWith('..') || isAbsolute(inside)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’espace : refusé.', { cause: 'fichier audio hors du dossier' });
+  if (!inside || inside.startsWith('..') || isAbsolute(inside)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’Espace de travail : refusé.', { cause: 'fichier audio hors du dossier' });
   return real;
 }
 

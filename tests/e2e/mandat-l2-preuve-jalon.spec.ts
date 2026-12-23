@@ -37,12 +37,12 @@ test('preuve exigée au jalon : visas nominatifs réglés au Studio, manque expl
   await page.setViewportSize({ width: 1366, height: 768 });
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Preuves');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Preuves'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Preuves');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Preuves'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Preuves');
 
   // Méthode de départ (par le pont) : un rôle « Sponsor », une sorte « Procès-verbal » de trait document, le « PV de recette »

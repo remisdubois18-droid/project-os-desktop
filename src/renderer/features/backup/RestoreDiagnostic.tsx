@@ -30,7 +30,7 @@ export function problemLine(p: SharedDocumentProblem): string {
 /** Les trois lignes du diagnostic ; les deux dernières seulement quand la sauvegarde range des pièces dans le dossier partagé. */
 export function diagnosticLines(d: RestoredDocumentsDiagnostic, opts: { replay?: boolean } = {}): string[] {
   // Rejeu (x-b4) : la classe 1 désigne les pièces rangées dans l'espace lui-même, pas une restauration.
-  const lines = [opts.replay ? plural(d.restored, 'pièce rangée dans l’espace', 'pièces rangées dans l’espace') : `${plural(d.restored, 'pièce restaurée', 'pièces restaurées')} depuis la sauvegarde`];
+  const lines = [opts.replay ? plural(d.restored, 'pièce rangée dans l’Espace de travail', 'pièces rangées dans l’Espace de travail') : `${plural(d.restored, 'pièce restaurée', 'pièces restaurées')} depuis la sauvegarde`];
   if (d.present + d.problems > 0) {
     lines.push(`${plural(d.present, 'pièce présente', 'pièces présentes')} dans le dossier partagé`);
     lines.push(plural(d.problems, 'pièce manquante ou différente', 'pièces manquantes ou différentes'));
@@ -68,14 +68,14 @@ export function nextMinute(iso: string): string {
 
 /** Même PC (x-b4) : ce poste lit les pièces de cet espace dans son dossier partagé réglé, pas dans l'espace restauré. */
 export const STATION_FOLDER_NOTICE =
-  'Ce poste range déjà les documents de cet espace dans un dossier partagé : à l’ouverture, les pièces y seront lues, pas dans l’espace restauré. Rejouez le diagnostic des pièces depuis la page Sauvegarde pour les contrôler.';
+  'Ce poste range déjà les documents de cet Espace de travail dans un dossier partagé. À l’ouverture, les pièces y seront lues, pas dans la copie restaurée. Rejouez le diagnostic des pièces depuis la page Sauvegarde pour les contrôler.';
 
 /** Rejeu (x-b4) : dossier partagé encore injoignable ; rien d'autre n'est dit. */
 export const UNREACHABLE_REPLAY =
   'Le dossier partagé des documents est encore injoignable : aucune pièce n’a pu être contrôlée. Rétablissez l’accès (lecteur réseau, connexion), puis rejouez le diagnostic.';
 
 /** Rejeu (x-b4) : espace sans dossier partagé réglé sur ce poste. */
-export const NO_SHARED_FOLDER_REPLAY = 'Cet espace ne range pas ses documents dans un dossier partagé sur ce poste : toutes ses pièces sont dans l’espace.';
+export const NO_SHARED_FOLDER_REPLAY = 'Cet Espace de travail ne range pas ses documents dans un dossier partagé sur ce poste : il garde toutes ses pièces.';
 
 export function RestoreDiagnostic({ diagnostic, replay = false }: { diagnostic: RestoredDocumentsDiagnostic; replay?: boolean }) {
   // Rejeu : la carte porte déjà le titre « Pièces des documents ».
@@ -161,7 +161,7 @@ export function DocumentsReplayCard({ busy }: { busy: boolean }) {
       <h2 id="backup-documents-replay">Pièces des documents</h2>
       <p className="muted">
         Après une restauration, ou quand la DSI a rétabli le dossier partagé, compare de nouveau chaque pièce rangée dans le dossier
-        partagé à son empreinte enregistrée, sans rien changer à l’espace ni au dossier partagé.
+        partagé à son empreinte enregistrée, sans rien changer à l’Espace de travail ni au dossier partagé.
       </p>
       <Button disabled={busy || running} onClick={() => void replay()}>
         Rejouer le diagnostic des pièces

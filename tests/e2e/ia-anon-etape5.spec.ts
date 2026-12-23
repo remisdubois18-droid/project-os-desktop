@@ -59,13 +59,13 @@ test('formule proposée par l’assistant : structure seule envoyée, formule va
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace formule');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace formule'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace formule');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace formule'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace formule');
     await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'pret.hybride' });
@@ -76,7 +76,7 @@ test('formule proposée par l’assistant : structure seule envoyée, formule va
     await api(page, 'providers.enable', { id: config.id, rev: config.rev, consent: true, assistants: ['administration'] });
     const published = JSON.stringify(await api(page, 'methods.list'));
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Méthodes');
     await page.getByRole('button', { name: new RegExp(`^Copier « ${hybride_1_0_0.name} » v`) }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();

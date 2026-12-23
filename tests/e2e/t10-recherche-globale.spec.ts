@@ -35,12 +35,12 @@ const searchButton = (page: Page) => page.getByRole('navigation', { name: 'Parti
 async function monde() {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Recherche');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recherche'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Recherche');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recherche'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Déménagement des bureaux', code: 'DEM', description: 'Relocalisation du site nord', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
   const plan = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Plan de migration', fields: { description: 'Étapes du déménagement des serveurs', responsable: 'Marie' } });
@@ -152,7 +152,7 @@ test('archivées, corbeille et quatre tris : cliquer puis attendre l’état et 
 
 test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; Échap rend le focus à l’élément d’où l’on vient', async () => {
   const { app, page } = await monde();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).focus();
+  await page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).getByRole('button', { name: 'Aide', exact: true }).focus();
   await page.keyboard.press('Control+k');
   await expect(field(page)).toBeFocused();
   await field(page).fill('déménagement');
@@ -181,7 +181,7 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
   // Échap rend le focus au contrôle qui l'avait.
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toBeHidden();
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true })).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).getByRole('button', { name: 'Aide', exact: true })).toBeFocused();
   await app.close();
 });
 

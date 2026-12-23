@@ -88,13 +88,13 @@ interface Prepared {
 
 /** Espace, projet, document « Support du comité » en V1 puis V2, décision en attente, point d'avancement, réunion précédente R-1. */
 async function preparer(page: Page, s: Sandbox): Promise<Prepared> {
-  await page.getByLabel('Nom de l’espace').fill('Espace B-4');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace B-4'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace B-4');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace B-4'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
