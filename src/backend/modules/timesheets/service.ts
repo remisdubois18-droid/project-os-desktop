@@ -19,10 +19,10 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
-import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
+import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
-import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, selfEntryOf, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, NO_RATES_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_RATES_SERVICE, type ResourceAssignmentsSource, type ResourceRatesSource } from '../../../core/resources';
 import { rateContextOf } from '../../../core/resources/cost';
 import {
@@ -127,9 +127,8 @@ export class TimesheetsService {
     return this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
   }
 
-  /** La fiche « moi » (D-319), comme dans Mon travail ; sans fiche marquée, celle qui porte le nom exact du profil. `null` : aucune, rien n'est créé. */
   private selfOf(dir: PeopleDirectory): PersonEntry | null {
-    return dir.people.find((p) => p.me) ?? dir.people.find((p) => sameName(p.name, this.s.actor.name)) ?? null;
+    return selfEntryOf(dir.people, this.s.actor.name);
   }
 
   /** Projet et ses éléments vivants. Chaque ligne est relue une à une (`readRow`) : un élément illisible est écarté sans bloquer les autres. */
