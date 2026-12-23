@@ -77,7 +77,7 @@ export function openedLines(o: FolderOpened): string[] {
   if (o.continuations.some((c) => c.relation === 'split')) return SPLIT_LINES;
   const next = usable.filter((c) => c.relation === 'next');
   if (next.some((c) => c.warnings.length + c.staysHere.length > 0)) return ['Le dossier contient la suite de votre projet. Lisez ce qu’elle change ici avant de la reprendre.'];
-  if (next.length > 0) return ['Le dossier contient la suite de votre projet. Rien de ce que vous avez saisi ici ne sera perdu.'];
+  if (next.length > 0) return ['Le dossier contient la suite de votre projet. Elle part de tout ce que vous avez ici.'];
   if (usable.length > 1) return ['Ce dossier contient plusieurs suites différentes du projet. Choisissez celle qui continue : les autres restent dans le dossier.'];
   if (usable.length === 1) return ['Le projet sera créé dans cet Espace de travail, à partir de cette copie.'];
   if (o.hereAt !== null && o.continuations.length > 0) return ['Le dossier contient une copie qui ne peut pas être reprise. En voici la raison.'];

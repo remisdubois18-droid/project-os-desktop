@@ -72,7 +72,10 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfolder/tracked.ts', names: ['trackedFiles', 'TrackedFile'] },
   // D-485 : une suite préférée à celle d'ici retire de l'historique affiché les lignes de l'autre, par la même levée des protections que
   // l'effacement définitif.
-  { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge.ts', names: ['withProtectionsLifted'] },
+  { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge.ts', names: ['purgeableFile', 'withProtectionsLifted'] },
+  // D-485 : les fichiers d'un élément supprimé pour de bon dans la suite reprise partent par la liste d'effacement de la corbeille.
+  { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },

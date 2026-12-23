@@ -464,6 +464,8 @@ export function setAsideUncitedVersion(db: Db, directory: string, rel: string, n
     return null;
   }
   if (elsewhere || !hasColumns(db, 'document_versions', ['relative_path'])) return null;
+  // Version d'une suite gardée à part, retenue un instant par un autre programme : elle a déjà sa place (`settleAsideFiles`).
+  if (asideFiles(db).includes(rel)) return null;
   // Chaque dossier du chemin est un vrai dossier (pas un lien) ; le fichier, un fichier ordinaire.
   for (let i = 1; i < parts.length - 1; i++) if (listDir(join(directory, ...parts.slice(0, i + 1))) === null) return null;
   const from = join(directory, ...parts);
