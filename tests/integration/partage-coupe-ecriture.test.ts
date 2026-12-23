@@ -65,7 +65,6 @@ const retour = async () => {
   partage.faitQuandMeme = false;
   partage.retour();
   await pendingWritesOf(app.requireSession()).settle(true);
-  await app.call('documents.getFolder', {}); // « Contrôler le dossier »
 };
 
 beforeEach(async () => {
@@ -296,7 +295,6 @@ describe('réglage du carnet', () => {
     if (vide) rmSync(shared, { recursive: true });
     renameSync(absent(), shared);
     await regler();
-    await app.call('documents.getFolder', {});
   }
 
   it.each([['absent', false], ['vide', true]] as const)('dossier %s à la réouverture : rien n’est oublié, tout est remis à son retour', async (_nom, vide) => {
