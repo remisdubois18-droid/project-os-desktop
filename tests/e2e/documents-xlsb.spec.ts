@@ -96,7 +96,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     const versionPath = await versionLue(page, document.versions[0]!), originalHash = sha256(readFileSync(versionPath));
     const formulaVersion = await versionLue(page, formula.versions[0]!), formulaHash = sha256(readFileSync(formulaVersion));
     const numbersVersion = await versionLue(page, numbers.versions[0]!), numbersHash = sha256(readFileSync(numbersVersion));
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Projet XLSB fictif', { exact: true });
     await ongletProjet(page, 'Documents', { exact: true });

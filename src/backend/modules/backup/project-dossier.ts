@@ -668,9 +668,9 @@ export interface DossierCheckRun {
   ctl: RunControl;
 }
 
-export const INSIDE_ANY_WORKSPACE = 'La destination est dans le dossier d’un espace Project OS : choisissez un emplacement hors de tout espace. Rien n’a été écrit.';
-export const INSIDE_OPEN_WORKSPACE = 'La copie du dossier doit être écrite en dehors du dossier de l’espace ouvert. Rien n’a été écrit.';
-export const OVER_READ_DOSSIER = 'La copie déchiffrée ne peut pas remplacer le dossier lu : choisissez un autre nom. Rien n’a été écrit.';
+export const INSIDE_ANY_WORKSPACE = 'La destination est dans le dossier d’un Espace de travail Project OS : choisissez un emplacement hors de tout Espace de travail. Rien n’a été écrit.';
+export const INSIDE_OPEN_WORKSPACE = 'La copie de l’archive doit être écrite en dehors du dossier de l’Espace de travail ouvert. Rien n’a été écrit.';
+export const OVER_READ_DOSSIER = 'La copie déchiffrée ne peut pas remplacer l’archive lue : choisissez un autre nom. Rien n’a été écrit.';
 
 /**
  * Refuse une destination située dans le dossier d'un espace Project OS, **ouvert ou non** : un dossier qui porte le manifeste
@@ -790,7 +790,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
       refuseInsideOpenWorkspace(run.workspaceDir, wanted);
       // Jamais par-dessus le fichier lu (R3).
       if (realPathOf(wanted) === realPathOf(path)) throw new PosError('VALIDATION', OVER_READ_DOSSIER, { path: wanted });
-      zipTarget = prepareExportTarget(run.output.destination, { workspaceDir: run.workspaceDir, overwrite: run.output.overwrite, what: 'La copie du dossier', example: 'C:\\Users\\vous\\Documents\\dossier.zip' });
+      zipTarget = prepareExportTarget(run.output.destination, { workspaceDir: run.workspaceDir, overwrite: run.output.overwrite, what: 'La copie de l’archive', example: 'C:\\Users\\vous\\Documents\\dossier.zip' });
       refuseInsideAnyWorkspace(zipTarget.path);
     } else if (run.output?.kind === 'directory') {
       dirTarget = prepareDirectoryTarget(run.output.destination, run.workspaceDir);

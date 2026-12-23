@@ -797,7 +797,7 @@ export class ScheduleRunner {
 /** Passages qui attendent de pouvoir lire une copie arrivée sans réponse ; ensuite, une nouvelle est faite. */
 const SETTLE_DOUBTS = 3;
 const SCHEDULED_FOLDER = 'Le dossier des sauvegardes programmées';
-const INSIDE_WORKSPACE = `${SCHEDULED_FOLDER} doit se trouver en dehors du dossier de l’espace ouvert.`;
+const INSIDE_WORKSPACE = `${SCHEDULED_FOLDER} doit se trouver en dehors du dossier de l’Espace de travail ouvert.`;
 
 /** Attend la fin d'une opération en plusieurs étapes menée par un écran. */
 async function outsideBatch(s: WorkspaceSession): Promise<void> {

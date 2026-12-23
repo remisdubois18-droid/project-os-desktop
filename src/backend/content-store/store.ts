@@ -919,7 +919,7 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
       for (const { sha256, rel } of contents) {
         this.lent.assertOpen();
         const copy = resolve(own, ...rel.split('/'));
-        if (!copy.startsWith(own + sep)) throw new PosError('WORKSPACE_INVALID', 'Le chemin d’un fichier de l’espace sort de son dossier : il n’est pas lu.', { path: rel });
+        if (!copy.startsWith(own + sep)) throw new PosError('WORKSPACE_INVALID', 'Le chemin d’un fichier de l’Espace de travail sort de son dossier : il n’est pas lu.', { path: rel });
         fs.mkdirSync(dirname(copy), { recursive: true, mode: 0o700 });
         // Une lecture qui échoue écarte ce contenu ; une écriture qui échoue arrête tout.
         const read = { failed: false };

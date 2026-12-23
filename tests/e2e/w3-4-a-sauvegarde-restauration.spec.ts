@@ -169,19 +169,19 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   const fait = page.getByRole('dialog', { name: 'Espace de travail restauré' });
   await expect(fait).toContainText(cible);
   // Première ouverture refusée (dossier déplacé un instant) : la suivante demande le mot de passe de l'espace, dans la même fenêtre.
-  const ouvrir = fait.getByRole('button', { name: 'Ouvrir l’espace restauré' });
+  const ouvrir = fait.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' });
   renameSync(cible, `${cible} parti`);
   await ouvrir.click();
   await expect(fait.getByRole('alert')).toBeVisible();
   renameSync(`${cible} parti`, cible);
   await ouvrir.click();
-  const motDePasse = fait.getByLabel('Mot de passe de l’espace');
+  const motDePasse = fait.getByLabel('Mot de passe de l’Espace de travail');
   await expect(motDePasse).toBeFocused();
   await expect(fait.getByRole('alert')).toHaveCount(0);
   await expect(ouvrir).toBeDisabled();
   await motDePasse.fill('mot-de-passe-faux');
   await motDePasse.press('Enter');
-  await expect(fait.getByRole('alert')).toContainText('n’ouvre pas cet espace');
+  await expect(fait.getByRole('alert')).toContainText('n’ouvre pas cet Espace de travail');
   await controlerEcran(page, 'Espace restauré (mot de passe demandé)');
   await motDePasse.fill('essai-chiffrement');
   await ouvrir.click();
