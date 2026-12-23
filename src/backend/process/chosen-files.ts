@@ -7,8 +7,8 @@
  * Un chemin est jugé sur son seul texte (`locationOf`) : un raccourci du poste qui mène à un serveur est lu à sa place, comme avant.
  */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, sep } from 'node:path';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import type { ApiResponse } from '../../core/contracts/api';
 import { RECORDING_MAX_BYTES } from '../../core/contracts/api/recordings';
 import { PosError } from '../../core/contracts/errors';
@@ -19,6 +19,7 @@ import { stampSync } from '../shared/files-io';
 import { sharedFolders, silence, wentSilent } from '../shared/folders';
 import type { GestureArgs, GestureName, GestureResult } from '../shared/gestures';
 import { locationOf } from '../shared/location';
+import { isAwayFrom, onPaths } from '../shared/station';
 import { SHARED_FOLDER_RULES } from '../shared/rules';
 import { LINK_REFUSAL } from '../util/bounded-file';
 import { relationOf } from '../util/folder-relation';
@@ -99,9 +100,7 @@ export class ChosenFiles {
 
   /** Le chemin est sur un autre disque que ceux du poste, ou sur un serveur. Texte seul. */
   isAway(path: unknown): path is string {
-    if (typeof path !== 'string' || !(isAbsolute(path) || isNetworkPath(path))) return false;
-    const at = locationOf(path);
-    return ![...this.ownFolders(), homedir(), tmpdir()].some((own) => own !== null && locationOf(own) === at);
+    return typeof path === 'string' && isAwayFrom(path, this.ownFolders());
   }
 
   /** Chemins réels que la garde doit connaître ; `null` : aucun n'est ailleurs que sur le poste, rien n'est à attendre. */
@@ -255,17 +254,4 @@ function readByModule(method: string, path: string, { documentsDir, projectFolde
   const under = (folder: string | null) => folder !== null && relationOf(path, folder) === 'inside';
   if (method.startsWith('projectfile.')) return under(documentsDir);
   return method.startsWith('documents.') && (under(documentsDir) || projectFolders.some(under));
-}
-
-/** La réponse, dont chaque texte porte le chemin choisi au lieu de son image. */
-function onPaths(response: ApiResponse, back: readonly [string, string][]): ApiResponse {
-  if (back.length === 0) return response;
-  const given = (text: string): string => back.reduce((t, [local, chosen]) => t.split(`${local}${sep}`).join(chosen.endsWith(sep) ? chosen : `${chosen}${sep}`).split(local).join(chosen), text);
-  const walk = (value: unknown): unknown => {
-    if (typeof value === 'string') return given(value);
-    if (Array.isArray(value)) return value.map(walk);
-    if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value;
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v)]));
-  };
-  return walk(response) as ApiResponse;
 }

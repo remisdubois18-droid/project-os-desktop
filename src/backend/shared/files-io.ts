@@ -78,7 +78,7 @@ async function readThrough(path: string, use: (chunk: Buffer) => Promise<void>, 
       size += bytesRead;
       hash.update(buffer.subarray(0, bytesRead));
       await use(buffer.subarray(0, bytesRead));
-      tick.alive();
+      tick.alive(bytesRead);
     }
     return { size, sha256: hash.digest('hex'), mtime: new Date(Number(st.mtimeMs)), stamp: stampOf(st) };
   } finally {
