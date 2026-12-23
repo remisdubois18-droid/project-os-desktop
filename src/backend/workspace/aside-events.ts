@@ -16,8 +16,7 @@ import { join } from 'node:path';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { ensureFolderOf } from '../util/temp-files';
 import { renameWithRetrySync, requireConfinedPath } from '../util/files';
-import { checkFileOnDisk } from './integrity';
-import type { WorkspaceSession } from './session';
+import { checkFileOnDisk, documentsFolderOf } from './integrity';
 
 /** Tables du module « projectcopy ». */
 export const ASIDE_TABLE = 'project_events_aside';
@@ -115,23 +114,33 @@ export function comesBack(db: Db, directory: string, version: { path: string; sh
   return db.all<{ path: string }>(`SELECT path FROM ${FILES_ASIDE_TABLE} WHERE origin = ? AND sha256 = ?`, version.path, version.sha256).some((f) => isHere(directory, f.path, version.sha256));
 }
 
+/** Le fichier trouvé à cette place est encore celui d'une suite mise de côté : il va la laisser. */
+export function leavesPlace(db: Db, directory: string, path: string): boolean {
+  return db.all<{ sha256: string }>(`SELECT sha256 FROM ${FILES_ASIDE_TABLE} WHERE origin = ?`, path).some((f) => isHere(directory, path, f.sha256));
+}
+
+/** Versions mises de côté que le projet cite de nouveau. */
+export const returningVersions = (db: Db, projectId: string): { path: string; origin: string; sha256: string }[] =>
+  db.all(`SELECT f.path, f.origin, f.sha256 FROM ${FILES_ASIDE_TABLE} f JOIN document_versions v ON v.relative_path = f.origin AND v.sha256 = f.sha256 WHERE f.of_project = ?`, projectId);
+export const forgetFileAside = (db: Db, path: string): void => void db.run(`DELETE FROM ${FILES_ASIDE_TABLE} WHERE path = ?`, path);
+
 /**
- * Après une reprise, et à l'ouverture si elle a été coupée : chaque version mise de côté quitte sa place, puis celles qui sont revenues la
- * retrouvent. Un fichier n'est déplacé que reconnu à son contenu, et jamais par-dessus un autre ; un échec se refait à l'ouverture suivante.
+ * Après une reprise : chaque version mise de côté quitte sa place, puis celles qui sont revenues la retrouvent. Un fichier n'est déplacé que
+ * reconnu à son contenu, et jamais par-dessus un autre. Un fichier retenu par un autre programme est repris peu après, ou à l'ouverture
+ * suivante, avant le relevé des fichiers. Avec un dossier de documents commun, rien n'est à ranger ici.
  */
-export function settleAsideFiles(s: Pick<WorkspaceSession, 'db' | 'info' | 'tx' | 'requireLockOwned'>): void {
-  const { db, info } = s;
-  if (!hasTable(db)) return;
-  const abs = (path: string) => join(info.directory, ...path.split('/'));
+export function settleAsideFiles(db: Db, directory: string, requireLockOwned: () => void = () => undefined): void {
+  if (!hasTable(db) || documentsFolderOf(db) !== null) return;
+  const abs = (path: string) => join(directory, ...path.split('/'));
   const move = (from: string, to: string, sha256: string): void => {
-    if (!existsSync(abs(from)) || existsSync(abs(to)) || !isHere(info.directory, from, sha256)) return;
+    if (!existsSync(abs(from)) || existsSync(abs(to)) || !isHere(directory, from, sha256)) return;
     try {
-      s.requireLockOwned();
-      requireConfinedPath(abs(to), info.directory);
+      requireLockOwned();
+      requireConfinedPath(abs(to), directory);
       ensureFolderOf(abs(to));
       renameWithRetrySync(abs(from), abs(to));
     } catch {
-      /* fichier retenu : repris à l'ouverture suivante */
+      /* fichier retenu : la note reste, et le geste se refait */
     }
   };
   const cited = (f: AsideFile): boolean => db.get('SELECT 1 AS x FROM document_versions WHERE relative_path = ? AND sha256 = ?', f.origin, f.sha256) !== undefined;
@@ -140,8 +149,7 @@ export function settleAsideFiles(s: Pick<WorkspaceSession, 'db' | 'info' | 'tx' 
   for (const f of moved) {
     if (!cited(f)) continue;
     move(f.path, f.origin!, f.sha256);
-    if (!isHere(info.directory, f.origin!, f.sha256)) continue;
-    s.tx(() => db.run(`DELETE FROM ${FILES_ASIDE_TABLE} WHERE path = ?`, f.path));
+    if (isHere(directory, f.origin!, f.sha256)) forgetFileAside(db, f.path);
   }
 }
 

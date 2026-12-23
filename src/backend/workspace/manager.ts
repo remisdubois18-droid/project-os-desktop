@@ -16,6 +16,7 @@ import type { BackendModule, BeforeMigrateStep } from '../modules/types';
 import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } from '../util/acl';
 import { renameWithRetrySync, TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
+import { settleAsideFiles } from './aside-events';
 import { attachFileChecks, quickInspect, stopFileChecks, verifyInBackground, VerifiedFiles } from './file-checks';
 import { WorkspaceLock, type LockTakeOver } from './lock';
 import { logTech, systemCodeOf } from '../app/tech-log';
@@ -646,6 +647,7 @@ export class WorkspaceManager {
         documentsFolder = proposedFolder;
       }
       attachDocumentsFolder(db, documentsFolder);
+      settleAsideFiles(db, directory);
       // D-372 (DATA-N01) : un fichier conservé absent ou modifié ne ferme plus l'espace ; il est signalé dans « Fichiers à
       // vérifier ». Seul cas encore refusé : un document absent d'un espace qui range ses documents dans un dossier partagé
       // (Journal) non réglé sur ce poste (P4D) ; l'accueil propose alors ce dossier, ou d'ouvrir sans ces documents.
