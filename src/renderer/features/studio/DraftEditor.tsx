@@ -8,7 +8,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
-import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { countProblems, moduleIssuesOf, problemsFromReports, reviewButtonLabel, translateDetails, type Problem } from '../../../core/studio/issue-text';
@@ -21,6 +20,7 @@ import { Sign } from '../../components/icons';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, Modal, Spinner, TabGroups, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { useGroupedState } from '../../components/use-grouped-state';
 import { reconcileCriticality, setCriticality } from '../../../core/studio/criticality';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
@@ -32,8 +32,9 @@ import { FormLayoutEditor } from './FormLayoutEditor';
 import { ModulesEditor } from './ModulesEditor';
 import { FindingsList, Sandbox } from './SimulationPanel';
 import { DeliverableGaps } from './DeliverableGaps';
+import { INITIAL_VIEW, INITIAL_WORK, NO_WINDOW } from './draft-states';
 import { CloseDialog } from './CloseDialog';
-import { PublishDialog, type TemplateImpact } from './PublishDialog';
+import { PublishDialog } from './PublishDialog';
 import { ArchiveDraftDialog } from './ArchiveDialogs';
 import { ProblemSummary } from './ProblemSummary';
 import { TypesEditor } from './TypesEditor';
@@ -49,10 +50,10 @@ import type { StudioInsertTarget } from '../types';
 import { STATUS_LABELS } from './labels';
 import { focusFirst } from './focus';
 import { Fold } from './Fold';
-import { fid, INITIAL_PLACE, pathSegments, stepIndexOf, targetOf, type EditorTab, type ProjectSection, type SettingsPlace } from './paths';
-import { RevealContext, type RevealRequest } from './reveal-context';
+import { fid, pathSegments, stepIndexOf, targetOf, type EditorTab, type ProjectSection } from './paths';
+import { RevealContext } from './reveal-context';
 import { AdaptList } from './AdaptList';
-import { MODE_LABELS, SETTINGS_GROUPS, type EditorMode } from './settings-groups';
+import { MODE_LABELS, SETTINGS_GROUPS } from './settings-groups';
 import { canRedo, canUndo, emptyHistory, recordChange, redoChange, undoChange, type History } from './undo-history';
 
 const PROJECT_SECTIONS: { key: ProjectSection; label: string }[] = [
@@ -110,38 +111,16 @@ export function DraftEditor({
   const shortcutsOffRef = useRef(false);
   const typingStep = useRef<string | null>(null);
   const [historyNote, setHistoryNote] = useState('');
-  const [saved, setSaved] = useState<string>('');
-  // stu-T5a : empreinte du brouillon tel qu'il a été lu ou enregistré ici ; envoyée à l'enregistrement (jamais d'écrasement
-  // silencieux d'une modification faite ailleurs entre-temps).
-  const [baseChecksum, setBaseChecksum] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<MethodVersionRecord | null>(null);
-  const [conflictError, setConflictError] = useState<ApiError | null>(null);
-  const [tab, setTab] = useState<EditorTab>('general');
-  const [typeIndex, setTypeIndex] = useState(0);
-  const [workflowIndex, setWorkflowIndex] = useState(0);
-  // Problèmes rendus par le noyau : structure de la méthode ET blocs de modules, contrôlés par les modules installés
-  // (écart EC-15) — une seule source, la même que pour la publication.
-  const [issues, setIssues] = useState<Issue[]>([]);
-  const [impact, setImpact] = useState<TemplateImpact[] | null>(null);
-  const [impactError, setImpactError] = useState<ApiError | null>(null);
-  const [validating, setValidating] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [publishing, setPublishing] = useState(false);
-  // Essai à l'écran (UC-12) : fenêtre ouverte, et marque de la dernière définition ouverte dans l'essai (rappel avant publication).
-  const [trying, setTrying] = useState(false);
-  const [tried, setTried] = useState<string | null>(null);
-  const [archiving, setArchiving] = useState(false);
-  // Erreur propre à la fenêtre d'archivage (constat 17) : jamais celle d'un enregistrement refusé plus tôt.
-  const [archiveError, setArchiveError] = useState<ApiError | null>(null);
+  const [work, setWork] = useGroupedState(INITIAL_WORK);
+  const { saved, baseChecksum, conflict, conflictError, issues, validating, impact, impactError, error, busy } = work;
+  const [windows, setWindows] = useGroupedState(NO_WINDOW);
+  const { publishing, trying, tried, archiving, archiveError, closeAsk, removing } = windows;
+  const [view, setView] = useGroupedState(INITIAL_VIEW);
+  const { mode, tab, typeIndex, workflowIndex, place, selectedStep, timelineFocus, panelFocus, fieldReveal, reveal } = view;
   const savedChecksumRef = useRef<string | null>(null);
   const pendingFocus = useRef<string[] | null>(null);
-  // Frise des étapes (SM-09) : étape choisie, annonce, mises au point demandées, retrait annulable, clés des autres versions.
-  // Fermeture de la fenêtre (SM-10, ARB-R-17) : dialogue à trois choix, ouvert quand le processus principal le demande.
-  const [closeAsk, setCloseAsk] = useState(false);
   const dirtyRef = useRef(false);
   const saveRef = useRef<() => Promise<boolean>>(async () => false);
-  const [selectedStep, setSelectedStep] = useState<string | null>(null);
   const [announcement, setAnnouncementText] = useState('');
   const [announcementId, setAnnouncementId] = useState(0);
   // Chaque geste est annoncé, même avec un texte identique au précédent (la frise vide puis remplit sa région).
@@ -151,25 +130,13 @@ export function DraftEditor({
   };
   // Toutes les clés d'étape vues pendant la session (y compris les étapes retirées) : jamais reprises par une étape neuve.
   const sessionStepKeys = useRef(new Set<string>());
-  const [timelineFocus, setTimelineFocus] = useState<string | null>(null);
-  const [panelFocus, setPanelFocus] = useState<PanelFocusRequest | null>(null);
-  const [removing, setRemoving] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ removed: RemovedStep; label: string } | null>(null);
   const [otherKeys, setOtherKeys] = useState<string[]>([]);
   const [otherKeysError, setOtherKeysError] = useState(false);
-  // ERG-01 : une bascule visible remplace les deux replis. La vue simple (frise et étape) à l'ouverture ; les réglages avancés
-  // montrent les dix parties, chacune avec une seule fiche ouverte (`place`).
-  const [mode, setMode] = useState<EditorMode>('simple');
-  const [place, setPlace] = useState<SettingsPlace>(INITIAL_PLACE);
-  // Champ à déplier dans la liste des champs affichée (un problème ou un lien y mène) ; `n` distingue deux demandes de suite.
-  const [fieldReveal, setFieldReveal] = useState<{ index: number; n: number } | null>(null);
-  // Chemin à montrer aux lignes repliées plus profondes (prérequis d'un jalon) : voir `reveal-context.ts`.
-  const [reveal, setReveal] = useState<RevealRequest | null>(null);
   // Numéro de la demande, toujours croissant ; la demande est effacée une fois servie (une liste montée plus tard ne la rejoue pas).
   const revealSeq = useRef(0);
   const clearReveal = () => {
-    setFieldReveal(null);
-    setReveal(null);
+    setView({ fieldReveal: null, reveal: null });
   };
   // Brouillon modifié : définition affichée différente de la dernière enregistrée. Seul critère de la confirmation de
   // sortie, pour « Retour aux méthodes » comme pour la garde de sortie.
@@ -178,7 +145,7 @@ export function DraftEditor({
 
   // Garde de fermeture : tant que cet éditeur est affiché, une fermeture de la fenêtre avec un brouillon modifié ouvre le
   // dialogue ; sans modification, la fenêtre se ferme directement (leave-guard.ts répond sans rien demander).
-  useEffect(() => registerClosePresenter({ guarded: true, dirty: () => dirtyRef.current, ask: () => setCloseAsk(true) }), []);
+  useEffect(() => registerClosePresenter({ guarded: true, dirty: () => dirtyRef.current, ask: () => setWindows({ closeAsk: true }) }), [setWindows]);
 
   // Garde de sortie (U-11, MC71-UA-5 ; RCI-05) : l'éditeur passe par le registre commun des saisies non enregistrées. Le cadre de
   // l'espace le consulte avant d'ouvrir une autre rubrique, un projet ou une entrée du cadre, et au nouveau clic sur « Méthodes » ;
@@ -227,10 +194,9 @@ export function DraftEditor({
   useEffect(() => {
     if (record.data && def === null) {
       setDefState(record.data.definition);
-      setSaved(canonicalJson(record.data.definition));
-      setBaseChecksum(record.data.checksum);
+      setWork({ saved: canonicalJson(record.data.definition), baseChecksum: record.data.checksum });
     }
-  }, [record.data, def]);
+  }, [record.data, def, setWork]);
   const methodUid = record.data?.methodUid ?? null;
   // « Créer et essayer ma méthode » (SM-29, Demande D1 de SM-25) : l'essai s'ouvre une seule fois, dès que le brouillon est chargé. Placé avant
   // les retours anticipés de l'écran (même nombre de crochets à chaque rendu) ; mêmes gestes que `openTrial`.
@@ -238,10 +204,8 @@ export function DraftEditor({
   useEffect(() => {
     if (!tryOnOpen || autoTried.current || def === null) return;
     autoTried.current = true;
-    setTried(triedMark(def));
-    setPublishing(false);
-    setTrying(true);
-  }, [tryOnOpen, def]);
+    setWindows({ tried: triedMark(def), publishing: false, trying: true });
+  }, [tryOnOpen, def, setWindows]);
 
   // ARB-I-12 : une étape neuve ou dupliquée ne reprend jamais la clé d'une version antérieure. Clés d'étape de toutes les
   // autres versions de la méthode et de celles de ses ancêtres (copies), lues une fois à l'ouverture.
@@ -269,19 +233,17 @@ export function DraftEditor({
   useEffect(() => {
     if (!def) return;
     let cancelled = false;
-    setValidating(true);
+    setWork({ validating: true });
     const timer = setTimeout(() => {
       call('methods.validate', { definition: def }).then(
         (r) => {
           if (!cancelled) {
-            setIssues(r.issues);
-            setValidating(false);
+            setWork({ issues: r.issues, validating: false });
           }
         },
         (e) => {
           if (!cancelled) {
-            setIssues([{ message: toApiError(e).message }]);
-            setValidating(false);
+            setWork({ issues: [{ message: toApiError(e).message }], validating: false });
           }
         },
       );
@@ -290,7 +252,7 @@ export function DraftEditor({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [def]);
+  }, [def, setWork]);
 
   const pendingProblemsFocus = useRef(false);
   const focusProblemsRegion = () => {
@@ -363,8 +325,7 @@ export function DraftEditor({
 
   /** Ouvre une partie des réglages avancés (bascule, liste « Ce que vous pouvez adapter »). */
   const openTab = (next: EditorTab) => {
-    setMode('advanced');
-    setTab(next);
+    setView({ mode: 'advanced', tab: next });
     // Le bouton cliqué disparaît avec la vue simple : le focus va au panneau de la partie ouverte (mis au point après le rendu).
     pendingFocus.current = [`studio-tab-${next}`];
   };
@@ -372,24 +333,24 @@ export function DraftEditor({
   /** Un chemin de la méthode mène à son réglage : réglages avancés, partie, fiche et champ. */
   const navigate = (path: string | undefined) => {
     const t = targetOf(path);
-    setMode('advanced');
-    setTab(t.tab);
-    if (t.typeIndex !== undefined) setTypeIndex(t.typeIndex);
-    if (t.workflowIndex !== undefined) setWorkflowIndex(t.workflowIndex);
+    setView({ mode: 'advanced', tab: t.tab });
+    if (t.typeIndex !== undefined) setView({ typeIndex: t.typeIndex });
+    if (t.workflowIndex !== undefined) setView({ workflowIndex: t.workflowIndex });
     const step = typeof t.phasesItem === 'number' ? def.phases[t.phasesItem] : undefined;
-    setPlace((current) => ({
-      ...current,
-      ...(step ? { phasesItem: { step: step.key } } : typeof t.phasesItem === 'string' ? { phasesItem: t.phasesItem } : {}),
-      ...(t.viewIndex !== undefined ? { viewIndex: t.viewIndex } : {}),
-      ...(t.typeSection ? { typeSection: t.typeSection } : {}),
-      ...(t.projectSection ? { projectSection: t.projectSection } : {}),
+    setView((now) => ({
+      place: {
+        ...now.place,
+        ...(step ? { phasesItem: { step: step.key } } : typeof t.phasesItem === 'string' ? { phasesItem: t.phasesItem } : {}),
+        ...(t.viewIndex !== undefined ? { viewIndex: t.viewIndex } : {}),
+        ...(t.typeSection ? { typeSection: t.typeSection } : {}),
+        ...(t.projectSection ? { projectSection: t.projectSection } : {}),
+      },
     }));
     const n = ++revealSeq.current;
     // La criticité du projet se règle dans le champ qu'elle désigne : c'est lui qu'on déplie.
     const criticalityField = pathSegments(path)[0] === 'projectCriticality' ? def.projectFields.findIndex((f) => f.key === def.projectCriticality?.field) : -1;
     const fieldIndex = t.fieldIndex ?? (criticalityField >= 0 ? criticalityField : undefined);
-    setFieldReveal(fieldIndex !== undefined ? { index: fieldIndex, n } : null);
-    setReveal({ segments: pathSegments(path), n });
+    setView({ fieldReveal: fieldIndex !== undefined ? { index: fieldIndex, n } : null, reveal: { segments: pathSegments(path), n } });
     const ids = [...t.ids, `studio-tab-${t.tab}`];
     pendingFocus.current = ids;
     // Rien ne change à l'écran (même partie, même fiche déjà ouverte) : aucun rendu ne viendra, la mise au point se fait ici.
@@ -410,7 +371,7 @@ export function DraftEditor({
       // Le problème vise un réglage d'un point de validation (un prérequis replié, son texte) : la ligne se déplie et reçoit le focus.
       const segments = pathSegments(problem.path);
       if (segments.length > 4) {
-        setReveal({ segments, n: ++revealSeq.current });
+        setView({ reveal: { segments, n: ++revealSeq.current } });
         pendingFocus.current = targetOf(problem.path).ids;
       }
       return;
@@ -424,11 +385,11 @@ export function DraftEditor({
 
   /** Conflit (stu-T5a) : relit la version actuelle et ouvre le choix. */
   const openConflict = async () => {
-    setConflictError(null);
+    setWork({ conflictError: null });
     try {
-      setConflict(await call('methods.get', { key: methodKey, version }));
+      setWork({ conflict: await call('methods.get', { key: methodKey, version }) });
     } catch (e) {
-      setError(toApiError(e));
+      setWork({ error: toApiError(e) });
     }
   };
 
@@ -437,35 +398,30 @@ export function DraftEditor({
    * pour « Enregistrer puis archiver » (jamais d'échec caché sous elle). Un conflit ferme la publication et l'archivage avant
    * d'ouvrir le choix « Brouillon modifié ailleurs » : jamais deux fenêtres l'une sous l'autre.
    */
-  const save = async (base: string | null = baseChecksum, report: (e: ApiError) => void = setError): Promise<boolean> => {
-    setBusy(true);
-    setError(null);
-    setConflictError(null);
+  const save = async (base: string | null = baseChecksum, report: (e: ApiError) => void = (e) => setWork({ error: e })): Promise<boolean> => {
+    setWork({ busy: true, error: null, conflictError: null });
     try {
       const sent = def;
       const r = await call('methods.updateDraft', { key: methodKey, version, definition: sent, ...(base ? { baseChecksum: base } : {}) });
       const stored = canonicalJson(r.definition);
-      setSaved(stored);
       // SM-13 : le service peut enregistrer autre chose que ce qu'il a reçu (le format 2, un libellé rogné).
       // L'éditeur prend alors la définition rendue, si celle qu'il affiche est encore celle qu'il a envoyée ; une retouche faite
       // pendant l'enregistrement est gardée, et reste « non enregistrée ».
       if (stored !== canonicalJson(sent)) setDefState((current) => (current === sent ? r.definition : current));
-      setBaseChecksum(r.checksum);
       savedChecksumRef.current = r.checksum;
-      setConflict(null);
+      setWork({ saved: stored, baseChecksum: r.checksum, conflict: null });
       toast.success('Brouillon enregistré');
       return true;
     } catch (e) {
       const err = inFrench(toApiError(e));
       if (err.code === 'CONFLICT') {
-        setPublishing(false);
-        setArchiving(false);
+        setWindows({ publishing: false, archiving: false });
         await openConflict();
-      } else if (conflict) setConflictError(err);
+      } else if (conflict) setWork({ conflictError: err });
       else report(err);
       return false;
     } finally {
-      setBusy(false);
+      setWork({ busy: false });
     }
   };
 
@@ -479,9 +435,8 @@ export function DraftEditor({
     if (!baseChecksum) return true;
     const current = await call('methods.get', { key: methodKey, version });
     if (current.checksum === baseChecksum) return true;
-    setPublishing(false);
-    setConflictError(null);
-    setConflict(current);
+    setWindows({ publishing: false });
+    setWork({ conflictError: null, conflict: current });
     return false;
   };
 
@@ -493,10 +448,7 @@ export function DraftEditor({
     // Une autre version remplace le brouillon affiché : ce qui précède ne se défait plus.
     history.current = emptyHistory();
     setDefState(conflict.definition);
-    setSaved(canonicalJson(conflict.definition));
-    setBaseChecksum(conflict.checksum);
-    setConflict(null);
-    setConflictError(null);
+    setWork({ saved: canonicalJson(conflict.definition), baseChecksum: conflict.checksum, conflict: null, conflictError: null });
     setUndo(null);
     toast.success(message);
   };
@@ -506,22 +458,20 @@ export function DraftEditor({
    */
   const copyMine = async () => {
     if (!conflict || !def) return;
-    setBusy(true);
-    setConflictError(null);
+    setWork({ busy: true, conflictError: null });
     try {
       // Un seul appel (SM-11, ARB-I-06 (4)) : le brouillon est créé avec la définition de l'utilisateur ; en cas d'échec, rien n'est écrit.
       const fresh = await call('methods.createDraft', { from: { key: methodKey, version }, definition: def });
       takeTheirs(`Votre version est copiée dans le brouillon ${fresh.version} ; ce brouillon reprend l’autre version`);
     } catch (e) {
-      setConflictError(toApiError(e));
+      setWork({ conflictError: toApiError(e) });
     } finally {
-      setBusy(false);
+      setWork({ busy: false });
     }
   };
 
   const publish = async (releaseNote = '') => {
-    setBusy(true);
-    setError(null);
+    setWork({ busy: true, error: null });
     try {
       if (dirty) {
         if (!(await save())) return;
@@ -531,12 +481,12 @@ export function DraftEditor({
       const published = dirty ? savedChecksumRef.current : baseChecksum;
       const r = await call('methods.publish', { key: methodKey, version, ...(releaseNote ? { releaseNote } : {}), ...(published ? { checksum: published } : {}) });
       toast.success(`Version ${r.version} publiée`);
-      setPublishing(false);
+      setWindows({ publishing: false });
       onPublished(r);
     } catch (e) {
-      setError(inFrench(toApiError(e)));
+      setWork({ error: inFrench(toApiError(e)) });
     } finally {
-      setBusy(false);
+      setWork({ busy: false });
     }
   };
 
@@ -548,24 +498,21 @@ export function DraftEditor({
       try {
         if (!(await unchangedElsewhere())) return;
       } catch (e) {
-        setError(toApiError(e));
+        setWork({ error: toApiError(e) });
         return;
       }
     }
-    setImpact(null);
-    setImpactError(null);
-    setPublishing(true);
+    setWork({ impact: null, impactError: null });
+    setWindows({ publishing: true });
     call('documents.checkMethodVersion', { methodKey, version }).then(
-      (r) => setImpact(r),
-      (e) => setImpactError(toApiError(e)),
+      (r) => setWork({ impact: r }),
+      (e) => setWork({ impactError: toApiError(e) }),
     );
   };
 
   /** Essai : travaille sur la définition affichée, enregistrée ou non, et en garde la marque pour le rappel avant publication. */
   const openTrial = () => {
-    setTried(triedMark(def));
-    setPublishing(false);
-    setTrying(true);
+    setWindows({ tried: triedMark(def), publishing: false, trying: true });
   };
 
   /**
@@ -573,29 +520,27 @@ export function DraftEditor({
    * écran a lue ou enregistrée : un brouillon modifié entre-temps n'est pas archivé (la phrase de l'enregistrement s'affiche).
    */
   const abandon = async (reason = '', afterSave = false) => {
-    setBusy(true);
-    setError(null);
-    setArchiveError(null);
+    setWork({ busy: true, error: null });
+    setWindows({ archiveError: null });
     const fail = (e: ApiError) => {
       // La fenêtre d'archivage reste ouverte et montre son propre refus ; hors fenêtre (essai), l'éditeur le montre.
-      if (archiving) setArchiveError(e);
-      else setError(e);
+      if (archiving) setWindows({ archiveError: e });
+      else setWork({ error: e });
     };
     try {
       // « Enregistrer puis archiver » : l'état enregistré devient celui qu'on archive. Sinon, l'état déjà enregistré (la fenêtre l'a dit).
       // Enregistrement refusé : la fenêtre le dit et rien n'est archivé ; conflit : elle se ferme et le choix s'ouvre (voir `save`).
-      if (afterSave && !(await save(baseChecksum, (e) => setArchiveError(notArchived(e))))) return;
+      if (afterSave && !(await save(baseChecksum, (e) => setWindows({ archiveError: notArchived(e) })))) return;
       const checksum = (afterSave ? savedChecksumRef.current : null) ?? baseChecksum ?? (await call('methods.get', { key: methodKey, version })).checksum;
       await call('methods.archiveDraft', { key: methodKey, version, checksum, ...(methodUid ? { methodUid } : {}), ...(reason ? { reason } : {}) });
       toast.success('Brouillon archivé');
-      setTrying(false);
-      setArchiving(false);
+      setWindows({ trying: false, archiving: false });
       onBack();
     } catch (e) {
       fail(toApiError(e));
-      setTrying(false);
+      setWindows({ trying: false });
     } finally {
-      setBusy(false);
+      setWork({ busy: false });
     }
   };
 
@@ -610,11 +555,10 @@ export function DraftEditor({
   const avoidKeys = [...new Set([...otherKeys, ...sessionStepKeys.current, ...citedStepKeys(def)])];
   const stepKey = def.phases.some((p) => p.key === selectedStep) ? selectedStep : (def.phases[0]?.key ?? null);
   const positionOf = (next: MethodDefinition, key: string) => next.phases.findIndex((p) => p.key === key) + 1;
-  const askPanelFocus = (kind: PanelFocusRequest['kind']) => setPanelFocus((n) => ({ kind, n: (n?.n ?? 0) + 1 }));
+  const askPanelFocus = (kind: PanelFocusRequest['kind']) => setView((now) => ({ panelFocus: { kind, n: (now.panelFocus?.n ?? 0) + 1 } }));
   const selectStep = (key: string) => {
     // L'étape se lit dans la vue simple : un problème ou un lien qui y mène quitte les réglages avancés.
-    setMode('simple');
-    setSelectedStep(key);
+    setView({ mode: 'simple', selectedStep: key });
     askPanelFocus('title');
   };
   const onAddStep = () => {
@@ -624,7 +568,7 @@ export function DraftEditor({
     const added = next.phases[next.phases.length - 1];
     if (!added) return;
     setDef(next);
-    setSelectedStep(added.key);
+    setView({ selectedStep: added.key });
     setUndo(null);
     setAnnouncement(stepAddedMessage(next.phases.length, next.phases.length));
     askPanelFocus('name');
@@ -633,13 +577,13 @@ export function DraftEditor({
     const next = moveStep(def, key, delta);
     if (next === def || positionOf(next, key) === positionOf(def, key)) return;
     setDef(next);
-    setSelectedStep(key);
+    setView({ selectedStep: key });
     setAnnouncement(stepMovedMessage(positionOf(next, key), next.phases.length));
   };
   const onMoveStepTo = (key: string, index: number) => {
     const next = moveStepTo(def, key, index);
     setDef(next);
-    setSelectedStep(key);
+    setView({ selectedStep: key });
     setAnnouncement(stepMovedMessage(positionOf(next, key), next.phases.length));
   };
   const onDuplicateStep = (key: string) => {
@@ -648,21 +592,20 @@ export function DraftEditor({
     const copy = next.phases[at + 1];
     if (!copy || next === def) return;
     setDef(next);
-    setSelectedStep(copy.key);
+    setView({ selectedStep: copy.key });
     setUndo(null);
     setAnnouncement(stepDuplicatedMessage(at + 2, next.phases.length));
   };
   const confirmRemove = () => {
     const key = removing;
-    setRemoving(null);
+    setWindows({ removing: null });
     if (!key) return;
     const at = def.phases.findIndex((p) => p.key === key);
     const { def: next, removed } = removeStep(def, key);
     if (!removed) return;
     const neighbour = def.phases[at + 1]?.key ?? def.phases[at - 1]?.key ?? null;
     setDef(next);
-    setSelectedStep(neighbour);
-    setTimelineFocus(neighbour ?? ADD_STEP_FOCUS);
+    setView({ selectedStep: neighbour, timelineFocus: neighbour ?? ADD_STEP_FOCUS });
     setUndo({ removed, label: removed.step.label });
     setAnnouncement(stepRemovedMessage(removed.step.label));
   };
@@ -672,8 +615,7 @@ export function DraftEditor({
     const r = restoreStepKeyed(def, undo.removed, avoidKeys);
     if (!r.key) return;
     setDef(r.def);
-    setSelectedStep(r.key);
-    setTimelineFocus(r.key);
+    setView({ selectedStep: r.key, timelineFocus: r.key });
     setAnnouncement(r.renamed ? stepRestoredRenamedMessage(undo.label) : stepRestoredMessage(undo.label));
     setUndo(null);
   };
@@ -733,9 +675,8 @@ export function DraftEditor({
             variant="danger"
             disabled={busy}
             onClick={() => {
-              setError(null);
-              setArchiveError(null);
-              setArchiving(true);
+              setWork({ error: null });
+              setWindows({ archiveError: null, archiving: true });
             }}
           >
             {ABANDON_LABEL}
@@ -763,7 +704,7 @@ export function DraftEditor({
 
       <div className="studio-mode" role="group" aria-label="Vue de l’éditeur">
         {(['simple', 'advanced'] as const).map((m) => (
-          <button key={m} type="button" id={`studio-mode-${m}`} className={m === mode ? 'studio-mode-button active' : 'studio-mode-button'} aria-pressed={m === mode} onClick={() => setMode(m)}>
+          <button key={m} type="button" id={`studio-mode-${m}`} className={m === mode ? 'studio-mode-button active' : 'studio-mode-button'} aria-pressed={m === mode} onClick={() => setView({ mode: m })}>
             {MODE_LABELS[m]}
           </button>
         ))}
@@ -786,9 +727,9 @@ export function DraftEditor({
             onMove={onMoveStep}
             onMoveTo={onMoveStepTo}
             onDuplicate={onDuplicateStep}
-            onRemove={setRemoving}
+            onRemove={(key) => setWindows({ removing: key })}
             focusKey={timelineFocus}
-            onFocused={() => setTimelineFocus(null)}
+            onFocused={() => setView({ timelineFocus: null })}
           />
           {undo && (
             <div className="banner banner-info studio-undo">
@@ -805,9 +746,9 @@ export function DraftEditor({
               onRename={(label) => setDef(renameStep(def, stepKey, label))}
               onChangeDef={setDef}
               onOpenSettings={() => openSettingsFor(stepKey)}
-              onEscape={() => setTimelineFocus(stepKey)}
+              onEscape={() => setView({ timelineFocus: stepKey })}
               focusRequest={panelFocus}
-              onFocusHandled={() => setPanelFocus(null)}
+              onFocusHandled={() => setView({ panelFocus: null })}
             />
           )}
           <AdaptList def={def} onOpen={openTab} />
@@ -820,7 +761,7 @@ export function DraftEditor({
             Tout ce que la méthode contient se modifie ici, partie par partie. « {TRY_LABEL} » vous laisse l’essayer avec quelques cartes ; quand elle vous convient,
             « Publier… » la rend disponible pour de nouveaux projets.
           </p>
-          <TabGroups label="Parties de la méthode" groups={SETTINGS_GROUPS} active={tab} onChange={setTab} />
+          <TabGroups label="Parties de la méthode" groups={SETTINGS_GROUPS} active={tab} onChange={(next) => setView({ tab: next })} />
           <div className="tab-panel" role="tabpanel" id={`studio-tab-${tab}`} tabIndex={-1}>
             {tab === 'general' && (
               <div className="studio-panel">
@@ -840,7 +781,7 @@ export function DraftEditor({
             {tab === 'projectFields' && (
               <div className="studio-panel">
                 <p className="muted">Champs supplémentaires de la fiche projet, en plus du nom, du code et de la description.</p>
-                <Tabs label="Volets des champs du projet" tabs={PROJECT_SECTIONS} active={place.projectSection} onChange={(projectSection) => setPlace({ ...place, projectSection })} />
+                <Tabs label="Volets des champs du projet" tabs={PROJECT_SECTIONS} active={place.projectSection} onChange={(projectSection) => setView({ place: { ...place, projectSection } })} />
                 {place.projectSection === 'fields' && (
                   <ProjectFieldsRules def={def} onChange={setDef} onGoToRule={navigate}>
                     {(onRemoveField, refusal) => (
@@ -871,18 +812,18 @@ export function DraftEditor({
                 def={def}
                 onChange={setDef}
                 selected={typeIndex}
-                onSelect={setTypeIndex}
+                onSelect={(index) => setView({ typeIndex: index })}
                 section={place.typeSection}
-                onSection={(typeSection) => setPlace({ ...place, typeSection })}
+                onSection={(typeSection) => setView({ place: { ...place, typeSection } })}
                 reveal={fieldReveal}
               />
             )}
             {tab === 'types' && <StudioInserts target="types" def={def} setDef={setDef} alerts={insertIssues} />}
-            {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={setWorkflowIndex} />}
+            {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={(index) => setView({ workflowIndex: index })} />}
             {tab === 'workflows' && <StudioInserts target="workflows" def={def} setDef={setDef} alerts={0} />}
-            {tab === 'views' && <ViewsEditor def={def} onChange={setDef} selected={place.viewIndex} onSelect={(viewIndex) => setPlace({ ...place, viewIndex })} />}
+            {tab === 'views' && <ViewsEditor def={def} onChange={setDef} selected={place.viewIndex} onSelect={(viewIndex) => setView({ place: { ...place, viewIndex } })} />}
             {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
-            {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} selected={place.phasesItem} onSelect={(phasesItem) => setPlace({ ...place, phasesItem })} />}
+            {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} selected={place.phasesItem} onSelect={(phasesItem) => setView({ place: { ...place, phasesItem } })} />}
             {tab === 'rules' && (
               <div className="studio-panel">
                 <RulesEditor def={def} onChange={setDef} />
@@ -910,10 +851,10 @@ export function DraftEditor({
       {removing && removingStep && removingCitations && (
         <Modal
           title={removeStepTitle(removingStep.label)}
-          onClose={() => setRemoving(null)}
+          onClose={() => setWindows({ removing: null })}
           footer={
             <>
-              <Button data-autofocus onClick={() => setRemoving(null)}>
+              <Button data-autofocus onClick={() => setWindows({ removing: null })}>
                 {FRISE.cancel}
               </Button>
               <Button variant="danger" onClick={confirmRemove}>
@@ -948,10 +889,10 @@ export function DraftEditor({
       {conflict && (
         <Modal
           title="Brouillon modifié ailleurs"
-          onClose={() => setConflict(null)}
+          onClose={() => setWork({ conflict: null })}
           footer={
             <>
-              <Button onClick={() => setConflict(null)}>Décider plus tard</Button>
+              <Button onClick={() => setWork({ conflict: null })}>Décider plus tard</Button>
               <Button disabled={busy} onClick={() => takeTheirs()}>
                 Prendre l’autre version
               </Button>
@@ -1003,11 +944,11 @@ export function DraftEditor({
           busy={busy}
           error={error}
           reminder={needsTrialReminder(def, tried)}
-          onCancel={() => setPublishing(false)}
+          onCancel={() => setWindows({ publishing: false })}
           onConfirm={(note) => void publish(note)}
           onTryFirst={openTrial}
           onGoToProblem={(problem) => {
-            setPublishing(false);
+            setWindows({ publishing: false });
             goToProblem(problem);
           }}
         />
@@ -1017,14 +958,14 @@ export function DraftEditor({
         createPortal(
           <CloseDialog
             busy={busy}
-            onCancel={() => setCloseAsk(false)}
+            onCancel={() => setWindows({ closeAsk: false })}
             onQuit={() => {
-              setCloseAsk(false);
+              setWindows({ closeAsk: false });
               answerClose(true);
             }}
             onSave={() => {
               void saveRef.current().then((saved) => {
-                setCloseAsk(false);
+                setWindows({ closeAsk: false });
                 if (saved) answerClose(true);
               });
             }}
@@ -1034,18 +975,16 @@ export function DraftEditor({
       {trying && (
         <TrialPanel
           def={def}
-          onClose={() => setTrying(false)}
+          onClose={() => setWindows({ trying: false })}
           onPublish={() => {
-            setTrying(false);
+            setWindows({ trying: false });
             void openPublish();
           }}
           onAbandon={() => {
             // Brouillon modifié : jamais d'archivage silencieux depuis l'essai ; la fenêtre dit ce qui est gardé et propose d'enregistrer d'abord.
             if (dirty) {
-              setError(null);
-              setArchiveError(null);
-              setTrying(false);
-              setArchiving(true);
+              setWork({ error: null });
+              setWindows({ archiveError: null, trying: false, archiving: true });
               return;
             }
             void abandon();
@@ -1061,7 +1000,7 @@ export function DraftEditor({
           unsaved={dirty}
           onConfirm={(reason) => void abandon(reason)}
           onSaveAndConfirm={(reason) => void abandon(reason, true)}
-          onClose={() => setArchiving(false)}
+          onClose={() => setWindows({ archiving: false })}
         />
       )}
     </div>
