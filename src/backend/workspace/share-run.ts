@@ -166,8 +166,8 @@ class ShareRun<T> {
         if ('error' in tried.done && PosError.is(tried.done.error) && tried.done.error.code === 'CONFLICT') {
           this.requireSettled(writes, (path) => this.view.saw(path));
           // Le reste de cet enregistrement occupe la place, et rien ne dit qu'il est à nous.
-          const waiting = writes.waitingOn((path) => this.view.saw(path));
-          if (waiting !== null) throw new PosError('CONFLICT', notRecognized(waiting));
+          const strange = writes.strangeOn((path) => this.view.saw(path));
+          if (strange !== null) throw new PosError('CONFLICT', notRecognized(strange));
         }
         return this.give(tried.done);
       }

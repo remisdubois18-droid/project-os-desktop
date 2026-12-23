@@ -15,7 +15,7 @@
 import { inView, isMissingFact, statSync, writeFileSync } from '../../util/fs';
 import type { FolderRefusal } from '../../shared/deposit';
 import { viewWritable } from '../../shared/view';
-import { dirname, isAbsolute, join, parse, resolve } from 'node:path';
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderState } from '../../../core/contracts/api/documents';
 import type { Db } from '../../db/sqlite';
@@ -420,10 +420,7 @@ async function settleOld(s: WorkspaceSession): Promise<void> {
   const folder = documentsFolderOf(s.db);
   if (folder === null) return;
   if (await isMute(folder)) throw cannotRead(folder, SILENCE);
-  const writes = pendingWritesOf(s);
-  const waits = () => writes.waiting((line) => line.folder === folder);
-  if (waits()) await writes.settle(true);
-  if (waits()) {
+  if (await pendingWritesOf(s).stillHolds((line) => line.folder === folder)) {
     throw new PosError('CONFLICT', `Un enregistrement coupé attend encore dans le dossier des documents. Fermez les documents ouverts, puis réessayez. ${UNCHANGED}`, { folder });
   }
 }
@@ -454,6 +451,7 @@ async function copyThenStore({ session: s, acceptRefused, store }: ChangeFolderI
     known: db.all<{ id: string }>('SELECT document_id AS id FROM document_details').map((r) => r.id),
     versions: [...recorded.versions],
     working: [...recorded.working],
+    leave: pendingWritesOf(s).leftoversIn(from).map((path) => relative(from, path).split(sep).join('/')),
     permits: mountsPermitted(db, 'documents', DOCUMENTS_DIR),
   });
   if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', `L’Espace de travail a été fermé pendant la copie. ${UNCHANGED}`);

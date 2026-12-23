@@ -41,6 +41,8 @@ export interface CopyDocuments {
   versions: readonly (readonly [rel: string, sha256: string | null])[];
   /** Copies de travail enregistrées : chemins sous la racine. */
   working: readonly string[];
+  /** Restes d'un enregistrement coupé que la base n'a pas retenu : jamais copiés. */
+  leave: readonly string[];
   /** Disques montés sans lettre que la personne a autorisés sur ce poste. */
   permits: readonly MountedAt[];
 }
@@ -356,6 +358,7 @@ class FolderCopy {
         // Dossier réservé aux fichiers du projet (F2) : propre au dossier partagé, il ne se copie ni vers un autre dossier ni dans l'espace.
         if (rel === '' && name === PROJECT_FILES_DIR) continue;
         const at = rel ? `${rel}/${name}` : name;
+        if (this.asked.leave.includes(at)) continue;
         let entry;
         try {
           entry = lstatSync(join(dir, name));
