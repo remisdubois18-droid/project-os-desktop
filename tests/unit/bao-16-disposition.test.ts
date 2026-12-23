@@ -44,12 +44,12 @@ const headings = (d: ReturnType<typeof doc>) => d.tables.map((t) => t.heading);
 describe('règle unique de la composition par défaut (point 2 bis)', () => {
   it('encarts de modules dans l’ordre des rangs de l’écran : Météo, Risques, Budget, Marchés et achats, Documents', () => {
     expect(ids(projectDefaultDashboard(full, {}))).toEqual([
-      'builtin:retards',
       'builtin:blocages',
-      'builtin:prochain-jalon',
+      'builtin:retards',
       'builtin:decisions',
-      'builtin:prochaine-action',
       'builtin:prochaine-reunion',
+      'builtin:prochain-jalon',
+      'builtin:prochaine-action',
       'builtin:avancement',
       'builtin:alertes',
       'builtin:propositions',
@@ -105,7 +105,7 @@ describe('plan de l’export : la disposition choisie', () => {
     expect(plan.omitted).toEqual([]);
     const d = doc(full, plan);
     // ERG-11 (audit du 21/12) : même ordre qu'à l'écran.
-    expect(headings(d).slice(0, 9)).toEqual(['En retard (0)', 'Blocages (0)', 'Prochain jalon', 'Décisions attendues (0)', 'Prochaine action', 'Prochaine réunion', 'Avancement', 'À vérifier (0)', 'Propositions à valider']);
+    expect(headings(d).slice(0, 9)).toEqual(['Blocages (0)', 'En retard (0)', 'Décisions attendues (0)', 'Prochaine réunion', 'Prochain jalon', 'Prochaine action', 'Avancement', 'À vérifier (0)', 'Propositions à valider']);
     expect(headings(d).slice(-1)).toEqual(['Dernières modifications']);
     expect(headings(d)).not.toContain('Encarts non repris');
   });
