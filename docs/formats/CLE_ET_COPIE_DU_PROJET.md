@@ -36,7 +36,11 @@ même Espace de travail montrent le même identifiant de clé des projets et la 
 - **Clé des projets** : 32 octets au hasard, tirés une fois par Espace de travail. Elle ouvre la clé de chaque projet. Elle n'est que dans la
   base chiffrée (`workspace_meta`, ligne `cle_des_projets`). Elle ne sort ni par un fichier de projet, ni par l'archive à lire, ni par
   l'export des données (complet ou anonymisé), ni par « Tout ce qui la concerne ». Une sauvegarde complète l'emporte, avec la base.
-- Changer le mot de passe de l'Espace de travail, ou renouveler sa clé, ne change donc rien dans les dossiers.
+- Changer le mot de passe de l'Espace de travail ne change rien dans les dossiers. **Renouveler aussi la clé des données** change la clé des
+  projets et celle de chaque dossier (« Renouveler toutes les clés », plus bas).
+- La ligne `cle_des_projets` garde aussi, sous `former`, les clés des projets d'avant. Elles ne ferment plus rien. `opens: false` : remplacée par
+  un renouvellement ; elle lit seulement ce que d'anciens rattachements ont laissé. `opens: true` : remplacée après le retour à une
+  sauvegarde ; elle ouvre encore un dossier sans preuve.
 
 ## Le fichier de clé : `.project-os/cle-<folderId>.json`
 
@@ -97,8 +101,30 @@ déjà déposés se lisent encore, sans être rechiffrés. Le mot de passe du pr
 - 64 changements au plus par dossier. Au-delà, le geste est refusé et dit quoi faire : ramener le projet dans l'Espace de travail, puis le ranger de
   nouveau, ce qui tire une clé neuve.
 - Les copies d'avant quittent le dossier à leur tour, quand trois plus récentes existent. D'ici là, qui a gardé l'ancienne clé les ouvre ; l'écran le dit.
-- La clé des projets ne change pas : voir « Ancienne sauvegarde de l'Espace de travail », plus bas.
+- Ce geste ne change pas la clé des projets : une personne qui garde une ancienne sauvegarde de l'Espace de travail ouvre encore ce projet. Pour elle,
+  il faut le geste suivant.
 - Les documents, comptes rendus et pièces du dossier restent lisibles par qui a accès au dossier. Aucun de ces gestes ne les protège.
+
+## Renouveler toutes les clés
+
+Décision D-506 ; raisons et choix écartés : [`CLE_DES_PROJETS.md`](../conception/CLE_DES_PROJETS.md). Le geste est « Renouveler aussi la clé des
+données », au changement du mot de passe, à la réfection et au retrait de la feuille de secours. Code : `projects-key.ts` (`renewEveryKey`), appelé par
+`workspace/key-renewal.ts`.
+
+- **Tout ou rien.** La clé des projets et celle de chaque dossier sont tirées dans la copie rechiffrée de la base, avant qu'elle prenne la place de
+  l'ancienne. Les anciens dossiers et les projets à la corbeille changent aussi. Les enveloppes sont refaites pour la feuille du moment.
+- **Les dossiers suivent**, un par un : fichier de clé, puis copie neuve, relue. `project_copy_keys.renewal` vaut `due` jusque-là, puis `done`. L'écran
+  nomme ceux qui restent et pourquoi (`projectcopy.keys`), même après un arrêt. Un dossier absent garde l'ancien fichier et ses copies ; rien de
+  neuf n'y est posé sous l'ancienne clé.
+- **Une copie ne compte que fermée avec la clé d'aujourd'hui** (`project_copies.key_id`). Un dépôt en cours pendant le geste est arrêté ; sa copie, si elle
+  est arrivée, est inscrite et part à son tour.
+- **Le mot de passe d'un projet disparaît** : Project OS ne le connaît pas. L'écran nomme les projets avant, puis les signale jusqu'à un nouveau
+  mot de passe ou « Je ne le partage plus » (`password_dropped_at`).
+- **Projet qui a déjà 64 anciennes clés** : geste refusé avant toute écriture, avec son nom. À la corbeille ou dans un ancien dossier, il ne bloque
+  rien : les 64 plus récentes sont gardées.
+- **Dossier tenu par un autre Espace de travail** : laissé tel quel et nommé à part. Seule la personne qui le tient peut en changer la clé.
+
+Ce qui reste lisible pour une personne écartée : les copies faites avant, les documents en clair, et un dossier absent tant qu'il n'est pas revenu.
 
 ## Un fichier chiffré
 
@@ -273,12 +299,13 @@ La base garde le fichier de clé voulu (`project_copy_keys`). Celui du dossier n
 |---|---|
 | rien | le fichier est réécrit |
 | le fichier voulu | rien |
-| un contenu que cette base a déjà voulu, ou le fichier voulu sans une de ses enveloppes | remplacé par celui d'aujourd'hui |
+| un contenu que cette base a déjà voulu, une clé qu'elle a déjà remplacée, ou le fichier voulu sans une de ses enveloppes | remplacé par celui d'aujourd'hui |
 | un fichier inconnu, que la clé des projets ouvre et dont le sceau est bon | laissé ; « plus récent que cet Espace de travail » (`ahead`) |
+| un fichier bien formé, pour ce dossier, dont ni la clé ni la clé des projets ne sont connues ici | laissé ; **aucune copie n'est faite** avant un geste (`unknown`) |
 | toute autre chose (enveloppe changée ou ajoutée, autre projet, fichier abîmé, lien, version plus récente) | laissé, dit, jamais suivi ni remplacé |
 
 Dès que la base a une clé pour ce dossier, les copies sont fermées avec elle, quoi que porte le dossier. Une exception : le dossier porte une
-**autre** clé de cet Espace de travail, que la base ne connaît pas. La clé a été changée depuis l'état où la base est revenue : aucune copie n'est
+**autre** clé, que la base ne connaît pas (`ahead`, `unknown`). La clé a été changée depuis l'état où la base est revenue : aucune copie n'est
 faite avec l'ancienne avant le geste de la personne. Une clé n'est tirée que si le dossier
 est là et n'en a pas déjà une. Sinon rien n'est tiré, donc aucune copie ne peut être faite avant un geste de la personne. Dans tous ces cas, le
 projet est nommé d'après la base (`pending`), avec la raison.
@@ -287,6 +314,23 @@ projet est nommé d'après la base (`pending`), avec la raison.
 et le mot de passe du projet sont repris, les deux autres enveloppes sont refaites d'après la base, et les clés que la base avait sont
 gardées. Pour une clé connue des deux côtés, la base l'emporte : une autre valeur fait refuser le fichier. La reprise refuse aussi un fichier
 qui porterait à plus de 63 le nombre d'anciennes clés : il reste de quoi changer la clé. Si la base est d'avant la clé des projets, il faut en plus la feuille de secours.
+
+**Clé inconnue** (`unknown`). Deux gestes. Ouvrir ce dossier avec la feuille de secours ou le mot de passe du projet : tout revient, sous une clé neuve, sans mot de passe. Sinon « Remettre le bon
+fichier » : l'autre est mis de côté, et le projet reçoit une clé neuve sous une clé des projets neuve, sans mot de passe. La clé de la base n'est
+jamais reposée telle quelle : elle est peut-être celle qu'un renouvellement avait remplacée.
+
+**Clé des projets d'une base revenue en arrière.** Refermer un dossier avec elle annulerait un renouvellement. Une neuve est donc tirée ; les clés de
+dossier et les mots de passe restent :
+
+- à la première ouverture d'une base sortie d'une sauvegarde : marque `cle_des_projets_a_tirer`, écrite dans la base de la sauvegarde, ou par la
+  migration `projectcopy.0004_renewal` si la sauvegarde est plus ancienne ;
+- à la reprise d'un dossier fermé avec une clé des projets inconnue, s'il est ou a été à cet Espace de travail.
+
+Un dossier qui s'ouvre avec la clé des projets d'avant une restauration est signalé : une autre personne a pu la garder.
+
+**Un fichier inconnu sert à lire, jamais à fermer.** Une preuve l'ouvre, mais ni sa clé ni sa clé des projets ne sont d'ici, dans un dossier qui est ou a
+été à cet Espace de travail (ou bien sa clé des projets a été renouvelée ici). Il peut venir d'une personne écartée, qui le ferme pour la feuille avec une
+clé à elle. La reprise lit donc les copies avec lui, puis donne au dossier une clé neuve ; le mot de passe est à redonner.
 
 **Sauvegarde restaurée par Project OS** : elle ne rend jamais les dossiers. Le projet reprend le sien sous un nouvel identifiant, donc avec un
 nouveau fichier de clé. L'ancien reste à côté ; `former` rend les clés de ces anciens fichiers que l'on sait ouvrir. Ceux que la base connaît sont lus d'abord, puis 32 autres au plus ; s'il en reste, c'est dit.
@@ -306,9 +350,10 @@ puis posée. Un dossier absent est nommé et mis à jour à son retour.
 - **Ancienne feuille.** Refaite ou retirée, elle ouvre encore un ancien fichier de clé gardé ailleurs, et avec lui les copies présentes et à venir
   tant que la clé du projet n'est pas renouvelée. Elle ouvre aussi les fichiers de clé laissés par d'anciens rattachements, et un dossier
   absent jusqu'à son retour.
-- **Ancienne sauvegarde de l'Espace de travail.** Qui en garde une, avec son mot de passe ou la feuille qui l'ouvre (D-501), a la clé des projets. Changer le mot de passe de
-  l'Espace, renouveler sa clé ou celle d'un projet ne l'écarte pas des dossiers auxquels il a accès. Il faudra renouveler la clé des projets :
-  le format le permet (`projectsKeyId`), l'application ne sait pas encore le faire.
+- **Ancienne sauvegarde de l'Espace de travail.** Qui en garde une, avec son mot de passe ou la feuille qui l'ouvre (D-501), a la clé des projets : il ouvre
+  les dossiers auxquels il a accès jusqu'à « Renouveler aussi la clé des données ». Après, il garde ce qui est dit dans « Renouveler toutes les clés ».
+- **Retour à une sauvegarde d'avant un renouvellement**, alors qu'un dossier était absent pendant ce geste : rien ne montre que sa clé devait
+  changer. Renouveler de nouveau.
 - **Ancien fichier de clé remis dans le dossier**, après un changement de clé. L'Espace de travail qui l'avait changée remet le sien, ou garde sa
   clé en reprenant le projet. Un autre Espace de travail qui reprend le projet à ce moment-là reçoit l'ancienne clé : l'écran compte les copies
   faites avec une autre (`otherKey`) et conseille de changer la clé après la reprise. S'il ne reste aucune copie récente, rien ne le montre. De

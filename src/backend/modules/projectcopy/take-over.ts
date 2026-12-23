@@ -144,7 +144,7 @@ export class ProjectTakeOver {
         otherKey: survey.otherKey,
         more: survey.more,
         hereAt: here?.at ?? null,
-        settled: project.mine && here !== null && row !== null && this.sameFolder(row, shown) && continuations.length === 0 && survey.strangers.length === 0,
+        settled: project.mine && !project.keyChanged && here !== null && row !== null && this.sameFolder(row, shown) && continuations.length === 0 && survey.strangers.length === 0,
         motiveRequired: !project.mine,
       };
     });
@@ -206,6 +206,7 @@ export class ProjectTakeOver {
   private describe(shown: ShownFolder, found: KeyFound, holder: { account: string; at: string } | null): FolderProject {
     const { folder, marker } = shown;
     const row = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', marker.projectId);
+    const opens = found.kind === 'ok' && this.opensAlone(found.file);
     const envelopes = found.kind === 'ok' ? found.file.envelopes : null;
     return {
       folder,
@@ -215,7 +216,9 @@ export class ProjectTakeOver {
       begun: this.named(shown) && this.begun(marker.folderId),
       holder: holder && { account: displayText(holder.account), sameAccount: holder.account === this.host.account, at: holder.at },
       here: row === undefined ? (this.erased(marker.projectId) ? 'erased' : 'absent') : row.deleted_at === null ? 'present' : 'trash',
-      opens: found.kind === 'ok' && this.opensAlone(found.file),
+      opens,
+      opensFromBefore: opens && found.kind === 'ok' && this.keys.opensFromBefore(found.file),
+      keyChanged: found.kind === 'ok' && !opens && this.holds(shown),
       proofs: { password: envelopes?.password != null, recovery: envelopes?.recovery != null },
       keyProblem: found.kind === 'ok' ? null : KEY_PROBLEMS[found.kind],
     };
@@ -335,7 +338,7 @@ export class ProjectTakeOver {
       act.keep.forEach((id) => act.seen.add(id));
       this.folders.register(shown, names, stored);
       this.noteTake(shown.marker.folderId, false);
-      this.keys.inherit(file, ring, bytes);
+      this.keys.inherit(file, ring, bytes, reason === null);
       this.copies.taken(this.target(shown), survey.tags, [...act.seen]);
       // Seule la personne dont la copie est reprise est reconnue pour la suite.
       const signed = picked?.copy;

@@ -16,6 +16,7 @@ import { useLockGuard } from '../leave-guard';
 import { printZone } from '../print/PrintButton';
 import { useToast } from '../toast';
 import { Button, FormField, Modal } from '../ui';
+import { ProjectKeysNotice } from './ProjectKeys';
 import { OLD_SHEET_TRUTH, RECOVERY_PDF_WARNING, RECOVERY_UNDERSTAND, sheetDay } from './texts';
 import './recovery.css';
 
@@ -33,7 +34,7 @@ function drawPlaces(count: number): number[] {
     .sort((a, b) => a - b);
 }
 
-export function RecoverySheetDialog({ replacing, onClose }: { replacing: boolean; onClose: () => void }) {
+export function RecoverySheetDialog({ replacing, onClose, onRenewed }: { replacing: boolean; onClose: () => void; onRenewed?: () => void }) {
   const id = useId();
   const toast = useToast();
   const [password, setPassword] = useState('');
@@ -96,6 +97,7 @@ export function RecoverySheetDialog({ replacing, onClose }: { replacing: boolean
       try {
         await call('workspace.setPassword', { current: password, password, renewKey: true });
         toast.success('Clé des données renouvelée.');
+        onRenewed?.();
       } catch (err) {
         toast.error('La nouvelle feuille est valable, mais la clé des données n’a pas été renouvelée', [toApiError(err).message]);
       }
@@ -263,6 +265,7 @@ export function RenewChoice({ id, checked, onChange }: { id: string; checked: bo
         <input id={id} type="checkbox" checked={checked} aria-describedby={`${id}-why`} onChange={(e) => onChange(e.target.checked)} /> Renouveler aussi la clé des données (plus long), si l’ancienne feuille a pu
         être vue ou perdue
       </label>
+      {checked && <ProjectKeysNotice />}
     </div>
   );
 }

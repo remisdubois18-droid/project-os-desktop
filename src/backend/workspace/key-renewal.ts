@@ -12,7 +12,8 @@
  *    la clé de secours si l'espace en a une ; la clé neuve est gardée sur le poste comme l'ancienne (écrite si « Se souvenir
  *    sur ce poste », sinon en mémoire).
  * 2. La base est copiée à côté (`workspace.sqlite.renouvellement`), la copie est rechiffrée avec la clé neuve, contrôlée et
- *    mise sur disque.
+ *    mise sur disque. La clé des projets et celle de chaque dossier de projet sont renouvelées dans cette copie (D-506) : la bascule change
+ *    tout, ou rien.
  * 3. Bascule : la copie remplace la base par un renommage (`SqliteDb.replaceFile`). Avant, la base et le fichier de clé
  *    sont les anciens ; après, la base s'ouvre par le fichier de clé neuf.
  * 4. Le fichier de clé et sa copie de secours prennent le contenu neuf ; le fichier à part et l'ancienne clé du poste sont
@@ -27,6 +28,7 @@ import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { DB_KEY_BYTES, SqliteDb } from '../db/sqlite';
 import { KEY_FILE, openKeyFile, parseKeyFile, sealKeyFile, withRecovery, writeKeyFile, type RecoveryBlock, type StationKeyStore, type WorkspaceKeyFile } from './keys';
+import { projectKeysOf } from './project-keys';
 
 /** Fichier de clé neuf d'un renouvellement en cours, dans le dossier de l'espace. */
 export const RENEW_KEY_FILE = `${KEY_FILE}.renouvellement`;
@@ -162,6 +164,8 @@ export interface RenewalInput {
 export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
   const { db, directory, oldFile, oldKey, keys } = input;
   if (db.inTransaction) throw new PosError('CONFLICT', 'Une modification est en cours d’enregistrement : réessayez dans un instant. Rien n’a été changé.');
+  const projectKeys = projectKeysOf(db);
+  projectKeys?.beforeRenewal();
   const dbPath = db.path;
   const temp = `${dbPath}${RENEW_DB_SUFFIX}`;
   const key = randomBytes(DB_KEY_BYTES);
@@ -193,6 +197,7 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
     const copy = new SqliteDb(temp, { key: oldKey });
     try {
       copy.rekey(key);
+      projectKeys?.renewIn(copy);
     } finally {
       copy.close();
     }
