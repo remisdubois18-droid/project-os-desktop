@@ -10,6 +10,7 @@ import { REMINDER_HOUR_DEFAULT, type BoardLeadDays, type ReminderFrequency, type
 import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminders, type CaseReminders } from '../../../core/reminders/board-cards';
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
+import { MenuIcon } from '../../components/icons';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { BoardCardsSection } from './BoardCardsSection';
@@ -441,6 +442,7 @@ export function ReminderCenter() {
       >
         {/* D-336 (WCAG 2.5.3, RGAA 11.9) : le nom lu commence par le mot affiché « Rappels » ; la suite du nom est un texte
             réservé aux lecteurs d'écran (et non un `aria-label` qui remplaçait le mot visible), les compteurs restent masqués. */}
+        <MenuIcon entryKey="partie:rappels" />
         {VISIBLE_WORD}
         <span className="sr-only">{readNameRest(withActivityName(boardBadgeName(total, boardAll), forYou))}</span>
         <span className="reminders-count" aria-hidden="true">

@@ -19,6 +19,7 @@ import {
   ArrowDown,
   ArrowUp,
   Bot,
+  Bell,
   Briefcase,
   CalendarClock,
   CalendarDays,
@@ -31,6 +32,7 @@ import {
   CircleHelp,
   CircleX,
   ClipboardList,
+  Clock,
   Contact,
   Download,
   FileText,
@@ -38,6 +40,7 @@ import {
   FolderKanban,
   FolderLock,
   FolderOpen,
+  Hand,
   History,
   Import,
   Inbox,
@@ -58,6 +61,7 @@ import {
   Scale,
   Search,
   Server,
+  Settings,
   Share2,
   ShieldAlert,
   Sparkles,
@@ -115,6 +119,13 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   vault: KeyRound,
   updates: Download,
   // DSA-19 : espaces du menu du projet (`ProjectSpace`).
+  // Frise : parties de l'application, dans la barre de gauche.
+  'partie:journee': ListChecks,
+  'partie:portefeuille': Briefcase,
+  'partie:projet': FolderKanban,
+  'partie:rappels': Bell,
+  'partie:studio': Workflow,
+  'partie:parametres': Settings,
   'projet:tableau': LayoutDashboard,
   'projet:taches': ClipboardList,
   'projet:planning': CalendarRange,
@@ -173,6 +184,8 @@ const SIGNS = {
   menu: Menu,
   undo: Undo2,
   redo: Redo2,
+  blocked: Hand,
+  late: Clock,
 } satisfies Record<string, LucideIcon>;
 
 /** Signe à côté d'un texte qui dit la même chose, ou d'un bouton dont l'état est annoncé (`aria-expanded`, `aria-sort`). */

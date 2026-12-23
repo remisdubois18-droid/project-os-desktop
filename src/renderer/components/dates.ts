@@ -29,3 +29,8 @@ export function formatDateTime(iso: string): string {
 export function dayInWords(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
+
+/** « 7 déc. » : repère d'une semaine en tête d'une frise (date civile) ; l'échéance de chaque ligne reste écrite en entier. */
+export function shortDay(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}

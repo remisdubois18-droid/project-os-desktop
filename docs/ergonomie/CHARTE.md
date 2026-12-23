@@ -22,14 +22,18 @@ Une règle emploie un jeton, jamais une valeur. Chaque couleur du thème clair e
 | Fonds | `--bg`, `--surface`, `--surface-2` | page, carte, zone secondaire |
 | Texte | `--text`, `--text-2`, `--muted` | texte, texte secondaire, précision |
 | Traits | `--border`, `--border-strong` | séparation, contour d'un champ |
-| Action | `--primary`, `--primary-hover`, `--primary-soft`, `--on-accent` | bouton principal, lien, sélection |
+| Bouton principal | `--action`, `--action-hover`, `--on-action` | encre en clair, blanc en sombre ; un seul par écran |
+| Couleur principale | `--primary`, `--primary-hover`, `--primary-soft`, `--on-accent` | lien, sélection, avancement, barre d'une tâche |
 | Repère d'action | `--accent` | égal à `--primary` : trait d'insertion, contour d'un choix |
-| États | `--danger`, `--warning`, `--success`, `--info` et leurs `-soft`, `-border`, `-text` | erreur ou retard, attention, réussite, information |
+| États | `--danger`, `--warning`, `--success`, `--info` et leurs `-soft`, `-border`, `-text` | blocage ou erreur, retard ou attention, réussite, information |
+| Retard | `--late-bg`, `--late-text` | pastille « En retard », part en retard d'une barre |
+| Frise | `--bar-planned`, `--bar-blocked-late` | part prévue d'une tâche en retard, retard d'une tâche bloquée |
 | Barre de gauche | `--sidebar-…` | menu seulement |
 | Étiquettes, graphiques, schémas | `--label-…`, `--chart-…`, `--diagram-…` | leur écran seulement |
 | Page de document | `--paper`, `--paper-text` | reste claire dans les deux thèmes |
 
-Le rouge (`--danger`) dit « en retard », « bloqué », « en erreur » ou « effacer », jamais « important » : une priorité haute est une
+Un blocage passe avant un retard (D-513) : il est rouge, avec une main, et vient en premier ; un retard est jaune et s'écrit en jours.
+Le rouge (`--danger`) dit « bloqué », « en erreur » ou « effacer », jamais « en retard » ni « important » : une priorité haute est une
 pastille neutre en gras, un élément du chemin critique garde la couleur des barres, avec un contour épais et « ! ».
 
 Un `var(--jeton, valeur)` de repli est refusé : le repli cache un jeton qui n'existe pas.

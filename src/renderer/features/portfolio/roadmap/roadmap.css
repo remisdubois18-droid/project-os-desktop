@@ -15,7 +15,7 @@ span.roadmap-conflicts { color: var(--danger-text); font-size: var(--size-small)
 .roadmap-mark { position: absolute; top: 0.2rem; transform: translateX(-50%); font-size: var(--size-body); line-height: 1; font-weight: var(--weight-strong); }
 .roadmap-milestone { color: var(--text); }
 .roadmap-step { color: var(--text-2); top: auto; bottom: 0.1rem; }
-.roadmap-late { color: var(--danger-text); }
+.roadmap-late { color: var(--warning-text); }
 .roadmap-today { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--danger); }
 .roadmap-legend { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 0; }
 .roadmap-legend .roadmap-step, .roadmap-legend .roadmap-milestone { position: static; transform: none; }

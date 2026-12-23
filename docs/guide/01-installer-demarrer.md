@@ -115,7 +115,7 @@ chemin que les cartes du tableau de bord est suivi.
 
 ## Les cinq parties de l’application
 
-L’application est rangée en **cinq parties**, choisies dans la barre du haut (« Parties de l’application ») :
+L’application est rangée en **cinq parties**, choisies dans la barre de gauche, ou en haut dans une petite fenêtre (« Parties de l’application ») :
 
 | Partie | Ce qu’on y trouve | Rubriques du menu de gauche |
 |---|---|---|
@@ -204,13 +204,13 @@ s’applique tout de suite et est gardé sur ce poste. Pour agrandir toute la fe
 | Ctrl + K | Rechercher, aller à un écran ou demander à l’assistant |
 | Ctrl + N | Créer, dans « Projets » ou dans un projet ouvert |
 | Ctrl + S | Enregistrer la saisie en cours (jamais une décision, un visa ou un vote) |
-| Ctrl + 1 à 5 | Ouvrir une des cinq parties, dans l’ordre de la barre du haut |
+| Ctrl + 1 à 5 | Ouvrir une des cinq parties, dans l’ordre du menu |
 
 La liste complète est dans l’**Aide**, onglet **Raccourcis**.
 
 ## Chercher partout
 
-Le bouton **Rechercher ou demander**, dans la barre du haut, ouvre une petite fenêtre ; la combinaison
+Le bouton **Rechercher ou demander**, en haut de la barre de gauche, ouvre une petite fenêtre ; la combinaison
 **Ctrl + K** (**Cmd + K** sur Mac) fait de même. Écrivez ce que vous voulez **faire** ou ce que vous **cherchez**.
 
 - **Aller à.** En tête de la liste, les gestes qui répondent à ce que vous avez écrit, trouvés sans IA : « ajouter une

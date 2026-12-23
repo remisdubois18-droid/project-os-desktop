@@ -1,0 +1,36 @@
+@layer ecrans {
+/* Tâches du tableau de bord dessinées dans le temps (DashboardFrise.tsx). Nom, barre, échéance ; la barre disparaît dans un
+   encart étroit, le texte dit tout. */
+.frise-board { display: grid; gap: 0; container: frise / inline-size; }
+.frise-axis, .frise-row { --frise-name: minmax(230px, 34%); --frise-due: 138px; display: grid; grid-template-columns: var(--frise-name) minmax(0, 1fr) var(--frise-due); column-gap: 16px; align-items: center; }
+.frise-axis { height: 28px; }
+.frise-axis > .frise-track { grid-column: 2; font-size: var(--size-small); color: var(--muted); }
+.frise-axis span, .frise-axis strong { position: absolute; top: 4px; white-space: nowrap; }
+.frise-axis strong { transform: translateX(-50%); padding: 1px 9px; border-radius: 999px; background: var(--action); color: var(--on-action); font-weight: var(--weight-medium); }
+.frise-list { gap: 0; }
+.frise-row { min-height: 46px; padding: 4px 0; border-top: 1px solid var(--line); }
+.frise-name { display: grid; gap: 1px; min-width: 0; }
+.frise-name .link-button { color: var(--text); font-weight: var(--weight-medium); }
+.frise-track { position: relative; align-self: stretch; min-height: 24px; }
+.frise-bar { position: absolute; top: 50%; height: 14px; margin-top: -7px; border-radius: 7px; z-index: 1; background: var(--primary); }
+.frise-row:is(.is-late, .is-blocked) .frise-bar { border-radius: 7px 0 0 7px; background: var(--bar-planned); }
+.frise-row .frise-bar.frise-bar-late { border-radius: 0 7px 7px 0; background: var(--late-bg); }
+.frise-row.is-blocked .frise-bar { background: var(--danger); }
+.frise-row.is-blocked .frise-bar.frise-bar-late { background: var(--bar-blocked-late); }
+.frise-today { position: absolute; top: -4px; bottom: -5px; width: 0; border-left: 1.5px solid var(--text); }
+.frise-due { display: grid; gap: 1px; text-align: right; }
+.frise-row.is-late .frise-due strong { color: var(--warning); }
+.frise-row.is-blocked .frise-due strong { color: var(--danger); }
+@container frise (max-width: 640px) {
+  .frise-axis, .frise-row .frise-track { display: none; }
+  .frise-row { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+/* Tableau de bord par défaut : une page, pas un damier. Le blocage d'abord, les tâches ensuite, puis ce qui vient
+   (encarts : apparence.css). */
+.cockpit-frise { gap: 24px; }
+.cockpit-frise [data-cockpit='blocages'] .link-button { color: var(--text); font-size: var(--size-lead); font-weight: var(--weight-strong); }
+.cockpit-frise [data-cockpit='blocages'] .small.muted { color: var(--text-2); }
+.cockpit-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px 32px; border-top: 1px solid var(--border); padding-top: 18px; }
+.cockpit-frise .cockpit-next .link-button { color: var(--text); font-weight: var(--weight-medium); }
+}

@@ -204,20 +204,20 @@ test('Ctrl + K est pris dans le corps de l’écran, pas dans un commentaire en 
   await app.close();
 });
 
-test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton tient sur la ligne des parties (S8)', async () => {
+test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton de recherche est au-dessus des parties, dans la barre de gauche (S8, D-513)', async () => {
   const { app, page } = await monde();
-  const bar = page.locator('.sidebar');
-  const before = (await bar.boundingBox())!;
+  // D-513 : la barre de gauche rassemble deux navigations ; sa largeur se lit sur le bord de la page.
+  const largeur = async () => (await page.locator('main.content').boundingBox())!.x;
+  const before = await largeur();
   const top = page.getByRole('navigation', { name: 'Parties de l’application' });
   const first = (await top.getByRole('button', { name: 'Ma journée', exact: true }).boundingBox())!;
   const button = (await searchButton(page).boundingBox())!;
-  expect(Math.abs(first.y + first.height / 2 - (button.y + button.height / 2))).toBeLessThan(8);
-  expect((await top.boundingBox())!.height).toBeLessThan(first.height + 30);
+  expect(button.y + button.height).toBeLessThanOrEqual(first.y);
+  expect(button.x + button.width).toBeLessThanOrEqual(before);
   await searchButton(page).click();
   await expect(dialog(page)).toBeVisible();
   await page.keyboard.press('Escape');
-  const after = (await bar.boundingBox())!;
-  expect(after.width).toBe(before.width);
+  expect(await largeur()).toBe(before);
   // Colonnes du Kanban : même hauteur avant et après avoir ouvert puis fermé la recherche.
   await projectLink(page, 'Déménagement des bureaux').click();
   await ongletProjet(page, 'Kanban', { exact: true });

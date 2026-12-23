@@ -12,7 +12,7 @@ Page de référence : un seul mot pour chaque chose, à l'écran comme dans ce g
 | Colonne d'un tableau Kanban | **colonne** | étape | déplacer une carte ne change pas son statut |
 | Liste, Kanban, Planning, Calendrier | **vue** | affichage | |
 | Entrée du menu de gauche | **rubrique** | section, onglet | |
-| Cinq choix de la barre du haut (Ma journée, Portefeuille, Projet, Studio, Paramètres) | **partie** | espace, module | |
+| Cinq choix du menu (Ma journée, Portefeuille, Projet, Studio, Paramètres) | **partie** | espace, module | |
 | Huit regroupements du menu d'un projet (Tableau de bord, Tâches, Planning…) | **volet** | espace, famille, onglet | « dans le volet « Documents » » ; un volet contient des rubriques |
 | Le dossier du PC qui contient tous les projets d'une personne | **Espace de travail** | espace seul, workspace, base | toujours en entier et avec sa majuscule ; « espace » seul reste permis pour l'espace disque, un blanc dans un texte et la touche Espace |
 | Le dossier donné à un seul projet, où ses documents se lisent sans Project OS | **Dossier du projet** | espace du projet | carte de la Fiche projet |

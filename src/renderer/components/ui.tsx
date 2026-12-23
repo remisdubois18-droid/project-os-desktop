@@ -591,6 +591,7 @@ export function TabGroups<K extends string>({
 /** Encart du tableau de bord d'un projet (noyau et modules, `FeatureModule.cockpitCards`). */
 export function DashboardCard({
   title,
+  sign,
   count,
   tone,
   children,
@@ -598,6 +599,8 @@ export function DashboardCard({
   empty = false,
 }: {
   title: string;
+  /** Signe devant le titre (décor : le titre dit tout). */
+  sign?: Parameters<typeof Sign>[0]['kind'] | undefined;
   count?: number | undefined;
   tone?: 'danger' | 'warning' | undefined;
   children: ReactNode;
@@ -611,6 +614,7 @@ export function DashboardCard({
   return (
     <section className={`card cockpit-card ${tone ? `cockpit-${tone}` : ''}`} aria-labelledby={`${testId}-title`} data-cockpit={testId} hidden={empty || undefined}>
       <h2 id={`${testId}-title`}>
+        {sign && <Sign kind={sign} />}
         {title}
         {count !== undefined && <span className="cockpit-count">{count}</span>}
       </h2>
