@@ -14,5 +14,5 @@
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
 @layer apparence {
 .kanban-card[data-done='true']:not(.is-overdue) { border-left: 3px solid var(--success); }
-.kanban-card[data-done='true'].is-overdue { border-left-color: var(--danger); }
+.kanban-card[data-done='true'].is-overdue { border-left-color: var(--warning-accent); }
 }

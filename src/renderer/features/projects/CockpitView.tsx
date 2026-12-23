@@ -14,7 +14,8 @@
  */
 import { FoldAlerts, FoldAlertsScope, useFoldTally } from '../../components/fold-alerts';
 import { MoreHelp } from '../../components/MoreHelp';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
 import {
   computeCockpit,
@@ -34,6 +35,7 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
 import { READ_LOADING, ReadFailed } from '../../components/query-state';
 import './cockpit-detail.css';
+import { FriseAxis, FriseList, friseRows, useFriseWindow } from './DashboardFrise';
 import { Button, DashboardCard, formatDateTime } from '../../components/ui';
 import { cockpitCards, projectTabs } from '../registry';
 import { applyOverlay, composedCardIds, type AppliedOverlay } from '../../../core/ui/dashboard';
@@ -258,6 +260,9 @@ function cardLabel(card: DashboardCardDef, ctx: ProjectContext): string {
   return card.label ?? ctx.method.definition.views.find((v) => v.key === card.view)?.label ?? card.view;
 }
 
+/** Place des outils du tableau de bord : « Personnaliser » y rejoint « Exporter… » et « Imprimer », sur une seule ligne. */
+const DashboardToolsSlot = createContext<HTMLElement | null>(null);
+
 /**
  * Personnalisation du tableau de bord (chantier U, lot U3 ; ADR-U1 v3 §7) : surcouche par méthode, pour le compte
  * courant ; ordre et affichage des encarts que la méthode et les modules fournissent ; « Revenir à la méthode ». À une
@@ -276,6 +281,7 @@ function DashboardPersonalization({
   applied: AppliedOverlay;
   prefs: Preferences;
 }) {
+  const toolsSlot = useContext(DashboardToolsSlot);
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const initial = [...applied.shown, ...applied.hidden].map((id) => ({ id, hidden: applied.hidden.includes(id) }));
@@ -318,17 +324,18 @@ function DashboardPersonalization({
           </Button>
         </div>
       )}
-      <div className="cockpit-personal-bar">
-        {scopeValid ? (
+      {scopeValid ? (
+        toolsSlot && createPortal(
           <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => { setList(initial); setOpen(!open); }}>
             Personnaliser le tableau de bord
-          </Button>
-        ) : (
-          <p className="muted small" data-testid="dashboard-not-customizable">
-            Le tableau de bord de cette méthode ne peut pas être personnalisé : le nom interne de la méthode est trop long.
-          </p>
-        )}
-      </div>
+          </Button>,
+          toolsSlot,
+        )
+      ) : (
+        <p className="muted small" data-testid="dashboard-not-customizable">
+          Le tableau de bord de cette méthode ne peut pas être personnalisé : le nom interne de la méthode est trop long.
+        </p>
+      )}
       {open && (
         <section className="my-work-customize" aria-labelledby="dashboard-customize-h" data-testid="dashboard-customize">
           <h2 id="dashboard-customize-h">Personnaliser le tableau de bord</h2>
@@ -409,6 +416,13 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const editionIds = reports.error ? '' : [...editionIdsOf(reports.data ?? [])].sort().join('\n');
   const excluded = useMemo(() => editionsOutOfProgress(ctx.method.definition, ctx.items, editionIds ? editionIds.split('\n') : []), [ctx.method.definition, ctx.items, editionIds]);
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded), [ctx.method.definition, ctx.items, today, excluded]);
+  // Frise : retards puis actions à venir, à la même échelle de temps.
+  const blockedIds = useMemo(() => new Set(cockpit.blocked.map((e) => e.id)), [cockpit]);
+  const lateRows = useMemo(() => friseRows(ctx, cockpit.overdue, blockedIds), [ctx, cockpit, blockedIds]);
+  const ahead = useMemo(() => cockpit.openActions.filter((a) => a.date !== null && a.date >= today), [cockpit, today]);
+  const aheadRows = useMemo(() => friseRows(ctx, ahead, blockedIds), [ctx, ahead, blockedIds]);
+  const allRows = useMemo(() => [...lateRows, ...aheadRows], [lateRows, aheadRows]);
+  const span = useFriseWindow(allRows, today);
   const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
   const recent = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 8 }), [ctx.project.id], concerns);
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
@@ -539,7 +553,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     'prochain-jalon': () => (
-      <DashboardCard title="Prochain jalon" testId="prochain-jalon" tone={milestoneLate ? 'danger' : undefined}>
+      <DashboardCard title="Prochain jalon" testId="prochain-jalon" tone={milestoneLate ? 'warning' : undefined}>
         {/* RCI-03 (audit du 21/12/2026) : lecture des étapes en échec ou en cours, jamais « Aucun jalon à venir ». */}
         {milestoneNotice ?? (hasPhases && phases.data ? (
           phases.data.current ? (
@@ -549,7 +563,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
                 <>
                   {' '}
                   prévu le <strong data-milestone-date>{formatDateFr(milestoneDate)}</strong>
-                  {milestoneLate && <strong className="text-danger"> — date dépassée</strong>}
+                  {milestoneLate && <strong className="text-warning"> — date dépassée</strong>}
                 </>
               ) : (
                 <span className="muted"> — date non planifiée</span>
@@ -571,12 +585,15 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     retards: () => (
-      <DashboardCard title="En retard" count={cockpit.overdue.length} tone={cockpit.overdue.length ? 'danger' : undefined} testId="retards">
-        <EntryList entries={cockpit.overdue} ctx={ctx} empty="Aucun élément en retard." dateLabel="échéance" />
+      <DashboardCard title="En retard" count={cockpit.overdue.length} tone={cockpit.overdue.length ? 'warning' : undefined} testId="retards">
+        <div className="frise-board">
+          <FriseAxis w={span} today={today} />
+          <FriseList rows={lateRows} total={cockpit.overdue.length} w={span} today={today} ctx={ctx} empty="Aucun élément en retard." />
+        </div>
       </DashboardCard>
     ),
     blocages: () => (
-      <DashboardCard title="Blocages" count={cockpit.blocked.length} tone={cockpit.blocked.length ? 'warning' : undefined} testId="blocages" empty={cockpit.blocked.length === 0}>
+      <DashboardCard title="Blocages" sign="blocked" count={cockpit.blocked.length} tone={cockpit.blocked.length ? 'danger' : undefined} testId="blocages" empty={cockpit.blocked.length === 0}>
         <EntryList entries={cockpit.blocked} ctx={ctx} empty="Aucun élément bloqué." dateLabel="échéance" />
       </DashboardCard>
     ),
@@ -725,18 +742,33 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
     <div className="cockpit">
       <GettingStarted ctx={ctx} />
       {personalBar}
-      {/* UX-N06 (C5) : retards, blocages, prochain jalon et décisions attendues d'abord (même ordre que `defaultDashboard`).
+      {/* Frise : blocages, retards, puis les actions à venir dessinées dans le temps ; décisions, réunion, jalon et prochaine action
+          dessous (même ordre que `defaultDashboard`).
           ERG-11 (audit du 21/12/2026) : prochaine action et prochaine réunion sur la même grille (plus de rangée à moitié vide),
           puis l'avancement, les alertes et les propositions ; les encarts des modules (météo, risques, budget, documents…) et
           l'activité récente derrière « Voir le détail », pour tenir sur une hauteur d'écran. Un tableau de bord composé par la
           méthode ou personnalisé n'est pas touché. */}
-      <div className="cockpit-grid" data-testid="cockpit-synthese">
-        {builtin.retards()}
+      <div className="cockpit cockpit-frise" data-testid="cockpit-synthese">
         {builtin.blocages()}
-        {builtin['prochain-jalon']()}
-        {builtin.decisions()}
-        {builtin['prochaine-action']()}
-        {builtin['prochaine-reunion']()}
+        <div>
+          {builtin.retards()}
+          {aheadRows.length > 0 && (
+            <section className="cockpit-card" aria-labelledby="frise-a-venir-title" data-testid="frise-a-venir">
+              <h2 id="frise-a-venir-title">
+                À venir <span className="cockpit-count">{ahead.length}</span>
+              </h2>
+              <div className="frise-board">
+                <FriseList rows={aheadRows} total={ahead.length} w={span} today={today} ctx={ctx} empty="" />
+              </div>
+            </section>
+          )}
+        </div>
+        <div className="cockpit-next">
+          {builtin.decisions()}
+          {builtin['prochaine-reunion']()}
+          {builtin['prochain-jalon']()}
+          {builtin['prochaine-action']()}
+        </div>
       </div>
 
       {builtin.avancement()}
@@ -781,16 +813,20 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
 
 /** Tableau de bord : le corps actuel, puis (T8) la section de répartition des cartes du tableau, qui n'est pas un encart de la méthode. */
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   return (
     <div data-print-root="dashboard">
       <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} />
       <SmallWindowGroup label="Outils" testId="view-tools">
         <div className="screen-export-bar" data-print-hide="">
+          <span ref={setToolsSlot} />
           <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
           <PrintButton root="dashboard" />
         </div>
       </SmallWindowGroup>
-      <CockpitBody ctx={ctx} />
+      <DashboardToolsSlot.Provider value={toolsSlot}>
+        <CockpitBody ctx={ctx} />
+      </DashboardToolsSlot.Provider>
       <BoardSpreadSection ctx={ctx} />
     </div>
   );

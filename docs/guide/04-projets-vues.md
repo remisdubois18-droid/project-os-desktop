@@ -1189,8 +1189,10 @@ Le **Tableau de bord** du projet est calculé sur les données réelles : avance
 prochaine action, décisions attendues, prochaine réunion, prochain jalon (méthodes à étapes), propositions en
 attente, activité récente. Chaque élément cité s’ouvre d’un clic.
 
-Il tient sur un écran : en haut, les retards, les blocages, le prochain jalon, les décisions attendues, la prochaine action
-(jamais une action déjà « En retard ») et la prochaine réunion ; puis l’avancement (le détail des mesures sous **Voir le
+En haut, en rouge avec une main, ce qui est bloqué. Dessous, les tâches en retard puis les tâches à venir, dessinées dans le
+temps : la barre va du début à l’échéance, sa partie jaune montre le retard, et le trait vertical est aujourd’hui. Viennent
+ensuite les décisions attendues, la prochaine réunion, le prochain jalon et la prochaine action (jamais une action déjà
+« En retard ») ; puis l’avancement (le détail des mesures sous **Voir le
 détail**), ce qui est à vérifier et les propositions à valider. La météo, les risques, le budget, les documents et
 l’activité récente sont sous **Voir le détail**, en bas. Un tableau composé par la méthode ou personnalisé garde sa
 disposition.
@@ -1684,7 +1686,7 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
 
 ## Rappels et notifications
 
-Le bouton **Rappels**, en haut de l’écran de l’Espace de travail, affiche le nombre de rappels du jour. Il ouvre le panneau
+Le bouton **Rappels**, dans la barre de gauche (en haut à droite dans une petite fenêtre), affiche le nombre de rappels du jour. Il ouvre le panneau
 « Rappels du jour », qui donne la date en toutes lettres puis les éléments à regarder, en cinq groupes (un groupe vide
 n’est pas affiché) :
 

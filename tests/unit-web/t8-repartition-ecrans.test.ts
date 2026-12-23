@@ -136,7 +136,7 @@ describe('câblage', () => {
   it('classes propres : ni cockpit-card ni cockpit-grid ; l’enveloppe monte la section après le corps, sans toucher un encart', () => {
     expect(sectionSource + cssSource).not.toMatch(/cockpit-card|cockpit-grid/);
     expect(cockpitSource).toContain('function CockpitBody(');
-    expect(cockpitSource).toMatch(/<CockpitBody ctx=\{ctx\} \/>\s*<BoardSpreadSection ctx=\{ctx\} \/>/);
+    expect(cockpitSource).toMatch(/<CockpitBody ctx=\{ctx\} \/>\s*<\/DashboardToolsSlot\.Provider>\s*<BoardSpreadSection ctx=\{ctx\} \/>/);
   });
   it('la section se replie : un bouton à aria-expanded qui reste en place (le focus ne se perd pas)', () => {
     expect(sectionSource).toContain('aria-expanded={!display.folded}');

@@ -86,12 +86,12 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(html).toContain('Situation au 01/02/2031');
     expect(html).toContain(`En retard (${cockpit.overdue.length})`);
     expect(html).toContain(`Blocages (${cockpit.blocked.length})`);
-    // Chaque encart porte sa propre liste (celle de `computeCockpit`).
+    // Chaque encart porte sa propre liste (celle de `computeCockpit`). D-513 : blocages, puis retards.
     const section = (from: string, to: string) => html.slice(html.indexOf(`<h2>${from}`), html.indexOf(`<h2>${to}`));
-    expect(section('En retard', 'Blocages')).toContain('Recenser les besoins');
-    expect(section('En retard', 'Blocages')).not.toContain('Rédiger le cahier');
-    expect(section('Blocages', 'Décisions attendues')).toContain('Rédiger le cahier');
-    expect(section('Blocages', 'Décisions attendues')).not.toContain('Recenser les besoins');
+    expect(section('En retard', 'Décisions attendues')).toContain('Recenser les besoins');
+    expect(section('En retard', 'Décisions attendues')).not.toContain('Rédiger le cahier');
+    expect(section('Blocages', 'En retard')).toContain('Rédiger le cahier');
+    expect(section('Blocages', 'En retard')).not.toContain('Recenser les besoins');
     expect(html.slice(html.indexOf('<h2>Décisions attendues'))).toContain('Choisir l’hébergeur');
     expect(html).toContain(`Décisions attendues (${cockpit.pendingDecisions.length})`);
     for (const p of cockpit.progress) {

@@ -404,6 +404,10 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           >
             <Sign kind="menu" /> <span className="nav-toggle-label">Menu</span>
           </button>
+          {/* Frise : nom de l'application en tête de la barre de gauche (cadre.css) ; déjà dans le titre de la fenêtre pour un lecteur d'écran. */}
+          <span className="rail-brand" aria-hidden="true">
+            Project OS
+          </span>
           {/* Montré seulement au très grand zoom (accessibilite.css) : la liste s'ouvre alors sous lui. */}
           <button type="button" className="spaces-toggle" ref={partsToggleRef} aria-expanded={partsOpen} aria-controls="spaces-list" onClick={() => setPartsOpen((v) => !v)}>
             {SPACES.find((s) => s.key === space)?.label}
@@ -413,6 +417,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             {SPACES.map((s) => (
               <li key={s.key}>
                 <button type="button" className={s.key === space ? 'space-tab active' : 'space-tab'} aria-current={s.key === space ? 'true' : undefined} data-space={s.key} onClick={() => openSpace(s.key)}>
+                  <MenuIcon entryKey={`partie:${s.key}`} />
                   {s.label}
                 </button>
               </li>
@@ -452,8 +457,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 <div className="project-menu-head">
                   <span className="sidebar-ws-label">Projet ouvert</span>
                   <strong className="project-menu-name">{screenName ?? '…'}</strong>
-                  <button type="button" className="sidebar-link" onClick={() => go({ kind: 'project-choice' })}>
-                    Changer de projet
+                  <button type="button" className="sidebar-link" title="Changer de projet" onClick={() => go({ kind: 'project-choice' })}>
+                    Changer<span className="rail-word"> de projet</span>
                   </button>
                 </div>
               )}
@@ -497,13 +502,13 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           )}
           <div className="sidebar-footer">
             <div className="muted small">
-              Vous êtes : {profile.data?.name ?? '…'}{' '}
-              <button type="button" className="sidebar-link" onClick={() => setEditingName(profile.data?.name ?? '')}>
-                Modifier mon nom
+              <span className="rail-word">Vous êtes : </span>{profile.data?.name ?? '…'}{' '}
+              <button type="button" className="sidebar-link" title="Modifier mon nom" onClick={() => setEditingName(profile.data?.name ?? '')}>
+                Modifier<span className="rail-word"> mon nom</span>
               </button>
             </div>
-            <Button size="sm" variant="ghost" onClick={() => void close()}>
-              Changer d’Espace de travail
+            <Button size="sm" variant="ghost" title="Changer d’Espace de travail" onClick={() => void close()}>
+              Changer<span className="rail-word"> d’Espace de travail</span>
             </Button>
           </div>
         </nav>
