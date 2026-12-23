@@ -13,6 +13,7 @@ import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { BackupFreshness, BackupMissedSlot, UnscheduledReminder } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent, neverChanges } from '../../api/refresh';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
@@ -227,8 +228,8 @@ function UnscheduledBanner({ reminder, onAnswered }: { reminder: UnscheduledRemi
  */
 function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
   const toast = useToast();
-  const info = useQuery(() => call('app.info'), []);
-  const ws = useQuery(() => call('workspace.current'), []);
+  const info = useQuery(() => call('app.info'), [], neverChanges);
+  const ws = useQuery(() => call('workspace.current'), [], exceptProjectContent);
   const held = creationPasswordFor(ws.data?.id);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');

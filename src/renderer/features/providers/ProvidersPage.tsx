@@ -11,6 +11,7 @@ import { useId, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig } from '../../../core/contracts/api/providers';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent, neverChanges } from '../../api/refresh';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { connectorFamilyText, groupConnectorsByFamily } from './connector-families';
 import { ProviderDialog, TestSteps } from './ProviderDialog';
@@ -132,9 +133,9 @@ export function EnableDialog({ config, onClose, onDone }: { config: ProviderConf
 }
 
 export function ProvidersPage() {
-  const catalog = useQuery(() => call('providers.catalog'), []);
+  const catalog = useQuery(() => call('providers.catalog'), [], exceptProjectContent);
   const configs = useQuery(() => call('providers.list'), [], (n) => n.some((x) => x.entityKind === 'provider'));
-  const connectors = useQuery(() => call('connectors.catalog'), []);
+  const connectors = useQuery(() => call('connectors.catalog'), [], neverChanges);
   const [editing, setEditing] = useState<{ descriptor: ProviderCatalogEntry; config: ProviderConfig | null } | null>(null);
   const [enabling, setEnabling] = useState<ProviderConfig | null>(null);
   const [error, setError] = useState<ApiError | null>(null);

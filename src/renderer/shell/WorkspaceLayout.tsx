@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEv
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
+import { exceptProjectContent } from '../api/refresh';
 import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
 import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
 import { MenuIcon, Sign } from '../components/icons';
@@ -17,7 +18,7 @@ import { DeepFolderNotice } from './DeepFolderNotice';
 import { RecoveryGate } from './RecoveryGate';
 import { OpenFolderGate } from '../features/projectfolder/OpenFolderGate';
 import { useToast } from '../components/toast';
-import { PeopleContext, peopleFrom } from '../components/people-context';
+import { notifyPeopleChanged, PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
 import { currentProjectNav, subscribeProjectNav } from '../features/projects/current-project-nav';
@@ -193,7 +194,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     }),
     [projectSlot],
   );
-  const profile = useQuery(() => call('profile.get'), []);
+  const profile = useQuery(() => call('profile.get'), [], exceptProjectContent);
   // Projets actifs, relus à chaque changement de projet ou d'espace.
   const projects = useQuery(
     () => call('projects.list', { status: ['active'] }),
@@ -270,6 +271,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     try {
       await call('profile.update', { name: editingName.trim() });
       profile.reload();
+      notifyPeopleChanged(); // sans fiche marquée, « moi » se déduit du nom du profil
       setEditingName(null);
       toast.success('Nom mis à jour');
     } catch (err) {

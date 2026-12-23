@@ -216,6 +216,8 @@ export interface ProjectFileDeposited {
   notCarried: Record<string, number>;
   /** Vrai : le projet était déjà enregistré tel quel, rien n'a été écrit. */
   unchanged: boolean;
+  /** Don ou retour pendant une coupure : le fichier sera déposé au retour du dossier partagé. */
+  filePending?: true;
 }
 
 /** Un relais de ce poste (F3) : ce poste a donné, ou tient, ce projet. Les noms viennent d'un fichier : nettoyés pour l'affichage. */
@@ -244,6 +246,8 @@ export interface ProjectRelayView {
   workdays?: 'carried' | 'unreadable';
   /** Faux : la ligne est ouverte mais le fichier n'a pas été écrit (arrêt brutal) ; la conduite est « Reprendre la main ». */
   fileWritten: boolean;
+  /** Fichier pas encore écrit, gardé sur ce poste : déposé dès que le dossier partagé répond, sans geste de la personne. */
+  filePending?: true;
 }
 
 /** Ce qui voyagerait dans un don : lecture seule, rien n'est écrit (F3). */

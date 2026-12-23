@@ -19,12 +19,11 @@ describe('T12a : écran « Règles automatiques » (sources)', () => {
     const closure = onEntry.indexOf('closure.start(key)');
     expect(rules).toBeGreaterThan(0);
     expect(rules).toBeLessThan(closure);
-    expect(onEntry.slice(rules, rules + 60)).toContain('setRulesOpen(true)');
+    expect(onEntry.slice(rules, rules + 60)).toContain('show({ rules: true })');
   });
   it('aucun bouton ajouté au tableau : la fenêtre n’est montée que par l’entrée du menu', () => {
-    const view = src('KanbanView.tsx');
-    expect(view.match(/<KanbanRulesDialog/g)!.length).toBe(1);
-    expect(view.match(/setRulesOpen\(true\)/g)!.length).toBe(1);
+    expect(src('KanbanBoardDialogs.tsx').match(/<KanbanRulesDialog/g)!.length).toBe(1);
+    expect(src('KanbanView.tsx').match(/show\(\{ rules: true \}\)/g)!.length).toBe(1);
   });
   it('l’état « À corriger » est relié à la règle par `aria-describedby` (leçon 5)', () => {
     const dialog = src('KanbanRulesDialog.tsx');
