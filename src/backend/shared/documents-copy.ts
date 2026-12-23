@@ -402,10 +402,13 @@ class FolderCopy {
 
   /**
    * Lecteur débranché avant le changement : le dossier quitté est absent, ou vide, et rien ne serait refusé. S'il ne montre aucune des
-   * versions enregistrées, c'est lui l'élément refusé (`rel` vide) ; il ne retient rien si le nouveau dossier les a déjà toutes.
+   * versions enregistrées, lue ou refusée, c'est lui l'élément refusé (`rel` vide).
    */
   private answersForAll(files: readonly string[]): void {
-    if (this.refused.size === 0 && this.versions.size > 0 && !files.some((rel) => this.versions.has(rel))) this.refused.set('old:', { side: 'old', rel: '', cause: 'unreadable', directory: true });
+    const refused = [...this.refused.values()];
+    const shown = (rel: string): boolean => refused.some((r) => rel === r.rel || rel.startsWith(`${r.rel}/`));
+    if (this.versions.size === 0 || files.some((rel) => this.versions.has(rel)) || [...this.versions.keys()].some(shown)) return;
+    this.refused.set('old:', { side: 'old', rel: '', cause: 'unreadable', directory: true });
   }
 
   /* ---------------------------------------------------------------- Plan, puis copie */
@@ -646,13 +649,10 @@ class FolderCopy {
    * - ou une copie de travail (décisions d'ORCH, D-235) : qu'il soit cette copie ou un dossier, refusé ou illisible, qui la
    *   contient, son contenu n'a pas pu être lu et la base n'en garde pas d'empreinte ; même si la nouvelle racine en a une copie,
    *   rien ne dit que c'est la même. Refus levable par « Changer quand même », au retour dans l'espace aussi.
+   * Le dossier quitté entier (`rel` vide) les contient toutes : déplacé à la main, il demande donc aussi ce choix.
    */
   private async holds(r: Refused): Promise<boolean> {
-    if (r.rel === '') {
-      for (const rel of this.versions.keys()) if (!(await this.versionThere(rel))) return true;
-      return this.asked.working.some((rel) => !this.present(rel));
-    }
-    const under = (rel: string): boolean => rel === r.rel || rel.startsWith(`${r.rel}/`);
+    const under = (rel: string): boolean => r.rel === '' || rel === r.rel || rel.startsWith(`${r.rel}/`);
     for (const rel of this.asked.working) if (under(rel)) return true;
     for (const rel of this.versions.keys()) if (under(rel) && !(await this.versionThere(rel))) return true;
     return false;
@@ -724,7 +724,9 @@ class FolderCopy {
       alreadyThere = plan.alreadyThere;
       // Retour dans l'Espace : la racine seule est créée si elle manque, sans contrôle ; rien d'autre n'est créé en bloc.
       if (home && plan.todo.length > 0) await mkdir(this.to, { recursive: true });
-      this.there('new', this.to);
+      // Déjà vu : c'est toujours lui, sinon le plan ne vaut plus. Sinon il vient d'être créé, ou le sera.
+      if (this.answered.has('new')) this.stillThere('new');
+      else this.there('new', this.to);
       copied = (await this.copy(plan.todo)) + (await this.settle());
     }
     const lacking = home && !same ? await this.lacking() : { absent: await this.missing(), altered: 0 };
