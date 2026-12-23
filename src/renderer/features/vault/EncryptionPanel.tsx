@@ -12,6 +12,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { useState, type FormEvent } from 'react';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../../components/protection-scope';
@@ -24,7 +25,7 @@ const LOCK_CHOICES = [5, 10, 15, 30, 60];
 
 /** « Verrouiller après … minutes » (FDP-04, D-465) : réglage de ce poste, sans effet sur un espace qui s'ouvre sans mot de passe. */
 function LockAfter({ asksPassword }: { asksPassword: boolean }) {
-  const lock = useQuery(() => call('workspace.lockSettings'), []);
+  const lock = useQuery(() => call('workspace.lockSettings'), [], exceptProjectContent);
   const toast = useToast();
   const [failure, setFailure] = useState<string | null>(null);
   if (lock.error) return <p className="banner banner-error" role="alert">{lock.error.message}</p>;
@@ -66,8 +67,8 @@ function LockAfter({ asksPassword }: { asksPassword: boolean }) {
 }
 
 export function EncryptionPanel() {
-  const status = useQuery(() => call('workspace.keyStatus'), []);
-  const station = useQuery(() => call('workspace.stationProtection'), []);
+  const status = useQuery(() => call('workspace.keyStatus'), [], exceptProjectContent);
+  const station = useQuery(() => call('workspace.stationProtection'), [], exceptProjectContent);
   const [renewKey, setRenewKey] = useState(false);
   const toast = useToast();
   const [current, setCurrent] = useState('');
