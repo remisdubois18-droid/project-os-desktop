@@ -3,12 +3,13 @@
  * l'aperçu est refusé avec une explication claire (non pris en charge, enregistrer en XML de projet ou en MPX) ; la
  * recherche ne trouve aucun texte inventé. Faux `.mpp` : en-tête OLE et octets quelconques (aucun fichier Microsoft réel).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;

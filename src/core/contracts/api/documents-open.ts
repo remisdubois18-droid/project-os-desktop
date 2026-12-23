@@ -28,13 +28,15 @@ export const documentsOpenParams = {
   /**
    * Prépare l'ouverture d'une pièce reçue (pièce d'une carte, pièce jointe d'une réunion ou de sa copie invitée, fichier des
    * diapositives) : fichier de l'espace ouvert seulement (refus sinon). Une pièce n'étant jamais produite par Project OS, la
-   * marque « venu d'Internet » est posée (Windows) ; le contenu actif est rendu pour l'avis.
+   * marque « venu d'Internet » est posée (Windows) ; le contenu actif est rendu pour l'avis. `received: false` : un modèle, sans
+   * marque ni avis.
    */
-  'documents.prepareFileOpen': z.strictObject({ path: z.string().min(1).max(4096) }),
+  'documents.prepareFileOpen': z.strictObject({ path: z.string().min(1).max(4096), received: z.boolean().optional() }),
 };
 
 export interface DocumentsOpenResults {
   'documents.pathToOpen': OpenPreparation & { path: string; readOnly: boolean };
   'documents.recreateWorkingCopy': DocumentDetail;
-  'documents.prepareFileOpen': OpenPreparation;
+  /** `path` : le fichier à confier au système. Un contenu gardé chiffré (D-500) y est une copie en clair, prête à ouvrir. */
+  'documents.prepareFileOpen': OpenPreparation & { path: string };
 }

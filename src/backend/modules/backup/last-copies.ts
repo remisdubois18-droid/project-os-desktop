@@ -7,6 +7,7 @@
  * Un projet ou un élément effacé définitivement n'est plus dans la base : il ne retient plus aucune sauvegarde. L'effacement et les durées
  * de conservation (D-326, D-379, D-421) passent donc avant cette règle.
  */
+import { DOCUMENT_USES } from '../../workspace/document-contents';
 import { createHash } from 'node:crypto';
 import type { ScheduleView } from '../../../core/contracts/api/backup';
 import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
@@ -98,10 +99,18 @@ export function watchBackup(db: Db) {
     absent: (reports: readonly ProjectFolderBackupReport[] | undefined) => absentFrom(tracked, reports ?? [], written),
     /** Nombre d'originaux abîmés, laissés hors de la sauvegarde. Le Journal n'en garde que le nombre : un nom y survivrait à l'effacement. */
     damagedCount: () => written.damaged?.length ?? 0,
-    /** Noms des pièces jointes dont l'original est abîmé. */
+    /** Noms des pièces jointes et des documents importés dont l'original est abîmé. */
     damagedNames: () =>
       (written.damaged ?? []).flatMap((sha256) =>
-        db.all<{ name: string }>('SELECT file_name AS name FROM card_files WHERE sha256 = ? UNION SELECT file_name FROM meeting_attachments WHERE sha256 = ?', sha256, sha256).map((r) => r.name),
+        db
+          .all<{ name: string }>(
+            `SELECT file_name AS name FROM card_files WHERE sha256 = ? UNION SELECT file_name FROM meeting_attachments WHERE sha256 = ?
+             UNION SELECT json_extract(e.data, '$.original.fileName') FROM stored_contents c JOIN document_versions v ON v.id = c.owner_id JOIN events e ON e.entity_id = v.document_id
+              WHERE c.use = ? AND c.sha256 = ? AND json_extract(e.data, '$.original.versionId') = v.id
+             UNION SELECT 'Fichier mis de côté à la reprise d’un projet' FROM project_files_aside WHERE sha256 = ?`,
+            sha256, sha256, DOCUMENT_USES.original, sha256, sha256,
+          )
+          .map((r) => r.name),
       ),
   };
 }

@@ -17,6 +17,7 @@
  * échouer la restauration ; seule l'annulation (`checkAborted`) interrompt le calcul. Hors des modules backend (aucun
  * import de `src/backend/modules/**`) : progression et annulation sont passées en fonctions.
  */
+import { keptDocument } from './document-contents';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -137,12 +138,12 @@ export function folderReadable(folder: string): boolean {
 
 /**
  * Pièces rangées dans le dossier partagé rattaché à `db` : chemins sous `files/documents/` des tables de documents, triés et
- * sans doublon. Même règle que la liste notée par la sauvegarde (`createArchive`, `documents_hors_sauvegarde`) ; aucun dossier
+ * sans doublon, hors de ceux que l'Espace de travail garde dans son magasin (D-500). Même règle que la liste notée par la sauvegarde (`createArchive`, `documents_hors_sauvegarde`) ; aucun dossier
  * rattaché : aucune.
  */
 export function sharedFolderPieces(db: Db): string[] {
   if (documentsFolderOf(db) === null) return [];
-  return [...new Set(requiredFiles(db).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path))].sort();
+  return [...new Set(requiredFiles(db).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && keptDocument(db, { rel: f.path, sha256: f.sha256 ?? '' }) === null).map((f) => f.path))].sort();
 }
 
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });

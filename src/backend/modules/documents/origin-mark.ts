@@ -181,9 +181,9 @@ export function reachesOutside(activeContent: readonly string[]): boolean {
  * venue d'Internet (zone 3, même prudence qu'un document reçu sans origine relevée) ; la marque est posée sur Windows, et le
  * contenu actif est rendu pour l'avis avant l'ouverture.
  */
-export function prepareReceivedFileOpen(roots: string | readonly string[], path: string, io: ZoneMarkIo = zoneMarkIo): { protectedView: boolean; activeContent: string[] } {
+export function prepareReceivedFileOpen(roots: string | readonly string[], path: string, io: ZoneMarkIo = zoneMarkIo): { path: string; protectedView: boolean; activeContent: string[] } {
   if (!isAbsolute(path) || ![roots].flat().some((root) => isWithinDirectory(root, path, { strict: true }))) {
     throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert peuvent être préparés pour l’ouverture.');
   }
-  return { protectedView: writeZoneMark(path, INTERNET_ZONE, io), activeContent: activeContentOf(path) };
+  return { path, protectedView: writeZoneMark(path, INTERNET_ZONE, io), activeContent: activeContentOf(path) };
 }

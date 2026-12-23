@@ -8,7 +8,7 @@ import type { SaveTarget } from '../core/contracts/api/shell';
 import { DIRECTORY_PURPOSES, type DirectoryPurpose, type PathAccess } from '../core/contracts/path-access';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
-import { PREVIEW_PREFIX } from '../backend/util/private-dir';
+import { LENT_PREFIX, PREVIEW_PREFIX } from '../backend/util/private-dir';
 import { isNetworkPath, isWithinAnyRoot, realPathOf } from '../backend/util/paths';
 import { relationOf } from '../backend/util/folder-relation';
 import { broadFolderOf } from '../backend/util/system-folders';
@@ -230,7 +230,7 @@ export function refuseBroadChosenFolder(folder: string, purpose: DirectoryPurpos
 /**
  * Confinement de `shell.showItemInFolder` (SEC-A-5) : fichiers de l'espace ouvert, comme `shell.openPath`, ou
  * aperçus produits par l'application — un fichier directement dans un dossier `PREVIEW_PREFIX` sous `tmpdir()`
- * (le `PreviewStore` n'y écrit jamais de sous-dossier). Chemins réels dans les deux cas (liens résolus, casse
+ * (le `PreviewStore` n'y écrit jamais de sous-dossier) —, ou copie d'un contenu gardé (`isCopyToOpen`). Chemins réels dans les deux cas (liens résolus, casse
  * ignorée sous Windows).
  */
 export function canShowItemInFolder(path: string, workspaceDir: string | null, tmpDir: string = tmpdir(), documentsDir: string | null = null, platform: NodeJS.Platform = process.platform): boolean {
@@ -238,10 +238,24 @@ export function canShowItemInFolder(path: string, workspaceDir: string | null, t
   // n'est comparé que sur son texte, jamais touché avant d'être reconnu (SAP-02) ; un aperçu n'est jamais sur le réseau.
   if (isWithinAnyRoot(path, [workspaceDir, documentsDir], platform)) return true;
   if (isNetworkPath(path, platform)) return false;
+  const parts = partsUnder(tmpDir, path);
+  return (parts.length === 2 && parts[0]!.startsWith(PREVIEW_PREFIX) && parts[1] !== '') || isCopyToOpen(path, tmpDir, platform);
+}
+
+/** Segments du chemin réel de `path` sous `dir` ; le premier est `..` s'il est ailleurs. */
+function partsUnder(dir: string, path: string): string[] {
   const fold = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
-  const rel = relative(fold(realPathOf(tmpDir)), fold(realPathOf(path)));
-  const parts = rel.split(sep);
-  return parts.length === 2 && parts[0]!.startsWith(PREVIEW_PREFIX) && parts[1] !== '';
+  return relative(fold(realPathOf(dir)), fold(realPathOf(path))).split(sep);
+}
+
+/**
+ * Copie en clair d'un contenu gardé chiffré (D-500), faite par la partie locale pour cette ouverture : un fichier dans un dossier
+ * `copie-…` d'un dossier privé `LENT_PREFIX`, et nulle part ailleurs dans le dossier temporaire.
+ */
+export function isCopyToOpen(path: string, tmpDir: string = tmpdir(), platform: NodeJS.Platform = process.platform): boolean {
+  if (isNetworkPath(path, platform)) return false;
+  const parts = partsUnder(tmpDir, path);
+  return parts.length === 3 && parts[0]!.startsWith(LENT_PREFIX) && parts[1]!.startsWith('copie-') && parts[2] !== '';
 }
 
 export function createShellHandlers(
@@ -290,7 +304,7 @@ export function createShellHandlers(
       // Chemin réel (écart EC-32) : un lien de l'espace vers un fichier extérieur n'ouvre pas ce fichier.
       const documentsDir = getDocumentsDir();
       // Un chemin réseau hors de ces dossiers est refusé sur son texte, sans contacter le serveur (SAP-02).
-      if (!isWithinAnyRoot(p.path, [dir, documentsDir, projectFolderOf(p.path)])) {
+      if (!isWithinAnyRoot(p.path, [dir, documentsDir, projectFolderOf(p.path)]) && !isCopyToOpen(p.path)) {
         throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert, de son dossier des documents ou d’un dossier de projet, peuvent être ouverts ainsi.');
       }
       // Un document voyage entre postes : un programme déposé comme « document » ne doit jamais être lancé par un clic. Refus

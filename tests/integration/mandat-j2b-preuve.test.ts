@@ -24,6 +24,7 @@ import type { StepCall } from '../../src/renderer/features/documents/example-mod
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { overwriteFile } from '../helpers/remplacer-fichier';
+import { surDisque } from '../helpers/magasin';
 
 // Relance 1 : les vrais chargeurs de l'écran (`loadVisaPanel`, `loadVisaSections`, `readCarrierSections`) appellent le client de l'écran
 // (V1 sans comptes ni droits, D-428) ; ici, poste seul, chaque lecture part vers l'application réelle (`app.call`), sans rien simuler de la réponse.
@@ -227,7 +228,7 @@ describe('j2b (b) — sections « à rédiger » de la Note de cadrage (D-291, Q
     const detail = await app.call('documents.get', { documentId: pv.id });
     expect(await readCarrierSections(id, wanted, [pv as never], new Map([[pv.id, detail]]))).toEqual(new Map([[pv.id, { current: 1, counts: new Map([[1, 0]]) }]]));
 
-    overwriteFile(detail.versions[0]!.absolutePath, 'altéré');
+    overwriteFile(surDisque(app, detail.versions[0]!.absolutePath), 'altéré');
     const after = await app.call('documents.get', { documentId: pv.id });
     expect(after.versions[0]!.intact).toBe(false);
     // Les vrais chargeurs : aucun nombre.

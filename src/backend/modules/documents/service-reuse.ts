@@ -274,7 +274,7 @@ export abstract class DocumentReuse extends DocumentNative {
       if (!adapter.readsBack) {
         return unavailable(`La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : une présentation ne reçoit aucun repère fiable pour retrouver les valeurs après une modification dans son éditeur, et deviner les valeurs inventerait des écarts. Comparez le document avec les données dans son éditeur, ou régénérez-le depuis le modèle pour reprendre les données actuelles.`);
       }
-      const path = this.abs(target.relative_path);
+      const path = this.contentPath(target);
       const check = this.checkFile(path, target, false);
       if (check === 'different') {
         const message = `Le fichier de la version ${target.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; aucune de ses valeurs n’est comparée ni reportée.`;

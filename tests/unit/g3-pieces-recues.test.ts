@@ -58,7 +58,7 @@ describe('SEC-N17 (lot G3) : pièce reçue préparée pour l’ouverture', () =>
     const { io, streams } = fakeWindows('linux');
     const path = join(workspace, 'files', 'cards', 'note.txt');
     writeFileSync(path, 'texte');
-    expect(prepareReceivedFileOpen(workspace, path, io)).toEqual({ protectedView: false, activeContent: [] });
+    expect(prepareReceivedFileOpen(workspace, path, io)).toEqual({ path, protectedView: false, activeContent: [] });
     expect(streams.size).toBe(0);
   });
 

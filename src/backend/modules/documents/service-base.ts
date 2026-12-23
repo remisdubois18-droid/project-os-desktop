@@ -23,12 +23,16 @@ import { adapterFor } from './adapters';
 import { assertFolderWritable, missingRefusal, noteUnread, resolveDocumentPath, type FolderChangeGuard } from './folder';
 import { READ_TOOL_MAX_BYTES } from './package';
 import { readerFor } from './readers';
-import { documentsFolderOf } from '../../workspace/integrity';
+import { documentPath, documentsFolderOf } from '../../workspace/integrity';
 import { projectFoldersOf, type ProjectFilePlace } from '../../workspace/project-folders';
+import { storesDocuments } from '../../workspace/document-contents';
+import { keepContent } from '../../workspace/keep-content';
+import { keptContentsOf } from '../../workspace/kept-contents';
+import { freshTemporary } from '../../util/temp-files';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { COPY_PLACE, type DetailsRow, type MountRefusal, type PlaceRefusal, type TemplateRow, type TemplateVersionRow, type VersionRow, copyReads, fileSize, identityOf, isAbsent, readDigest } from './service-support';
-import { type ChosenSourceOptions, type ChosenSourceRefusal, type ChosenSourceUse, type CopyOutcome, type FileCheck, type StagedFile, type TemplateGesture, atItsPlace, chosenNodeVerdict, chosenSourceLink, closeQuietly, copyCheckedTo, copyFdToNewFile, folderLinkRefusal, hasOtherName, linkTookPlace, onWindows, removeQuietly, removeTemp, templateLinkRefusal } from './copy-io';
+import { type ChosenSourceOptions, type ChosenSourceRefusal, type ChosenSourceUse, type CopyOutcome, type FileCheck, type StagedFile, type TemplateGesture, atItsPlace, chosenNodeVerdict, chosenSourceLink, closeQuietly, copyCheckedTo, copyFdToNewFile, copyWriteFailure, folderLinkRefusal, hasOtherName, linkTookPlace, onWindows, removeQuietly, removeTemp, templateLinkRefusal } from './copy-io';
 
 /** Socle commun des couches du service des documents (voir `service.ts`). */
 export abstract class DocumentServiceBase {
@@ -75,6 +79,34 @@ export abstract class DocumentServiceBase {
   /** `files/documents/…` se résout sous le « Dossier des documents » de ce poste s'il est réglé (P4B), le reste dans l'espace. */
   protected abs(relative: string): string {
     return resolveDocumentPath(this.s.db, this.s.info.directory, relative);
+  }
+
+  /** Fichier d'une version, d'un modèle ou d'un fichier d'origine : voir `documentPath`. */
+  protected contentPath(r: { relative_path: string; sha256: string }): string {
+    return documentPath(this.s.db, this.s.info.directory, { rel: r.relative_path, sha256: r.sha256 });
+  }
+
+  /**
+   * Nom d'un fichier provisoire d'un geste : dans le dossier privé du poste, retiré au plus tard à la fermeture ; dans `dir`, près de sa
+   * place, quand il peut devoir être publié dans le dossier commun.
+   */
+  protected provisional(dir: string, start: string): string {
+    const contents = documentsFolderOf(this.s.db) === null ? keptContentsOf(this.s.db) : null;
+    return freshTemporary(contents === null ? this.absWrite(dir) : contents.privateDir(), start);
+  }
+
+  /** Les versions neuves de ce projet (`null` : les modèles) vont dans le magasin, pas dans un fichier en clair. */
+  protected stores(projectId: string | null): boolean {
+    return storesDocuments(this.s.db, projectId, documentsFolderOf(this.s.db));
+  }
+
+  /** Range un contenu dans le magasin ; un échec du disque est dit comme celui d'une version. */
+  protected keep(content: Buffer | StagedFile, stored: { size: number; sha256: string }): void {
+    try {
+      keepContent(this.s, stored, Buffer.isBuffer(content) ? { bytes: content } : { path: content.path });
+    } catch (e) {
+      throw copyWriteFailure(e, 'la version n’a pas été enregistrée');
+    }
   }
 
   /** Place d'une copie de travail rangée dans le dossier de son projet (D-485) ; `null` : elle est avec les autres fichiers. */
@@ -136,7 +168,7 @@ export abstract class DocumentServiceBase {
    * `WORKSPACE_INVALID`, et rien n'est écrit.
    */
   protected restoreWorkingCopy(r: VersionRow, target: string, purpose: string): void {
-    const path = this.abs(r.relative_path);
+    const path = this.contentPath(r);
     copyCheckedTo(path, target, { size: Number(r.size), sha256: r.sha256 }, `la copie de travail n’a pas été recréée`, {
       missing: (outcome, e) => {
         noteUnread(this.s.db, path, e);
@@ -272,7 +304,7 @@ export abstract class DocumentServiceBase {
       status: r.status,
       fileName: r.file_name,
       relativePath: r.relative_path,
-      absolutePath: this.abs(r.relative_path),
+      absolutePath: this.contentPath(r),
       size: Number(r.size),
       sha256: r.sha256,
       slots: parseJson<TemplateSlot[]>(r.slots, []),
@@ -622,7 +654,7 @@ export abstract class DocumentServiceBase {
 
   /** Fichier d'une version de modèle, contrôlé avant tout usage par l'empreinte de ses octets relus. */
   protected templateFile(v: TemplateVersionRow): string {
-    const path = this.abs(v.relative_path);
+    const path = this.contentPath(v);
     const check = this.checkFile(path, v, false);
     if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier du modèle (version ${v.version})`, check);
     if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier du modèle (version ${v.version}) a été modifié sur le disque : il ne correspond plus à la version enregistrée.`, { path });

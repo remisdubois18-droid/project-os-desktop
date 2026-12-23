@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche s36a1, relance 1 (S3) — panne de la **destination** pendant l'écriture du dossier d'un projet (disque
  * plein, clé retirée) : le message dit la destination, jamais « la pièce a changé » ; rien de partiel ne reste ; aucune trace.
- * Une panne de **lecture** d'une pièce garde le message de la pièce.
+ * Une panne de **lecture** d'une pièce gardée chiffrée n'arrête pas l'export : relue avant sa copie, elle est dite non vérifiée.
  *
  * Destination simulée : `writeSync` de `node:fs` refuse l'écriture (`ENOSPC` ou `EIO`) le temps de l'appel, seulement quand
  * l'essai l'arme ; `readSync` refuse la lecture d'une pièce de la même façon. Fichier d'essai à part : la simulation ne touche
@@ -83,14 +83,11 @@ describe('s36a1 : panne de la destination ou d’une pièce pendant l’écritur
     }
   }
 
-  it('lecture d’une pièce en panne pendant sa copie : message de la pièce, rien de partiel', async () => {
+  it('lecture d’une pièce gardée en panne : le dossier se fait, la pièce y est dite non vérifiée et n’est pas copiée', async () => {
     const { call, projectId, out } = await setup();
     fault.read = 'EIO';
-    const e = await failure(call('backup.exportProjectDossier', { projectId, destination: join(out, 'd.zip'), plain: true }));
+    const r = await call('backup.exportProjectDossier', { projectId, destination: join(out, 'd.zip'), plain: true });
     fault.read = null;
-    expect(e.code).toBe('VALIDATION');
-    expect(e.message).toMatch(/^La pièce « [^»]*Cahier des charges[^»]* » \(version 1\) a changé ou est devenue illisible pendant l’écriture du dossier/);
-    expect(e.message).not.toContain('Espace disque');
-    expect(readdirSync(out)).toEqual([]);
+    expect(r.counts).toMatchObject({ pieces: 0, unverified: 1 });
   }, 120_000);
 });

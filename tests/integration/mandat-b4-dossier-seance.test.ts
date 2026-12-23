@@ -12,7 +12,7 @@
  * - L2bis-D10 : effets non restitués (transition, animation, vidéo, son) relevés par diapositive montrée ;
  * - accès limité : un compte qui écrit les réunions sans lire le document ne peut pas en joindre une version.
  */
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
@@ -23,6 +23,7 @@ import { makeGif, makeJpeg, makePng } from '../fixtures/visionneuse/image-builde
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { estLibreOffice, exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { copyFileSync, readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv | undefined;
 afterEach(() => {

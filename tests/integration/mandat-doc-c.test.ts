@@ -8,7 +8,7 @@
  * (fil réutilisé sur la page du document, sans nouveau stockage).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -18,6 +18,8 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { readZipPart } from '../fixtures/formats/odf-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -128,12 +130,13 @@ describe('pannes : rien n’est écrit', () => {
   it('fichier de version altéré sur le disque, puis absent', async () => {
     const { documentId, version } = await importDoc('Budget', join(CORPUS_DIR, 'tableur', 'note.xlsx'));
     const target = join(out, 'budget.xlsx');
-    const original = readFileSync(version.absolutePath);
-    rmSync(version.absolutePath, { force: true });
-    writeFileSync(version.absolutePath, Buffer.concat([original, Buffer.from('altération')]));
+    const kept = surDisque(app, version.absolutePath);
+    const original = readFileSync(kept);
+    rmSync(kept, { force: true });
+    writeFileSync(kept, Buffer.concat([original, Buffer.from('altération')]));
     await expect(app.call('documents.exportNative', { documentId, versionId: version.id, format: 'original', targetPath: target })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
     expect(existsSync(target)).toBe(false);
-    rmSync(version.absolutePath, { force: true });
+    rmSync(kept, { force: true });
     await expect(app.call('documents.exportNative', { documentId, versionId: version.id, format: 'original', targetPath: target })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(existsSync(target)).toBe(false);
   });

@@ -13,6 +13,7 @@ import { fileChecksFinished, VERIFIED_FILES_FILE } from '../../src/backend/works
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { versionSurDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 beforeEach(() => {
@@ -28,7 +29,7 @@ async function workspaceWithDocument() {
   const project = await app.call('projects.create', { name: 'Projet témoin', methodKey: NOTE_METHOD_KEY });
   const doc = await app.call('documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'cr.docx')), title: 'Compte rendu' });
   const path = app.requireSession().db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', doc.item.id)!.relative_path;
-  return { app, directory, path };
+  return { app, directory, path, file: versionSurDisque(app, path) };
 }
 
 /** Remplace un octet au milieu du fichier : même taille ; `keepDates` remet ensuite ses dates d'origine. */
@@ -45,9 +46,9 @@ function flipByte(file: string, keepDates = false): void {
 
 describe('D-379 : contrôle des fichiers conservés en arrière-plan', () => {
   it('fichier modifié à taille égale : ouverture sans relecture, signalé à la fin du contrôle en arrière-plan', async () => {
-    const { app, directory, path } = await workspaceWithDocument();
+    const { app, directory, path, file } = await workspaceWithDocument();
     await app.call('workspace.close');
-    flipByte(join(directory, path));
+    flipByte(file);
 
     await app.call('workspace.open', { directory });
     // Le contrôle du contenu est en arrière-plan : l'ouverture a rendu la main avant lui.
@@ -62,7 +63,7 @@ describe('D-379 : contrôle des fichiers conservés en arrière-plan', () => {
   });
 
   it('fichier déjà vérifié par ce poste et inchangé : pas relu à l’ouverture suivante ; un changement de taille reste vu tout de suite', async () => {
-    const { app, directory, path } = await workspaceWithDocument();
+    const { app, directory, path, file } = await workspaceWithDocument();
     await app.call('workspace.close');
     await app.call('workspace.open', { directory });
     await fileChecksFinished(app.requireSession().db);
@@ -78,19 +79,19 @@ describe('D-379 : contrôle des fichiers conservés en arrière-plan', () => {
     expect(await app.call('backup.filesCheckProgress')).toMatchObject({ pending: 0, total: 0 });
     await app.call('workspace.close');
 
-    chmodSync(join(directory, path), 0o644);
-    writeFileAtEnd(join(directory, path));
+    chmodSync(file, 0o644);
+    writeFileAtEnd(file);
     await app.call('workspace.open', { directory });
     expect(await app.call('backup.filesToCheck')).toEqual([expect.objectContaining({ path, problem: 'altered' })]);
   });
 
   it('« Vérifier les fichiers » relit tout, même un fichier modifié qui a gardé sa taille et ses dates', async () => {
-    const { app, directory, path } = await workspaceWithDocument();
+    const { app, directory, path, file } = await workspaceWithDocument();
     await app.call('workspace.close');
     await app.call('workspace.open', { directory });
     await fileChecksFinished(app.requireSession().db);
     await app.call('workspace.close');
-    flipByte(join(directory, path), true);
+    flipByte(file, true);
 
     await app.call('workspace.open', { directory });
     await fileChecksFinished(app.requireSession().db);

@@ -53,6 +53,9 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { motsInterdits } from '../e2e/helpers/w4-3-mots';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
+/** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
+vi.mock('../../src/backend/workspace/document-contents', async (original) => ({ ...(await original<typeof import('../../src/backend/workspace/document-contents')>()), storesDocuments: () => false }));
+
 /** Crochets de `node:fs` (essai seulement) : chemins surveillés, geste joué juste avant leur première ouverture, erreurs jouées. */
 const hook = vi.hoisted(() => ({
   /** Chemins dont l'ouverture synchrone en lecture (drapeaux numériques : celle de la suite commune) est surveillée. */

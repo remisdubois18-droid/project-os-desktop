@@ -5,7 +5,7 @@
  * avec un délai, une mémoire et une sortie bornés. Un échec ne refuse jamais le document : il est gardé sans texte cherchable et
  * la note de sa version le dit.
  */
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from './fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkPdfTextResult } from '../../core/documents/pdf-text-extract';
