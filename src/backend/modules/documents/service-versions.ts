@@ -15,7 +15,7 @@ import { freshTemporary, presentSync, writeRefusal } from '../../util/temp-files
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { adapterFor } from './adapters';
-import { markForOpening, noteGeneratedOrigin } from './origin-mark';
+import { noteGeneratedOrigin } from './origin-mark';
 import { folderSilence, missingRefusal } from './folder';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
 import { PackageDigestRefusal, packageDigests } from './package';
@@ -563,11 +563,6 @@ export abstract class DocumentVersions extends DocumentRendering {
     // SEC-N17 (D-377) : un document produit ici par Project OS n'est pas « venu d'Internet » (sauf origine déjà relevée).
     // ATQ-02 : la zone d'un modèle venu d'Internet passe au document produit (ses macros sont celles du modèle).
     if (plan.source === 'generated') noteGeneratedOrigin(this.s.db, details.document_id, this.s.now(), plan.templateVersionId);
-  }
-
-  /** SEC-N17 (D-377) : marque « venu d'Internet » posée sur le fichier à ouvrir quand l'origine du document la demande. */
-  markForOpening(documentId: string, path: string): boolean {
-    return markForOpening(this.s.db, documentId, path);
   }
 
   /* ------------------------------------------------------------ Réplication : déclarer, rejouer */

@@ -145,9 +145,7 @@ export class ShareView implements FsView {
   /* ------------------------------------------------------------------ Faits */
 
   shareOf(path: string): ShareRoot | null {
-    let found: ShareRoot | null = null;
-    for (const r of this.roots) if (under(r.root, path) && (found === null || r.root.length > found.root.length)) found = r;
-    return found;
+    return innermost(this.roots, path);
   }
   learnLevels(root: string, levels: Record<string, Level>): void {
     for (const [rel, level] of Object.entries(levels)) this.levels.set(rel === '' ? root : join(root, ...rel.split('/')), level);
@@ -525,5 +523,11 @@ export const viewWritable = (folder: string): FolderRefusal | null => (activeVie
 
 /** `path` est `root`, ou dessous. Texte seul : les chemins d'une vue sont bâtis sur celui de sa racine. */
 const under = (root: string, path: string): boolean => path === root || (path.startsWith(root) && (root.endsWith(sep) || path[root.length] === sep || path[root.length] === '/'));
+/** Dossier partagé le plus proche qui contient ce chemin. */
+export function innermost(roots: readonly ShareRoot[], path: string): ShareRoot | null {
+  let found: ShareRoot | null = null;
+  for (const r of roots) if (under(r.root, path) && (found === null || r.root.length > found.root.length)) found = r;
+  return found;
+}
 /** Chemin sous une racine, avec des « / ». */
 export const nameUnder = (root: string, path: string): string => relative(root, path).split(sep).join('/');

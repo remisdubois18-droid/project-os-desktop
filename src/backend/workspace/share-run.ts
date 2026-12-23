@@ -21,7 +21,7 @@ import type { GestureResult } from '../shared/gestures';
 import { locationOf } from '../shared/location';
 import { sideBySide } from '../shared/side-by-side';
 import type { OurMark, SeenDirs, ToPublish } from '../shared/publish';
-import { nameUnder, ShareView, type Effect, type ShareRoot } from '../shared/view';
+import { innermost, nameUnder, ShareView, type Effect, type ShareRoot } from '../shared/view';
 import { inView, underView } from '../util/fs';
 import { isSilent, temporaryFor, writeRefusal } from '../util/temp-files';
 import { documentsFolderOf } from './integrity';
@@ -50,6 +50,11 @@ export function shareRootsOf(s: WorkspaceSession): ShareRoot[] {
   const common = documentsFolderOf(s.db);
   const roots = projectFoldersOf(s.db)?.shares() ?? [];
   return common === null ? roots : [{ root: common, location: locationOf(common), dead: null }, ...roots];
+}
+
+/** Dossier partagé qui contient ce chemin ; `null` : il est sur le poste. */
+export function shareRootOf(s: WorkspaceSession, path: string): ShareRoot | null {
+  return innermost(shareRootsOf(s), path);
 }
 
 /** Ce qu'un appel de l'écran apporte du partage reste sur le poste jusqu'à sa fin. */
