@@ -1,5 +1,5 @@
 /**
- * D-229 (constat de la vérification complète) : la reprise du focus du partage (`focusId`, 87a5971a) remettait le focus sur le
+ * D-229 (constat de la vérification complète) : la reprise du focus du partage (`focusId`, 23fae593) remettait le focus sur le
  * résultat d'un dépôt quand, dans les 600 ms, la personne avait choisi un autre élément puis qu'une fenêtre ouverte depuis
  * celui-ci se fermait (le focus passe un instant par le corps du document avant que la fenêtre le rende à son déclencheur).
  * Vu sous charge : `f1b-signature-fichier.spec.ts:121` (« Le repère de mon ordinateur » attendu, résultat du dépôt reçu).

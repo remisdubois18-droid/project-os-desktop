@@ -55,7 +55,7 @@ async function preparer(
   await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
   await ongletProjet(page, 'Assistant IA', { exact: true });
   if (opts.reunionSource) {
-    // Réunion source choisie à l'écran (correction de QA-04 par M, `cae13ed`) : ses notes remplissent le texte envoyé.
+    // Réunion source choisie à l'écran (correction de QA-04 par M, `d069950`) : ses notes remplissent le texte envoyé.
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité du lundi' });
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(NOTES);
   } else {
@@ -89,7 +89,7 @@ test('parcours 3 : réunion notée, assistant local, validation humaine, même a
   }
 });
 
-// QA-04 (corrigée par M, `cae13ed` : « Réunion source (facultatif) » dans l'onglet « Assistants », qui transmet
+// QA-04 (corrigée par M, `d069950` : « Réunion source (facultatif) » dans l'onglet « Assistants », qui transmet
 // `sourceItemId` ; marque d'échec attendu retirée, garde de non-régression) : la réunion R-1 est choisie à l'écran ;
 // l'action validée figure parmi les éléments produits par la réunion.
 test('QA-04 garde parcours 3 : réunion source choisie à l’écran, l’action validée figure parmi les éléments produits par la réunion', async () => {

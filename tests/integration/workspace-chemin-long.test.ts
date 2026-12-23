@@ -103,7 +103,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     app2.dispose();
   });
 
-  // Recette Windows du 2026-10-05 sur eef4ffcf (W2, ouverture à 238 caractères) : base ouverte et lue, mais journal SQLite
+  // Recette Windows du 2026-10-05 sur 57bbe490 (W2, ouverture à 238 caractères) : base ouverte et lue, mais journal SQLite
   // (`workspace.sqlite-journal`) au-delà de la borne d'un chemin Windows à la première écriture. Simulé par un lien vers
   // un emplacement absent : lecture possible, journal impossible à créer (`SQLITE_CANTOPEN`). Liens réservés aux
   // administrateurs sous Windows : essai sous Linux et macOS ; Windows vérifié par la recette W2.
@@ -207,7 +207,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
       // Sous Windows, le dossier temporaire de la sauvegarde dépasse déjà la borne d'un chemin avant l'instantané : le
       // refus vient de `mkdtemp` (sans préfixe de chemin long), expliqué de même (recette de nuit du 2026-10-06 sur
-      // cfcafd63). Ailleurs, l'instantané est atteint et refusé par SQLite.
+      // b1355c92). Ailleurs, l'instantané est atteint et refusé par SQLite.
       if (process.platform !== 'win32') {
         expect(err!.details).toMatchObject({ code: 'SQLITE_CANTOPEN' });
         expect(err!.message.match(/caractères\)/g)).toHaveLength(1);

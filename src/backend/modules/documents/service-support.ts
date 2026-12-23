@@ -318,7 +318,7 @@ export function identityOf(st: FileIdentity): string {
  * Identité sous laquelle l'empreinte d'un fichier peut être resservie à l'affichage, ou `null` quand l'une de ses deux
  * dates n'a pas `recentMs` d'avance sur `startedAtMs` (début de la lecture). Une écriture qui suit dans le même pas
  * d'horloge garde les mêmes dates : l'identité ne la distinguerait pas (sous NTFS, mécanisme retenu par élimination pour
- * l'altération du coffre passée inaperçue sur la recette Windows, 919f0ac9 ; non mesuré). Passé ce délai, toute
+ * l'altération du coffre passée inaperçue sur la recette Windows, 1ec7538c ; non mesuré). Passé ce délai, toute
  * écriture ou tout changement de métadonnées ordinaire avance au moins la date de changement, que `utimes` ne règle pas
  * (vérifié sous Linux ; sous NTFS, hypothèse non vérifiée : la date de changement suit chaque écriture). Reste
  * indistinguable un fichier altéré sur place, de même taille, dont on remet à dessein les deux dates : c'est pourquoi un

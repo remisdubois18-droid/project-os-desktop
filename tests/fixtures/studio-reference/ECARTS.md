@@ -1,6 +1,6 @@
 # Écarts à la référence de non-régression des 19 méthodes fournies
 
-Ce registre est **vide au départ** (état d'avant le Studio, tête `9b17250`). La référence (`*.json` de ce dossier) fige ce que
+Ce registre est **vide au départ** (état d'avant le Studio, tête `06535df`). La référence (`*.json` de ce dossier) fige ce que
 le moteur rend aujourd'hui, défauts compris (impasses P1, R1, R2 constatées, non corrigées).
 
 Toute modification d'un fichier de référence (changement, ajout ou retrait) doit être déclarée ici, une ligne par fichier, **avant**

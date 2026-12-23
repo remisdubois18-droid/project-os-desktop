@@ -2,7 +2,7 @@
 
 Étude demandée par le propriétaire le 21/12/2026 (audit du 21/12, consigne
 `docs/qualite/audit-2112/consignes/etude-espace-projets.md`). Rédigée le 22/12/2026 sur l'état réel de `main`
-(révision `6805ee3`, version 0.9.1 en préparation, tous les chantiers de l'audit fusionnés sauf la demande 152).
+(révision `f8c53d4`, version 0.9.1 en préparation, tous les chantiers de l'audit fusionnés sauf la demande 152).
 **Aucun code n'est changé** : ce document décrit, chiffre et pose des questions.
 
 **Réponses du propriétaire (22/12/2026, D-485).** Option A partout, avec deux changements. Question 2 : toute la documentation du

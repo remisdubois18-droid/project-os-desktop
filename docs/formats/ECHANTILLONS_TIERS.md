@@ -3,7 +3,7 @@
 Rédigée par le chantier L le 2026-10-01, pour relecture par un relecteur indépendant au moment C qui les intègre.
 **Rectifiée le 2026-10-01 (revue MC20-L, constats MC20-L-1, L-2, L-7)** : propriétés réelles des fichiers, société,
 chemins de gabarits Visio, décompte. **État : fichiers acceptés tels quels par le propriétaire (décision R-45, option (a), 2026-10-01 vers 18:50Z,
-`git show 36ebb85d1:docs/coordination/reponses/REP-20261001-1850-R-45.md`)** : licence MPL 2.0 tirée de la déclaration du projet ;
+`git show fb9fcbcf9:docs/coordination/reponses/REP-20261001-1850-R-45.md`)** : licence MPL 2.0 tirée de la déclaration du projet ;
 modèles et gabarits Microsoft et propriétés (nom du contributeur, société, date) gardés, fichiers intacts ; conditions de
 R-44 toujours en vigueur (essais seulement, mention de licence et de provenance à côté, revue exacte).
 Complétée au tour suivant (revue MC21-L, constat MC21-L-1) : traces exactes de Microsoft dans les trois fichiers.
@@ -88,7 +88,7 @@ n'est pas établi ; les autres ne sont pas nécessaires (trois versions de Visio
 ## Complément de recherche du 12 octobre 2026
 
 Les recherches effectuées lors des corrections de l’audit sont décrites dans
-`CORRECTIONS_AUDIT_2026-10-12.md` (archivé : `git show 36ebb85d1:docs/formats/CORRECTIONS_AUDIT_2026-10-12.md`).
+`CORRECTIONS_AUDIT_2026-10-12.md` (archivé : `git show fb9fcbcf9:docs/formats/CORRECTIONS_AUDIT_2026-10-12.md`).
 MPXJ et onenote.rs ont été consultés à une révision précise ; Apache POI possède des échantillons PUB.
 Aucun de ces nouveaux échantillons tiers n’a été ajouté au corpus du produit. Le fichier PUB examiné possède
 un chemin personnel et n’a donc pas été retenu comme fichier fictif. Ces constats complètent les recherches

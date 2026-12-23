@@ -10,7 +10,8 @@
  * - accessibilite : corrections d'accessibilité (accessibilite.css), toujours devant l'apparence.
  *
  * cadre.css (barre de gauche unique de l'apparence « Frise ») suit accessibilite.css dans la même couche : elle replace ce que
- * celle-ci pose (« Rappels », bouton « Menu »). outils.css (haut des écrans et listes) suit cadre.css.
+ * celle-ci pose (« Rappels », bouton « Menu »). outils.css (haut des écrans et listes) suit cadre.css, puis
+ * reglages.css (Paramètres et Studio).
  *
  * Une règle hors couche passerait devant toutes les autres : refusé par tests/unit-web/charte-apparence.test.ts.
  */
@@ -21,3 +22,4 @@
 @import './accessibilite.css' layer(accessibilite);
 @import './cadre.css' layer(accessibilite);
 @import './outils.css' layer(accessibilite);
+@import './reglages.css' layer(accessibilite);
