@@ -188,7 +188,8 @@ l'autre ; seul le dernier écrit.
    Une preuve n'est jamais gardée, ni écrite au Journal. Une copie signée par un inconnu n'est lue en entier qu'après l'accord de la personne,
    qui voit le repère du signataire. Chaque copie passe ensuite tous les contrôles d'un fichier reçu (`POSPROJET.md`).
 3. **Reprendre** (`projectcopy.take`) : tout est relu et contrôlé de nouveau ; la fiche passe à cet Espace de travail ; puis une seule transaction
-   écrit le projet, son dossier, sa clé et le motif. Un échec avant la fin remet la fiche d'avant.
+   écrit le projet, son dossier, sa clé et le motif. Un échec avant la fin remet la fiche d'avant. Si le dossier est parti entre-temps, la reprise
+   reste notée comme pas finie (`project_takes_begun`) : elle se refait, et le motif est de nouveau demandé.
 
 | La copie, comparée à ce qui est ici | Ce qui est proposé |
 |---|---|
@@ -196,11 +197,21 @@ l'autre ; seul le dernier écrit.
 | elle contient tout l'historique d'ici, et plus | elle met le projet à jour ; continuer sans elle est refusé |
 | chacune a des événements que l'autre n'a pas | les deux sont montrées, avec leurs dates et ce que chacune a de plus ; rien n'est choisi d'office |
 | plus ancienne, ou déjà connue | elle n'est pas montrée |
+| faite par un inconnu, pas encore reconnu | rien n'est choisi d'office ; continuer sans elle demande de le dire |
 
 **Deux suites.** Celle qui n'est pas choisie reste dans le dossier. Si c'est celle d'ici, sa copie y est d'abord écrite et relue. Ses événements
 restent au Journal chaîné, dont rien n'est jamais retiré, mais ne comptent plus dans le projet (`project_events_aside`). Le même geste rouvre
 cette copie, « mise de côté », et peut la faire continuer. Les copies mises de côté restent tant que la personne ne les retire pas, même après un
 effacement définitif **d'un élément** du projet ; l'effacement du projet entier les retire.
+
+Ce qu'une copie ne porte jamais reste sur le poste, et l'écran le compte avant le choix : liens vers un autre projet et brouillons tirés d'un
+enregistrement (`project_rows_aside`, remis en place si la suite revient), temps, notes privées, affectations et enregistrements des éléments
+retirés. Les documents que seule cette suite connaît ne sont pas copiés : leurs fichiers restent où ils sont, et ceux de l'Espace de travail sont
+inscrits (`project_files_aside`) pour ne pas passer pour des fichiers sans propriétaire. Tout part avec l'effacement du projet.
+
+**Suppressions définitives.** Faite dans la suite reprise, elle s'applique ici : le contenu et ses traces au Journal partent. Faite ici alors que
+la copie choisie contient encore l'élément, elle est rappelée avant le choix, avec le titre : il reviendra. Un projet supprimé pour de bon ici ne
+peut plus y revenir.
 
 **Fichiers.** Aucun n'est copié ni déplacé : ceux du dossier sont rattachés par leur contenu. Un fichier absent est nommé. Les anciennes versions
 des documents restent sur l'autre poste, et sont notées comme telles pour que la sauvegarde ne les réclame pas (chantier `magasin-chiffre`).
@@ -212,7 +223,7 @@ revient. À son contrôle suivant, le poste d'avant voit que la fiche a changé 
 de la clé l'en empêchera. L'enveloppe de secours devient celle du nouvel Espace de travail : la feuille de l'ancien n'ouvre plus ce fichier de clé.
 
 **Refusés** : projet à la corbeille, donné, prêté ou rendu ; copie abîmée, d'un autre dossier ou d'une autre clé ; postes de versions différentes,
-avec la version à installer et sur quel poste ; plus de 40 copies ou de 6 suites différentes : les plus récentes sont vues, et c'est dit.
+avec la version à installer et sur quel poste ; plus de 200 copies ou de 6 suites différentes : elles ne sont pas toutes regardées, et c'est dit.
 
 ## La base est la référence
 
@@ -239,7 +250,7 @@ qui porterait à plus de 32 le nombre d'anciennes clés : il reste toujours de q
 nouveau fichier de clé. L'ancien reste à côté ; `former` rend les clés de ces anciens fichiers que l'on sait ouvrir. Ceux que la base connaît sont lus d'abord, puis 32 autres au plus ; s'il en reste, c'est dit.
 Une sauvegarde restaurée « comme copie » ne dépose rien tant que la personne n'a pas repris un dossier.
 
-**Dossier repris sans lire ses copies** (« Retrouver le dossier… » sur un dossier dont le fichier de clé manque ou ne se lit pas) : nouvel
+**Dossier repris sans lire ses copies** (« Retrouver le dossier… » sur un dossier dont le fichier de clé manque, ne se lit pas, ou ne s'ouvre par aucune preuve) : nouvel
 identifiant aussi. L'ancien fichier de clé et ses copies restent, car eux seuls permettent à la personne d'avant de les relire. Rien ne les retire tout seul. L'écran propose de les
 effacer, une fois la copie d'aujourd'hui relue, en disant ce qui sera perdu.
 
