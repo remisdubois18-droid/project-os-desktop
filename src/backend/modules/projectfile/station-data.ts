@@ -22,7 +22,7 @@ export function stationDataOf(modules: readonly BackendModule[]): { tables: stri
     for (const t of m.replication?.unservedTables ?? []) unservedTables.add(t);
     for (const d of m.replication?.stationFileDirs ?? []) {
       if (isShortNameAlias(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » : nom court de Windows (forme 8.3, \`~N\`) refusé au premier niveau de files/ (module ${m.id}).`);
-      if (isReservedFilesEntry(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » désigne le magasin des contenus de l’espace (module ${m.id}).`);
+      if (isReservedFilesEntry(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » désigne le magasin des contenus de l’Espace de travail (module ${m.id}).`);
       fileDirs.add(d);
     }
     for (const k of m.replication?.stationEventKinds ?? []) eventKinds.add(k);

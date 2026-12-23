@@ -111,7 +111,7 @@ export function databaseKeyBySheet(secret: RecoverySecret, file: WorkspaceKeyFil
   if (key) return key;
   const sheet = recoverySheetOf(file);
   if (sheet && block?.publicKey !== secret.publicKey) throw wrongSheet(sheet);
-  throw new PosError('VALIDATION', 'Aucune clé de secours n’ouvre l’espace de cette copie : il faut le mot de passe de l’espace.', { sheetRefused: 'none' });
+  throw new PosError('VALIDATION', 'Aucune clé de secours n’ouvre l’Espace de travail de cette copie : il faut le mot de passe de l’Espace de travail.', { sheetRefused: 'none' });
 }
 
 /**

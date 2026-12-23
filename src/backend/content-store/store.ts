@@ -131,7 +131,7 @@ export function displayName(name: string): string {
 const COMPONENT_TOO_LONG = Symbol('composant trop long');
 /** Refus d'un composant trop long du chemin de l'espace (revue MC66-K-1) : la règle et le remède, même texte partout. */
 export const COMPONENT_TOO_LONG_MESSAGE =
-  'un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom.';
+  'un nom de dossier du chemin de l’Espace de travail dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom.';
 
 /** Erreur du système de fichiers rendue au contrat (revue MC48-K-8) : jamais une erreur Node brute. */
 export function fsError(e: unknown, what: string): PosError {
@@ -225,8 +225,8 @@ function workspaceMissing(w: Walk | null): boolean {
   return !!w && w.stoppedAt !== null && w.stoppedAt < w.given - 2;
 }
 
-const WORKSPACE_MISSING = 'Dossier de l’espace introuvable (déplacé, retiré, ou lien sans cible) : rien n’est lu ni écrit.';
-const WORKSPACE_NOT_DIR = 'Le chemin de l’espace mène à un fichier, pas à un dossier : rien n’est lu ni écrit.';
+const WORKSPACE_MISSING = 'Dossier de l’Espace de travail introuvable (déplacé, retiré, ou lien sans cible) : rien n’est lu ni écrit.';
+const WORKSPACE_NOT_DIR = 'Le chemin de l’Espace de travail mène à un fichier, pas à un dossier : rien n’est lu ni écrit.';
 
 /** Erreur d'un espace introuvable : absent (`NOT_FOUND`) ou fichier à sa place (`VALIDATION`, revue MC54-L-5). */
 function workspaceError(w: { notDir: boolean } | null): PosError {
@@ -244,7 +244,7 @@ function workspaceOffError(workspace: string): PosError | null {
     const code = (e as { code?: string }).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return workspaceError(null);
     // Boucle de liens à la place de l'espace (revue MC57-K-3) : refus dit, jamais `INTERNAL (ELOOP)`.
-    if (code === 'ELOOP') return new PosError('VALIDATION', `Chemin de l’espace : boucle de liens, refusé.`);
+    if (code === 'ELOOP') return new PosError('VALIDATION', `Chemin de l’Espace de travail : boucle de liens, refusé.`);
     throw e;
   }
 }
@@ -275,7 +275,7 @@ export function pathComponentTooLong(path: string, platform: NodeJS.Platform = p
  */
 function requireComponentLengths(path: string): void {
   if (pathComponentTooLong(path)) {
-    throw Object.assign(new Error('Composant du chemin de l’espace trop long.'), { code: 'ENAMETOOLONG', [COMPONENT_TOO_LONG]: true });
+    throw Object.assign(new Error('Composant du chemin de l’Espace de travail trop long.'), { code: 'ENAMETOOLONG', [COMPONENT_TOO_LONG]: true });
   }
 }
 
@@ -305,7 +305,7 @@ function removeTemporary(path: string): boolean {
 function requireRealDir(path: string, label: string): void {
   const st = lstatOrNull(path);
   if (!st) return;
-  if (st.isSymbolicLink()) throw new PosError('VALIDATION', `${label} est un lien : refusé (jamais d’écriture hors de l’espace).`);
+  if (st.isSymbolicLink()) throw new PosError('VALIDATION', `${label} est un lien : refusé (jamais d’écriture hors de l’Espace de travail).`);
   if (!st.isDirectory()) throw new PosError('VALIDATION', `${label} : un fichier occupe ce chemin.`);
 }
 
@@ -567,7 +567,7 @@ export class WorkspaceContentStore implements FilesPort, KeptContents {
 
   /** Erreur d'un contenu introuvable : l'espace entier (absent ou fichier), ou le contenu, abîmé ou absent (revues MC53-L-4, MC54-L-5). */
   private static absent(found: Located, fileName: string | null = null): PosError {
-    return found.workspace ?? found.refused ?? new PosError('NOT_FOUND', `Contenu absent du magasin de l’espace${fileName === null ? '' : ` (${shown(fileName)})`}.`);
+    return found.workspace ?? found.refused ?? new PosError('NOT_FOUND', `Contenu absent du magasin de l’Espace de travail${fileName === null ? '' : ` (${shown(fileName)})`}.`);
   }
 
   has(ref: FileRef): boolean {
@@ -640,7 +640,7 @@ export class WorkspaceContentStore implements FilesPort, KeptContents {
       if (seg.length > 255 || Buffer.byteLength(seg, 'utf8') > 255 || !isSafeFileRefName(seg)) throw new PosError('VALIDATION', `Segment de chemin non portable : ${shown(seg)}.`);
     }
     if (isShortNameAlias(parts[1]!)) throw new PosError('VALIDATION', 'Nom court de Windows (forme 8.3, `~N`) refusé au premier niveau de files/.');
-    if (isUnderContentsDir(relativePath) || isReservedFilesEntry(parts[1]!)) throw new PosError('VALIDATION', 'Chemin réservé au magasin des contenus de l’espace.');
+    if (isUnderContentsDir(relativePath) || isReservedFilesEntry(parts[1]!)) throw new PosError('VALIDATION', 'Chemin réservé au magasin des contenus de l’Espace de travail.');
     if (this.stationDirs.has(resolvedFilesSegment(parts[1]!))) throw new PosError('VALIDATION', `Chemin dans un dossier propre au poste (${shown(parts[1]!)}) : refusé.`);
     return parts.slice(1);
   }
@@ -694,7 +694,7 @@ export class WorkspaceContentStore implements FilesPort, KeptContents {
           st = lstatBig(cur);
           if (!st) throw new PosError('NOT_FOUND', `${label} a disparu pendant l’écriture : rien n’est écrit.`);
         }
-        if (st.isSymbolicLink()) throw new PosError('VALIDATION', `${label} est un lien : refusé (jamais d’écriture hors de l’espace).`);
+        if (st.isSymbolicLink()) throw new PosError('VALIDATION', `${label} est un lien : refusé (jamais d’écriture hors de l’Espace de travail).`);
         if (!st.isDirectory()) throw new PosError('VALIDATION', `${label} : un fichier occupe ce chemin.`);
         requireTrustedDir(cur, 'write', st);
         chain.push(cur);

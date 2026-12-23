@@ -47,7 +47,7 @@ export const defaultRestoreAsCopy = (info: BackupInspection, freshStation = fals
 
 /** Phrase du refus du service (`backup/archive.ts`), dite avant la validation plutôt qu'après. */
 const sharedCopyWarning = (n: number): string =>
-  `Cette sauvegarde ne contient pas les documents rangés dans le « Dossier des documents » partagé de l’entreprise (${plural(n, 'document', 'documents')}) : une copie (nouvel espace) ne peut pas les retrouver. Restaurez sans créer de copie.`;
+  `Cette sauvegarde ne contient pas les documents rangés dans le « Dossier des documents » partagé de l’entreprise (${plural(n, 'document', 'documents')}) : une copie (nouvel Espace de travail) ne peut pas les retrouver. Restaurez sans créer de copie.`;
 
 /** Choix du mode de restauration et nom de la copie. */
 export function RestoreModeSection({ info, asCopy, name, onMode, onName }: { info: BackupInspection; asCopy: boolean; name: string; onMode: (copy: boolean) => void; onName: (name: string) => void }) {
@@ -72,8 +72,8 @@ export function RestoreModeSection({ info, asCopy, name, onMode, onName }: { inf
       )}
       <p className="hint">
         {asCopy
-          ? 'Nouvel identifiant d’espace et nom distinct : la copie ne se confond pas avec l’espace d’origine s’il existe encore. Tout l’historique est conservé ; la restauration y est inscrite.'
-          : 'Même identifiant que l’espace sauvegardé : pour reprendre un espace perdu ou sur un nouveau poste. Si l’original existe encore, les deux porteront le même identifiant.'}
+          ? 'Nouvel identifiant d’Espace de travail et nom distinct : la copie ne se confond pas avec l’Espace de travail d’origine s’il existe encore. Tout l’historique est conservé ; la restauration y est inscrite.'
+          : 'Même identifiant que l’Espace de travail sauvegardé : pour reprendre un Espace de travail perdu ou sur un nouveau poste. Si l’original existe encore, les deux porteront le même identifiant.'}
       </p>
       {asCopy && (
         <FormField label="Nom de la copie" htmlFor={nameId} required>
@@ -99,7 +99,7 @@ export function DocumentsFolderField({ id, value, busy, error, onChange, onChoos
         label="Dossier des documents partagé de l’entreprise"
         htmlFor={id}
         required
-        hint="Les documents de cet espace sont rangés dans un dossier partagé de l’entreprise, pas dans la sauvegarde. Indiquez où se trouve ce dossier sur ce poste (lecteur réseau ou dossier synchronisé) : il doit être joignable et vous devez pouvoir y écrire. Sans lui, la sauvegarde ne peut pas être restaurée sur ce poste."
+        hint="Les documents de cet Espace de travail sont rangés dans un dossier partagé de l’entreprise, pas dans la sauvegarde. Indiquez où se trouve ce dossier sur ce poste (lecteur réseau ou dossier synchronisé) : il doit être joignable et vous devez pouvoir y écrire. Sans lui, la sauvegarde ne peut pas être restaurée sur ce poste."
       >
         <div className="input-row">
           <input id={id} value={value} onChange={(e) => onChange(e.target.value)} required />
@@ -123,16 +123,16 @@ export function RestoredWorkspace({ done }: { done: RestoreResult }) {
         <p>
           {done.copiedFrom ? (
             <>
-              Copie « {done.workspace.name} » de l’espace « {done.copiedFrom.name} » restaurée dans :
+              Copie « {done.workspace.name} » de l’Espace de travail « {done.copiedFrom.name} » restaurée dans :
             </>
           ) : (
-            <>L’espace « {done.workspace.name} » a été restauré à l’identique dans :</>
+            <>L’Espace de travail « {done.workspace.name} » a été restauré à l’identique dans :</>
           )}
           <br />
           <span className="backup-path">{done.directory}</span>
         </p>
         {done.copiedFrom && (
-          <p className="muted">Nouvel identifiant d’espace : la copie ne se confond pas avec l’original. Tout l’historique est conservé ; la restauration y est inscrite.</p>
+          <p className="muted">Nouvel identifiant d’Espace de travail : la copie ne se confond pas avec l’original. Tout l’historique est conservé ; la restauration y est inscrite.</p>
         )}
         <p>
           <SummaryLine summary={done.summary} />
@@ -265,7 +265,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
 
   const chooseDirectory = () =>
     run('Choix du dossier…', async () => {
-      const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel créer l’espace restauré', purpose: 'workspaceLocation' });
+      const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel créer l’Espace de travail restauré', purpose: 'workspaceLocation' });
       if (parent && inspection) setDirectory(joinPath(parent, `${inspection.workspace.name} (restauré)`.replace(/[<>:"/\\|?*]/g, ' ')));
     });
 
@@ -306,7 +306,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
   /** Sauvegarde antérieure au chiffrement restaurée : mot de passe à choisir avant de l'ouvrir (SEC-N02). */
   const [protect, setProtect] = useState(false);
   const openRestored = () =>
-    run('Ouverture de l’espace restauré…', async () => {
+    run('Ouverture de l’Espace de travail restauré…', async () => {
       if (!done) return;
       try {
         // Mot de passe oublié : la même feuille ouvre l'espace restauré, et un nouveau mot de passe y est aussitôt demandé.
@@ -320,7 +320,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
       onClose();
     });
   const openProtected = (password: string, remember: boolean) =>
-    run('Protection et ouverture de l’espace restauré…', async () => {
+    run('Protection et ouverture de l’Espace de travail restauré…', async () => {
       if (!done) return;
       await call('workspace.open', { directory: done.directory, protectWithPassword: password, ...(remember ? { rememberOnStation: true } : {}) });
       onClose();
@@ -329,19 +329,19 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
   if (done) {
     return (
       <Modal
-        title="Espace restauré"
+        title="Espace de travail restauré"
         onClose={close}
         footer={
           <>
             <Button onClick={close}>Fermer</Button>
             <Button variant="primary" onClick={() => void openRestored()} disabled={!!busy}>
-              Ouvrir l’espace restauré
+              Ouvrir l’Espace de travail restauré
             </Button>
           </>
         }
       >
         <RestoredWorkspace done={done} />
-        {words && <p data-restored-with-sheet>Votre clé de secours ouvrira cet espace. Vous choisirez aussitôt un nouveau mot de passe.</p>}
+        {words && <p data-restored-with-sheet>Votre clé de secours ouvrira cet Espace de travail. Vous choisirez aussitôt un nouveau mot de passe.</p>}
         {protect && <ProtectWorkspacePrompt directory={done.directory} busy={!!busy} onProtect={(pw, remember) => void openProtected(pw, remember)} onCancel={() => setProtect(false)} />}
         {busy && <OperationProgress key={busy} label={busy} progress={progress} />}
         <ErrorBanner error={error} />
@@ -429,10 +429,10 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
         )}
         {wsPwNeeded && (
           <FormField
-            label="Mot de passe de l’espace sauvegardé"
+            label="Mot de passe de l’Espace de travail sauvegardé"
             htmlFor={wsPwId}
             required
-            hint="Cette sauvegarde ne contient pas la clé des données de l’espace : le mot de passe de l’espace, choisi à sa création, permet de l’ouvrir."
+            hint="Cette sauvegarde ne contient pas la clé des données : le mot de passe de l’Espace de travail, choisi à sa création, permet de l’ouvrir."
           >
             <input id={wsPwId} type="password" autoComplete="off" autoFocus={backTo !== null} value={wsPassword} onChange={(e) => setWsPassword(e.target.value)} required />
           </FormField>
@@ -460,7 +460,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
                 </Button>
               </>
             ) : (
-              <p>Aucune clé de secours n’ouvre cette sauvegarde : elle ne s’ouvre qu’avec {wsPwNeeded ? 'le mot de passe de l’espace' : 'son mot de passe'}. Personne ne peut le retrouver.</p>
+              <p>Aucune clé de secours n’ouvre cette sauvegarde : elle ne s’ouvre qu’avec {wsPwNeeded ? 'le mot de passe de l’Espace de travail' : 'son mot de passe'}. Personne ne peut le retrouver.</p>
             )}
           </MoreHelp>
         )}
@@ -474,10 +474,10 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
             </section>
             <RestoreModeSection info={inspection} asCopy={asCopy} name={name} onMode={setAsCopy} onName={setName} />
             <FormField
-              label="Dossier du nouvel espace"
+              label="Dossier du nouvel Espace de travail"
               htmlFor={dirId}
               required
-              hint="Dossier inexistant ou vide. Aucun espace existant n’est jamais remplacé."
+              hint="Dossier inexistant ou vide. Aucun Espace de travail existant n’est jamais remplacé."
             >
               <div className="input-row">
                 <input id={dirId} value={directory} onChange={(e) => setDirectory(e.target.value)} required />
