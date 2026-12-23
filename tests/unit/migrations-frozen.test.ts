@@ -14,6 +14,7 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { encodeStartRank } from '../../src/backend/modules/core/migrations';
 import { allJsonGuards } from '../../src/backend/workspace/json-guards';
 import { chainHash, extendEventChain, payloadHash } from '../../src/backend/workspace/event-chain';
+import { markProjectsKeyDue } from '../../src/backend/workspace/project-keys';
 import { frozenDefaultListId } from '../../src/backend/modules/checklists/migrations';
 import { cutStartName, planStartColumns, startColumnId, startViewsOf } from '../../src/backend/modules/boards/migrations';
 
@@ -446,6 +447,8 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0013_contents': 'efb50cdb15f95e3179fd043ff419628d7f563ee5fb3555b8d4637d92649abc80',
   // D-485 : suite d'un projet gardée à part à sa reprise ; tables et colonne créées vides, aucune lecture.
   'projectcopy.0003_take_over': 'c17143492d6ed14e263c5fc6934c7baa4fbb1cf145282de18f58a1a0b67dc715',
+  // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
+  'projectcopy.0004_renewal': 'cf7cbb244b2c8d22a225cfa5a8bce82ef82c7f79eec3eb911534138e48679c68',
 };
 
 /**
@@ -467,6 +470,8 @@ const INTEGRATED_READS: Record<string, string> = {
   'boards.0004_free_columns': 'da02a827b54261a23502a2b52f28d45ff2ac6aae23fda4cfd5f4ce06e3c5f818',
   // T7a (2026-11-02) : lit les cases avant d'écrire les listes (une par carte, lignes déterministes).
   'checklists.0002_lists': '2e4b26fd0f4df462e0c3cbdf5ffe1631ee6a84da766ce6fd633f0ab0b893dc9d',
+  // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
+  'projectcopy.0004_renewal': 'b0314abbe0bc991ca2eab2cd4d15ddcc4a8aab32c0ae1ace1d0aa9b8ecb3f971',
 };
 
 /**
@@ -495,6 +500,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'boards.0004_free_columns': 'f3e8bf52a090e427f41ed987c059d39cf99c0035cf09aa566faa469687d242e0',
   // T7a (2026-11-02) : boucle sur les cartes lues, une liste déterministe par carte.
   'checklists.0002_lists': '90e0d9cf748f3cbbf335f15fef718679bf1330c28ab6581c612ff07e2b96f621',
+  // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
+  'projectcopy.0004_renewal': '4a88b4952abafa5062420b8daa8594e5d05f571b3da21214b044ed093a20a1f9',
 };
 
 /**
@@ -521,6 +528,7 @@ const INTEGRATED_HELPERS: Record<string, { fn: () => string; hash: string }> = {
   'core.0022_event_chain → chainHash': { fn: () => chainHash.toString(), hash: 'df4f7179c9942451710b9514c0d377e46fa6bd971c703dc373865322fdfe37c1' },
   'core.0022_event_chain → payloadHash': { fn: () => payloadHash.toString(), hash: '0e113bba736aff75c77538cb1a726fa9fd934fba425a47ea05f4d192b85dc662' },
   'core.0022_event_chain → extendEventChain': { fn: () => extendEventChain.toString(), hash: '05f81e1c849ab27133aa561a773289c4b1ebdc6d288b970a1ad01f7a2704f654' },
+  'projectcopy.0004_renewal → markProjectsKeyDue': { fn: () => markProjectsKeyDue.toString(), hash: 'b4f5701ff6f74fbdbcc34e9e1c5011bc6b41fce9b415de59b76597a7d1c4a902' },
 };
 
 describe('migrations livrées figées', () => {
