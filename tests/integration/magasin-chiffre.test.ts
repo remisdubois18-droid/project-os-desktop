@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SqliteDb } from '../../src/backend/db/sqlite';
-import { sealStored, STORED_BLOCK_BYTES, storedName, StoredReader } from '../../src/backend/content-store/sealed-content';
+import { sealStored, sourceBytes, STORED_BLOCK_BYTES, storedName, StoredReader } from '../../src/backend/content-store/sealed-content';
 import { CONTENTS_KEY_BYTES, CONTENTS_KEY_META, contentsKeyOf, drawContentsKey, type ContentsKey } from '../../src/backend/workspace/contents-key';
 import { isSecretRow } from '../../src/backend/workspace/recovery-file';
 import { citationTriggers, contentUse } from '../../src/backend/workspace/stored-contents';
@@ -24,7 +24,7 @@ function seal(key: ContentsKey, content: Buffer, name: string, told = { sha256: 
   const fd = openSync(clear, 'r');
   try {
     const path = join(dir, name);
-    writeFileSync(path, Buffer.concat([...sealStored(key, told, fd)]));
+    writeFileSync(path, Buffer.concat([...sealStored(key, told, sourceBytes(fd))]));
     return path;
   } finally {
     closeSync(fd);
@@ -57,9 +57,11 @@ describe('contenu chiffré', () => {
     const r = StoredReader.open(key, path, sha(content));
     expect(r.size).toBe(size);
     for (const [at, n] of [[0, Math.min(10, size)], [Math.max(0, size - 5), Math.min(5, size)], [Math.max(0, Math.min(size, STORED_BLOCK_BYTES) - 3), Math.min(6, Math.max(0, size - STORED_BLOCK_BYTES + 3), size)]] as const) {
-      expect(r.readAt(at, n).equals(content.subarray(at, at + n))).toBe(true);
+      const into = Buffer.alloc(n);
+      r.readInto(into, at);
+      expect(into.equals(content.subarray(at, at + n))).toBe(true);
     }
-    expect(() => r.readAt(size, 1)).toThrow(RangeError);
+    expect(() => r.readInto(Buffer.alloc(1), size)).toThrow(RangeError);
     r.close();
   });
 

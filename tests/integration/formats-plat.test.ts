@@ -4,7 +4,7 @@
  * versionné à plat → modification externe → divergences ; export anonymisé ; contenu actif (macros incorporées) refusé
  * sans confirmation, accepté explicitement ; document géré. UC-23 à UC-28.
  */
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -14,6 +14,7 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/document
 import { FLAT_BASIC, writeFlat } from '../fixtures/formats/flat-builder';
 import { IDENTIFYING_META, ODP_TYPE, odpContentXml, odpStylesXml, ODS_TYPE, odsContentXml, OTT_TYPE, setBookmarkText } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, readFileSync, statSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;

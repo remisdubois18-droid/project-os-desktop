@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { ReadFailed } from '../../components/query-state';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ExtensionScope } from '../../../core/contracts/api/extensions';
@@ -15,6 +16,10 @@ import { EMPTY_SCOPE, ScopeFields, toScope, type ScopeDraft } from './CodePanel'
 export function PolicyPanel() {
   const toast = useToast();
   const policy = useQuery(() => call('extensions.policy'), [], (n) => n.some((x) => x.entityKind === 'extension'));
+  /** Politique non lue : rien ne s'enregistre, sinon les éditeurs approuvés et le plafond seraient remplacés par du vide. */
+  // Une relecture en échec ferme aussi le formulaire : repartir d'une politique ancienne retirerait un éditeur approuvé depuis.
+  const unread = !policy.data || policy.failed;
+  const [open, setOpen] = useState(false);
   const [require, setRequire] = useState(true);
   const [approved, setApproved] = useState<{ fingerprint: string; name: string }[]>([]);
   const [fingerprint, setFingerprint] = useState('');
@@ -51,9 +56,10 @@ export function PolicyPanel() {
     }
   };
   return (
-    <details className="card extension-policy">
+    <details className="card extension-policy" open={open || !!policy.error} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Politique de signature de l’espace</summary>
-      <ErrorBanner error={error ?? policy.error} />
+      <ErrorBanner error={error} />
+      {policy.error && <ReadFailed what="la politique des extensions" error={policy.error} onRetry={policy.reload} stale={!!policy.data} />}
       <p className="small muted">
         La signature atteste l’identité de la clé de l’éditeur et l’intégrité du paquet ; elle n’accorde aucune permission. Par défaut, toute extension
         non signée est refusée. Si vous décochez la case, une extension non signée s’installe seulement sur votre consentement explicite et reste
@@ -61,6 +67,7 @@ export function PolicyPanel() {
         reconnu », et, tant que la signature est exigée, son installation demande d’approuver son empreinte après l’avoir comparée à celle que
         l’éditeur vous a communiquée.
       </p>
+      <fieldset className="extension-policy-fields" disabled={unread}>
       <label>
         <input
           type="checkbox"
@@ -143,7 +150,7 @@ export function PolicyPanel() {
             )}
             <Button
               size="sm"
-              disabled={!ceilPermission || (!isUnscopedPermission(ceilPermission) && !toScope(ceilScope))}
+              disabled={!projects.data || !ceilPermission || (!isUnscopedPermission(ceilPermission) && !toScope(ceilScope))}
               onClick={() => {
                 const scope: ExtensionScope = isUnscopedPermission(ceilPermission) ? { kind: 'workspace' } : toScope(ceilScope)!;
                 void saveCeiling([...ceiling, { permission: ceilPermission, scope }]).then(() => {
@@ -160,6 +167,7 @@ export function PolicyPanel() {
           </div>
         </>
       )}
+      </fieldset>
       <div className="banner banner-info">
         Réseau : le courtier limite une extension aux hôtes déclarés et accordés, mais il ne peut pas vérifier ce qu’elle fait des données envoyées, ni
         qu’elle n’utilise pas un service d’intelligence artificielle. Une sortie d’IA destinée à l’état officiel doit passer par une proposition validée

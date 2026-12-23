@@ -197,7 +197,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
   };
 
   if (projects.error) return <ErrorBanner error={projects.error} />;
-  if (!projects.data || !methods.data) return <Spinner />;
+  if (!projects.data || !methods.data) return methods.failed ? null : <Spinner />;
 
   return (
     <div className="imports-wizard">

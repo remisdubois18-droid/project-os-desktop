@@ -112,7 +112,7 @@ describe('quand', () => {
     expect(inside()).toEqual(after);
   });
 
-  it('travail continu : une copie quand même au bout du temps fixé', async () => {
+  it('travail continu : une copie quand même au bout du temps fixé', { timeout: 60_000 }, async () => {
     Object.assign(COPY_TIMES, { tickMs: 20, idleMs: 60_000, atMostMs: 300, calmMs: 0, openMs: 3600_000 });
     await call(a.app, 'workspace.close', {});
     const before = copies().length;
@@ -120,10 +120,13 @@ describe('quand', () => {
     Object.assign(COPY_TIMES, { openMs: 0 });
     // L'ouverture a mis le projet en attente ; un changement le remet au régime ordinaire.
     await update();
-    await vi.waitFor(async () => {
+    // Une copie recommence si le projet change pendant qu'elle se fait : les changements s'espacent jusqu'à lui en laisser le temps, même sur
+    // une machine lente, sans jamais approcher le temps de calme qui la lancerait autrement.
+    for (let pause = 50; copies().length <= before + 1 && pause < 4_000; pause *= 1.3) {
       await work('Encore');
-      expect(copies().length).toBeGreaterThan(before + 1);
-    }, { timeout: 5_000, interval: 50 });
+      await new Promise((done) => setTimeout(done, pause));
+    }
+    expect(copies().length).toBeGreaterThan(before + 1);
   });
 
   it('à la fermeture de l’Espace de travail, ce qui a changé part avant ; rien n’a changé, rien n’est écrit', async () => {

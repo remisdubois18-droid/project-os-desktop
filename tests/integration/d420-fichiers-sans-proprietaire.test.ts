@@ -18,6 +18,7 @@ import { fileChecksFinished } from '../../src/backend/workspace/file-checks';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { versionSurDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let now = new Date('2026-12-17T08:00:00.000Z');
@@ -60,7 +61,6 @@ async function scene(app: BackendApp, directory: string) {
   writeFileSync(join(env.root, 'piece.txt'), 'pièce jointe');
   await app.call('cardfile.add', { itemId: card.id, sourcePath: join(env.root, 'piece.txt') });
   const db = app.requireSession().db;
-  const keptVersion = db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', kept.item.id)!.relative_path;
   const cardPath = db.get<{ relative_path: string }>('SELECT relative_path FROM card_files WHERE item_id = ?', card.id)!.relative_path;
 
   // Document supprimé définitivement : ses événements restent ; un fichier posé ensuite dans son dossier n'est jamais touché.
@@ -82,17 +82,19 @@ async function scene(app: BackendApp, directory: string) {
   for (const f of written) cpSync(join(files, f), join(saved, f));
   ok(await app.invoke('batch.abort', { id }));
   for (const f of written) cpSync(join(saved, f), join(files, f));
-  expect(written.length).toBeGreaterThanOrEqual(4);
+  // Leurs deux copies de travail : les versions sont dans le magasin chiffré.
+  expect(written).toHaveLength(2);
 
   // Version orpheline d'un document connu, pièce de carte orpheline, temporaire d'import ; fichier de la personne près de la copie de travail.
   const keptDir = `files/documents/${kept.item.id}`;
+  mkdirSync(join(directory, keptDir, 'versions'), { recursive: true });
   writeFileSync(join(directory, keptDir, 'versions', 'v9-Compte rendu.docx'), 'version jamais validée');
   writeFileSync(join(directory, 'files', 'cards', card.id, `${randomUUID()}-perdu.txt`), 'pièce jamais validée');
   writeFileSync(join(directory, 'files', 'documents', `.import-${randomUUID()}.project-os-tmp`), 'temporaire');
   writeFileSync(join(directory, keptDir, 'Ma copie à moi.docx'), 'fichier de la personne');
   // Même fichier que la pièce citée, sous un autre nom (lien physique) ; nom cité réécrit en forme Unicode décomposée.
   linkSync(join(directory, cardPath), join(directory, 'files', 'cards', card.id, `${randomUUID()}-double.txt`));
-  return { project, kept, keptVersion, keptDir, cardPath, card, written: written.map((f) => `files/${f}`), purgedDir: `files/documents/${purged.item.id}` };
+  return { project, kept, keptDir, cardPath, card, written: written.map((f) => `files/${f}`), purgedDir: `files/documents/${purged.item.id}` };
 }
 
 describe('D-420 : fichiers sans propriétaire', () => {
@@ -115,7 +117,9 @@ describe('D-420 : fichiers sans propriétaire', () => {
     const copy = await app.call('backup.restore', { path: archive, directory: join(env.root, 'copie'), copy: {}, password: PASSWORD });
     const restored = tree(join(copy.directory, 'files')).map((f) => `files/${f}`);
     for (const o of orphans) expect(restored).not.toContain(o);
-    for (const k of [s.keptVersion, s.cardPath, `${s.keptDir}/Ma copie à moi.docx`, `${s.purgedDir}/Mon brouillon.docx`]) expect(restored).toContain(k);
+    // La version, chiffrée, puis le reste à sa place.
+    expect(restored.filter((f) => f.startsWith('files/.contents/'))).toHaveLength(1);
+    for (const k of [s.cardPath, `${s.keptDir}/Ma copie à moi.docx`, `${s.purgedDir}/Mon brouillon.docx`]) expect(restored).toContain(k);
 
     // Réouverture moins de 24 h après : rien ne bouge.
     await app.call('workspace.open', { directory });
@@ -205,11 +209,9 @@ describe('D-420 : fichiers sans propriétaire', () => {
     writeFileSync(join(directory, unknown, 'versions', 'v1-cite.docx'), 'cité');
     writeFileSync(join(directory, unknown, 'autre.docx'), 'voisin');
     expect(findOrphanFiles(db, directory).map((o) => o.group)).toContain(unknown);
-    const own = db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', doc.item.id)!.relative_path;
     db.exec('DROP TRIGGER IF EXISTS document_versions_no_update');
     db.run('UPDATE document_versions SET relative_path = ? WHERE document_id = ?', `${unknown}/versions/v1-cite.docx`, doc.item.id);
-    // (La version d'origine du document, que la ligne ne cite plus, est relevée : attendu.)
-    expect(findOrphanFiles(db, directory).map((o) => o.rel).sort()).toEqual([own, other].sort());
+    expect(findOrphanFiles(db, directory).map((o) => o.rel).sort()).toEqual([other]);
   });
 
   it('relecture : un groupe ne bouge qu’en entier (renommage refusé au milieu : tout reprend sa place) ; nom de dossier court', async () => {
@@ -274,6 +276,6 @@ describe('D-420 : fichiers sans propriétaire', () => {
     expect(name.length).toBeLessThanOrEqual(60);
     expect(name.startsWith(`${doc.item.ref} Compte rendu très détaillé`)).toBe(true);
     expect(version.length).toBeLessThanOrEqual(150);
-    expect(existsSync(join(directory, version))).toBe(true);
+    expect(existsSync(versionSurDisque(app, version))).toBe(true);
   });
 });

@@ -78,7 +78,7 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
     if (focusAnswer > 0) answerRef.current?.focus();
   }, [focusAnswer]);
   const kept = useQuery(() => call('providers.answers', undefined), [], () => false);
-  const dataClasses = useQuery(() => call('assistantSettings.dataClasses', undefined).catch(() => null), [], () => false);
+  const dataClasses = useQuery(() => call('assistantSettings.dataClasses', undefined), [], () => false);
   const chosen = connections.find((c) => c.id === configId) ?? localFirst(connections);
   const mine = (kept.data ?? []).filter((a) => a.assistant === PORTFOLIO_ASSISTANT);
 

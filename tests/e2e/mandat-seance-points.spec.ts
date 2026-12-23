@@ -15,8 +15,9 @@ import type { MeetingDetail } from '../../src/core/contracts/api/meetings';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { appendToFile } from '../helpers/remplacer-fichier';
+import { abimerVersion } from './helpers/magasin';
 import { nouveauProjet } from './helpers/espaces';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -114,9 +115,7 @@ test('seance-points : point → réunion de comité préparée → Tenue → sch
   await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 1 sur 1', { timeout: 30_000 });
   await expect(slides.locator('[data-slides-keys]')).toContainText('Version 1 présentée');
   await expect(slides.locator('img[data-slide-current]')).toBeVisible();
-  const pubOpened = app.waitForEvent('window');
-  await r1.locator('[data-public-start]').click();
-  const pub = await pubOpened;
+  const pub = await ouvrirEcranPublic(app, () => r1.locator('[data-public-start]').click());
   await expect(pub.locator('#diapo')).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await pub.locator('#diapo').getAttribute('src')) ?? '').toMatch(/^data:image\/jpeg/);
   await shot(page, 'mandat-seance-points-schema');
@@ -160,7 +159,7 @@ test('seance-points : panne — pièce du point altérée (dite, non jointe), sa
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   const { projectId, support, planning } = await preparer(page, s);
-  appendToFile(planning.versions[0]!.absolutePath, 'altération');
+  await abimerVersion(page, planning.versions[0]!);
   const r1 = await preparerDepuisLePoint(page);
   await expect(page.getByText(/« Planning de déploiement » non jointe : le fichier de la version 1 a été altéré ou a disparu/)).toBeVisible();
   const dossier = r1.locator('[data-seance-dossier]');

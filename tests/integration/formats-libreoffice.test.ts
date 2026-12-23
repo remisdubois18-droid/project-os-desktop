@@ -19,7 +19,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -39,6 +39,7 @@ import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { LIBVISIO_SAMPLES, TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { copyFileSync, existsSync, readFileSync } from '../../src/backend/util/fs';
 
 // LibreOffice réel du poste (sans la variable qui désignerait un convertisseur simulé) ; cherché seulement sous Linux :
 // ailleurs, rien n'est lancé au chargement du fichier (MC39-L-2).

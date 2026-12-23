@@ -1,5 +1,5 @@
 /** Tests des invariants du stockage ONE avec octets fictifs ; ils ne prouvent pas la lecture du format. */
-import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocumentService } from '../../src/backend/modules/documents/service';
@@ -12,6 +12,7 @@ import { ONE_ENGINE_REVISION, ONE_ENGINE_VERSION, ONE_LIMITS, ONE_PROTOCOL, type
 import * as processRunner from '../../src/backend/util/external-process';
 import * as isolation from '../../src/backend/util/one-isolation';
 import { oneStatus, readOne, snapshotOne, type OneReaderVerification } from '../../src/backend/modules/documents/one';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv, app: BackendApp, service: DocumentService, projectId: string, path: string;
 let verification: OneReaderVerification | undefined;

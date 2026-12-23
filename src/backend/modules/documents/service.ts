@@ -18,8 +18,9 @@
  */
 import { noteImportedOrigin } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
-import { mkdirSync, readFileSync, rmSync } from '../../util/fs';
-import { basename, dirname, extname, join } from 'node:path';
+import { readFileSync, rmSync } from '../../util/fs';
+import { ensureFolderOf } from '../../util/temp-files';
+import { basename, dirname, extname } from 'node:path';
 import type { Binding, DocumentDetail, DocumentVersion, GenerationReport, TemplateSlot } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -162,10 +163,9 @@ export class DocumentService extends DocumentReuse {
         const built = merge ? applyMergedValues(linked, slots, merge, bindings) : linked;
         const { relativePath, fileName } = this.versionPath(details, version);
         // Dossier des versions (ou du document) remplacé par un lien : refus avant le temporaire (D229-COPIES-SANS-LIEN (4)).
-        this.assertFolderInPlace(item.id, dirname(relativePath));
-        const target = this.absWrite(relativePath);
-        mkdirSync(join(target, '..'), { recursive: true });
-        const temp = `${target}.gen`;
+        this.assertPlaceOfVersions(details);
+        const temp = this.provisional(dirname(relativePath), `.${fileName}.`);
+        ensureFolderOf(temp);
         written.push(temp);
         const rendered = adapter.render(templatePath, carry ? applyCarriedValues(built, carry.slotValues).model : built.model, temp);
         const content = readFileSync(temp);

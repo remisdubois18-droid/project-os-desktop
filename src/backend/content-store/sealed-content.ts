@@ -6,12 +6,13 @@
  * Le nom d'un contenu est tiré de son empreinte avec une clé. Ni ce nom ni l'en-tête ne disent l'empreinte, un titre ou une date.
  */
 import { createHash, createHmac, hkdfSync, randomBytes } from 'node:crypto';
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync } from 'node:fs';
 import { z } from 'zod';
 import { SHA256_HEX } from '../../core/contracts/capture';
 import { PosError } from '../../core/contracts/errors';
 import { UUID_PATTERN } from '../../core/domain/ids';
-import { BLOCK_TAG_BYTES, openBlock, sealBlock } from '../util/sealed-blocks';
+import { readSync } from '../util/fs';
+import { BLOCK_TAG_BYTES, openBlock, releaseBlock, sealBlock } from '../util/sealed-blocks';
 import { CONTENTS_KEY_BYTES, type ContentsKey } from '../workspace/contents-key';
 
 export const STORED_FORMAT = 'project-os/workspace-content';
@@ -58,11 +59,17 @@ export const storedName = (key: ContentsKey, sha256: string): string => createHm
 const fileKey = (key: ContentsKey, h: StoredHeader): Buffer => derive(key, Buffer.from(h.salt, 'base64'), 'contenu', h.format, h.formatVersion, h.keyId, h.name, h.size);
 const blockCount = (size: number): number => Math.max(1, Math.ceil(size / STORED_BLOCK_BYTES));
 
+/** D'où viennent les octets à fermer : remplit `into` depuis `position` ; faux si la source s'arrête avant. */
+export type BytesSource = (into: Buffer, position: number) => boolean;
+/** `fd` : ouvert par `util/fs.ts`. */
+export const sourceBytes = (fd: number): BytesSource => (into, position) => readFully(fd, into, position);
+export const bufferBytes = (bytes: Buffer): BytesSource => (into, position) => bytes.copy(into, 0, position) === into.length;
+
 /**
- * Ferme le contenu lu dans `fd`, bloc après bloc. Son empreinte et sa taille sont connues d'avance : un fichier qui a changé depuis qu'elles
+ * Ferme le contenu lu dans `source`, bloc après bloc. Son empreinte et sa taille sont connues d'avance : un fichier qui a changé depuis qu'elles
  * ont été relevées est refusé après le dernier bloc, et l'appelant ne garde rien.
  */
-export function* sealStored(key: ContentsKey, content: { sha256: string; size: number }, fd: number): Generator<Buffer, void> {
+export function* sealStored(key: ContentsKey, content: { sha256: string; size: number }, source: BytesSource): Generator<Buffer, void> {
   const header: StoredHeader = {
     format: STORED_FORMAT,
     formatVersion: STORED_VERSION,
@@ -82,7 +89,7 @@ export function* sealStored(key: ContentsKey, content: { sha256: string; size: n
   for (let i = 0; i < count; i++) {
     const start = i * STORED_BLOCK_BYTES;
     const plain = block.subarray(0, Math.min(STORED_BLOCK_BYTES, content.size - start));
-    if (!readFully(fd, plain, start)) throw changed();
+    if (!source(plain, start)) throw changed();
     hash.update(plain);
     yield sealBlock(own, line, i, i === count - 1, plain);
   }
@@ -109,6 +116,8 @@ export class StoredReader {
   private readonly count: number;
   /** Derniers blocs ouverts : un lecteur d'archive revient souvent sur le même. */
   private readonly recent = new Map<number, Buffer>();
+  /** Bloc lu sur le disque, pas encore ouvert. */
+  private sealed: Buffer | null = null;
 
   private constructor(
     private readonly fd: number,
@@ -148,30 +157,37 @@ export class StoredReader {
   private block(index: number): Buffer {
     const known = this.recent.get(index);
     if (known) return known;
-    const sealed = Buffer.allocUnsafe(Math.min(STORED_BLOCK_BYTES, this.size - index * STORED_BLOCK_BYTES) + BLOCK_TAG_BYTES);
-    const whole = readFully(this.fd, sealed, this.line.length + index * (STORED_BLOCK_BYTES + BLOCK_TAG_BYTES));
-    const plain = whole ? openBlock(this.key, this.line, index, index === this.count - 1, sealed) : null;
-    if (plain === null) throw storedError('altered');
-    if (this.recent.size >= 4) this.recent.delete(this.recent.keys().next().value!);
+    const plain = this.opened(index);
+    if (this.recent.size >= 4) {
+      const [oldest, block] = this.recent.entries().next().value!;
+      this.recent.delete(oldest);
+      releaseBlock(block);
+    }
     this.recent.set(index, plain);
     return plain;
   }
 
-  /** `length` octets à partir de `position`. */
-  readAt(position: number, length: number): Buffer {
-    if (position < 0 || length < 0 || position + length > this.size) throw new RangeError('Lecture hors du contenu.');
-    const out = Buffer.allocUnsafe(length);
-    for (let done = 0; done < length; ) {
+  /** Bloc lu, contrôlé et ouvert, à la charge de l'appelant. */
+  private opened(index: number): Buffer {
+    const sealed = (this.sealed ??= Buffer.allocUnsafe(Math.min(STORED_BLOCK_BYTES, this.size) + BLOCK_TAG_BYTES)).subarray(0, Math.min(STORED_BLOCK_BYTES, this.size - index * STORED_BLOCK_BYTES) + BLOCK_TAG_BYTES);
+    const whole = readFully(this.fd, sealed, this.line.length + index * (STORED_BLOCK_BYTES + BLOCK_TAG_BYTES));
+    const plain = whole ? openBlock(this.key, this.line, index, index === this.count - 1, sealed) : null;
+    if (plain === null) throw storedError('altered');
+    return plain;
+  }
+
+  /** Remplit `into` depuis `position`. */
+  readInto(into: Buffer, position: number): void {
+    if (position < 0 || position + into.length > this.size) throw new RangeError('Lecture hors du contenu.');
+    for (let done = 0; done < into.length; ) {
       const at = position + done;
-      const from = at % STORED_BLOCK_BYTES;
-      done += this.block(Math.floor(at / STORED_BLOCK_BYTES)).copy(out, done, from, from + length - done);
+      done += this.block(Math.floor(at / STORED_BLOCK_BYTES)).copy(into, done, at % STORED_BLOCK_BYTES);
     }
-    return out;
   }
 
   /** Tout le contenu, bloc après bloc. Un contenu vide est contrôlé aussi. */
   *blocks(): Generator<Buffer, void> {
-    for (let i = 0; i < this.count; i++) yield this.block(i);
+    for (let i = 0; i < this.count; i++) yield this.opened(i);
   }
 
   close(): void {

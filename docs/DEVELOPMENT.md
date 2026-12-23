@@ -88,7 +88,8 @@ ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de constr
 - Un commit = un changement cohérent ; message en français décrivant le *pourquoi*.
 - Chaque chantier travaille sur sa branche, ouvre une PR vers `main` et met à jour la ligne de `docs/STATUS.md` qu'il
   change ; les vérifications automatiques (`.github/workflows/verifications.yml`) tournent sur chaque PR.
-- Recette Windows : `.github/workflows/recette-windows.yml`.
+- Recette Windows : `.github/workflows/recette-windows.yml`, lancée à la main. Pour ne rejouer que quelques essais : leurs fichiers, séparés
+  par une espace, dans `vitest_files`.
 - Essai sur un vrai dossier partagé (à la main seulement) : `.github/workflows/essai-dossier-partage.yml` et `tests/reseau/` ; constats et règles dans `docs/conception/DOSSIER_RESEAU_ESSAIS.md`.
 - **Navigation dans les e2e** (D-260, D-261, mise à jour pour les cinq parties D-348) : un essai (e2e, aide de
   `tests/fixtures/` ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne

@@ -1,5 +1,6 @@
 /** Schéma du module « projectcopy » (D-485). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
+import { ASIDE_USE } from '../../workspace/aside-events';
 
 export const projectcopyMigrations: Migration[] = [
   {
@@ -132,6 +133,22 @@ export const projectcopyMigrations: Migration[] = [
         -- Empreintes des postes dont les copies étaient là quand le dossier a été repris (liste JSON) : une fois relues, elles se retirent
         -- comme les nôtres, sinon rien ne les enlèverait après un effacement définitif.
         ALTER TABLE project_copy_folders ADD COLUMN inherited TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(inherited));
+      `);
+    },
+  },
+  {
+    id: 'projectcopy.0004_aside_contents',
+    description: 'Projet repris depuis son dossier : contenus cités par les fichiers d’une suite gardée à part (D-500)',
+    up(db) {
+      // La taille n'est pas notée avec le fichier : celle d'une autre citation du même contenu, sinon 0, inconnue.
+      const cite = (row: string) => `${row}sha256, '${ASIDE_USE}', ${row}path, COALESCE((SELECT c.size FROM stored_contents c WHERE c.sha256 = ${row}sha256 LIMIT 1), 0)`;
+      const drop = (row: string) => `DELETE FROM stored_contents WHERE use = '${ASIDE_USE}' AND owner_id = ${row}.path;`;
+      const add = `${drop('NEW')} INSERT INTO stored_contents (sha256, use, owner_id, size) VALUES (${cite('NEW.')});`;
+      db.exec(`
+        CREATE TRIGGER project_files_aside_content_added AFTER INSERT ON project_files_aside BEGIN ${add} END;
+        CREATE TRIGGER project_files_aside_content_changed AFTER UPDATE OF path, sha256 ON project_files_aside BEGIN ${drop('OLD')} ${add} END;
+        CREATE TRIGGER project_files_aside_content_removed AFTER DELETE ON project_files_aside BEGIN ${drop('OLD')} END;
+        INSERT INTO stored_contents (sha256, use, owner_id, size) SELECT ${cite('f.')} FROM project_files_aside f;
       `);
     },
   },

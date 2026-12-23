@@ -3,7 +3,7 @@
  * (SQLite temporaire). Étape 2 : `documents.reuseSources` et `documents.reusePlan` (lecture, aucune écriture, aucune
  * lecture du fichier de l'autre document). UC-25 (cas 3), UC-27 et UC-28 (non-régressions).
  */
-import { existsSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -11,6 +11,7 @@ import { OTHER_PROJECT_NOTE } from '../../src/core/documents/reuse';
 import { editDocx, setControlText } from '../fixtures/documents/docx-builder';
 import { b4Montage, closeProject, SENTINELS, type B4Montage } from '../fixtures/b4-reprise/montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { versionSurDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -117,7 +118,8 @@ describe('B4 mode individuel — plan d’un autre projet', () => {
     expect(await plan(closedDoc)).toEqual(reference);
     const s = app.requireSession();
     const row = s.db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', closedDoc)!;
-    const versionFile = join(s.info.directory, row.relative_path);
+    const versionFile = versionSurDisque(app, row.relative_path);
+    chmodSync(versionFile, 0o644);
     writeFileSync(versionFile, 'altéré');
     expect(await plan(closedDoc)).toEqual(reference);
     unlinkSync(versionFile);

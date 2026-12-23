@@ -8,7 +8,8 @@
  * qu'ils ne passent pas pour des fichiers sans propriétaire.
  *
  * Une version de document laisse sa place : les deux suites numérotent les leurs de la même façon, donc sous le même nom. Son fichier est
- * renommé après la transaction (`settleAsideFiles`), et le retrouve si sa suite revient.
+ * renommé après la transaction (`settleAsideFiles`), et le retrouve si sa suite revient. Dans le magasin (D-500), rien ne bouge : le contenu
+ * y est rangé sous son empreinte, et la note ci-dessous est ce qui le cite encore.
  */
 import { createHash } from 'node:crypto';
 import { existsSync } from '../util/fs';
@@ -16,12 +17,17 @@ import { join } from 'node:path';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { ensureFolderOf } from '../util/temp-files';
 import { renameWithRetrySync, requireConfinedPath } from '../util/files';
-import { checkFileOnDisk, documentsFolderOf } from './integrity';
+import { DOCUMENT_USES } from './document-contents';
+import { checkFileInPlace, documentsFolderOf } from './integrity';
+import { keptContentsOf } from './kept-contents';
+import { STORED_CONTENTS_TABLE } from './stored-contents';
 
 /** Tables du module « projectcopy ». */
 export const ASIDE_TABLE = 'project_events_aside';
 export const ROWS_ASIDE_TABLE = 'project_rows_aside';
 export const FILES_ASIDE_TABLE = 'project_files_aside';
+/** Usage de la table des contenus tenu par les fichiers mis de côté. */
+export const ASIDE_USE = 'project_aside';
 
 const present = new WeakSet<Db>();
 function hasTable(db: Db): boolean {
@@ -133,9 +139,15 @@ export function keepFileAside(db: Db, projectId: string, { path, sha256, origin 
 /** Un fichier resté à sa place et de nouveau cité par le projet n'est plus à part. */
 export function returnFiles(db: Db, projectId: string): void {
   for (const table of FILE_TABLES) db.run(`DELETE FROM ${FILES_ASIDE_TABLE} AS f WHERE of_project = ? AND origin IS NULL AND EXISTS (SELECT 1 FROM ${table} t WHERE t.relative_path = f.path AND t.sha256 = f.sha256)`, projectId);
+  db.run(
+    `DELETE FROM ${FILES_ASIDE_TABLE} AS f WHERE of_project = ? AND origin IS NULL
+       AND EXISTS (SELECT 1 FROM ${STORED_CONTENTS_TABLE} c WHERE c.use = ? AND c.sha256 = f.sha256 AND instr(f.path, '/originals/' || c.owner_id || '/') > 0)`,
+    projectId,
+    DOCUMENT_USES.original,
+  );
 }
 
-const lookAt = (directory: string, path: string, sha256: string) => checkFileOnDisk(directory, { table: 'document_versions', path, sha256, size: null });
+const lookAt = (directory: string, path: string, sha256: string) => checkFileInPlace(directory, { table: 'document_versions', path, sha256, size: null });
 const isHere = (directory: string, path: string, sha256: string): boolean => lookAt(directory, path, sha256) === null;
 
 /** Cette version, absente de sa place, est ici parmi les fichiers mis de côté : elle y reviendra. */
@@ -188,7 +200,7 @@ export function settleAsideFiles(db: Db, directory: string, requireLockOwned: ()
   for (const f of moved) {
     if (!cited(f)) continue;
     move(f.path, f.origin!, f.sha256);
-    if (isHere(directory, f.origin!, f.sha256)) forgetFileAside(db, f.path);
+    if (keptContentsOf(db)?.holds(f.sha256) || isHere(directory, f.origin!, f.sha256)) forgetFileAside(db, f.path);
   }
 }
 

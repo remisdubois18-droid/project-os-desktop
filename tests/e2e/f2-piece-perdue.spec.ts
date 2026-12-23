@@ -4,9 +4,10 @@
  * pièce perdue » (deux gestes) rendent la sauvegarde de tout le reste possible, inscrite au Journal.
  */
 import { expect, test } from '@playwright/test';
-import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { seulContenuGarde } from './helpers/magasin';
 import { appelPont } from './helpers/pont';
 
 test('pièce perdue sans copie : déclarée perdue en deux gestes, la sauvegarde du reste passe', async () => {
@@ -31,15 +32,7 @@ test('pièce perdue sans copie : déclarée perdue en deux gestes, la sauvegarde
   await app.close();
 
   // La version conservée disparaît (nettoyage du dossier, antivirus) : aucune sauvegarde n'a jamais été faite.
-  const fichiers = (d: string, out: string[] = []): string[] => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) fichiers(p, out);
-      else out.push(p);
-    }
-    return out;
-  };
-  rmSync(fichiers(join(dossier, 'files', 'documents')).find((f) => f.split(/[\\/]/).includes('versions'))!);
+  rmSync(seulContenuGarde(dossier));
 
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace F2');

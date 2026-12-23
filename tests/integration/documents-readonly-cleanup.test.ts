@@ -23,8 +23,9 @@
  * trace au journal du poste.
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readFileSync, statSync } from '../../src/backend/util/fs';
 
 const fault = vi.hoisted(() => ({ libcxx: false, refused: 0, remaining: 0, calls: 0, code: 'EBUSY' }));
 vi.mock('node:fs', async (importOriginal) => {

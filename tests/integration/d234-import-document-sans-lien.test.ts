@@ -19,7 +19,7 @@
  * recette).
  */
 import { spawnSync, spawn, type ChildProcess } from 'node:child_process';
-import { closeSync, constants, copyFileSync, existsSync, fstatSync, ftruncateSync, linkSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, ftruncateSync, linkSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, parse, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,10 @@ import { contentXml, tp, writeOdt } from '../fixtures/formats/odf-builder';
 import { redirectTmp } from '../fixtures/formats/private-tmp';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { copyFileSync, existsSync, readFileSync, statSync } from '../../src/backend/util/fs';
+
+/** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
+vi.mock('../../src/backend/workspace/document-contents', async (original) => ({ ...(await original<typeof import('../../src/backend/workspace/document-contents')>()), storesDocuments: () => false }));
 
 const hook = vi.hoisted(() => ({
   /** Chemins surveillés (le chemin choisi, parfois le fichier visé) : leurs ouvertures en lecture sont comptées. */

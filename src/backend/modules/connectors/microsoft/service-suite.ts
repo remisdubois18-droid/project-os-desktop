@@ -14,7 +14,7 @@
  *   le projet (provenance `externalSource` = Planner, `externalKey` = tâche) n'est jamais reproposée ni recréée. Lecture
  *   seule côté Microsoft : rien n'est écrit dans Planner.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from '../../../util/fs';
 import { basename, isAbsolute } from 'node:path';
 import type { M365Deposit, M365DepositPreview, M365Fetched, M365Folder, M365Place, M365Places, M365PlannerImport, M365PlannerPlan, M365PlannerPreview, M365PlannerTaskProposal } from '../../../../core/contracts/api/connectors';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';

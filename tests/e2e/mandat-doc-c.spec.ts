@@ -10,7 +10,7 @@
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
@@ -19,6 +19,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { abimerVersion } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -108,9 +109,7 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
 
   // 3. Panne : le fichier de la version est altéré pendant que la page est ouverte → refus, rien n'est écrit.
   const altere = join(envoi, 'Budget altéré.xlsx');
-  const versionPath = budget.versions[0]!.absolutePath;
-  chmodSync(versionPath, 0o644);
-  appendFileSync(versionPath, 'altération');
+  await abimerVersion(page, budget.versions[0]!);
   await stubSaveDialog(app, altere);
   await copie.click();
   await expect(docView.getByText(/altéré|empreinte/).first()).toBeVisible();
