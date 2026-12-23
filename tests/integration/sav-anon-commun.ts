@@ -16,10 +16,11 @@ import type { SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 import type { SimulatedMail } from '../helpers/simulated/mail-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { debutDeMinute } from '../helpers/minute';
+import { escapeRegExp } from '../helpers/texte-html';
 
 export const PW = 'mot-de-passe-de-test';
 /** Adresse fictive de l'export anonymisé, entière. */
-export const FICTITIOUS = new RegExp(`^personne-\\d+@${FICTITIOUS_DOMAIN.replace(/\./g, '\\.')}$`);
+export const FICTITIOUS = new RegExp(`^personne-\\d+@${escapeRegExp(FICTITIOUS_DOMAIN)}$`);
 export const PSEUDONYM = /^Personne \d+$/;
 
 export interface Dump {
