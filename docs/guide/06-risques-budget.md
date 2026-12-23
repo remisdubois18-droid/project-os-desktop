@@ -17,7 +17,8 @@ Les risques se suivent dans la rubrique **RAID** du projet, section **Risques** 
 
 - **Nouvel élément : Risque** : titre, **Probabilité**, **Impact** (listes définies par la méthode), stratégie de
   traitement ;
-- la **matrice** probabilité × impact et la liste de la section montrent les mêmes risques ; chaque niveau est écrit et
+- la liste vient d’abord, du risque le plus critique au moins critique, avec la personne en charge sous le titre ; la **matrice**
+  probabilité × impact, dessous, montre les mêmes risques ; chaque niveau est écrit et
   coloré ; un clic sur une référence ouvre la fiche ;
 - un risque incomplet apparaît parmi les « non cotés » ;
 - l’explication du calcul (score, seuils) est affichée.
@@ -38,11 +39,12 @@ RAID.
 
 - **Sélection** : « Ouverts (à faire et en cours) » par défaut, ou « Tous les états » ; chaque section donne son nombre
   (par exemple « 3 sur 4 » : trois ouverts sur quatre).
-- **Tri** : par date (les éléments sans date à la fin) ou par référence.
+- **Tri** : par niveau de risque à l’ouverture (les autres sections suivent la date), par date (les éléments sans date à la fin)
+  ou par référence.
 - Chaque élément n’apparaît qu’une fois : un type de risque reste dans « Risques », même s’il est aussi une action.
 - Colonnes : référence (un clic ouvre la fiche), titre, type, état, personne en charge, date. Pour les
   risques, cinq colonnes à l’ouverture : référence, titre, traitement, **niveau** (avec la criticité) et état. **Colonnes
-  affichées**, au-dessus du tableau, en ajoute ou en retire (type si la section en mêle plusieurs, personne en charge, date,
+  affichées**, sous le tableau, en ajoute ou en retire (type si la section en mêle plusieurs, personne en charge, date,
   **probabilité**, **impact**, **criticité**, champs de traitement) ; votre choix est gardé sur ce poste.
 
 **Traitement.** La colonne **Traitement** relie risques, actions et problèmes : pour un risque, ses actions et ses

@@ -22,6 +22,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   listes, le retard s’écrit en jours et chaque responsable a ses initiales.
 - Planning et Calendrier : ce qui est bloqué se voit en rouge, avec une main. Un retard se voit en jaune, avec son nombre de
   jours ; dans le Planning, un trait jaune va de l’échéance à aujourd’hui.
+- Risques d’un projet : la liste vient en premier, du plus critique au moins critique, avec la personne en charge. La
+  matrice est dessous.
+- Budget d’un projet : les montants sont en grands chiffres, avec une barre qui montre la part de l’enveloppe déjà commandée
+  ou payée. Dans les lignes, l’alerte est à côté de l’objet au lieu d’être tout à droite.
+- Documents d’un projet : les boutons sont sur une ligne en haut, et la liste prend toute la largeur tant qu’aucun document
+  n’est ouvert.
+- Réunions d’un projet : chaque réunion porte son jour et dit dans combien de jours elle a lieu. La prochaine réunion est
+  montrée à droite.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
   s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
