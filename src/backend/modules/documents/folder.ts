@@ -151,7 +151,7 @@ export function assertFolderWritable(db: Db): void {
     rememberProbe(db, reason);
   }
   if (reason !== null) {
-    throw new PosError('NOT_FOUND', `${reason} Rien n’a été écrit : les documents ne sont jamais rangés dans l’espace local à la place. Rétablissez l’accès au dossier, ou changez le dossier des documents.`, {
+    throw new PosError('NOT_FOUND', `${reason} Rien n’a été écrit : les documents ne sont jamais rangés dans l’Espace de travail local à la place. Rétablissez l’accès au dossier, ou changez le dossier des documents.`, {
       folderUnreachable: true,
       folder,
     });
@@ -193,7 +193,7 @@ export function missingRefusal(db: Db, path: string, what: string, check: 'missi
   if (silence !== null && isWithinDirectory(documentsFolderOf(db)!, path)) {
     return new PosError('NOT_FOUND', `${silence} ${what} ne peut pas être lu${then}. Rétablissez l’accès, puis réessayez.`, { folderUnreachable: true, folder: documentsFolderOf(db), path });
   }
-  const where = documentsFolderOf(db) === null ? 'dans l’espace' : 'dans le dossier des documents';
+  const where = documentsFolderOf(db) === null ? 'dans l’Espace de travail' : 'dans le dossier des documents';
   return new PosError('NOT_FOUND', `${what} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${where}${then}.`, { path });
 }
 
@@ -929,7 +929,7 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     // disque système (disque USB dédié `E:\`) ou d'un partage reste acceptée, comme avant (même règle que `checkNewStationFolder`).
     refuseBroadFolder(target, 'le dossier des documents', 'Le réglage n’a pas été modifié.', { allowRoot: true });
     if (isWithinDirectory(workspaceDir, target) || isWithinDirectory(target, workspaceDir)) {
-      throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’espace (et ne pas le contenir). Choisissez un autre dossier.', { path: target });
+      throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’Espace de travail (et ne pas le contenir). Choisissez un autre dossier.', { path: target });
     }
     const reason = await probeFolder(target);
     if (reason !== null) throw new PosError('VALIDATION', `${reason} Le réglage n’a pas été modifié.`, { folder: target });
@@ -994,7 +994,7 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     const what = lacking.altered > 0 ? ` ou d’un autre contenu que la version enregistrée` : '';
     throw new PosError(
       'VALIDATION',
-      `${lack} fichier${lack > 1 ? 's' : ''} de document ${lack > 1 ? 'sont' : 'est'} introuvable${lack > 1 ? 's' : ''}${what} : l’espace ne pourrait plus s’ouvrir en reprenant les documents dans l’espace. Rétablissez l’accès au dossier actuel pour les rapatrier ; le réglage n’a pas été modifié.`,
+      `${lack} fichier${lack > 1 ? 's' : ''} de document ${lack > 1 ? 'sont' : 'est'} introuvable${lack > 1 ? 's' : ''}${what} : l’Espace de travail ne pourrait plus s’ouvrir en y reprenant les documents. Rétablissez l’accès au dossier actuel pour les rapatrier ; le réglage n’a pas été modifié.`,
       refusedCount > 0 ? { missing: lack, ...listed, copied, alreadyThere } : { missing: lack },
     );
   }

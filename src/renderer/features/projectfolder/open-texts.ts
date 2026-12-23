@@ -122,5 +122,5 @@ export function takenLines(t: FolderTaken): string[] {
 export const OPEN_PROJECT = 'Ouvrir le projet';
 
 /** Accueil : le geste demande d'abord un Espace de travail. */
-export const FROM_WELCOME_CREATE = 'Créez d’abord votre espace : il gardera vos projets sur cet ordinateur. Le dossier du projet vous sera demandé juste après.';
-export const FROM_WELCOME_OPEN = 'Ouvrez d’abord votre espace, ou créez-en un. Le dossier du projet vous sera demandé juste après.';
+export const FROM_WELCOME_CREATE = 'Créez d’abord votre Espace de travail : il gardera vos projets sur cet ordinateur. Le dossier du projet vous sera demandé juste après.';
+export const FROM_WELCOME_OPEN = 'Ouvrez d’abord votre Espace de travail, ou créez-en un. Le dossier du projet vous sera demandé juste après.';

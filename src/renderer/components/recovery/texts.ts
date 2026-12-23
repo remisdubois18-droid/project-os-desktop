@@ -4,12 +4,12 @@ import { formatDayOf } from '../dates';
 
 /** Ce que la personne doit avoir compris, en trois phrases. */
 export const RECOVERY_UNDERSTAND = [
-  'Cette feuille ouvre tout l’espace, sans le mot de passe : rangez-la comme la clé d’un coffre.',
+  'Cette feuille ouvre tout l’Espace de travail, sans le mot de passe : rangez-la comme la clé d’un coffre.',
   'Elle ouvre aussi vos prochaines sauvegardes, sans les remplacer. Qui trouve la feuille et une sauvegarde peut tout lire : gardez-les à deux endroits.',
   'Personne ne peut la refaire à votre place si vous la perdez avec le mot de passe.',
 ] as const;
 
-export const RECOVERY_PDF_WARNING = 'Imprimez sur du papier. Si vous choisissez un fichier PDF, ce fichier ouvre tout l’espace et ses sauvegardes : ne le laissez pas sur ce poste.';
+export const RECOVERY_PDF_WARNING = 'Imprimez sur du papier. Si vous choisissez un fichier PDF, ce fichier ouvre tout l’Espace de travail et ses sauvegardes : ne le laissez pas sur ce poste.';
 
 /** Vérité sur l'ancienne feuille, quand on la refait ou qu'on la retire. */
 export const OLD_SHEET_TRUTH =

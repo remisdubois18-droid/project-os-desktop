@@ -153,7 +153,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         throw vaultLockedError();
       }
       if (v?.usable === true) {
-        throw new PosError('INTERNAL', 'Le coffre des secrets du poste a refusé de garder la clé de sauvegarde alors qu’il est déclaré utilisable : ouverture annulée, l’espace n’a pas été modifié.', { pending: input.pending });
+        throw new PosError('INTERNAL', 'Le coffre des secrets du poste a refusé de garder la clé de sauvegarde alors qu’il est déclaré utilisable : ouverture annulée, l’Espace de travail n’a pas été modifié.', { pending: input.pending });
       }
       throw new PosError(
         'VALIDATION',
@@ -191,7 +191,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
     if (PosError.is(e) && e.code === 'CANCELLED') {
       throw new PosError(
         'CANCELLED',
-        'Ouverture annulée à votre demande : la sauvegarde de sécurité a été interrompue et supprimée ; l’espace n’a pas été modifié.',
+        'Ouverture annulée à votre demande : la sauvegarde de sécurité a été interrompue et supprimée ; l’Espace de travail n’a pas été modifié.',
         { cancelled: true, pending: input.pending },
       );
     }
@@ -209,11 +209,11 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
       const length = input.directory.length;
       const long =
         length > LONG_WORKSPACE_PATH && typeof code === 'string' && PATH_CAUSES.has(code)
-          ? `Le chemin du dossier de l’espace est long (${length} caractères) et la sauvegarde écrit plus loin encore, dans « ${AUTO_BACKUP_DIR} » : déplacez l’espace plus près de la racine du disque. `
+          ? `Le chemin du dossier de l’Espace de travail est long (${length} caractères) et la sauvegarde écrit plus loin encore, dans « ${AUTO_BACKUP_DIR} » : déplacez l’Espace de travail plus près de la racine du disque. `
           : '';
       const refused = new PosError(
         'VALIDATION',
-        `La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « ${AUTO_BACKUP_DIR} ») n’a pas pu être menée : ouverture annulée, l’espace n’a pas été modifié. ${long}${failure?.reason ?? archived?.message ?? ''}`,
+        `La sauvegarde automatique préalable à la mise à jour de l’Espace de travail (sous-dossier « ${AUTO_BACKUP_DIR} ») n’a pas pu être menée : ouverture annulée, l’Espace de travail n’a pas été modifié. ${long}${failure?.reason ?? archived?.message ?? ''}`,
         {
           ...details,
           ...(failure ? { code: failure.code, ...(failure.code !== failure.reported ? { systemCode: failure.reported } : {}), message: e instanceof Error ? e.message : String(e) } : {}),
@@ -226,7 +226,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
     }
     throw new PosError(
       'INTERNAL',
-      `La sauvegarde automatique préalable à la mise à jour de l’espace a échoué : ouverture annulée, l’espace n’a pas été modifié. ${e instanceof Error ? e.message : String(e)}`,
+      `La sauvegarde automatique préalable à la mise à jour de l’Espace de travail a échoué : ouverture annulée, l’Espace de travail n’a pas été modifié. ${e instanceof Error ? e.message : String(e)}`,
       { pending: input.pending },
     );
   }
@@ -449,7 +449,7 @@ export const backupModule: BackendModule = {
           const directory = resolve(p.directory);
           const sheet = p.passphrase === undefined ? undefined : readRecoveryKey(p.passphrase);
           // D-461 : jamais dans un dossier du système, la racine d'un disque ou un dossier qui contient le dossier personnel.
-          refuseBroadFolder(directory, 'l’espace restauré', 'Rien n’a été restauré.');
+          refuseBroadFolder(directory, 'l’Espace de travail restauré', 'Rien n’a été restauré.');
           refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
           // Comme copie (R-14, écart EC-35) : nouvel identifiant et nom distinct ; auteur = profil local du poste.
           const copy = p.copy ? { name: p.copy.name, actor: ctx.app.profile(), at: ctx.app.opts.clock?.() ?? new Date() } : undefined;
@@ -572,7 +572,7 @@ export const backupModule: BackendModule = {
           // Espace fermé ou autre espace ouvert pendant le rejeu : le diagnostic ne vaudrait plus pour l'espace ouvert.
           const stillOpen = () => {
             if (ctx.app.currentSession !== s || s.isClosed) {
-              throw new PosError('CONFLICT', 'L’espace a été fermé pendant le contrôle des pièces : ouvrez-le et rejouez le diagnostic.');
+              throw new PosError('CONFLICT', 'L’Espace de travail a été fermé pendant le contrôle des pièces : ouvrez-le et rejouez le diagnostic.');
             }
           };
           const r = await replayDocumentsDiagnostic(s.db, s.info.directory, {
@@ -620,7 +620,7 @@ export const backupModule: BackendModule = {
       'backup.cancel': () => {
         // Passage d'un espace resté en cours après l'ouverture d'un autre (D-253) : il s'annule depuis son espace.
         if (ops.scheduledRunning() && ctx.app.currentSession?.info.id !== ops.scheduledWorkspaceId()) {
-          throw new PosError('FORBIDDEN', 'La sauvegarde programmée en cours concerne un autre espace : ouvrez cet espace pour l’annuler, ou attendez sa fin.');
+          throw new PosError('FORBIDDEN', 'La sauvegarde programmée en cours concerne un autre Espace de travail : ouvrez cet Espace de travail pour l’annuler, ou attendez sa fin.');
         }
         return { cancelled: ops.cancel() };
       },
