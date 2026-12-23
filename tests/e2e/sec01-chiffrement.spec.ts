@@ -45,7 +45,7 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   const panel = page.locator('[data-encryption-panel]');
   await expect(panel.getByText('Données des projets chiffrées')).toBeVisible();
   // SEC-N03 : ce que le mot de passe protège, et ce qu'il ne protège pas, dit à l'écran.
-  await expect(panel.getByText('Fichiers non chiffrés')).toBeVisible();
+  await expect(panel.getByText('Certains fichiers restent lisibles')).toBeVisible();
   await expect(panel.locator('[data-protection-scope]')).toContainText('Il ne chiffre pas tous les fichiers');
   await expect(panel.locator('[data-protection-scope]')).toContainText('BitLocker');
   await expect(panel.getByText('Mot de passe choisi')).toBeVisible();

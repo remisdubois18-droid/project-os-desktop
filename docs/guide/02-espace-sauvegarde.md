@@ -102,9 +102,10 @@ fonctionne sans réseau.
   a abîmé un morceau, lui seul manque, et la fiche du son le dit. Les fichiers d’avant
   cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’Espace de travail.
   Vous pouvez travailler ou fermer pendant ce temps : le reste se fait à l’ouverture suivante. Le journal le note à la fin, avec le
-  nombre de fichiers. Cinq limites :
+  nombre de fichiers. Six limites :
   - un ancien fichier modifié ou abîmé reste tel quel, à sa place, et paraît dans « Fichiers à vérifier » ;
   - un enregistrement interrompu avant cette version reste lisible sur le disque tant que vous n’avez pas choisi de le conserver ou de le supprimer ;
+  - un très ancien fichier importé, d’avant le contrôle des empreintes, reste lisible à sa place ;
   - avec un dossier des documents commun, les versions qui y sont rangées restent lisibles par toute personne qui a accès à ce dossier ;
   - dans un Espace de travail **sans mot de passe**, la clé est gardée sur ce poste : toute personne qui ouvre votre session peut lire ces fichiers ;
   - effacer un ancien fichier ne nettoie pas le disque : seul le chiffrement du disque (BitLocker) couvre les traces qui restent.
