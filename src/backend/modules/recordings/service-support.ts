@@ -1,13 +1,11 @@
 /**
  * Enregistrements — constantes, lignes de la base et aides sans état partagées par les couches du service (`service.ts`, US-053).
  */
-import { rmSync, statSync } from 'node:fs';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { CaptureMimeType, CaptureStatus, RetentionRule } from '../../../core/contracts/api/recordings';
 import { PosError } from '../../../core/contracts/errors';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import type { MediaGate } from '../../app/media-gate';
-import { PARTIAL_SUFFIX, publishWithoutReplace } from '../../util/files';
 import { sha256 } from '../../util/hash';
 
 
@@ -209,28 +207,4 @@ export interface SendStop {
  */
 export function assertMeetingDirId(meetingId: string): void {
   if (!UUID_PATTERN.test(meetingId)) throw new PosError('VALIDATION', 'Identifiant de réunion invalide : rien n’a été enregistré.');
-}
-
-/**
- * Fichier d'une capture publié sous son nom final alors que la transaction a échoué sans retrait d'accord
- * (D229-CAPTURE-ARRET) : il reprend son nom de fichier partiel, sans jamais remplacer un fichier existant. Si le partiel
- * est encore là et que c'est le même fichier (lien physique resté parce que son retrait a échoué, par exemple tenu par un
- * antivirus sous Windows ; revue, R2 et R3), seul le nom final est retiré : le son reste sous le nom partiel, à reprendre,
- * ou purgé avec lui si l'accord est retiré. Tout autre échec : le fichier reste sous son nom final, jamais effacé (limite
- * écrite) ; l'erreur d'origine est rendue par l'appelant.
- */
-export function returnToPartial(abs: string): void {
-  const partial = `${abs}${PARTIAL_SUFFIX}`;
-  try {
-    publishWithoutReplace(abs, partial);
-  } catch {
-    try {
-      const a = statSync(abs);
-      const b = statSync(partial);
-      // Identité inconnue (numéro de nœud nul sur certains volumes) ou tailles différentes : rien n'est effacé.
-      if (a.ino !== 0 && a.ino === b.ino && a.dev === b.dev && a.size === b.size) rmSync(abs, { force: true });
-    } catch {
-      /* le fichier reste sous son nom final */
-    }
-  }
 }

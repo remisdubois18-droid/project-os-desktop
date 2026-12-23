@@ -165,8 +165,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   de projet ou le MPX (D-337).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage ; mise à jour de l'application (D-338) à activer (clé de publication) et à éprouver sous Windows.
 - Espace protégé (D-368) : le mot de passe chiffre les données des projets, pas tous les fichiers du dossier de l'espace.
-  Les anciennes versions, les modèles et les originaux des pièces jointes et des documents sont chiffrés (D-500), ceux d'avant
-  en arrière-plan. Restent en clair les documents en cours, les pièces jointes, et, jusqu'à la suite du chantier, les enregistrements et les fichiers importés : l'écran conseille BitLocker. Une base en clair est refusée dans un espace
+  Les anciennes versions, les modèles, les originaux des pièces jointes et des documents, le son des réunions et les fichiers importés sont
+  chiffrés (D-500), ceux d'avant en arrière-plan. Restent en clair les documents en cours et les pièces jointes : l'écran conseille BitLocker. Une base en clair est refusée dans un espace
   connu comme protégé ; un poste qui n'a jamais ouvert l'espace demande l'accord, avec un avertissement.
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Recette Windows sur machine GitHub (16/12/2026, Windows Server 2022, compte administrateur, sans Office, antivirus ni
