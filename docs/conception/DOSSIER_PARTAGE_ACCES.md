@@ -116,6 +116,7 @@ La base fait foi : au retour du partage, ou à l'ouverture suivante, chaque lign
 - **Le dossier est reconnu avant d'être touché**, à son numéro et à sa date de création : le même chemin peut mener à un autre partage.
   Absent ou remplacé, rien n'est oublié et la ligne attend. Remplacé depuis plus de 30 jours, elle est fermée. Un projet donné attend
   toujours, et n'est jamais déposé ailleurs. Un serveur qui ne tient ni numéro ni date n'est pas reconnu : la ligne attend.
+  Une copie du dossier remise à sa place n'est pas reconnue non plus. À contrôler sur le vrai partage : que la date y reste stable.
 - **L'ancien contenu n'est jamais perdu** : s'il ne peut pas reprendre sa place (dossier effacé, fichier modifié depuis), il est mis de côté
   dans `fichiers-mis-de-cote`, sauf s'il est celui d'une version enregistrée. Le Journal dit où.
 - **Une seule écriture à la fois par emplacement**, règlement du carnet compris (`share-traffic.ts`) ; une lecture faite pendant ce temps
