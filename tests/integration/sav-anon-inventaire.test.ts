@@ -72,6 +72,8 @@ const TABLES_FIGEES = [
   'project_folders',
   'project_folder_asides', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
   'project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders',
+  // D-500 : à qui sert chaque contenu gardé par l'application.
+  'stored_contents',
 ];
 
 /**
@@ -85,6 +87,7 @@ const HORS_EXPORT: Record<string, string> = {
   meeting_private_notes: 'notes privées de l’animateur, propres au poste (r3-avant, D-299) ; la sauvegarde complète les garde',
   meeting_unsaved_copies: 'copies de secours des saisies de réunion non enregistrées, propres au poste (SAP-01, audit du 21/12/2026) ; la sauvegarde complète les garde',
   ui_unsaved_copies: 'saisies mises à l’abri avant le verrouillage de l’espace, propres au poste (FDP-04, audit du 21/12/2026) ; la sauvegarde complète les garde',
+  stored_contents: 'empreintes des contenus gardés par l’application (D-500) : refaites par les lignes qui les citent',
   event_chain: 'empreintes chaînées du Journal propres au poste (D-397) : recalculées sur le poste qui reçoit',
   document_origin_marks: 'marque « venu d’Internet » relevée à l’import sur ce poste (SEC-N17, D-377) : un autre poste juge lui-même un document reçu',
   template_origin_marks: 'marque « venu d’Internet » relevée à l’import d’un modèle sur ce poste (ATQ-02) : un autre poste juge lui-même un modèle reçu',

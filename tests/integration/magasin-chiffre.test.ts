@@ -133,7 +133,7 @@ describe('clé et table des contenus', () => {
   const base = () => {
     const db = new SqliteDb(':memory:');
     db.exec(`CREATE TABLE workspace_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      CREATE TABLE stored_contents (sha256 TEXT NOT NULL, use TEXT NOT NULL, owner_id TEXT NOT NULL, size INTEGER NOT NULL, PRIMARY KEY (sha256, use, owner_id)) WITHOUT ROWID;
+      CREATE TABLE stored_contents (sha256 TEXT NOT NULL, use TEXT NOT NULL, owner_id TEXT NOT NULL, size INTEGER NOT NULL, PRIMARY KEY (sha256, use, owner_id));
       CREATE TABLE pieces (id TEXT PRIMARY KEY, sha256 TEXT NOT NULL, size INTEGER NOT NULL);
       CREATE TABLE traces (id TEXT PRIMARY KEY, file_sha256 TEXT);`);
     return db;
