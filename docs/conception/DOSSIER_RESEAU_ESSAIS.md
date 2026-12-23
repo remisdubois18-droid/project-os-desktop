@@ -157,9 +157,28 @@ Un seul passage. La partie « application » est nouvelle : l'application assemb
 
 - Sous Linux, mêmes résultats, sauf la sauvegarde : « database is locked », comme plus haut. Elle prépare la base à côté de sa destination, contre la
   règle 11. Corrigé par le chantier `sauvegarde-partage`.
-- Coupure **pendant** une sauvegarde : pas encore mesurée. L'essai a été arrêté avant par la garde des chemins, faute d'un dossier choisi à l'écran.
+- Coupure **pendant** une sauvegarde : l'essai s'était arrêté avant ; mesurée ci-dessous.
 - Les écarts des parties « coupures » et « abandon » restent, et c'est voulu : elles mesurent l'accès **direct**, que l'application n'emploie plus pour
   les documents, les projets et les fichiers choisis.
+
+### Troisième essai, la sauvegarde (23/12/2026, passages 51261360978 et 51265093978, demande 227)
+
+Le second passage reprend le premier après correction de l'essai : il choisit ses fichiers comme une personne, et exige que le silence soit dit. Aucun
+écart dans les parties « produit » et « application », sous Windows comme sous Linux. Chiffres du second passage, sous Windows :
+
+| Geste | Constaté |
+|---|---|
+| Sauvegarde de 160 Mo vers le partage, contrôlée, restaurée | 5,6 s, 2,2 s et 2,4 s |
+| Coupure franche pendant l'envoi | échec dit en 9,5 s ; la précédente se relit ; reste retiré à la sauvegarde suivante |
+| Coupure muette, puis sauvegarder, contrôler ou restaurer | refusé en 5 s : « Le dossier choisi ne répond plus » |
+| Coupure muette pendant l'envoi | « L'envoi n'est pas confirmé » en 38 s ; la précédente se relit |
+| Un autre écran pendant ce temps | 3 ms au plus |
+| Retour du partage | sauvegarde réussie en 0,7 s, relue, sans reste |
+| Lancer le programme à part, première et deuxième fois | 66 ms : loin des 0,8 s de l'écran des sauvegardes |
+
+- Sous Linux, la sauvegarde réussit maintenant (0,5 s) : l'échec « database is locked » a disparu.
+- La sauvegarde de l'ensemble a pris 10,1 s une fois au premier passage, et 0,7 s au second. Cause non trouvée.
+- La partie « coupures » du second passage tournait encore à l'écriture de ces lignes. Elle mesure l'accès direct, que la sauvegarde n'emploie plus.
 
 ## Règles à suivre
 
