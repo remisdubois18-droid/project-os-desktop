@@ -149,7 +149,7 @@ it('mot de passe changé, clé renouvelée, clé de secours refaite : les conten
 
 it('effacement d’un projet : ses contenus partent, ceux qu’un autre projet cite restent', async () => {
   const a = await project('École');
-  const b = await project('Mairie');
+  const b = await project('Maison');
   const OWN = 'texte propre à l’école';
   await app.call('meetings.addAttachment', { meetingId: a.meetingId, sourcePath: source('propre.txt', OWN) });
   expect(store()).toHaveLength(2);

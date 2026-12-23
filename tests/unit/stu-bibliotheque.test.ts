@@ -169,7 +169,7 @@ describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
 
       it('aucune règle d’organisation, aucun livrable « Expression de besoin », aucun nom de méthode fournie', () => {
         const text = JSON.stringify(def);
-        expect(text).not.toMatch(/Montlu[cç]on|Expression[ _]de[ _]besoin|Expression_Besoin/i);
+        expect(text).not.toMatch(/Expression[ _]de[ _]besoin|Expression_Besoin/i);
         expect(`${def.name} ${def.description}`).not.toMatch(/Méthode simple|Méthode par phases|Méthode vierge/);
       });
     });

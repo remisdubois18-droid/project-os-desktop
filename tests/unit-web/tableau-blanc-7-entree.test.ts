@@ -75,7 +75,7 @@ describe('TB-7 — prédicat du transfert : un seul fichier, et rien d’autre',
     const plain = (value: string) => ({ types: ['text/plain'], getData: () => value });
     expect(isAddressTransfer({ types: ['text/uri-list', 'text/plain'], getData: () => 'https://exemple.invalid/x.png' })).toBe(true);
     for (const value of ['https://exemple.invalid/x.png', ' http://exemple.invalid/x.png', 'file:///c:/x.png', 'data:image/png;base64,AAAA', 'blob:x', 'FTP://x']) expect(isAddressTransfer(plain(value)), value).toBe(true);
-    for (const value of ['Appeler la mairie', 'voir https://exemple.invalid', '', 'httpd']) expect(isAddressTransfer(plain(value)), value).toBe(false);
+    for (const value of ['Appeler la banque', 'voir https://exemple.invalid', '', 'httpd']) expect(isAddressTransfer(plain(value)), value).toBe(false);
     expect(isAddressTransfer({ types: ['Files', 'text/uri-list'], getData: () => 'https://exemple.invalid/x.png' })).toBe(false);
   });
 });

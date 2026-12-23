@@ -41,7 +41,7 @@ export interface GithubIssue {
 }
 
 export const GITHUB_TOKEN = 'ghp_jetonGithubEssai0000000000000000005150';
-export const GITHUB_OWNER = 'ville-exemple';
+export const GITHUB_OWNER = 'societe-exemple';
 export const GITHUB_REPO = 'intranet.portail';
 export const GITHUB_REPO_ID = 777001;
 const ALICE: GithubUser = { login: 'alice-m', id: 3 };

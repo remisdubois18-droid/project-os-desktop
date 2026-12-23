@@ -59,32 +59,32 @@ describe('6 — nom écrit sans marque (ni capitales, ni virgule)', () => {
 
 describe('2 — adresses postales', () => {
   it.each([
-    ['12 rue du 8 Mai 1945, 03100 Montluçon'],
+    ['12 rue du 8 Mai 1945, 01234 Exempleville'],
     ['3 rue du 14 Juillet'],
     ['5 avenue du 11 Novembre'],
     ['7 place du 1er Mai'],
-    ['2 rue du 19 mars 1962, 03100 Montluçon'],
+    ['2 rue du 19 mars 1962, 01234 Exempleville'],
   ])('quantième ou date dans la voie : « %s » part en entier sous une étiquette', (address) => {
     expect(alone(`Rendez-vous au ${address}.`)).toBe('Rendez-vous au Adresse 1.');
   });
 
   it('adresse sans numéro, suivie de son code postal', () => {
-    expect(alone('Siège : rue Victor Hugo, 03100 Montluçon.')).toBe('Siège : Adresse 1.');
-    expect(alone('La rue est barrée ; en cours de validation ; place de la Mairie.')).toBe('La rue est barrée ; en cours de validation ; place de la Mairie.');
+    expect(alone('Siège : rue Victor Hugo, 01234 Exempleville.')).toBe('Siège : Adresse 1.');
+    expect(alone('La rue est barrée ; en cours de validation ; place du Marché.')).toBe('La rue est barrée ; en cours de validation ; place du Marché.');
   });
 
   it.each([
-    ['12 rue Victor Hugo\n03100 Montluçon'],
-    ['12 rue Victor Hugo\r\n03100 Montluçon'],
-    ['12 rue Victor Hugo - 03100 Montluçon'],
-    ['12 rue Victor Hugo – 03100 Montluçon'],
-    ['12 rue Victor Hugo,\n03100 Montluçon'],
+    ['12 rue Victor Hugo\n01234 Exempleville'],
+    ['12 rue Victor Hugo\r\n01234 Exempleville'],
+    ['12 rue Victor Hugo - 01234 Exempleville'],
+    ['12 rue Victor Hugo – 01234 Exempleville'],
+    ['12 rue Victor Hugo,\n01234 Exempleville'],
   ])('code postal et ville après un saut de ligne ou un tiret : %j', (address) => {
     expect(alone(`${address} (livraison)`)).toBe('Adresse 1 (livraison)');
   });
 
   it('voie en minuscules sur plusieurs mots', () => {
-    expect(alone('12 rue victor hugo 03100 montluçon')).toBe('Adresse 1');
+    expect(alone('12 rue victor hugo 01234 exempleville')).toBe('Adresse 1');
     expect(alone('habite 12 rue des trois frères lumière.')).toBe('habite Adresse 1.');
     for (const word of ['victor', 'hugo']) expect(alone('au 12 rue victor hugo, demain')).not.toContain(word);
   });
@@ -144,7 +144,7 @@ describe('6 — téléphones, montants, IBAN', () => {
 });
 
 describe('4 — forme voisine d’une étiquette dans une réponse', () => {
-  const m = maskText('Jean Martin doit 12 500 € ; écrire à jean@mairie.example.', JEAN);
+  const m = maskText('Jean Martin doit 12 500 € ; écrire à jean@maison.example.', JEAN);
 
   it.each([['personne 1'], ['PERSONNE 1'], ['Personne n°1'], ['Personne n° 1'], ['Personne  1'], ['Personne-1'], ['Personne #1'], ['Montant a'], ['montant A'], ['MONTANT A'], ['Montant : A'], ['courriel 1'], ['Telephone 3'], ['iban 2']])(
     '« %s » : ni retraduite, ni passée sous silence — rendue comme inconnue',
@@ -189,7 +189,7 @@ describe('4 — forme voisine d’une étiquette dans une réponse', () => {
   });
 
   it('une donnée qui déborde d’une forme voisine n’en fait pas une étiquette (« Adresse : 12 rue… »)', () => {
-    expect(unmaskText('Adresse : 12 rue Victor Hugo 03100 Montluçon', { table: new Map(), literals: new Set() }).unknown).toEqual([]);
+    expect(unmaskText('Adresse : 12 rue Victor Hugo 01234 Exempleville', { table: new Map(), literals: new Set() }).unknown).toEqual([]);
   });
 });
 
@@ -226,7 +226,7 @@ describe('1 — parties d’un texte de réunion : texte d’origine exact et po
 describe('1 — masquer seulement la fin d’un texte (question de l’assistant « Administration »)', () => {
   it('rien n’est masqué avant la borne ; les étiquettes déjà écrites avant elle sont respectées', () => {
     const head = 'chef_projet ; Personne 1 ; Jean Martin\nQuestion : ';
-    const m = maskText(`${head}Jean Martin et jean@mairie.example ?`, JEAN, { from: head.length });
+    const m = maskText(`${head}Jean Martin et jean@maison.example ?`, JEAN, { from: head.length });
     expect(m.text).toBe(`${head}Personne 2 et Courriel 1 ?`);
     expect(unmaskText('Personne 2 ; Personne 1', m)).toEqual({ text: 'Jean Martin ; Personne 1', unknown: [] });
   });

@@ -10,7 +10,7 @@
  * - FUN-N27 : contrôles « fin après début » sur la fiche du projet (`projectRules`), la mise en production (bascule, garantie), le
  *   marché et la campagne de recette, au même niveau que l'échéance d'une action.
  * Passage de la 1.8.0 : le texte saisi dans « Participants » d'une réunion n'est pas repris (perte annoncée par l'écran de changement
- * de version). Aucune règle Montluçon.
+ * de version). Aucune règle propre à une organisation.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 

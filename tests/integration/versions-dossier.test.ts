@@ -290,10 +290,10 @@ describe('dépôt', () => {
     const shared = join(env.root, 'commun');
     mkdirSync(shared);
     await call(a, 'documents.setFolder', { folderPath: shared });
-    const other = (await call(a, 'projects.create', { name: 'Mairie', methodKey: METHOD_KEY })).id;
+    const other = (await call(a, 'projects.create', { name: 'Maison', methodKey: METHOD_KEY })).id;
     const { item } = await call(a, 'documents.importFile', { projectId: other, typeKey: 'document', sourcePath: written('Un'), title: 'Note' });
     await newVersion(item.id, 'Deux');
-    const its = join(env.root, 'entreprise', 'Mairie');
+    const its = join(env.root, 'entreprise', 'Maison');
     mkdirSync(its);
     await call(a, 'projectfolder.move', { projectId: other, folderPath: its });
     await newVersion(item.id, 'Trois');
@@ -518,9 +518,9 @@ describe('partage du temps', () => {
   });
 
   it('fermeture pendant la copie d’un projet : aucune version n’est commencée, et le projet suivant est copié', async () => {
-    const other = join(env.root, 'entreprise', 'Mairie');
+    const other = join(env.root, 'entreprise', 'Maison');
     mkdirSync(other);
-    const otherId = (await call(a, 'projects.create', { name: 'Mairie', methodKey: METHOD_KEY })).id;
+    const otherId = (await call(a, 'projects.create', { name: 'Maison', methodKey: METHOD_KEY })).id;
     await call(a, 'projectfolder.move', { projectId: otherId, folderPath: other });
     await newDocument('Un');
     let started = 0;

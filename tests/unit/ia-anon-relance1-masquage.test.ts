@@ -16,10 +16,10 @@ describe('B1 — une étiquette écrite dans le texte n’avale pas la donnée q
     expect(m.literals.size).toBe(0);
   });
 
-  it('« Adresse 12 rue Victor Hugo 03100 Montluçon » : l’adresse est masquée en entier', () => {
-    const m = maskText('Adresse 12 rue Victor Hugo 03100 Montluçon', NONE);
+  it('« Adresse 12 rue Victor Hugo 01234 Exempleville » : l’adresse est masquée en entier', () => {
+    const m = maskText('Adresse 12 rue Victor Hugo 01234 Exempleville', NONE);
     expect(m.text).toBe('Adresse Adresse 1');
-    expect(m.table.get('Adresse 1')).toBe('12 rue Victor Hugo 03100 Montluçon');
+    expect(m.table.get('Adresse 1')).toBe('12 rue Victor Hugo 01234 Exempleville');
   });
 
   it('« Personne 12 500 € » : le montant est masqué en entier', () => {
@@ -29,8 +29,8 @@ describe('B1 — une étiquette écrite dans le texte n’avale pas la donnée q
   });
 
   it('aucun chiffre de ces trois données ne reste, même précédées d’une vraie étiquette', () => {
-    const m = maskText('Personne 2 : Téléphone 06 12 34 56 78 ; Adresse 12 rue Victor Hugo 03100 Montluçon ; Personne 12 500 €', NONE);
-    for (const secret of ['06', '34 56', 'Victor', 'Hugo', '03100', 'Montluçon', '500']) expect(m.text, secret).not.toContain(secret);
+    const m = maskText('Personne 2 : Téléphone 06 12 34 56 78 ; Adresse 12 rue Victor Hugo 01234 Exempleville ; Personne 12 500 €', NONE);
+    for (const secret of ['06', '34 56', 'Victor', 'Hugo', '01234', 'Exempleville', '500']) expect(m.text, secret).not.toContain(secret);
     expect(m.text).toContain('Personne 2 :');
     expect(m.literals.has('Personne 2')).toBe(true);
   });
@@ -107,7 +107,7 @@ describe('I1 — « NOM Prénom » et « Martin, Jean »', () => {
 describe('I2 — texte en accents décomposés (NFD)', () => {
   const known: KnownData = { people: [['Hélène Béranger']], amounts: [] };
   it('le texte est mis en forme composée avant le masquage : nom, étiquette écrite et courriel reconnus', () => {
-    const m = maskText('Hélène Béranger, Téléphone 3, hélène@mairie.example'.normalize('NFD'), known);
+    const m = maskText('Hélène Béranger, Téléphone 3, hélène@maison.example'.normalize('NFD'), known);
     expect(m.text).toBe('Personne 1, Téléphone 3, Courriel 1');
     expect(m.literals.has('Téléphone 3')).toBe(true);
     expect(m.text).toBe(m.text.normalize('NFC'));
@@ -125,7 +125,7 @@ describe('M1 — chevauchements, courriel accentué, téléphone à espaces ins�
     expect(unmaskText(m.text, m).text).toBe('Avec Marie Paul Durand demain');
   });
   it('courriel accentué', () => {
-    const m = maskText('Écrire à hélène.béranger@mairie-montluçon.example vite', NONE);
+    const m = maskText('Écrire à hélène.béranger@société-modèle.example vite', NONE);
     expect(m.text).toBe('Écrire à Courriel 1 vite');
   });
   it('téléphone à espaces insécables', () => {

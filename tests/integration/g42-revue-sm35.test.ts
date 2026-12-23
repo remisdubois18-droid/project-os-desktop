@@ -13,6 +13,7 @@ import { definitionV2Essai, type DefinitionSouple } from '../helpers/journal-tec
 import { call, spaceFingerprint } from './f3-montage';
 import { ownFingerprint, signStation, vaultDump, resign, type SignStation } from './f1b-montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { octetsDe } from '../helpers/lire-fichier';
 
 const KEY = 'user.zrevue';
 let env: TestEnv;
@@ -80,7 +81,7 @@ describe('revue SM-35 (1) confusion de domaine', () => {
 
 describe('revue SM-35 (2) couverture', () => {
   const mutations: Array<[string, (p: Record<string, any>) => void]> = [
-    ['author', (p) => { p.author = 'Maire de Montluçon'; }],
+    ['author', (p) => { p.author = 'Auteur Exemple'; }],
     ['exportedAt', (p) => { p.exportedAt = '2020-01-01T00:00:00.000Z'; }],
     ['software.version', (p) => { p.software.version = '9.9.9'; }],
     ['release.note', (p) => { p.release.note = 'note truquée'; }],
@@ -208,7 +209,7 @@ describe('revue SM-35 (5) secrets', () => {
       for (const n of readdirSync(d)) {
         const f = join(d, n);
         if (statSync(f).isDirectory()) walk(f);
-        else { const b = readFileSync(f); if (b.includes(pkcs8) || b.includes(seedB64) || b.includes(Buffer.from(pkcs8, 'base64'))) hits.push(f); }
+        else { const b = octetsDe(f); if (b.includes(pkcs8) || b.includes(seedB64) || b.includes(Buffer.from(pkcs8, 'base64'))) hits.push(f); }
       }
     };
     walk(env.root);

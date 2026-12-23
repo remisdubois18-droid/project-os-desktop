@@ -16,9 +16,9 @@ const KEY = 'sk-cle-factice-IAANON-0044';
 const ONLINE_HOST = 'ia-en-ligne.localhost';
 const PERSON = 'Mia Durand-Vasseur';
 const OTHER = 'Octave Lemaitre';
-const EMAIL = 'octave@mairie.example';
-const SPOKEN = `Bonjour à tous. ${PERSON} enverra le compte rendu à ${EMAIL} avant le 5 octobre. ${OTHER} prépare le budget révisé de 12 500 €, à rappeler au 04 70 02 55 00.`;
-const SECRETS = [PERSON, 'Durand', OTHER, 'Lemaitre', EMAIL, '12 500', '04 70 02 55 00'];
+const EMAIL = 'octave@maison.example';
+const SPOKEN = `Bonjour à tous. ${PERSON} enverra le compte rendu à ${EMAIL} avant le 5 octobre. ${OTHER} prépare le budget révisé de 12 500 €, à rappeler au 04 65 71 55 00.`;
+const SECRETS = [PERSON, 'Durand', OTHER, 'Lemaitre', EMAIL, '12 500', '04 65 71 55 00'];
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
 
 let env: TestEnv;

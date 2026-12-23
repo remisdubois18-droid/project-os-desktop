@@ -34,7 +34,7 @@ const VCF = [
   'VERSION:3.0',
   'FN:Gaëlle Çelik',
   'N:Çelik;Gaëlle;;;',
-  'ORG:Ville d’exemple',
+  'ORG:Société d’exemple',
   'EMAIL;TYPE=work:gaelle@example.org',
   'END:VCARD',
   'BEGIN:VCARD',

@@ -90,7 +90,7 @@ instance (`/issues.json`) deviennent des objets du projet ; **rien n’est jamai
 1. **Prérequis côté Redmine** : l’administrateur de l’instance active « Activer l’API REST » (Administration, Configuration,
    API) ; vous relevez votre **clé d’API** (Mon compte, Clé d’accès API).
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
-   Redmine** (par exemple `https://redmine.ma-collectivite.fr`, sans `/issues.json`), authentification **Jeton**. Filtres
+   Redmine** (par exemple `https://redmine.mon-organisation.fr`, sans `/issues.json`), authentification **Jeton**. Filtres
    facultatifs : projet Redmine (identifiant) et statuts (`*` tous — valeur de départ, `o` ouverts, `c` fermés).
 3. Après la création, saisissez la **clé d’API** dans « Jeton » puis « Enregistrer dans le coffre » : elle reste dans le coffre
    du poste (elle part dans l’en-tête `X-Redmine-API-Key`, jamais dans l’adresse). **Tester la connexion** fait un seul `GET`.
@@ -116,7 +116,7 @@ jamais renvoyé à GLPI. Vérifiez la compatibilité avec votre GLPI par **Teste
    donne **les droits de votre compte GLPI** : gardez-la comme un mot de passe.
 3. **Connecteurs, Nouvelle connexion**, « Depuis un outil », connecteur **GLPI : tickets d’un projet** : numéro du projet GLPI
    (l’« ID » de sa fiche), adresse de GLPI telle qu’elle s’ouvre dans le navigateur (par exemple
-   `https://glpi.ma-collectivite.fr`), authentification **Clé d’accès personnelle**.
+   `https://glpi.mon-organisation.fr`), authentification **Clé d’accès personnelle**.
 4. Après la création, saisissez la clé et, s’il en faut un, le jeton d’application, puis « Enregistrer dans le coffre » : ils
    sont gardés ensemble (en ressaisissant la clé, ressaisissez aussi le jeton d’application). **Tester la connexion** ouvre une
    session GLPI, lit la première page, puis ferme la session.
@@ -143,7 +143,7 @@ GitLab**. Vérifiez la compatibilité avec votre GitLab par **Tester la connexio
 
 1. **Prérequis côté GitLab** : créez un jeton d’accès (personnel, de projet ou de groupe) avec la portée **`read_api`**.
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
-   GitLab** (par exemple `https://gitlab.ma-collectivite.fr`, sans `/api/v4`), authentification **Jeton**, puis le **projet** : son
+   GitLab** (par exemple `https://gitlab.mon-organisation.fr`, sans `/api/v4`), authentification **Jeton**, puis le **projet** : son
    numéro ou son chemin complet (`groupe/projet`). Filtre facultatif : états (`all` tous — valeur de départ, `opened`, `closed`).
 3. Après la création, saisissez le **jeton** dans « Jeton » puis « Enregistrer dans le coffre » : il reste dans le coffre du poste (il
    part dans l’en-tête `PRIVATE-TOKEN`, jamais dans l’adresse). **Tester la connexion** fait un seul `GET`.
@@ -162,7 +162,7 @@ Vérifiez la compatibilité avec votre instance par **Tester la connexion**.
 1. **Prérequis côté OpenProject** : l’administrateur autorise l’authentification **Basic** de l’API ; vous créez votre **clé
    d’API** (Mon compte, Jetons d’accès).
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
-   OpenProject** (par exemple `https://openproject.ma-collectivite.fr`, sans `/api/v3`), authentification **Identifiant et
+   OpenProject** (par exemple `https://openproject.mon-organisation.fr`, sans `/api/v3`), authentification **Identifiant et
    mot de passe d’application**, identifiant : le mot **`apikey`**, tel quel.
 3. Après la création, saisissez votre **clé d’API** dans « Jeton d’accès ou clé d’API » (fiche « Accès à l’outil ») puis « Enregistrer dans le coffre » : elle reste
    dans le coffre du poste. **Tester la connexion** fait un seul `GET`.
@@ -187,7 +187,7 @@ d'une version à l'autre.
    qui permet de lire les éléments de travail ; le droit de lire le flux de rapport des éléments de travail est propre au
    serveur : si la lecture est refusée, demandez ce droit à l'administrateur.
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d'échange », emplacement **Depuis un outil** : saisissez l'**adresse de
-   votre collection** (par exemple `https://devops.ma-collectivite.fr/tfs/MaCollection`, sans le projet ni `/_apis`),
+   votre collection** (par exemple `https://devops.mon-organisation.fr/tfs/MaCollection`, sans le projet ni `/_apis`),
    authentification **Identifiant et mot de passe d'application**, identifiant : **un mot quelconque non vide** (par exemple
    `pat` ; le moteur l'exige, le jeton seul compte), puis le **nom exact du projet**.
 3. Après la création, saisissez votre **jeton** dans « Jeton d’accès ou clé d’API » (fiche « Accès à l’outil ») puis « Enregistrer dans le coffre » : il reste
@@ -213,7 +213,7 @@ projet** de votre site deviennent des objets du projet ; **rien n’est jamais r
 1. **Prérequis côté Atlassian** : créez un **jeton d’API** dans les réglages de sécurité de votre compte Atlassian (ce n’est pas
    votre mot de passe). Le jeton voit ce que votre compte voit dans Jira.
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil**, connecteur **Jira Cloud :
-   tickets d’un projet** : adresse de votre site (par exemple `https://ma-collectivite.atlassian.net`, sans `/rest/api/3`),
+   tickets d’un projet** : adresse de votre site (par exemple `https://mon-organisation.atlassian.net`, sans `/rest/api/3`),
    authentification **Identifiant et mot de passe d’application** (la seule offerte ; toute autre est refusée), identifiant :
    **l’adresse électronique de votre compte Atlassian**.
 3. **Projet Jira** (obligatoire) : la **clé** du projet (par exemple `ABC` : les lettres qui précèdent le numéro d’un ticket
@@ -645,9 +645,9 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   « Anne d’Ormesson ») sont remplacés aussi, à partir de quatre lettres et quelle que soit la casse : un nom inscrit
   « Martin Jean », nom avant prénom sans marque, ne laisse donc plus partir « Martin » seul. Un **nom annoncé par une
   civilité** (« M. Dupont », « madame Durand », « MME ROUX », « M.Morel », « M. J. Dupont », « Mme de Villiers »,
-  « M. le Maire Jean Dupont », « MM. Faure et Girard ») est remplacé même s’il n’est pas dans la liste des personnes, puis
+  « M. le Directeur Jean Dupont », « MM. Faure et Girard ») est remplacé même s’il n’est pas dans la liste des personnes, puis
   partout où il revient dans le texte **écrit avec une capitale** (« Dupont » seul plus loin) ; un titre seul (« M. le
-  Maire », « Madame la Directrice ») n’est pas un nom.
+  Directeur », « Madame la Directrice ») n’est pas un nom.
   Un mot écrit seul reçoit **sa propre étiquette**, et la réponse le rend **tel qu’il était écrit**, sans jamais le
   compléter par le nom entier d’une personne : « Mme Martin » ne revient pas « Mme Jean Martin ». **Sur-masquage
   accepté** : un mot d’un nom qui est aussi un mot courant (« Blanc », « Petit », « claire » pour « Claire Dupuis »,
@@ -659,9 +659,9 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   « 1,234.56 $ », « 12 500 Euros », « 12'500 CHF », « 12 Md€ », « 1,2 million d’euros », « 500 dollars »,
   « 300 francs ») et les montants des lignes budgétaires du projet ; les **IBAN** (« FR76 3000 6000 0112 3456 7890 189 »,
   collé ou par groupes séparés d’une espace, insécable ou non, d’un tiret ou d’un point ; en capitales ou en
-  minuscules — une référence de même forme, « AB12-3456-7890 », peut donc être remplacée aussi) ; les adresses postales de forme courante (« 12 rue de la Paix, 03100 Montluçon »), y compris
+  minuscules — une référence de même forme, « AB12-3456-7890 », peut donc être remplacée aussi) ; les adresses postales de forme courante (« 12 rue de la Paix, 01234 Exempleville »), y compris
   une voie qui porte une date (« 12 rue du 8 Mai 1945 »), un code postal écrit après un tiret ou à la ligne suivante,
-  une voie sans numéro quand son code postal la suit (« rue Victor Hugo, 03100 Montluçon ») et une voie écrite sans
+  une voie sans numéro quand son code postal la suit (« rue Victor Hugo, 01234 Exempleville ») et une voie écrite sans
   capitales (quatre mots au plus après « rue » : un mot de trop peut alors être remplacé). Un mot comme « Téléphone » ou
   « Adresse » écrit juste avant la donnée n’empêche pas de la masquer. Sous l’étiquette « Identifiant 1 » :
   les **numéros de sécurité sociale** (« 2 85 03 03 185 123 45 », groupes collés ou séparés, Corse comprise), les
@@ -678,7 +678,7 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   (« Léa », « Roy » : votre règle des quatre lettres, confirmée le 17/12/2026), un nom inconnu sans civilité (« Kevin a
   appelé »), un nom pris après une civilité puis repris en minuscules, un nom mal orthographié, un surnom, une mention de
   santé tournée autrement (« il ne va pas bien »), un mot de passe sans annonce, un matricule, un nom d’une ou deux lettres,
-  une voie sans numéro ni code postal (« place de la Mairie »), une adresse de forme inhabituelle. **Formes connues pour
+  une voie sans numéro ni code postal (« place du Marché »), une adresse de forme inhabituelle. **Formes connues pour
   ne pas être reconnues** : les téléphones « 0044 … », « 001 … », « (04) 70 02 55 00 » et un numéro collé à un mot ; les
   montants « 3 millions € », « 2 milliards € » et « 3 millions » sans devise ; les adresses « 12B rue… » sans code
   postal et « 12345 rue… » ; après une voie dont le nom prend sa capitale derrière une élision (« 12 rue de l’Église

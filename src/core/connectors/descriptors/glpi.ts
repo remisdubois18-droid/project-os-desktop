@@ -35,7 +35,7 @@ export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
   version: 1,
   label: 'GLPI : tickets d’un projet',
   family: 'Gestion de projet',
-  baseUrl: { suggested: null, hint: 'Adresse de votre GLPI telle qu’elle s’ouvre dans le navigateur (par exemple https://glpi.ma-collectivite.fr), sans « /apirest.php ».' },
+  baseUrl: { suggested: null, hint: 'Adresse de votre GLPI telle qu’elle s’ouvre dans le navigateur (par exemple https://glpi.mon-organisation.fr), sans « /apirest.php ».' },
   auth: ['session-key'],
   tokenHint:
     'Clé d’accès : votre « Jeton d’API » GLPI (Mes préférences, onglet « Clés d’accès distant », Régénérer puis copier). Elle donne les droits de votre compte GLPI ; rien n’est renvoyé à GLPI. L’administrateur de GLPI doit avoir activé l’API et la « connexion avec un jeton externe » (Configuration, Générale, API) ; s’il a fixé un jeton d’application, saisissez-le aussi.',

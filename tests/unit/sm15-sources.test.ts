@@ -11,7 +11,7 @@ const RACINE = join(__dirname, '..', '..');
 const lire = (chemin: string): string => readFileSync(join(RACINE, chemin), 'utf8');
 
 /** Noms de niveaux et d'organisations qu'aucun fichier du lot ne doit porter (liste fermée ; mots entiers, sans accent ni casse). */
-const INTERDITS = ['standard', 'elevee', 'critique', 'faible', 'moyen', 'moyenne', 'haute', 'basse', 'majeur', 'mineur', 'bloquante', 'urgent', 'montlucon', 'dsi', 'mairie', 'low', 'medium', 'high'];
+const INTERDITS = ['standard', 'elevee', 'critique', 'faible', 'moyen', 'moyenne', 'haute', 'basse', 'majeur', 'mineur', 'bloquante', 'urgent', 'dsi', 'low', 'medium', 'high'];
 const sansAccent = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 const FICHIERS_DU_LOT = ['src/core/studio/criticality.ts', 'src/renderer/features/studio/CriticalityEditor.tsx'];

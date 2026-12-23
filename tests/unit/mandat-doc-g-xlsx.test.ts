@@ -116,8 +116,8 @@ describe('relance 1 : cellule vide, formats de nombre, système 1904, bornes, fe
   });
 
   it('cellule vide : zéro de tête gardé en texte, point décimal refusé, virgule acceptée ; format Texte : toujours du texte', () => {
-    expect(cellValues(grid, [{ ref: 'B2', value: '03100' }, { ref: 'C2', value: '0612345678' }, { ref: 'D2', value: '12,5' }, { ref: 'E2', value: '-0,5' }])).toEqual([
-      { line: 2, col: 1, value: '03100' },
+    expect(cellValues(grid, [{ ref: 'B2', value: '01234' }, { ref: 'C2', value: '0612345678' }, { ref: 'D2', value: '12,5' }, { ref: 'E2', value: '-0,5' }])).toEqual([
+      { line: 2, col: 1, value: '01234' },
       { line: 2, col: 2, value: '0612345678' },
       { line: 2, col: 3, value: 12.5 },
       { line: 2, col: 4, value: -0.5 },

@@ -14,7 +14,7 @@ Points de l'audit du 21/12 réglés en partie et restés sans chantier : NOV-01 
 3. **Méthode par phases** (STU-08) : le modèle « PV de mise en production » n'y remplit que 3 rubriques sur 8, le « Dossier d'exploitation » 5 sur 16. Fais comme pour la Méthode simple 1.14.0 (`src/core/methods/builtin/simple-1.14.0.ts`) : une nouvelle version, l'ancienne gardée telle quelle, et le changement de version proposé aux projets en cours, sans perte. Au moins 80 % des rubriques, contrôlé par l'essai `stu08-methode-simple-modeles` étendu à chaque méthode fournie. N'ajoute que des champs que ces deux modèles attendent déjà.
 4. **Deux textes** (V-21) : l'aide dit « Publiez-le » alors que le bouton s'appelle « Valider le compte rendu » (`src/core/ui/how-to.ts`) ; une valeur perdue s'affiche en code (« haute » au lieu de « Haute ») au changement de version (`MigrationPanel.tsx`). Vérifie d'abord qu'ils sont toujours vrais.
 
-La méthode Montluçon reste un pack facultatif ; `Expression_Besoin` n'est pas un livrable : ne le réintroduis pas.
+La méthode d'une organisation reste un pack facultatif ; `Expression_Besoin` n'est pas un livrable : ne le réintroduis pas.
 
 ## Fichiers
 

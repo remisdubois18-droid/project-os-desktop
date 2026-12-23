@@ -29,7 +29,7 @@ describe('SM-19 — un modèle sert-il ce projet ?', () => {
 
 describe('SM-19 — la phrase de l’écran', () => {
   it('dit « Modèle de la méthode d’origine « ‹nom› » »', () => {
-    expect(originSentence('Méthode Mairie')).toBe('Modèle de la méthode d’origine « Méthode Mairie »');
+    expect(originSentence('Méthode Maison')).toBe('Modèle de la méthode d’origine « Méthode Maison »');
   });
   it('sans nom connu : la phrase sans nom, jamais une clé', () => {
     expect(originSentence(null)).toBe('Modèle de la méthode d’origine');
@@ -47,7 +47,7 @@ describe('SM-19 — choix d’un modèle pour un document attendu, et phrase d�
     expect(linkedTemplate([t('a')], 'doc_note')).toBeUndefined();
   });
   it('la phrase d’origine ne se dit que pour un modèle hérité', () => {
-    expect(originLine(t('h', { inheritedFrom: { key: 'org.parent', name: 'Méthode Mairie' } }))).toBe('Modèle de la méthode d’origine « Méthode Mairie »');
+    expect(originLine(t('h', { inheritedFrom: { key: 'org.parent', name: 'Méthode Maison' } }))).toBe('Modèle de la méthode d’origine « Méthode Maison »');
     expect(originLine(t('p'))).toBeNull();
   });
 });

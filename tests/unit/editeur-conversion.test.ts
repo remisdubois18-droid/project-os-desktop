@@ -70,7 +70,7 @@ const CANONIQUE = [
   'mot coupé ré**union**',
   '++souligné++',
   'un [lien](https://exemple.fr/) ici, puis ++ceci++',
-  '[écrire](mailto:jean.dupont@mairie.example)',
+  '[écrire](mailto:jean.dupont@maison.example)',
   '## Titre ++net++\n\n- [intranet](http://intranet/page)\n- ++deux++',
   '++a\nb++',
 ];

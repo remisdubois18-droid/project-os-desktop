@@ -243,7 +243,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey, fields: {} })).id;
     await api(page, 'items.create', { projectId, typeKey: 'decision', title: 'Valider le déploiement des tablettes' });
     await api(page, 'report.create', { projectId, reportDate: today, weather: 'watch', weatherNote: 'Recette métier en cours' });
-    await api(page, 'connectors.mailCreate', { projectId, label: 'Relais de la mairie', smtp: { host: '127.0.0.1', port: relay.port, security: 'none', username: '', from: 'projet@exemple.test' } });
+    await api(page, 'connectors.mailCreate', { projectId, label: 'Relais de la maison', smtp: { host: '127.0.0.1', port: relay.port, security: 'none', username: '', from: 'projet@exemple.test' } });
     await rubrique(page, 'Projets');
     await ouvrirProjet(page, 'Tablettes');
 

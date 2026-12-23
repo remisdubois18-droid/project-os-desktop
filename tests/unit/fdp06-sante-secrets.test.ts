@@ -36,7 +36,7 @@ describe('mentions de santé (FDP-06)', () => {
   });
 
   it('mots voisins ordinaires : rien n’est masqué', () => {
-    for (const t of ['Le service santé au travail organise une réunion.', 'La maintenance du serveur est prévue.', 'Le plan de mobilité est validé.', 'L’hôpital de jour ouvre une salle.', 'Installer les enceintes de la salle du conseil.', 'Dans l’enceinte de la mairie.']) expect(mask(t).spans, t).toEqual([]);
+    for (const t of ['Le service santé au travail organise une réunion.', 'La maintenance du serveur est prévue.', 'Le plan de mobilité est validé.', 'L’hôpital de jour ouvre une salle.', 'Installer les enceintes de la salle du conseil.', 'Dans l’enceinte de la maison.']) expect(mask(t).spans, t).toEqual([]);
   });
 
   it('au féminin (relecture indépendante) : hospitalisée, handicapée, malade', () => {

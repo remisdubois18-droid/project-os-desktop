@@ -49,7 +49,7 @@ async function connect(assistants: string[] = ['project', 'portfolio']) {
   return app.call('providers.enable', { id: c.id, rev: c.rev, consent: true, assistants });
 }
 
-/** Trois projets de collectivité, écrits comme un chef de projet les écrit. */
+/** Trois projets d'organisation, écrits comme un chef de projet les écrit. */
 async function seed() {
   const p = async (name: string) => (await app.call('projects.create', { name, methodKey: 'builtin.simple' })).id;
   const intranet = await p('Refonte intranet');

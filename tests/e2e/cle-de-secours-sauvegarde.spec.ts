@@ -66,12 +66,12 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
   let words: string[] = [];
   let mark = '';
   try {
-    await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
-    await page.getByLabel('Dossier de l’Espace de travail').fill(join(lost.workspaces, 'Mairie'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Maison');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(lost.workspaces, 'Maison'));
     await page.locator('#ws-password').fill(WS_PW);
     await page.locator('#ws-password2').fill(WS_PW);
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
     await api(page, 'projects.create', { name: 'Salle des fêtes', methodKey: 'builtin.simple' });
     await api(page, 'backup.create', { destination: before, password: WS_PW });
 
@@ -157,7 +157,7 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
 
     await expect(dialog.getByTestId('backup-check-result')).toContainText('Sauvegarde valide.');
     await expect(entry).toHaveCount(0);
-    const directory = join(station.workspaces, 'Mairie retrouvée');
+    const directory = join(station.workspaces, 'Maison retrouvée');
     await dialog.getByLabel('Dossier du nouvel Espace de travail').fill(directory);
     await dialog.getByRole('button', { name: 'Restaurer', exact: true }).click();
     const done = page.getByRole('dialog', { name: 'Espace de travail restauré' });
@@ -170,7 +170,7 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
     await choose.getByLabel('Confirmer le mot de passe').fill(NEW_PW);
     await page.keyboard.press('Enter');
     await expect(choose).toHaveCount(0);
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
     expect((await api<{ name: string }[]>(page, 'projects.list')).map((p) => p.name)).toEqual(['Salle des fêtes']);
     await app.close();
 
@@ -178,7 +178,7 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
     ({ app, page } = await launch(station));
     await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’Espace de travail').fill(NEW_PW);
     await page.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
     await app.close();
 
     // Aucun fichier du poste neuf ne porte deux mots qui se suivent sur la feuille.

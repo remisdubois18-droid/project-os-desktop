@@ -17,11 +17,11 @@ describe('lien d’accès d’une réunion (RD-1a)', () => {
   });
 
   it('http : accepté mais signalé non chiffré', () => {
-    expect(meetingAccessLink('http://visio.mairie.example/salle')).toMatchObject({ kind: 'web', insecure: true });
+    expect(meetingAccessLink('http://visio.maison.example/salle')).toMatchObject({ kind: 'web', insecure: true });
   });
 
   it('refusés : javascript:, file:, data:, adresse de courriel, identifiant devant l’hôte, adresse relative, blancs', () => {
-    for (const raw of ['javascript:alert(1)', 'file:///C:/Users/claire/reunion.lnk', 'data:text/html,x', 'mailto:claire@mairie.example', 'https://banque.example@autre.example/x', '//teams.example/x', 'reunion', 'https://a.example/x y', '']) {
+    for (const raw of ['javascript:alert(1)', 'file:///C:/Users/claire/reunion.lnk', 'data:text/html,x', 'mailto:claire@maison.example', 'https://banque.example@autre.example/x', '//teams.example/x', 'reunion', 'https://a.example/x y', '']) {
       expect(meetingAccessLink(raw), raw).toBeNull();
     }
   });

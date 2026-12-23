@@ -48,12 +48,12 @@ const created = (db: SqliteDb, key: string, version: string, from: { key: string
 describe('stu-T4 : migration core.0011_method_derivation', () => {
   it('rattrape la filiation des copies, pour toutes les versions de la clé ; jamais devinée', () => {
     const db = before0011();
-    insertMethod(db, 'user.mairie', '1.0.0', 'published');
-    created(db, 'user.mairie', '1.0.0', { key: 'builtin.simple', version: '1.3.0' });
-    insertMethod(db, 'user.mairie', '1.1.0', 'draft');
-    created(db, 'user.mairie', '1.1.0', { key: 'user.mairie', version: '1.0.0' }); // nouvelle version : pas une copie
-    insertMethod(db, 'user_mairie', '1.0.0', 'published'); // « _ » : joker de LIKE, ne doit pas capter user.mairie
-    created(db, 'user_mairie', '1.0.0', null);
+    insertMethod(db, 'user.maison', '1.0.0', 'published');
+    created(db, 'user.maison', '1.0.0', { key: 'builtin.simple', version: '1.3.0' });
+    insertMethod(db, 'user.maison', '1.1.0', 'draft');
+    created(db, 'user.maison', '1.1.0', { key: 'user.maison', version: '1.0.0' }); // nouvelle version : pas une copie
+    insertMethod(db, 'user_maison', '1.0.0', 'published'); // « _ » : joker de LIKE, ne doit pas capter user.maison
+    created(db, 'user_maison', '1.0.0', null);
     insertMethod(db, 'user.vierge', '1.0.0', 'published');
     created(db, 'user.vierge', '1.0.0', null);
     insertMethod(db, 'user.sans_journal', '1.0.0', 'published'); // journal tronqué : rien
@@ -62,22 +62,22 @@ describe('stu-T4 : migration core.0011_method_derivation', () => {
     insertMethod(db, 'user.reprise', '1.0.0', 'published');
     created(db, 'user.reprise', '1.0.0', { key: 'builtin.phases', version: '1.0.0' });
     // Version importée sous la clé d'une copie : aucune création au journal, elle n'hérite pas.
-    insertMethod(db, 'user.mairie', '2.0.0', 'published');
+    insertMethod(db, 'user.maison', '2.0.0', 'published');
 
     coreMigrations.find((m) => m.id === 'core.0011_method_derivation')!.up(db);
     const derived = Object.fromEntries(db.all<{ k: string; d: string | null }>(`SELECT method_key || '@' || version AS k, derived_from_key AS d FROM method_versions`).map((r) => [r.k, r.d]));
     expect(derived).toEqual({
-      'user.mairie@1.0.0': 'builtin.simple',
-      'user.mairie@1.1.0': 'builtin.simple',
-      'user_mairie@1.0.0': null,
+      'user.maison@1.0.0': 'builtin.simple',
+      'user.maison@1.1.0': 'builtin.simple',
+      'user_maison@1.0.0': null,
       'user.vierge@1.0.0': null,
       'user.sans_journal@1.0.0': null,
       'user.reprise@1.0.0': 'builtin.phases',
-      'user.mairie@2.0.0': null,
+      'user.maison@2.0.0': null,
     });
     // Filiation immuable sur une version publiée ; modifiable sur un brouillon.
-    expect(() => db.run(`UPDATE method_versions SET derived_from_key = 'autre' WHERE method_key = 'user.mairie' AND version = '1.0.0'`)).toThrow(/IMMUTABLE/);
-    db.run(`UPDATE method_versions SET derived_from_key = 'autre' WHERE method_key = 'user.mairie' AND version = '1.1.0'`);
+    expect(() => db.run(`UPDATE method_versions SET derived_from_key = 'autre' WHERE method_key = 'user.maison' AND version = '1.0.0'`)).toThrow(/IMMUTABLE/);
+    db.run(`UPDATE method_versions SET derived_from_key = 'autre' WHERE method_key = 'user.maison' AND version = '1.1.0'`);
     db.close();
   });
 

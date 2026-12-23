@@ -2,7 +2,7 @@
 
 > **Statut : brouillon.** Tout ce que contient `reunions-projet-brouillon.pack.json` vient de l'analyse de la première version (FPD V1.96.0,
 > `docs/revue/COMPARAISON_FPD_V19600_2026-10-25.md`, lue sur ses textes, jamais exécutée). **Rien n'est validé : tout est à valider par le propriétaire.**
-> Ce n'est ni la méthodologie de la DSI de Montluçon, ni une règle du noyau (CLAUDE.md : la méthode est un pack facultatif).
+> Ce n'est ni la méthodologie d'une organisation, ni une règle du noyau (CLAUDE.md : la méthode est un pack facultatif).
 
 ## Ce que contient le pack `reunions-projet-brouillon`
 

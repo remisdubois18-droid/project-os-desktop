@@ -116,7 +116,7 @@ describe('texte des PDF', () => {
 /** Espace varié : toutes les familles, des textes qui éprouvent la règle de mots. */
 async function monde() {
   const app = await espace();
-  const alpha = await app.call('projects.create', { name: 'Œuvre de réunification', code: 'OEU', description: 'Projet d’aménagement de l’hôtel de ville', methodKey: 'builtin.simple' });
+  const alpha = await app.call('projects.create', { name: 'Œuvre de réunification', code: 'OEU', description: 'Projet d’aménagement de l’hôtel du parc', methodKey: 'builtin.simple' });
   const beta = await app.call('projects.create', { name: 'Bêta numérique', methodKey: 'builtin.board' });
   const plan = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Plan de déménagement', fields: { description: 'Étapes : cartons, transporteur, clés', responsable: 'Marie Curie' } });
   await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Commander l’ascenseur' });

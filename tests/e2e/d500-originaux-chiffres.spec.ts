@@ -41,27 +41,27 @@ const choose = (app: ElectronApplication, open: string, save: string) =>
   );
 
 async function createWorkspace(page: Page, dir: string): Promise<void> {
-  await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Maison');
   await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill(PASSWORD);
   await page.locator('#ws-password2').fill(PASSWORD);
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
 }
 
 test('original d’une pièce jointe : chiffré, abîmé puis nommé à la sauvegarde, réparé par un nouvel ajout', async () => {
   const s = sandbox();
   const source = join(s.root, 'fermeture.txt');
   writeFileSync(source, TEXT);
-  const dir = join(s.workspaces, 'Mairie');
+  const dir = join(s.workspaces, 'Maison');
   const originals = () => contenusGardes(dir);
   const { app, page } = await launch(s);
   try {
     await createWorkspace(page, dir);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'École', methodKey: 'builtin.simple' });
     const item = await api<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Prévenir' });
-    await choose(app, source, join(s.root, 'mairie.posbackup'));
+    await choose(app, source, join(s.root, 'maison.posbackup'));
 
     const openCard = async () => {
       await rubrique(page, 'Projets');
@@ -102,7 +102,7 @@ test('original d’une pièce jointe : chiffré, abîmé puis nommé à la sauve
     block = await openCard();
     await block.getByRole('button', { name: 'Ajouter un fichier…' }).click();
     await expect(block.locator('[data-file-name="fermeture.txt"]')).toHaveCount(2);
-    await choose(app, source, join(s.root, 'mairie-2.posbackup'));
+    await choose(app, source, join(s.root, 'maison-2.posbackup'));
     await backup();
     await expect(page.getByTestId('backup-damaged-originals')).toHaveCount(0);
   } finally {
@@ -113,7 +113,7 @@ test('original d’une pièce jointe : chiffré, abîmé puis nommé à la sauve
 test('document : modifié puis comparé, son ancienne version se relit, même dossier du projet absent ; rien de lisible dans l’Espace de travail', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
-  const dir = join(s.workspaces, 'Mairie');
+  const dir = join(s.workspaces, 'Maison');
   const folder = join(s.root, 'entreprise', 'École');
   mkdirSync(folder, { recursive: true });
   const text = (what: string) => paragraph(`Note de Zorglub, ${what}.`);

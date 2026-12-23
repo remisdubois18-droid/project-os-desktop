@@ -124,7 +124,7 @@ describe('demande de formule', () => {
         { key: 'reste', label: 'Reste 12 500 €', type: 'number' },
       ],
       targetKey: 'reste',
-      instruction: 'Le reste dû à Mia Durand (mia@mairie.example), plafonné à 12 500 €.',
+      instruction: 'Le reste dû à Mia Durand (mia@maison.example), plafonné à 12 500 €.',
     };
     const preview = await app.call('assistantFill.formulaPreview', p);
     const body = JSON.parse(preview.request.body) as { messages: { role: string; content: string }[] };

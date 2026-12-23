@@ -63,7 +63,7 @@ describe('lien : [texte](adresse)', () => {
       { kind: 'text', text: ' ici' },
     ]);
     expect(spans('[intranet](http://intranet/page)')).toEqual([{ kind: 'link', text: 'intranet', href: 'http://intranet/page' }]);
-    expect(spans('[écrire](mailto:jean.dupont@mairie.example)')).toEqual([{ kind: 'link', text: 'écrire', href: 'mailto:jean.dupont@mairie.example' }]);
+    expect(spans('[écrire](mailto:jean.dupont@maison.example)')).toEqual([{ kind: 'link', text: 'écrire', href: 'mailto:jean.dupont@maison.example' }]);
   });
   it.each(ADRESSES_PERMISES.filter(([a]) => !/[()`<>"\s]/.test(a)).map((a) => [...a]))('permise %j → %j', (adresse, href) => {
     expect(spans(`[x](${adresse as string})`)).toEqual([{ kind: 'link', text: 'x', href }]);

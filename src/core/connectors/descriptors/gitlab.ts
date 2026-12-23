@@ -29,9 +29,9 @@ export const GITLAB_DESCRIPTOR: RestSourceDescriptor = {
   version: 1,
   label: 'GitLab : tickets d’un projet',
   family: 'Gestion de projet',
-  baseUrl: { suggested: null, hint: 'Adresse de votre GitLab (par exemple https://gitlab.ma-collectivite.fr), sans « /api/v4 ».' },
+  baseUrl: { suggested: null, hint: 'Adresse de votre GitLab (par exemple https://gitlab.mon-organisation.fr), sans « /api/v4 ».' },
   auth: ['bearer'],
-  tokenHint: 'Adresse de base : celle de votre GitLab (par exemple https://gitlab.ma-collectivite.fr). Jeton : un jeton d’accès personnel, de projet ou de groupe avec la portée « read_api » (Préférences, Jetons d’accès). Rien n’est renvoyé à GitLab.',
+  tokenHint: 'Adresse de base : celle de votre GitLab (par exemple https://gitlab.mon-organisation.fr). Jeton : un jeton d’accès personnel, de projet ou de groupe avec la portée « read_api » (Préférences, Jetons d’accès). Rien n’est renvoyé à GitLab.',
   tokenHeader: 'PRIVATE-TOKEN',
   resource: {
     path: 'api/v4/projects/{project}/issues',
