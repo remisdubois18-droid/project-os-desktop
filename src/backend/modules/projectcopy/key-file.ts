@@ -115,6 +115,10 @@ export class ProjectKeyring {
   ids(): string[] {
     return [...this.#keys.keys()];
   }
+  /** Lit aussi ce que ferment les clés de `other` ; une clé tenue des deux côtés garde la valeur d'ici. */
+  reading(other: ProjectKeyring): ProjectKeyring {
+    return new ProjectKeyring(this.folderId, this.projectId, this.keyId, new Map([...other.#keys, ...this.#keys]));
+  }
 }
 
 /* ------------------------------------------------------------------ Enveloppes */
@@ -137,7 +141,7 @@ const passwordAad = (h: Head, w: PasswordWrap): Buffer => bind('mot-de-passe', .
 
 async function scryptEnvelope(h: Head, key: Buffer, password: string | null): Promise<ProjectKeyFile['envelopes']['password']> {
   if (password === null) return null;
-  const problem = secretPasswordProblem(password, 'fichier');
+  const problem = secretPasswordProblem(password, 'projet');
   if (problem) throw new PosError('VALIDATION', problem);
   const salt = randomBytes(PASSWORD_SALT_BYTES);
   const wrap = { kdf: 'scrypt' as const, ...SCRYPT_COST, salt: salt.toString('base64') };
@@ -213,7 +217,7 @@ export async function keyFileWithPassword(file: ProjectKeyFile, ring: ProjectKey
 }
 
 const closePrevious = (h: Head, key: Buffer, keys: readonly [string, Buffer][]): ProjectKeyFile['previous'] => {
-  if (keys.length > PROJECT_KEY_MAX_PREVIOUS) throw new PosError('VALIDATION', `La clé de ce projet a déjà été changée ${PROJECT_KEY_MAX_PREVIOUS} fois. Elle ne peut plus l’être.`);
+  if (keys.length > PROJECT_KEY_MAX_PREVIOUS) throw new PosError('VALIDATION', `Le fichier de clé de ce projet garde déjà ${PROJECT_KEY_MAX_PREVIOUS} anciennes clés. Il ne peut plus en recevoir. Ramenez le projet dans l’Espace de travail, puis rangez-le de nouveau : il aura une clé neuve.`);
   return keys.map(([keyId, previous]) => ({ keyId, ...closeKey(previousKek(h, key, keyId), previous, previousAad(h, keyId)) }));
 };
 
@@ -222,9 +226,9 @@ const closePrevious = (h: Head, key: Buffer, keys: readonly [string, Buffer][]):
  * mot de passe, enveloppes de l'Espace de travail et de la feuille refaites d'après la base, et les clés que la base (`known`) avait déjà.
  *
  * Qui connaît le mot de passe du projet peut écrire un tel fichier. Une clé que la base connaît sous le même identifiant l'emporte donc :
- * une autre valeur dans le fichier le fait refuser. Trop d'anciennes clés inconnues aussi, pour que la clé puisse toujours être changée.
+ * une autre valeur dans le fichier le fait refuser. Plus de `most` anciennes clés, dont des inconnues, aussi.
  */
-export function takeOverKeyFile(file: ProjectKeyFile, ring: ProjectKeyring, known: ProjectKeyring | null, to: { projects: ProjectsKey; sheet: RecoveryRecipient | null }): ProjectKeyFile {
+export function takeOverKeyFile(file: ProjectKeyFile, ring: ProjectKeyring, known: ProjectKeyring | null, to: { projects: ProjectsKey; sheet: RecoveryRecipient | null }, most = PROJECT_KEY_MAX_TAKEN): ProjectKeyFile {
   const key = ring.key();
   const envelopes = { ...file.envelopes, workspace: workspaceEnvelope(file, key, to.projects), recovery: recoveryEnvelope(file, key, to.sheet) };
   const all = new Map((known?.ids() ?? []).map((id) => [id, known!.key(id)] as const));
@@ -233,7 +237,7 @@ export function takeOverKeyFile(file: ProjectKeyFile, ring: ProjectKeyring, know
     if (all.get(id)?.equals(ring.key(id)) === false) throw copyError('keyAltered');
     all.set(id, ring.key(id));
   }
-  if (all.size > before && all.size - 1 > PROJECT_KEY_MAX_TAKEN) throw copyError('keyCrowded');
+  if (all.size > before && all.size - 1 > most) throw copyError('keyCrowded');
   all.delete(file.keyId);
   return sealed({ ...unsealed(file), envelopes, previous: closePrevious(file, key, [...all]) }, key);
 }
