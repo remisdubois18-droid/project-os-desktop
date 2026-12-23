@@ -20,12 +20,16 @@ import { TEST_SERVERS, locationOf } from '../../shared/location';
 import type { PlaceLook } from '../../shared/place';
 import { SHARED_FOLDER_RULES } from '../../shared/rules';
 import { isAwayFrom, onPaths } from '../../shared/station';
+import { relationOf } from '../../util/folder-relation';
 import { LINK_REFUSAL } from '../../util/bounded-file';
 import { isSilent } from '../../util/temp-files';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 import { FREE_SPACE_MARGIN_BYTES, freeSpace } from './archive';
 import { cancelledError, cleanStaleTemps, finishTemp, writeMarker, type RunControl } from './operation';
 import { peekPosencHeader } from './posenc-header';
+import { ON_DISK, type Sight } from './rotation';
+import { detectSyncedFolder, type SyncedFolder } from './synced-folder';
 
 const WORK_PREFIX = 'project-os-sauvegarde-';
 /** Attente d'un écran qui raconte les sauvegardes : au-delà, il s'affiche sans dire ce qu'il y a sur le serveur. */
@@ -38,7 +42,8 @@ const LENT_MS = 10 * 60_000;
 /** Restes d'un programme arrêté d'un coup : retirés au lancement et avant chaque nouvelle préparation. */
 export const cleanStationWork = (): void => void cleanStaleTemps(tmpdir(), WORK_PREFIX);
 
-function newWork(kind: string): string {
+/** Dossier de travail privé, sur le poste ; à finir par `finishTemp`. */
+export function newStationWork(kind: string): string {
   cleanStationWork();
   const work = mkdtempSync(join(tmpdir(), WORK_PREFIX));
   writeMarker(work, kind);
@@ -54,6 +59,11 @@ export function requireRoom(bytes: number, action: string): void {
     `Il manque de la place sur ce poste pour ${action} : il faut ${formatSize(bytes + FREE_SPACE_MARGIN_BYTES)}, il reste ${formatSize(free)}. Rien n’a été écrit. Libérez de la place, puis réessayez.`,
     { code: 'ENOSPC', required: bytes, available: free, stationFull: true },
   );
+}
+
+/** Après une attente : l'espace a pu être fermé entre-temps. */
+export function requireOpen(s: Pick<WorkspaceSession, 'isClosed'>): void {
+  if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail a été fermé pendant ce geste. Rouvrez-le, puis recommencez.');
 }
 
 /** Une fermeture de l'espace vaut un arrêt demandé : personne n'attend plus. */
@@ -106,11 +116,18 @@ export interface Destination {
   path: string;
   /** Le fichier fini est posé à la place choisie ; rend son chemin. Absent : la destination est sur le poste. */
   deliver?: () => Promise<string>;
+  /** Avec `deliver` : refuse ce que le poste n'a pas la place de préparer. */
+  requireRoom?: (bytes: number) => void;
 }
 /** Dossier donné au module pour y écrire une arborescence. */
 export interface TreeDestination {
   path: string;
   deliver?: () => Promise<void>;
+}
+/** Refus d'une destination dans l'Espace de travail ouvert, et dans n'importe quel autre s'il est dit. */
+export interface InsideRefusal {
+  open: string;
+  any?: string;
 }
 
 interface Lent {
@@ -147,20 +164,32 @@ export class AwayPlaces {
     return seen?.network ? seen : null;
   }
 
+  /** Refus communs d'une destination vue sur un serveur. */
+  private refuse(seen: PlaceLook, path: string, inside: InsideRefusal): void {
+    if (seen.inWorkspace) throw new PosError('VALIDATION', inside.open, { path });
+    if (inside.any !== undefined && seen.inAnyWorkspace) throw new PosError('VALIDATION', inside.any, { path });
+    if (seen.link) throw new PosError('VALIDATION', LINK_REFUSAL(path), { path, link: true });
+  }
+
+  /** Les deux chemins mènent-ils au même fichier ? Faux si l'un est sur le poste et l'autre ailleurs. */
+  async sameFile(a: string, b: string, failure: string, signal?: AbortSignal): Promise<boolean> {
+    if (!this.isAway(a) || !this.isAway(b)) return false;
+    return (await this.look(a, failure, signal))!.real === (await this.look(b, failure, signal))!.real;
+  }
+
   /**
    * Mène `make` avec une destination : celle qui a été choisie, ou son image sur le poste, où un fichier vide tient la place de celui qui
-   * s'y trouve déjà. `numbered` : un nom pris devient « (2) ». `insideRefusal` : refus d'une destination dans l'Espace de travail.
+   * s'y trouve déjà. `numbered` : un nom pris devient « (2) ». `action` : « préparer la sauvegarde ».
    */
-  async toFile<T>(chosen: string, opts: { ctl: RunControl; isClosed: () => boolean; what: string; insideRefusal: string; numbered?: boolean; onSend?: () => void }, make: (to: Destination) => Promise<T>): Promise<T> {
+  async toFile<T>(chosen: string, opts: { ctl: RunControl; isClosed: () => boolean; what: string; inside: InsideRefusal; action: string; numbered?: boolean }, make: (to: Destination) => Promise<T>): Promise<T> {
     const path = resolve(chosen);
     const failure = `${opts.what} n’a pas pu y être écrite en entier. Ce qui s’y trouvait déjà est intact.`;
     const stop = stopping(opts.ctl, opts.isClosed);
     try {
       const seen = await this.lookOnServer(path, failure, stop.signal);
       if (seen === null) return await make({ path: chosen });
-      if (seen.inWorkspace) throw new PosError('VALIDATION', opts.insideRefusal, { path });
-      if (seen.link) throw new PosError('VALIDATION', LINK_REFUSAL(path), { path, link: true });
-      const work = newWork('sauvegarde vers un dossier partagé');
+      this.refuse(seen, path, opts.inside);
+      const work = newStationWork('sauvegarde vers un dossier partagé');
       const dir = join(work, 'envoi');
       const back: [string, string][] = [[dir, dirname(path)]];
       try {
@@ -173,14 +202,13 @@ export class AwayPlaces {
         const placeholder = seen.kind === 'file' ? stampSync(here) : null;
         const deliver = async (): Promise<string> => {
           if (stampSync(here) === placeholder) throw new Error('Rien n’a été préparé sur le poste.');
-          opts.onSend?.();
           const progress = sending(opts.ctl, here);
           const done = await ask(path, 'depositWhole', { source: here, target: path, replacing: seen.kind === 'file' ? seen.stamp : null, numbered: opts.numbered }, { failure, signal: stop.signal, silenceMs: SHARED_FOLDER_RULES.chunkMs, onMoved: progress, copying: true });
           if (done === 'taken') throw new PosError('CONFLICT', `Le fichier « ${basename(path)} » existe déjà : rien n’a été remplacé.`, { path });
           if (done === 'edited') throw new PosError('CONFLICT', `Le fichier « ${basename(path)} » vient d’être modifié par quelqu’un d’autre : rien n’a été remplacé. Recommencez.`, { path });
           return done.path;
         };
-        return onPaths(await make({ path: here, deliver }), back);
+        return onPaths(await make({ path: here, deliver, requireRoom: (bytes) => requireRoom(bytes, opts.action) }), back);
       } catch (e) {
         throw withPaths(e, back);
       } finally {
@@ -192,18 +220,18 @@ export class AwayPlaces {
   }
 
   /** Mène `make` avec un dossier à remplir ; sur un serveur, le dossier est fini sur le poste puis posé entier. */
-  async toTree<T>(chosen: string, opts: { ctl: RunControl; what: string; insideRefusal: string }, make: (to: TreeDestination) => Promise<T>): Promise<T> {
+  async toTree<T>(chosen: string, opts: { ctl: RunControl; isClosed: () => boolean; what: string; inside: InsideRefusal }, make: (to: TreeDestination) => Promise<T>): Promise<T> {
     const path = resolve(chosen);
     const failure = `${opts.what} n’a pas pu y être écrit. Rien n’y a été gardé.`;
-    const stop = stopping(opts.ctl, () => false);
+    const stop = stopping(opts.ctl, opts.isClosed);
     try {
       const seen = await this.lookOnServer(path, failure, stop.signal);
       if (seen === null) return await make({ path: chosen });
-      if (seen.inWorkspace) throw new PosError('VALIDATION', opts.insideRefusal, { path });
-      if (seen.link) throw new PosError('VALIDATION', LINK_REFUSAL(path), { path, link: true });
+      this.refuse(seen, path, opts.inside);
+      if (seen.folderLink) throw new PosError('VALIDATION', `Le dossier « ${basename(dirname(path))} » qui recevrait la copie est un lien : il n’est jamais suivi. Choisissez un dossier ordinaire. Rien n’a été écrit.`, { path: dirname(path) });
       if (seen.folder !== 'there') throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(path)}`, { path: dirname(path) });
       const names = seen.kind === 'dir' ? await ask(path, 'names', { dir: path }, { failure, signal: stop.signal }) : [];
-      const work = newWork('dossier vers un dossier partagé');
+      const work = newStationWork('dossier vers un dossier partagé');
       const dir = join(work, 'envoi');
       const back: [string, string][] = [[dir, dirname(path)]];
       try {
@@ -239,10 +267,10 @@ export class AwayPlaces {
     try {
       const failure = 'Ce fichier n’a pas pu être lu. Rien n’a été modifié.';
       const seen = await this.lookOnServer(path, failure, stop.signal);
-      if (seen === null) return await read(path);
+      if (seen === null) return await read(chosen);
       if (seen.link) throw new PosError('VALIDATION', LINK_REFUSAL(path), { path, link: true });
       const known = this.take(path, seen.stamp);
-      const work = known?.work ?? newWork('fichier lu sur un dossier partagé');
+      const work = known?.work ?? newStationWork('fichier lu sur un dossier partagé');
       const dir = join(work, 'recu');
       const here = join(dir, basename(path));
       const back: [string, string][] = [[dir, dirname(path)]];
@@ -301,6 +329,44 @@ export class AwayPlaces {
   ask<N extends GestureName>(path: string, name: N, args: GestureArgs<N>, failure: string, silenceMs?: number): Promise<GestureResult<N>> {
     return ask(path, name, args, { failure, ...(silenceMs === undefined ? {} : { silenceMs }) });
   }
+
+  /**
+   * Ce que l'écran voit des sauvegardes programmées : le poste directement, un serveur par le programme à part. Un serveur qui tarde rend
+   * ses dossiers inconnus (« injoignable »), jamais vides.
+   */
+  async sightOf(files: readonly { directory: string; name: string }[], destination: string): Promise<Sight> {
+    const folders = new Map<string, string | null>();
+    const seen = new Map<string, { size: number; writable: boolean } | null>();
+    const byPlace = new Map<string, { folders: Set<string>; files: Set<string> }>();
+    const at = (path: string) => {
+      const key = locationOf(path);
+      let place = byPlace.get(key);
+      if (place === undefined) byPlace.set(key, (place = { folders: new Set(), files: new Set() }));
+      return place;
+    };
+    for (const dir of [destination, ...files.map((f) => f.directory)]) if (this.isAway(dir)) at(dir).folders.add(dir);
+    for (const f of files) if (this.isAway(f.directory)) at(f.directory).files.add(join(f.directory, f.name));
+    if (byPlace.size === 0) return ON_DISK;
+    await this.glance(() =>
+      Promise.all(
+        [...byPlace.values()].map(async (place) => {
+          const [dirs, paths] = [[...place.folders], [...place.files]];
+          const answer = await ask(join(dirs[0]!, 'x'), 'lookAtCopies', { folders: dirs, files: paths }, { failure: '', silenceMs: SHARED_FOLDER_RULES.probeMs }).catch(() => null);
+          if (answer === null) return;
+          dirs.forEach((dir, i) => folders.set(dir, answer.folders[i] ?? null));
+          paths.forEach((path, i) => seen.set(path, answer.files[i] ?? null));
+        }),
+      ),
+    );
+    return {
+      folder: (dir) => (this.isAway(dir) ? (folders.get(dir) ?? null) : ON_DISK.folder(dir)),
+      file: (path) => (this.isAway(path) ? (seen.get(path) ?? null) : ON_DISK.file(path)),
+      inWorkspace: (dir, path) => (this.isAway(path) ? relationOf(path, dir) !== 'apart' : ON_DISK.inWorkspace(dir, path)),
+    };
+  }
+
+  /** Dossier d'un service de nuage ? Sur un serveur, le texte du chemin répond seul. */
+  synced = (path: string): SyncedFolder | null => detectSyncedFolder(path, this.isAway(path) ? { resolve: (p) => p } : {});
 
   /** Pour un écran, qui n'attend pas un serveur lent : la réponse, ou `null`. */
   glance<T>(asked: () => Promise<T>): Promise<T | null> {

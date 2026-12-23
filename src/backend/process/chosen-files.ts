@@ -31,8 +31,8 @@ export type PathWay = 'bring' | 'deliver' | 'probe' | 'own';
 
 /**
  * Un fichier choisi est apporté, un export est posé. Autrement : le module mène lui-même ses accès par le programme à part (`own`), ou
- * l'accès reste direct et le serveur est seulement essayé juste avant (`probe`) : archives entières, qui prendraient deux fois leur place
- * sur le poste, fichiers d'échange gardés d'une fois sur l'autre, dossiers parcourus.
+ * l'accès reste direct et le serveur est seulement essayé juste avant (`probe`) : fichiers d'échange gardés d'une fois sur l'autre,
+ * dossiers parcourus.
  */
 const WAYS: Readonly<Record<string, PathWay>> = {
   'documents.setFolder.folderPath': 'own',
@@ -47,15 +47,15 @@ const WAYS: Readonly<Record<string, PathWay>> = {
   'projectcopy.take.folderPath': 'own',
   'workspace.open.documentsFolderPath': 'own',
   'workspace.openWithRecovery.documentsFolderPath': 'own',
-  'backup.scheduleSet.destination': 'probe',
-  'backup.create.destination': 'probe',
-  'backup.inspect.path': 'probe',
-  'backup.restore.path': 'probe',
-  'backup.restore.documentsFolderPath': 'probe',
-  'backup.exportProjectDossier.destination': 'probe',
-  'backup.verifyProjectDossier.path': 'probe',
-  'backup.verifyProjectDossier.destination': 'probe',
-  'backup.replaceDamagedFile.source': 'probe',
+  'backup.scheduleSet.destination': 'own',
+  'backup.create.destination': 'own',
+  'backup.inspect.path': 'own',
+  'backup.restore.path': 'own',
+  'backup.restore.documentsFolderPath': 'own',
+  'backup.exportProjectDossier.destination': 'own',
+  'backup.verifyProjectDossier.path': 'own',
+  'backup.verifyProjectDossier.destination': 'own',
+  'backup.replaceDamagedFile.source': 'own',
   'connectors.inspect.filePath': 'probe',
   'connectors.create.filePath': 'probe',
   'connectors.update.filePath': 'probe',

@@ -31,13 +31,14 @@
  */
 import { stationKeyOf } from '../../workspace/keys';
 import { lstatSync, statSync, unlinkSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { isPortableSegment, portableFileName } from '../../../core/domain/archive-paths';
 import { BACKUP_EXTENSION } from '../../../core/backup/format';
-import type { BackupFreshness, ScheduleFailureKind, ScheduleStatus, ScheduleView } from '../../../core/contracts/api/backup';
+import type { BackupFreshness, BackupInfo, ScheduleFailureKind, ScheduleStatus, ScheduleView } from '../../../core/contracts/api/backup';
 import { withoutInvisibleChars } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
+import { relationOf } from '../../util/folder-relation';
 import { isWithinDirectory, realPathOf, refuseInsideDirectory } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
@@ -45,9 +46,10 @@ import { createArchive, publishOnReservedName } from './archive';
 import { explainBackupRefusal } from './damaged-files';
 import { peekPosencHeader } from './posenc-header';
 import { folderReport, lastFoldersNote, trackedProjects, watchBackup, withoutReasons } from './last-copies';
-import { erasedByKeep, heldCopies, previewRotation, pruneScheduledFiles, trackedPresentCount, type TrackedProjects } from './rotation';
+import { erasedByKeep, heldCopies, previewRotation, pruneScheduledFiles, trackedPresentCount, type PruneResult, type Sight, type TrackedProjects } from './rotation';
 import { recordAfterCopy } from './copy-journal';
 import type { OperationTracker } from './operation';
+import { requireOpen, type AwayPlaces } from './away';
 import {
   ScheduleStore,
   isPortableAbsolute,
@@ -59,7 +61,7 @@ import {
   type ScheduleWrittenFile,
 } from './schedule-store';
 import { isDue, nextSlot, retryDelay, stateTime, uncoveredSlot } from './schedule-due';
-import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
+import { suggestLocalAlternative } from './synced-folder';
 import { ReminderStore, SNOOZE_DAYS, createdInFuture, lateFolders, noteSavedFolders, snoozeActive, unscheduledState } from './reminder';
 
 export * from './rotation';
@@ -143,11 +145,11 @@ const STATUS_MESSAGES: Record<Exclude<ScheduleStatus, 'off' | 'ready'>, string> 
 };
 
 /** Nombre annoncé avant de baisser N (SAV-5b) : absent sans réglage et quand il est inconnu (destination absente, cas incohérent). */
-function trackedNote(entry: ScheduleEntry | null | undefined, workspaceDir: string, now: Date, projects: TrackedProjects): Pick<ScheduleView, 'trackedCount' | 'erasedByKeep' | 'heldCopies'> {
+function trackedNote(entry: ScheduleEntry | null | undefined, workspaceDir: string, now: Date, projects: TrackedProjects, sight: Sight): Pick<ScheduleView, 'trackedCount' | 'erasedByKeep' | 'heldCopies'> {
   if (!entry) return {};
-  const tracked = trackedPresentCount(entry.files, entry.destination, workspaceDir, now);
-  const erased = erasedByKeep(entry.files, entry.destination, workspaceDir, now, projects);
-  const held = heldCopies(entry.files, entry.keep, entry.destination, workspaceDir, now, projects);
+  const tracked = trackedPresentCount(entry.files, entry.destination, workspaceDir, now, sight);
+  const erased = erasedByKeep(entry.files, entry.destination, workspaceDir, now, projects, sight);
+  const held = heldCopies(entry.files, entry.keep, entry.destination, workspaceDir, now, projects, sight);
   return {
     ...(tracked === null ? {} : { trackedCount: tracked }),
     ...(erased === null ? {} : { erasedByKeep: erased }),
@@ -156,9 +158,9 @@ function trackedNote(entry: ScheduleEntry | null | undefined, workspaceDir: stri
 }
 
 /** Messages de rotation de l'écran : champs ajoutés seulement quand ils valent plus que zéro (absents = zéro). */
-function rotationNotes(entry: ScheduleEntry | null | undefined, now: Date): { frozenCount?: number; listFullCount?: number } {
+function rotationNotes(entry: ScheduleEntry | null | undefined, now: Date, sight: Sight): { frozenCount?: number; listFullCount?: number } {
   if (!entry) return {};
-  const { frozen, listFull } = previewRotation(entry.files, entry.keep, now);
+  const { frozen, listFull } = previewRotation(entry.files, entry.keep, now, sight);
   return { ...(frozen > 0 ? { frozenCount: frozen } : {}), ...(listFull > 0 ? { listFullCount: listFull } : {}) };
 }
 
@@ -170,7 +172,8 @@ function classifyFailure(e: unknown): { kind: ScheduleFailureKind; message: stri
   const code = String((PosError.is(e) ? (e.details as { code?: unknown } | undefined)?.code : (e as NodeJS.ErrnoException)?.code) ?? '');
   const text = e instanceof Error ? e.message : String(e);
   let kind: ScheduleFailureKind = 'other';
-  if (['ENOSPC', 'EDQUOT', 'EFBIG'].includes(code)) kind = 'disk';
+  if (PosError.is(e) && (e.details as { reason?: unknown } | undefined)?.reason === 'notReachable') kind = 'destination';
+  else if (['ENOSPC', 'EDQUOT', 'EFBIG'].includes(code)) kind = 'disk';
   else if (['EACCES', 'EPERM', 'EROFS'].includes(code)) kind = 'access';
   else if (['ENOENT', 'ENOTDIR', 'ENODEV', 'ENXIO', 'EIO'].includes(code) || /introuvable|retiré|déconnecté/.test(text)) kind = 'destination';
   return { kind, message: oneLine(text) };
@@ -193,6 +196,7 @@ export class ScheduleRunner {
   constructor(
     private readonly ctx: ModuleContext,
     private readonly ops: OperationTracker,
+    private readonly places: AwayPlaces,
     private readonly host?: string,
   ) {}
 
@@ -202,6 +206,13 @@ export class ScheduleRunner {
    * suit le délai des échecs (`retryDelay`).
    */
   private readonly unsaved = new Map<string, { at: number; streak: number }>();
+
+  /**
+   * Copie envoyée à un serveur dont la fin n'a pas été entendue (coupure, arrêt demandé) : elle y est peut-être, entière. Reconnue au
+   * passage suivant, elle est comptée au lieu d'être refaite. En mémoire seulement : après un redémarrage, elle reste dans le dossier sans
+   * être suivie, et rien ne l'efface.
+   */
+  private readonly sent = new Map<string, ScheduleWrittenFile>();
 
   private now = (): Date => this.ctx.app.opts.clock?.() ?? new Date();
   private reminders = (): ReminderStore => new ReminderStore(this.ctx.app.opts.settingsDir);
@@ -254,7 +265,9 @@ export class ScheduleRunner {
     const { entry, session } = ev;
     let status = ev.status;
     const now = this.now();
-    const synced = entry ? detectSyncedFolder(entry.destination) : null;
+    const sight = await this.places.sightOf(entry?.files ?? [], entry?.destination ?? '');
+    requireOpen(session);
+    const synced = entry ? this.places.synced(entry.destination) : null;
     const alternative = entry && synced ? suggestLocalAlternative(entry.destination, { name: 'Sauvegardes' }) : null;
     return {
       status,
@@ -269,8 +282,8 @@ export class ScheduleRunner {
       lastError: entry?.lastError ?? null,
       failureStreak: entry?.failureStreak ?? 0,
       lastFileName: entry?.files.at(-1)?.name ?? null,
-      ...rotationNotes(entry, now),
-      ...trackedNote(entry, session.info.directory, now, () => trackedProjects(session.db)),
+      ...rotationNotes(entry, now, sight),
+      ...trackedNote(entry, session.info.directory, now, () => trackedProjects(session.db), sight),
       ...lastFoldersNote(entry, session.db),
       automatic: this.ctx.app.opts.desktop === true,
       synced: synced ? { service: synced.service, root: synced.root } : null,
@@ -400,10 +413,9 @@ export class ScheduleRunner {
     const s = this.ctx.requireSession();
     const destination = resolve(p.destination);
     if (!isPortableAbsolute(destination)) throw new PosError('VALIDATION', 'Choisissez un dossier avec son chemin complet (par exemple « E:\\Sauvegardes »).', { destination });
-    refuseInsideDirectory(s.info.directory, destination, 'Le dossier des sauvegardes programmées');
-    try {
-      if (!statSync(destination).isDirectory()) throw new Error('pas un dossier');
-    } catch {
+    const folder = await this.folderAt(s, destination, 'Votre réglage n’a pas changé.');
+    requireOpen(s);
+    if (folder === null) {
       throw new PosError('VALIDATION', 'Ce dossier n’existe pas (ou n’est pas accessible) : créez-le ou branchez le support, puis choisissez-le de nouveau.', { destination });
     }
     // Le coffre doit pouvoir garder le mot de passe : sinon la programmation ne pourrait jamais s'exécuter (REV-DE-1).
@@ -549,7 +561,7 @@ export class ScheduleRunner {
     if (ev.status === 'vault-locked') throw vaultLockedError();
     if (ev.status !== 'ready') throw new PosError('VALIDATION', STATUS_MESSAGES[ev.status as Exclude<ScheduleStatus, 'off' | 'ready'>]);
     ev.session.requireLockOwned();
-    const unmade = await this.pass(ev.session, ev.entry);
+    const unmade = await this.pass(ev.session, ev.entry, true);
     if (unmade) {
       ev.session.requireLockOwned();
       throw unmade;
@@ -567,8 +579,8 @@ export class ScheduleRunner {
     return this.store().update(s.info.id, entry.configuredAt, fn);
   }
 
-  /** Rend `null` quand l'issue (réussite ou échec) est écrite dans l'état ; sinon pourquoi aucune sauvegarde n'a été faite. */
-  private pass(s: WorkspaceSession, entry: ScheduleEntry): Promise<PosError | null> {
+  /** `asked` : la personne la demande, même si rien n'est dû. Rend `null` quand l'issue (réussite ou échec) est écrite dans l'état ; sinon pourquoi aucune sauvegarde n'a été faite. */
+  private pass(s: WorkspaceSession, entry: ScheduleEntry, asked = false): Promise<PosError | null> {
     return this.ops.run('create', 'Sauvegarde programmée', async (ctl) => {
       const store = this.store();
       // Réglage refait entre l'évaluation et le début du passage : la sauvegarde reste due, avec le nouveau.
@@ -607,72 +619,78 @@ export class ScheduleRunner {
         return fail({ kind: 'vault', message: 'Le mot de passe de la sauvegarde programmée est introuvable dans le coffre de ce poste : refaites le réglage en le saisissant de nouveau.' });
       }
       try {
-        refuseInsideDirectory(s.info.directory, entry.destination, 'Le dossier des sauvegardes programmées');
-        let isDirectory = false;
-        try {
-          isDirectory = statSync(entry.destination).isDirectory();
-        } catch {
-          /* absent : message ci-dessous */
-        }
-        if (!isDirectory) {
+        const folder = await this.folderAt(s, entry.destination, 'La sauvegarde programmée n’a pas été faite.', ctl.signal);
+        if (folder === null) {
           return fail({ kind: 'destination', message: 'Le dossier des sauvegardes est introuvable (support retiré, lecteur réseau déconnecté ?). La sauvegarde sera retentée automatiquement.' });
         }
-        this.dropEmptyReservation(store, s, entry);
+        const found = await this.settleLast(store, s, entry, folder);
+        if (found !== null) {
+          await outsideBatch(s);
+          const counted = await this.count(s, entry, found, found.createdAt);
+          if (!asked && counted !== null && uncoveredSlot(counted, this.now()) === null) return null;
+        }
         const started = this.now();
         const target = join(entry.destination, scheduledFileName(s.info.name, s.info.id, started));
         const watch = watchBackup(s.db);
-        const info = await createArchive(
-          {
-            db: s.db,
-            directory: s.info.directory,
-            destination: target,
-            appVersion: s.appVersion,
-            createdBy: s.actor,
-            reason: 'manual',
-            now: started,
-            encryption: { password },
-            // Clé de la base dans l'archive chiffrée (D-315) : restaurable sur un autre poste avec le seul mot de passe.
-            workspaceKey: stationKeyOf(this.ctx.app.keys, s.info.directory),
-            ...watch.hooks,
-            isClosed: () => s.isClosed,
-            // Hors de la file des écrans : une de leurs opérations, si elle s'annulait, emporterait l'inscription au Journal, et la
-            // rotation aurait jugé sur des effacements qui n'ont pas eu lieu.
-            settled: async () => {
-              while (!s.isClosed && s.inBatch) await new Promise((done) => setTimeout(done, 100));
-            },
-            // Jamais de remplacement : le nom est réservé, noté dans l'état, puis l'archive y est renommée.
-            publish: (archive, destination) =>
-              publishOnReservedName(archive, destination, (reserved) => {
-                this.writeState(s, entry, (st) => ({ ...st, pendingReservation: { path: reserved, at: this.now().toISOString() } }));
-              }),
-          },
-          ctl,
-        );
-        const header = peekPosencHeader(info.path);
-        if (!header) throw new PosError('INTERNAL', 'La sauvegarde écrite n’a pas l’en-tête chiffré attendu : elle n’est pas comptée.');
-        const absent = watch.absent(info.projectFolders);
-        const written: ScheduleWrittenFile = {
-          directory: realPathOf(dirname(info.path)),
-          name: basename(info.path),
-          size: statSync(info.path).size,
-          createdAt: info.createdAt,
-          salt: header.kdf.salt,
-          noncePrefix: header.cipher.noncePrefix,
-          ...(absent ? { absent } : {}),
+        const isClosed = () => s.isClosed;
+        const copyOf = (path: string, info: BackupInfo): ScheduleWrittenFile => {
+          const header = peekPosencHeader(path);
+          if (!header) throw new PosError('INTERNAL', 'La sauvegarde écrite n’a pas l’en-tête chiffré attendu : elle n’est pas comptée.');
+          const absent = watch.absent(info.projectFolders);
+          return {
+            directory: folder,
+            name: basename(path),
+            size: statSync(path).size,
+            createdAt: info.createdAt,
+            salt: header.kdf.salt,
+            noncePrefix: header.cipher.noncePrefix,
+            ...(absent ? { absent } : {}),
+          };
         };
-        if (!s.isClosed) noteSavedFolders(this.reminders(), s, folderReport(s.db, absent, info.createdAt).folders);
-        const end = this.now().toISOString();
-        const saved = this.writeState(s, entry, (st) => ({
-          lastSuccessAt: end,
-          lastAttemptAt: end,
-          lastError: null,
-          failureStreak: 0,
-          pendingReservation: null,
-          files: [...st.files.map(withoutReasons), written],
-        }));
-        if (saved) this.unsaved.delete(unsavedKey(s, entry));
-        this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, ...(watch.damagedCount() > 0 ? { damagedOriginals: watch.damagedCount() } : {}) });
-        if (saved && saved.keep !== null) this.rotate(s, saved, written);
+        const reserve = (path: string): void => {
+          this.writeState(s, entry, (st) => ({ ...st, pendingReservation: { path, at: this.now().toISOString() } }));
+        };
+        let sent: ScheduleWrittenFile | null = null;
+        const what = 'La sauvegarde programmée';
+        const info = await this.places.toFile(target, { ctl, isClosed, what, action: 'préparer la sauvegarde programmée', numbered: true, inside: { open: INSIDE_WORKSPACE } }, ({ path, deliver, requireRoom }) =>
+          createArchive(
+            {
+              db: s.db,
+              directory: s.info.directory,
+              destination: path,
+              appVersion: s.appVersion,
+              createdBy: s.actor,
+              reason: 'manual',
+              now: started,
+              encryption: { password },
+              // Clé de la base dans l'archive chiffrée (D-315) : restaurable sur un autre poste avec le seul mot de passe.
+              workspaceKey: stationKeyOf(this.ctx.app.keys, s.info.directory),
+              ...watch.hooks,
+              isClosed,
+              requireRoom,
+              // Hors de la file des écrans : une de leurs opérations, si elle s'annulait, emporterait l'inscription au Journal, et la
+              // rotation aurait jugé sur des effacements qui n'ont pas eu lieu.
+              settled: () => outsideBatch(s),
+              // Jamais de remplacement. Sur le poste, le nom est réservé, noté dans l'état, puis l'archive y est renommée ; vers un serveur,
+              // le nom et la copie sont notés avant l'envoi, dont la fin peut ne jamais être entendue.
+              ...(deliver === undefined
+                ? { publish: (archive: string, destination: string) => publishOnReservedName(archive, destination, reserve) }
+                : {
+                    deliver: async (made: BackupInfo) => {
+                      const copy = copyOf(path, made);
+                      this.sent.set(s.info.id, copy);
+                      reserve(target);
+                      const at = await deliver();
+                      this.sent.delete(s.info.id);
+                      sent = { ...copy, name: basename(at) };
+                      return at;
+                    },
+                  }),
+            },
+            ctl,
+          ),
+        );
+        await this.count(s, entry, sent ?? copyOf(info.path, info), this.now().toISOString(), watch.damagedCount());
       } catch (e) {
         if (isVaultLockedError(e)) return vaultLockedError();
         // Espace fermé ou repris ailleurs pendant le passage, ou arrêt : rien n'est écrit, la sauvegarde reste due.
@@ -680,7 +698,7 @@ export class ScheduleRunner {
         if (PosError.is(e) && e.code === 'CANCELLED') {
           // Annulation demandée par la personne : tentative terminée sans erreur, rien avant l'échéance suivante.
           const end = this.now().toISOString();
-          this.writeState(s, entry, ({ lateSlotAt: _late, ...st }) => ({ ...st, lastAttemptAt: end, lastError: null, pendingReservation: null }));
+          this.writeState(s, entry, ({ lateSlotAt: _late, ...st }) => ({ ...st, lastAttemptAt: end, lastError: null, pendingReservation: this.sent.has(s.info.id) ? st.pendingReservation : null }));
           return e;
         }
         // F2 (DATA-R01) : pièce conservée en cause nommée, avec la sortie (« Fichiers à vérifier »).
@@ -690,29 +708,88 @@ export class ScheduleRunner {
     }, { scheduled: true, workspaceId: s.info.id });
   }
 
-  /** Réservation vide laissée par un arrêt brutal (nom noté dans l'état) : retirée si c'est encore un fichier vide, jamais autre chose. */
-  private dropEmptyReservation(store: ScheduleStore, s: WorkspaceSession, entry: ScheduleEntry): void {
-    const reserved = entry.pendingReservation;
-    if (!reserved) return;
-    try {
-      const st = lstatSync(reserved.path);
-      if (st.isFile() && st.size === 0 && isWithinDirectory(entry.destination, reserved.path)) unlinkSync(reserved.path);
-    } catch {
-      /* déjà absente ou retenue : rien n'est effacé sans preuve */
+  /** Chemin réel du dossier des sauvegardes ; `null` : absent, ou pas un dossier. Un serveur muet est un refus dit comme tel. */
+  private async folderAt(s: WorkspaceSession, path: string, failure: string, signal?: AbortSignal): Promise<string | null> {
+    const seen = await this.places.look(path, failure, signal);
+    if (seen !== null) {
+      if (seen.inWorkspace) throw new PosError('VALIDATION', INSIDE_WORKSPACE, { path });
+      return seen.kind === 'dir' ? seen.real : null;
     }
+    refuseInsideDirectory(s.info.directory, path, SCHEDULED_FOLDER);
+    try {
+      return statSync(path).isDirectory() ? realPathOf(path) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Compte une sauvegarde qui est à sa place, puis range les anciennes. `at` : heure de la réussite. */
+  private async count(s: WorkspaceSession, entry: ScheduleEntry, written: ScheduleWrittenFile, at: string, damaged = 0): Promise<ScheduleEntry | null> {
+    if (!s.isClosed) noteSavedFolders(this.reminders(), s, folderReport(s.db, written.absent, written.createdAt).folders);
+    const saved = this.writeState(s, entry, (st) => ({
+      lastSuccessAt: at,
+      lastAttemptAt: at,
+      lastError: null,
+      failureStreak: 0,
+      pendingReservation: null,
+      files: [...st.files.map(withoutReasons), written],
+    }));
+    if (saved) this.unsaved.delete(unsavedKey(s, entry));
+    this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, ...(damaged > 0 ? { damagedOriginals: damaged } : {}) });
+    if (saved && saved.keep !== null) await this.rotate(s, saved, written);
+    return saved;
+  }
+
+  /**
+   * Suites d'un passage interrompu. Nom réservé et resté vide : retiré si c'est encore un fichier vide, jamais autre chose. Copie envoyée
+   * à un serveur sans réponse : rendue si elle y est arrivée entière.
+   */
+  private async settleLast(store: ScheduleStore, s: WorkspaceSession, entry: ScheduleEntry, folder: string): Promise<ScheduleWrittenFile | null> {
+    const reserved = entry.pendingReservation?.path ?? null;
+    const waiting = this.sent.get(s.info.id);
+    const copy = waiting?.directory === folder ? waiting : null;
+    if (reserved === null && copy === null) return null;
+    let arrived = false;
+    if (this.places.isAway(entry.destination)) {
+      const ours = reserved !== null && relationOf(reserved, entry.destination) === 'inside' ? reserved : null;
+      ({ arrived } = await this.places.ask(join(entry.destination, 'x'), 'settleCopy', { reserved: ours, copy }, 'La sauvegarde programmée n’a pas été faite.'));
+    } else if (reserved !== null) {
+      try {
+        const st = lstatSync(reserved);
+        if (st.isFile() && st.size === 0 && isWithinDirectory(entry.destination, reserved)) unlinkSync(reserved);
+      } catch {
+        /* déjà absente ou retenue : rien n'est effacé sans preuve */
+      }
+    }
+    this.sent.delete(s.info.id);
     store.update(s.info.id, entry.configuredAt, (st) => ({ ...st, pendingReservation: null }));
+    // La rotation ne suit qu'une liste dans l'ordre : une copie plus ancienne que la dernière suivie n'y entre pas.
+    return copy !== null && arrived && copy.createdAt > (entry.files.at(-1)?.createdAt ?? '') ? copy : null;
   }
 
   /** Rotation « garder les N dernières » : seulement si N est choisi ; un échec n'invalide pas la sauvegarde qui vient d'être écrite. */
-  private rotate(s: WorkspaceSession, saved: ScheduleEntry, written: ScheduleWrittenFile): void {
+  private async rotate(s: WorkspaceSession, saved: ScheduleEntry, written: ScheduleWrittenFile): Promise<void> {
     try {
-      const result = pruneScheduledFiles({ files: saved.files, justWritten: written, keep: saved.keep, destination: saved.destination, workspaceDir: s.info.directory, now: this.now(), projects: () => trackedProjects(s.db) });
+      const input = { files: saved.files, justWritten: written, keep: saved.keep, destination: saved.destination, workspaceDir: s.info.directory };
+      let result: PruneResult;
+      if (this.places.isAway(saved.destination)) {
+        result = await this.places.ask(join(saved.destination, 'x'), 'rotateCopies', { ...input, now: this.now().getTime(), projects: trackedProjects(s.db) }, 'Les anciennes sauvegardes n’ont pas été rangées.');
+        await outsideBatch(s);
+      } else result = pruneScheduledFiles({ ...input, now: this.now(), projects: () => trackedProjects(s.db) });
       this.writeState(s, saved, (st) => ({ ...st, files: result.files }));
       if (result.deleted.length > 0) this.record(s, 'backup.pruned', { count: result.deleted.length, names: result.deleted.map((f) => f.name).slice(0, 20), keep: saved.keep });
     } catch (e) {
       console.error('[backup] rotation de la sauvegarde programmée', e instanceof Error ? e.message : e);
     }
   }
+}
+
+const SCHEDULED_FOLDER = 'Le dossier des sauvegardes programmées';
+const INSIDE_WORKSPACE = `${SCHEDULED_FOLDER} doit se trouver en dehors du dossier de l’espace ouvert.`;
+
+/** Attend la fin d'une opération en plusieurs étapes menée par un écran. */
+async function outsideBatch(s: WorkspaceSession): Promise<void> {
+  while (!s.isClosed && s.inBatch) await new Promise((done) => setTimeout(done, 100));
 }
 
 /** Bandeau de sauvegarde en retard sur un poste évincé (V-09). Texte vérifié par les essais. */
