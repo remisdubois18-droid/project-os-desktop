@@ -7,12 +7,12 @@
  *   humain** (D-08) ; la source reprend l'expéditeur, l'objet, la date et le début du
  *   texte ; un message n'est proposé qu'une fois (clé `<uidvalidity>/<uid>`).
  * - **Envoi confirmé** (SMTP) : aperçu exact (message tel qu'il sera remis), puis envoi avec accord explicite et
- *   empreinte de l'aperçu ; trace immuable sans le texte (destinataires, objet, empreinte, taille).
+ *   empreinte de l'aperçu, valable dix minutes et une seule fois (`accord.ts`) ; trace immuable sans le texte (destinataires, objet, empreinte, taille).
  * - **Compte rendu joint** (BAO-9, étape 2) : une version **publiée** du compte rendu d'une réunion du projet du compte
  *   part en pièce jointe (`multipart/mixed`). La pièce est fabriquée par `minutes-piece.ts`, la même aide que pour
  *   Microsoft 365 (appels imbriqués `meetings.get` et `meetings.exportMinutes` ;
  *   dossier de travail privé effacé dans tous les cas). L'empreinte de l'accord couvre le message entier, pièce
- *   comprise, et la dernière version publiée. La garde « déjà envoyé » ne connaît pas la pièce (limite écrite).
+ *   comprise, et la dernière version publiée.
  *   La trace de l'envoi garde le nom, la taille et l'empreinte de la pièce (CF-COURRIEL-SUITES, BAO-9-D11), jamais
  *   son contenu ; réussi ou en échec, comme la trace Microsoft 365.
  * - Mot de passe (d'application) commun aux deux serveurs, dans le coffre du poste, lié aux serveurs et à
@@ -38,6 +38,7 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
+import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, usedError, type AccordReservation, type AccordWords } from './accord';
 import { OUTCOME_UNKNOWN, imapList, imapProbe, mailServerProblems, secretForms, smtpProbe, smtpSend, validAddress, messageOf, type MailServer, type OutgoingMail } from './mail-wire';
 import { invitationIcs, invitationSequence } from '../../../core/connectors/invitation-ics';
 import { invitationProblems } from '../../../core/connectors/microsoft/invitation';
@@ -47,11 +48,8 @@ import { mailNeedsSecret } from '../../../core/connectors/send-choice';
 import { MINUTES_CONTENT_TYPES, minutesPiece, type MinutesPiecePorts, type Piece } from './minutes-piece';
 
 export const MAIL_ENTITY = 'mail_account';
-/**
- * Accords en cours d'envoi (MC12-M-2) : un accord (empreinte de l'aperçu) est réservé **avant** l'envoi, dans ce
- * processus ; un second envoi simultané de la même empreinte est refusé. Après l'envoi, la trace `sent` prend le relais.
- */
-const RESERVED = new Map<string, 'sending' | 'consumed'>();
+/** Accord de l'envoi (durée, usage unique) : règle commune, `accord.ts`. */
+const ACCORD: AccordWords = { done: 'Ce message vient d’être envoyé', check: 'le message a pu être remis ; vérifiez auprès des destinataires', again: 'Pour un nouvel envoi' };
 
 /**
  * Longueur minimale du mot de passe (MC17-M-2) : le masquage des messages (`scrubSecrets`) ignore les secrets de moins
@@ -107,6 +105,13 @@ interface InvitationAsk {
   location?: string | undefined;
 }
 type SendAsk = { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined; invitation?: InvitationAsk | undefined };
+
+/** Message prêt à remettre, tel que l'aperçu l'a montré. */
+interface Ready {
+  smtp: SmtpConfig;
+  mail: OutgoingMail;
+  piece: Piece | null;
+}
 
 /** Origine à laquelle le mot de passe est lié ; `-` pour le serveur absent (boîte d'un compte d'envoi seul, ou envoi). */
 const originOf = (imap: ImapConfig | null, smtp: SmtpConfig | null) => `mail:${imap ? `${imap.host}:${imap.port}` : '-'}|${smtp ? `${smtp.host}:${smtp.port}` : '-'}`;
@@ -361,7 +366,7 @@ export class MailService {
     const bad = to.filter((x) => !validAddress(x));
     if (bad.length) throw new PosError('VALIDATION', `${bad.length > 1 ? 'Adresses invalides' : 'Adresse invalide'} : ${bad.join(', ')}. Rien n’a été envoyé.`);
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
-    // Avec une pièce : `multipart/mixed` (texte, puis la pièce), frontière tirée du même cachet (stable dans la minute).
+    // Avec une pièce : `multipart/mixed` (texte, puis la pièce), frontière tirée du même cachet (minute de l'aperçu).
     const joined = piece ? { attachment: { fileName: piece.info.fileName, contentType: MINUTES_CONTENT_TYPES[piece.info.format], content: piece.content }, boundary: stamp.boundary } : {};
     const calendar = p.invitation ? { calendar: this.calendarOf(r, smtp, { ...p, to }, p.invitation, stamp.date), boundary: stamp.boundary } : {};
     return { smtp, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId, ...joined, ...calendar } };
@@ -381,9 +386,8 @@ export class MailService {
     return invitationIcs({ uid, sequence: invitationSequence(minute), stamp: minute, organizer: smtp.from, attendees: p.to, subject: p.subject, body: p.body, start: inv.start, end: inv.end, timeZone: inv.timeZone, location: inv.location ?? '' });
   }
 
-  private stampOf(r: AccountRow, p: { to: string[]; subject: string; body: string; invitation?: InvitationAsk | undefined }, piece: Piece | null = null): { date: string; messageId: string; boundary: string } {
-    // Horodatage et identifiant stables pour un même contenu dans la minute : l'aperçu et l'envoi remettent le même message.
-    const minute = this.s.now().slice(0, 16) + ':00.000Z';
+  private stampOf(r: AccountRow, p: { to: string[]; subject: string; body: string; invitation?: InvitationAsk | undefined }, minute: string, piece: Piece | null = null): { date: string; messageId: string; boundary: string } {
+    // Horodatage et identifiant tirés de la minute de l'aperçu : l'aperçu et l'envoi remettent le même message.
     const h = checksumOf({ a: r.id, to: p.to, s: p.subject, b: sha256(new TextEncoder().encode(p.body)), minute, ...(piece ? { piece: piece.info.sha256 } : {}), ...(p.invitation ? { invitation: p.invitation } : {}) }).slice(0, 24);
     const domain = (this.smtpOf(r)?.from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
     return { date: minute, messageId: `<${h}@${domain}>`, boundary: `=_ProjectOS_${h}` };
@@ -392,12 +396,12 @@ export class MailService {
   /**
    * Aperçu et pièce d'un envoi (BAO-9, étape 2), dans l'ordre : compte, serveur d'envoi, adresses et objet ; réunion du
    * **projet du compte** (contrôle sans lecture par l'API, même phrase pour une réunion inconnue) ; puis seulement la
-   * pièce (`minutes-piece.ts`). Le message montré est celui qui sera remis.
+   * pièce (`minutes-piece.ts`). Le message montré est celui qui sera remis. `minute` : celle de l'aperçu.
    */
-  private async prepared(p: SendAsk): Promise<{ preview: MailSendPreview; ready: { smtp: SmtpConfig; mail: OutgoingMail; piece: Piece | null } }> {
+  private async prepared(p: SendAsk, minute: string): Promise<{ preview: MailSendPreview; ready: Ready; content: string }> {
     const r = this.active(p.id);
     if (p.invitation && p.minutes) throw new PosError('VALIDATION', 'Une invitation ne porte pas de compte rendu en pièce jointe : envoyez-les séparément. Rien n’a été envoyé.');
-    const plain = this.outgoing(r, p, this.stampOf(r, p));
+    const plain = this.outgoing(r, p, this.stampOf(r, p, minute));
     if (p.meetingId) {
       let project: string | null = null;
       try {
@@ -408,7 +412,7 @@ export class MailService {
       if (project !== r.project_id) throw new PosError('VALIDATION', 'Cette réunion n’appartient pas au projet de ce compte de messagerie. Rien n’a été envoyé.');
     }
     const piece = p.minutes ? await minutesPiece(this.ports, p.meetingId, p.minutes) : null;
-    const { smtp, mail } = piece ? this.outgoing(r, p, this.stampOf(r, p, piece), piece) : plain;
+    const { smtp, mail } = piece ? this.outgoing(r, p, this.stampOf(r, p, minute, piece), piece) : plain;
     const message = messageOf(mail);
     const preview: MailSendPreview = {
       destination: `${smtp.host}:${smtp.port}`,
@@ -429,90 +433,94 @@ export class MailService {
       }),
       attachment: piece?.info ?? null,
     };
-    return { preview, ready: { smtp, mail, piece } };
+    // Contenu sans la minute de l'aperçu : le même pour deux aperçus du même envoi (`accord.ts`).
+    const content = checksumOf({ kind: 'smtp', account: r.id, to: mail.to, subject: mail.subject, body: p.body, piece: piece?.info.sha256 ?? null, invitation: p.invitation ?? null });
+    return { preview, ready: { smtp, mail, piece }, content };
   }
 
   async previewSend(p: SendAsk): Promise<MailSendPreview> {
-    return (await this.prepared(p)).preview;
+    const minute = minuteOf(this.s.now());
+    const { preview, content } = await this.prepared(p, minute);
+    rememberPreview(preview.fingerprint, content, minute, this.s.now());
+    return preview;
   }
 
   async send(p: SendAsk & { fingerprint: string; consent: true }): Promise<MailSendTrace> {
-    const { preview, ready } = await this.prepared(p);
-    if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le message ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
-    const held = RESERVED.get(p.fingerprint);
-    if (held === 'consumed') throw new PosError('CONFLICT', this.consumedMessage());
-    if (held === 'sending') throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
-    RESERVED.set(p.fingerprint, 'sending');
-    let release = true;
+    // Message refait avec la minute de son aperçu, pas avec celle de l'horloge (`accord.ts`).
+    const minute = previewMinute(p.fingerprint, this.s.now());
+    const { preview, ready, content } = await this.prepared(p, minute ?? minuteOf(this.s.now()));
+    assertAccord(p.fingerprint, minute, preview.fingerprint, 'Le message ou le compte');
+    const reservation = reserveAccord(p.fingerprint, content, minute, this.s.now(), ACCORD);
     try {
-      return await this.sendReserved(p, preview, ready);
-    } catch (e) {
-      // Issue inconnue (le serveur a pu remettre le message) : l'accord reste consommé (MC13-M-1, MC14-M-2).
-      if (PosError.is(e) && e.message.startsWith(OUTCOME_UNKNOWN)) {
-        release = false;
-        RESERVED.set(p.fingerprint, 'consumed');
-      }
-      throw e;
+      return await this.sendReserved(p, preview, ready, content, reservation);
     } finally {
-      if (release) RESERVED.delete(p.fingerprint);
+      reservation.end();
     }
   }
 
   /**
-   * Durée réelle du refus (MC14-M-2) : l'accord est l'empreinte de l'aperçu, stable dans la minute (`stampOf`) ; un
-   * aperçu refait avant la minute suivante redonne le même accord, déjà consommé.
+   * Refus tirés de la trace, donc valables après un redémarrage : même contenu (pièce et invitation comprises) envoyé, ou
+   * d'issue inconnue, à la minute de l'aperçu ou depuis (MC11-M-1).
    */
-  private nextMinute(): string {
-    // Heure du poste, comme le reste de l'écran (`formatDateTime`, MC15-M-4).
-    const next = new Date(Date.parse(this.s.now().slice(0, 16) + ':00.000Z') + 60_000);
-    return `${next.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, heure du poste`;
+  private assertNotSent(r: AccountRow, p: { meetingId?: string | undefined }, mail: OutgoingMail, content: string): void {
+    const now = this.s.now();
+    const minute = mail.date.slice(0, 16);
+    const already = this.s.db.get<{ outcome: string; at: string }>(
+      "SELECT outcome, at FROM connector_mail_sends WHERE account_id = ? AND content_sha256 = ? AND (outcome = 'sent' OR error LIKE ?) AND substr(at, 1, 16) BETWEEN ? AND ? ORDER BY at DESC LIMIT 1",
+      r.id,
+      content,
+      `${OUTCOME_UNKNOWN}%`,
+      minute,
+      now.slice(0, 16),
+    );
+    if (already) throw usedError({ fate: already.outcome === 'sent' ? 'sent' : 'unknown', minute: minuteOf(already.at) }, now, ACCORD);
+    // Invitation : son numéro de révision est la minute de l'aperçu. Partie après une plus récente de la même réunion, elle
+    // serait ignorée par les agendas des invités, ou remplacerait la bonne.
+    if (mail.calendar === undefined || !p.meetingId) return;
+    const newer = this.s.db.get(
+      "SELECT 1 FROM connector_mail_sends WHERE account_id = ? AND meeting_id = ? AND kind = 'invitation' AND (outcome = 'sent' OR error LIKE ?) AND substr(at, 1, 16) > ? AND substr(at, 1, 16) <= ?",
+      r.id,
+      p.meetingId,
+      `${OUTCOME_UNKNOWN}%`,
+      minute,
+      now.slice(0, 16),
+    );
+    if (newer) throw new PosError('CONFLICT', 'Une autre invitation est partie pour cette réunion depuis l’aperçu : revoyez l’aperçu. Rien n’a été envoyé.');
   }
 
-  private consumedMessage(): string {
-    return `Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue (le message a pu être remis ; vérifiez auprès des destinataires). Pour renvoyer, demandez un nouvel accord : revoyez l’aperçu à partir de ${this.nextMinute()} (avant, l’aperçu redonne ce même accord). Rien n’a été envoyé.`;
-  }
-
-  private async sendReserved(p: { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined }, preview: MailSendPreview, ready: { smtp: SmtpConfig; mail: OutgoingMail; piece: Piece | null }): Promise<MailSendTrace> {
+  private async sendReserved(p: SendAsk, preview: MailSendPreview, ready: Ready, content: string, reservation: AccordReservation): Promise<MailSendTrace> {
     const r = this.active(p.id);
     // Le message remis est celui de l'aperçu que l'empreinte vient de vérifier (BAO-9, étape 2) : même cachet, même
-    // pièce — rien n'est recalculé ni refabriqué ici (ni heure relue à la minute suivante, ni second export).
+    // pièce — rien n'est recalculé ni refabriqué ici (ni second export).
     const { smtp, mail, piece } = ready;
-    // Un accord ne sert qu'une fois (MC11-M-1) : même message déjà envoyé dans la minute de l'aperçu → refus.
-    // Limite (BAO-9, étape 2) : cette garde ne connaît pas la pièce — même texte, mêmes destinataires, même minute et
-    // une autre pièce : refusé aussi.
-    const bodySha = sha256(new TextEncoder().encode(p.body));
-    const already = this.s.db.get<{ outcome: string }>(
-      "SELECT outcome FROM connector_mail_sends WHERE account_id = ? AND (outcome = 'sent' OR (outcome = 'failed' AND error LIKE ?)) AND body_sha256 = ? AND recipients = ? AND subject = ? AND substr(at, 1, 16) = ?",
-      r.id,
-      `${OUTCOME_UNKNOWN}%`,
-      bodySha,
-      JSON.stringify(mail.to),
-      mail.subject,
-      mail.date.slice(0, 16),
-    );
-    if (already?.outcome === 'sent') throw new PosError('CONFLICT', `Ce message vient d’être envoyé avec cet accord : un accord ne sert qu’une fois. Pour un nouvel envoi, revoyez l’aperçu à partir de ${this.nextMinute()}. Rien n’a été envoyé.`);
-    if (already) throw new PosError('CONFLICT', this.consumedMessage());
+    this.assertNotSent(r, p, mail, content);
     const secret = smtp.username ? this.secretOf(r) : null;
     const id = newId();
-    const base = { id, account_id: r.id, at: this.s.now(), by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size };
+    const base = (at: string) => ({ id, account_id: r.id, at, by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size });
     // Pièce de l'envoi (BAO-9-D11) : nom, taille et empreinte du fichier joint, jamais son contenu ; `NULL` sans pièce.
     // Réunion de l'envoi (tranche envois, L2bis-E7) : contrôlée par `prepared` (réunion du projet du compte), avec ou sans pièce.
-    const joined = { attachment_name: piece?.info.fileName ?? null, attachment_size: piece?.info.size ?? null, attachment_sha256: piece?.info.sha256 ?? null, meeting_id: p.meetingId ?? null, kind: mail.calendar !== undefined ? 'invitation' : 'mail' };
+    const joined = { attachment_name: piece?.info.fileName ?? null, attachment_size: piece?.info.size ?? null, attachment_sha256: piece?.info.sha256 ?? null, meeting_id: p.meetingId ?? null, kind: mail.calendar !== undefined ? 'invitation' : 'mail', content_sha256: content };
     const invitation = mail.calendar !== undefined;
     const INSERT_SEND =
-      'INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error, attachment_name, attachment_size, attachment_sha256, meeting_id, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+      'INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error, attachment_name, attachment_size, attachment_sha256, meeting_id, kind, content_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
     try {
       await smtpSend(smtp, secret, mail);
     } catch (e) {
+      const at = this.s.now();
+      // Issue inconnue (le serveur a pu remettre le message) : accord consommé avant la trace (MC13-M-1, MC14-M-2).
+      if (errorMessages(e).join(' ').startsWith(OUTCOME_UNKNOWN)) reservation.consume('unknown', at);
       const error = this.scrub(r.id, errorMessages(e).join(' '));
       this.s.tx(() => {
-        this.s.db.run(INSERT_SEND, ...Object.values({ ...base, outcome: 'failed', error, ...joined }));
+        this.s.db.run(INSERT_SEND, ...Object.values({ ...base(at), outcome: 'failed', error, ...joined }));
         this.record(r, 'send_failed', `${invitation ? 'Invitation' : 'Envoi'} « ${mail.subject} » à ${plural(mail.to.length, 'destinataire', 'destinataires')} : échec (${error})`, { sendId: id });
       });
       throw new PosError(PosError.is(e) ? e.code : 'CONFLICT', error);
     }
+    // Message remis : l'accord est consommé quoi qu'il arrive à la trace (jamais un second envoi avec le même accord).
+    const sentAt = this.s.now();
+    reservation.consume('sent', sentAt);
     this.s.tx(() => {
-      this.s.db.run(INSERT_SEND, ...Object.values({ ...base, outcome: 'sent', error: null, ...joined }));
+      this.s.db.run(INSERT_SEND, ...Object.values({ ...base(sentAt), outcome: 'sent', error: null, ...joined }));
       this.record(r, 'sent', `${invitation ? 'Invitation' : 'Message'} « ${mail.subject} » envoyé${invitation ? 'e' : ''} à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, {
         sendId: id,
         ...(invitation ? { kind: 'invitation' } : {}),

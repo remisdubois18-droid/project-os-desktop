@@ -107,8 +107,8 @@ taille et son empreinte, jamais son contenu. Les envois faits avant cette versio
 s’ils en avaient une. Dans l’export anonymisé, ce nom de pièce suit la règle des textes : un nom de personne connu de
 l’Espace de travail et une adresse y sont remplacés, un nom inconnu reste (le produit nomme la pièce d’après la référence de la
 réunion, « CR-R-1-v1.docx », jamais d’après son titre). Le Journal du projet garde le nom de la pièce, sa version, son
-format et son empreinte, jamais son contenu. Le même texte renvoyé dans la minute aux mêmes destinataires par la
-messagerie du projet est refusé, même avec une autre pièce : attendez la minute suivante.
+format et son empreinte, jamais son contenu. Un aperçu sert pendant dix minutes, tant que Project OS reste ouvert, et pour un seul envoi. Le même texte
+aux mêmes destinataires avec la même pièce est refusé si l’aperçu date d’avant le dernier envoi : le message dit quand le revoir.
 
 **Adresses dans le Journal (messagerie du projet).** Chaque envoi réussi par la messagerie du projet inscrit au
 Journal du projet un événement « envoyé » dont le résumé cite l’objet et **les adresses des destinataires en clair**

@@ -46,12 +46,6 @@ async function createSpace(page: Page, folder: string, name: string) {
   await ensureTestVault(page);
 }
 
-/** Un accord ne vaut que dans la minute de son aperçu (règle du produit) : pas d'aperçu dans les 15 dernières secondes. */
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 /** Projet « P-12 — Refonte », réunion R-1 « Comité 3 », deux versions publiées du compte rendu (par l'API). */
 async function projectWithTwoVersions(page: Page) {
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte', code: 'P-12', methodKey: 'builtin.simple' });
@@ -132,7 +126,6 @@ test('phrase type préremplie et modifiable : messagerie du projet, du remplissa
     await text.fill(mine);
     await panel.getByLabel('Destinataires').fill('alice@exemple.test');
     await panel.getByLabel('Format de la pièce jointe').selectOption('html');
-    await awayFromMinuteEnd();
     await panel.getByRole('button', { name: 'Voir le message exact' }).click();
     const preview = panel.getByLabel('Message exact');
     await expect(preview.locator('[data-send-mail-readable] pre')).toContainText('Bonne lecture, et à jeudi.');
@@ -195,7 +188,6 @@ test('phrase type préremplie et modifiable : Outlook, même phrase ; « Ne rien
     expect(sim.mails).toHaveLength(0);
 
     await mail.getByLabel('Destinataires').fill('alice@exemple.test');
-    await awayFromMinuteEnd();
     await mail.getByRole('button', { name: 'Voir le message exact' }).click();
     const plain = mail.getByLabel('Message exact');
     await expect(plain).toContainText('sans pièce jointe');

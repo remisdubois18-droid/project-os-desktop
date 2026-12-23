@@ -26,7 +26,6 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { newId } from '../../src/core/domain/ids';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
-import { debutDeMinute } from '../helpers/minute';
 import { FICTITIOUS, PSEUDONYM, anonymizerOver, dump, mailAccount, openSpace, resetMail } from './sav-anon-commun';
 
 let sim: SimulatedMail;
@@ -87,7 +86,7 @@ describe('migration connectors.0010_mail_piece_jointe', () => {
 
     migrate(db, modules(), '0.0.0-test', AT);
     const after = db.all<Record<string, unknown>>('SELECT * FROM connector_mail_sends ORDER BY id');
-    expect(after).toEqual(before.map((r) => ({ ...r, attachment_name: null, attachment_size: null, attachment_sha256: null, meeting_id: null, kind: 'mail' })));
+    expect(after).toEqual(before.map((r) => ({ ...r, attachment_name: null, attachment_size: null, attachment_sha256: null, meeting_id: null, kind: 'mail', content_sha256: null })));
     // Toujours en ajout seul : ni modification (pas même pour remplir la pièce après coup) ni suppression.
     expect(triggersOf(db)).toEqual(['connector_mail_sends_no_delete', 'connector_mail_sends_no_update']);
     expect(() => db.run("UPDATE connector_mail_sends SET attachment_name = 'x.docx' WHERE id = 's1'")).toThrow(/IMMUTABLE/);
@@ -125,7 +124,7 @@ describe('trace d’un envoi de la messagerie du projet : pièce nommée', () =>
     sim.fail = {};
     sim.mode = {};
     env = testEnv();
-    app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
+    app = env.makeApp({ secrets: new MemorySecretStore() });
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
     meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité de pilotage', date: '2026-11-17' })).meeting.id;

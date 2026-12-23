@@ -181,6 +181,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     attachment_name: libre('nom du fichier joint (porte le titre de la réunion)'),
     attachment_size: SHA,
     attachment_sha256: SHA,
+    content_sha256: SHA,
   },
   connector_connections: {
     id: ID,
@@ -249,6 +250,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     meeting_id: ID,
     // US-021 (D-353) : message ou invitation.
     kind: ETAT,
+    content_sha256: SHA,
   },
   people: {
     id: ID,

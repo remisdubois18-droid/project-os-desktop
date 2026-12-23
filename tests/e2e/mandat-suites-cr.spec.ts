@@ -113,12 +113,6 @@ async function methodeReserves(page: Page): Promise<string> {
   return draft.key;
 }
 
-/** Un accord ne vaut que dans la minute de son aperçu (règle du produit) : pas d'aperçu dans les 15 dernières secondes. */
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 /** Réserve levée depuis la liste « Réserves » (fiche de l'élément). */
 async function lever(page: Page, ref: string, title: string): Promise<void> {
   await ongletProjet(page, 'Réserves', { exact: true });
@@ -323,7 +317,6 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     await expect(panel.getByLabel('Destinataires')).toHaveValue('direction@exemple.test, marie.martin@exemple.test');
     await panel.getByLabel('Compte rendu à joindre').selectOption('2');
     await panel.getByLabel('Format de la pièce jointe').selectOption('html');
-    await awayFromMinuteEnd();
     await panel.getByRole('button', { name: 'Voir le message exact' }).click();
     const preview = panel.getByLabel('Message exact');
     await preview.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.').check();
