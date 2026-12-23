@@ -136,7 +136,7 @@ describe('dossier des documents sur le partage', () => {
   });
 
   // La coupure tombe pendant l'enregistrement lui-même, à un moment différent à chaque fois.
-  it.each([15, 40, 80])('coupure muette %i ms après le début d’un enregistrement', async (delai) => {
+  it.each([15, 45, 75, 120])('coupure muette %i ms après le début d’un enregistrement', async (delai) => {
     const d = dossierEssai('serie');
     const { projectId, templateId } = await preparer();
     await ecran('documents.setFolder', { folderPath: d.relaye });
