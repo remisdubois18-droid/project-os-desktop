@@ -59,7 +59,7 @@ export interface KeptContents {
   close(): void;
 }
 
-/** Places d'un contenu maintenant chiffré : `removed` retirées, `held` encore en clair parce qu'un autre programme les retient. */
+/** Places d'un contenu maintenant chiffré : `removed` retirées, `held` encore en clair parce qu'un autre programme les retient ou qu'elles ne se lisent pas. */
 export interface SealedPlaces {
   removed: string[];
   held: string[];

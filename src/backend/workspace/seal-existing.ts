@@ -71,18 +71,29 @@ export class ExistingFilesSeal {
     // Le contrôle de fond lit les mêmes fichiers : retirés sous ses yeux, ils passeraient pour perdus.
     if (!this.over) await fileChecksFinished(this.s.db);
     if (this.over || keptContentsOf(this.s.db) === null) return;
-    let left = [...possiblePlaces(this.s.db)];
-    let sealed = 0;
+    const counts = { sealed: 0, left: 0 };
+    try {
+      await this.sealAll([...possiblePlaces(this.s.db)], counts);
+    } finally {
+      // Même arrêté par un disque plein : ce qui est chiffré l'est.
+      if (counts.sealed > 0 && !this.over) await this.note(counts);
+    }
+  }
+
+  /** Tient `counts` à jour : fichiers en clair retirés, contenus qu'il reste à chiffrer. */
+  private async sealAll(contents: [sha256: string, rels: Set<string>][], counts: { sealed: number; left: number }): Promise<void> {
+    let left = contents;
     let refused: unknown = null;
     for (const waitMs of [0, ...SEAL_PACE.retryMs]) {
-      if (left.length === 0) break;
+      if (left.length === 0) return;
       await pause(waitMs);
       const again: typeof left = [];
-      for (const [sha256, rels] of left) {
+      for (const [i, [sha256, rels]] of left.entries()) {
         if (this.over) return;
+        counts.left = again.length + left.length - i;
         try {
           const { removed, held } = await this.seal(sha256, rels);
-          sealed += removed;
+          counts.sealed += removed;
           if (held > 0) again.push([sha256, rels]);
         } catch (e) {
           if (this.over || FOR_ALL.has(systemCodeOf(e) ?? '')) throw e;
@@ -91,9 +102,9 @@ export class ExistingFilesSeal {
         }
       }
       left = again;
+      counts.left = left.length;
     }
     if (left.length > 0) logTech({ code: 'FILES_NOT_SEALED', count: left.length, systemCode: systemCodeOf(refused) });
-    if (sealed > 0) await this.note(sealed, left.length);
   }
 
   /** Chiffre un contenu ; rend le nombre de fichiers en clair retirés, et de ceux qu'un autre programme retient. */
@@ -144,7 +155,7 @@ export class ExistingFilesSeal {
     }
   }
 
-  private async note(count: number, left: number): Promise<void> {
+  private async note({ sealed: count, left }: { sealed: number; left: number }): Promise<void> {
     const many = count > 1 ? 's' : '';
     const rest = left === 0 ? '' : ` ; ${left} le ${left > 1 ? 'seront' : 'sera'} à une ouverture suivante`;
     await this.atCalm(null, () =>

@@ -272,7 +272,7 @@ là, les fichiers que rien ne cite, `fichiers-verifies.json` et les dossiers tem
 - Un fichier de version que rien ne cite, resté en clair, n'est pas montré quand un dossier commun est réglé.
 - Un contenu chiffré que la base ne cite plus n'entre pas dans une sauvegarde : son empreinte n'est plus connue. Il est montré à la page Sauvegarde.
 - Coupure de courant pendant le passage, sur une clé en FAT32 ou exFAT : le nom du fichier chiffré est vidé sur le disque avant le retrait du
-  clair, mais Windows peut refuser ce vidage. Raisonné, jamais essayé.
+  clair ; si Windows refuse ce vidage, le clair reste jusqu'au passage suivant. Raisonné, jamais essayé.
 - Un dossier temporaire laissé par une version d'avant ne porte pas de numéro de processus : il n'est pas retiré.
 - La première ouverture après cette mise à jour relit tous les fichiers une fois, puis les nouveaux fichiers chiffrés à l'ouverture d'après.
 - Un original abîmé est nommé à la fin d'une sauvegarde faite à la main. Une sauvegarde programmée n'en note que le nombre, au Journal.
