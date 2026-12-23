@@ -7,7 +7,7 @@ import type { ProjectcopyApi } from '../../../core/contracts/api/projectcopy';
 import { PosError } from '../../../core/contracts/errors';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { stationIdIn } from '../../workspace/lock';
-import { ASIDE_TABLE, FILES_ASIDE_TABLE, purgeAside, ROWS_ASIDE_TABLE } from '../../workspace/aside-events';
+import { ASIDE_TABLE, dropAside, FILES_ASIDE_TABLE, purgeAside, ROWS_ASIDE_TABLE } from '../../workspace/aside-events';
 import { attachProjectKeys } from '../../workspace/project-keys';
 import type { WorkspaceSession } from '../../workspace/session';
 import { projectFolderService } from '../projectfolder/index';
@@ -91,6 +91,7 @@ export const projectcopyModule: BackendModule = {
   onWorkspaceReady: (session, ctx) => projectCopiesOf(session, ctx).start(),
   beforeClose: async (session, hurry) => live.get(session)?.settle(hurry ? COPY_TIMES.lockMs : COPY_TIMES.closeMs),
   purgeItemData: (session, { projectId, itemIds }) => purgeAside(session.db, projectId, itemIds),
+  onTrashPurged: (session, projectId) => dropAside(session.db, projectId),
   /**
    * Projet effacé : son dossier d'aujourd'hui est nettoyé avec sa fiche (`clearCopies`). Ici, ses anciens dossiers, quittés sans être
    * rangés (dossier perdu, puis repris ailleurs) : clés et copies y seront retirées aussi, dès qu'ils répondent.

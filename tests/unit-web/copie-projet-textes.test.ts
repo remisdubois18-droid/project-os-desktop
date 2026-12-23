@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PROJECT_COPY_WAITS, type ProjectCopyState } from '../../src/core/contracts/project-copy';
 import * as texts from '../../src/renderer/features/projectfolder/copy-texts';
 
-const base: ProjectCopyState = { projectId: 'p', status: 'upToDate', copyAt: 'HIER', waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false };
+const base: ProjectCopyState = { projectId: 'p', status: 'upToDate', copyAt: 'HIER', waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false, keptAside: false };
 const date = (iso: string) => iso;
 const other = { fileId: 'f', at: 'HIER', by: 'Bruno' };
 const waits = Object.entries(PROJECT_COPY_WAITS).map(([cause, message]) => ({ ...base, status: 'waiting', waiting: { cause, message, since: 'HIER' } }) as unknown as ProjectCopyState);

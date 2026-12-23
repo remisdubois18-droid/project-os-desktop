@@ -47,6 +47,8 @@ export interface SurveyInput<T> {
   local: ReadonlySet<string>;
   /** Dernier événement d'ici ; `null` : projet inconnu ici. */
   head: string | null;
+  /** Derniers événements des suites qui ne se reprennent plus : leurs copies n'ont pas encore quitté le dossier. */
+  dropped: ReadonlySet<string>;
   /** Travail sur une copie lue en entier ; le contenu n'est pas gardé après lui. */
   use: (read: ReadFile, copy: SeenCopy) => Promise<T>;
 }
@@ -116,7 +118,7 @@ export async function surveyCopies<T>(input: SurveyInput<T>): Promise<Survey<T>>
   for (const copy of heads.sort((a, b) => b.header.createdAt.localeCompare(a.header.createdAt))) {
     const id = headOf(copy);
     if (id === head) out.current.push(copy);
-    if (id === '' || local.has(id) || contents.some((c) => c.events.has(id))) continue;
+    if (id === '' || local.has(id) || input.dropped.has(id) || contents.some((c) => c.events.has(id))) continue;
     const { state, fingerprint } = copy.signer;
     if (state === 'unknown' && fingerprint !== null && !accepted.has(fingerprint)) {
       if (!out.strangers.some((s) => s.fingerprint === fingerprint)) out.strangers.push({ fingerprint, short: shortFingerprint(fingerprint), name: displayText(copy.header.createdBy.name), at: copy.header.createdAt });

@@ -804,6 +804,44 @@ describe('ce que l’autre suite n’a pas', () => {
     expect(sql(a.app, 'SELECT 1 FROM project_rows_aside')).toEqual([]);
   });
 
+  it('suppression pour de bon : les copies mises de côté quittent le dossier, celles d’un autre poste y restent', async () => {
+    await deposit(b, projectId);
+    await work(a, projectId, 'Par Alice seule');
+    expect(await call(a, 'projectcopy.state', { projectId })).toMatchObject({ keptAside: false });
+    const before = copies();
+    await take(a, null);
+    const [aside] = copies().filter((name) => !before.includes(name));
+    expect(aside).toBeDefined();
+    expect(await deposit(a, projectId)).toMatchObject({ keptAside: true, others: [] });
+    expect((await openAll(a, null)).opened.continuations).toMatchObject([{ setAside: true }]);
+
+    // Dossier débranché pendant la suppression : la suite ne se reprend déjà plus, et sa copie part au retour du dossier.
+    renameSync(folder, `${folder}-parti`);
+    await erase(a, common);
+    expect(await call(a, 'projectcopy.state', { projectId })).toMatchObject({ keptAside: false });
+    renameSync(`${folder}-parti`, folder);
+    expect(copies()).toContain(aside);
+    expect((await openAll(a, null)).opened.continuations).toEqual([]);
+    expect(await deposit(a, projectId)).toMatchObject({ status: 'upToDate', others: [] });
+    expect(copies()).not.toContain(aside);
+    // Le Journal garde ses lignes, et rien de cette suite ne revient dans le projet.
+    expect(sql(a.app, `SELECT 1 FROM ${ASIDE_TABLE}`).length).toBeGreaterThan(0);
+    expect(titles(a, projectId)).toEqual(['Par Bob']);
+    intact(a);
+  });
+
+  it('suppression pour de bon après avoir gardé la sienne : la copie de l’autre, jamais reprise, n’est pas retirée', async () => {
+    await deposit(b, projectId);
+    await work(a, projectId, 'Par Alice seule');
+    const theirs = copies();
+    await take(a, null, 'here');
+    await erase(a, common);
+    await deposit(a, projectId);
+    const left = copies();
+    expect(theirs.some((name) => left.includes(name))).toBe(true);
+    expect((await openAll(b, null)).opened.continuations).toHaveLength(1);
+  });
+
   it('import fait seulement ici : son fichier d’origine lui revient, ou part avec le projet', async () => {
     await deposit(b, projectId);
     await work(a, projectId, 'Par Alice seule');

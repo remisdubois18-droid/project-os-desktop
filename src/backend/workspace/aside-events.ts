@@ -56,6 +56,15 @@ export function moveAside(db: Db, projectId: string, { back, out }: { back: read
   for (const { id, content } of out) db.run(`INSERT INTO ${ASIDE_TABLE} (event_id, of_project, content_sha256, set_aside_at) VALUES (?, ?, ?, ?)`, id, projectId, content, at);
 }
 
+/**
+ * Quelque chose vient d'être supprimé pour de bon : les copies des suites mises de côté jusqu'ici le contiennent peut-être encore. Elles
+ * quittent le dossier au prochain passage et ne se reprennent plus. Leurs événements restent au Journal, hors du projet.
+ */
+export const dropAside = (db: Db, projectId: string): void => void db.run(`UPDATE ${ASIDE_TABLE} SET dropped = 1 WHERE of_project = ?`, projectId);
+export const droppedEvents = (db: Db, projectId: string): ReadonlySet<string> => new Set(db.all<{ id: string }>(`SELECT event_id AS id FROM ${ASIDE_TABLE} WHERE of_project = ? AND dropped = 1`, projectId).map((r) => r.id));
+/** Une suite mise de côté peut encore être reprise depuis le dossier. */
+export const hasKeptAside = (db: Db, projectId: string): boolean => db.get(`SELECT 1 AS x FROM ${ASIDE_TABLE} WHERE of_project = ? AND dropped = 0 LIMIT 1`, projectId) !== undefined;
+
 type Row = Record<string, string | number | null>;
 
 export function keepRowAside(db: Db, projectId: string, table: string, row: Row, at: string): void {

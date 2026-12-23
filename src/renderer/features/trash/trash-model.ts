@@ -10,14 +10,17 @@ import { plural } from '../../components/text';
 /** Ce que l'écran liste : seulement les éléments supprimés depuis leur fiche. */
 export const TRASH_SCOPE_NOTE = 'Éléments, points d’avancement et sondages supprimés restent ici jusqu’à leur suppression définitive.';
 
-/** Confirmation d'une suppression définitive (une ligne). */
-export function purgeConfirmMessage(label: string): string {
-  return `« ${label} » sera effacé définitivement, avec tout ce qui lui appartient (commentaires, pièces jointes, listes, temps, réponses…), et son contenu sera retiré du journal. Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
+/** D-485 : dit seulement quand une copie du projet a été mise de côté dans son dossier. */
+const ASIDE_LEAVES = ' Les copies du projet mises de côté dans son dossier partiront aussi : elles le contiennent peut-être encore. Vous ne pourrez plus les reprendre.';
+
+/** Confirmation d'une suppression définitive (une ligne). `keptAside` : une autre suite du projet est mise de côté dans son dossier. */
+export function purgeConfirmMessage(label: string, keptAside = false): string {
+  return `« ${label} » sera effacé définitivement, avec tout ce qui lui appartient (commentaires, pièces jointes, listes, temps, réponses…), et son contenu sera retiré du journal.${keptAside ? ASIDE_LEAVES : ''} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
 }
 
 /** Confirmation du vidage de la corbeille d'un projet. */
-export function emptyConfirmMessage(count: number, projectName: string): string {
-  return `${plural(count, 'objet', 'objets')} de la corbeille du projet « ${projectName} » ${count > 1 ? 'seront effacés' : 'sera effacé'} définitivement, avec tout ce qui leur appartient, et leur contenu sera retiré du journal. Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
+export function emptyConfirmMessage(count: number, projectName: string, keptAside = false): string {
+  return `${plural(count, 'objet', 'objets')} de la corbeille du projet « ${projectName} » ${count > 1 ? 'seront effacés' : 'sera effacé'} définitivement, avec tout ce qui leur appartient, et leur contenu sera retiré du journal.${keptAside ? ASIDE_LEAVES : ''} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
 }
 
 export type TrashScope = 'project' | 'all';
