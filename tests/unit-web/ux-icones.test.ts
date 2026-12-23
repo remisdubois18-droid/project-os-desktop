@@ -30,9 +30,9 @@ describe('icônes du menu et des états', () => {
     expect(menu).toContain(`width="${ICON_SIZE.sm}"`);
     expect(menu).toContain('focusable="false"');
     expect(menu).not.toMatch(/aria-label|role=|<title/);
-    const empty = renderToStaticMarkup(createElement(StatusIcon, { kind: 'empty', size: 'md' }));
-    expect(empty).toContain(`width="${ICON_SIZE.md}"`);
-    expect(empty).toContain('aria-hidden="true"');
+    const info = renderToStaticMarkup(createElement(StatusIcon, { kind: 'info', size: 'md' }));
+    expect(info).toContain(`width="${ICON_SIZE.md}"`);
+    expect(info).toContain('aria-hidden="true"');
   });
 });
 

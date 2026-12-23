@@ -152,7 +152,6 @@ const STATE_ICONS = {
   success: CircleCheck,
   warning: TriangleAlert,
   error: CircleX,
-  empty: Inbox,
 } satisfies Record<string, LucideIcon>;
 
 export type StateIcon = keyof typeof STATE_ICONS;

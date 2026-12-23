@@ -28,6 +28,7 @@ import { offerRecovery, takeReopening } from '../components/recovery/offer';
 import { emptyRecoveryWords, recoveryWordsComplete, RecoveryWordsInput, unknownWordsOf } from '../components/recovery/RecoveryWordsInput';
 import { sheetDay } from '../components/recovery/texts';
 import { PASSWORD_FORGOTTEN_TEXT } from '../../core/ui/how-to';
+import { WelcomeDrawing } from '../components/frise-drawing';
 import { Sign } from '../components/icons';
 
 /** Ouverture refusée parce qu'un fichier de document manque dans l'espace (P4D) : peut être un dossier partagé non réglé. */
@@ -497,10 +498,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               onClick={() => void run(() => open(r.directory))}
             >
               <span className="recent-name">{r.name}</span>
-              <span className="recent-path">{r.directory}</span>
               <span className="recent-date">
                 {r.available ? `Ouvert le ${formatDateTime(r.lastOpenedAt)}` : 'Dossier introuvable (déplacé ou supprimé)'}
               </span>
+              <span className="recent-path">{r.directory}</span>
             </button>
             <Button size="sm" variant="ghost" aria-label={`Retirer ${r.name} de la liste`} onClick={() => void run(async () => { await call('workspace.forgetRecent', { directory: r.directory }); recent.reload(); })}>
               Retirer
@@ -727,7 +728,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     <main className="welcome" data-welcome-ready={recentDone ? '' : undefined}>
       <header className="welcome-header">
         <h1>Project OS</h1>
+        <WelcomeDrawing />
       </header>
+      {/* D-519 : la feuille de l'apparence « Frise », la même que dans l'espace ; une page courte s'y pose plus bas. */}
+      <div className={`welcome-sheet${hasRecent || prompting ? ' is-short' : ''}`}>
 
       {/* D-373 : un espace chiffré dont la clé n'est pas gardée sur ce poste demande son mot de passe à chaque réouverture :
           c'est le cas normal, dit par l'invite du mot de passe seule, sans bandeau d'échec. */}
@@ -763,10 +767,6 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
                   : `Saisissez le mot de passe de l’Espace de travail du dossier « ${folderName(keyPrompt.directory)} ».`}
             </p>
           )}
-          {/* NOV-21 (audit du 21/12/2026) : l'espace est nommé ; son chemin complet est derrière « Détails ». */}
-          <MoreHelp label="Détails" testId="workspace-key-details">
-            <p>Dossier de l’Espace de travail : {keyPrompt.directory}</p>
-          </MoreHelp>
           {keyPrompt.takeOver && (
             <p className="small" data-workspace-key-takeover>
               L’Espace de travail sera repris sur ce poste une fois {sheetWords ? 'les mots vérifiés' : 'le mot de passe vérifié'}. D’ici là, rien n’est repris.
@@ -856,6 +856,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
                 onClick={() => {
                   setKeyPrompt(null);
                   setOpenFailures(0);
+                  setError(null); // le refus parlait de cet espace : il n'a plus d'objet
                 }}
                 disabled={busy}
               >
@@ -863,6 +864,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               </Button>
             </form>
           )}
+          {/* NOV-21 (audit du 21/12/2026) : l'espace est nommé ; son chemin complet est derrière « Détails ». */}
+          <MoreHelp label="Détails" testId="workspace-key-details">
+            <p>Dossier de l’Espace de travail : {keyPrompt.directory}</p>
+          </MoreHelp>
         </section>
       )}
       {protectPrompt && <ProtectWorkspacePrompt directory={protectPrompt.directory} busy={busy} onProtect={openProtected} onCancel={() => setProtectPrompt(null)} />}
@@ -933,6 +938,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         </p>
       )}
       {recentDone && others}
+      </div>
       {/* « À l'identique » proposé seulement sur un poste réellement sans espace : liste lue et vide, aucune question en cours. */}
       {restoring && <RestoreBackupDialog freshStation={!hasRecent && !prompting && !recent.failed && !startupDirectory} onClose={() => setRestoring(false)} />}
       <footer className="welcome-footer muted">

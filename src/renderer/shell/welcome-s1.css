@@ -1,12 +1,63 @@
+/*
+ * Accueil sans espace ouvert, apparence « Frise » (D-519) : à gauche, le nom de l'application et un dessin sur le gris du menu ;
+ * à droite, une feuille blanche avec un seul chemin (S1, D-431), le reste replié dessous. Même cadre que dans l'espace : l'ouvrir
+ * ne change que le contenu.
+ */
 @layer ecrans {
-/* S1 (D-431, audit de simplicité du 17/12/2026) : l'accueil montre un seul chemin, au centre ; le reste est replié dessous. */
-.welcome > [data-create-card],
-.welcome > [data-recent-card],
-.welcome > .welcome-folder,
-.welcome > [data-workspace-key-prompt] { max-width: 600px; margin: 16px auto 0; }
-.welcome-header { text-align: center; }
-.welcome-others { margin-top: 20px; }
-.welcome-others > summary { max-width: 600px; margin: 0 auto; }
-.welcome-options { margin: 4px 0 14px; }
+.welcome { min-height: 100vh; padding: 0 8px 8px; background: var(--sidebar-bg); }
+.welcome-header { padding: 14px 16px; }
+.welcome-header h1 { margin: 0; }
+.welcome-header .drawing { display: none; }
+.welcome-sheet { padding: 20px 16px 32px; border-radius: var(--radius-lg); background: var(--surface); }
+.welcome-sheet > * { max-width: 500px; margin-left: auto; margin-right: auto; }
+.welcome-footer { margin: 0; padding: 12px 16px; font-size: var(--size-small); }
+
+@media (min-width: 1000px) {
+  .welcome { display: grid; grid-template-columns: clamp(300px, 32vw, 460px) minmax(0, 1fr); padding: 0; }
+  .welcome-header, .welcome-footer { grid-area: 1 / 1; position: sticky; }
+  .welcome-header { top: 0; align-self: start; padding: 28px 36px 0; }
+  .welcome-sheet { grid-area: 1 / 2; min-height: calc(100vh - 16px); margin: 8px 8px 8px 0; box-shadow: 0 0 0 1px var(--card-border), var(--card-shadow); }
+  .welcome-sheet.is-short { padding-top: min(18vh, 160px); }
+  .welcome-footer { bottom: 0; align-self: end; padding: 0 36px 24px; }
+}
+@media (min-width: 1000px) and (min-height: 860px) {
+  .welcome-sheet:not(.is-short) { padding-top: 56px; }
+}
+@media (min-width: 1000px) and (min-height: 560px) {
+  .welcome-header .drawing { display: block; width: 100%; max-width: 360px; height: auto; margin-top: 18vh; }
+}
+
+/* Contenu : la feuille porte tout, plus de carte dans la carte. */
+.welcome-sheet h2 { margin: 0 0 8px; font-size: var(--size-page); line-height: 1.25; }
+.welcome-sheet .banner { margin-bottom: 16px; }
+.welcome-sheet form > .btn + .btn { margin-left: 8px; }
+.welcome-sheet .checkbox { font-weight: var(--weight-normal); }
+.welcome .input-row > input { flex: 1 1 200px; width: auto; min-width: 0; }
+.welcome-sheet .input-row > .checkbox { margin-bottom: 0; }
+.ws-password-row > :last-child:empty { margin-left: -8px; }
+.welcome-restore { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-top: 16px; }
+[data-workspace-key-prompt] form > .btn { margin-top: 12px; }
+[data-workspace-key-prompt] > .more-help { margin-top: 12px; }
+[data-open-card] > .input-row { margin: 8px 0; }
+.welcome-options { margin: 4px 0 8px; }
 .welcome-options > summary { font-size: var(--size-body); }
+.welcome-others { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.welcome-others h2 { font-size: var(--size-lead); }
+.welcome-grid { display: grid; gap: 28px; margin-top: 20px; }
+.welcome-actions { margin-top: 28px; }
+
+/* Espaces déjà ouverts : une ligne par espace, le nom d'abord. */
+.recent-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 16px 0 0; }
+.recent-list li { display: flex; align-items: center; gap: 8px; }
+.recent-open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 16px; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.recent-open:hover:not(:disabled) { border-color: var(--btn-border-hover); background: var(--surface-2); }
+.recent-open:disabled { cursor: not-allowed; color: var(--muted); }
+.recent-name { font-size: var(--size-lead); font-weight: var(--weight-strong); }
+.recent-path, .recent-date { font-size: var(--size-small); color: var(--muted); overflow-wrap: anywhere; }
+}
+/* La carte commune (apparence.css) perd son cadre sur cette feuille. */
+@layer apparence {
+.welcome-sheet .card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.welcome-restore .btn-ghost { padding-left: 0; padding-right: 0; }
+.welcome-sheet .recent-list .btn-ghost { color: var(--text-2); font-weight: var(--weight-normal); }
 }
