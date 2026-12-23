@@ -180,13 +180,14 @@ export interface ManagedFilesDeclaration {
   projectColumn?: string;
   /**
    * Chemin absolu du fichier d'une ligne sur ce poste, quand il peut être rangé hors de l'espace (« Dossier des
-   * documents ») ; absent : `join(dossier de l'espace, chemin)`. Dérivé d'un chemin relatif déjà validé.
+   * documents ») ; absent : `join(dossier de l'espace, chemin)`. Dérivé d'un chemin relatif déjà validé. `null` : présent, mais le
+   * contenu est gardé par l'application, sans fichier à montrer (`workspace/kept-contents.ts`).
    */
-  locate?: (session: WorkspaceSession, relativePath: string) => string;
+  locate?: (session: WorkspaceSession, relativePath: string) => string | null;
 }
 
 /**
- * Magasin des contenus de l'espace : rangés sous `CONTENTS_DIR` (`src/backend/workspace/layout.ts`), adressés par
+ * Magasin des contenus de l'espace : chiffrés sous `CONTENTS_DIR` (`src/backend/workspace/layout.ts`), adressés par
  * empreinte. Erreurs : codes du contrat (`VALIDATION`, `NOT_FOUND`), message exact en français.
  */
 export interface FilesPort {
@@ -206,8 +207,11 @@ export interface FilesPort {
    * `relativePath` (noms portables). Contenu absent du magasin : `NOT_FOUND`.
    */
   materialize(ref: FileRef, relativePath: string, opts?: { readOnly?: boolean }): Promise<void>;
-  /** Chemin absolu du contenu, **en lecture seule** ; `NOT_FOUND` si absent, `VALIDATION` si le magasin est refusé. */
-  pathOf(ref: FileRef): string;
+  /**
+   * Copie en clair du contenu, sur le disque du poste, le temps de `use` : pour un programme ou un geste qui veut un fichier. `NOT_FOUND` si
+   * le contenu est absent, `WORKSPACE_INVALID` s'il est abîmé, `VALIDATION` si le magasin est refusé.
+   */
+  lend<T>(ref: FileRef, use: (path: string) => Promise<T>): Promise<T>;
 }
 
 export interface BackendModule {

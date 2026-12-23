@@ -8,9 +8,8 @@
  */
 import { existsSync, lstatSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { quoteIdent } from '../../db/sqlite';
 import { removeQuietly } from '../../util/files';
-import { workspacePaths } from '../../workspace/layout';
+import { keptName, removeUnusedContent } from '../../workspace/kept-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 import { safeOnDisk } from './purge';
 
@@ -34,7 +33,7 @@ export function removePendingFiles(s: WorkspaceSession, purgeId?: string): { rem
   for (const r of rows) {
     const state = r.back === 1 ? 'none' : removeOne(s, r);
     if (state === 'removed') removed++;
-    if (state === 'left') left.push(r.kind === 'content' ? `files/.contents/${r.path}` : r.path);
+    if (state === 'left') left.push(r.kind === 'content' ? keptName(r.path) : r.path);
     else done.push(r);
   }
   if (done.length > 0) {
@@ -46,12 +45,7 @@ export function removePendingFiles(s: WorkspaceSession, purgeId?: string): { rem
 }
 
 function removeOne(s: WorkspaceSession, r: Pending): 'removed' | 'left' | 'none' {
-  if (r.kind === 'content') {
-    const abs = join(workspacePaths(s.info.directory).contents, r.path);
-    if (!/^[0-9a-f]{64}$/.test(r.path) || stillCited(s, r.path) || !existsSync(abs)) return 'none';
-    removeQuietly(abs);
-    return existsSync(abs) ? 'left' : 'removed';
-  }
+  if (r.kind === 'content') return removeUnusedContent(s.db, r.path);
   const parts = r.path.split('/');
   if (parts.some((p) => p === '' || p === '.' || p === '..') ) return 'none';
   const abs = join(s.info.directory, ...parts);
@@ -75,15 +69,4 @@ function unreadable(abs: string): boolean {
   } catch (e) {
     return !['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
   }
-}
-
-/** Un contenu rangé n'est retiré que si aucune colonne d'empreinte ne le cite plus. */
-function stillCited(s: WorkspaceSession, sha256: string): boolean {
-  const tables = s.db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
-  for (const t of tables) {
-    for (const c of s.db.all<{ name: string }>('SELECT name FROM pragma_table_info(?)', t.name).filter((x) => /sha256$/i.test(x.name))) {
-      if (s.db.get(`SELECT 1 AS x FROM ${quoteIdent(t.name)} WHERE ${quoteIdent(c.name)} = ? LIMIT 1`, sha256)) return true;
-    }
-  }
-  return false;
 }

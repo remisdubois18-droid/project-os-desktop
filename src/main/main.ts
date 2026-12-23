@@ -23,7 +23,7 @@ import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminder
 import { ElectronHtmlPrinter } from './print-host';
 import { ElectronPdfTextReader } from './pdf-text-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
-import { cleanStalePreviews } from '../backend/modules/documents/conversions';
+import { cleanStalePrivateDirs } from '../backend/util/private-dir';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { CloseFlush } from './close-flush';
 import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock } from './workspace-lock';
@@ -803,8 +803,8 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     };
     // Partie locale dans son processus séparé (US-017, D-331) : base chiffrée, coffre, modules ; ce processus garde la
     // fenêtre, les permissions, l'impression, l'hôte des extensions et le lancement des autres processus.
-    // Aperçus PDF en clair laissés dans le dossier temporaire par un arrêt brutal : retirés avant la partie locale (FDP-05).
-    cleanStalePreviews();
+    // Aperçus et copies en clair laissés dans le dossier temporaire par un arrêt brutal : retirés avant la partie locale (FDP-05).
+    cleanStalePrivateDirs();
     // Module SQLite (il reçoit la clé de l'espace) contrôlé avant tout chargement dans l'application installée (SAP-09, EFC-08).
     const sqliteBinding = sqliteBindingPath();
     const sqliteProblem = app.isPackaged ? nativeModuleProblem(sqliteBinding, typeof __POS_SQLITE_SHA256__ !== 'undefined' ? __POS_SQLITE_SHA256__ : undefined) : null;

@@ -572,6 +572,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Une extension qui lit vos données et peut les envoyer sur Internet ne lit plus qu’un seul projet à la fois, jamais tout l’espace. Pour un
   autre projet, « Choisir le projet à lire… » demande un nouvel accord, qui remplace le précédent. Un accord déjà donné sur tout l’espace ou
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.
+- Pièces jointes : Project OS en garde l’original dans l’Espace de travail, pour pouvoir le remettre. Cet original est maintenant chiffré,
+  et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
 
 ## 0.9.0
 

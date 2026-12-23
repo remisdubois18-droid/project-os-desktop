@@ -1,4 +1,5 @@
 /** Schéma du module Réunions. Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import { citationTriggers } from '../../workspace/stored-contents';
 import type { Migration } from '../../db/migrations';
 
 export const meetingsMigrations: Migration[] = [
@@ -291,6 +292,13 @@ export const meetingsMigrations: Migration[] = [
         );
         CREATE INDEX meeting_unsaved_copies_meeting ON meeting_unsaved_copies (meeting_id);
       `);
+    },
+  },
+  {
+    id: 'meetings.0013_contents',
+    description: 'Contenu d’origine de chaque fichier de réunion cité dans la table des contenus (D-500)',
+    up(db) {
+      db.exec(citationTriggers('meeting_attachments', 'meetingfile'));
     },
   },
 ];

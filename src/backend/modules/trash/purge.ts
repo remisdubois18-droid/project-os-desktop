@@ -11,7 +11,7 @@
  *      gardent leur ligne (seq, id, date, auteur, nature de l'entité et de l'action) mais leur contenu est remplacé par un jeton
  *      `{"purged": "<id de la suppression>"}` et `changes` par `[]` ; le journal garde ainsi sa suite sans trou ;
  *   4. une trace minimale (`trash_purges` : qui, quand, combien) et un événement « purged » du projet, sans contenu effacé.
- *   Après la validation : fichiers retirés du disque, puis contenus rangés (`files/.contents/<sha256>`) qui ne sont plus cités
+ *   Après la validation : fichiers retirés du disque, puis contenus rangés dans le magasin qui ne sont plus cités
  *   par aucune ligne. Un fichier verrouillé reste et est rendu dans `filesLeft`.
  * - `secure_delete` est actif sur la base (`db/sqlite.ts`) : les pages libérées sont écrasées par des zéros.
  * - Les sauvegardes déjà faites ne sont pas réécrites : elles gardent leur copie jusqu'à leur remplacement (limite écrite, D-326).
@@ -26,7 +26,7 @@ import { TRASH_KINDS, type PurgedEventData, type TrashEntry, type TrashKind, typ
 import type { Db } from '../../db/sqlite';
 import { removeQuietly } from '../../util/files';
 import { pruneDamagedFiles } from '../../workspace/file-checks';
-import { workspacePaths } from '../../workspace/layout';
+import { keptName, removeUnusedContent } from '../../workspace/kept-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, PurgeOwned, TrashSource } from '../types';
 
@@ -153,18 +153,6 @@ function eraseEvents(db: Db, purgeId: string, projectId: string, entityIds: read
   return n;
 }
 
-/** Colonnes d'empreinte de toutes les tables : un contenu rangé n'est retiré que si aucune ligne ne le cite plus. */
-function contentStillCited(db: Db, sha256: string): boolean {
-  const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
-  for (const t of tables) {
-    const cols = db.all<{ name: string }>(`SELECT name FROM pragma_table_info(?)`, t.name).filter((c) => /sha256$/i.test(c.name));
-    for (const c of cols) {
-      if (db.get(`SELECT 1 AS x FROM "${t.name.replace(/"/g, '""')}" WHERE "${c.name.replace(/"/g, '""')}" = ? LIMIT 1`, sha256)) return true;
-    }
-  }
-  return false;
-}
-
 export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, targets: readonly TrashTarget[] | 'all'): TrashPurgeResult {
   const project = s.projects.get(projectId);
   // D-379 (DATA-N07) : la corbeille d'un projet supprimé (resté actif) peut se vider ; clôturé, archivé ou prêté : refus inchangé.
@@ -233,14 +221,10 @@ export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[
     else removed++;
   }
   for (const id of purgedItems) for (const dir of OBJECT_FILE_DIRS) removeEmptyDirs(join(directory, 'files', dir, id));
-  const store = workspacePaths(directory).contents;
   for (const sha of contents) {
-    if (!/^[0-9a-f]{64}$/.test(sha) || contentStillCited(s.db, sha)) continue;
-    const abs = join(store, sha);
-    if (!existsSync(abs)) continue;
-    removeQuietly(abs);
-    if (existsSync(abs)) filesLeft.push(`files/.contents/${sha}`);
-    else removed++;
+    const state = removeUnusedContent(s.db, sha);
+    if (state === 'left') filesLeft.push(keptName(sha));
+    if (state === 'removed') removed++;
   }
   pruneDamagedFiles(s.db);
   return { purgeId, purged: counts, events, files: removed, filesLeft };

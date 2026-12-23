@@ -21,6 +21,7 @@ const TECHNICAL = /^(id|key|ref|seq|changes_key)$|(_id|_ids|sha256|_key|checksum
 export const UNSCANNED_TABLES: ReadonlySet<string> = new Set([
   '_migrations',
   'event_chain',
+  'stored_contents',
   'survey_ballot_answers',
   'survey_ballot_counts',
   'ui_preferences',

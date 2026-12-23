@@ -339,7 +339,7 @@ d'un rejeu et tests de contrat seulement (`git show 4a6a86eb0^:tests/unit/contra
     sans espace ouvert, y compris dans `onSessionOpen`, appelé avant le rattachement : un module n'y appelle donc jamais
     `ctx.files` (l'erreur ferait échouer toute l'ouverture, revue MC50-BR-4). Les temporaires d'un arrêt brutal
     (`.pos-tmp-…`) sont retirés à chaque ouverture (`cleanTemporaries()`), jamais par le constructeur ; un magasin
-    refusé (lien, fichier) n'empêche pas l'ouverture, et `stage`, `materialize`, `has` et `pathOf` le refusent
+    refusé (lien, fichier) n'empêche pas l'ouverture, et `stage`, `materialize`, `has` et `lend` le refusent
     (`VALIDATION`, revue MC50-BR-1) ; sous un dossier non sûr (inscriptible par tous sans bit collant, ou d'un autre
     compte que l'utilisateur et root, MC50-K-2), l'ouverture réussit, les temporaires restent et les écritures sont
     refusées (revue MC51-BR-3). Un appel en cours garde le magasin de son début, même si l'espace est fermé
@@ -347,7 +347,9 @@ d'un rejeu et tests de contrat seulement (`git show 4a6a86eb0^:tests/unit/contra
     construit le magasin, quelle que soit la couche (`scripts/check-boundaries.mjs`, revues MC48-K-13 et MC51-BR-2) ; une
     restauration de sauvegarde rend le magasin en 0o700 et ses contenus en 0o400, quel que soit l'umask (MC51-K-10), et `files/`
     en 0o755 quel que soit l'ordre des entrées de l'archive (MC52-CO-1). Vérifié par `tests/unit/contrat-c5.test.ts`
-    (port unique, deux espaces, fermeture, temporaire retiré, magasin refusé sans échec de l'ouverture).
+    (port unique, deux espaces, fermeture, temporaire retiré, magasin refusé sans échec de l'ouverture). Depuis D-500, les
+    contenus sont chiffrés : `lend` prête une copie en clair le temps d'un geste, à la place de `pathOf` ; format et lecture
+    par blocs dans `docs/formats/MAGASIN.md`.
 11. **Accès** (K14-16) : sans précision de K, les 16 méthodes `recordingShares.*` relèvent de la règle par défaut
     (portée espace, écriture, permission explicite ; jamais par nature ni par un autre groupe ; vérifié). Sans
     gestionnaire, le dispatcher répondait `UNSUPPORTED` (« Opération inconnue ») avant tout contrôle, en mode individuel

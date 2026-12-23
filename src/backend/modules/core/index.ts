@@ -43,8 +43,9 @@ export const coreModule: BackendModule = {
       'project_baselines',
     ],
     reproducedTables: ['events'],
-    // Chaîne du Journal (D-397) : propre à l'espace qui l'a calculée, jamais rejouée ni transportée telle quelle.
-    stationTables: ['actors', 'event_chain'],
+    // Chaîne du Journal (D-397) : propre à l'espace qui l'a calculée, jamais rejouée ni transportée telle quelle. Table des contenus (D-500) :
+    // tenue par des déclencheurs, donc refaite par les lignes reçues.
+    stationTables: ['actors', 'event_chain', 'stored_contents'],
   },
   /**
    * Portées des tables du noyau (R-48, lot L0 de K ; portées proposées par K, déclarées par la coordination, moment C
