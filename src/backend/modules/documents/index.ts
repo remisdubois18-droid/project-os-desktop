@@ -455,11 +455,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.setFolder': async (p) => {
       const s = ctx.requireSession();
       const change = await changeFolder({
-        db: s.db,
-        workspaceDir: s.info.directory,
+        session: s,
         folder: p.folderPath,
         acceptRefused: p.acceptRefused === true,
-        guard: await d().folderChangeGuard(),
         store: (folder) =>
           ctx.app.settings.update((draft) => {
             if (folder === null) delete draft.documentsFolders[s.info.id];

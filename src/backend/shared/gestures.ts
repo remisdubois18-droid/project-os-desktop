@@ -16,6 +16,7 @@ import { folderPresence, isExpected, PROBE_HOOKS, projectFolderCause, writeRefus
 import { fetchChosen, lookAtTarget, whereAre } from './chosen';
 import { dropAppFile, listAppFiles, publishAppFile, readStart, setAsideAppFile, stageAppFile } from './app-files';
 import { depositNew, folderWritable, putBack } from './deposit';
+import { copyDocuments } from './documents-copy';
 import { ensureDir, inspectDirs, isAbsent, lstatOrNull, readMarker, temporaryIn, writeMarker } from './marker';
 import { listReserved } from './project-list';
 import { lookAtLevels, readWhole } from './inspect';
@@ -234,6 +235,7 @@ export const GESTURES = {
   whereAre,
   fetchChosen,
   lookAtTarget,
+  copyDocuments,
   lookAtLevels,
   readWhole,
   stage,

@@ -169,6 +169,8 @@ export interface CopyFileAtomicOptions {
   sourceFd?: number;
   /** Contrôle avant la publication ; faux : temporaire retiré, rien publié, résultat `null`. */
   beforePublish?: (copy: { size: number; sha256: string; temp: string }) => Promise<boolean>;
+  /** Appelé à chaque morceau copié ; une exception y arrête la copie. */
+  progress?: () => void;
 }
 
 export function copyFileAtomic(
@@ -213,6 +215,7 @@ export async function copyFileAtomic(source: string, target: string, opts: CopyF
           hash.update(buf.subarray(0, bytesRead));
           let written = 0;
           while (written < bytesRead) written += (await output.write(buf, written, bytesRead - written)).bytesWritten;
+          opts.progress?.();
         }
         await output.sync();
       } finally {
