@@ -88,7 +88,7 @@ Les 15 constats majeurs :
 | ATQ-02 | réglé | `origin-mark.ts:57`, `:77`. Zone du modèle ignorée : 3 rouges ; les deux transmissions retirées : 4. | Vraie marque de Windows non essayée ici. |
 | ATQ-03 | réglé en partie | `cardfiles/service.ts:181`, `:205`. Types : 1 rouge et e2e rouge sans les deux contrôles ; nom inversé : 1 rouge. Types refusés : D-464. | Prévu : pièces de réunion et import de documents gardent leur règle (D-377) ; un nom à l’affichage inversé y passe encore. |
 | ATQ-04 | réglé | `node-process-host.ts:60` : plafond de mémoire. Retrait : 1 rouge. Le réglage `isEvalSupported` n’existe plus dans la version livrée. | Rien. |
-| SAP-06 | réglé en partie | `pdf-text-host.ts:91`, `:128`. E2e vert ; rouge sans bac à sable, et rouge si les sorties sont permises. | Prévu : OneNote, Excel binaire et transcription restent hors bac à sable. |
+| SAP-06 | réglé en partie | `pdf-text-host.ts:91`, `:128`. E2e vert ; rouge sans bac à sable, et rouge si les sorties sont permises. | OneNote (Windows) et export XLSB : suite faite après cette vérification, voir la note du [README](README.md), « Suite de SAP-06 ». |
 
 ### `essais-fabrication`
 

@@ -22,6 +22,8 @@ import { DesktopReminders, electronNotificationPort, recordingNotificationPort }
 import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, lockedReminderSettled, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { ElectronPdfTextReader } from './pdf-text-host';
+import { convertXlsbInPage, readOneInPage } from './received-file-hosts';
+import { SEALED_MODULES_SCHEME_PRIVILEGES } from './sealed-page';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { cleanStalePrivateDirs } from '../backend/util/private-dir';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
@@ -60,7 +62,7 @@ if (rawDevUrl && DEV_ORIGIN === null) {
 if (!app.isPackaged && process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
 app.setName(APP_NAME);
 // Interface servie par `app://project-os/` (SAP-11) : droits du protocole déclarés avant `ready`, une seule fois.
-protocol.registerSchemesAsPrivileged([INTERFACE_SCHEME_PRIVILEGES]);
+protocol.registerSchemesAsPrivileged([INTERFACE_SCHEME_PRIVILEGES, SEALED_MODULES_SCHEME_PRIVILEGES]);
 /** Dossier de l'interface construite, seul contenu servi par `app:`. */
 const INTERFACE_DIR = join(__dirname, '../renderer');
 /** Profil qui a déjà servi : lu avant toute session, qui crée ce dossier (reprise des préférences, `interface-storage.ts`). */
@@ -816,11 +818,13 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       // Impression en PDF des documents produits en HTML (L-17) : fenêtre cachée sur une session dédiée, sans réseau.
       printer: new ElectronHtmlPrinter(),
       extensionHost,
-      // Processus Node séparés (transcription, XLSB, lecteur ONE, texte des PDF) par `utilityProcess` : aucun ne dépend
-      // du fusible RunAsNode, coupé à la construction (SEC-02).
+      // Processus Node séparés (transcription) par `utilityProcess` : aucun ne dépend du fusible RunAsNode, coupé à la construction
+      // (SEC-02).
       nodeHost: electronNodeProcessHost,
-      // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable, sans réseau ni fichiers.
+      // SAP-06 : PDF, sections OneNote et export XLSB lus dans des fenêtres cachées en bac à sable, sans réseau ni fichiers.
       pdfTextReader: new ElectronPdfTextReader(),
+      readOne: readOneInPage,
+      convertXlsb: convertXlsbInPage,
     });
     await started.start(
       {
