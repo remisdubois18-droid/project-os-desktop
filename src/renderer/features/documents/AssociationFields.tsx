@@ -9,6 +9,7 @@ import { typesWithTrait } from '../../../core/domain/method-model';
 import { compareSemver } from '../../../core/domain/semver';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { FormField } from '../../components/ui';
 import { MOTS } from './mots-modeles';
 
@@ -26,7 +27,7 @@ export function useReferenceMethods() {
       if (better) byKey.set(m.key, m);
     }
     return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  }, []);
+  }, [], exceptProjectContent);
 }
 
 export interface Association {

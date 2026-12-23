@@ -56,6 +56,18 @@ export function rankForIndex(others: readonly RankedItem[], index: number): stri
   return rankBetween(before, after);
 }
 
+/**
+ * Place dans la colonne entière quand une partie seulement de ses cartes est affichée (tranches, RCI-11) : `index` est compté parmi les
+ * boîtes affichées, carte glissée exclue ; après la dernière boîte, la place est juste après cette carte.
+ */
+export function indexInColumn(index: number, boxes: readonly { id: string }[], shown: readonly { id: string }[], dragged: string | null): number {
+  const drawn = boxes.filter((b) => b.id !== dragged);
+  const others = shown.filter((c) => c.id !== dragged);
+  const at = (id: string): number => others.findIndex((c) => c.id === id);
+  if (index < drawn.length) return Math.max(at(drawn[index]!.id), 0);
+  return drawn.length === 0 ? 0 : at(drawn[drawn.length - 1]!.id) + 1;
+}
+
 export interface DropPlan {
   /** Rang à envoyer ; `null` : rien à envoyer (colonne d'arrivée vide, ou dépôt à sa place). */
   rank: string | null;

@@ -1,7 +1,7 @@
 /**
  * Documents — édition native des documents Word, PowerPoint et Excel et leurs exports (US-053).
  */
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, writeFileSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
