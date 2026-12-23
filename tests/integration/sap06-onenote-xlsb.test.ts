@@ -4,14 +4,16 @@
  * le disque, ne lance aucun processus, et ne croit pas ce que la page rend : une réponse hostile est un refus, jamais un résultat
  * partiel ni une reprise hors du bac à sable.
  */
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { declarePackaged } from '../../src/backend/app/packaged';
 import { exportXlsbValues, type XlsbPort } from '../../src/backend/modules/documents/xlsb';
 import { sha256 } from '../../src/backend/util/hash';
 import { runOneWasm } from '../../src/backend/util/one-wasm-host';
+import { PDF_TEXT_NOTES, readPdfText } from '../../src/backend/util/pdf-text';
 import { ONE_LIMITS } from '../../src/core/documents/one';
 import type { OnePageInput, XlsbPageInput } from '../../src/core/documents/sealed-readers';
 import { xlsbFixture } from '../../scripts/sheetjs/fixtures';
@@ -110,5 +112,23 @@ describe('section OneNote par la page isolée', () => {
     await expect(run(reader, { moduleSha256: 'b'.repeat(64) })).rejects.toThrow();
     expect(JSON.parse((await run(reader, { input: Buffer.alloc(ONE_LIMITS.inputBytes + 2) })).stdout)).toMatchObject({ error: { code: 'INPUT_LIMIT' } });
     expect(called).toBe(false);
+  });
+});
+
+describe('application installée sans page isolée', () => {
+  it('PDF, OneNote et XLSB sont refusés : aucun processus n’est lancé à la place', async () => {
+    const pdf = join(mkdtempSync(join(tmpdir(), 'sap06-installee-')), 'recu.pdf');
+    writeFileSync(pdf, '%PDF-1.4');
+    const host = vi.fn();
+    declarePackaged(true);
+    try {
+      expect(await readPdfText(pdf, host as never, null)).toEqual({ text: '', note: PDF_TEXT_NOTES.unreadable });
+      await expect(runOneWasm({ module: new Uint8Array(8), moduleSha256: 'a'.repeat(64), mode: '--read-section' }, host as never, null)).rejects.toThrow(/bac à sable/);
+      await expect(exportXlsbValues({ source: Buffer.from('PK'), fileName: 'recu.xlsx' })).rejects.toThrow(/conversion isolée indisponible/);
+      expect(host).not.toHaveBeenCalled();
+    } finally {
+      declarePackaged(false);
+      rmSync(dirname(pdf), { recursive: true, force: true });
+    }
   });
 });
