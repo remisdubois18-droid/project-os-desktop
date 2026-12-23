@@ -169,7 +169,7 @@ export function ProjectDossierOpenDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <div data-testid="dossier-open">
-        <p className="muted small">L’archive se lit sans espace ouvert ; rien n’est écrit dans un Espace de travail. La copie est écrite hors de tout Espace de travail Project OS.</p>
+        <p className="muted small">L’archive se lit sans ouvrir d’Espace de travail. La copie est écrite hors de tout Espace de travail Project OS.</p>
         <ErrorBanner error={error} title={error ? 'L’archive n’a pas été ouverte' : undefined} />
         <div className="form-field">
           <Button onClick={() => void choose()} disabled={running}>

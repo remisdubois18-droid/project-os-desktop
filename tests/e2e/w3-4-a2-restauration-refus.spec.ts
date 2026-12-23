@@ -41,7 +41,7 @@ test('restauration : sauvegarde tronquée et dossier non vide refusés avec un m
     await rubrique(page, 'Sauvegarde et restauration');
     await autresGestes(page);
     await stub(app, { save: archive });
-    const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+    const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
     await carte.getByLabel('Mot de passe de la sauvegarde').fill(PW);
     await carte.getByLabel('Confirmation').fill(PW);
     await carte.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
@@ -88,7 +88,7 @@ test('restauration : sauvegarde tronquée et dossier non vide refusés avec un m
     mkdirSync(occupe, { recursive: true });
     writeFileSync(join(occupe, 'important.txt'), 'à garder');
     // Le dossier suggéré arrive après l'inspection : l'attendre, sinon il écraserait le dossier saisi.
-    const dossier = restore.getByLabel('Dossier du nouvel espace');
+    const dossier = restore.getByLabel('Dossier du nouvel Espace de travail');
     await expect(dossier).not.toHaveValue('');
     await dossier.fill(occupe);
     await expect(dossier).toHaveValue(occupe);

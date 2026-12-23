@@ -67,7 +67,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await autresGestes(page);
   await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
   await stubDialogs(app, { save: archive });
-  const saveCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  const saveCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
   await saveCard.getByLabel('Mot de passe de la sauvegarde').fill(PW);
   await saveCard.getByLabel('Confirmation').fill(PW);
   await saveCard.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
@@ -117,7 +117,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
   await expect(restore).toContainText('Camille Test');
   const target = join(poste2.root, 'restaurations', 'Espace DSI');
-  await restore.getByLabel('Dossier du nouvel espace').fill(target);
+  await restore.getByLabel('Dossier du nouvel Espace de travail').fill(target);
   // Nouveau poste sans espace (FSE-15, audit du 21/12/2026) : « À l'identique » est présélectionné ; la copie reste possible (R-14).
   await expect(restore.getByRole('radio', { name: 'À l’identique' })).toBeChecked();
   await restore.getByRole('radio', { name: 'Comme copie' }).check();
@@ -129,7 +129,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   const done = page.getByRole('dialog', { name: 'Espace de travail restauré' });
   await expect(done).toContainText(target);
   await expect(done).toContainText('restauré à l’identique');
-  await done.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+  await done.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   // La personne du poste 2 indique son nom (utilisé dans l'historique).
   await page.getByRole('button', { name: 'Modifier mon nom' }).click();
@@ -214,14 +214,14 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await restoreCopy.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
   await expect(restoreCopy.getByText('Sauvegarde valide.')).toBeVisible();
   const copyTarget = join(poste2.root, 'restaurations', 'Espace DSI copie');
-  await restoreCopy.getByLabel('Dossier du nouvel espace').fill(copyTarget);
+  await restoreCopy.getByLabel('Dossier du nouvel Espace de travail').fill(copyTarget);
   await expect(restoreCopy.getByRole('radio', { name: 'Comme copie' })).toBeChecked();
   await restoreCopy.getByLabel('Nom de la copie').fill('Espace DSI — essai');
   await restoreCopy.getByRole('button', { name: 'Restaurer', exact: true }).click();
   const copyDone = page.getByRole('dialog', { name: 'Espace de travail restauré' });
   await expect(copyDone).toContainText('Copie « Espace DSI — essai » de l’espace « Espace DSI »');
   await expect(copyDone).toContainText(copyTarget);
-  await copyDone.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+  await copyDone.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI — essai');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Actions');

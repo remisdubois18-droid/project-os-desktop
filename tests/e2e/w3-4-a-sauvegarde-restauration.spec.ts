@@ -101,14 +101,14 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
   await controlerEcran(page, 'Sauvegarde et restauration');
   await stubDialogs(app, { save: archive });
-  const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
   // Bouton grisé qui dit pourquoi (ERG-17), puis mot de passe trop court, courant, non confirmé : refus expliqué, aucun fichier.
   await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
   await expect(carte.getByTestId('backup-create-pw-why')).toHaveText('Saisissez et confirmez le mot de passe pour activer ce bouton.');
   await carte.getByLabel('Mot de passe de la sauvegarde').fill('court');
   await carte.getByLabel('Confirmation').fill('court');
   await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
-  await expect(carte.getByTestId('backup-create-pw-why')).toContainText('au moins 12 caractères, comme celui de l’espace');
+  await expect(carte.getByTestId('backup-create-pw-why')).toContainText('au moins 12 caractères, comme celui de l’Espace de travail');
   // Huit caractères ou plus, accepté avant l'audit du 21/12/2026 (FDP-02) : refusé désormais, comme pour l'espace.
   await carte.getByLabel('Mot de passe de la sauvegarde').fill('tortuelampe');
   await carte.getByLabel('Confirmation').fill('tortuelampe');
@@ -162,13 +162,13 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
   await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
   const cible = join(poste2.root, 'restaurations', 'Espace DSI');
-  await restore.getByLabel('Dossier du nouvel espace').fill(cible);
+  await restore.getByLabel('Dossier du nouvel Espace de travail').fill(cible);
   await restore.getByRole('radio', { name: 'À l’identique' }).check();
   await controlerEcran(page, 'Restaurer une sauvegarde (vérifiée)');
   await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
   const fait = page.getByRole('dialog', { name: 'Espace de travail restauré' });
   await expect(fait).toContainText(cible);
-  await fait.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+  await fait.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
 
   // Données retrouvées par l’écran.

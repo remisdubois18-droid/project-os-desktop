@@ -123,10 +123,10 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
     await restore.getByLabel('Mot de passe de la sauvegarde').fill(PASSWORD);
     await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
-    await restore.getByLabel('Dossier du nouvel espace').fill(join(other.root, 'restaurations', 'Mairie'));
+    await restore.getByLabel('Dossier du nouvel Espace de travail').fill(join(other.root, 'restaurations', 'Mairie'));
     await restore.getByRole('radio', { name: 'Comme copie' }).check();
     await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Espace de travail restauré' }).getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+    await page.getByRole('dialog', { name: 'Espace de travail restauré' }).getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
     const password = page.locator('#open-password, input[type="password"]').first();
     await expect(password.or(page.locator('.sidebar-ws-name'))).toBeVisible();
     if (await password.isVisible()) {
