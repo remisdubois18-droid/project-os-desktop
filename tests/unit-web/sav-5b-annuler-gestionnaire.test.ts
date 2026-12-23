@@ -2,13 +2,13 @@
  * SAV-5b, T-C r1 (réserve 3 du moment C) — « Annuler » de la confirmation n'envoie aucun `backup.scheduleSet` : l'essai
  * actionne les **vrais gestionnaires de la carte** (`ScheduleCard` : « Enregistrer la programmation », puis « Annuler » ou
  * l'accord de la fenêtre qu'elle affiche), pas un `onCancel` simulé. Sans jsdom : la carte est appelée comme une fonction,
- * avec un petit état de crochets (`useState` par ordre d'appel, `useEffect` sans effet) ; les appels au noyau sont relevés.
+ * avec un petit état de crochets (`useState` par ordre d'appel, effets relevés sans être joués) ; les appels au noyau sont relevés.
  */
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduleView } from '../../src/core/contracts/api/backup';
 
-const H = vi.hoisted(() => ({ slots: [] as unknown[], i: 0, data: null as unknown, calls: [] as string[] }));
+const H = vi.hoisted(() => ({ slots: [] as unknown[], i: 0, data: null as unknown, calls: [] as string[], beforeInput: [] as (() => void)[] }));
 
 vi.mock('react', async (importOriginal) => {
   const real = await importOriginal<typeof import('react')>();
@@ -20,7 +20,7 @@ vi.mock('react', async (importOriginal) => {
     };
     return [H.slots[k], setter];
   };
-  return { ...real, useState, useEffect: () => undefined };
+  return { ...real, useState, useEffect: () => undefined, useLayoutEffect: (fn: () => void) => void H.beforeInput.push(fn) };
 });
 vi.mock('../../src/renderer/api/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/renderer/api/hooks')>()),
@@ -59,6 +59,7 @@ const text = (e: El) => [e.props.children].flat().filter((x) => typeof x === 'st
 /** Une passe de rendu de la carte (crochets rejoués dans le même ordre). */
 function render(): El[] {
   H.i = 0;
+  H.beforeInput = [];
   return elements(ScheduleCard({ busy: false, onRunning: () => undefined }) as ReactNode);
 }
 const byId = (els: El[], id: string) => els.find((e) => e.props.id === id)!;
@@ -139,6 +140,14 @@ describe('vrais gestionnaires de la carte (ScheduleCard)', () => {
     expect(form().props.disabled).toBe(true);
     H.data = view(10, 0);
     expect(form().props.disabled).toBe(false);
+  });
+
+  it('réglage lu : les champs le reprennent avant de s’ouvrir à la saisie, jamais après elle', () => {
+    H.data = view(3, 0);
+    render();
+    // Joués par React avant que la page ne reçoive un geste ; un `useEffect` n'y serait pas.
+    H.beforeInput.forEach((fn) => fn());
+    expect(byId(render(), 'backup-schedule-dir').props).toMatchObject({ value: '/media/cle' });
   });
 
   it('monter N : aucune fenêtre, envoi direct', async () => {
