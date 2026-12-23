@@ -21,13 +21,13 @@ Excel, PowerPoint, texte…) :
 
 1. Désignez le fichier (champ ou **Parcourir…**). Le titre est proposé d’après le nom du fichier ; vous pouvez le changer
    (500 signes au plus). Si la méthode a plusieurs types de document, choisissez le type.
-2. **Ajouter**. Le fichier est **copié dans l’espace** ; l’original n’est pas modifié. Le document devient la version 1 ;
+2. **Ajouter**. Le fichier est **copié dans l’Espace de travail** ; l’original n’est pas modifié. Le document devient la version 1 ;
    il est sélectionné dans la liste et **Voir** l’affiche dans l’application.
 
 - **Chemin tapé ou collé.** Un fichier choisi par **Parcourir…** est ajouté directement. Un chemin tapé ou collé dans le
-  champ, hors de l’espace, fait d’abord apparaître une fenêtre du système « Autoriser Project OS à lire ce fichier ? »
+  champ, hors de l’Espace de travail, fait d’abord apparaître une fenêtre du système « Autoriser Project OS à lire ce fichier ? »
   avec le chemin complet : **Autoriser** l’ajoute, **Annuler** (choix proposé par défaut) ne lit rien. La même fenêtre
-  apparaît partout où un chemin hors de l’espace est tapé (sauvegarde, export, import, extension…), une fois par
+  apparaît partout où un chemin hors de l’Espace de travail est tapé (sauvegarde, export, import, extension…), une fois par
   emplacement et par session.
 - Un **lien** (raccourci symbolique vers un autre fichier) n’est pas ajouté : l’écran le dit, choisissez le fichier
   lui-même.
@@ -40,7 +40,7 @@ Excel, PowerPoint, texte…) :
   n’installe pas LibreOffice : avec Word, Excel et PowerPoint sur le poste, vous n’en avez pas besoin.
 - **Le fichier d’origine est gardé** (`.doc`, `.xls`, `.ppt`…) : la ligne de la version le dit (« Fichier d’origine
   gardé : « cadrage.doc » ») et **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement
-  choisi (jamais dans l’espace ; l’extension doit rester celle de l’original). C’est vrai pour la version 1 comme pour
+  choisi (jamais dans l’Espace de travail ; l’extension doit rester celle de l’original). C’est vrai pour la version 1 comme pour
   une version importée ensuite par **Importer une version…**. Si le fichier gardé a été altéré sur le disque, l’export
   est refusé et rien n’est écrit. Une version ajoutée avant cette fonction n’a pas d’original gardé.
 - Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est **refusé à l’ajout**,
@@ -57,7 +57,7 @@ Excel, PowerPoint, texte…) :
 ## Essayer avec le modèle d’exemple
 
 Tant qu’aucun modèle n’est publié pour la méthode du projet, la rubrique **Documents** propose **Ajouter le modèle d’exemple**.
-Il ajoute à l’espace une copie du « Tableau de suivi » (modèle générique), le relie aux données du projet, le publie, puis
+Il ajoute à l’Espace de travail une copie du « Tableau de suivi » (modèle générique), le relie aux données du projet, le publie, puis
 ouvre **Générer un document** avec ce modèle : vous obtenez un Word qui liste les actions du projet avec leur
 responsable, leur échéance et leur statut (une ligne « Aucun élément » s’il n’y a pas d’action).
 
@@ -70,7 +70,7 @@ responsable, leur échéance et leur statut (une ligne « Aucun élément » s�
 
 1. Préparez un fichier dans votre traitement de texte, avec des **champs à remplir** entre doubles accolades, par
    exemple `Projet : {{projet}}`. Le nom d’un champ est fait de lettres, **accentuées ou non**, de chiffres et de « _ »
-   (`{{échéance}}` convient) ; pas d’espace ni de tiret. « Échéance » et « echeance » sont deux champs différents.
+   (`{{échéance}}` convient) ; pas d’Espace de travail ni de tiret. « Échéance » et « echeance » sont deux champs différents.
 2. Menu **Modèles de documents**, **Ajouter un modèle…**, **Importer un modèle…**, **Parcourir…**. Formats acceptés : Word, Excel, PowerPoint
    et LibreOffice (la liste exacte s’affiche dans le dialogue).
 3. Choisissez la **Méthode** et le **Type de document**, ou importez le modèle **sans méthode** : le choix de la
@@ -121,7 +121,7 @@ Le panneau **Champs du document** montre, pour le type de document de la méthod
 **obligatoire**, ses **valeurs permises** et s’il est utilisé par le modèle ; une ligne sous chaque champ relié rappelle
 son contrôle. Il **ne règle rien** : « Régler ces champs dans Méthodes » ouvre la rubrique Méthodes (si des liens ne sont pas
 enregistrés, une confirmation demande d’abord si vous voulez quitter), et le panneau dit la marche à suivre — pour une
-méthode de votre espace : créer une nouvelle version, modifier le type, la publier et passer les projets à cette
+méthode de votre Espace de travail : créer une nouvelle version, modifier le type, la publier et passer les projets à cette
 version ; pour une méthode fournie avec l’application : la copier (la copie reçoit un autre nom), modifier la copie, la
 publier, passer les projets à la copie, puis copier les modèles vers la copie (leurs liens ne sont pas repris : « Relier
 automatiquement » aide). Le panneau nomme la méthode et sa version : celle validée à la publication pour un modèle
@@ -136,7 +136,7 @@ publication** de la méthode et dans l’écran de changement de version.
 ## Récupérer, renommer et corriger un modèle
 
 - **Récupérer le fichier…**, sur la ligne de chaque version : une copie du fichier est écrite à l’endroit que vous
-  choisissez (jamais dans l’espace ; un fichier existant n’est remplacé qu’après votre confirmation). Modifiez-la dans
+  choisissez (jamais dans l’Espace de travail ; un fichier existant n’est remplacé qu’après votre confirmation). Modifiez-la dans
   votre logiciel, puis importez-la : **Nouvelle version** pour un modèle publié, **Remplacer le fichier** pour un brouillon.
   **Consulter** ouvre le fichier conservé : pour un brouillon, ne l’enregistrez pas là, il deviendrait inutilisable.
 - **Renommer…** change le nom et la description du modèle ; le nouveau nom apparaît aussi sur les documents déjà générés.
@@ -243,9 +243,9 @@ ouverts). Ces données se relient par le nom (`etape_actuelle`, `jalon_a_franchi
 méthode a des étapes ; sur une méthode sans étape, une liste reliée aux étapes est signalée comme type absent).
 Les **totaux du budget** (« Budget : prévu …, commandé …, payé … », dans la devise du budget) sont repris. Le bilan garde les chiffres du jour de sa génération (comme tout document généré). Les copies déjà ajoutées gardent leur version.
 
-**Copier…** propose aussi la destination « Bibliothèque générique de l’espace » : la copie y perd ses
+**Copier…** propose aussi la destination « Bibliothèque générique de l’Espace de travail » : la copie y perd ses
 métadonnées identifiantes (ce qui ne la rend pas anonyme) et **n’a pas de méthode** : copiez-la pour lui en
-choisir une. Le champ **Afficher** de la liste, à « Bibliothèque générique de l’espace », la montre.
+choisir une. Le champ **Afficher** de la liste, à « Bibliothèque générique de l’Espace de travail », la montre.
 
 ![Copie reliée à une méthode](images/d05-bibliotheque.webp)
 
@@ -308,7 +308,7 @@ versions ne sont jamais remplacées.
   qui a grossi pendant le relevé) n’empêche pas le relevé des autres : il est nommé avec son motif, suivi des versions enregistrées.
 - Il n’y a pas de taille maximale d’un document : au-delà de 50 Mo, le fichier est enregistré
   en entier, mais son texte n’est pas indexé et son aperçu est indisponible (« trop gros pour le lecteur »). Si le disque
-  de l’espace est plein, rien n’est remplacé et le message le dit. Un fichier OneNote de plus de 16 Mio est accepté de
+  de l’Espace de travail est plein, rien n’est remplacé et le message le dit. Un fichier OneNote de plus de 16 Mio est accepté de
   même, sans passer par le lecteur OneNote : texte non indexé, aperçu indisponible, et sa version porte la mention
   « texte non extrait : fichier trop gros pour le lecteur ».
 
@@ -417,11 +417,11 @@ avec sa provenance et se reporte comme pour un document Word. Si une saisie a ef
 elle dit quelle valeur est concernée et propose de régénérer le document ou de le comparer dans son éditeur. Il en va
 de même d’une présentation qui n’a plus aucun repère (produite avant cette relecture, ou repères retirés par
 l’éditeur) et d’une valeur collée depuis une autre présentation générée : rien n’est comparé, l’écran dit pourquoi. Ce
-qui sort de l’espace par l’application est **sans repères** : export en PDF, aperçu fidèle, visionneuse (texte copié
+qui sort de l’Espace de travail par l’application est **sans repères** : export en PDF, aperçu fidèle, visionneuse (texte copié
 depuis le PDF), diapositives d’une réunion, copie exportée en `.ppt`, `.pot` ou `.pps`, copie du fichier d’un modèle.
 Une présentation sans repère sort telle quelle, quelle que soit sa taille ; une présentation qui porte des repères
 mais que l’application ne peut pas nettoyer (trop grosse pour son outil de lecture, partie illisible) n’est pas
-exportée : le message nomme l’export concerné et dit que rien n’a été écrit. Le fichier gardé dans l’espace conserve ses repères, y compris dans le dossier des documents
+exportée : le message nomme l’export concerné et dit que rien n’a été écrit. Le fichier gardé dans l’Espace de travail conserve ses repères, y compris dans le dossier des documents
 partagé et la sauvegarde : sans eux, la relecture ne marche plus. Un document exporté depuis le dossier de
 récupération garde aussi ses repères : il est destiné à être repris. Ce que vous copiez ou enregistrez depuis
 l’éditeur du poste (copier-coller, « Enregistrer sous », PDF ou envoi depuis PowerPoint ou Impress) emporte les
@@ -598,14 +598,14 @@ Ne rangez rien dans `.project-os` et n’en retirez rien : ce dossier est réser
 Votre ordinateur est perdu, vous travaillez sur deux ordinateurs, ou un collègue prend la suite : le dossier du projet suffit, avec de quoi
 prouver que vous pouvez l’ouvrir.
 
-1. Choisissez **Ouvrir le projet d’un dossier…** : à l’accueil, sous la création de l’espace, ou dans **Projets**, **Autres façons de créer**.
-   Sur un ordinateur neuf, créez d’abord votre espace : le dossier vous est demandé juste après.
+1. Choisissez **Ouvrir le projet d’un dossier…** : à l’accueil, sous la création de l’Espace de travail, ou dans **Projets**, **Autres façons de créer**.
+   Sur un ordinateur neuf, créez d’abord votre Espace de travail : le dossier vous est demandé juste après.
 2. Montrez le dossier du projet. Project OS dit de quel projet il s’agit et qui y est passé en dernier.
-3. Si votre espace ne peut pas l’ouvrir seul, recopiez la **feuille de secours** de l’espace qui tenait le projet, ou donnez le mot de passe
+3. Si votre Espace de travail ne peut pas l’ouvrir seul, recopiez la **feuille de secours** de l’Espace de travail qui tenait le projet, ou donnez le mot de passe
    du projet s’il en a un.
 4. Une copie faite sur un ordinateur inconnu vous est signalée. Comparez son **repère** avec celui que la personne vous donne, puis cliquez
    **C’est bien cette personne**.
-5. Lisez ce qui sera repris et ce qui ne le sera pas, puis cliquez **Reprendre ce projet**. Si le dossier sert à un autre espace, dites pourquoi
+5. Lisez ce qui sera repris et ce qui ne le sera pas, puis cliquez **Reprendre ce projet**. Si le dossier sert à un autre Espace de travail, dites pourquoi
    vous le reprenez : c’est écrit au Journal.
 
 Vos fichiers ne bougent pas : ils restent dans le dossier. **Ne reviennent pas** : le son, les transcriptions, les notes privées, les temps passés,
@@ -630,11 +630,11 @@ Un ancien dossier quitté par **Reprendre sans le dossier…** garde ses fichier
 ## Ranger les documents dans un dossier partagé de l’entreprise
 
 Rubrique **Dossier des documents** (partie **Paramètres**). Par défaut, les fichiers des documents et des
-modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé de l’entreprise :
+modèles sont dans l’Espace de travail. Vous pouvez les ranger dans un dossier partagé de l’entreprise :
 
-1. **Choisir un dossier…** : un dossier **vide**, en dehors du dossier de l’espace. ProjectOS le contrôle (joignable, droit d’écrire) puis **copie** les documents existants en vérifiant leur empreinte.
+1. **Choisir un dossier…** : un dossier **vide**, en dehors du dossier de l’Espace de travail. ProjectOS le contrôle (joignable, droit d’écrire) puis **copie** les documents existants en vérifiant leur empreinte.
    Il n’écrase rien et ne supprime rien : en cas de fichier différent déjà présent, la copie est refusée et le réglage
-   reste inchangé. Les anciennes copies restent dans l’espace, inutilisées.
+   reste inchangé. Les anciennes copies restent dans l’Espace de travail, inutilisées.
    - **Éléments refusés.** ProjectOS ne lit ni n’écrit jamais à travers un lien, un dossier qui mène ailleurs, un fichier
      qui a un autre nom sur le disque (lien physique) ou un disque monté sans lettre de lecteur qui n’est pas autorisé sur
      ce poste. Un tel élément, dans l’ancien dossier ou dans le nouveau, n’est pas copié : il est **listé à l’écran**, avec
@@ -652,18 +652,18 @@ modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé d
      ce dossier sur ce poste (partie **Paramètres**, rubrique **Dossiers à autoriser**), revenez à l’ancien dossier, puis
      au nouveau : ses documents y sont alors copiés.
 2. Les documents générés, importés ou versionnés sont ensuite écrits dans ce dossier, et lus depuis lui.
-3. **Ranger de nouveau les documents dans l’espace** : les fichiers sont recopiés dans l’espace, avec les mêmes contrôles.
-   Le retour est **refusé s’il manque dans l’espace une version enregistrée**, par exemple parce que son fichier a été
+3. **Ranger de nouveau les documents dans l’Espace de travail** : les fichiers sont recopiés dans l’Espace de travail, avec les mêmes contrôles.
+   Le retour est **refusé s’il manque dans l’Espace de travail une version enregistrée**, par exemple parce que son fichier a été
    refusé : la liste le dit, et « Changer quand même » n’y change rien. Si seule une copie de travail est refusée, la case
-   et « Changer quand même » sont proposés. Après un « Changer quand même » depuis l’espace, le retour réussit sans rien
-   demander : les fichiers étaient restés dans l’espace.
+   et « Changer quand même » sont proposés. Après un « Changer quand même » depuis l’Espace de travail, le retour réussit sans rien
+   demander : les fichiers étaient restés dans l’Espace de travail.
 
 Seuls les documents et les modèles sont concernés : les pièces jointes de réunion, les fichiers d’import et les
-enregistrements restent dans l’espace. ProjectOS ne synchronise aucun fichier.
+enregistrements restent dans l’Espace de travail. ProjectOS ne synchronise aucun fichier.
 
-**Si le dossier est injoignable** (lecteur réseau coupé, dossier déplacé) : l’espace s’ouvre quand même, l’écran signale
+**Si le dossier est injoignable** (lecteur réseau coupé, dossier déplacé) : l’Espace de travail s’ouvre quand même, l’écran signale
 « dossier injoignable », les documents ne peuvent pas être lus, et **toute écriture de document est refusée** — rien
-n’est jamais écrit dans l’espace à la place.
+n’est jamais écrit dans l’Espace de travail à la place.
 
 **Si le serveur se coupe pendant un enregistrement**, le message dit que rien n’est enregistré. Un fichier a pu arriver quand même dans
 le dossier. Dès que le dossier répond, Project OS le retire ou remet l’ancien contenu. Un fichier que quelqu’un a modifié entre-temps
@@ -673,10 +673,10 @@ reste tel quel. L’ancien contenu est alors mis de côté dans l’Espace de tr
 
 - **Pas de coédition ni de verrou entre postes** : deux postes qui modifient le même fichier en même temps ne sont pas
   protégés l’un de l’autre.
-- **Le dossier est sauvegardé par l’entreprise, pas par ProjectOS.** Une sauvegarde de l’espace n’inclut pas ces
+- **Le dossier est sauvegardé par l’entreprise, pas par ProjectOS.** Une sauvegarde de l’Espace de travail n’inclut pas ces
   fichiers (message « N documents non inclus »). Restaurer une sauvegarde ne les rend pas : la restauration est refusée sur un
-  poste qui n’a pas réglé le « Dossier des documents » de cet espace (et refusée en « copie »).
-  Une sauvegarde d’un espace dont les documents sont dans le dossier partagé ne se restaure pas « comme copie ».
+  poste qui n’a pas réglé le « Dossier des documents » de cet Espace de travail (et refusée en « copie »).
+  Une sauvegarde d’un Espace de travail dont les documents sont dans le dossier partagé ne se restaure pas « comme copie ».
   Les chemins prévus sont la restauration « à l’identique » et l’ouverture du dossier sur un poste neuf (le dossier est
   demandé à l’accueil).
 - Les **droits** sur les fichiers sont ceux du partage de l’entreprise : ProjectOS n’empêche pas l’Explorateur de lire ou de
@@ -685,16 +685,16 @@ reste tel quel. L’ancien contenu est alors mis de côté dans l’Espace de tr
   fichier choisi sur un serveur qui se coupe peut encore faire attendre Project OS.
 - Poste neuf : quand la sauvegarde restaurée range les documents dans
   le dossier partagé de l’entreprise, l’écran **demande ce dossier sur ce poste** (choix du dossier, contrôle : joignable
-  et inscriptible, hors de l’espace), le règle pour l’espace créé, puis l’ouvre en relisant les documents dans le
+  et inscriptible, hors de l’Espace de travail), le règle pour l’Espace de travail créé, puis l’ouvre en relisant les documents dans le
   partage. Sans ce dossier, la restauration est refusée : rien n’est créé.
-- Accueil : quand l’ouverture d’un espace déjà présent sur ce poste échoue parce que ses fichiers de
-  documents manquent dans son dossier, l’écran d’accueil propose « Les documents de cet espace sont-ils dans un dossier
+- Accueil : quand l’ouverture d’un Espace de travail déjà présent sur ce poste échoue parce que ses fichiers de
+  documents manquent dans son dossier, l’écran d’accueil propose « Les documents de cet Espace de travail sont-ils dans un dossier
   partagé de l’entreprise ? » (champ et « Parcourir… ») au lieu de l’impasse ; le message d’origine reste lisible dans
   l’invite. Le dossier est refusé s’il ne contient pas le fichier de document manquant (un fichier réellement perdu n’est
   pas pris pour un dossier non réglé), puis contrôlé comme ailleurs ; il n’est écrit dans les réglages du poste qu’après
-  l’ouverture réussie. Avec un dossier réglé, il ne recrée plus de copie locale des documents dans l’espace (le réglage est conservé) ;
-  sans réglage, rien ne change. Le refus de la restauration en copie est **gardé**, avec un avertissement avant la validation ; la réouverture automatique du dernier espace au démarrage n’affiche pas
-  l’invite (elle passe par l’accueil, où l’espace s’ouvre alors par le chemin ci-dessus).
+  l’ouverture réussie. Avec un dossier réglé, il ne recrée plus de copie locale des documents dans l’Espace de travail (le réglage est conservé) ;
+  sans réglage, rien ne change. Le refus de la restauration en copie est **gardé**, avec un avertissement avant la validation ; la réouverture automatique du dernier Espace de travail au démarrage n’affiche pas
+  l’invite (elle passe par l’accueil, où l’Espace de travail s’ouvre alors par le chemin ci-dessus).
 
 ## Formats pris en charge
 

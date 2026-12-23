@@ -219,7 +219,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await restoreCopy.getByLabel('Nom de la copie').fill('Espace DSI — essai');
   await restoreCopy.getByRole('button', { name: 'Restaurer', exact: true }).click();
   const copyDone = page.getByRole('dialog', { name: 'Espace de travail restauré' });
-  await expect(copyDone).toContainText('Copie « Espace DSI — essai » de l’espace « Espace DSI »');
+  await expect(copyDone).toContainText('Copie « Espace DSI — essai » de l’Espace de travail « Espace DSI »');
   await expect(copyDone).toContainText(copyTarget);
   await copyDone.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI — essai');

@@ -1061,7 +1061,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     symlinkSync(real, join(env.root, 'par-lien'), 'dir');
     const via = magasin(join(env.root, 'par-lien'));
     expect(via.has(ref)).toBe(false);
-    expect(() => lire(via, ref)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: 'Contenu absent du magasin de l’espace.' }));
+    expect(() => lire(via, ref)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: 'Contenu absent du magasin de l’Espace de travail.' }));
     const made: string[] = [];
     const realMkdir = fs.mkdirSync.bind(fs);
     const hook = vi.spyOn(fs, 'mkdirSync').mockImplementation(((path: fs.PathLike, opts?: fs.MakeDirectoryOptions) => {
