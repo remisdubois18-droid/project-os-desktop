@@ -4,7 +4,7 @@
  *
  * Fenêtre large et assez haute, menu montré : les parties de l'application, la recherche et « Rappels » rejoignent la barre de
  * gauche. Les deux navigations gardent leurs noms et leurs boutons ; `display: contents` range leurs éléments dans une même
- * colonne, et `reading-flow` fait suivre l'ordre du clavier à ce que l'on voit. Fenêtre plus petite, grand zoom ou menu masqué :
+ * colonne. Le clavier suit les groupes : recherche, les cinq parties, « Rappels », puis le menu de la partie ouverte. Fenêtre plus petite, grand zoom ou menu masqué :
  * barre du haut, comme avant.
  */
 .rail-brand { display: none; }
@@ -31,7 +31,7 @@
 
   /* Tête : nom de l'application, et le bouton qui masque la barre. */
   .layout:not(.nav-hidden) .rail-brand {
-    display: flex; align-items: center; grid-area: 1 / 1; min-height: 32px; margin: 14px 12px 10px; padding-left: 9px;
+    display: flex; align-items: center; grid-area: 1 / 1; min-height: 32px; margin: 12px 12px 8px; padding-left: 9px;
     color: var(--sidebar-text); font-size: var(--size-lead); font-weight: var(--weight-strong); letter-spacing: -0.01em;
   }
   .layout:not(.nav-hidden) .nav-toggle { grid-area: 1 / 1; justify-self: end; align-self: center; position: relative; margin: 4px 12px 0; padding: 5px 8px; border-color: transparent; color: var(--sidebar-muted); }
@@ -44,7 +44,7 @@
   /* Parties de l'application : mêmes lignes que les entrées du menu. */
   .layout:not(.nav-hidden) .space-tab,
   .layout:not(.nav-hidden) .reminders-button {
-    display: flex; align-items: center; gap: 9px; margin: 0 12px; padding: 6px 9px; min-height: 32px; border: 1px solid transparent; border-radius: 4px 8px 8px 4px;
+    display: flex; align-items: center; gap: 9px; margin: 0 12px; padding: 4px 9px; min-height: 31px; border: 1px solid transparent; border-radius: 4px 8px 8px 4px;
     background: transparent; color: var(--sidebar-subtext); font-size: var(--size-body); font-weight: var(--weight-normal); text-align: left; box-shadow: none;
   }
   .layout:not(.nav-hidden) :is(.space-tab, .reminders-button) > .icon-menu { display: inline-block; flex: none; margin: 0 -1px 0 -2px; }
@@ -69,13 +69,27 @@
   /* Menu de la partie ouverte : seul à défiler. */
   .layout:not(.nav-hidden) .sidebar > :is(.sidebar-project, .sidebar-nav:not(.sidebar-bottom)) {
     grid-area: 7 / 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sidebar-border) transparent;
-    margin: 10px 4px 0 12px; padding: 10px 8px 0 0; border-top: 1px solid var(--sidebar-border); color: var(--sidebar-text);
+    margin: 8px 2px 0 12px; padding: 8px 2px 0 0; scrollbar-gutter: auto; border-top: 1px solid var(--sidebar-border); color: var(--sidebar-text);
   }
   .layout:not(.nav-hidden) .sidebar-bottom { grid-area: 10 / 1; margin: 0 12px; padding: 0; border: 0; color: var(--sidebar-text); }
-  .layout:not(.nav-hidden) .sidebar-ws { grid-area: 11 / 1; margin: 8px 12px 0; padding: 8px 9px 0; border-top: 1px solid var(--sidebar-border); }
+  .layout:not(.nav-hidden) .nav-item { padding-top: 4px; padding-bottom: 4px; }
+
+  /* Pied : l'espace et la personne, une ligne chacun, le geste au bout. Le début d'un geste se voit ; sa phrase entière reste lue. */
+  .layout:not(.nav-hidden) .rail-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: pre; }
+  .layout:not(.nav-hidden) .sidebar-ws { grid-area: 11 / 1; margin: 8px 12px 0; padding: 8px 90px 0 9px; border-top: 1px solid var(--sidebar-border); }
   .layout:not(.nav-hidden) .sidebar-ws-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .layout:not(.nav-hidden) .sidebar-ws-name { font-size: var(--size-body); color: var(--sidebar-text); }
-  .layout:not(.nav-hidden) .sidebar-footer { grid-area: 12 / 1; margin: 0 12px 10px; padding: 0 9px; border: 0; gap: 0; }
+  .layout:not(.nav-hidden) .sidebar-ws-name { overflow: hidden; font-size: var(--size-body); line-height: 24px; color: var(--sidebar-text); text-overflow: ellipsis; white-space: nowrap; }
+  .layout:not(.nav-hidden) .sidebar-footer { grid-area: 12 / 1; margin: 0 12px 8px; padding: 0 9px; border: 0; gap: 0; position: relative; }
+  .layout:not(.nav-hidden) .sidebar-footer > .muted { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 24px; }
+  .layout:not(.nav-hidden) .sidebar-footer > .btn { position: absolute; right: 9px; bottom: 100%; min-height: 24px; padding: 0; }
+
+  /* Projet ouvert : son nom et « Changer » sur une ligne. */
+  .layout:not(.nav-hidden) .project-menu-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; padding: 0 2px 0 9px; }
+  .layout:not(.nav-hidden) .project-menu-head .sidebar-ws-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .layout:not(.nav-hidden) .project-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layout:not(.nav-hidden) .project-menu-head .sidebar-link { flex: none; min-height: 24px; }
+  .layout:not(.nav-hidden) .project-menu .nav-item { min-height: 30px; padding-top: 3px; padding-bottom: 3px; }
+  .layout:not(.nav-hidden) .project-space + .project-space { margin-top: 0; }
 }
 
 /* « Bloquée » : la main et le mot ne se touchent pas. */

@@ -206,10 +206,12 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   test.setTimeout(180_000);
   const { app, page } = await preparer();
 
-  // DSA-16 : « Rappels » suit « Rechercher ou demander », avant le menu de gauche.
+  // DSA-16, D-513 : recherche, les cinq parties de l'application, « Rappels », puis le menu du projet.
   await page.getByRole('button', { name: 'Rechercher ou demander', exact: true }).focus();
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(ACTIF)).toMatch(/^Rappels/);
+  for (const nom of [/^Ma journée/, /^Portefeuille/, /^Projet/, /^Studio/, /^Paramètres/, /^Rappels/]) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(ACTIF)).toMatch(nom);
+  }
 
   // DSA-17 : sept cartes, un seul arrêt ; les flèches passent d'une carte à l'autre, Alt + flèche déplace encore.
   await ongletProjet(page, 'Kanban', { exact: true });

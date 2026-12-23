@@ -54,7 +54,8 @@ export function FriseAxis({ w, today }: { w: FriseWindow; today: string }) {
   return (
     <div className="frise-axis" aria-hidden="true">
       <div className="frise-track">
-        {w.marks.map((m) => (
+        {/* Un lundi trop près d'aujourd'hui passerait sous le mot. */}
+        {w.marks.filter((m) => Math.abs(frisePlace(w, m) - frisePlace(w, today)) >= 12).map((m) => (
           <span key={m} style={{ left: `${frisePlace(w, m)}%` }}>
             {shortDay(m)}
           </span>
