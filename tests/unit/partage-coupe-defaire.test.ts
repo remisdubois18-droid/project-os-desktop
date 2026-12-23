@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { fieldsOf, folderIdOf, sameFolder } from '../../src/backend/shared/inspect';
+import { fieldsOf, FOLDER_ID, folderIdOf, sameFolder, type FolderId } from '../../src/backend/shared/inspect';
 import { undo, type ToUndo } from '../../src/backend/shared/publish';
 
 let racine: string;
@@ -18,8 +18,28 @@ it.each([
   ['serveur sans date', ['5', '0'], ['5', '10'], true],
   ['serveur sans numéro', ['0', '10'], ['5', '10'], true],
   ['rien de comparable', ['5', '0'], ['0', '10'], false],
-] as const)('%s', (_cas, [ino, born], [ino2, born2], attendu) => {
-  expect(sameFolder({ ino, born }, { ino: ino2, born: born2 })).toBe(attendu);
+  ['Samba sans « store dos attributes » : la date a bougé, pas le partage ni le numéro', ['5', '10', '77'], ['5', '11', '77'], true],
+  ['copie du disque branchée à sa place : même numéro, autre disque', ['5', '10', '77'], ['5', '10', '78'], false],
+  ['autre dossier du même partage', ['5', '10', '77'], ['6', '10', '77'], false],
+  ['même partage, serveur sans numéro : la date tranche', ['0', '10', '77'], ['0', '11', '77'], false],
+  ['même partage, serveur sans numéro ni date : rien ne le dit', ['0', '0', '77'], ['0', '0', '77'], false],
+  ['ligne notée sans le numéro du disque', ['5', '10'], ['5', '10', '77'], true],
+] as const)('%s', (_cas, [ino, born, volume], [ino2, born2, volume2], attendu) => {
+  const id = (i: string, b: string, v: string | undefined): FolderId => ({ ino: i, born: b, ...(v === undefined ? {} : { volume: v }) });
+  expect(sameFolder(id(ino, born, volume), id(ino2, born2, volume2))).toBe(attendu);
+});
+
+it('le numéro du disque n’est retenu que là où c’est un numéro de série', () => {
+  const releve = fieldsOf(statSync(racine, { bigint: true }));
+  const avant = FOLDER_ID.hasSerial;
+  try {
+    FOLDER_ID.hasSerial = true;
+    expect(folderIdOf(releve).volume).toBe(releve.dev);
+    FOLDER_ID.hasSerial = false;
+    expect(folderIdOf(releve).volume).toBe('0');
+  } finally {
+    FOLDER_ID.hasSerial = avant;
+  }
 });
 
 it.each([['remettre l’ancien contenu', true], ['retirer notre fichier', false]] as const)('fichier enregistré par quelqu’un juste avant de %s : il est laissé', async (_cas, ancien) => {

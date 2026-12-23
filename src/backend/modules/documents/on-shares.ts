@@ -3,10 +3,11 @@
  * attendre quand des documents sont sur un dossier partagé. Sans dossier partagé, c'est le service lui-même.
  */
 import { sharedFolders } from '../../shared/folders';
-import { PROTECTED_ZONE_MIN, writeZoneMark, zoneMarkIo } from '../../util/zone-mark';
+import { PROTECTED_ZONE_MIN, readZoneId, writeZoneMark, zoneMarkIo } from '../../util/zone-mark';
 import { onShares, shareRootOf, shareRootsOf } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
 import { openingZone } from './origin-mark';
+import { refuseInflatedPresentation } from './pptx-outbound';
 import { DocumentService } from './service';
 
 /** Méthodes qui se font déjà attendre : elles mènent elles-mêmes leurs gestes par `onShares`. */
@@ -44,10 +45,21 @@ export async function markForOpening(s: WorkspaceSession, documentId: string, pa
 }
 
 /**
+ * Fichier choisi, examiné avant tout import. ATQ-01 : une présentation piégée (contenu déclaré démesuré) est refusée, rien n'est
+ * décompressé. SEC-N17, ATQ-02 : la zone de Windows est relevée sur lui, jamais sur une copie ni sur le fichier converti.
+ */
+export async function examineChosen(s: WorkspaceSession, path: string): Promise<{ sourceZone: number | null }> {
+  await onShares(s, () => refuseInflatedPresentation(path));
+  const share = shareRootOf(s, path);
+  if (share === null || zoneMarkIo.platform !== 'win32') return { sourceZone: readZoneId(path) };
+  return { sourceZone: await sharedFolders.ask(share.location, share.root, 'readOrigin', { path }) };
+}
+
+/**
  * Sur un dossier partagé, la marque est posée par le programme à part. Elle ne passe pas par une vue : c'est un flux du fichier, pas un
  * fichier à publier.
  */
-async function markFile(s: WorkspaceSession, path: string, zone: number): Promise<boolean> {
+export async function markFile(s: WorkspaceSession, path: string, zone: number): Promise<boolean> {
   const share = shareRootOf(s, path);
   if (share === null) return writeZoneMark(path, zone);
   if (share.dead !== null || zoneMarkIo.platform !== 'win32') return false;
