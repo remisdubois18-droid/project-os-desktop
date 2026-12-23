@@ -12,7 +12,7 @@ import type { ApiResponse } from '../../core/contracts/api';
 import { packResponse, type PackedResponse } from '../../core/contracts/bridge-pack';
 import { BackendApp } from '../app/backend-app';
 import { PathGrants, type PathGateContext } from '../app/path-grants';
-import { isPathGuarded } from '../../core/contracts/path-access';
+import { guardedPathParams, isPathGuarded, PATH_CHOICE_METHODS } from '../../core/contracts/path-access';
 import { declarePackaged } from '../app/packaged';
 import type { HtmlPrinter } from '../app/print-gate';
 import { FileSecretStore } from '../app/secrets';
@@ -24,10 +24,13 @@ import { configureSqliteBinding } from '../db/sqlite';
 import { registerExtensionHost, type ExtensionHost, type HostCall, type HostReply, type HostRunOutcome, type HostRunRequest, type RunClock } from '../modules/extensions/host-port';
 import type { HandlerTable } from '../modules/types';
 import { registerNodeProcessHost, type NodeChild, type NodeProcessHost } from '../util/node-process';
+import { registerOnePageReader } from '../util/one-wasm-host';
 import { registerPdfPageReader } from '../util/pdf-text';
+import { registerXlsbPageConverter } from '../modules/documents/xlsb';
 import { projectFoldersOf } from '../workspace/project-folders';
 import { documentsFolderOf } from '../workspace/integrity';
 import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeMessage, NodeOut, SettingsPatch } from './protocol';
+import { ChosenFiles } from './chosen-files';
 import type { RpcPeer } from './rpc';
 
 export interface BackendService {
@@ -81,10 +84,17 @@ function pathContext(app: BackendApp): PathGateContext {
   };
 }
 
+const WORKSPACE_CHANGED: ApiResponse = {
+  ok: false,
+  error: { code: 'WORKSPACE_NOT_OPEN', message: 'L’Espace de travail a été fermé ou changé pendant cette opération : rien n’a été enregistré. Rouvrez-le, puis recommencez.' },
+};
+
 export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): BackendService {
   let app: BackendApp | null = null;
   // Chemins hors de l'espace choisis dans une fenêtre du système (SEC-N11, D-425) : seule garde des appels de l'écran.
   let grants = new PathGrants();
+  let settingsDir: string | null = null;
+  const chosen = new ChosenFiles(() => [settingsDir, app?.currentInfo()?.directory ?? null]);
   let settingsAck = 0;
   let lastMirror = '';
 
@@ -114,6 +124,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
   peer.handle<BackendInit, BackendMirror>('init', (init) => {
     if (app) throw new Error('Partie locale déjà démarrée.');
     declarePackaged(init.packaged);
+    settingsDir = init.settingsDir;
     if (init.testRequire && !init.packaged) createRequire(__filename)(init.testRequire);
     configureTechLog(init.techLogDir);
     // OPS-N02 : version et construction à chaque démarrage, erreurs non rattrapées de la partie locale.
@@ -123,6 +134,9 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     registerNodeProcessHost(relayedNodeHost(peer));
     // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable du processus principal (octets passés, jamais le chemin).
     registerPdfPageReader((bytes) => peer.request<unknown>('pdf.text', { bytes }));
+    // SAP-06 : sections OneNote (Windows) et export XLSB, de même.
+    registerOnePageReader((input, timeoutMs) => peer.request<unknown>('one.read', { input, timeoutMs }));
+    registerXlsbPageConverter((input) => peer.request<unknown>('xlsb.convert', { input }));
     const keyCipher = stationCipher(init.stationKey ? Uint8Array.from(init.stationKey) : null);
     const keyringStore = new FileSecretStore(join(init.settingsDir, 'secrets.json'), keyCipher);
     const vault = new VaultManager({
@@ -150,13 +164,14 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
         });
     app = built;
     // Méthodes servies par le principal : appelées ici comme les autres (lot atomique, gardes, filtres compris), puis relayées.
-    grants = new PathGrants({ freeRoots: init.packaged ? null : (init.e2eChosenRoots ?? null) });
+    grants = new PathGrants({ freeRoots: init.packaged ? null : (init.e2eChosenRoots ?? null), away: (path) => chosen.isAway(path) });
     const host: HandlerTable = {};
     // Chemin rendu par une fenêtre du système (ou une confirmation) : noté comme accord avant d'être rendu à l'écran.
     for (const method of init.hostMethods)
       host[method] = async (params: unknown) => {
         const result = await peer.request('host', { method, params });
-        grants.noteChoice(method, params, result);
+        const facts = (PATH_CHOICE_METHODS as readonly string[]).includes(method) ? await chosen.factsOf([result, (result as { path?: unknown } | null)?.path], false) : null;
+        grants.noteChoice(method, params, result, facts ?? undefined);
         return result;
       };
     built.registerHandlers(host, { override: true });
@@ -212,11 +227,26 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
   peer.handle<InvokeRequest, ApiResponse | PackedResponse>('invoke', async (r) => {
     const a = need();
     // SEC-N11 (D-425) : un chemin hors de l'espace n'est lu ou écrit pour l'écran que s'il a été choisi par la personne.
-    const judged = isPathGuarded(r.method) ? grants.check(r.method, r.params, pathContext(a)) : null;
-    const refused = judged instanceof Promise ? await judged : judged;
-    if (refused) return refused;
-    const res = await a.invoke(r.method, r.params, r.batch === undefined ? undefined : { batch: r.batch });
-    grants.settle(r.method, r.params, res.ok);
+    const inBatch = r.batch !== undefined;
+    const run = (params: unknown) => a.invoke(r.method, params, r.batch === undefined ? undefined : { batch: r.batch });
+    const guarded = async (): Promise<ApiResponse> => {
+      const session = a.currentSession;
+      const context = pathContext(a);
+      const settled = { documentsDir: context.documentsDir, projectFolders: session ? (projectFoldersOf(session.db)?.folders() ?? []) : [] };
+      const paths = Object.keys(guardedPathParams(r.method)).map((key) => (r.params as Record<string, unknown> | null | undefined)?.[key]);
+      // Rien n'est attendu quand tout est sur le poste : l'ordre des appels de l'écran est gardé.
+      const facts = chosen.factsOf(paths.some((p) => typeof p === 'string') ? [...paths, context.documentsDir] : [], inBatch);
+      const known = facts === null ? undefined : await facts;
+      if (a.currentSession !== session) return WORKSPACE_CHANGED;
+      const judged = grants.check(r.method, r.params, context, known);
+      const refused = judged instanceof Promise ? await judged : judged;
+      if (refused) return refused;
+      // Pendant l'attente d'un serveur, la personne a pu fermer cet espace, ou en ouvrir un autre : l'appel n'était pas pour celui-là.
+      const done = await chosen.run(r.method, r.params, inBatch, settled, (params) => (a.currentSession === session ? run(params) : Promise.resolve(WORKSPACE_CHANGED)));
+      grants.settle(r.params, done.ok);
+      return done;
+    };
+    const res = isPathGuarded(r.method) ? await a.busyWith(guarded) : await run(r.params);
     pushMirror();
     // Grande réponse emballée en un texte : le principal la relaie sans la recopier champ par champ (bridge-pack.ts).
     return packResponse(res);

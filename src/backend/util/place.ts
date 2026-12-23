@@ -119,6 +119,20 @@ export function placeReads(over: { [K in keyof PlaceReads]?: PlaceReads[K] | und
   };
 }
 
+/**
+ * Relevés du contrôle de place des dossiers d'un document (`copyLink`, D229-COPIES-SANS-LIEN (5)) : chemin réel de Node et
+ * plate-forme du processus pour le produit ; un essai les remplace pour jouer une jonction que Node ne voit pas comme un
+ * lien (Windows, chemin de volume `\\?\Volume{…}\…`) ou la casse d'un autre système (paramètres, jamais une variable
+ * d'environnement).
+ */
+export const COPY_PLACE: { realpath(path: string): string; platform?: NodeJS.Platform; stat?: (path: string) => PlaceStat; lstat?: (path: string) => PlaceStat } = { realpath: (path) => realpathSync.native(path) };
+
+/**
+ * Relevés du contrôle de place des dossiers d'un document (`util/place.ts`, une seule définition du relevé du volume, D233) :
+ * ceux de Node, remplacés par ceux de `COPY_PLACE` quand un essai en injecte (chemin réel, volume du parent suivi et du dossier).
+ */
+export const copyReads = (): PlaceReads => placeReads({ realpath: COPY_PLACE.realpath, stat: COPY_PLACE.stat, lstat: COPY_PLACE.lstat, platform: COPY_PLACE.platform });
+
 /** Un niveau du chemin relevé sous la racine. */
 export interface PlaceLevel {
   /** Chemin absolu du niveau. */

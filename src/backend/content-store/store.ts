@@ -61,7 +61,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import fs, { chmodSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, openSync, readdirSync, readSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
-import { basename, dirname, isAbsolute, join, posix, win32 } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, resolve, sep, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { fileRefSchema, isSafeFileRefName, SHA256_HEX, withoutInvisibleChars, type FileRef } from '../../core/contracts/capture';
 import { portableFileName } from '../../core/domain/archive-paths';
@@ -86,7 +86,7 @@ import { attachKeptSource, keptPath, type KeptReader, type KeptSource } from '..
 import { LENT_PREFIX, PrivateDir } from '../util/private-dir';
 import { releaseBlock } from '../util/sealed-blocks';
 import type { ContentsKey } from '../workspace/contents-key';
-import { isAltered, UNREADABLE, type KeptContents } from '../workspace/kept-contents';
+import { isAltered, isUnreadable, UNREADABLE, type KeptContents } from '../workspace/kept-contents';
 import { CONTENTS_DIR_NAME, isReservedFilesEntry, isShortNameAlias, isUnderContentsDir, resolvedFilesSegment, SEALED_CONTENT_SUFFIX, workspacePaths } from '../workspace/layout';
 import { bufferBytes, sealStored, sourceBytes, STORED_BLOCK_BYTES, storedError, storedName, StoredReader } from './sealed-content';
 
@@ -728,18 +728,46 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
   async lend<T>(content: { sha256: string; fileName: string }, use: (path: string) => Promise<T>): Promise<T> {
     const found = this.located(content.sha256, 'read');
     if (found.there === null) throw WorkspaceContentStore.absent(found, content.fileName);
+    return this.lending(async (own) => {
+      const copy = join(own, displayName(content.fileName));
+      await writeBlocks(this.read(found.there!, content.sha256), copy, LENT_MODE);
+      return () => use(copy);
+    });
+  }
+
+  async lendTree<T>(contents: readonly { sha256: string; rel: string }[], use: (root: string, unread: readonly string[]) => Promise<T>): Promise<T> {
+    return this.lending(async (own) => {
+      const unread: string[] = [];
+      for (const { sha256, rel } of contents) {
+        this.lent.assertOpen();
+        const copy = resolve(own, ...rel.split('/'));
+        if (!copy.startsWith(own + sep)) throw new PosError('WORKSPACE_INVALID', 'Le chemin d’un fichier de l’espace sort de son dossier : il n’est pas lu.', { path: rel });
+        fs.mkdirSync(dirname(copy), { recursive: true, mode: 0o700 });
+        try {
+          await writeBlocks(this.blocks(sha256), copy, LENT_MODE);
+        } catch (e) {
+          if (!isAltered(e) && !isUnreadable(e) && !(PosError.is(e) && e.code === 'NOT_FOUND')) throw e;
+          removeTemporary(copy);
+          unread.push(rel);
+        }
+      }
+      return () => use(own, unread);
+    });
+  }
+
+  /** `prepare` pose des copies en clair dans un dossier neuf, puis rend l'usage à en faire. Le dossier part ensuite, quoi qu'il arrive. */
+  private async lending<T>(prepare: (own: string) => Promise<() => Promise<T>>): Promise<T> {
     let own: string | null = null;
     try {
-      let copy: string;
+      let use: () => Promise<T>;
       try {
         own = fs.mkdtempSync(join(this.lent.path(), 'copie-'));
-        copy = join(own, displayName(content.fileName));
-        await writeBlocks(this.read(found.there, content.sha256), copy, LENT_MODE);
+        use = await prepare(own);
       } catch (e) {
         throw copyError(e);
       }
       this.lent.assertOpen();
-      return await use(copy);
+      return await use();
     } finally {
       // Retenue par un autre programme : elle part avec le dossier privé, à la fermeture ou au lancement suivant.
       if (own !== null) removeTemporary(own);
