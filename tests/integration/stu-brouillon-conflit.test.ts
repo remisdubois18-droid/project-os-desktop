@@ -16,8 +16,8 @@ describe('stu-T5a : brouillon jamais écrasé en silence sur un poste', () => {
   it('écriture concurrente refusée avec la version actuelle ; garder, prendre, copier', async () => {
     env = testEnv();
     const app = env.makeApp();
-    await app.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Mairie' });
-    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'user.mairie', name: 'Mairie' });
+    await app.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Maison' });
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'user.maison', name: 'Maison' });
     const base = draft.checksum;
 
     // Fenêtre 1 enregistre (base à jour) ; fenêtre 2, ouverte avant, envoie l'ancienne base.
@@ -58,8 +58,8 @@ describe('stu-T5a : brouillon jamais écrasé en silence sur un poste', () => {
   it('empreinte mal formée refusée par le contrat', async () => {
     env = testEnv();
     const app = env.makeApp();
-    await app.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Mairie' });
-    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'user.mairie', name: 'Mairie' });
+    await app.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Maison' });
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'user.maison', name: 'Maison' });
     await expect(app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: draft.definition, baseChecksum: 'abc' })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 

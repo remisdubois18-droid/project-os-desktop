@@ -30,7 +30,7 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
   const s = sandbox();
   const template = writeDocx(join(s.root, 'Courrier.docx'), [p('Madame, Monsieur {{Nom}},'), p('{{Adresse}}'), p('{{Code_postal}} {{Ville}}'), p('Projet : {{projet}}')].join(''), 'Référence {{reference}}');
   const list = join(s.root, 'destinataires.xlsx');
-  writeXlsx(list, [{ name: 'Destinataires', rows: [['Nom', 'Adresse', 'Code postal', 'Ville', 'Téléphone'], ...Array.from({ length: 20 }, (_, i) => [`Destinataire ${i + 1}`, `${i + 1} rue des Lilas`, `03${100 + i + 1}`, 'Exempleville', '04 70 00 00 00'])] }]);
+  writeXlsx(list, [{ name: 'Destinataires', rows: [['Nom', 'Adresse', 'Code postal', 'Ville', 'Téléphone'], ...Array.from({ length: 20 }, (_, i) => [`Destinataire ${i + 1}`, `${i + 1} rue des Lilas`, `01${100 + i + 1}`, 'Exempleville', '04 65 71 00 00'])] }]);
 
   const { page } = await launch(s);
   await page.getByLabel('Nom de l’Espace de travail').fill('Espace courriers');
@@ -85,7 +85,7 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
   expect(docs.map((d) => d.item.title)).toContain('Courrier — Destinataire 13');
   const d13 = await api<{ versions: { absolutePath: string }[] }>(page, 'documents.get', { documentId: docs.find((d) => d.item.title === 'Courrier — Destinataire 13')!.item.id });
   const xml = readPart(await versionLue(page, d13.versions[0]!));
-  for (const v of ['Destinataire 13', '13 rue des Lilas', '03113', 'Refonte intranet']) expect(xml).toContain(v);
+  for (const v of ['Destinataire 13', '13 rue des Lilas', '01113', 'Refonte intranet']) expect(xml).toContain(v);
   await expect(page.locator('.documents-list')).toContainText('Courrier — Destinataire 20');
   await shot(page, 'd345-02-courriers-generes');
 });

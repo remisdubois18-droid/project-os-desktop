@@ -85,7 +85,7 @@ describe('B1 — étiquette écrite suivie d’une donnée (assistant « Projet 
 });
 
 describe('I3 — assistant « Administration » : la question libre est masquée en ligne', () => {
-  const QUESTION = `Faut-il un champ pour ${PERSON} (mia@mairie.example, 06 12 34 56 78, 12 rue Victor Hugo 01234 Exempleville) et son budget de 12.500,00 € ?`;
+  const QUESTION = `Faut-il un champ pour ${PERSON} (mia@maison.example, 06 12 34 56 78, 12 rue Victor Hugo 01234 Exempleville) et son budget de 12.500,00 € ?`;
   const admin = (configId: string) => ({ configId, assistant: 'administration' as const, task: 'admin.question' as const, question: QUESTION });
 
   it('nom de la liste, courriel, téléphone, adresse et montant de la question ne partent pas ; l’aperçu le dit ; la question gardée est la vraie', async () => {

@@ -48,7 +48,7 @@ test('les anciennes versions suivent le dossier : absent puis revenu, puis repri
 
   let { app, page } = await launch(old);
   try {
-    await createWorkspace(page, old, 'Mairie');
+    await createWorkspace(page, old, 'Maison');
     await appelPont(page, 'methods.importDefinition', { definition: noteMethod() });
     const { id: projectId } = await appelPont<{ id: string }>(page, 'projects.create', { name: 'École', code: 'ECO', methodKey: 'test.documents' });
     const { item } = await appelPont<{ item: { id: string } }>(page, 'documents.importFile', { projectId, typeKey: 'note', title: 'Note de cadrage', sourcePath: write(texts[0]!) });
@@ -82,7 +82,7 @@ test('les anciennes versions suivent le dossier : absent puis revenu, puis repri
 
   ({ app, page } = await launch(fresh));
   try {
-    await createWorkspace(page, fresh, 'Mairie bis');
+    await createWorkspace(page, fresh, 'Maison bis');
     await app.evaluate(({ dialog }, path) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
     }, folder);

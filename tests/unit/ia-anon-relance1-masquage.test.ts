@@ -107,7 +107,7 @@ describe('I1 — « NOM Prénom » et « Martin, Jean »', () => {
 describe('I2 — texte en accents décomposés (NFD)', () => {
   const known: KnownData = { people: [['Hélène Béranger']], amounts: [] };
   it('le texte est mis en forme composée avant le masquage : nom, étiquette écrite et courriel reconnus', () => {
-    const m = maskText('Hélène Béranger, Téléphone 3, hélène@mairie.example'.normalize('NFD'), known);
+    const m = maskText('Hélène Béranger, Téléphone 3, hélène@maison.example'.normalize('NFD'), known);
     expect(m.text).toBe('Personne 1, Téléphone 3, Courriel 1');
     expect(m.literals.has('Téléphone 3')).toBe(true);
     expect(m.text).toBe(m.text.normalize('NFC'));
@@ -125,7 +125,7 @@ describe('M1 — chevauchements, courriel accentué, téléphone à espaces ins�
     expect(unmaskText(m.text, m).text).toBe('Avec Marie Paul Durand demain');
   });
   it('courriel accentué', () => {
-    const m = maskText('Écrire à hélène.béranger@mairie-exempleville.example vite', NONE);
+    const m = maskText('Écrire à hélène.béranger@société-modèle.example vite', NONE);
     expect(m.text).toBe('Écrire à Courriel 1 vite');
   });
   it('téléphone à espaces insécables', () => {

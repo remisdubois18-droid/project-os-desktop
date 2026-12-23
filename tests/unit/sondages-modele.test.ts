@@ -166,6 +166,6 @@ describe('SONDAGES — quatre modèles neutres', () => {
 
   it('aucun modèle ne nomme une méthode ni un livrable d’une méthodologie', () => {
     const text = JSON.stringify(SURVEY_TEMPLATES.map((t) => [t, fromTemplate(t.key)])).toLowerCase();
-    for (const word of ['exempleville', 'exempleville', 'cadrage', 'dat ', 'mep', 'expression_besoin']) expect(text).not.toContain(word);
+    for (const word of ['cadrage', 'dat ', 'mep', 'expression_besoin']) expect(text).not.toContain(word);
   });
 });

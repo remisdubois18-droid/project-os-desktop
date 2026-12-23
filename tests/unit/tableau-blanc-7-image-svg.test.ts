@@ -75,10 +75,11 @@ function assertStrictSvgWithImages(svg: string): void {
 
 describe('TB-7 — SVG d’un tableau blanc sans image : inchangé, octet pour octet', () => {
   // Empreintes relevées sur la tête `49b297d88` (avant TB-7).
+  // Le texte d’exemple a changé (D-512) : empreintes relevées de nouveau sur cette même tête, avec le nouveau texte.
   it('SVG et plan du tableau d’exemple et du tableau hostile', () => {
-    expect(sha(whiteboardSvg(sampleWhiteboard(), { title: 'Atelier' }).svg)).toBe('5a7537a67d76dc7e58087a6295a661cb50076e8f2244c9525c45fe0f35604453');
+    expect(sha(whiteboardSvg(sampleWhiteboard(), { title: 'Atelier' }).svg)).toBe('b347cc55a86637894b0c044e3c6b9840859d87c7d85902f8a5fc3123ae394d1f');
     expect(sha(whiteboardSvg(hostileWhiteboard()).svg)).toBe('230e43fd18aeee4a80c58cff84dd473d41e831273724194dd2094ee236dbfebd');
-    expect(sha(whiteboardOutline(sampleWhiteboard()))).toBe('7d7d856e8ab913a62a7860318e39119d601bf1e414363416bf48857af2013ca1');
+    expect(sha(whiteboardOutline(sampleWhiteboard()))).toBe('5e159730c3f613f9a20f579e2a2ac80dd7d7e65e17754ccb3e6ef5811beac958');
     expect(whiteboardSvg(sampleWhiteboard()).svg).not.toMatch(/<image|href|data:/);
   });
 });

@@ -57,7 +57,7 @@ export const JIRA_DESCRIPTOR: RestSourceDescriptor = {
   version: 2,
   label: 'Jira Cloud : tickets d’un projet',
   family: 'Gestion de projet',
-  baseUrl: { suggested: null, hint: 'Adresse de votre site Jira Cloud (par exemple https://ma-collectivite.atlassian.net), sans « /rest/api/3 ».' },
+  baseUrl: { suggested: null, hint: 'Adresse de votre site Jira Cloud (par exemple https://mon-organisation.atlassian.net), sans « /rest/api/3 ».' },
   auth: ['basic'],
   tokenHint: 'Identifiant : l’adresse électronique de votre compte Atlassian. Jeton : un jeton d’API créé dans les réglages de sécurité de votre compte Atlassian (pas votre mot de passe). Rien n’est renvoyé à Jira.',
   resource: {

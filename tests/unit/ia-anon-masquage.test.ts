@@ -52,12 +52,12 @@ describe('noms connus', () => {
 
 describe('courriels, téléphones, montants, adresses', () => {
   it('adresses de courriel', () => {
-    const m = maskText('Écrire à jean.martin@mairie.example ou JEAN.MARTIN@mairie.example, sinon a@b.fr.', KNOWN);
+    const m = maskText('Écrire à jean.martin@maison.example ou JEAN.MARTIN@maison.example, sinon a@b.fr.', KNOWN);
     expect(m.text).toBe('Écrire à Courriel 1 ou Courriel 1, sinon Courriel 2.');
   });
 
   it('téléphones français et internationaux ; une date ou une référence n’en est pas un', () => {
-    const m = maskText('Tél 04 70 02 55 00, 0470025500, +33 4 70 02 55 00, +44 20 7946 0958. Le 2026-11-18, voir [A-12].', NONE, { protect: ['[A-12]'] });
+    const m = maskText('Tél 04 65 71 55 00, 0465715500, +33 4 65 71 55 00, +44 20 7946 0958. Le 2026-11-18, voir [A-12].', NONE, { protect: ['[A-12]'] });
     expect(m.text).toBe('Tél Téléphone 1, Téléphone 1, Téléphone 1, Téléphone 2. Le 2026-11-18, voir [A-12].');
   });
 
@@ -81,9 +81,9 @@ describe('courriels, téléphones, montants, adresses', () => {
 
 describe('zones protégées', () => {
   it('une référence citée et les balises du délimiteur ne sont jamais masquées, même si elles contiennent des chiffres', () => {
-    const tag = '<donnees-0470025500aabbccddee>';
-    const m = maskText(`${tag}\n[A-12] Action | Jean Martin\n</donnees-0470025500aabbccddee>`, KNOWN, { protect: ['[A-12]', tag, '</donnees-0470025500aabbccddee>'] });
-    expect(m.text).toBe(`${tag}\n[A-12] Action | Personne 1\n</donnees-0470025500aabbccddee>`);
+    const tag = '<donnees-0465715500aabbccddee>';
+    const m = maskText(`${tag}\n[A-12] Action | Jean Martin\n</donnees-0465715500aabbccddee>`, KNOWN, { protect: ['[A-12]', tag, '</donnees-0465715500aabbccddee>'] });
+    expect(m.text).toBe(`${tag}\n[A-12] Action | Personne 1\n</donnees-0465715500aabbccddee>`);
   });
 
   it('une référence qui porte un nom connu, un montant connu ou un courriel reste entière', () => {
@@ -108,7 +108,7 @@ describe('étiquettes déjà présentes dans le texte', () => {
 
 describe('déterminisme et table', () => {
   it('même texte et mêmes noms connus : même texte masqué et même table', () => {
-    const text = 'Mia Durand, 04 70 02 55 00, 918273, jean.martin@mairie.example, Jean Martin';
+    const text = 'Mia Durand, 04 65 71 55 00, 918273, jean.martin@maison.example, Jean Martin';
     const a = maskText(text, KNOWN);
     const b = maskText(text, KNOWN);
     expect(a.text).toBe(b.text);
@@ -116,8 +116,8 @@ describe('déterminisme et table', () => {
   });
 
   it('aucune donnée masquée ne reste dans le texte', () => {
-    const m = maskText('Mia Durand, 04 70 02 55 00, 918273, jean.martin@mairie.example, J. Martin', KNOWN);
-    for (const secret of ['Mia', 'Durand', '0470', '04 70', '918273', '@', 'Martin']) expect(m.text, secret).not.toContain(secret);
+    const m = maskText('Mia Durand, 04 65 71 55 00, 918273, jean.martin@maison.example, J. Martin', KNOWN);
+    for (const secret of ['Mia', 'Durand', '0465', '04 65', '918273', '@', 'Martin']) expect(m.text, secret).not.toContain(secret);
   });
 });
 

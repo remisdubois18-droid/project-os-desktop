@@ -83,7 +83,7 @@ responsable, leur échéance et leur statut (une ligne « Aucun élément » s�
 
 ## Modèle de compte rendu de réunion
 
-Le compte rendu **publié** d’une réunion peut être rempli dans un modèle de l’organisation (par exemple « CR Mairie »).
+Le compte rendu **publié** d’une réunion peut être rempli dans un modèle de l’organisation (par exemple « CR du service »).
 C’est un modèle **sans méthode** : il ne lit que la réunion et sa version publiée, **jamais un élément du projet**.
 
 1. Menu **Modèles de documents**, **Ajouter un modèle…**, partie **Compte rendu de réunion**, **Importer un modèle de compte rendu…** :

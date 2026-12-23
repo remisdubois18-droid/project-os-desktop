@@ -47,7 +47,7 @@ describe('SEC-N19 — durée du masquage avant envoi à une IA', () => {
   });
 
   it('le masquage reste juste sur les formes accélérées', () => {
-    const m = maskText('Écrire à jean.martin@mairie.example : 1 200 000 € pour 48 500, MARTIN valide.', LISTE);
+    const m = maskText('Écrire à jean.martin@maison.example : 1 200 000 € pour 48 500, MARTIN valide.', LISTE);
     expect(m.text).toBe('Écrire à Courriel 1 : Montant A pour Montant B, Personne 1 valide.');
     expect(maskText('Réf. 12345678 €', LISTE).text).toBe('Réf. Montant A');
     // Courriels collés (relecture F5) : le second est masqué comme avant.

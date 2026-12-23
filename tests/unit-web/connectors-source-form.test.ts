@@ -18,6 +18,7 @@ import { connectionIntro, genreHint, rowsFrom, transportHint } from '../../src/r
 import { ConnectionAccess } from '../../src/renderer/features/connectors/ConnectionAccess';
 import { analysisLine, SyncRowView } from '../../src/renderer/features/connectors/SyncPanel';
 import { descriptorHeaders } from '../../src/core/connectors/descriptor';
+import { decodeEntities } from '../helpers/texte-html';
 
 const ESSAI = vi.hoisted(
   (): RestSourceDescriptor => ({
@@ -125,7 +126,7 @@ describe('R-11 d : sous-formulaire REST', () => {
   it('motif rendu permis par le navigateur (relecture 1, défaut 7) : le descripteur passe le schéma, et chaque attribut `pattern` se compile comme le navigateur le compile (`^(?:motif)$`, drapeau `v`)', () => {
     expect(parseDescriptor(JSON.parse(JSON.stringify(ESSAI)))).toEqual(ESSAI);
     const html = renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [ESSAI], value: null, onChange: () => undefined, idBase: 's' }));
-    const patterns = [...html.matchAll(/pattern="([^"]*)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+    const patterns = [...html.matchAll(/pattern="([^"]*)"/g)].map((m) => decodeEntities(m[1]!));
     expect(patterns).toEqual(['^[a-z0-9\\-]+$']);
     for (const p of patterns) expect(() => new RegExp(`^(?:${p})$`, 'v'), p).not.toThrow();
     // Valeur hors motif : le navigateur la refuse (même compilation) ; la règle 6 du service aussi.
@@ -145,7 +146,7 @@ describe('Redmine : écran du connecteur fourni', () => {
     const t = text(html);
     expect(t).toContain('Depuis un outil : Redmine : demandes');
     expect(t).toContain('Lecture seule : rien n’est jamais écrit dans l’outil.');
-    expect(t).toContain('par exemple https://redmine.ma-collectivite.fr');
+    expect(t).toContain('par exemple https://redmine.mon-organisation.fr');
     expect(t).toContain('clé d’API Redmine');
     expect(t).toContain('API REST');
     for (const p of [...html.matchAll(/pattern="([^"]*)"/g)].map((m) => m[1]!)) expect(() => new RegExp(`^(?:${p})$`, 'v'), p).not.toThrow();

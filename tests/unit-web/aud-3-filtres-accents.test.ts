@@ -18,7 +18,7 @@ describe('AUD-3 : filtres sans accents', () => {
 
   it('filterWorkRows : « echeance » trouve « Échéance » ; « Prevu » trouve « Prévu » ; le projet aussi', () => {
     const row = (id: string, title: string, project: string) => ({ p: { project: { id: 'p', name: project } }, e: { id, ref: id, title } }) as unknown as MyWorkRow;
-    const rows = [row('a-1', 'Échéance du marché', 'Hôtel de ville'), row('a-2', 'Autre', 'Hotel du lac')];
+    const rows = [row('a-1', 'Échéance du marché', 'Hôtel du parc'), row('a-2', 'Autre', 'Hotel du lac')];
     expect(filterWorkRows(rows, 'echeance', '').map((r) => r.e.id)).toEqual(['a-1']);
     expect(filterWorkRows(rows, 'ÉCHÉANCE', '').map((r) => r.e.id)).toEqual(['a-1']);
     expect(filterWorkRows(rows, 'hotel', '').map((r) => r.e.id)).toEqual(['a-1', 'a-2']);

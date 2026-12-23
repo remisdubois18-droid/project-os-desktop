@@ -104,9 +104,9 @@ const courriels = motif(
   'courriel',
   'courriel',
   [
-    'jean.martin@mairie-exemple.fr',
+    'jean.martin@maison-exemple.fr',
     'contact+projet@exemple.org',
-    'hélène.dubois@ville-exempleville.example',
+    'hélène.dubois@société-modèle.example',
     'S.BERNARD@EXEMPLE.COM',
     'k.benali@sous.domaine.exemple.fr',
     'prenom_nom@exemple.net',
@@ -121,7 +121,7 @@ const courriels = motif(
 const telephones = motif(
   'telephone',
   'téléphone',
-  ['06 12 34 56 78', '06.12.34.56.78', '0612345678', '06-12-34-56-78', '+33 6 12 34 56 78', '+33 (0)6 12 34 56 78', '0033 6 12 34 56 78', '04 70 02 55 00', '0 800 123 456', '+44 20 7946 0958', '+1 (555) 123-4567', '+32 2 555 12 12'],
+  ['06 12 34 56 78', '06.12.34.56.78', '0612345678', '06-12-34-56-78', '+33 6 12 34 56 78', '+33 (0)6 12 34 56 78', '0033 6 12 34 56 78', '04 65 71 55 00', '0 800 123 456', '+44 20 7946 0958', '+1 (555) 123-4567', '+32 2 555 12 12'],
   (x) => `Joignable au ${x} en cas d’urgence.`,
 );
 
@@ -146,11 +146,11 @@ const adresses = motif(
   [
     '12 rue Victor Hugo, 01234 Exempleville',
     '3 bis avenue de la République',
-    '45 boulevard Carnot 03000 Moulins',
+    '45 boulevard Carnot 01230 Exemplebourg',
     'place de la Liberté, 63000 Clermont-Ferrand',
     '7 impasse des Lilas',
     '18 rue du 8 Mai 1945',
-    '2 allée des Tilleuls\n03100 Exempleville',
+    '2 allée des Tilleuls\n01234 Exempleville',
     '101 quai de la Rapée',
     '5 chemin des Vignes',
     '12 rue victor hugo',
@@ -180,14 +180,14 @@ const reprises: CasCorpus[] = [
 const comptesRendus: CasCorpus[] = [
   {
     id: 'cr-audit',
-    texte: 'Compte rendu du 4 décembre.\nPrésents : Martin Jean, agent du service RH ; Sophie Bernard (chef de projet).\nMartin rappelle que le contrat expire fin janvier. Jean enverra le dossier à sophie.bernard@ville.example avant vendredi.',
+    texte: 'Compte rendu du 4 décembre.\nPrésents : Martin Jean, agent du service RH ; Sophie Bernard (chef de projet).\nMartin rappelle que le contrat expire fin janvier. Jean enverra le dossier à sophie.bernard@exemple-sa.example avant vendredi.',
     connus: LISTE,
     attendus: [
       ['personne', 'Martin Jean'],
       ['personne', 'Sophie Bernard'],
       ['personne', 'Martin'],
       ['personne', 'Jean'],
-      ['courriel', 'sophie.bernard@ville.example'],
+      ['courriel', 'sophie.bernard@exemple-sa.example'],
     ],
   },
   {
@@ -232,13 +232,13 @@ const comptesRendus: CasCorpus[] = [
   },
   {
     id: 'cr-5',
-    texte: 'Point hebdomadaire.\nThomas N’Diaye : tests de charge terminés. N’Diaye demande 2 jours de plus.\nPatrick O’Brien (+33 4 70 12 34 56) reprend le lot réseau. O’Brien sera absent du 12/01/2027 au 16/01/2027.',
+    texte: 'Point hebdomadaire.\nThomas N’Diaye : tests de charge terminés. N’Diaye demande 2 jours de plus.\nPatrick O’Brien (+33 4 65 71 34 56) reprend le lot réseau. O’Brien sera absent du 12/01/2027 au 16/01/2027.',
     connus: LISTE,
     attendus: [
       ['personne', 'Thomas N’Diaye'],
       ['personne', 'N’Diaye'],
       ['personne', 'Patrick O’Brien'],
-      ['téléphone', '+33 4 70 12 34 56'],
+      ['téléphone', '+33 4 65 71 34 56'],
       ['personne', 'O’Brien'],
     ],
   },
@@ -309,13 +309,13 @@ const comptesRendus: CasCorpus[] = [
   },
   {
     id: 'cr-11',
-    texte: 'Relevé de décisions.\nM. Vasseur (DSI) et Mme Lucas (RH) approuvent. Vasseur demande un point d’étape ; Lucas joindra Olivier Garnier au 04.70.55.66.77. Coût estimé : 32 k€.',
+    texte: 'Relevé de décisions.\nM. Vasseur (DSI) et Mme Lucas (RH) approuvent. Vasseur demande un point d’étape ; Lucas joindra Olivier Garnier au 04.65.71.66.77. Coût estimé : 32 k€.',
     connus: LISTE,
     attendus: [
       ['personne', 'Vasseur'],
       ['personne', 'Lucas'],
       ['personne', 'Olivier Garnier'],
-      ['téléphone', '04.70.55.66.77'],
+      ['téléphone', '04.65.71.66.77'],
       ['montant', '32 k€'],
     ],
   },
@@ -369,7 +369,7 @@ const identifiants: CasCorpus[] = [
   { id: 'id-poste-1', texte: 'Joindre la DSI au poste 4512 ou au poste n° 312.', connus: LISTE, attendus: [['identifiant', 'poste 4512'], ['identifiant', 'poste n° 312']] },
   { id: 'id-naissance-1', texte: 'Agent né le 14/03/1985, en poste depuis 2010.', connus: LISTE, attendus: [['identifiant', '14/03/1985']] },
   { id: 'id-naissance-2', texte: 'Date de naissance : 1985-03-14 ; née le 2 juin 1990 pour sa collègue.', connus: LISTE, attendus: [['identifiant', '1985-03-14'], ['identifiant', '2 juin 1990']] },
-  { id: 'id-naissance-4', texte: 'Agente née le 12.03.1985 à Moulins.', connus: LISTE, attendus: [['identifiant', '12.03.1985']] },
+  { id: 'id-naissance-4', texte: 'Agente née le 12.03.1985 à Exempleville.', connus: LISTE, attendus: [['identifiant', '12.03.1985']] },
   { id: 'id-naissance-3', texte: 'DDN 03/07/1979 (à vérifier).', connus: LISTE, attendus: [['identifiant', '03/07/1979']] },
 ];
 
@@ -433,7 +433,7 @@ export const NEUTRES: readonly string[] = [
   'Mot de passe oublié ? La procédure de réinitialisation est dans le guide.',
   'Le secret professionnel s’applique aux échanges ; le jeton de présence est versé.',
   'Prévoir la maintenance des postes ; le plan de mobilité est validé.',
-  'Installer les enceintes de la salle du conseil ; dans l’enceinte de la mairie.',
+  'Installer les enceintes de la salle du conseil ; dans l’enceinte de la maison.',
 ];
 
 /**

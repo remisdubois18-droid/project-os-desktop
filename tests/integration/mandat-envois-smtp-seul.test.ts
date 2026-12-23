@@ -53,7 +53,7 @@ afterEach(() => env.cleanup());
 async function sendOnly(over: Record<string, unknown> = {}, secret: string | null = relay.password): Promise<{ id: string; imap: unknown; smtp: unknown; hasSecret: boolean }> {
   const box = (await loose()('connectors.mailCreate', {
     projectId,
-    label: 'Relais de la mairie',
+    label: 'Relais de la maison',
     smtp: { host: '127.0.0.1', port: relay.port, security: 'none', username: relay.user, from: 'projet@exemple.test', ...over },
   })) as { id: string; imap: unknown; smtp: unknown; hasSecret: boolean };
   if (secret !== null) await app.call('connectors.mailSetSecret', { id: box.id, secret });

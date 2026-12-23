@@ -176,7 +176,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     });
     await api(page, 'connectors.mailCreate', {
       projectId,
-      label: 'Relais de la mairie',
+      label: 'Relais de la maison',
       smtp: {
         host: '127.0.0.1',
         port: relay.port,

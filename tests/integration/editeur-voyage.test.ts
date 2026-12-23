@@ -23,7 +23,7 @@ const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as
 /** Tel que l'éditeur l'écrit : texte canonique, adresses normalisées. */
 const TEXT =
   '## Objet ++net++\n\nUn **point**, du ++souligné++ et un [lien vers le site](https://exemple.fr/page?a=1&b=2#ancre)\n\n' +
-  '- [écrire à l’équipe](mailto:equipe@mairie.example)\n- [intranet](http://intranet.mairie.example/)\n\nC++ et i++ ; [x](javascript:alert(1))';
+  '- [écrire à l’équipe](mailto:equipe@maison.example)\n- [intranet](http://intranet.maison.example/)\n\nC++ et i++ ; [x](javascript:alert(1))';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 

@@ -4,7 +4,7 @@
  * quelles, le corps reçu est celui de l'aperçu ; les titres sont masqués entiers puis coupés. Rien n'est gardé : aucune
  * table nouvelle, aucune réponse, aucune étiquette. Même moyen d'essai « en ligne » qu'IA-ANON.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -14,13 +14,14 @@ import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { FILL_LIST_HEADING, FILL_LIST_LINE_MAX } from '../../src/backend/modules/providers/contexts/fill';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { octetsDe } from '../helpers/lire-fichier';
 
 const KEY = 'sk-cle-factice-IAREF-0002';
 const ONLINE_HOST = 'ia-en-ligne.localhost';
 const PERSON = 'Mia Durand-Vasseur';
 const OTHER = 'Octave Lemaitre';
-const EMAIL = 'mia.durand@mairie.example';
-const PHONE = '04 70 02 55 00';
+const EMAIL = 'mia.durand@maison.example';
+const PHONE = '04 65 71 55 00';
 const AMOUNT = 918273;
 let env: TestEnv;
 let app: BackendApp;
@@ -91,7 +92,7 @@ function wholeDisk(root: string): string {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
-      else out.push(readFileSync(path).toString('utf8'), readFileSync(path).toString('utf16le'));
+      else out.push(octetsDe(path).toString('utf8'), octetsDe(path).toString('utf16le'));
     }
   };
   walk(root);

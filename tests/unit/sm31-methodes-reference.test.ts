@@ -136,7 +136,7 @@ describe.each(SIX)('SM-31 / SM-32 : $key en 2.0.0', ({ key, name, head }) => {
   it('rédaction : apostrophe ’, aucun « (s) », « exception justifiée » (jamais « dérogation »), aucun Expression_Besoin ni nom d’organisation', () => {
     const all = strings(def);
     expect(all.filter((s) => s.includes("'"))).toEqual([]);
-    expect(all.filter((s) => /\(s\)|dérogation|Expression[ _]de[ _]besoin|Expression_Besoin|Exempleville|mairie|DSI/i.test(s))).toEqual([]);
+    expect(all.filter((s) => /\(s\)|dérogation|Expression[ _]de[ _]besoin|Expression_Besoin|DSI/i.test(s))).toEqual([]);
   });
 
   it('aucun logo, badge, certification ni lien : texte seulement', () => {

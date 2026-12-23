@@ -92,7 +92,7 @@ describe('STU-06 — méthodes de même nom', () => {
     const all = [...SIMPLE, copie, summary({ key: 'user.x', name: 'Méthode simple (copie)' })];
     expect(sameNameWarning('  méthode SIMPLE ', all)).toEqual({ taken: 'Méthode simple', suggestion: 'méthode SIMPLE (copie 2)', origin: 'fournie' });
     expect(sameNameWarning('Méthode simple', [copie], 'user.methode_simple')).toBeNull();
-    expect(sameNameWarning('Méthode Mairie', all)).toBeNull();
+    expect(sameNameWarning('Méthode Maison', all)).toBeNull();
     expect(sameNameWarning('   ', all)).toBeNull();
     expect(sameNameWarning('Méthode simple (copie)', all)!.suggestion).toBe('Méthode simple (copie 2)');
   });

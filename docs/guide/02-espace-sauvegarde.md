@@ -510,7 +510,7 @@ Les deux formes suivent la même règle sur les autres comptes :
     Trois chiffres après la virgule (« 104233,125 ») ne sont pas un montant reconnu : le nombre est remplacé. Limite :
     dans une liste de matricules (« 104233,12, 15 »), « 104233,12 » est lu comme un montant et le matricule reste ;
   - **port d’une adresse** : « https://hôte:8080/ », et sans « :// » après un nom à point, « localhost » ou une adresse
-    IP (« smtp.ville.fr:1430 », « localhost:1430 »), pour un nombre d’au plus 65535 ;
+    IP (« smtp.exemple-sa.fr:1430 », « localhost:1430 »), pour un nombre d’au plus 65535 ;
   - **valeur nue d’une donnée technique rangée en JSON** (« "size":104233 »), qui reste lisible — aussi quand l’objet
     JSON est écrit dans un texte, après un préfixe (« Réponse : {"size":104233} ») ou une ligne par objet. Une liste de
     nombres entre crochets dans une phrase n’est pas reconnue comme un JSON : le nombre y est remplacé. Dans un même
@@ -520,7 +520,7 @@ Les deux formes suivent la même règle sur les autres comptes :
   Conséquences : un matricule enregistré comme un nombre nu dans une telle donnée y reste ; une année écrite seule
   (« Budget 2026 ») est remplacée si « 2026 » est le libellé d’un compte, y compris quand elle est le texte entier
   d’une valeur ou d’une clé d’une donnée technique (« "annee":"2026" ») — préférez un libellé distinctif ; un autre
-  nombre (« "cp":"01234" » à côté de l’identifiant « 3100 ») n’est pas touché. Un nom entre guillemets devant une adresse
+  nombre (« "cp":"01234" » à côté de l’identifiant « 1234 ») n’est pas touché. Un nom entre guillemets devant une adresse
   est reconnu dans une donnée technique jusqu’à deux niveaux d’imbrication ; plus profond, seule l’adresse est
   remplacée. Dans l’export anonymisé, sont aussi **retirés** : le montant du taux
   d’une personne (onglet Ressources) et l’empreinte de son nom ; les paramètres des opérations du journal de ce poste
@@ -565,10 +565,10 @@ Les deux formes suivent la même règle sur les autres comptes :
   plusieurs espaces, tabulation, retour à la ligne (quarante blancs au plus). Un nom d’**un seul mot** n’est remplacé
   que dans son écriture exacte : le titre « Presse » ne remplace pas « presse » ni « PRESSE », sauf si cette autre
   écriture est elle-même connue de l’Espace de travail. Un nombre et un identifiant gardent aussi leur écriture exacte, blancs
-  compris : un numéro de téléphone enregistré « 04 70 02 55 55 » reste en clair s’il est écrit ailleurs avec d’autres
-  espaces (« 04  70 02 55 55 », « 0470025555 ») ; seul l’identifiant technique d’un compte est aussi remplacé quand il
+  compris : un numéro de téléphone enregistré « 04 65 71 55 55 » reste en clair s’il est écrit ailleurs avec d’autres
+  espaces (« 04  65 71 55 55 », « 0465715555 ») ; seul l’identifiant technique d’un compte est aussi remplacé quand il
   est écrit tout en majuscules. Attention : un titre ou un libellé fait de **mots courants** fait remplacer ces mots
-  partout où ils se suivent, dans toutes les casses — avec une partie prenante intitulée « Le Maire », « le maire a
+  partout où ils se suivent, dans toutes les casses — avec une partie prenante intitulée « Le Directeur », « le directeur a
   dit » devient « Personne 4 a dit » dans tout le fichier ; préférez un titre distinctif. La même
   personne écrite autrement (mots dans un autre ordre, prénom abrégé, sans la parenthèse du titre) n’est remplacée que
   si cette écriture est elle-même connue de l’Espace de travail. Une autre casse que le nom d’un compte (« Jean Dupont » à côté du

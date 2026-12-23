@@ -387,7 +387,7 @@ test('V-13 : une saisie retrouvée dans un document ou un brouillon de méthode 
     const projectId = (await api<{ id: string }[]>(page, 'projects.list', {}))[0]!.id;
     const doc = await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'document', title: 'Note de cadrage' });
     await api(page, 'projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' });
-    const draft = await api<{ key: string; version: string }>(page, 'methods.createDraft', { from: { key: 'builtin.blank', version: '1.1.0' }, key: 'mairie.essai', version: '1.0.0', name: 'Méthode essai' });
+    const draft = await api<{ key: string; version: string }>(page, 'methods.createDraft', { from: { key: 'builtin.blank', version: '1.1.0' }, key: 'maison.essai', version: '1.0.0', name: 'Méthode essai' });
     const keep = (kind: string, id: string) => api(page, 'ui.keepUnsaved', { place: 'Essai', route: { kind: 'projects' }, projectId: null, about: { kind, id }, fields: [{ label: 'Note', value: `Texte ${kind}` }] });
     await keep('document', doc.id);
     await keep('method', `${draft.key}@${draft.version}`);

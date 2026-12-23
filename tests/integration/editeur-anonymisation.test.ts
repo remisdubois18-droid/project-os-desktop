@@ -21,7 +21,7 @@ const DESCRIPTIONS = {
   lien: 'Fiche de [Jean Dupont](https://annuaire.example/fiche) à relire',
   gras: 'Décidé par **Jean Dupont**',
   coupe: 'Relancer ++Jean++ Dupont lundi',
-  courriel: 'Écrire à [Jean Dupont](mailto:jean.dupont@mairie.example) avant jeudi',
+  courriel: 'Écrire à [Jean Dupont](mailto:jean.dupont@maison.example) avant jeudi',
 };
 
 async function exported(): Promise<{ raw: string; descriptions: Record<string, string> }> {
@@ -78,7 +78,7 @@ describe('export anonymisé : description avec souligné et liens (constats)', (
   it('lien de courriel : le nom est remplacé, et son adresse devient une adresse fictive (SAV-ANON-COURRIELS, D2)', async () => {
     const { raw, descriptions } = await exported();
     expect(descriptions.courriel).toMatch(/^Écrire à \[Personne \d+\]\(mailto:personne-\d+@anonyme\.invalid\) avant jeudi$/);
-    expect(raw).not.toContain('jean.dupont@mairie.example');
+    expect(raw).not.toContain('jean.dupont@maison.example');
   }, 60_000);
 });
 
@@ -86,7 +86,7 @@ describe('envoi à l’IA : constat (aucun changement)', () => {
   it('le masquage d’IA-ANON reconnaît le nom et le courriel d’un lien mailto:', () => {
     const mask = maskText(DESCRIPTIONS.courriel, { people: [['Jean Dupont']], amounts: [] });
     expect(mask.text).not.toContain('Jean Dupont');
-    expect(mask.text).not.toContain('jean.dupont@mairie.example');
+    expect(mask.text).not.toContain('jean.dupont@maison.example');
     expect(mask.text).toContain('](mailto:');
   });
   it('un nom souligné est masqué, ses marques restent', () => {

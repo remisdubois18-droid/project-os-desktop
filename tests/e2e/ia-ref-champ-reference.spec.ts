@@ -32,7 +32,7 @@ const lanAddress = (): string | null =>
     .find((i) => i && !i.internal && i.family === 'IPv4')?.address ?? null;
 
 const PERSON = 'Mia Durand-Vasseur';
-const EMAIL = 'mia.durand@mairie.example';
+const EMAIL = 'mia.durand@maison.example';
 
 /** Serveur compatible OpenAI de l'essai : liste de modèles et clavardage ; garde les corps reçus. */
 async function startOnlineServer(reply: () => string) {

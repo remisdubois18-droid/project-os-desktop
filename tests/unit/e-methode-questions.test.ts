@@ -282,9 +282,9 @@ describe('construction', () => {
   });
 
   it('nom et description de la méthode ; clé et version provisoires', () => {
-    const def = buildGuidedDraft(answers({ name: '  Suivi des travaux ', description: ' Pour la mairie. ' }));
+    const def = buildGuidedDraft(answers({ name: '  Suivi des travaux ', description: ' Pour la société. ' }));
     expect(def.name).toBe('Suivi des travaux');
-    expect(def.description).toBe('Pour la mairie.');
+    expect(def.description).toBe('Pour la société.');
     expect(def.version).toBe('1.0.0');
     expect(def.key).toMatch(/^user\.[a-z0-9_]+$/);
   });
