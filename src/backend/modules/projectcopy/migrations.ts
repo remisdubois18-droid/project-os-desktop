@@ -33,4 +33,53 @@ export const projectcopyMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'projectcopy.0002_copies',
+    description: 'Copies chiffrées posées dans les dossiers de projet, et ce que le dernier passage y a trouvé',
+    up(db) {
+      db.exec(`
+        -- Copies posées par cet Espace de travail : lui seul peut les retirer. La colonne ne s'appelle pas project_id : le nombre de ces
+        -- lignes ne doit pas entrer dans la copie elle-même, qui changerait à chaque dépôt.
+        CREATE TABLE project_copies (
+          file_id TEXT PRIMARY KEY,
+          folder_id TEXT NOT NULL,
+          of_project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+          file_name TEXT NOT NULL,
+          -- placing : inscrite avant d'être écrite ; un arrêt au milieu ne laisse pas un fichier inconnu. placed : relue et déchiffrée.
+          state TEXT NOT NULL CHECK (state IN ('placing', 'placed')),
+          size INTEGER,
+          sha256 TEXT,
+          -- Empreinte du corps : le même contenu n'est pas déposé deux fois.
+          body_sha256 TEXT,
+          -- Dernier événement du projet dans la copie.
+          head_event TEXT,
+          made_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_project_copies_project ON project_copies (of_project, folder_id);
+
+        -- Dossiers où une clé ou une copie a été posée, celui d'aujourd'hui et les anciens : un projet effacé y est effacé aussi.
+        CREATE TABLE project_copy_folders (
+          folder_id TEXT PRIMARY KEY,
+          of_project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+          folder TEXT NOT NULL,
+          real_folder TEXT NOT NULL,
+          -- Empreinte de ce poste dans ce dossier : dit si la marque de passage est la nôtre.
+          own_tag TEXT NOT NULL,
+          -- Dernier événement du projet déjà dans le dossier ; NULL : rien encore.
+          head_event TEXT,
+          copy_at TEXT,
+          -- Pourquoi la copie attend, et depuis quand ; NULL : elle n'attend pas.
+          waiting TEXT,
+          waiting_since TEXT,
+          lost_at TEXT,
+          -- Copies d'un autre état du projet (liste JSON), et celles que la personne ne veut plus voir signalées (liste JSON d'identifiants).
+          others TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(others)),
+          seen TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(seen)),
+          holder TEXT CHECK (holder IS NULL OR json_valid(holder)),
+          former_files INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX idx_project_copy_folders_project ON project_copy_folders (of_project);
+      `);
+    },
+  },
 ];
