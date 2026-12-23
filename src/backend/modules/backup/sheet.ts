@@ -13,21 +13,12 @@ import { KEY_FORMAT, readKeyFile, recoverySheetOf, writeKeyFile, type WorkspaceK
 import { workspacePaths } from '../../workspace/layout';
 import { SqliteDb, type Db } from '../../db/sqlite';
 import { openWithRecoverySecret, reconcileRecovery, recoveryReference, type RecoveryReference } from '../../workspace/recovery-file';
-import { PublicKeySchema, RecoveryEnvelopeSchema, recoveryMark, sealRecoveryEnvelope, type EnvelopeContext, type RecoverySecret } from '../../workspace/recovery-key';
+import { recoveryMark, sealRecoveryEnvelope, type EnvelopeContext, type RecoverySecret } from '../../workspace/recovery-key';
+import { readSheetBlock, type SheetBlock } from './sheet-block';
 
 /** Format inscrit dans l'enveloppe : celle d'un fichier de clé ou d'un dossier de projet ne s'ouvre pas à sa place. */
 const ENVELOPE_FORMAT = 'project-os/encrypted:posbackup';
 const FILE_KEY_BYTES = 32;
-
-/** Champs inconnus laissés de côté : une version suivante peut en ajouter. */
-const SheetBlockSchema = z.object({
-  publicKey: PublicKeySchema,
-  createdAt: z.iso.datetime().max(64),
-  workspaceId: z.string().min(1).max(256),
-  envelope: RecoveryEnvelopeSchema,
-});
-/** Bloc `recovery` de l'en-tête d'une sauvegarde. */
-export type SheetBlock = z.infer<typeof SheetBlockSchema>;
 
 /** Feuille d'un espace, telle que sa base la note, et l'espace qu'elle ouvre. */
 export interface BackupSheet {
@@ -66,12 +57,6 @@ const contextOf = (workspaceId: string, salt: string): EnvelopeContext => ({ for
 /** Ferme la clé `key` du fichier de sel `salt` pour la feuille. */
 export function sealFileKey({ reference, workspaceId }: BackupSheet, key: Uint8Array, salt: string): SheetBlock {
   return { publicKey: reference.publicKey, createdAt: reference.createdAt, workspaceId, envelope: sealRecoveryEnvelope(reference, key, contextOf(workspaceId, salt)) };
-}
-
-/** Bloc lu dans une en-tête ; absent s'il n'est pas reconnu : le mot de passe ouvre le fichier sans lui. */
-export function readSheetBlock(raw: unknown): SheetBlock | undefined {
-  const parsed = SheetBlockSchema.safeParse(raw);
-  return parsed.success ? parsed.data : undefined;
 }
 
 /** Repère et date de la feuille qui ouvre la sauvegarde, à dire avant de demander les mots ; `null` : son mot de passe seul l'ouvre. */

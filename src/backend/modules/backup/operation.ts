@@ -139,6 +139,9 @@ export class OperationTracker {
 
 /* ------------------------------------------------------------------ Dossiers temporaires marqués */
 
+/** Préfixe des dossiers de travail posés à côté d'une sauvegarde, reconnu pour le nettoyage après une interruption. */
+export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
+
 export const MARKER_FILE = '.operation-project-os.json';
 
 interface Marker {

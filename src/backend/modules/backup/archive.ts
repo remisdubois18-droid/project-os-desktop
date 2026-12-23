@@ -19,10 +19,10 @@
  */
 import { extendEventChain, lastEventSeq } from '../../workspace/event-chain';
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
+import { basename, dirname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
 import { fsErrorMessage, isTransientFsError } from '../../../core/backup/errors';
 import { formatSize } from '../../../core/domain/text';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
@@ -66,15 +66,14 @@ import { contentUse, knownContents, STORED_CONTENTS_TABLE } from '../../workspac
 import { CONTENTS_DIR, FILES_DIR, isSealedContent, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, withRecovery, type WorkspaceKeyFile } from '../../workspace/keys';
 import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
-import { MARKER_FILE, cancelledError, cleanStaleTemps, finishTemp, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
+import { CREATE_TEMP_PREFIX, MARKER_FILE, cancelledError, cleanStaleTemps, finishTemp, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { copyShared, sharedContents } from './shared-contents';
 import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader, type PosencKeySource } from './crypto';
 import { ensureOpensWithSheet, sheetOfDatabase, type BackupSheet } from './sheet';
 import { temporaryFolder } from '../../util/private-dir';
 
-/** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
-export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
+export { CREATE_TEMP_PREFIX };
 /** Préfixe commun (dossiers des versions antérieures compris). */
 export const LEGACY_CREATE_TEMP_PREFIX = '.posbackup-';
 const restoreTempPrefix = (target: string) => `.${basename(target)}.restauration-`;
@@ -181,6 +180,7 @@ function explain(e: unknown, action: string, details: Record<string, unknown>): 
 
 /** RCD-07 : déplacé dans `util/files.ts` (écritures atomiques de tout le logiciel) ; nom gardé ici pour ses appelants. */
 export { renameWithRetrySync };
+export { RESERVED_NAME_TRIES, publishOnReservedName } from './reserved-name';
 
 async function renameWithRetry(from: string, to: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
@@ -363,6 +363,12 @@ export interface CreateArchiveInput {
   workspaceKey?: { keyId: string; key: Uint8Array } | null;
   /** L'Espace de travail a été fermé : la sauvegarde s'arrête sans attendre un dossier de projet muet. */
   isClosed?: () => boolean;
+  /**
+   * Sauvegarde préparée sur le poste pour un serveur (`away.ts`) : `destination` y est finie et relue, puis envoyée, avant que quoi que ce
+   * soit ne la dise faite. Rend le chemin définitif. `requireRoom` : refuse, avant de l'écrire, ce que le poste n'a pas la place de préparer.
+   */
+  deliver?: ((info: BackupInfo) => Promise<string>) | undefined;
+  requireRoom?: ((bytes: number) => void) | undefined;
   /** Attendu une fois la sauvegarde publiée, avant toute écriture dans la base : la fin de l'opération d'un autre écran. */
   settled?: () => Promise<void>;
   /** L'instantané de la base vient d'être pris, dans le même pas synchrone. */
@@ -385,61 +391,6 @@ export function excludedDocuments(db: Db): string[] {
   } catch {
     return [];
   }
-}
-
-/** Propositions numérotées essayées au plus pour un nom réservé. */
-export const RESERVED_NAME_TRIES = 100;
-
-/** `<base> (n)<extension>` : numéro inséré avant l'extension (`Espace (2).posbackup`). */
-const numbered = (destination: string, n: number) => {
-  const ext = extname(destination);
-  return n === 1 ? destination : `${destination.slice(0, destination.length - ext.length)} (${n})${ext}`;
-};
-
-/**
- * Publie `archive` sans jamais remplacer un fichier (sauvegarde programmée, SAV-3) et sans dépendre des liens physiques
- * (refusés par FAT, exFAT et bien des partages) : le nom est **réservé par création exclusive** (`wx`, fichier vide) — nom
- * pris : « (2) », « (3) »… au moment de la publication seulement —, puis l'archive est renommée **sur notre réservation**
- * (reprises contre l'antivirus). `onReserve` reçoit le nom réservé avant le renommage (l'appelant le note dans son état :
- * une réservation vide laissée par un arrêt brutal est retirée au passage suivant). Échec du renommage, ou `onReserve` qui
- * lève : la réservation, encore vide, est retirée et l'archive reste en place. Rend le chemin final.
- *
- * Limites écrites : un arrêt brutal entre la réservation et l'écriture de l'état par `onReserve` laisse un fichier vide au
- * nom final, jamais retiré (il n'est pas dans l'état, et rien n'est effacé sans preuve qu'il nous appartient, R-14) ; le
- * renommage sur une réservation existante (Windows `MoveFileExW`), un antivirus qui la retient, OneDrive qui téléverse la
- * réservation vide et les partages SMB sont à vérifier à la recette Windows.
- */
-export function publishOnReservedName(archive: string, destination: string, onReserve?: (path: string) => void): string {
-  let reserved: string | null = null;
-  let lastError: unknown = null;
-  for (let n = 1; n <= RESERVED_NAME_TRIES && reserved === null; n++) {
-    const candidate = numbered(destination, n);
-    try {
-      closeSync(openSync(candidate, 'wx', 0o600));
-      reserved = candidate;
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code;
-      // Nom pris, ou fichier en attente de suppression sous Windows (EPERM, EACCES, EBUSY) : nom suivant.
-      if (code !== 'EEXIST' && code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') throw e;
-      lastError = e;
-    }
-  }
-  if (reserved === null) {
-    if (lastError && (lastError as NodeJS.ErrnoException).code !== 'EEXIST') throw lastError;
-    throw new PosError('CONFLICT', `Aucun nom libre pour la sauvegarde dans le dossier choisi (${RESERVED_NAME_TRIES} essais) : rien n’a été remplacé.`, { destination });
-  }
-  try {
-    onReserve?.(reserved);
-    renameWithRetrySync(archive, reserved);
-  } catch (e) {
-    try {
-      if (statSync(reserved).size === 0) rmSync(reserved, { force: true });
-    } catch {
-      /* réservation déjà absente */
-    }
-    throw e;
-  }
-  return reserved;
 }
 
 /** Archive en cours d'écriture, dans le dossier de travail placé à côté de la destination. */
@@ -474,6 +425,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // 1. Instantané cohérent de la base, contrôlé.
     progress('Instantané de la base', 0, 0, DB_ENTRY);
     const snapshot = join(tmp, DB_ENTRY);
+    input.requireRoom?.(statSync(workspacePaths(input.directory).db).size);
     input.db.run('VACUUM INTO ?', snapshot);
     input.onSnapshot?.();
     // D-420 (DATA-N04) : un fichier que la base ne cite pas (copie interrompue par un arrêt brutal) ne part pas dans la sauvegarde.
@@ -563,6 +515,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Support FAT32 (FSE-12) : refus avant d'écrire quand la sauvegarde dépassera à coup sûr la taille d'un fichier qu'il accepte.
     yield* refuseTooBigForSupport(tmp, own);
     const total = wsManifestRaw.length + (keyFileRaw?.length ?? 0) + (keySecretRaw?.length ?? 0) + dbSize + own.reduce((n, f) => n + f.size, 0);
+    input.requireRoom?.(total);
     let done = 0;
     const zipPath = join(tmp, ARCHIVE_TEMP_NAME);
     const entries: BackupEntry[] = [];
@@ -676,6 +629,7 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
   let workDir: string | null = null;
   const discard = () => (workDir === null ? undefined : finishTemp(workDir));
   let collecting: Promise<FolderBackup> | null = null;
+  const delivered = async (info: BackupInfo): Promise<BackupInfo> => (input.deliver ? { ...info, path: await input.deliver(info) } : info);
   try {
     attachBackupControl(input.db, {
       signal: ctl?.signal,
@@ -692,16 +646,16 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
     // `null` : aucun projet n'a son dossier, l'instantané se fait sans attendre, comme toujours.
     collecting = access?.backup() ?? null;
     if (access === null || collecting === null) {
-      const info = await runAsync(createSteps(input, null, ctl), ctl);
+      const info = await delivered(await runAsync(createSteps(input, null, ctl), ctl));
       await input.settled?.();
       return info;
     }
     // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
     const folders = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
-    const info = await runAsync(createSteps(input, folders, ctl), ctl);
+    const info = await delivered({ ...(await runAsync(createSteps(input, folders, ctl), ctl)), projectFolders: folders.projects });
     await input.settled?.();
     access.backupDone(folders.projects);
-    return { ...info, projectFolders: folders.projects };
+    return info;
   } finally {
     if (collecting === null) discard();
     else void collecting.then((folders) => folders.dispose()).catch(() => undefined).finally(discard);
@@ -1251,6 +1205,7 @@ export async function restoreArchive(
         onProgress: (doneBytes, totalBytes) => ctl?.onProgress?.({ phase: DIAGNOSTIC_PHASE, doneBytes, totalBytes, currentEntry: null }),
         checkAborted: () => throwIfAborted(ctl),
         pause: yieldToLoop,
+        signal: ctl?.signal,
       });
     } finally {
       preparedDb.close();
