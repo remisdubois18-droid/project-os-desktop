@@ -8,7 +8,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
-import { launchHere } from '../../src/backend/shared/runner';
 import { unlinkSync } from '../../src/backend/util/fs';
 import { SET_ASIDE_DIR } from '../../src/backend/workspace/orphan-files';
 import { PENDING_WRITES_DIR, pendingWritesOf } from '../../src/backend/workspace/pending-writes';
@@ -45,13 +44,13 @@ beforeEach(async () => {
   await app.call('documents.setFolder', { folderPath: shared });
   partage = new PartageMuet(shared);
   sharedFolders.useProgram(partage.launch);
-  Object.assign(SHARED_FOLDER_RULES, { chunkMs: 150, probeMs: 150, unreachableForMs: 0 });
+  partage.attenteCourte(150);
+  Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 0 });
 });
 afterEach(() => {
   delete SHARE_RUN_HOOKS.step;
-  partage.retour();
+  partage.retire();
   env.cleanup();
-  sharedFolders.useProgram(launchHere);
   Object.assign(SHARED_FOLDER_RULES, rules);
 });
 

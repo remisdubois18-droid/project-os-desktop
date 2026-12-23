@@ -11,7 +11,7 @@ Tranche 7 de l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` (partie 
 
 - Décidé (D-485) : la sauvegarde programmée prend l'Espace de travail et tous les dossiers de projet joignables, et nomme ceux qu'elle n'a pas pu prendre. Dix dernières proposées (D-468).
 - **Déjà construit par `dossiers-projet-1`, à ne pas refaire** : la prise des documents et des pièces jointes (`projectfolder/backup.ts`), le nom des dossiers manqués, la restauration qui range ces fichiers dans l'Espace de travail sans rien écrire dans un dossier de projet. Vérifie ces points sur l'application assemblée, et ne corrige que ce qui manque.
-- Question posée au propriétaire le 22/12 : la clé de secours ouvre-t-elle aussi les sauvegardes ? Recommandation : oui. Prépare cette partie dans une demande **séparée**, qui ne se livre qu'après sa réponse.
+- Question posée au propriétaire le 22/12 : la clé de secours ouvre-t-elle aussi les sauvegardes ? Recommandation : oui. Prépare cette partie dans une demande **séparée**, qui ne se livre qu'après sa réponse. **Réponse du propriétaire le 23/12 : oui, les sauvegardes aussi** (décision D-501 réservée).
 
 Deux demandes, dans cet ordre.
 
