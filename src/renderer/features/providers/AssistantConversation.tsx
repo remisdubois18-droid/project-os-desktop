@@ -104,12 +104,12 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
   // Réponses gardées sur ce poste (aucune notice de changement : relues après chaque envoi).
   const kept = useQuery(() => call('providers.answers', { projectId }), [projectId], () => false);
   // Données que le réglage de l'espace laisse partir en plus du minimum (relu à chaque aperçu).
-  const dataClasses = useQuery(() => call('assistantSettings.dataClasses', undefined).catch(() => null), [projectId], () => false);
+  const dataClasses = useQuery(() => call('assistantSettings.dataClasses', undefined), [projectId], () => false);
 
   // Propositions de l'assistant, relues à chaque changement du projet : l'état d'une proposition (acceptée, rejetée,
   // périmée) suit ce qui a été fait ici ou ailleurs.
   const aiProposals = useQuery(
-    () => call('proposals.list', { projectId, sourceKind: 'ai' }).catch(() => [] as Proposal[]),
+    () => call('proposals.list', { projectId, sourceKind: 'ai' }),
     [projectId],
     (n) => n.some((x) => x.projectId === projectId),
   );

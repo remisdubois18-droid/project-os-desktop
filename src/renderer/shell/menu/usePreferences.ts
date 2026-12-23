@@ -44,7 +44,7 @@ export function usePreferences(): Preferences {
   );
   return {
     canSave: !!q.data,
-    cannotSaveReason: q.error && !q.data ? PREFERENCES_UNREAD : null,
+    cannotSaveReason: q.failed && !q.data ? PREFERENCES_UNREAD : null,
     // Sans disposition enregistrée : modèle « Personne seule », calculé et jamais écrit.
     home: (entry('home') as HomeLayout | undefined) ?? providedHome('personne-seule'),
     dashboard: (methodKey) => (entry(`dashboard:${methodKey}`) as DashboardOverlay | undefined) ?? null,

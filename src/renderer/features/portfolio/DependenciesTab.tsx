@@ -73,7 +73,7 @@ function AddDependency({ ctx }: { ctx: ProjectContext }) {
         <div>
           <label htmlFor="portfolio-dep-to">Dépend de (amont)</label>
           <select id="portfolio-dep-to" value={selected} onChange={(e) => setToId(e.target.value)}>
-            <option value="">{list.length ? '— Choisir —' : 'Aucun élément trouvé'}</option>
+            <option value="">{list.length || !targets.data ? '— Choisir —' : 'Aucun élément trouvé'}</option>
             {list.map((t) => (
               <option key={t.itemId} value={t.itemId}>
                 {t.projectId === ctx.project.id ? '' : `${t.projectName} — `}

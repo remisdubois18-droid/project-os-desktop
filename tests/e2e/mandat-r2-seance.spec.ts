@@ -22,6 +22,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { deplierOutilsReunion } from './helpers/blocs-replies';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
@@ -199,9 +200,7 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     // Relance 1 (D3) : retour à la Tenue, « Reprendre la projection » : la diapositive reprise est notée, puis sa fermeture.
     await r1b.getByRole('tab', { name: 'Tenue' }).click();
     await expect(r1b.locator('[data-seance-reprise]')).toContainText('diapositive 2');
-    const pubOpened = app.waitForEvent('window');
-    await r1b.locator('[data-seance-reprendre]').click();
-    await pubOpened;
+    await ouvrirEcranPublic(app, () => r1b.locator('[data-seance-reprendre]').click());
     const slides2 = r1b.locator('[data-slides]');
     await expect(slides2.locator('[data-slide-number]')).toHaveText('Diapositive 2 sur 3', { timeout: 30_000 });
     const lastKinds = async () => (await api<MinutesSourceInfo>(page, 'meetings.minutesSource', { meetingId: meeting.id })).session!.entries.slice(-2);

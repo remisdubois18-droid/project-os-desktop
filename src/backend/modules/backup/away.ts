@@ -34,6 +34,8 @@ import { detectSyncedFolder, type SyncedFolder } from './synced-folder';
 const WORK_PREFIX = 'project-os-sauvegarde-';
 /** Attente d'un écran qui raconte les sauvegardes : au-delà, il s'affiche sans dire ce qu'il y a sur le serveur. */
 const SCREEN_MS = 800;
+/** Premier lancement du programme à part, en plus : un antivirus peut le ralentir, et le disque n'y est pour rien. */
+const START_MS = 3_000;
 /** Fermeture de l'Espace de travail vue pendant l'attente d'un serveur. */
 const CLOSED_CHECK_MS = 100;
 /** Durée pendant laquelle une sauvegarde chiffrée apportée sur le poste sert encore : contrôler, puis restaurer. */
@@ -51,12 +53,12 @@ export function newStationWork(kind: string): string {
 }
 
 /** Refus avant d'écrire : le poste n'a pas la place de préparer ou de recevoir ce fichier. `action` : « préparer la sauvegarde ». */
-export function requireRoom(bytes: number, action: string): void {
+export function requireRoom(bytes: number, action: string, wayOut = 'Libérez de la place, puis réessayez.'): void {
   const free = freeSpace(tmpdir());
   if (free === null || free >= bytes + FREE_SPACE_MARGIN_BYTES) return;
   throw new PosError(
     'VALIDATION',
-    `Il manque de la place sur ce poste pour ${action} : il faut ${formatSize(bytes + FREE_SPACE_MARGIN_BYTES)}, il reste ${formatSize(free)}. Rien n’a été écrit. Libérez de la place, puis réessayez.`,
+    `Il manque de la place sur ce poste pour ${action} : il faut ${formatSize(bytes + FREE_SPACE_MARGIN_BYTES)}, il reste ${formatSize(free)}. Rien n’a été écrit. ${wayOut}`,
     { code: 'ENOSPC', required: bytes, available: free, stationFull: true },
   );
 }
@@ -216,7 +218,7 @@ export class AwayPlaces {
           if (done === 'edited') throw new PosError('CONFLICT', `Le fichier « ${basename(path)} » vient d’être modifié par quelqu’un d’autre : rien n’a été remplacé. Recommencez.`, { path });
           return done.path;
         };
-        return onPaths(await make({ path: here, deliver, requireRoom: (bytes) => requireRoom(bytes, opts.action) }), back);
+        return onPaths(await make({ path: here, deliver, requireRoom: (bytes) => requireRoom(bytes, opts.action, OTHER_DISK) }), back);
       } catch (e) {
         throw sent ? withPaths(e, back) : stationFull(withPaths(e, back));
       } finally {
@@ -359,7 +361,7 @@ export class AwayPlaces {
     for (const dir of [destination, ...files.map((f) => f.directory)]) if (this.isAway(dir)) at(dir).folders.add(dir);
     for (const f of files) if (this.isAway(f.directory)) at(f.directory).files.add(join(f.directory, f.name));
     if (byPlace.size === 0) return ON_DISK;
-    await this.glance(() =>
+    await this.glance([...byPlace].map(([key, place]) => [key, [...place.folders][0]!] as const), () =>
       Promise.all(
         [...byPlace.values()].map(async (place) => {
           const [dirs, paths] = [[...place.folders], [...place.files]];
@@ -381,11 +383,13 @@ export class AwayPlaces {
   synced = (path: string): SyncedFolder | null => detectSyncedFolder(path, this.isAway(path) ? { resolve: (p) => p } : {});
 
   /** Pour un écran, qui n'attend pas un serveur lent : la réponse, ou `null`. */
-  glance<T>(asked: () => Promise<T>): Promise<T | null> {
+  private glance<T>(places: readonly (readonly [string, string])[], asked: () => Promise<T>): Promise<T | null> {
     // Hors de la file des écrans pendant toute l'attente, y compris celle qui finit avant la réponse.
     return awayFromQueue(async () => {
       let timer: NodeJS.Timeout | undefined;
       try {
+        await Promise.race([Promise.allSettled(places.map(([at, path]) => sharedFolders.warmUp(at, path))), new Promise((done) => (timer = setTimeout(done, START_MS)))]);
+        clearTimeout(timer);
         return await Promise.race([asked().catch(() => null), new Promise<null>((done) => (timer = setTimeout(() => done(null), SCREEN_MS)))]);
       } finally {
         clearTimeout(timer);
@@ -395,6 +399,8 @@ export class AwayPlaces {
 }
 
 const SENDING = 'Envoi vers le dossier partagé';
+/** Un disque branché reçoit la copie directement : cette issue-là marche tout de suite. */
+const OTHER_DISK = 'Libérez de la place, ou choisissez un disque branché à ce poste.';
 const SEND_FAILED = 'L’envoi n’a pas abouti. Ce qui se trouvait dans ce dossier est intact.';
 /** Le serveur a pu finir sans que sa réponse arrive. */
 const SEND_UNHEARD = 'L’envoi n’est pas confirmé : ce dossier est resté tel quel, ou contient le nouveau fichier, entier.';
@@ -403,7 +409,7 @@ const SEND_UNHEARD = 'L’envoi n’est pas confirmé : ce dossier est resté te
 function stationFull(e: unknown): unknown {
   const code = PosError.is(e) ? (e.details as { code?: unknown; stationFull?: unknown } | undefined) : { code: (e as NodeJS.ErrnoException)?.code };
   if (code?.code !== 'ENOSPC' || code.stationFull) return e;
-  return new PosError('VALIDATION', 'Le disque de ce poste est plein : la copie n’a pas pu y être préparée. Rien n’a été écrit dans le dossier choisi. Libérez de la place sur ce poste, puis réessayez.', { code: 'ENOSPC', stationFull: true });
+  return new PosError('VALIDATION', `Le disque de ce poste est plein : la copie n’a pas pu y être préparée. Rien n’a été écrit dans le dossier choisi. ${OTHER_DISK}`, { code: 'ENOSPC', stationFull: true });
 }
 
 /** Avancement d'une copie, d'après les octets que le programme à part dit avoir déplacés. */

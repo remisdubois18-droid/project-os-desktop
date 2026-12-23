@@ -198,7 +198,23 @@ describe('projet rangé dans son dossier, sur le partage', () => {
 
     const secret = `essai-${crypto.randomUUID()}`;
     const destination = join(d.relaye, '..', `${relative(LIEUX.serveur, d.serveur)}.posbackup`);
+    // Le premier lancement du programme, puis un second : l'écran des sauvegardes ne doit pas le prendre pour un silence.
+    const lancements = [await p.demander('lancement', { nom: 'essai 1' }), await p.demander('lancement', { nom: 'essai 2' })];
+    noter('Lancer le programme des dossiers partagés', 'moins de 3 s', lancements.map(dire).join(' ; '), lancements.every((r) => r.ok && r.ms < 3_000));
+    // Où passe le temps de la première sauvegarde.
+    const etapes = new Map<string, number>();
+    let enCours = true;
+    const suivi = (async () => {
+      while (enCours) {
+        const phase = (await demander('backup.progress')).valeur?.phase ?? 'avant ou après';
+        etapes.set(phase, (etapes.get(phase) ?? 0) + 100);
+        await attendre(100);
+      }
+    })();
     const sauvee = await demander('backup.create', { destination, password: secret });
+    enCours = false;
+    await suivi;
+    noter('Étapes de cette première sauvegarde', 'mesure', [...etapes].map(([e, ms]) => `${e} : ${ms} ms environ`).join(' ; '), 'mesure');
     const relue = await demander('backup.inspect', { path: destination, password: secret });
     noter('Sauvegarde de l’ensemble sur le partage, projet rangé dans son dossier', 'réussie et relue', `créée : ${dire(sauvee)} ; relue : ${dire(relue)}`, sauvee.ok && relue.ok);
     expect(sauvee.ok && relue.ok).toBe(true);
@@ -214,8 +230,10 @@ describe('projet rangé dans son dossier, sur le partage', () => {
     // Contrôlée il y a moins de dix minutes, elle serait relue depuis le poste : sa date change, elle est donc à relire sur le partage.
     for (const [i, [quoi, geste]] of gestes.entries()) {
       utimesSync(surLeServeur, new Date(), new Date(Date.now() - (i + 1) * 60_000));
+      // Choisi dans une fenêtre pendant que le partage répondait.
+      await p.faire('choisir', { path: destination, access: quoi.startsWith('sauvegarder') ? 'write' : 'read' });
       const { reponse, attente } = await pendantLaCoupure('muet', geste);
-      noter(`Coupure muette : ${quoi}`, 'refusé et dit', dire(reponse), !reponse.ok && reponse.code !== 'SANS_REPONSE');
+      noter(`Coupure muette : ${quoi}`, 'refusé, et le silence est dit', dire(reponse), !reponse.ok && (reponse.message ?? '').includes('ne répond plus'));
       noter(`Coupure muette : un autre écran pendant « ${quoi} »`, 'moins de 1 s', `${attente} ms au plus`, attente < 1000);
       await revenu();
       expect(empreinte(), quoi).toBe(avant);

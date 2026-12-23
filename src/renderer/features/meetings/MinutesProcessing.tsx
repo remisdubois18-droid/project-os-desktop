@@ -235,6 +235,9 @@ export function startNote(switchesChoice: boolean): string {
 }
 export const ONLINE_ONLY_NOTE =
   'Seul un service en ligne est activé pour la transcription : il passe par l’aperçu des données envoyées et votre accord, dans le panneau « Transcription » ci-dessus. Le brouillon se prépare ensuite ici.';
+export const ENGINE_UNREAD_NOTE = 'Le moteur de transcription n’a pas pu être lu. Le brouillon tiré de vos notes reste disponible.';
+/** Moteur de transcription du poste ; `unread` : la lecture a échoué. */
+type EngineKind = 'local' | 'online_only' | 'none' | 'unread';
 export const NO_ENGINE_NOTE = 'Aucun moteur de transcription activé : la transcription reste facultative. Le brouillon tiré de vos notes reste disponible.';
 /** Relance 1, R3 : enregistrement retenu (Y) différent de celui que la chaîne vient de transcrire (X). */
 export function otherRetainedNote(retained: string, transcribed: string): string {
@@ -260,7 +263,7 @@ export interface ProcessingInput {
    * `local` : moteur du poste installé et fournisseur présent ; `unavailable` : moteur installé, fournisseur absent ;
    * `online_only` : seulement un service en ligne ; `none` : aucun moteur.
    */
-  engine: 'local' | 'unavailable' | 'online_only' | 'none';
+  engine: EngineKind | 'unavailable';
   editable: boolean;
 }
 
@@ -347,6 +350,7 @@ export function processingView(i: ProcessingInput): ProcessingView {
 function engineNote(i: ProcessingInput): string {
   if (i.recording.audioDeleted) return 'Le son a été supprimé : il ne peut plus être transcrit.';
   if (i.engine === 'unavailable') return TRANSCRIBER_MISSING;
+  if (i.engine === 'unread') return ENGINE_UNREAD_NOTE;
   return i.engine === 'online_only' ? ONLINE_ONLY_NOTE : NO_ENGINE_NOTE;
 }
 
@@ -407,14 +411,15 @@ export function useClosureData(detail: MeetingDetail) {
   const configs = useQuery(() => call('providers.list', undefined), [], exceptProjectContent);
   const online = (configs.data ?? []).some((c) => c.enabled && c.capability === 'transcription' && !c.embedded);
   const local = (engine.data && engine.data.state !== 'not_installed') || (configs.data ?? []).some((c) => c.enabled && c.capability === 'transcription' && c.embedded);
-  const kind: 'local' | 'online_only' | 'none' = local ? 'local' : online ? 'online_only' : 'none';
+  // Moteur ou connexions non lus : jamais « Aucun moteur activé ».
+  const kind: EngineKind = local ? 'local' : online ? 'online_only' : (engine.failed && !engine.data) || (configs.failed && !configs.data) ? 'unread' : 'none';
   return { recs: recs.data ?? null, src: src.data ?? null, engine: kind, reload: () => (recs.reload(), src.reload()) };
 }
 
 /** Entrées de la vue tirées des lectures (pur). */
 export function processingInput(
   detail: MeetingDetail,
-  state: { recs: Pick<MeetingRecordingState, 'recordings' | 'captures'>; src: MinutesSourceInfo | null; engine: 'local' | 'online_only' | 'none' },
+  state: { recs: Pick<MeetingRecordingState, 'recordings' | 'captures'>; src: MinutesSourceInfo | null; engine: EngineKind },
   chain: ChainState,
   progress: number | null,
   transcriberPresent: boolean,
