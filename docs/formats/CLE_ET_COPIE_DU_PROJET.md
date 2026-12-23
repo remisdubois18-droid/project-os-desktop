@@ -306,7 +306,7 @@ puis posée. Un dossier absent est nommé et mis à jour à son retour.
 - **Ancienne feuille.** Refaite ou retirée, elle ouvre encore un ancien fichier de clé gardé ailleurs, et avec lui les copies présentes et à venir
   tant que la clé du projet n'est pas renouvelée. Elle ouvre aussi les fichiers de clé laissés par d'anciens rattachements, et un dossier
   absent jusqu'à son retour.
-- **Ancienne sauvegarde de l'Espace de travail.** Qui en garde une, avec son mot de passe, a la clé des projets. Changer le mot de passe de
+- **Ancienne sauvegarde de l'Espace de travail.** Qui en garde une, avec son mot de passe ou la feuille qui l'ouvre (D-501), a la clé des projets. Changer le mot de passe de
   l'Espace, renouveler sa clé ou celle d'un projet ne l'écarte pas des dossiers auxquels il a accès. Il faudra renouveler la clé des projets :
   le format le permet (`projectsKeyId`), l'application ne sait pas encore le faire.
 - **Ancien fichier de clé remis dans le dossier**, après un changement de clé. L'Espace de travail qui l'avait changée remet le sien, ou garde sa
