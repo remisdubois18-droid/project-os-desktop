@@ -24,7 +24,8 @@ export interface ProjectFilePlace {
 
 export type FolderBackupReport = ProjectFolderBackupReport;
 export interface FolderBackup {
-  files: { rel: string; abs: string; size: number; mtime: Date }[];
+  /** `kept` : empreinte d'un contenu gardé par l'application, égal au fichier du dossier ; sinon `abs`, un fichier du poste. */
+  files: ({ rel: string; size: number; mtime: Date } & ({ abs: string; kept?: undefined } | { kept: string }))[];
   projects: FolderBackupReport[];
   /** Retire les copies de travail de la sauvegarde. */
   dispose(): void;

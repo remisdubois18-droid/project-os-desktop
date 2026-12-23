@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PREVIEW_PREFIX } from '../../src/backend/modules/documents/conversions';
+import { PREVIEW_PREFIX } from '../../src/backend/util/private-dir';
 import { SECRET_COPY_MAX_CHARS, SecretClipboard, type ClipboardLike, type TimerLike } from '../../src/main/secret-clipboard';
 import { canShowItemInFolder, createShellHandlers } from '../../src/main/shell-handlers';
 

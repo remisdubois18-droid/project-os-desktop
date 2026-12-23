@@ -34,6 +34,11 @@ export const CONTENTS_DIR = 'files/.contents';
 /** Nom de premier niveau de `files/` réservé au magasin des contenus (`CONTENTS_DIR`). */
 export const CONTENTS_DIR_NAME = '.contents';
 
+/** Fin du nom d'un contenu chiffré du magasin (D-500) ; un contenu d'avant n'a que son empreinte pour nom, et il est en clair. */
+export const SEALED_CONTENT_SUFFIX = '.project-os';
+/** `rel` (relatif à l'espace) est un contenu chiffré du magasin : il ne se lit que par lui. */
+export const isSealedContent = (rel: string): boolean => rel.startsWith(`${CONTENTS_DIR}/`) && /^[0-9a-f]{64}\.project-os$/.test(rel.slice(CONTENTS_DIR.length + 1));
+
 /** Points de code ignorables (Unicode `Default_Ignorable_Code_Point`) : invisibles, et ignorés par HFS+ pour une partie. */
 const IGNORABLE_CODE_POINTS = /\p{Default_Ignorable_Code_Point}/gu;
 

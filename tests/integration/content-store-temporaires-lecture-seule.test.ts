@@ -58,7 +58,8 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...real, default: { ...real, rmSync, unlinkSync }, rmSync, unlinkSync };
 });
 
-import { WorkspaceContentStore } from '../../src/backend/content-store/store';
+import { type WorkspaceContentStore } from '../../src/backend/content-store/store';
+import { magasin, nomChiffre } from '../helpers/magasin';
 import { removeTreeSync } from '../../src/backend/util/files';
 
 // Racines retirées par `removeTreeSync`, jamais par `rmSync` : rejoué sous le Node d'Electron, le nettoyage de l'essai
@@ -79,7 +80,7 @@ function setup() {
   mkdirSync(join(ws, 'files'), { recursive: true });
   const src = join(root, 'source');
   mkdirSync(src, { recursive: true });
-  return { ws, src, contents: join(ws, 'files', '.contents'), store: new WorkspaceContentStore(ws) };
+  return { ws, src, contents: join(ws, 'files', '.contents'), store: magasin(ws) };
 }
 
 const temporaries = (contents: string) => readdirSync(contents).filter((n) => n.startsWith('.pos-tmp-'));
@@ -95,7 +96,7 @@ function crashLeftovers(contents: string): void {
 async function refusedStage(src: string, contents: string, store: WorkspaceContentStore) {
   const file = join(src, 'piece.txt');
   writeFileSync(file, 'pièce de la personne');
-  mkdirSync(join(contents, sha('pièce de la personne')));
+  mkdirSync(join(contents, nomChiffre(sha('pièce de la personne'))));
   return expect(store.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Le magasin des contenus contient un dossier à cette empreinte : refusé.' });
 }
 
@@ -117,7 +118,7 @@ describe('M4 — temporaires du magasin en lecture seule (rmSync de libc++ imit�
     crashLeftovers(contents);
     fault.libcxx = true;
     expect(store.cleanTemporaries()).toBe(2);
-    expect(readdirSync(contents)).toEqual([ref.sha256]);
+    expect(readdirSync(contents)).toEqual([nomChiffre(ref.sha256)]);
     expect(store.has(ref)).toBe(true);
     expect(fault.refusals).toBe(0);
   });
@@ -161,7 +162,7 @@ describe('essais réels (aucune panne injectée) : vrais fichiers en lecture seu
     const ref = await store.stage(join(src, 'garde.txt'));
     crashLeftovers(contents);
     expect(store.cleanTemporaries()).toBe(2);
-    expect(readdirSync(contents)).toEqual([ref.sha256]);
+    expect(readdirSync(contents)).toEqual([nomChiffre(ref.sha256)]);
   });
 
   it('dépôt refusé après l’écriture du temporaire (0o400) : aucun temporaire laissé', async () => {

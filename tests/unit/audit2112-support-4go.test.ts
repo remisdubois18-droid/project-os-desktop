@@ -47,22 +47,24 @@ describe('refus avant d’écrire', () => {
   /** Contrôle mené jusqu'au bout ; rend le nombre de fois où il a rendu la main. */
   const check = (...args: Parameters<typeof refuseTooBigForSupport>): number => [...refuseTooBigForSupport(...args)].length;
 
+  const file = (path: string, size: number) => ({ source: { kind: 'file' as const, path, size }, size });
+
   it('fichiers déjà compressés de plus de 4 Go sur un support limité : refus clair, avant toute écriture', () => {
-    expect(() => check(dir, [{ abs: compressed, size: 5 * GO }], FAT)).toThrowError(FILE_TOO_BIG_FOR_SUPPORT);
+    expect(() => check(dir, [file(compressed, 5 * GO)], FAT)).toThrowError(FILE_TOO_BIG_FOR_SUPPORT);
   });
 
   it('jamais de refus dans le doute : support normal, total sous la limite, ou textes qui tiendront une fois compressés', () => {
-    expect(() => check(dir, [{ abs: compressed, size: 5 * GO }], windows())).not.toThrow();
-    expect(() => check(dir, [{ abs: compressed, size: 3 * GO }], FAT)).not.toThrow();
-    expect(() => check(dir, [{ abs: text, size: 5 * GO }], FAT)).not.toThrow();
+    expect(() => check(dir, [file(compressed, 5 * GO)], windows())).not.toThrow();
+    expect(() => check(dir, [file(compressed, 3 * GO)], FAT)).not.toThrow();
+    expect(() => check(dir, [file(text, 5 * GO)], FAT)).not.toThrow();
   });
 
   it('disque ordinaire : aucun fichier n’est lu ; support limité : les plus gros d’abord, arrêt dès que la réponse est connue', () => {
-    const absent = { abs: join(dir, 'absent.jpg'), size: 5 * GO };
+    const absent = file(join(dir, 'absent.jpg'), 5 * GO);
     expect(() => check(dir, [absent], windows())).not.toThrow();
     // Le petit fichier absent n'est jamais ouvert : les gros textes suffisent à savoir que rien n'est certain.
-    expect(check(dir, [{ abs: join(dir, 'absent.jpg'), size: 1 * GO }, { abs: text, size: 5 * GO }], FAT)).toBe(0);
-    expect(check(dir, [{ abs: compressed, size: 3 * GO }, { abs: text, size: 2 * GO }], FAT)).toBe(1);
+    expect(check(dir, [file(join(dir, 'absent.jpg'), 1 * GO), file(text, 5 * GO)], FAT)).toBe(0);
+    expect(check(dir, [file(compressed, 3 * GO), file(text, 2 * GO)], FAT)).toBe(1);
   });
 });
 

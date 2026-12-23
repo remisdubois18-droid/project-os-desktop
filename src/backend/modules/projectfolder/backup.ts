@@ -14,6 +14,7 @@ import { awayFromQueue } from '../../shared/call-place';
 import { COPY_HOOKS, explainCopy } from '../../shared/files-io';
 import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestures';
 import { sharedDocumentPath } from '../../workspace/integrity';
+import { keptContentsOf, keptSha } from '../../workspace/kept-contents';
 import { backupControlOf, type FolderBackup, type FolderBackupControl, type FolderBackupReport } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
 import { trackedFiles } from './tracked';
@@ -89,6 +90,10 @@ async function collectBackup(access: FolderAccess, control: FolderBackupControl 
             continue;
           }
           const kept = file.versions.find((v) => v.sha256 === now.sha256);
+          if (kept !== undefined && keptSha(kept.rel) !== null && keptContentsOf(s.db)?.find(kept.sha256)?.size === now.size) {
+            taken.push({ rel: file.rel, kept: kept.sha256, size: now.size, mtime: now.mtime });
+            continue;
+          }
           let abs = kept === undefined ? null : sharedDocumentPath(s.db, s.info.directory, kept.rel);
           if (abs !== null && statSync(abs, { throwIfNoEntry: false })?.size !== now.size) abs = null;
           let content = now;
