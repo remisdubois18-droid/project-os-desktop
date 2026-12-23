@@ -12,7 +12,7 @@ export const COPY_HELP = [
   'Pour la rouvrir, il faut cet Espace de travail, ou la feuille imprimée de sa clé de secours. Une personne qui a seulement accès au dossier ne peut pas la lire.',
   'Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.',
   'Elle se met à jour deux minutes après votre dernier changement, quand vous quittez le projet et quand vous fermez Project OS. Les trois dernières sont gardées.',
-  'Le geste pour reprendre un projet depuis cette copie viendra dans une prochaine version. Continuez à faire des sauvegardes.',
+  'Sur un autre ordinateur, choisissez « Ouvrir le projet d’un dossier… », à l’accueil ou dans « Projets ». Continuez aussi à faire des sauvegardes.',
 ];
 export const UPDATE_NOW = 'Mettre à jour la copie maintenant';
 
@@ -39,8 +39,15 @@ export function othersLines(c: ProjectCopyState, date: (iso: string) => string):
   return [
     'Deux copies différentes.',
     ...c.others.slice(0, 3).map((o) => `Ce dossier contient une copie faite le ${date(o.at)} par ${o.by}, avec des changements que cet Espace de travail n’a pas.`),
-    'Rien n’a été mélangé ni retiré. Vérifiez sur quel ordinateur se trouve votre dernier travail.',
+    'Rien n’a été mélangé ni retiré. Comparez les deux, puis choisissez ce qui continue.',
   ];
+}
+export const COMPARE = 'Ouvrir ce dossier pour comparer…';
+
+/** Le dossier a été repris ailleurs : ce poste cesse d'y déposer ses copies, le dit, et ne perd rien. */
+export function takenAwayLines(h: ProjectCopyState['holder'], date: (iso: string) => string): string[] {
+  const who = h === null ? 'Un autre Espace de travail' : h.sameAccount ? 'Un autre ordinateur, avec le même nom de session,' : `« ${h.account} »`;
+  return [`${who} a repris ce projet dans ce dossier.${h === null ? '' : ` Dernier passage : le ${date(h.at)}.`}`, 'Vos changements restent enregistrés ici, mais ne sont plus copiés dans le dossier. Rien n’est perdu.'];
 }
 
 export const lostLine = (at: string, replaced: boolean): string => `Le ${at}, la dernière copie n’était plus dans le dossier, ou avait été modifiée.${replaced ? ' Une nouvelle la remplace.' : ''}`;

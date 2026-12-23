@@ -4,11 +4,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ProjectFileAbsence, ProjectFileInspection, ProjectRelayView } from '../../src/core/contracts/api/projectfile';
+import { absenceLines } from '../../src/renderer/components/absence-lines';
 import {
   ACTION_LABEL,
   GIVE_NO_LOCK,
   RELAY_FOCUS_IDS,
-  absenceLines,
   actionButtonName,
   givePreviewView,
   relayActions,
