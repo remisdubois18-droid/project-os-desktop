@@ -473,7 +473,7 @@ export abstract class DocumentVersions extends DocumentRendering {
         count: 1,
         left: 0,
         folder,
-        summary: `Le fichier « ${basename(relativePath)} », resté sans sa version après un arrêt brutal, occupait la place de la nouvelle version : il a été mis de côté dans « ${folder} » du dossier de l’espace. Rien n’a été effacé.`,
+        summary: `Le fichier « ${basename(relativePath)} », resté sans sa version après un arrêt brutal, occupait la place de la nouvelle version : il a été mis de côté dans « ${folder} » du dossier de l’Espace de travail. Rien n’a été effacé.`,
       },
     } as const;
     const { id } = this.s.tx(() => this.s.record(line));

@@ -485,7 +485,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Fichier abîmé ou absent mais copie de secours lisible (F2, DATA-N15) : c'est elle qui part ; aucun exemplaire lisible : refus.
     const keyFileRaw = readKeyFileBytes(input.directory);
     if (!keyFileRaw && !plainDatabase(workspacePaths(input.directory).db)) {
-      throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’espace (project-os-key.json) est absent : une sauvegarde sans lui ne pourrait pas être restaurée. Fermez puis rouvrez l’espace pour le remettre, puis recommencez. Rien n’a été écrit.', { integrity: 'key_file' });
+      throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’Espace de travail (project-os-key.json) est absent : une sauvegarde sans lui ne pourrait pas être restaurée. Fermez puis rouvrez l’Espace de travail pour le remettre, puis recommencez. Rien n’a été écrit.', { integrity: 'key_file' });
     }
     const keySecretRaw =
       input.encryption && keyFileRaw && input.workspaceKey
@@ -855,7 +855,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     if (unwritable.length > 0) {
       throw new PosError(
         'VALIDATION',
-        `Cette sauvegarde contient ${unwritable.length === 1 ? 'un fichier dont le nom est réservé' : `${unwritable.length} fichiers dont le nom est réservé`} par Windows (${unwritable.slice(0, 3).join(', ')}${unwritable.length > 3 ? '…' : ''}) : elle ne peut pas être restaurée sur ce poste. Rien n’a été modifié. La sauvegarde reste intacte et restaurable sur un poste macOS ou Linux ; ne renommez pas ces fichiers à la main : l’espace y fait référence.`,
+        `Cette sauvegarde contient ${unwritable.length === 1 ? 'un fichier dont le nom est réservé' : `${unwritable.length} fichiers dont le nom est réservé`} par Windows (${unwritable.slice(0, 3).join(', ')}${unwritable.length > 3 ? '…' : ''}) : elle ne peut pas être restaurée sur ce poste. Rien n’a été modifié. La sauvegarde reste intacte et restaurable sur un poste macOS ou Linux ; ne renommez pas ces fichiers à la main : l’Espace de travail y fait référence.`,
         { paths: unwritable },
       );
     }
@@ -950,18 +950,18 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   try {
     wsManifest = ManifestSchema.parse(JSON.parse(wsManifestRaw?.toString('utf8') ?? ''));
   } catch {
-    throw invalid('Le manifeste de l’espace contenu dans la sauvegarde n’est pas reconnu.');
+    throw invalid('Le manifeste de l’Espace de travail contenu dans la sauvegarde n’est pas reconnu.');
   }
   if (wsManifest.formatVersion > WORKSPACE_FORMAT_VERSION) {
-    throw new PosError('WORKSPACE_TOO_NEW', 'Cette sauvegarde contient un espace au format plus récent que ce logiciel. Mettez le logiciel à jour pour la restaurer.');
+    throw new PosError('WORKSPACE_TOO_NEW', 'Cette sauvegarde contient un Espace de travail au format plus récent que ce logiciel. Mettez le logiciel à jour pour la restaurer.');
   }
-  if (wsManifest.id !== manifest.workspace.id) throw invalid('Le manifeste de l’espace ne correspond pas à la sauvegarde.');
+  if (wsManifest.id !== manifest.workspace.id) throw invalid('Le manifeste de l’Espace de travail ne correspond pas à la sauvegarde.');
 
   // Clé de la base (D-315) : résolue hors du contrôle de lecture, pour que la demande du mot de passe de l'espace arrive telle quelle.
   let dbKey: Uint8Array | undefined;
   if (keyFileRaw) {
     const keyFile = parseKeyFile(keyFileRaw, 'sauvegarde');
-    if (!opts.dbKey) throw new PosError('WORKSPACE_KEY_NEEDED', 'Cette sauvegarde est chiffrée : saisissez le mot de passe de l’espace pour la lire.', { wrongPassword: false, passwordSet: keyFile.password !== null });
+    if (!opts.dbKey) throw new PosError('WORKSPACE_KEY_NEEDED', 'Cette sauvegarde est chiffrée : saisissez le mot de passe de l’Espace de travail pour la lire.', { wrongPassword: false, passwordSet: keyFile.password !== null });
     // Clé portée par l'archive : admise seulement dans une archive chiffrée (déjà ouverte par son mot de passe) et pour ce fichier de clé.
     let archived: Uint8Array | undefined;
     if (keySecretRaw && encrypted) {
@@ -974,7 +974,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     }
     // Archive en clair : la feuille n'y sert pas, le refus ne la propose donc pas.
     dbKey = opts.dbKey(encrypted ? keyFile : withRecovery(keyFile, null), archived);
-    checks.push('Base chiffrée, clé de l’espace reconnue.');
+    checks.push('Base chiffrée, clé de l’Espace de travail reconnue.');
   }
   // Base : intégrité, identité, migrations, résumé.
   let db: SqliteDb;
@@ -998,7 +998,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     if (shared.length > 0 && opts.extractTo && !opts.documentsFolderOf?.(manifest.workspace.id)) {
       throw new PosError(
         'VALIDATION',
-        `Cette sauvegarde ne contient pas ${shared.length} document${shared.length > 1 ? 's' : ''} : ${shared.length > 1 ? 'ils sont rangés' : 'il est rangé'} dans le « Dossier des documents » partagé de l’entreprise. Réglez d’abord le « Dossier des documents » de cet espace sur ce poste, puis recommencez la restauration. Rien n’a été restauré.`,
+        `Cette sauvegarde ne contient pas ${shared.length} document${shared.length > 1 ? 's' : ''} : ${shared.length > 1 ? 'ils sont rangés' : 'il est rangé'} dans le « Dossier des documents » partagé de l’entreprise. Réglez d’abord le « Dossier des documents » de cet Espace de travail sur ce poste, puis recommencez la restauration. Rien n’a été restauré.`,
         { documents: shared.length, setting: 'Dossier des documents' },
       );
     }
@@ -1006,7 +1006,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     checks.push('Clés étrangères, JSON du noyau et fichiers locaux conservés cohérents avec la base.');
     if (shared.length > 0) checks.push(`${sharedDocumentsMessage(shared.length)}. La restauration demande que ce poste ait réglé le « Dossier des documents ».`);
     const meta = readMeta(db);
-    if (meta.id !== manifest.workspace.id) throw invalid('La base de données ne correspond pas à l’espace décrit par la sauvegarde.');
+    if (meta.id !== manifest.workspace.id) throw invalid('La base de données ne correspond pas à l’Espace de travail décrit par la sauvegarde.');
     const applied = readMigrations(db).map((m) => m.id);
     if (applied.join('\n') !== manifest.migrations.map((m) => m.id).join('\n')) {
       throw invalid('Les migrations de la base ne correspondent pas au manifeste de la sauvegarde.');
@@ -1148,7 +1148,7 @@ export async function restoreArchive(
     if (readdirSync(target).length > 0) {
       throw new PosError(
         'WORKSPACE_EXISTS',
-        'Le dossier choisi n’est pas vide. Une restauration n’écrase jamais un espace ou des fichiers existants : choisissez un dossier vide ou un nouveau dossier.',
+        'Le dossier choisi n’est pas vide. Une restauration n’écrase jamais un Espace de travail ou des fichiers existants : choisissez un dossier vide ou un nouveau dossier.',
         { directory: target },
       );
     }
@@ -1177,7 +1177,7 @@ export async function restoreArchive(
     throwIfAborted(ctl);
     const { manifest } = verified;
     if (copy && verified.sharedDocuments > 0) {
-      throw new PosError('VALIDATION', 'Cette sauvegarde ne contient pas les documents rangés dans le « Dossier des documents » partagé de l’entreprise : une copie (nouvel espace) ne peut pas les retrouver. Restaurez sans créer de copie. Rien n’a été restauré.', { documents: verified.sharedDocuments });
+      throw new PosError('VALIDATION', 'Cette sauvegarde ne contient pas les documents rangés dans le « Dossier des documents » partagé de l’entreprise : une copie (nouvel Espace de travail) ne peut pas les retrouver. Restaurez sans créer de copie. Rien n’a été restauré.', { documents: verified.sharedDocuments });
     }
     let workspace = { id: manifest.workspace.id, name: manifest.workspace.name };
     if (copy) {
@@ -1222,7 +1222,7 @@ export async function restoreArchive(
     // seulement vides — la personne a pu y enregistrer un fichier pendant la restauration (`removeCreatedDirectories`).
     if (createdRoot && left === null) await removeCreatedDirectories(parent, createdRoot);
     const explained = explain(e, 'La restauration a échoué', { directory: target });
-    const err = explained.code === 'INTERNAL' ? new PosError('INTERNAL', `${explained.message}. Aucun espace n’a été créé.`, explained.details) : explained;
+    const err = explained.code === 'INTERNAL' ? new PosError('INTERNAL', `${explained.message}. Aucun Espace de travail n’a été créé.`, explained.details) : explained;
     // Préparation retirée : erreur d'origine rendue telle quelle ; restée : expliquée de même, suivie de l'avertissement.
     throw left === null ? err : withLeftoverNotice(err, left);
   } finally {

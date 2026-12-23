@@ -125,7 +125,7 @@ export function RecoverySheetDialog({ replacing, onClose }: { replacing: boolean
           ))}
         </ul>
         <form id={`${id}-password-form`} onSubmit={prepare} data-typing-ignored>
-          <FormField label="Mot de passe de l’espace" htmlFor={`${id}-password`} required error={failure ?? undefined}>
+          <FormField label="Mot de passe de l’Espace de travail" htmlFor={`${id}-password`} required error={failure ?? undefined}>
             <input id={`${id}-password`} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </FormField>
           {replacing && <RenewChoice id={`${id}-renew`} checked={renew} onChange={setRenew} />}
@@ -167,7 +167,7 @@ export function RecoverySheetDialog({ replacing, onClose }: { replacing: boolean
           <h3 id={`${id}-sheet`}>Clé de secours Project OS</h3>
           <dl className="recovery-sheet-facts">
             <div>
-              <dt>Espace</dt>
+              <dt>Espace de travail</dt>
               <dd>{sheet.workspaceName}</dd>
             </div>
             <div>
@@ -187,14 +187,14 @@ export function RecoverySheetDialog({ replacing, onClose }: { replacing: boolean
             ))}
           </ol>
           <p>
-            Mot de passe oublié : ouvrez l’espace dans Project OS, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours ». Recopiez les mots dans
+            Mot de passe oublié : ouvrez l’Espace de travail dans Project OS, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours ». Recopiez les mots dans
             l’ordre et choisissez un nouveau mot de passe.
           </p>
           <p>
             Ordinateur perdu : dans Project OS, choisissez « Restaurer une sauvegarde », puis « Mot de passe oublié ? ». Cette feuille ouvre les sauvegardes
             faites après sa création.
           </p>
-          <p>Cette feuille ouvre tout l’espace et ses sauvegardes : rangez-la comme la clé d’un coffre, loin d’elles.</p>
+          <p>Cette feuille ouvre tout l’Espace de travail et ses sauvegardes : rangez-la comme la clé d’un coffre, loin d’elles.</p>
         </section>
       </Modal>
     );

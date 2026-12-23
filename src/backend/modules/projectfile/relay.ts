@@ -149,7 +149,7 @@ export interface GiveInput {
 /** Contrôles communs à l'aperçu et au don, du moins cher au plus cher ; rien n'est écrit. Rend le relais ouvert éventuel. */
 function checkGiftable(session: WorkspaceSession, projectId: string): { open: RelayRow | null; closesHolding: boolean } {
   const project = session.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', projectId);
-  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
+  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet Espace de travail.');
   // La phrase de l'écran est celle de la table, jamais celle de la fabrication.
   if (project.deleted_at) throw refusal('VALIDATION', 'in_trash', PROJECT_FILE_PHRASES.in_trash);
   const open = openRelayOf(session, projectId);
@@ -318,7 +318,7 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
   const { session } = input;
   if (input.plain !== true) throw refusal('VALIDATION', null, NOT_PLAIN);
   const project = session.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', input.projectId);
-  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
+  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet Espace de travail.');
   if (project.deleted_at) throw refusal('VALIDATION', 'in_trash', PROJECT_FILE_PHRASES.in_trash);
   let open = openRelayOf(session, input.projectId);
   // C7 : sans ligne ouverte, la ligne la plus récente rendue sans fichier peut être refaite.

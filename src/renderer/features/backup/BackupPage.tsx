@@ -199,7 +199,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
     <section className="card backup-schedule" aria-labelledby="backup-schedule-title" data-testid="backup-schedule" data-anchor={BACKUP_ANCHORS.schedule}>
       <h2 id="backup-schedule-title">Sauvegarde programmée</h2>
       <p className="muted small">
-        Une copie chiffrée de l’espace est écrite d’elle-même dans le dossier choisi (clé USB, disque externe), tant que l’application est ouverte. Le réglage et le mot de passe restent
+        Une copie chiffrée de l’Espace de travail est écrite d’elle-même dans le dossier choisi (clé USB, disque externe), tant que l’application est ouverte. Le réglage et le mot de passe restent
         sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports.
       </p>
       <p className="muted small" data-testid="backup-schedule-station-data">
@@ -250,7 +250,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
             <label htmlFor="backup-schedule-time">à</label>
             <input id="backup-schedule-time" type="time" aria-label="Heure de la sauvegarde" value={rhythm.time} onChange={(e) => e.target.value && setRhythm({ ...rhythm, time: e.target.value })} />
           </div>
-          <p className="muted small">Heure de ce PC. Si le PC était éteint ou l’espace fermé à l’heure prévue, une seule sauvegarde est faite à la reprise, même si plusieurs échéances ont été manquées.</p>
+          <p className="muted small">Heure de ce PC. Si le PC était éteint ou l’Espace de travail fermé à l’heure prévue, une seule sauvegarde est faite à la reprise, même si plusieurs échéances ont été manquées.</p>
         </fieldset>
         <fieldset className="form-field">
           <legend>Anciennes sauvegardes</legend>
@@ -429,7 +429,7 @@ export function DeleteAutomaticConfirm({ backup, busy, onCancel, onConfirm }: { 
     >
       <p data-testid="backup-auto-delete-text">
         La sauvegarde du {formatDateTime(backup.createdAt)} ({formatSize(backup.size)}) sera effacée de ce PC, sans corbeille. Elle permettait de revenir à l’état de
-        l’espace d’avant {backup.reason === 'erasure' ? 'l’effacement de projets clos : sans elle, ces projets ne pourront plus être retrouvés sur ce PC' : 'cette mise à jour'}.
+        l’Espace de travail d’avant {backup.reason === 'erasure' ? 'l’effacement de projets clos : sans elle, ces projets ne pourront plus être retrouvés sur ce PC' : 'cette mise à jour'}.
       </p>
       <p>Vos autres sauvegardes ne sont pas touchées.</p>
     </Modal>
@@ -540,7 +540,7 @@ export function BackupPage() {
   const create = () =>
     run('Sauvegarde en cours…', async () => {
       const destination = await call('shell.chooseSaveFile', {
-        title: 'Enregistrer la sauvegarde de l’espace',
+        title: 'Enregistrer la sauvegarde de l’Espace de travail',
         defaultPath: defaultBackupName(ws.data?.name ?? 'Espace'),
         filters: BACKUP_FILTERS,
       });
@@ -576,12 +576,12 @@ export function BackupPage() {
       // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
       const target = await call('shell.chooseSaveTarget', plain
         ? {
-            title: 'Exporter les données de l’espace (JSON en clair)',
+            title: 'Exporter les données de l’Espace de travail (JSON en clair)',
             defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', 'json', 'export'),
             filters: [{ name: 'Export JSON en clair', extensions: ['json'] }],
           }
         : {
-            title: 'Exporter les données de l’espace (chiffré)',
+            title: 'Exporter les données de l’Espace de travail (chiffré)',
             defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', EXPORT_EXTENSION, 'export'),
             filters: [{ name: 'Export chiffré Project OS', extensions: [EXPORT_EXTENSION] }],
           });
@@ -606,11 +606,11 @@ export function BackupPage() {
       <header className="page-header">
         <div>
           <h1>Sauvegarde et restauration</h1>
-          <p className="muted">Une sauvegarde est un fichier chiffré qui garde tout l’espace.</p>
+          <p className="muted">Une sauvegarde est un fichier chiffré qui garde tout l’Espace de travail.</p>
           <MoreHelp>
             <p>
-              Le fichier (.posbackup) contient la base, les fichiers de l’espace et leurs empreintes de contrôle. Une restauration crée
-              toujours un nouvel espace : elle ne remplace jamais un espace existant.
+              Le fichier (.posbackup) contient la base, les fichiers de l’Espace de travail et leurs empreintes de contrôle. Une restauration crée
+              toujours un nouvel Espace de travail : elle ne remplace jamais un Espace de travail existant.
             </p>
           </MoreHelp>
         </div>
@@ -656,7 +656,7 @@ export function BackupPage() {
       )}
 
       <section className="card backup-card backup-main" aria-labelledby="backup-save" data-anchor={BACKUP_ANCHORS.save}>
-        <h2 id="backup-save">Sauvegarder cet espace</h2>
+        <h2 id="backup-save">Sauvegarder cet Espace de travail</h2>
         <p className="muted">Toutes les données, relues et vérifiées avant d’être enregistrées.</p>
         <div className="form-field">
           <label htmlFor="backup-create-pw">Mot de passe de la sauvegarde</label>
@@ -683,7 +683,7 @@ export function BackupPage() {
         )}
         {/* F1 (UX-R01) : précaution de remise dépliée à la demande, après le geste. */}
         <MoreHelp label="Ce qu’elle contient">
-          <p>Comme l’export, la sauvegarde contient toutes les données de l’espace : à remettre seulement à une personne qui peut tout lire.</p>
+          <p>Comme l’export, la sauvegarde contient toutes les données de l’Espace de travail : à remettre seulement à une personne qui peut tout lire.</p>
           <p data-testid="backup-save-station-data">
             Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
             privées des réunions ; un export n’en contient pas.
@@ -706,7 +706,7 @@ export function BackupPage() {
         <SetAsideLine busy={running} />
         <section className="card backup-card" aria-labelledby="backup-restore">
           <h2 id="backup-restore">Restaurer une sauvegarde</h2>
-          <p className="muted">Crée un nouvel espace dans un dossier vide. L’espace ouvert n’est pas modifié.</p>
+          <p className="muted">Crée un nouvel Espace de travail dans un dossier vide. L’Espace de travail ouvert n’est pas modifié.</p>
           <Button disabled={running} onClick={() => setRestore({ path: null })}>
             Restaurer une sauvegarde…
           </Button>
@@ -715,7 +715,7 @@ export function BackupPage() {
           <h2 id="backup-export">Exporter les données</h2>
           <p className="muted">Document JSON : méthodes, projets, éléments, liens, propositions et historique.</p>
           <p className="muted small">
-            L’export contient toutes les données de l’espace, y compris celles des autres personnes (historique,
+            L’export contient toutes les données de l’Espace de travail, y compris celles des autres personnes (historique,
             opérations de synchronisation, transcriptions). À remettre seulement à une personne qui peut tout lire.
           </p>
           <label className="checkbox">
@@ -790,7 +790,7 @@ export function BackupPage() {
       <section className="card backup-autos" aria-labelledby="backup-autos-title">
         <h2 id="backup-autos-title">Sauvegardes automatiques</h2>
         <p className="muted small">
-          Créées avant chaque mise à jour de structure de l’espace, dans le dossier <code>files/backup/auto</code> de l’espace
+          Créées avant chaque mise à jour de structure de l’Espace de travail, dans le dossier <code>files/backup/auto</code> de l’Espace de travail
           (exclues des sauvegardes manuelles). Les {BEFORE_UPDATE_KEEP} plus récentes sont gardées : les plus anciennes sont effacées après une mise à jour réussie. Une copie est aussi faite juste avant l’effacement de projets clos
           (« Durées de conservation ») et gardée {RETENTION_RULES.safetyCopyDays} jours.
         </p>
@@ -887,7 +887,7 @@ export function BackupPage() {
         >
           <p>Le fichier sera lisible par quiconque l’obtient : aucun mot de passe ne le protège.</p>
           <p>
-            Il contient toutes les données de l’espace, y compris celles des autres personnes
+            Il contient toutes les données de l’Espace de travail, y compris celles des autres personnes
             {anonymize ? ' (leurs noms seront remplacés par des pseudonymes)' : ' (cochez l’anonymisation pour remplacer leurs noms)'}, et des
             données propres à ce PC.
           </p>

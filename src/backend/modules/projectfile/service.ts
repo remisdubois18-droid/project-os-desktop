@@ -177,7 +177,7 @@ export function warningsOf(files: readonly ProjectFileInventoryEntry[]): string[
   const documents = local.filter((f) => isDocumentTable(f.table));
   if (documents.length > 0) {
     const subject = documents.length === 1 ? '1 document n’est que sur ce poste' : `${documents.length} documents ne sont que sur ce poste`;
-    out.push(`${subject} (dans l’espace : ${namesOf(documents)}) : la personne qui reprendra le projet ne les retrouvera pas ; rangez-les dans le Dossier des documents partagé.`);
+    out.push(`${subject} (dans l’Espace de travail : ${namesOf(documents)}) : la personne qui reprendra le projet ne les retrouvera pas ; rangez-les dans le Dossier des documents partagé.`);
   }
   // Pièces jointes de réunions et de cartes : elles sont toujours dans l'espace, aucun conseil n'est réalisable pour elles.
   const attachments = local.filter((f) => !isDocumentTable(f.table));
@@ -237,7 +237,7 @@ export interface FiledProject {
 /** Projet dont on fabrique le fichier : connu ici, et pas supprimé. */
 export function requireProject(session: WorkspaceSession, projectId: string): FiledProject {
   const project = session.db.get<FiledProject & { deleted_at: string | null }>('SELECT id, name, code, status, method_key, method_version, deleted_at FROM projects WHERE id = ?', projectId);
-  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
+  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet Espace de travail.');
   // Projet supprimé (A5) : ni enregistré dans le dossier partagé ni donné ; rien n'est écrit.
   if (project.deleted_at) throw refusal('VALIDATION', null, 'Ce projet est supprimé : restaurez-le avant de l’enregistrer ou de le donner.');
   return project;
@@ -245,7 +245,7 @@ export function requireProject(session: WorkspaceSession, projectId: string): Fi
 
 export function requireMethod(session: WorkspaceSession, project: FiledProject): Record<string, unknown> {
   const row = session.db.get<{ definition: string }>('SELECT definition FROM method_versions WHERE method_key = ? AND version = ?', project.method_key, project.method_version);
-  if (!row) throw refusal('VALIDATION', null, 'La méthode de ce projet est introuvable dans cet espace : le fichier n’a pas été fabriqué.');
+  if (!row) throw refusal('VALIDATION', null, 'La méthode de ce projet est introuvable dans cet Espace de travail : le fichier n’a pas été fabriqué.');
   return JSON.parse(row.definition) as Record<string, unknown>;
 }
 
