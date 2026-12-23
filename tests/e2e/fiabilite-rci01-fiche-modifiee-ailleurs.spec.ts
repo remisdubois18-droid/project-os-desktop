@@ -33,13 +33,13 @@ test('RCI-01 : une modification faite ailleurs pendant la saisie n’est plus é
     void d.dismiss();
   });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Fiche concurrente');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fiche'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Fiche concurrente');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Fiche'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await expect(nav).toBeVisible();
     const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
     const a1 = await api<ItemLite>(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action suivie', fields: { echeance: '2027-01-10', priorite: 'normale' } });

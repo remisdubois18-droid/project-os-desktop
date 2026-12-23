@@ -127,8 +127,8 @@ function attachmentFileMessage(a: Attachment): string | null {
     case 'modified':
       return 'Le fichier a été modifié depuis son ajout ; Project OS garde la version jointe.';
     case 'missing':
-      if (a.file.restorable) return 'Fichier supprimé du dossier de l’espace ; son contenu est conservé par Project OS.';
-      return 'Fichier introuvable : il a été supprimé du dossier de l’espace et son contenu n’est plus sur ce poste.';
+      if (a.file.restorable) return 'Fichier supprimé du dossier de l’Espace de travail ; son contenu est conservé par Project OS.';
+      return 'Fichier introuvable : il a été supprimé du dossier de l’Espace de travail et son contenu n’est plus sur ce poste.';
     case 'inaccessible':
       return a.file.detail ? `Fichier inaccessible : ${a.file.detail}.` : 'Fichier inaccessible.';
     default:
@@ -146,7 +146,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
   };
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => call('meetings.addAttachment', { meetingId: detail.meeting.id, sourcePath: path }), (a) => `Pièce jointe copiée dans l’espace : ${a.fileName}`)) setPath('');
+    if (await run(() => call('meetings.addAttachment', { meetingId: detail.meeting.id, sourcePath: path }), (a) => `Pièce jointe copiée dans l’Espace de travail : ${a.fileName}`)) setPath('');
   };
   const restore = async (a: Attachment) => {
     if (await run(() => call('meetings.restoreAttachmentFile', { id: a.id }), `Fichier rétabli : ${a.fileName}`)) onRefresh?.();
@@ -224,7 +224,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
           </Button>
         </form>
       )}
-      <p className="small muted">Le fichier est copié dans le dossier de l’espace : l’original n’est pas modifié.</p>
+      <p className="small muted">Le fichier est copié dans le dossier de l’Espace de travail : l’original n’est pas modifié.</p>
     </section>
   );
 }

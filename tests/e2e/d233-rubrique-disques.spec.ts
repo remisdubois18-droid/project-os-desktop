@@ -28,12 +28,12 @@ test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Paramètres »,
   const template = writeDocx(join(s.root, 'Compte rendu.docx'), [p('Projet : {{projet}}')].join(''));
   let { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace disques');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace disques'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace disques');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace disques'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace disques');
     await page.evaluate(async (definition) => {
       const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
@@ -41,7 +41,7 @@ test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Paramètres »,
       if (!r.ok) throw new Error(r.error.message);
     }, documentsSimpleMethod());
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     const dialog = page.getByRole('dialog');
 
     // Un geste de document : importer puis publier un modèle (un fichier est écrit dans les documents de l'espace).
@@ -92,7 +92,7 @@ test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Paramètres »,
     // Relance : la rubrique est toujours là, listes vides (rien n'est écrit par une simple visite).
     await app.close();
     ({ app, page } = await launch(s));
-    const nav2 = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav2 = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav2, 'Dossiers à autoriser');
     await expect(page.getByTestId('mounts-refused')).toContainText('Aucun dossier refusé depuis le lancement de Project OS.');
     await expect(page.getByTestId('mounts-allowed')).toContainText('Aucun dossier autorisé sur ce poste.');
@@ -113,12 +113,12 @@ test('rubrique « Dossiers à autoriser » : « Autoriser » puis « Retirer » 
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace gestes');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace gestes'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace gestes');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace gestes'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace gestes');
 
     await app.evaluate(({ ipcMain }, channel) => {
@@ -151,7 +151,7 @@ test('rubrique « Dossiers à autoriser » : « Autoriser » puis « Retirer » 
       });
     }, IPC_INVOKE_CHANNEL);
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Dossiers à autoriser');
     const ecran = page.getByTestId('mounts-page');
     const refuses = page.getByTestId('mounts-refused');

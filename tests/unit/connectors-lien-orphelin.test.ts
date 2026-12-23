@@ -176,7 +176,7 @@ describe('R3 b, R3 f : rapprochement par référence hors première synchronisat
 
 describe('R3 d : référence de forme Project OS sans objet ici', () => {
   const text = (line: number, ref: string) =>
-    `La ligne ${line} porte la référence ${ref}, de la forme des références Project OS de ce type, mais aucun objet disponible de ce type ne la porte sur ce poste. Elle a pu être écrite depuis un autre poste ou un autre espace. Rien n’est écrit par défaut.`;
+    `La ligne ${line} porte la référence ${ref}, de la forme des références Project OS de ce type, mais aucun objet disponible de ce type ne la porte sur ce poste. Elle a pu être écrite depuis un autre poste ou un autre Espace de travail. Rien n’est écrit par défaut.`;
 
   it('I4 : hors première synchronisation → « à revoir », rien d’écrit (casse ignorée)', () => {
     const t = table([['A-1', 'Premier'], ['A-3', 'Ligne de Bob'], ['a-2', 'Objet de Bob']]);
@@ -188,7 +188,7 @@ describe('R3 d : référence de forme Project OS sans objet ici', () => {
     }
     expect(atLine(plan.rows, 3).warnings).toEqual([
       text(3, 'A-3'),
-      '« Créer l’objet dans Project OS » crée un objet ici et remplace A-3 dans le fichier par sa référence, si elle diffère. Le poste ou l’espace qui a écrit A-3 reliera ensuite cette ligne à un autre de ses objets.',
+      '« Créer l’objet dans Project OS » crée un objet ici et remplace A-3 dans le fichier par sa référence, si elle diffère. Le poste ou l’Espace de travail qui a écrit A-3 reliera ensuite cette ligne à un autre de ses objets.',
     ]);
   });
 
@@ -224,7 +224,7 @@ describe('R3 d : référence de forme Project OS sans objet ici', () => {
     const plan = planSheetSync(input({ table: t, items: [a1], links: [link('i-a1', 'A-1', 'Premier')] }));
     expect(atLine(plan.rows, 3)).toMatchObject({ kind: 'new_in_file', status: 'signal', decision: 'keep', op: null, fileOp: null });
     expect(atLine(plan.rows, 3).warnings[0]).toBe(
-      'La ligne 3 porte la référence D-4 : elle a la forme des références du type « Décision », pas de ce type (« Action »). Elle a pu être écrite par une connexion d’un autre type, depuis un autre poste ou un autre espace. Rien n’est écrit par défaut.',
+      'La ligne 3 porte la référence D-4 : elle a la forme des références du type « Décision », pas de ce type (« Action »). Elle a pu être écrite par une connexion d’un autre type, depuis un autre poste ou un autre Espace de travail. Rien n’est écrit par défaut.',
     );
   });
 
@@ -234,7 +234,7 @@ describe('R3 d : référence de forme Project OS sans objet ici', () => {
     const r = atLine(plan.rows, 2);
     expect(r).toMatchObject({ status: 'create', op: { kind: 'create' } });
     expect(r.warnings[0]).toBe(
-      'Première synchronisation : la référence A-3 a la forme des références Project OS de ce type, mais aucun objet de ce type ne la porte sur ce poste. Si elle a été écrite depuis un autre poste ou un autre espace, celui-ci reliera ensuite cette ligne à un autre de ses objets.',
+      'Première synchronisation : la référence A-3 a la forme des références Project OS de ce type, mais aucun objet de ce type ne la porte sur ce poste. Si elle a été écrite depuis un autre poste ou un autre Espace de travail, celui-ci la reliera ensuite à un autre de ses objets.',
     );
   });
 });

@@ -36,19 +36,19 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace accord');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace accord'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace accord');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace accord'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace accord');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     // Une action déjà saisie : la proposition de l'assistant portant le même titre sera un doublon.
     await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Envoyer le compte rendu aux participants' });
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
@@ -174,13 +174,13 @@ test('« Modifier l’accord » : un ajout redemande l’accord, un retrait est 
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace Marc');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace Marc'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace Marc');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace Marc'));
     await page.getByLabel('Votre nom').fill('Marc');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace Marc');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
 
@@ -193,7 +193,7 @@ test('« Modifier l’accord » : un ajout redemande l’accord, un retrait est 
     await api(page, 'providers.enable', { id: tested.id, rev: tested.rev, consent: true, assistants: ['meeting-actions'] });
     const current = async () => (await api<(Cfg & { consent: { by?: string } | null })[]>(page, 'providers.list', {})).find((c) => c.id === created.id)!;
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Services d’IA');
     const row = page.locator('tr[data-provider-config="Mistral"]');
     await expect(row).toContainText('Activée');

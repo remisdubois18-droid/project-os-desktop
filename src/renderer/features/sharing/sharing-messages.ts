@@ -162,7 +162,7 @@ export function previewView(i: ProjectFileInspection, name: NameStatus | null): 
     title: i.project.name,
     meta: [
       `Code : ${i.project.code || '—'} · méthode : ${i.method.name || i.method.key}`,
-      `Enregistré par ${i.createdBy.name || 'une personne'}${i.createdAt ? ` le ${formatDayOf(i.createdAt)}` : ''}, dans l’espace « ${i.origin.workspaceName} »`,
+      `Enregistré par ${i.createdBy.name || 'une personne'}${i.createdAt ? ` le ${formatDayOf(i.createdAt)}` : ''}, dans l’Espace de travail « ${i.origin.workspaceName} »`,
       `Auteurs des actions : ${i.authors.map((a) => `${a.name || 'inconnu'} (${plural(a.events, 'action', 'actions')})`).join(', ') || 'aucun'}`,
       countsLine(i.counts),
     ],

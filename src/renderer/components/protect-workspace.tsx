@@ -40,27 +40,26 @@ export function ProtectWorkspacePrompt({
     e.preventDefault();
     const problem = workspacePasswordProblem(password);
     if (problem) return setFailure(problem);
-    if (password !== password2) return setFailure('Les deux saisies du mot de passe de l’espace ne sont pas identiques.');
+    if (password !== password2) return setFailure('Les deux saisies du mot de passe de l’Espace de travail ne sont pas identiques.');
     setFailure(null);
     onProtect(password, rememberChecked);
   };
 
   return (
     <section className="card" aria-labelledby="ws-protect-title" data-workspace-protect-prompt>
-      <h2 id="ws-protect-title">Cet espace n’est pas protégé par un mot de passe</h2>
+      <h2 id="ws-protect-title">Cet Espace de travail n’est pas protégé par un mot de passe</h2>
       <p>
-        Les données de l’espace du dossier « {directory} » se lisent sans mot de passe. Il a sans doute été créé avant que Project OS ne protège les espaces :
-        choisissez un mot de passe pour le protéger, puis il s’ouvrira.
+        Les données de l’Espace de travail du dossier « {directory} » se lisent sans mot de passe. Il a sans doute été créé avant que Project OS ne les protège : choisissez un mot de passe pour le protéger, puis il s’ouvrira.
       </p>
       <p className="banner banner-warning" role="note">
-        Si vous aviez déjà protégé cet espace par un mot de passe, ne l’ouvrez pas : sa base a pu être remplacée par quelqu’un qui a accès à son dossier.
+        Si vous aviez déjà protégé cet Espace de travail par un mot de passe, ne l’ouvrez pas : sa base a pu être remplacée par quelqu’un qui a accès à son dossier.
         Restaurez plutôt une sauvegarde.
       </p>
       <p className="muted">
         {PROTECTED_SCOPE} {UNPROTECTED_FILES}
       </p>
       <form onSubmit={submit}>
-        <FormField label="Nouveau mot de passe de l’espace" htmlFor={`${id}-1`} required hint="Notez-le en lieu sûr : personne ne pourra le retrouver.">
+        <FormField label="Nouveau mot de passe de l’Espace de travail" htmlFor={`${id}-1`} required hint="Notez-le en lieu sûr : personne ne pourra le retrouver.">
           <input id={`${id}-1`} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
         </FormField>
         <PasswordStrength value={password} />
@@ -74,7 +73,7 @@ export function ProtectWorkspacePrompt({
           </p>
         )}
         <Button variant="primary" type="submit" disabled={busy || !password}>
-          Protéger et ouvrir l’espace
+          Protéger et ouvrir l’Espace de travail
         </Button>
         <Button onClick={onCancel} disabled={busy}>
           Ne pas ouvrir

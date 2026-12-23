@@ -62,12 +62,12 @@ const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + (s.includes(',') ?
 test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappels ; registre ; projet clos ; compte sans droit', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Marchés');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Marchés'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Marchés');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Marchés'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await sevenDays(page);
   await publishMethod(page);
@@ -187,12 +187,12 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   const s = sandbox();
   const { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Studio marchés');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Studio marchés'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Studio marchés');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Studio marchés'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Créer une méthode vide' }).click();

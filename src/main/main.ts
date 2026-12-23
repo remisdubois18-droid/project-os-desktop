@@ -626,7 +626,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       void dialog.showMessageBox({
         type: 'info',
         title: APP_NAME,
-        message: `${APP_NAME} termine la fermeture d’un espace en cours d’ouverture.`,
+        message: `${APP_NAME} termine la fermeture d’un Espace de travail en cours d’ouverture.`,
         detail: 'Relancez l’application dans un instant.',
       });
     }

@@ -31,13 +31,13 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
   const s = sandbox();
   try {
     let { app, page } = await launch(s);
-    await page.getByLabel('Nom de l’espace').fill('Espace assistants');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace assistants'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace assistants');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace assistants'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace assistants');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
 
@@ -48,7 +48,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistant IA');
 
     // 1. Section « Services d’IA » : états affichés ; un fournisseur conçu n'est pas configurable.
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Services d’IA');
     await expect(page.getByRole('heading', { name: 'Services d’IA', exact: true })).toBeVisible();
     // Badges courts (guide du ton, règle 6 ; demande U-4). Moteur local (R-34) : implémenté, « Testé (tests

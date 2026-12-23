@@ -16,14 +16,14 @@ import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 test('choisir « jours de travail » au Studio : la date proposée compte les jours de travail, sans rien écrire', async () => {
   const s = sandbox();
   const { page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Durées');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Durées'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Durées');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Durées'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Durées');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();

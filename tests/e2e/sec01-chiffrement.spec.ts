@@ -19,22 +19,22 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   const s = sandbox();
   const dir = join(s.workspaces, 'chiffre');
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace chiffré');
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace chiffré');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.getByLabel('Votre nom').fill('Claire');
   // Mot de passe trop court puis confirmation différente : refusés à l'écran, rien n'est créé.
   await page.locator('#ws-password').fill('court');
   await page.locator('#ws-password2').fill('court');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   // Contrôle du navigateur (12 caractères au moins, D-396) : le formulaire n'est pas envoyé.
   await expect(page.locator('#ws-password:invalid')).toHaveCount(1);
   await expect(page.locator('.sidebar-ws-name')).toHaveCount(0);
   await page.locator('#ws-password').fill('premier-mot-de-passe');
   await page.locator('#ws-password2').fill('premier-autre');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByText(/ne sont pas identiques/)).toBeVisible();
   await page.locator('#ws-password2').fill('premier-mot-de-passe');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
   if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
 
@@ -56,26 +56,26 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   await expect(panel.getByRole('alert')).toContainText('inexact');
   await panel.getByLabel('Mot de passe actuel').fill('premier-mot-de-passe');
   await panel.getByRole('button', { name: 'Changer le mot de passe' }).click();
-  await expect(page.getByText('Mot de passe de l’espace changé.')).toBeVisible();
+  await expect(page.getByText('Mot de passe de l’Espace de travail changé.')).toBeVisible();
   await shot(page, 'sec01-chiffrement-reglages');
   await app.close();
 
   // Autre poste : réglages vierges, même dossier d'espace.
   const autre = sandbox();
   ({ app, page } = await launch(autre));
-  await page.getByPlaceholder('Chemin d’un espace existant').fill(dir);
+  await page.getByPlaceholder('Chemin d’un Espace de travail existant').fill(dir);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const prompt = page.locator('[data-workspace-key-prompt]');
   await expect(prompt).toBeVisible();
-  await prompt.getByLabel('Mot de passe de l’espace').fill('premier-mot-de-passe');
-  await prompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
-  await expect(page.getByText('Ce mot de passe n’ouvre pas cet espace', { exact: false })).toBeVisible();
+  await prompt.getByLabel('Mot de passe de l’Espace de travail').fill('premier-mot-de-passe');
+  await prompt.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
+  await expect(page.getByText('Ce mot de passe n’ouvre pas cet Espace de travail', { exact: false })).toBeVisible();
   await expect(prompt).toBeVisible();
   await shot(page, 'sec01-chiffrement-autre-poste');
-  await prompt.getByLabel('Mot de passe de l’espace').fill('second-mot-de-passe');
+  await prompt.getByLabel('Mot de passe de l’Espace de travail').fill('second-mot-de-passe');
   // Case « Se souvenir sur ce poste » décochée par défaut (poste prêté) : rien n'est gardé ici.
   await expect(prompt.getByLabel('Se souvenir sur ce poste')).not.toBeChecked();
-  await prompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+  await prompt.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
   await nav(page, 'Coffre à mots de passe');
   await expect(page.locator('[data-remember-station]').getByText('Mot de passe à chaque ouverture')).toBeVisible();
@@ -85,10 +85,10 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   ({ app, page } = await launch(autre));
   await expect(page.locator('[data-workspace-key-prompt]')).toBeVisible();
   // D-373 : la demande du mot de passe est le cas normal, sans bandeau d'échec de réouverture.
-  await expect(page.getByText('Le dernier espace utilisé n’a pas pu être rouvert.')).toHaveCount(0);
-  await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill('second-mot-de-passe');
+  await expect(page.getByText('Le dernier Espace de travail utilisé n’a pas pu être rouvert.')).toHaveCount(0);
+  await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’Espace de travail').fill('second-mot-de-passe');
   await page.locator('[data-workspace-key-prompt]').getByLabel('Se souvenir sur ce poste').check();
-  await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’espace' }).click();
+  await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
   await app.close();
 
@@ -97,14 +97,14 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
   await nav(page, 'Coffre à mots de passe');
   const station = page.locator('[data-remember-station]');
-  await expect(station.getByText('Se souvient de l’espace')).toBeVisible();
+  await expect(station.getByText('Se souvient de l’Espace de travail')).toBeVisible();
   // Oublier exige le mot de passe (vérifie qu'on le connaît encore).
   await station.getByLabel('Mot de passe, pour ce poste').fill('mauvais-mot-de-passe');
   await station.getByRole('button', { name: 'Oublier ce poste' }).click();
-  await expect(station.getByRole('alert')).toContainText('n’ouvre pas cet espace');
+  await expect(station.getByRole('alert')).toContainText('n’ouvre pas cet Espace de travail');
   await station.getByLabel('Mot de passe, pour ce poste').fill('second-mot-de-passe');
   await station.getByRole('button', { name: 'Oublier ce poste' }).click();
-  await expect(page.getByText('Ce poste a oublié l’espace', { exact: false })).toBeVisible();
+  await expect(page.getByText('Ce poste a oublié l’Espace de travail', { exact: false })).toBeVisible();
   await expect(station.getByText('Mot de passe à chaque ouverture')).toBeVisible();
   await shot(page, 'sec01-chiffrement-oublier-poste');
   await app.close();

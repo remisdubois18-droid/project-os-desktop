@@ -129,7 +129,7 @@ describe('pièce jointe dont la copie échoue', () => {
     writeFileSync(join(wsDir, 'files', 'meetings', m.meeting.id), 'obstacle');
     await expect(app.call('meetings.addAttachment', { meetingId: m.meeting.id, sourcePath: src })).rejects.toMatchObject({
       code: 'INTERNAL',
-      message: 'La copie du fichier dans l’espace a échoué (le dossier des pièces jointes est occupé par un fichier) ; rien n’a été joint à la réunion.',
+      message: 'La copie du fichier dans l’Espace de travail a échoué (le dossier des pièces jointes est occupé par un fichier) ; rien n’a été joint à la réunion.',
     });
     expect((await app.call('meetings.get', { meetingId: m.meeting.id })).attachments).toEqual([]);
     expect(readdirSync(join(wsDir, 'files', 'meetings'))).toEqual([m.meeting.id]);

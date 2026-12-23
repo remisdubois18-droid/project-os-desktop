@@ -408,11 +408,11 @@ export class RecordingService extends RecordingCapture {
     if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
     if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé ${goneBy(r).words} : rien à lire.`);
     const abs = join(this.s.info.directory, r.file_path);
-    if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
+    if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail.');
     const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
     const real = realpathSync(abs);
     const rel = relative(root, real);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’espace : refusé.');
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’Espace de travail : refusé.');
     if (statSync(real).size > RECORDING_MAX_BYTES) throw new PosError('VALIDATION', 'Audio au-delà de la taille maximale d’un enregistrement : refusé.');
     const data = new Uint8Array(readFileSync(real));
     if (sha256(data) !== r.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : lecture refusée.');
@@ -452,13 +452,13 @@ export class RecordingService extends RecordingCapture {
     };
     const { r } = check();
     const abs = join(this.s.info.directory, r.file_path);
-    if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
+    if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
     // Fichier remis contrôlé ici, avant de consommer le jeton (M2R6-M-3) : dans le dossier des enregistrements, taille
     // d'envoi, contenu inchangé depuis l'import. `providers.transcribe` refait ces contrôles (défense en profondeur).
     const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
     const real = realpathSync(abs);
     const rel = relative(root, real);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’espace : refusé.', { cause: 'fichier audio hors du dossier' });
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’Espace de travail : refusé.', { cause: 'fichier audio hors du dossier' });
     if (statSync(real).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
       throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`, { cause: 'audio trop grand' });
     }

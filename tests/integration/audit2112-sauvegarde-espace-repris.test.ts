@@ -24,7 +24,7 @@ async function setup() {
   const vault = new VaultManager({ settingsDir: env.settingsDir, osStore: secrets });
   const app: BackendApp = env.makeApp({ vault });
   const dir = join(env.workspacesDir, 'repris');
-  await app.call('workspace.create', { directory: dir, name: 'Espace repris' });
+  await app.call('workspace.create', { directory: dir, name: 'Espace de travail repris' });
   const dest = join(env.root, 'cle-usb');
   mkdirSync(dest);
   /** Un autre poste prend le verrou : son jeton remplace le nôtre. */

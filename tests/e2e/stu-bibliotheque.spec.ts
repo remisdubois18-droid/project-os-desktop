@@ -18,14 +18,14 @@ const carte = (list: Locator, cle: string, version: string) =>
 test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Prêtes');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Prêtes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Prêtes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Prêtes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Prêtes');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const dialog = page.getByRole('dialog');
 
   // Rien d'office : aucune méthode prête à l'emploi au catalogue ni dans l'assistant de création.
@@ -37,7 +37,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await rubrique(nav, 'Méthodes');
   await expect(page.locator('[data-method^="pret."]')).toHaveCount(0);
   // SM-12 : le tableau reste sans ligne de méthode prête à l'emploi ; la galerie montre les six méthodes de référence, pas encore dans l'espace.
-  await expect(page.locator('[data-gallery-card]').filter({ hasText: 'Pas encore dans l’espace' })).toHaveCount(6);
+  await expect(page.locator('[data-gallery-card]').filter({ hasText: 'Pas encore dans l’Espace de travail' })).toHaveCount(6);
   await expect(page.getByRole('button', { name: /^Utiliser la version 1\.0\.0 de « (Scrum : itérations courtes|Cycle en V) »/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
@@ -45,8 +45,8 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(list.locator('[data-library]')).toHaveCount(56); // dix versions de la suite de STU-08, huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36), dix versions « Registre des documents » (D-265), dix versions « mots du budget » (D-271, METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS) et dix versions « Réserve » (D-294) : les assertions par clé visent la carte de la 1.0.0
   await expect(carte(list, 'pret.services', '1.0.0')).toContainText('Services et changements (inspirée d’ITIL®)');
   await expect(carte(list, 'pret.etapes', '1.0.0')).toContainText('Étapes contrôlées (inspirée de PRINCE2®)');
-  await expect(carte(list, 'pret.etapes', '1.0.0')).toContainText('Pas encore dans l’espace');
-  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v1.0.0', exact: true }).click();
+  await expect(carte(list, 'pret.etapes', '1.0.0')).toContainText('Pas encore dans l’Espace de travail');
+  await dialog.getByRole('button', { name: 'Ajouter à l’Espace de travail « Scrum : itérations courtes » v1.0.0', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Scrum : itérations courtes');
   await expect(page.locator('[data-origin="pret"]')).toHaveText('Prête à l’emploi');
@@ -55,12 +55,12 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await expect(carte(list, 'pret.iterations_courtes', '1.0.0')).toContainText('Déjà dans l’espace');
+  await expect(carte(list, 'pret.iterations_courtes', '1.0.0')).toContainText('Déjà dans l’Espace de travail');
   // Seule la 1.0.0 est ajoutée : la 2.0.0 et la 2.1.0 (D-265) de même nom restent proposées.
-  await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v1.0.0', exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v2.0.0', exact: true })).toHaveCount(1);
-  await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v2.1.0', exact: true })).toHaveCount(1);
-  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Cycle en V » v1.0.0', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Ajouter à l’Espace de travail « Scrum : itérations courtes » v1.0.0', exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Ajouter à l’Espace de travail « Scrum : itérations courtes » v2.0.0', exact: true })).toHaveCount(1);
+  await expect(dialog.getByRole('button', { name: 'Ajouter à l’Espace de travail « Scrum : itérations courtes » v2.1.0', exact: true })).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Ajouter à l’Espace de travail « Cycle en V » v1.0.0', exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.locator('tr[data-method="pret.cycle_v@1.0.0"] [data-origin="pret"]')).toHaveText('Prête à l’emploi');
@@ -71,7 +71,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.getByRole('button', { name: 'Exporter la version 1.0.0 de « Cycle en V »', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations » v1.0.0', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Ajouter à l’Espace de travail « Hybride : jalons et itérations » v1.0.0', exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
 

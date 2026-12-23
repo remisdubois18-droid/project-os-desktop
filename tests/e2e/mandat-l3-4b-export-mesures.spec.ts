@@ -50,12 +50,12 @@ test('tableau de bord exporté (PDF réel et .xlsx) : quatre mesures de l’avan
   const { app, page } = await launch(s);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Mesures');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Mesures'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mesures');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Mesures'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: { ...pilotageSimpleMethod(), key: 'essai.l34b_mesures', name: 'Méthode avec charge' } });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'essai.l34b_mesures', fields: {} });

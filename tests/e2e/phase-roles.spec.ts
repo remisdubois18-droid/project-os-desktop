@@ -14,14 +14,14 @@ import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 test('rôles de projet : déclarés au Studio, cités par une phase, attribués dans le projet', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Rôles');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rôles'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Rôles');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Rôles'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Rôles');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   // Studio : copie de la méthode par phases, deux rôles, pilote et décideur de la première phase.
   await rubrique(nav, 'Méthodes');
@@ -95,14 +95,14 @@ test('décideur d’un point de validation et de la clôture désigné au Studio
   const { app, page } = await launch(s);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Décideurs');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Décideurs'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Décideurs');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Décideurs'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Décideurs');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   // Brouillon préparé : deux rôles, un point sur la première étape qui cite un rôle retiré de la méthode (donnée manquante).
   const key = 'user.methode_decideurs';

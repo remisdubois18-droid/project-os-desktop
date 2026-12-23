@@ -32,14 +32,14 @@ export interface CollisionResult {
 /** Une collision, une réponse : le fichier ne remplace jamais une version ; une identité commune fait une nouvelle version. */
 export function classifyCollision(file: { key: string; name: string; version: string; checksum: string; uid: string | null }, facts: CollisionFacts): CollisionResult {
   const { key, name, version } = file;
-  const added = `La version ${version} de « ${key} » sera ajoutée à l’espace, publiée et non modifiable.`;
+  const added = `La version ${version} de « ${key} » sera ajoutée à l’Espace de travail, publiée et non modifiable.`;
   const same = facts.sameKey.find((v) => v.version === version);
   if (same) {
     if (same.status === 'draft') {
       return {
         install: 'conflict',
         collision: 'none',
-        message: `Un brouillon ${key} ${version} existe dans cet espace : il n’est pas remplacé. Importez sous un autre nom court, ou archivez ou renumérotez le brouillon.`,
+        message: `Un brouillon ${key} ${version} existe dans cet Espace de travail : il n’est pas remplacé. Importez sous un autre nom court, ou archivez ou renumérotez le brouillon.`,
       };
     }
     if (same.checksum === file.checksum) {
@@ -50,13 +50,13 @@ export function classifyCollision(file: { key: string; name: string; version: st
       return {
         install: 'conflict',
         collision: 'other_key',
-        message: `La version ${version} de « ${key} » existe déjà dans cet espace avec un contenu différent et la même origine : elle ne sera jamais remplacée, et ce fichier ne peut pas être importé sous un autre nom court.`,
+        message: `La version ${version} de « ${key} » existe déjà dans cet Espace de travail avec un contenu différent et la même origine : elle ne sera jamais remplacée, et ce fichier ne peut pas être importé sous un autre nom court.`,
       };
     }
     return {
       install: 'conflict',
       collision: 'none',
-      message: `La version ${version} de « ${key} » existe déjà dans cet espace avec un contenu différent : elle ne sera jamais remplacée. Importez sous un autre nom court.`,
+      message: `La version ${version} de « ${key} » existe déjà dans cet Espace de travail avec un contenu différent : elle ne sera jamais remplacée. Importez sous un autre nom court.`,
     };
   }
   if (facts.sameKey.length === 0) {
@@ -64,7 +64,7 @@ export function classifyCollision(file: { key: string; name: string; version: st
       return {
         install: 'conflict',
         collision: 'other_key',
-        message: `Cette méthode est déjà dans cet espace, sous le nom court « ${facts.otherKeyOfUid} » : elle ne peut pas être importée sous un autre nom court.`,
+        message: `Cette méthode est déjà dans cet Espace de travail, sous le nom court « ${facts.otherKeyOfUid} » : elle ne peut pas être importée sous un autre nom court.`,
       };
     }
     return { install: 'absent', collision: 'none', message: added };
@@ -74,13 +74,13 @@ export function classifyCollision(file: { key: string; name: string; version: st
       return {
         install: 'absent',
         collision: 'new_version',
-        message: `La version ${version} s’ajoute à la méthode « ${name} », déjà dans cet espace avec la même origine : les versions existantes ne changent pas. Elle sera publiée et non modifiable.`,
+        message: `La version ${version} s’ajoute à la méthode « ${name} », déjà dans cet Espace de travail avec la même origine : les versions existantes ne changent pas. Elle sera publiée et non modifiable.`,
       };
     }
     return {
       install: 'conflict',
       collision: 'other_method',
-      message: 'Une autre méthode utilise déjà ce nom court dans cet espace : elle n’a pas la même origine que ce fichier. Importez le fichier sous un autre nom court : la méthode existante ne change pas.',
+      message: 'Une autre méthode utilise déjà ce nom court dans cet Espace de travail : elle n’a pas la même origine que ce fichier. Importez le fichier sous un autre nom court : la méthode existante ne change pas.',
     };
   }
   return { install: 'absent', collision: 'unknown', message: added };
@@ -113,11 +113,11 @@ export function checkDependencies(
       continue;
     }
     const found = lookup(dep.typeKey);
-    if (!found) report.toCheck.push(`Le modèle de document « ${label} » n’est pas dans cet espace : la méthode est importée sans lui, à vérifier après l’import.`);
+    if (!found) report.toCheck.push(`Le modèle de document « ${label} » n’est pas dans cet Espace de travail : la méthode est importée sans lui, à vérifier après l’import.`);
     else if (!found.published.includes(dep.sha256)) {
-      report.blocking.push(`Le modèle de document « ${label} » de cet espace n’a pas le contenu attendu par cette méthode : le fichier n’est pas importé.`);
+      report.blocking.push(`Le modèle de document « ${label} » de cet Espace de travail n’a pas le contenu attendu par cette méthode : le fichier n’est pas importé.`);
     } else if (found.latest && !found.latest.includes(dep.sha256)) {
-      report.toCheck.push(`Une version plus récente du modèle de document « ${label} » existe dans cet espace : la méthode est importée, à vérifier après l’import.`);
+      report.toCheck.push(`Une version plus récente du modèle de document « ${label} » existe dans cet Espace de travail : la méthode est importée, à vérifier après l’import.`);
     }
   }
   return report;

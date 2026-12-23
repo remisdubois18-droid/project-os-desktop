@@ -37,7 +37,7 @@ Bouton **Détails** de l’extension :
 
 Chaque opération est inscrite au **Journal**.
 
-## Créer une extension depuis l’espace
+## Créer une extension depuis l’Espace de travail
 
 **Créer une extension…** (sous **Autres gestes**, en bas de la page) : cochez les méthodes et modèles à partager, donnez un **Nom de l’extension**, un
 **Identifiant** et un **Fichier de destination**, puis **Créer le fichier**. Les métadonnées identifiantes des modèles
@@ -52,15 +52,15 @@ sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application v
 
 À l’inspection, l’application affiche la **signature** (« Signée par … » ou « Non signée — non vérifiée ») et les
 **permissions demandées**. Vous accordez chaque permission une à une ; celles qui en ont une demandent une **Portée** (tout
-l’espace, un projet, un type d’objet ou un objet), et l’installation reste impossible tant qu’elle n’est pas choisie.
+l’Espace de travail, un projet, un type d’objet ou un objet), et l’installation reste impossible tant qu’elle n’est pas choisie.
 
 **Par défaut, une extension non signée est refusée**. Pour en installer une, décochez « Exiger une signature
-valide » dans la **Politique de signature de l’espace** ; elle exige alors une case d’acceptation supplémentaire et reste
+valide » dans la **Politique de signature de l’Espace de travail** ; elle exige alors une case d’acceptation supplémentaire et reste
 marquée « non vérifiée ».
 
 **Éditeur vérifié ou non reconnu.** Une signature prouve que le paquet n’a pas été modifié et qu’il est signé
 par une certaine clé ; elle ne prouve pas le nom d’éditeur que le paquet déclare (n’importe qui peut signer sous le nom
-« Mairie de … »). Seule une clé **approuvée** dans l’espace vaut « Éditeur vérifié », sous le nom donné à
+« Mairie de … »). Seule une clé **approuvée** dans l’Espace de travail vaut « Éditeur vérifié », sous le nom donné à
 l’approbation. Une autre clé est présentée comme « Signée par la clé … — **éditeur non reconnu** (nom déclaré par le
 paquet, non prouvé) ». Tant que la signature est exigée, l’installation d’une extension signée par une clé inconnue
 montre son **empreinte** (64 caractères, par groupes de quatre) et une case « L’empreinte est identique à celle que
@@ -75,13 +75,13 @@ une clé de la liste arrête ses extensions à code jusqu’à une nouvelle appr
 Permissions possibles, telles que les écrans les présentent :
 
 - **Lire des données** (dans la portée accordée). Une extension qui demande aussi l’accès au réseau pourrait envoyer ce
-  qu’elle lit : elle ne lit qu’**un seul projet à la fois**, jamais tout l’espace. Pour un autre projet,
+  qu’elle lit : elle ne lit qu’**un seul projet à la fois**, jamais tout l’Espace de travail. Pour un autre projet,
   **Choisir le projet à lire…** demande un nouvel accord, qui remplace le précédent et arrête l’exécution en cours. Un accord
-  donné avant cette règle sur tout l’espace, ou sur plusieurs projets, n’ouvre plus rien : choisissez un projet ;
+  donné avant cette règle sur tout l’Espace de travail, ou sur plusieurs projets, n’ouvre plus rien : choisissez un projet ;
 - **Proposer des écritures** : l’extension crée des **propositions**, qu’une personne valide ;
 - **Lire un fichier choisi** : chaque fichier est choisi par vous ;
 - **Réseau : hôtes déclarés** : hôte par hôte ; le réseau local demande un accord à part ;
-- **Panneaux** : afficher un panneau dans les écrans **Mon travail** et **Projets** de l’espace, ou dans l’écran d’un
+- **Panneaux** : afficher un panneau dans les écrans **Mon travail** et **Projets** de l’Espace de travail, ou dans l’écran d’un
   projet (texte, listes, tableaux, liens vers des objets lisibles) ;
 - **Planification** : exécutions à intervalle, de 15 minutes à 7 jours, sans valeur par défaut (le parcours testé
   choisit 30 minutes) ;
@@ -116,9 +116,9 @@ confirmation » avec l’élément modifié (A-1), le bouton **Voir l’historiq
 Les accords et les planifications d’une extension valent **pour ce poste seulement** : un accord donné sur un autre
 poste n’ouvre aucun droit ici.
 
-La **Politique de signature de l’espace** permet de fixer un plafond des permissions accordables.
+La **Politique de signature de l’Espace de travail** permet de fixer un plafond des permissions accordables.
 
-![Politique de l’espace](images/extensions-x3-02-politique.webp)
+![Politique de l’Espace de travail](images/extensions-x3-02-politique.webp)
 
 Lors d’une mise à jour, les accords à reconduire sont listés ; un accord `data.apply` est retiré si la nouvelle
 version relaie une IA. Un accord de lecture sur plusieurs projets est retiré si la nouvelle version joint le réseau.

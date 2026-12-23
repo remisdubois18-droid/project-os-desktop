@@ -145,7 +145,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
                 Les sauvegardes déjà faites ne sont pas modifiées.{' '}
                 {kind === 'audio'
                   ? 'Le fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.'
-                  : 'Le texte est effacé de la base de l’espace (effacement sécurisé).'}
+                  : 'Le texte est effacé de la base de l’Espace de travail (effacement sécurisé).'}
               </p>
               <Button
                 variant="danger"
@@ -172,7 +172,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
         {rule.auto ? (
           <>
             <p className="small">
-              Application automatique <strong>activée</strong> par {rule.auto.enabledBy} le {formatDateTime(rule.auto.enabledAt)} : la règle s’applique à chaque ouverture de l’espace.
+              Application automatique <strong>activée</strong> par {rule.auto.enabledBy} le {formatDateTime(rule.auto.enabledAt)} : la règle s’applique à chaque ouverture de l’Espace de travail.
               {rule.lastAutoRun ? ` Dernière application : ${formatDateTime(rule.lastAutoRun.at)}, ${plural(rule.lastAutoRun.deleted, 'élément supprimé', 'éléments supprimés')}.` : ''}
             </p>
             <Button size="sm" disabled={busy} onClick={() => run(async () => void (await call('recordings.setAutoRetention', { kind, enabled: false }), onSaved()))}>
@@ -194,7 +194,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
                   })
                 }
               >
-                Activer l’application automatique (à chaque ouverture de l’espace)
+                Activer l’application automatique (à chaque ouverture de l’Espace de travail)
               </Button>
             )}
           </>

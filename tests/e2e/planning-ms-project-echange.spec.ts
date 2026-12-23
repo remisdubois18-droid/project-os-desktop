@@ -44,13 +44,13 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Échange');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Echange'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Échange');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Echange'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Échange');
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Migration', methodKey: 'builtin.simple' })).id;
   const mk = (title: string, debut: string, echeance: string) => api<ItemLite>(page, 'items.create', { projectId, typeKey: 'action', title, fields: { debut, echeance } });
@@ -59,7 +59,7 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   await api(page, 'links.create', { projectId, fromId: B.id, toId: A.id, kind: 'depends_on' });
   await api(page, 'baselines.capture', { projectId, label: 'Planning validé' });
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Migration');
   await ongletProjet(page, 'Planning');

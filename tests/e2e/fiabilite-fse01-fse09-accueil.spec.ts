@@ -24,14 +24,14 @@ test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe dema
   const wsDir = join(s.workspaces, 'Partage');
   const lockDir = join(wsDir, '.project-os.lock');
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace partagé');
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace partagé');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     // Clé non gardée sur ce poste : la réouverture demandera le mot de passe.
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
-    await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace partagé');
-    await page.getByRole('button', { name: 'Changer d’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+    await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toContainText('Espace partagé');
+    await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
     await expect(page.locator('.recent-open', { hasText: 'Espace partagé' })).toBeVisible();
     await expect.poll(() => existsSync(lockDir), { timeout: 15_000 }).toBe(false);
     const nonce = randomUUID();
@@ -40,8 +40,8 @@ test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe dema
 
     await page.locator('.recent-open', { hasText: 'Espace partagé' }).click();
     const panel = page.locator('[data-lock-takeover]');
-    await panel.getByLabel('Je confirme que l’autre poste (compte « Camille ») n’utilise plus cet espace').check();
-    await panel.getByRole('button', { name: 'Reprendre l’espace sur ce poste' }).click();
+    await panel.getByLabel('Je confirme que l’autre poste (compte « Camille ») n’utilise plus cet Espace de travail').check();
+    await panel.getByRole('button', { name: 'Reprendre l’Espace de travail sur ce poste' }).click();
     // Le champ du mot de passe est là ; le verrou de l'autre poste n'a pas été touché.
     const prompt = page.locator('[data-workspace-key-prompt]');
     await expect(prompt.locator('[data-workspace-key-takeover]')).toContainText('rien n’est repris');
@@ -49,17 +49,17 @@ test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe dema
     expect(readdirSync(lockDir)).toEqual([`${nonce}.json`]);
     await shot(page, 'fiabilite-fse01-mot-de-passe-reprise', { hideNotifications: true });
     // Mot de passe faux : refus dit, verrou toujours intact.
-    await prompt.getByLabel('Mot de passe de l’espace').fill('pas le bon');
-    await prompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await prompt.getByLabel('Mot de passe de l’Espace de travail').fill('pas le bon');
+    await prompt.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await expect(page.locator('.banner-error').first()).toBeVisible();
     expect(readdirSync(lockDir)).toEqual([`${nonce}.json`]);
     // Bon mot de passe : reprise faite, inscrite au journal.
-    await prompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
-    await prompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
-    await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace partagé');
+    await prompt.getByLabel('Mot de passe de l’Espace de travail').fill('essai-chiffrement');
+    await prompt.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
+    await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toContainText('Espace partagé');
     expect(readdirSync(lockDir)).not.toContain(`${nonce}.json`);
     await rubrique(page, 'Journal');
-    await expect(page.locator('.history-audit-table tr', { hasText: 'Reprise de l’espace' })).toHaveCount(1);
+    await expect(page.locator('.history-audit-table tr', { hasText: 'Reprise de l’Espace de travail' })).toHaveCount(1);
 
     // FSE-09 : réglages tronqués à la relance : repris de la copie de secours, et dit.
     await app.close();
@@ -77,8 +77,8 @@ test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe dema
     ({ app, page } = await launch(s));
     const reset = page.locator('[data-settings-repaired]');
     await expect(reset).toHaveAttribute('data-settings-repaired', 'reset');
-    await expect(reset).toContainText('ils ont été réinitialisés. Vos espaces ne sont pas touchés');
-    await expect(reset.getByRole('button', { name: 'Rouvrir un espace…' })).toBeVisible();
+    await expect(reset).toContainText('ils ont été réinitialisés. Vos Espaces de travail ne sont pas touchés');
+    await expect(reset.getByRole('button', { name: 'Rouvrir un Espace de travail…' })).toBeVisible();
     await shot(page, 'fiabilite-fse09-reglages-reinitialises', { hideNotifications: true });
   } finally {
     await app.close();

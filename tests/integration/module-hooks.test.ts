@@ -141,8 +141,8 @@ describe('ouverture qui met l’espace à jour (EC-25)', () => {
     expect(info.modules).toContain('demo');
     // Étapes successives (la sauvegarde automatique du module « backup » précède le crochet de démonstration).
     const phases = statuses.map((s) => s?.phase ?? null).filter((p, i, all) => i === 0 || p !== all[i - 1]);
-    expect(phases).toEqual(['Préparation de la mise à jour de l’espace', 'Sauvegarde de sécurité avant mise à jour', 'Étape de démonstration', 'Mise à jour de l’espace', null]);
-    expect(statuses.at(-2)).toMatchObject({ phase: 'Mise à jour de l’espace', cancellable: false, detail: '1 évolution de la structure des données' });
+    expect(phases).toEqual(['Préparation de la mise à jour de l’Espace de travail', 'Sauvegarde de sécurité avant mise à jour', 'Étape de démonstration', 'Mise à jour de l’Espace de travail', null]);
+    expect(statuses.at(-2)).toMatchObject({ phase: 'Mise à jour de l’Espace de travail', cancellable: false, detail: '1 évolution de la structure des données' });
     expect((await v2.call('app.startup')).opening).toBeNull();
     // Plus rien à annuler.
     expect(await v2.call('workspace.cancelOpening')).toEqual({ cancelled: false });
@@ -201,7 +201,7 @@ describe('ouverture qui met l’espace à jour (EC-25)', () => {
     expect(statuses.at(-1)).toMatchObject({ cancelling: true });
     expect(await v2.call('workspace.cancelOpening')).toEqual({ cancelled: false });
     g.release();
-    await expect(opening).rejects.toMatchObject({ code: 'CANCELLED', message: expect.stringContaining('l’espace n’a pas été modifié') });
+    await expect(opening).rejects.toMatchObject({ code: 'CANCELLED', message: expect.stringContaining('l’Espace de travail n’a pas été modifié') });
     expect(statuses.at(-1)).toBeNull();
     expect(existsSync(join(dir, '.project-os.lock'))).toBe(false);
     v2.dispose();

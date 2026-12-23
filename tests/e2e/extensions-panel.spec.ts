@@ -72,12 +72,12 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
   }
   const { app, page } = await launch(s);
   if (codeRefusal === null) {
-    await page.getByLabel('Nom de l’espace').fill('Panneaux');
-    await page.getByLabel('Dossier de l’espace').fill(directory);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Panneaux');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(directory);
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await autoriserExtensionsNonSignees(page);
     const i = await api<{ checksum: string; signature: { fingerprint: string } }>(page, 'extensions.inspect', { path: ext });
@@ -85,11 +85,11 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     await api(page, 'extensions.setPolicy', { requireSignature: false, approvedPublishers: [{ fingerprint: i.signature.fingerprint, name: 'Éditeur de démonstration' }] });
     await api(page, 'extensions.install', { path: ext, checksum: i.checksum, grants });
   } else {
-    await page.getByLabel('Chemin d’un espace existant').fill(directory);
+    await page.getByLabel('Chemin d’un Espace de travail existant').fill(directory);
     await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
     // Espace préparé sous d'autres réglages (D-315) : son mot de passe est demandé une fois sur ce poste.
-    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
-    await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’Espace de travail').fill('essai-chiffrement');
+    await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     // L'application refuse d'installer une extension de panneau (ici une seconde, distincte) : `UNSUPPORTED`, texte de la règle.
     const other = buildCodeExtension(join(s.root, 'panneau-b.posext'), 'return 1;', { id: 'exemple.panneau_b', name: 'Panneau B', permissions: ['ui.panel'], sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' } });
     const ib = await api<{ checksum: string; installable: boolean }>(page, 'extensions.inspect', { path: other });

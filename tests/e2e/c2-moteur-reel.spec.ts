@@ -64,13 +64,13 @@ test('vrai moteur : silence, puis courte phrase en français si une voix de synt
   const speech = join(s.root, 'phrase.wav');
   if (tool) execFileSync(tool, ['-v', 'fr', '-w', speech, 'Bonjour à tous, la séance est ouverte.']);
   const { app, page } = await launch(s, { env: { POS_STT_ENGINE_DIR: ENGINE } });
-  await page.getByLabel('Nom de l’espace').fill('Espace moteur réel');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace moteur réel'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace moteur réel');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace moteur réel'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace moteur réel');
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });
   const m = (await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-10-01' })).meeting.id;

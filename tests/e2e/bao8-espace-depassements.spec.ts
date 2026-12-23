@@ -52,12 +52,12 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   const s = sandbox();
   const { app, page } = (await launch(s)) as { app: ElectronApplication; page: Page };
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Espace des dépassements');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace des dépassements'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace des dépassements');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace des dépassements'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const method = await publishMethod(page);
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet espace', methodKey: method.key, fields: {} });

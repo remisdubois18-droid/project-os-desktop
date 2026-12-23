@@ -28,12 +28,12 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 test('report d’une demande approuvée au planning : aperçu, confirmation, annulation, trace après relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Report au planning');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Report au planning'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Report au planning');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Report au planning'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Report au planning');
 
   // Méthode : copie de la méthode par phases avec le bloc `modules.changes` (réglé dans le Studio par `changements.spec.ts`).
@@ -51,7 +51,7 @@ test('report d’une demande approuvée au planning : aperçu, confirmation, ann
   const c = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: project.id, typeKey: 'changement', title: 'Sol instable', fields: { impact_delai: 3, justification: 'Étude de sol' } });
   await api(page, 'items.transition', { id: c.id, rev: c.rev, to: 'en_instruction' });
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Gymnase');
 

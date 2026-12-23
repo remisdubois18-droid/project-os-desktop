@@ -46,7 +46,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
       // l'exige, le pont aussi ; sans lui la clé ne serait gardée que sur ce poste. Les bancs d'essai hors bureau gardent
       // la création sans mot de passe (espace antérieur au chiffrement simulé).
       if (p.password === undefined && ctx.app.opts.desktop) {
-        throw new PosError('VALIDATION', 'Un nouvel espace a toujours un mot de passe : il sert à le rouvrir sur un autre poste et protège ses données. Choisissez-en un.', { field: 'password' });
+        throw new PosError('VALIDATION', 'Un nouvel Espace de travail a toujours un mot de passe : il sert à le rouvrir sur un autre poste et protège ses données. Choisissez-en un.', { field: 'password' });
       }
       await ctx.app.settleModules();
       return ctx.app.createWorkspace(p.directory, p.name, p.password, p.rememberOnStation === true);

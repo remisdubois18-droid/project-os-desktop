@@ -18,7 +18,7 @@ type Choice = 'default' | 'other' | 'none';
 export function setupDoneSentence(r: Pick<RetentionSetup, 'autoEnabled' | 'overdue'>, days: number | null): string {
   if (days === null) return 'Choix enregistré : sans limite de durée, rien n’est effacé. Vous pouvez le changer dans la rubrique « Enregistrements ».';
   const base = `Choix enregistré : ${days === RETENTION_DEFAULT_DAYS ? RETENTION_DEFAULT_LABEL : plural(days, 'jour', 'jours')} pour le son et pour les transcriptions.`;
-  const auto = r.autoEnabled.length > 0 ? ' Ce qui dépasse cette durée sera effacé à l’ouverture de l’espace ; chaque enregistrement dit sa date d’effacement.' : ' L’effacement se fera quand vous appliquerez la règle (rubrique « Enregistrements ») ; chaque enregistrement dit sa date.';
+  const auto = r.autoEnabled.length > 0 ? ' Ce qui dépasse cette durée sera effacé à l’ouverture de l’Espace de travail ; chaque enregistrement dit sa date d’effacement.' : ' L’effacement se fera quand vous appliquerez la règle (rubrique « Enregistrements ») ; chaque enregistrement dit sa date.';
   const late = r.overdue.length > 0
     ? ` ${r.overdue.map((o) => `${RETENTION_LABELS[o.kind]} : ${plural(o.count, 'élément dépasse', 'éléments dépassent')} déjà cette durée`).join(' ; ')} — rien n’a été effacé ; revoyez l’aperçu dans la rubrique « Enregistrements » avant d’activer l’effacement automatique.`
     : '';
@@ -79,7 +79,7 @@ export function RetentionFirstChoiceView({ onSaved }: { onSaved: (message: strin
             <input id={`${uid}-j`} value={justification} onChange={(e) => setJust(e.target.value)} />
           </FormField>
           <label className="recordings-check">
-            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’espace)
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’Espace de travail)
           </label>
         </>
       )}

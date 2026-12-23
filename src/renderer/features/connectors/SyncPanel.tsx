@@ -145,7 +145,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
           Synchronisation de « {connection.label} » appliquée : {plural(done.counts.toProject, 'ligne reportée', 'lignes reportées')} dans le projet{peer === 'source' ? '.' : `, ${done.counts.toFile} dans le fichier.`}
         </p>
         <CountsList counts={done.counts} />
-        {done.previousCopy && <p className="muted">Version précédente du fichier conservée dans l’espace : {done.previousCopy}</p>}
+        {done.previousCopy && <p className="muted">Version précédente du fichier conservée dans l’Espace de travail : {done.previousCopy}</p>}
         <div className="connectors-actions">
           <Button onClick={restart}>Nouvelle analyse</Button>
           <Button variant="ghost" onClick={onClose}>

@@ -26,11 +26,11 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
   await page.getByRole('button', { name: 'Ce que protège ce mot de passe' }).click();
   await expect(page.getByText('Il ne chiffre pas les fichiers', { exact: false })).toBeVisible();
   await expect(page.getByText('chiffre les données de vos projets', { exact: false })).toBeVisible();
-  await page.getByLabel('Nom de l’espace').fill('Espace de Claire');
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace de Claire');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill(PW);
   await page.locator('#ws-password2').fill(PW);
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de Claire');
   await app.close();
 
@@ -44,13 +44,13 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
 
   // Même poste : la réouverture du démarrage est refusée, la restauration est proposée.
   ({ app, page } = await launch(s));
-  await expect(page.getByText('Le dernier espace utilisé n’a pas pu être rouvert.')).toBeVisible();
+  await expect(page.getByText('Le dernier Espace de travail utilisé n’a pas pu être rouvert.')).toBeVisible();
   await expect(page.getByText(/sa base de données ne l’est pas : elle a pu être remplacée/)).toBeVisible();
   await expect(page.locator('[data-workspace-protect-prompt]')).toHaveCount(0);
   await shot(page, 'sec-n02-base-remplacee-refusee');
-  await page.getByPlaceholder('Chemin d’un espace existant').fill(dir);
+  await page.getByPlaceholder('Chemin d’un Espace de travail existant').fill(dir);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-  await expect(page.getByText(/Restaurez une sauvegarde de l’espace/).first()).toBeVisible();
+  await expect(page.getByText(/Restaurez une sauvegarde de l’Espace de travail/).first()).toBeVisible();
   await expect(page.locator('.sidebar-ws-name')).toHaveCount(0);
   await app.close();
   expect(existsSync(join(dir, KEY_FILE))).toBe(false);
@@ -59,21 +59,21 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
   // Poste neuf : protection seulement avec accord, après l'avertissement.
   const neuf = sandbox();
   ({ app, page } = await launch(neuf));
-  await page.getByPlaceholder('Chemin d’un espace existant').fill(dir);
+  await page.getByPlaceholder('Chemin d’un Espace de travail existant').fill(dir);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const prompt = page.locator('[data-workspace-protect-prompt]');
   await expect(prompt).toBeVisible();
-  await expect(prompt).toContainText('Si vous aviez déjà protégé cet espace par un mot de passe, ne l’ouvrez pas');
+  await expect(prompt).toContainText('Si vous aviez déjà protégé cet Espace de travail par un mot de passe, ne l’ouvrez pas');
   await expect(prompt).toContainText('Il ne chiffre pas les fichiers');
   await expect(prompt.getByLabel('Se souvenir sur ce poste')).not.toBeChecked();
   await shot(page, 'sec-n02-espace-non-protege');
-  await prompt.getByLabel('Nouveau mot de passe de l’espace').fill('nouveau-mot-de-passe');
+  await prompt.getByLabel('Nouveau mot de passe de l’Espace de travail').fill('nouveau-mot-de-passe');
   await prompt.getByLabel('Confirmer le mot de passe').fill('autre-mot-de-passe');
-  await prompt.getByRole('button', { name: 'Protéger et ouvrir l’espace' }).click();
+  await prompt.getByRole('button', { name: 'Protéger et ouvrir l’Espace de travail' }).click();
   await expect(prompt.getByRole('alert')).toContainText('ne sont pas identiques');
   expect(head(dir)).toBe('SQLite format 3');
   await prompt.getByLabel('Confirmer le mot de passe').fill('nouveau-mot-de-passe');
-  await prompt.getByRole('button', { name: 'Protéger et ouvrir l’espace' }).click();
+  await prompt.getByRole('button', { name: 'Protéger et ouvrir l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de Claire');
   expect(head(dir)).not.toBe('SQLite format 3');
   expect(readKeyFile(dir)?.password).not.toBeNull();

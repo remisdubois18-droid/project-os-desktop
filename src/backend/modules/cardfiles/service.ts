@@ -181,7 +181,7 @@ export class CardFileService {
 
   private async addFromSource(c: { item: Item; project: Project }, sourcePath: string): Promise<CardFileList> {
     const deps = this.deps;
-    if (!deps) throw new PosError('UNSUPPORTED', 'Le stockage des fichiers de l’espace n’est pas branché : pièce jointe impossible.');
+    if (!deps) throw new PosError('UNSUPPORTED', 'Le stockage des fichiers de l’Espace de travail n’est pas branché : pièce jointe impossible.');
     // Contrôles avant toute copie : rien n'est déposé si le fichier est refusé.
     if (!isAttachable(basename(sourcePath))) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
     if (isRefusedCardFileType(basename(sourcePath))) throw new PosError('VALIDATION', CARD_FILE_TYPE_REFUSAL); // ATQ-03 (décision du 21/12)
@@ -229,7 +229,7 @@ export class CardFileService {
           placed = true;
         } catch (e) {
           // Rien n'est posé, rien n'est enregistré.
-          throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la carte.`, { cause: ioCode(e) });
+          throw new PosError('INTERNAL', `La copie du fichier dans l’Espace de travail a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la carte.`, { cause: ioCode(e) });
         }
       } else {
         throw new PosError('NOT_FOUND', CARD_FILE_CONTENT_ABSENT_MESSAGE);

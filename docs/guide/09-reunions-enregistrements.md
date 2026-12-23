@@ -140,7 +140,7 @@ Onglet **Tenue** de la réunion :
   **non enregistrée** n’est gardée nulle part et se perd si l’application se ferme ; enregistrez-la. Ce que vous tapez dans la zone **Notes** ordinaire, en revanche,
   fait le compte rendu : ne confondez pas les deux zones. 
 - **Pièces jointes** : indiquez le **Chemin du fichier à joindre**, puis **Joindre**. Le fichier est copié dans
-  l’espace. Un fichier introuvable est signalé (« Fichier introuvable ou illisible. »).
+  l’Espace de travail. Un fichier introuvable est signalé (« Fichier introuvable ou illisible. »).
 - Si l’application se ferme avant l’enregistrement d’une saisie, elle la retrouve au retour : « Saisie non enregistrée
   retrouvée », bouton **Reprendre la saisie**.
 
@@ -169,7 +169,7 @@ en plein écran, s’il y en a un ; sinon dans une fenêtre ordinaire. Elle mont
 et le chronomètre**, sur fond noir, et l’état de la collecte pendant un enregistrement de la réunion : jamais vos notes, ni le point suivant, ni une donnée du projet, et on n’y saisit
 rien. **Suivant** et **Précédent** y changent le titre. **Écran noir** (ou la touche **Espace** ou **Échap** dans la
 fenêtre publique) masque tout ; la même commande rétablit l’affichage. **Arrêter la projection** ferme la fenêtre ;
-elle se ferme aussi quand vous quittez l’étape « Tenue », changez de réunion, changez ou fermez l’espace, ou fermez la
+elle se ferme aussi quand vous quittez l’étape « Tenue », changez de réunion, changez ou fermez l’Espace de travail, ou fermez la
 fenêtre principale. Sur un poste à deux écrans, contrôlez que la fenêtre publique s’ouvre sur l’écran voulu.
 
 **État de la collecte.** Quand le micro de la réunion enregistre, un bandeau fixe en bas de l’écran public le dit à la
@@ -355,7 +355,7 @@ envoyé tant que vous ne le décidez pas. Il est grisé, avec la raison dite, s�
 - **Rien n’est gardé ailleurs** : le résumé non repris n’est pas conservé (il n’apparaît pas dans les « Réponses gardées »
   du projet). Repris, il fait partie du compte rendu : la durée de conservation des transcriptions ne l’efface pas.
 
-> Limites : la **qualité** d’un résumé dépend du modèle d’IA branché : relisez-le toujours avant de le reprendre. Espace
+> Limites : la **qualité** d’un résumé dépend du modèle d’IA branché : relisez-le toujours avant de le reprendre. Espace de travail
 > individuel seulement.
 
 ### Exporter un compte rendu publié
@@ -365,11 +365,11 @@ Sous chaque version publiée, choisissez le **Format** (**Page web (HTML)** ou *
 - **Ranger dans la réunion** : une copie est jointe à la réunion (onglet Tenue, Pièces jointes), sous le nom
   `CR-<référence>-v<version>.html` ou `.docx`. Une seule copie par version et par format ; refaire l’export n’en ajoute pas.
   Le bouton est inactif si la réunion est en lecture seule ;
-- **Enregistrer sous…** : le fichier est écrit à l’emplacement que vous choisissez, **hors du dossier de l’espace**.
+- **Enregistrer sous…** : le fichier est écrit à l’emplacement que vous choisissez, **hors du dossier de l’Espace de travail**.
 
 Seules les versions publiées s’exportent, pas le brouillon.
 
-**Avec un modèle de l’organisation** (CR-MODELE) : si l’espace a au moins un modèle de compte rendu **publié** (chapitre 8,
+**Avec un modèle de l’organisation** (CR-MODELE) : si l’Espace de travail a au moins un modèle de compte rendu **publié** (chapitre 8,
 « Modèle de compte rendu de réunion »), cochez **Avec un modèle de l’organisation**, choisissez le **Modèle** et le
 **Format**. Le choix se fait à chaque export ; le modèle publié en dernier est proposé d’abord. Sans la case, l’export reste
 la page web ou le Word simple ci-dessus, inchangé (les courriels joignent toujours ce fichier simple).
@@ -402,7 +402,7 @@ Dans les deux panneaux, le texte du message est prérempli d’une phrase type, 
 phrase type » la rétablit).
 Vous pouvez noter l’**adresse d’un participant** (facultative) dans la liste des participants. À l’envoi, **Ajouter les
 participants** reprend les adresses connues et vous dit qui n’en a pas.
-La phrase préremplie est celle réglée pour le projet (rubrique **Communications**, sous **Texte d’envoi des comptes rendus**), sinon pour l’espace (page Connecteurs),
+La phrase préremplie est celle réglée pour le projet (rubrique **Communications**, sous **Texte d’envoi des comptes rendus**), sinon pour l’Espace de travail (page Connecteurs),
 sinon celle du produit ; sans pièce jointe, la phrase du produit sans pièce jointe.
 
 ## Examiner les propositions
@@ -487,17 +487,17 @@ avec le micro ou importer un fichier audio, transcrire. La rubrique **Enregistre
 
 Rubrique **Enregistrements** (partie **Portefeuille**) :
 
-- **Conservation** : tant qu’aucune durée n’a été choisie pour l’espace, le bloc **Combien de temps garder les
+- **Conservation** : tant qu’aucune durée n’a été choisie pour l’Espace de travail, le bloc **Combien de temps garder les
   enregistrements ?** propose **12 mois** (cochés d’avance), **Une autre durée** (en jours) ou **Sans limite : rien n’est
   effacé**, avec **Pourquoi cette durée (obligatoire)** (une phrase est proposée pour les 12 mois, à changer si besoin) et
-  la case **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’espace)**, décochée : sans elle,
+  la case **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’Espace de travail)**, décochée : sans elle,
   l’effacement se fait quand vous appliquez la règle.
   **Rien n’est réglé ni effacé tant que vous n’avez pas cliqué sur Valider cette durée** ; sans validation, les
   enregistrements sont gardés sans limite, comme avant. La durée choisie vaut pour le son et pour les transcriptions. Si
   des enregistrements dépassent déjà cette durée, rien n’est effacé et l’effacement automatique n’est pas activé : le
   message le dit, et l’aperçu se revoit d’abord (voir ci-dessous). Ce bloc ne revient plus une fois un choix fait, même
   « sans limite ».
-- Ensuite, le responsable de l’espace peut changer la **Durée (jours) — vide : aucune règle** séparément pour l’audio et
+- Ensuite, le responsable de l’Espace de travail peut changer la **Durée (jours) — vide : aucune règle** séparément pour l’audio et
   pour la transcription, avec une **Justification (finalité)** obligatoire (pour une règle jamais choisie, le champ propose
   365 jours). **Aperçu de ce qui serait supprimé** montre l’effet avant tout. Après **Appliquer la règle**, un encadré
   **Et les sauvegardes ?** dit quelles sauvegardes en gardent encore une copie (voir la partie Effacement et sauvegardes,
@@ -512,7 +512,7 @@ Rubrique **Enregistrements** (partie **Portefeuille**) :
 ### Date d’effacement de chaque enregistrement
 
 Quand une durée est réglée, chaque enregistrement dit sous son nom **Son :** « effacement prévu le … », avec la durée et
-« à la première ouverture de l’espace après cette date. » ; chaque transcription dit de même **Transcription :**
+« à la première ouverture de l’Espace de travail après cette date. » ; chaque transcription dit de même **Transcription :**
 « effacement prévu le … ». Si l’effacement automatique n’est pas activé, la phrase dit « effacement quand la règle sera
 appliquée » (rubrique **Enregistrements**). Une date dépassée est dite telle quelle (« durée de conservation dépassée
 depuis le … »). Sans durée, aucune date n’est affichée.
@@ -527,8 +527,8 @@ programmée réussit (la rotation efface au plus vingt sauvegardes par passage) 
 sont jamais remplacées. Celles que la rotation n’effacera jamais (ancien dossier de sauvegarde, mises à l’écart, en lecture
 seule ou modifiées) sont comptées à part : à effacer à la main ; celles d’un dossier injoignable au moment de l’effacement
 (clé débranchée, dossier absent) aussi, sans date : elles y sont peut-être encore. Les sauvegardes de sécurité faites
-avant une mise à jour de l’espace (sous-dossier « files/backup/auto ») : les 3 plus récentes sont gardées, les plus
-anciennes sont effacées après chaque mise à jour réussie de l’espace ; « Supprimer… » (page Sauvegarde) en retire une. Les copies faites à la
+avant une mise à jour de l’Espace de travail (sous-dossier « files/backup/auto ») : les 3 plus récentes sont gardées, les plus
+anciennes sont effacées après chaque mise à jour réussie de l’Espace de travail ; « Supprimer… » (page Sauvegarde) en retire une. Les copies faites à la
 main restent telles quelles. Project OS ne modifie aucune de ces sauvegardes et n’en efface que selon les règles ci-dessus :
 à vous de les effacer à la main si une personne demande l’effacement de sa voix.
 
@@ -541,7 +541,7 @@ Une fois la notice enregistrée, tant qu’aucune durée de conservation n’est
 Cochez « Les participants ont reçu l’information ci-dessus » : l’accord d’enregistrement est donné
 **à votre premier geste**, quand vous cliquez sur **Démarrer l’enregistrement** ou sur **Importer un fichier audio…**, jamais
 avant. La case est décochée après la décision. L’accord est aussi demandé pour un fichier que vous possédez déjà : il porte sur la
-conservation du son dans l’espace, et rien n’est décidé à votre place. **Retirer l’accord** (rubrique **Enregistrements**) est
+conservation du son dans l’Espace de travail, et rien n’est décidé à votre place. **Retirer l’accord** (rubrique **Enregistrements**) est
 toujours possible ; l’historique des accords est conservé.
 
 Formats acceptés à l’import : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac, 500 Mo au plus. **Les fichiers .mp4
@@ -727,7 +727,7 @@ au plus, aucun envoi, aucune synchronisation). Activer ou effacer la mesure lais
 
 ## Sondages et questionnaires
 
-La rubrique **Sondages** d’un projet (espace « Réunions et communication » du menu du projet) sert à recueillir des avis : satisfaction après une réunion, retour
+La rubrique **Sondages** d’un projet (volet « Réunions et communication » du menu du projet) sert à recueillir des avis : satisfaction après une réunion, retour
 d’expérience, choix d’une date, vote. Tout se fait sur le poste, sans serveur ni service en ligne.
 
 Un résultat de sondage est une **information** : il n’écrit jamais une décision. Une décision reste à saisir par une personne,
@@ -796,7 +796,7 @@ bulletins ne partent ni dans le fichier du projet, ni dans l’historique. Dépo
 - l’organisateur a pu lire les bulletins papier qu’il recopie ;
 - si tout le monde répond la même chose, chacun sait ce que chacun a répondu ;
 - un commentaire peut révéler son auteur (un nom, un style, un fait connu) ;
-- tant que le sondage est ouvert, une sauvegarde complète de l’espace contient les bulletins, sans nom ni date, et les
+- tant que le sondage est ouvert, une sauvegarde complète de l’Espace de travail contient les bulletins, sans nom ni date, et les
   garde après la clôture ; une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes faites
   entre deux bulletins, peut retrouver une réponse ;
 - si le poste est perdu avant la clôture, ses bulletins sont perdus ; restauré depuis une sauvegarde, il perd les
@@ -808,11 +808,11 @@ Autre limite, dite ici seulement :
   (projet rouvert, ou écriture d’un projet prêté acceptée par vous), et rien d’autre ne les supprime. Closez vos sondages
   anonymes avant de clore ou de prêter le projet.
 
-**Sauvegarde et export de l’espace.** Tant qu’un sondage anonyme est ouvert, une **sauvegarde complète** de l’espace faite
+**Sauvegarde et export de l’Espace de travail.** Tant qu’un sondage anonyme est ouvert, une **sauvegarde complète** de l’Espace de travail faite
 sur ce poste contient ses bulletins, sans nom ni date : l’écran du sondage ouvert le rappelle. Une sauvegarde faite
 à ce moment-là les garde, même après la clôture du sondage ; une sauvegarde faite après la clôture ne les contient plus.
 Gardez ces sauvegardes comme vous garderiez l’urne elle-même, ou faites vos sauvegardes après la clôture. L’**export des
-données de l’espace** (avec ou sans l’option qui masque les noms) ne contient pas les bulletins.
+données de l’Espace de travail** (avec ou sans l’option qui masque les noms) ne contient pas les bulletins.
 
 Retirer un sondage anonyme ouvert supprime les bulletins déjà déposés, sans les compter : l’écran le dit avant le retrait.
 
@@ -824,7 +824,7 @@ pour une note ou un nombre ; liste triée pour une date ; liste des textes pour 
 son nombre et de sa part.
 
 **Exporter** écrit un fichier CSV ou un classeur ODS à l’emplacement que vous choisissez (jamais dans le dossier de
-l’espace) :
+l’Espace de travail) :
 
 - **Synthèse** : une ligne par option ou par indicateur ;
 - **Commentaires seuls** : une ligne par texte, dans un ordre tiré au hasard à chaque export ;
@@ -843,7 +843,7 @@ Pour une personne qui répond **depuis un autre poste** (elle n’a pas besoin d
    L’application n’envoie rien : vous joignez vous-même le fichier.
 3. La personne, dans son application : rubrique **Sondages** d’un de ses projets, **Répondre à un questionnaire reçu**. Elle
    ouvre le fichier, saisit son nom et ses réponses, puis **enregistre son fichier de réponse** (`.posreponse`) et vous le
-   renvoie. Rien n’est enregistré dans son espace : seul ce fichier est écrit.
+   renvoie. Rien n’est enregistré dans son Espace de travail : seul ce fichier est écrit.
 4. Vous importez le fichier reçu par **Importer un fichier de réponse**. Le même fichier ne s’importe pas deux fois. Si une
    réponse existe déjà sous ce nom, l’écran propose de la remplacer, de garder les deux ou d’annuler l’envoi ; fermer cette
    fenêtre annule l’import.

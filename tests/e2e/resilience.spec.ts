@@ -32,13 +32,13 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
 
   // ---------------------------------------------------------------- Poste 1 : données puis sauvegarde
   let { app, page } = await launch(poste1);
-  await page.getByLabel('Nom de l’espace').fill('Espace DSI');
-  await page.getByLabel('Dossier de l’espace').fill(join(poste1.workspaces, 'Espace DSI'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace DSI');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(poste1.workspaces, 'Espace DSI'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
 
   await nouveauProjet(page);
@@ -105,7 +105,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
 
   // ---------------------------------------------------------------- Poste 2 : nouvelle installation
   ({ app, page } = await launch(poste2));
-  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon Espace de travail' })).toBeVisible();
   // Restauration directement depuis l'accueil, sans créer d'espace au préalable.
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
@@ -126,7 +126,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(restore.getByLabel('Nom de la copie')).toBeHidden();
   await shot(page, 'a-02-restauration');
   await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
-  const done = page.getByRole('dialog', { name: 'Espace restauré' });
+  const done = page.getByRole('dialog', { name: 'Espace de travail restauré' });
   await expect(done).toContainText(target);
   await expect(done).toContainText('restauré à l’identique');
   await done.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
@@ -194,9 +194,9 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   // le poste s'en souvient.
   const keyPrompt = page.locator('[data-workspace-key-prompt]');
   await expect(keyPrompt).toBeVisible();
-  await keyPrompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
+  await keyPrompt.getByLabel('Mot de passe de l’Espace de travail').fill('essai-chiffrement');
   await keyPrompt.getByLabel('Se souvenir sur ce poste').check();
-  await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+  await keyPrompt.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Actions');
@@ -218,7 +218,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(restoreCopy.getByRole('radio', { name: 'Comme copie' })).toBeChecked();
   await restoreCopy.getByLabel('Nom de la copie').fill('Espace DSI — essai');
   await restoreCopy.getByRole('button', { name: 'Restaurer', exact: true }).click();
-  const copyDone = page.getByRole('dialog', { name: 'Espace restauré' });
+  const copyDone = page.getByRole('dialog', { name: 'Espace de travail restauré' });
   await expect(copyDone).toContainText('Copie « Espace DSI — essai » de l’espace « Espace DSI »');
   await expect(copyDone).toContainText(copyTarget);
   await copyDone.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();

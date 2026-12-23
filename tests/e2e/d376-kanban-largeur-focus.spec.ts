@@ -27,13 +27,13 @@ test('Kanban : toute la largeur sur un grand écran ; un clic sur la carte lui d
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace Kanban');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace Kanban'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace Kanban');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace Kanban'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Projet large', methodKey: 'builtin.simple' });
     await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Préparer la recette', fields: { responsable: 'Camille Test' } });

@@ -29,7 +29,7 @@ export async function checkNewStationFolder(folderPath: string, workspaceDir: st
   // `documents.setFolder`).
   refuseBroadFolder(folder, 'le dossier des documents', 'Rien n’a été créé.', { allowRoot: true });
   if (isWithinDirectory(workspaceDir, folder) || isWithinDirectory(folder, workspaceDir)) {
-    throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’espace (et ne pas le contenir). Choisissez un autre dossier. Rien n’a été créé.', { path: folder });
+    throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’Espace de travail (et ne pas le contenir). Choisissez un autre dossier. Rien n’a été créé.', { path: folder });
   }
   const reason = await probeFolder(folder);
   if (reason !== null) throw new PosError('VALIDATION', `${reason} Choisissez un autre dossier ou rétablissez l’accès. Rien n’a été créé.`, { folder });

@@ -50,7 +50,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
 
 const barreParties = (page: Page): Locator => page.getByRole('navigation', { name: 'Parties de l’application' });
 /** Menu de la partie ouverte, avec la tête et le bas (« Aide ») de la barre ; jamais le menu du projet. */
-const menuPartie = (page: Page): Locator => page.getByRole('navigation', { name: 'Navigation de l’espace' }).locator('.sidebar-ws, [data-space-menu], .sidebar-bottom');
+const menuPartie = (page: Page): Locator => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).locator('.sidebar-ws, [data-space-menu], .sidebar-bottom');
 
 const pageDe = (cible: Page | Locator): Page => ('page' in cible && typeof cible.page === 'function' ? cible.page() : (cible as Page));
 

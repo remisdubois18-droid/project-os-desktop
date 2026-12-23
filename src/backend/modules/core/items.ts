@@ -60,7 +60,7 @@ export function toItem(r: ItemRow): Item {
   const fields = parseJson<FieldValues>(r.fields, {});
   if (Object.values(fields).some((value) => value !== null && typeof value !== 'string' && typeof value !== 'boolean' &&
       !(typeof value === 'number' && Number.isFinite(value)) && !(Array.isArray(value) && value.every((v) => typeof v === 'string')))) {
-    throw new PosError('WORKSPACE_INVALID', 'Les champs enregistrés de cet élément sont invalides. Rien n’a été modifié : conservez une copie de l’espace pour sa récupération.', { entityId: r.id, column: 'fields' });
+    throw new PosError('WORKSPACE_INVALID', 'Les champs enregistrés de cet élément sont invalides. Rien n’a été modifié : conservez une copie de l’Espace de travail pour sa récupération.', { entityId: r.id, column: 'fields' });
   }
   const origin = parseJson<Provenance>(r.origin, { kind: 'manual' });
   if (!['manual', 'proposal', 'import', 'connector'].includes(origin.kind)) {
@@ -133,7 +133,7 @@ export class ItemService {
     const { def, type } = ctx;
     if (!type) throw new PosError('WORKSPACE_INVALID', 'Le type enregistré de cet élément est absent de sa méthode. Rien n’a été modifié.', { entityId: item.id });
     const issues = applyFieldPatch([...type.fields, ...budgetToolReadFields(def, type.key)], {}, item.fields).issues;
-    if (issues.length) throw new PosError('WORKSPACE_INVALID', 'Les valeurs enregistrées ne correspondent plus à la méthode de cet élément. Rien n’a été modifié : conservez une copie de l’espace pour sa récupération.', { entityId: item.id, issues });
+    if (issues.length) throw new PosError('WORKSPACE_INVALID', 'Les valeurs enregistrées ne correspondent plus à la méthode de cet élément. Rien n’a été modifié : conservez une copie de l’Espace de travail pour sa récupération.', { entityId: item.id, issues });
     return item;
   }
 

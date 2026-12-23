@@ -134,14 +134,14 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
   let { app, page } = await lancer(s, wav);
   try {
     // 1. Espace et projet, par l’écran.
-    await page.getByLabel('Nom de l’espace').fill('Espace réunion');
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace réunion');
     await optionsCreation(page);
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace réunion');
     await nouveauProjet(page);
     await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -502,7 +502,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     expect(copie).not.toMatch(/à compléter/i);
 
     // 14. Traces : le Journal et la rubrique « Enregistrements » parlent français, sans clé technique.
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Journal');
     await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
     await expect(page.getByText('D-2 → R-1 (décision prise en réunion)').first()).toBeVisible();
@@ -525,14 +525,14 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace présences');
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace présences');
     await optionsCreation(page);
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace présences'));
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace présences'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await nouveauProjet(page);
     await page.getByRole('radio', { name: /Méthode simple/ }).check();

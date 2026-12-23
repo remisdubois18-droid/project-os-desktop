@@ -27,18 +27,18 @@ test('audit formats : export Office depuis la version et avertissement MPP visib
   process.env['FAKE_CONVERTER_OUTPUT_DIR'] = join(CORPUS_DIR, 'exports-office');
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Audit formats');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Audit formats'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Audit formats');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Audit formats'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Audit formats');
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet fictif formats', code: 'F', methodKey: 'test.documents' });
     await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte/note.docx'), title: 'Note à exporter' });
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Projet fictif formats');
     await ongletProjet(page, 'Documents', { exact: true });

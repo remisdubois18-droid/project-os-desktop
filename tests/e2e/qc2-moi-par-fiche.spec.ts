@@ -19,12 +19,12 @@ const bridgeCall = <T,>(page: Page, method: string, params?: unknown): Promise<T
   ) as Promise<T>;
 
 async function creerEspace(page: Page, dossier: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill('Essai');
-  await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Essai');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dossier);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 

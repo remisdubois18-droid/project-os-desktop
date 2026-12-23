@@ -18,14 +18,14 @@ test('UX-001 : fournisseur, connexion et nouvelle méthode conservent la saisie 
     await expect(garde).toBeHidden();
   };
   try {
-    await page.getByLabel('Nom de l’espace').fill('Gardes audit');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Gardes'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Gardes audit');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Gardes'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace', exact: true }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail', exact: true }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Gardes audit');
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     let dialog = page.getByRole('dialog').first();

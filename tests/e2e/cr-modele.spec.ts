@@ -33,13 +33,13 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   const modele = writeDocx(join(s.root, 'cr-mairie.docx'), [p('COMPTE RENDU {{ref}} — {{objet}}'), p('Participants : {{participants}}'), p('Faits : {{faits}}'), p('Version {{version}}'), '<w:sectPr/>'].join(''), 'Compte rendu');
 
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace CR');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace CR'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace CR');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace CR'));
   await page.getByLabel('Votre nom').fill('Léa Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace CR');
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte', methodKey: 'builtin.simple' });
   const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de lancement', date: '2026-11-02' });
@@ -50,7 +50,7 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   await api(page, 'meetings.publishMinutes', { meetingId });
 
   // 1. Écran des modèles : import d'un modèle de compte rendu (sans méthode), puis modèle neutre proposé à côté.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
   const section = page.locator('[data-minutes-templates]');
   await section.getByRole('button', { name: 'Importer un modèle de compte rendu…' }).click();

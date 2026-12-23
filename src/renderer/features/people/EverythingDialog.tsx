@@ -97,7 +97,7 @@ export function EverythingDialog({ person, onClose }: { person: PersonRecord; on
         </MoreHelp>
       </div>
       <ErrorBanner error={found.error ?? error} />
-      {!r && !found.error && <Spinner label="Recherche dans tout l’espace…" />}
+      {!r && !found.error && <Spinner label="Recherche dans tout l’Espace de travail…" />}
       {r && (
         <>
           <p role="status" data-people="tout-total">

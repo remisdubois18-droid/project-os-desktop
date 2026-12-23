@@ -47,12 +47,12 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Budget et ressources');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Budget et ressources'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Budget et ressources');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Budget et ressources'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.bao8r', name: 'Méthode budget et ressources' });
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: withRecommendedFinance(draft.definition) });

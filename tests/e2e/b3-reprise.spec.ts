@@ -27,13 +27,13 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 
 async function setup(s: Sandbox) {
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace reprise');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace reprise'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace reprise');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace reprise'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace reprise');
   await api(page, 'methods.importDefinition', { definition: repriseMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Moderniser l’intranet', responsable: 'Camille' } });

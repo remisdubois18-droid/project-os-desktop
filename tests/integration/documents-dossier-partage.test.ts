@@ -51,7 +51,7 @@ afterEach(() => env.cleanup());
 describe('réglage du dossier', () => {
   it('par défaut les documents sont dans l’espace ; le dossier est refusé dans l’espace, relatif, ou introuvable', async () => {
     expect(await app.call('documents.getFolder', {})).toEqual({ folder: null, status: 'none', message: null, notInBackups: 0 });
-    expect(await codeOf(app.call('documents.setFolder', { folderPath: join(dir, 'files') }))).toMatch(/^VALIDATION: .*en dehors du dossier de l’espace/);
+    expect(await codeOf(app.call('documents.setFolder', { folderPath: join(dir, 'files') }))).toMatch(/^VALIDATION: .*en dehors du dossier de l’Espace de travail/);
     expect(await codeOf(app.call('documents.setFolder', { folderPath: 'relatif/partage' }))).toMatch(/^VALIDATION: .*chemin complet/);
     expect(await codeOf(app.call('documents.setFolder', { folderPath: join(env.root, 'absent') }))).toMatch(/^VALIDATION: .*injoignable.*introuvable/);
     expect((await app.call('documents.checkFolder', { folderPath: join(env.root, 'absent') })).status).toBe('unreachable');

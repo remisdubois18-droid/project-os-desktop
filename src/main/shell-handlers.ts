@@ -188,7 +188,7 @@ export function createConfirmPath(
         noLink: true,
         title: text.title,
         message: text.message,
-        detail: `${path}\n\nCet emplacement est hors de l’espace et n’a pas été choisi dans une fenêtre « Ouvrir » ou « Enregistrer ». N’autorisez que si vous venez de le demander.`,
+        detail: `${path}\n\nCet emplacement est hors de l’Espace de travail et n’a pas été choisi dans une fenêtre « Ouvrir » ou « Enregistrer ». N’autorisez que si vous venez de le demander.`,
       };
       const w = getWindow() ?? undefined;
       const answer = w ? await dialogs.showMessageBox(w, box) : await dialogs.showMessageBox(box);
@@ -291,7 +291,7 @@ export function createShellHandlers(
       const documentsDir = getDocumentsDir();
       // Un chemin réseau hors de ces dossiers est refusé sur son texte, sans contacter le serveur (SAP-02).
       if (!isWithinAnyRoot(p.path, [dir, documentsDir, projectFolderOf(p.path)])) {
-        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert, de son dossier des documents ou d’un dossier de projet, peuvent être ouverts ainsi.');
+        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’Espace de travail ouvert, de son dossier des documents ou d’un dossier de projet, peuvent être ouverts ainsi.');
       }
       // Un document voyage entre postes : un programme déposé comme « document » ne doit jamais être lancé par un clic. Refus
       // avant tout appel au système, y compris pour un document reçu avant ce refus ou un lien vers un programme (SEC-OUVERTURE-PROGRAMMES).
@@ -309,7 +309,7 @@ export function createShellHandlers(
       const folder = projectFolderOf(p.path);
       const shown = folder !== null && (relationOf(p.path, folder) === 'same' || isWithinAnyRoot(p.path, [folder]));
       if (!shown && !canShowItemInFolder(p.path, getWorkspaceDir(), tmpdir(), getDocumentsDir())) {
-        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace ouvert ou les aperçus produits par l’application peuvent être montrés ainsi.');
+        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’Espace de travail ouvert ou les aperçus produits par l’application peuvent être montrés ainsi.');
       }
       shell.showItemInFolder(resolve(p.path));
       return null;

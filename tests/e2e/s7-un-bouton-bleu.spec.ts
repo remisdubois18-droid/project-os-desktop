@@ -47,15 +47,15 @@ test('C1 : au plus un bouton bleu sur chaque page ; NOV-22 : phrases courtes, sa
   test.setTimeout(900_000);
   const s = sandbox();
   let { app, page } = await launch(s);
-  await expect(page.getByLabel('Nom de l’espace')).toBeVisible();
+  await expect(page.getByLabel('Nom de l’Espace de travail')).toBeVisible();
   await fenetre(app, 1366, 768, 1);
   await mesurer(page, 'Ouverture / premier lancement');
 
-  await page.getByLabel('Nom de l’espace').fill('Bureau Projets');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Bureau Projets');
   await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Bureau Projets');
   await mesurer(page, 'Ouverture / espace neuf');
   const plusTard = page.getByRole('button', { name: 'Plus tard' });

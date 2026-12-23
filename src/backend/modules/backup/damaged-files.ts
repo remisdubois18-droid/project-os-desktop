@@ -192,7 +192,7 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
     requireConfinedPath(staged.path, directory);
     const realRoot = realpathSync(directory);
     const rel = relative(realRoot, realpathSync(dirname(target)));
-    if (rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Le dossier de la pièce sort de l’espace : rien n’a été remplacé.', { path: expected.path });
+    if (rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Le dossier de la pièce sort de l’Espace de travail : rien n’a été remplacé.', { path: expected.path });
     // V-09 : espace repris ailleurs pendant la copie : la pièce n'est pas posée.
     session.requireLockOwned();
     // Ancienne pièce rendue modifiable (Windows refuse de remplacer un fichier en lecture seule), puis remplacée d'un geste.
@@ -261,7 +261,7 @@ export function declareFileLost(session: WorkspaceSession, path: string): { decl
       refused.problem === 'unreadable'
         ? `La pièce « ${label.title} » est présente mais illisible (accès refusé ou fichier retenu par un antivirus) : attendez la fin de l’analyse ou rendez-lui l’accès, puis vérifiez les fichiers. Elle n’a pas été déclarée perdue.`
         : refused.problem === 'link' || refused.problem === 'not_file'
-          ? `Un lien ou un dossier a pris la place de la pièce « ${label.title} » : retirez-le du dossier de l’espace, puis réessayez. Elle n’a pas été déclarée perdue.`
+          ? `Un lien ou un dossier a pris la place de la pièce « ${label.title} » : retirez-le du dossier de l’Espace de travail, puis réessayez. Elle n’a pas été déclarée perdue.`
           : `La pièce « ${label.title} » ne bloque pas la sauvegarde : remplacez-la si vous en retrouvez une copie.`,
       { path },
     );
@@ -330,11 +330,11 @@ export function explainBackupRefusal(db: Db, e: unknown): unknown {
     }
   }
   const label = pieceLabel(labelOf(db, piece), piece);
-  const what = problem === 'missing' ? 'est absente du dossier de l’espace' : problem === 'altered' ? 'ne correspond plus à ce qui a été enregistré' : 'ne peut pas être lue (accès refusé ou fichier retenu par un antivirus)';
+  const what = problem === 'missing' ? 'est absente du dossier de l’Espace de travail' : problem === 'altered' ? 'ne correspond plus à ce qui a été enregistré' : 'ne peut pas être lue (accès refusé ou fichier retenu par un antivirus)';
   const exit =
     problem === 'unreadable'
       ? 'Attendez la fin de l’analyse de l’antivirus ou rendez l’accès au fichier, puis recommencez.'
-      : 'Ouvrez « Fichiers à vérifier », en tête de l’espace : remplacez-la depuis une sauvegarde ou par le fichier d’origine, ou, si vous n’en avez aucune copie, choisissez « Je n’ai aucune copie » ; la sauvegarde de tout le reste sera alors possible.';
+      : 'Ouvrez « Fichiers à vérifier », en tête de l’Espace de travail : remplacez-la depuis une sauvegarde ou par le fichier d’origine, ou, si vous n’en avez aucune copie, choisissez « Je n’ai aucune copie » ; la sauvegarde de tout le reste sera alors possible.';
   return new PosError('WORKSPACE_INVALID', `Sauvegarde refusée : la pièce conservée ${label} ${what}. Une sauvegarde n’enregistre jamais une pièce abîmée comme bonne. ${exit} Rien n’a été écrit.`, {
     ...(e.details as object),
     filesToCheck: true,

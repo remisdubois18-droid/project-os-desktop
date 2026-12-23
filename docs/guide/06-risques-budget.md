@@ -4,7 +4,7 @@
 
 
 > **Les risques sont actifs dans les deux méthodes fournies**, **le budget aussi** depuis la Méthode simple 1.12.0 et la Méthode par phases 1.10.0 : rubrique
-> **Budget** dans l’espace « Budget et achats », lignes budgétaires (catégorie, montants prévu, commandé et payé), encart **Budget** au tableau de
+> **Budget** dans le volet « Budget et achats », lignes budgétaires (catégorie, montants prévu, commandé et payé), encart **Budget** au tableau de
 > bord et colonne Budget du portefeuille ; l’enveloppe est le **Budget envisagé** de la fiche. Dans la Méthode par phases,
 > une commande ou une facture reliée à une ligne y est comptée. Aucun seuil d’alerte n’est imposé. Pour aller plus loin
 > (seuil d’alerte, nature, devis, dépense sur plusieurs années, charge), réglez le module dans le Studio (onglet **Modules**,
@@ -32,7 +32,7 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ## RAID : risques, actions, problèmes, décisions
 
-La rubrique **RAID** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
+La rubrique **RAID** d’un projet (volet « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
 **décisions** et les **actions**. Il apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
 RAID.
 
@@ -292,7 +292,7 @@ factures non annulées dont le champ « Ligne budgétaire » désigne une ligne 
 ### Exporter le budget
 
 Le bouton **Exporter…** de l’onglet Budget écrit le budget en **PDF** (A4 paysage) ou en classeur **Excel** (`.xlsx`),
-à l’emplacement choisi (jamais dans le dossier de l’espace ; un fichier existant n’est remplacé que si vous le
+à l’emplacement choisi (jamais dans le dossier de l’Espace de travail ; un fichier existant n’est remplacé que si vous le
 confirmez). Le fichier reprend, par blocs : les chiffres du budget, la prévision, les alertes, les tableaux par année,
 par nature, par catégorie et par état, les lignes, et l’explication des calculs. Le classeur n’a qu’une feuille.
 
@@ -563,12 +563,12 @@ nom à jour partout, si bien que **Mon travail** garde toutes ses tâches ; une 
 autre personne dans ces champs, ou fusionnez). « C’est moi » marque votre propre fiche, celle que suivent Mon travail, vos temps passés, vos jours de
 travail et les champs « personne » (par défaut, la fiche qui porte le nom de votre profil).
 
-**Tout ce qui la concerne.** Ce bouton, sur chaque personne de la liste, cherche son nom et ses autres écritures dans tout l’espace : champs,
+**Tout ce qui la concerne.** Ce bouton, sur chaque personne de la liste, cherche son nom et ses autres écritures dans tout l’Espace de travail : champs,
 commentaires, notes, comptes rendus, Journal. La fenêtre montre ce qui est trouvé, par famille. **Enregistrer l’export chiffré…** écrit la liste
 complète dans un fichier protégé par le mot de passe que vous choisissez ; **Ouvrir un export déjà enregistré** en refait une page lisible, à relire et à
 imprimer. C’est la réponse à une demande d’accès d’une personne à ses données. **La recherche se fait par le nom** : un surnom, une faute de frappe, un
 prénom seul ou des initiales ne sont pas trouvés, et un homonyme peut l’être à tort. Le texte des pièces jointes est lu quand leur format le permet ; la
-fenêtre nomme celles qui n’ont pas pu l’être. Le son et les images ne sont pas cherchés. Le résultat est donc **à relire par une personne** avant d’être remis. Rien n’est modifié dans l’espace.
+fenêtre nomme celles qui n’ont pas pu l’être. Le son et les images ne sont pas cherchés. Le résultat est donc **à relire par une personne** avant d’être remis. Rien n’est modifié dans l’Espace de travail.
 
 Quand un même nom est écrit de deux façons (« J. Martin » et « Jean Martin », ou une différence de casse, d’accents, de ponctuation), Project OS **propose**
 de les fusionner : au-dessus de la charge du projet, de la charge partagée du portefeuille, et dans la liste des personnes. **Rien n’est jamais fusionné
@@ -586,7 +586,7 @@ Il vaut pour ces deux noms **écrits ainsi** : si l’un est renommé, ou fusion
 
 Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille) ; la liste et les « personnes distinctes » sont **gardées sur ce poste**.
 
-La liste est **commune à l’espace**, pas à un projet. **Retirer** une personne efface aussi ses autres écritures, avec le
+La liste est **commune à l’Espace de travail**, pas à un projet. **Retirer** une personne efface aussi ses autres écritures, avec le
 nom de qui avait confirmé chaque fusion et la date : **rien n’en garde la trace** (aucune ligne au Journal, aucun
 historique), et cela ne se défait pas — il faut réinscrire la personne et refaire chaque fusion. Les éléments des projets,
 les capacités, les jours de travail et les « personnes distinctes » ne sont pas modifiés. Confirmer une fusion et retirer une personne passent
@@ -676,7 +676,7 @@ période « à viser » n’est jamais une alerte sur la personne. Les gestes :
 - **Viser** une période finie qui porte au moins un temps : ses jours sont **verrouillés** pour la personne — ses cases
   sont désactivées, et une saisie est refusée avec la phrase « Période visée le … par … : demandez le retrait du visa »,
   temps tardif sur un élément terminé compris. La réestimation du reste à faire n’est pas verrouillée. Vous êtes seul
-  dans l’espace : vous visez aussi vos propres temps, et la trace le dit.
+  dans l’Espace de travail : vous visez aussi vos propres temps, et la trace le dit.
 - **Retirer le visa** : la période redevient « à viser » et se corrige ;
 - **Refuser**, avec un **motif obligatoire** d’une ligne (500 caractères au plus) : la personne lit le motif dans sa feuille de temps ; la période
   n’est pas verrouillée ; dès qu’un temps de cette période est saisi, corrigé ou retiré, le refus est levé et la période repasse « à viser ».
@@ -915,7 +915,7 @@ ligne seulement, sans alerte du projet ni total modifié. Voir « Par année et 
 
 ## Analyses du projet
 
-La rubrique **Analyses** (espace « Tableau de bord » du menu du projet) range des analyses du projet, **selon la méthode** du projet. Une analyse est un
+La rubrique **Analyses** (volet « Tableau de bord » du menu du projet) range des analyses du projet, **selon la méthode** du projet. Une analyse est un
 **instantané** saisi par une personne : rien n’y est recalculé seul, rien n’y est décidé, rien n’est écrit dans le registre des décisions.
 
 **Où l’onglet apparaît.** Il est présent :
@@ -927,7 +927,7 @@ La rubrique **Analyses** (espace « Tableau de bord » du menu du projet) range 
 - dans tout projet qui **a déjà des analyses**, archivées comprises : aucune analyse n’est cachée.
 
 Il est **absent par défaut** des méthodes simples fournies avec le logiciel (Méthode simple, Méthode par phases, Méthode vierge, Tableau libre) et
-des méthodes de l’espace qui n’ont pas la case : un onglet de plus peut alourdir une méthode simple, surtout pour une personne qui débute.
+des méthodes de l’Espace de travail qui n’ont pas la case : un onglet de plus peut alourdir une méthode simple, surtout pour une personne qui débute.
 
 Une **copie** d’une méthode de la bibliothèque faite dans le Studio garde l’onglet : la case y arrive cochée (décochez-la si les projets de la
 copie n’en ont pas besoin).
@@ -990,7 +990,7 @@ copie n’en ont pas besoin).
   - **Exporter en PDF…** : choisissez l’emplacement ; le PDF (A4 portrait) reprend la **version enregistrée** (le bouton attend que vos
     modifications soient enregistrées) : sections, retour sur investissement, cumul par année, définitions et, si une matrice est citée, son
     classement avec la phrase « Ce score aide à comparer ; il ne décide pas. ». Une matrice citée archivée ou absente est dite par une phrase,
-    sans ses scores ; un dossier archivé s’exporte, avec la mention « archivée ». Le fichier n’est jamais écrit dans le dossier de l’espace ;
+    sans ses scores ; un dossier archivé s’exporte, avec la mention « archivée ». Le fichier n’est jamais écrit dans le dossier de l’Espace de travail ;
     un fichier existant n’est remplacé que si vous le confirmez. Le PDF n’a pas de graphique : le cumul est un tableau.
 
 Bornes (refus expliqué) : titre de 200 signes au plus ; ligne de 500 signes au plus ; 50 lignes par case d’une SWOT ; 50 catégories d’une Pareto, aux

@@ -222,13 +222,13 @@ describe('F2 — refus : rien n’est écrit', () => {
   it('projet inconnu, identifiant d’un autre espace', async () => {
     kit = await depositKit();
     const other = await call(kit.marie.app, 'projects.create', { name: 'Chez Marie', code: 'MAR', methodKey: 'builtin.simple' });
-    await refusedWithoutWriting(kit.deposit(kit.paul.app, '01a00000-0000-7000-8000-000000000000'), { code: 'NOT_FOUND', message: /n’existe pas dans cet espace/ });
-    await refusedWithoutWriting(kit.deposit(kit.paul.app, other.id), { code: 'NOT_FOUND', message: /n’existe pas dans cet espace/ });
+    await refusedWithoutWriting(kit.deposit(kit.paul.app, '01a00000-0000-7000-8000-000000000000'), { code: 'NOT_FOUND', message: /n’existe pas dans cet Espace de travail/ });
+    await refusedWithoutWriting(kit.deposit(kit.paul.app, other.id), { code: 'NOT_FOUND', message: /n’existe pas dans cet Espace de travail/ });
   });
   it('identifiants forgés : chemin, vide, majuscules, 36 signes non conformes, trop long', async () => {
     kit = await depositKit();
     for (const id of ['../x', '..\\x', '../../etc/passwd', 'zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz', kit.seed.projectId.toUpperCase(), `${kit.seed.projectId} `, 'projets-partages']) {
-      await refusedWithoutWriting(kit.deposit(kit.paul.app, id), { message: /n’existe pas dans cet espace/ });
+      await refusedWithoutWriting(kit.deposit(kit.paul.app, id), { message: /n’existe pas dans cet Espace de travail/ });
     }
     // Vide ou trop long : refusé dès le contrat des paramètres.
     for (const id of ['', 'x'.repeat(65)]) await refusedWithoutWriting(kit.deposit(kit.paul.app, id), { code: 'VALIDATION' });

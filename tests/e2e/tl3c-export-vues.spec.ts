@@ -34,13 +34,13 @@ const TITLES = ['Rapport budget annuel', 'Budget prévisionnel', 'Réunion équi
 async function start(s: Sandbox) {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Export');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Export'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Export');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Export'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   return { app, page };
 }
@@ -415,13 +415,13 @@ test('Kanban en étapes fixes (méthode simple) : les deux nombres sont ceux de 
   const s = sandbox();
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Etapes');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Etapes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Etapes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Etapes'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

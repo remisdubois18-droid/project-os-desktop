@@ -61,13 +61,13 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace tablettes');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace tablettes'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace tablettes');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace tablettes'));
     await page.getByLabel('Votre nom').fill('Claire');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace tablettes');
     // Décor : méthode, projet, réunion, ordre du jour, compte rendu en notes.
     await api(page, 'methods.importDefinition', { definition: hybride_1_3_0 });
@@ -79,7 +79,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await api(page, 'items.create', { projectId: project.id, typeKey: 'decision', title: 'Fournisseur retenu : Tabléo' });
 
     // Fournisseur local simulé, activé avec l'accord de Claire pour « Réunion — actions ».
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');

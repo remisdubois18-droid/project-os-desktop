@@ -193,7 +193,7 @@ describe('sauvegardes qui gardent un élément effacé (lecture seule)', () => {
     const lines = erasedCopiesSentences(v);
     expect(lines[0]).toMatch(/^Les sauvegardes faites avant le 18\/12\/2026 à \d\d:\d\d contiennent encore ce qui a été effacé/);
     expect(lines.join(' ')).toMatch(/Aucune sauvegarde programmée n’est réglée/);
-    expect(lines.join(' ')).toMatch(/1 sauvegarde de sécurité faite avant une mise à jour de l’espace en garde une copie \(du 02\/11\/2026\)/);
+    expect(lines.join(' ')).toMatch(/1 sauvegarde de sécurité faite avant une mise à jour de l’Espace de travail en garde une copie \(du 02\/11\/2026\)/);
     expect(lines.at(-1)).toBe('Les copies faites à la main restent telles quelles (la dernière notée au Journal date du 17/12/2026).');
     // Rien n'a été touché.
     expect(readFileSync(old)).toEqual(before);
