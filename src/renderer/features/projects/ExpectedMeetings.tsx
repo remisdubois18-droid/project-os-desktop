@@ -51,7 +51,7 @@ export function ExpectedMeetings({ ctx, phaseKey }: { ctx: ProjectContext; phase
   const model = interpretMethod(ctx.method.definition);
   const overview = useQuery(() => call('phases.overview', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.rev], (n) => n.some((x) => x.projectId === ctx.project.id));
   const views = overview.data?.expected?.meetings;
-  const rows = overview.loading && !overview.data ? [] : expectedMeetingRows(model, ctx.items, views, phaseKey);
+  const rows = !overview.data ? [] : expectedMeetingRows(model, ctx.items, views, phaseKey);
   if (rows.length === 0) return null;
   const def = ctx.method.definition;
   const pointLabel = (id: string) => model.phases.flatMap((p) => p.points).find((p) => p.id === id)?.label ?? 'point de validation';

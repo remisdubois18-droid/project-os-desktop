@@ -4,9 +4,10 @@
  * pas la pièce est refusé, puis « Remplacer depuis une sauvegarde… » remet la pièce et le panneau disparaît.
  */
 import { expect, test } from '@playwright/test';
-import { appendFileSync, chmodSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { choisirFichier, launch, sandbox, shot } from './app';
+import { seulContenuGarde } from './helpers/magasin';
 import { appelPont } from './helpers/pont';
 
 test('pièce conservée abîmée : espace ouvert, pièce nommée, remplacée depuis une sauvegarde', async () => {
@@ -34,15 +35,7 @@ test('pièce conservée abîmée : espace ouvert, pièce nommée, remplacée dep
   await app.close();
 
   // Un octet ajouté à la version conservée, application fermée (antivirus, outil de synchronisation…).
-  const fichiers = (d: string, out: string[] = []): string[] => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) fichiers(p, out);
-      else out.push(p);
-    }
-    return out;
-  };
-  const piece = fichiers(join(dossier, 'files', 'documents')).find((f) => f.split(/[\\/]/).includes('versions'))!;
+  const piece = seulContenuGarde(dossier);
   chmodSync(piece, 0o644);
   appendFileSync(piece, 'x');
 

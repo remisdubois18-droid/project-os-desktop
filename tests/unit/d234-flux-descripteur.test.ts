@@ -251,6 +251,7 @@ describe('copyFileAtomic — ordre interne gardé', () => {
   const spec: Array<['fs' | 'promises', string]> = [
     ['fs', 'mkdirSync'],
     ['fs', 'lstatSync'],
+    ['fs', 'open'],
     ['promises', 'open'],
   ];
   const kinds = (calls: string[], target: string) =>

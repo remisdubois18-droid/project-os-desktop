@@ -40,6 +40,7 @@ import { awayFromQueue } from '../../shared/call-place';
 import { sharedFolders } from '../../shared/folders';
 import { locationOf } from '../../shared/location';
 import { asideEvents, comesBack, droppedEvents, forgetFileAside, leavesPlace, liveEvent, returningVersions, settleAsideFiles } from '../../workspace/aside-events';
+import { keptDocument } from '../../workspace/document-contents';
 import { checkFileOnDisk, documentsFolderOf, sharedDocumentPath, writeDeclaredLost } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { applyProjectFile } from '../projectfile/apply';
@@ -312,6 +313,7 @@ export class ProjectTakeOver {
     const reason = this.holds(shown) ? null : motiveOf(motive);
     const here = this.here(projectId);
     if (here === null && choice.kind === 'here') throw changed();
+    const wanted = this.keys.keyIdOf(shown.marker.folderId);
 
     let chosen: ReadFile | null = null;
     const { file, bytes, ring, survey, holder } = await this.reach(shown, async (dir) => {
@@ -338,7 +340,8 @@ export class ProjectTakeOver {
     const next = this.keys.onlyReads(file, held) ? ring.successor() : null;
     const act = new Taking(this, shown, next ?? ring, survey, new Set(seen));
     const inTx = (names: readonly BoundFile[], stored: boolean) => {
-      if (this.keys.onlyReads(file, held) !== (next !== null)) throw changed();
+      // Clé renouvelée pendant la reprise : la suite d'ici a pu être fermée avec celle d'avant.
+      if (this.keys.keyIdOf(shown.marker.folderId) !== wanted || this.keys.onlyReads(file, held) !== (next !== null)) throw changed();
       act.keep.forEach((id) => act.seen.add(id));
       this.folders.register(shown, names, stored);
       this.noteTake(shown.marker.folderId, false);
@@ -462,7 +465,7 @@ export class ProjectTakeOver {
       .map((v) => ({ table: 'document_versions', path: v.path, sha256: v.sha256, size: Number(v.size) }))
       .filter((f) => {
         // Un fichier abîmé, lui, reste signalé.
-        const found = checkFileOnDisk(info.directory, f);
+        const found = checkFileOnDisk(db, info.directory, f);
         return (found === 'missing' || (found === 'altered' && leavesPlace(db, info.directory, f.path))) && !comesBack(db, info.directory, f);
       });
     writeDeclaredLost(this.s.db, ...missing.map((f) => ({ ...f, declaredAt: this.s.now() })));
@@ -493,7 +496,12 @@ export class ProjectTakeOver {
     const folder = documentsFolderOf(db);
     if (folder === null) return null;
     let left = 0;
-    for (const { path, origin } of returningVersions(db, projectId)) {
+    for (const { path, origin, sha256 } of returningVersions(db, projectId)) {
+      // Dans le magasin (D-500) : le projet a son dossier, ses versions n'ont rien à faire dans le dossier commun.
+      if (keptDocument(db, { rel: origin, sha256 }) !== null) {
+        forgetFileAside(db, path);
+        continue;
+      }
       const target = sharedDocumentPath(db, info.directory, origin);
       const args = { source: join(info.directory, ...path.split('/')), dir: dirname(target), name: basename(target), create: true };
       const placed = await awayFromQueue(() => sharedFolders.ask(locationOf(folder), folder, 'depositNew', args)).catch(() => null);

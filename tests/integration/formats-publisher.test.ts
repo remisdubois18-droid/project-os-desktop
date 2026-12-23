@@ -1,5 +1,5 @@
 /** Publisher : pipeline avec sorties réelles enregistrées, puis conversions réelles séparées quand Draw est installé. */
-import { closeSync, copyFileSync, existsSync, ftruncateSync, mkdtempSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { closeSync, ftruncateSync, mkdtempSync, openSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -15,6 +15,8 @@ import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { sansCopiesPretees } from '../helpers/magasin';
+import { copyFileSync, existsSync, readFileSync } from '../../src/backend/util/fs';
 
 const FIXTURES = join(__dirname, '../fixtures/formats/tiers/apache-poi');
 const ENV = [CONVERTER_ENV, 'FAKE_CONVERTER_MODE', 'FAKE_CONVERTER_OUTPUT_DIR', 'FAKE_CONVERTER_LOG'] as const;
@@ -64,7 +66,7 @@ describe('Publisher : pipeline, convertisseur simulé avec ODG réellement enreg
     const run = await withPrivateTmp(env.root, () => importFile(source));
     const doc = run.result;
     expect(run.created.some((name) => name.startsWith('project-os-publication-'))).toBe(true);
-    expect(readdirSync(run.tmp)).toEqual([]);
+    expect(sansCopiesPretees(run.tmp)).toEqual([]);
     expect(doc.versions).toHaveLength(1);
     expect(doc.versions[0]).toMatchObject({ sha256: before, note: expect.stringContaining('fichier PUB original est conservé') });
     expect(doc.versions[0]!.fileName).toMatch(/\.pub$/);
@@ -115,7 +117,7 @@ describe('Publisher : pipeline, convertisseur simulé avec ODG réellement enreg
       await expect(importFile(source)).rejects.toMatchObject({ code: kind === 'absent' ? 'UNSUPPORTED' : kind === 'délai' ? 'INTERNAL' : 'VALIDATION' });
     });
     expect(run.created.some((name) => name.startsWith('project-os-publication-'))).toBe(true);
-    expect(readdirSync(run.tmp)).toEqual([]);
+    expect(sansCopiesPretees(run.tmp)).toEqual([]);
     expect(await app.call('documents.list', { projectId })).toEqual([]);
     expect(sha256(readFileSync(source))).toBe(before);
   });

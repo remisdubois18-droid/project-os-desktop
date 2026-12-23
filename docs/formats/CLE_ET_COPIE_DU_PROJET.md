@@ -323,7 +323,7 @@ jamais reposée telle quelle : elle est peut-être celle qu'un renouvellement av
 dossier et les mots de passe restent :
 
 - à la première ouverture d'une base sortie d'une sauvegarde : marque `cle_des_projets_a_tirer`, écrite dans la base de la sauvegarde, ou par la
-  migration `projectcopy.0004_renewal` si la sauvegarde est plus ancienne ;
+  migration `projectcopy.0005_renewal` si la sauvegarde est plus ancienne ;
 - à la reprise d'un dossier fermé avec une clé des projets inconnue, s'il est ou a été à cet Espace de travail.
 
 Un dossier qui s'ouvre avec la clé des projets d'avant une restauration est signalé : une autre personne a pu la garder.
@@ -353,7 +353,7 @@ puis posée. Un dossier absent est nommé et mis à jour à son retour.
   absent jusqu'à son retour.
 - **Ancienne sauvegarde de l'Espace de travail.** Qui en garde une, avec son mot de passe ou la feuille qui l'ouvre (D-501), a la clé des projets : il ouvre
   les dossiers auxquels il a accès jusqu'à « Renouveler aussi la clé des données ». Après, il garde ce qui est dit dans « Renouveler toutes les clés ».
-- **Projet inconnu de cette base, avec un faux fichier ouvert par un mot de passe seul.** Rien ne le distingue du dossier d'un autre Espace de travail :
+- **Projet inconnu de cette base, avec un faux fichier** ouvert par un mot de passe, ou par une feuille refaite depuis la sauvegarde. Rien ne le distingue du dossier d'un autre Espace de travail :
   l'écran dit qu'il est tenu par un autre et demande un motif.
 - **Retour à une sauvegarde d'avant un renouvellement**, alors qu'un dossier était absent pendant ce geste : rien ne montre que sa clé devait
   changer. Renouveler de nouveau.

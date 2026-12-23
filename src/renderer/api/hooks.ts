@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../core/contracts/entities';
 import { onAppEvent, toApiError, type ApiError } from './client';
+import { rememberFailedRead, useReportedFailure } from './read-failures';
 import { ReadLoop } from './read-loop';
 
 /**
@@ -16,6 +17,11 @@ export interface QueryState<T> {
   error: ApiError | null;
   loading: boolean;
   status: QueryStatus;
+  /**
+   * Dernière lecture en échec, sans dire que l'écran la montre : l'encart commun s'en charge. Sert à taire ce que l'échec rend faux
+   * (« Aucun … », « Chargement… »), ou à retenir un geste. Lire `error` ou `status` : l'écran affiche lui-même l'échec.
+   */
+  failed: boolean;
   reload: () => void;
 }
 
@@ -28,6 +34,8 @@ export function queryStatus(q: Pick<QueryState<unknown>, 'data' | 'error' | 'loa
 /**
  * Exécute `fetcher` et le réexécute quand `deps` changent ou quand une écriture validée
  * satisfait `refreshOn` (par défaut : toute écriture ; voir `refresh.ts`). Une seule source de vérité : le backend.
+ * Échec : l'écran qui lit `error` ou `status` le montre lui-même ; sinon l'encart commun de la page ou de la fenêtre le dit
+ * (`read-failures.ts`). Ne jamais avaler l'échec dans `fetcher` (`.catch(() => [])`) : plus personne ne pourrait le dire.
  * `everyMs` : au plus une relecture par intervalle, pour un écran coûteux ; `long` : travail long par nature (voir `read-loop.ts`).
  */
 export function useQuery<T>(
@@ -52,7 +60,11 @@ export function useQuery<T>(
           setData(d);
           setError(null);
         },
-        failed: (e) => setError(toApiError(e)),
+        failed: (e) => {
+          const failure = toApiError(e);
+          rememberFailedRead(failure, loop.reload);
+          setError(failure);
+        },
         idle: () => setLoading(false),
       }),
   );
@@ -67,5 +79,19 @@ export function useQuery<T>(
     [loop],
   );
 
-  return { data, error, loading, status: queryStatus({ data, error, loading }), reload: loop.reload };
+  const shown = useReportedFailure(error, loading, loop.reload);
+  return {
+    data,
+    loading,
+    failed: error !== null,
+    reload: loop.reload,
+    get error() {
+      shown();
+      return error;
+    },
+    get status() {
+      shown();
+      return queryStatus({ data, error, loading });
+    },
+  };
 }

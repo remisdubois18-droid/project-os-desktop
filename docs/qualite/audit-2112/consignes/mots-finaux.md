@@ -40,6 +40,15 @@ Seconde demande de `mots-messages` (audit du 21/12/2026, D-485). Dernier chantie
 - Parcours complet « Parcours d'écran » lancé une fois sur ta branche avant de rendre : ce chantier peut rougir n'importe quel parcours.
 - Une passe à l'œil sur l'application assemblée : accueil, menu d'un projet, Fiche projet, sauvegarde, Paramètres, verrouillage. Captures dans la demande.
 
+## À accorder en reprenant `main` une dernière fois (ajouté le 23/12)
+
+Cette demande entre la dernière. Ses textes ont été écrits avant ces chantiers : relis-les sur le contenu assemblé.
+
+- « Où sont mes données ? » (`docs/guide/02-espace-sauvegarde.md`), `docs/exploitation/DEPLACER.md` et `GUIDE_DSI.md` disent que les modèles, les pièces jointes et les fichiers importés de l'Espace de travail se lisent sans Project OS. Depuis `magasin-chiffre` (demandes 213 et 224), les originaux des pièces jointes, les anciennes versions et les modèles y sont **chiffrés** ; le son et les fichiers importés le seront avec sa dernière demande. Vérifie chaque ligne du tableau dans l'application, pas dans les textes. La règle du propriétaire (D-485) ne change pas : dans le dossier d'un projet, toute la documentation se lit sans Project OS.
+- `lectures-en-echec` (222) ajoute un encart commun et « Réessayer » à beaucoup d'écrans.
+- `cle-des-projets` (218) change les écrans du mot de passe, de la feuille de secours et de la copie d'un projet.
+- `sauvegarde-partage` change des messages de la sauvegarde.
+
 ## Règles communes à tous les chantiers de l'audit du 21/12
 
 - Lis `CLAUDE.md` puis les documents qu'il cite avant de toucher au code. Ces consignes ne remplacent pas `CLAUDE.md`.

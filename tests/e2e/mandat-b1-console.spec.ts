@@ -21,6 +21,7 @@ import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { isoToday, launch, sandbox, shot, type Sandbox, arretBrutal } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -85,17 +86,7 @@ async function preparer(page: Page, s: Sandbox): Promise<{ pdfId: string; pngId:
 
 const reunion = (page: Page): Locator => page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
 
-async function project(app: ElectronApplication, r1: Locator): Promise<Page> {
-  // EFC-02 : la première fenêtre créée après le clic n'est pas forcément l'écran public (une fenêtre passagère peut naître
-  // et se fermer : « Target page … has been closed », demande 152, 21/12) ; on attend la fenêtre de public.html elle-même.
-  await r1.locator('[data-public-start]').click();
-  let pub: Page | undefined;
-  await expect
-    .poll(() => (pub = app.windows().find((w) => !w.isClosed() && w.url().includes('public.html'))) !== undefined, { timeout: 15_000 })
-    .toBe(true);
-  await pub!.waitForLoadState('domcontentloaded');
-  return pub!;
-}
+const project = (app: ElectronApplication, r1: Locator): Promise<Page> => ouvrirEcranPublic(app, () => r1.locator('[data-public-start]').click());
 
 /** Touche réelle (au niveau du contenu web : passe par `before-input-event`) envoyée à la fenêtre publique. */
 const touchePublique = (app: ElectronApplication, keyCode: string) =>
@@ -346,9 +337,7 @@ test('mandat-b1 : reprise après un arrêt brutal au même point, au même minut
   await shot(page, 'mandat-b1-reprise');
 
   // « Reprendre la projection » : la même diapositive revient, à la console et à l'écran public.
-  const opened = app.waitForEvent('window');
-  await reprise.locator('[data-seance-reprendre]').click();
-  const pub = await opened;
+  const pub = await ouvrirEcranPublic(app, () => reprise.locator('[data-seance-reprendre]').click());
   await expect(r1.locator('[data-slide-number]')).toHaveText('Diapositive 3 sur 3', { timeout: 30_000 });
   await expect(pub.locator('#diapo')).toBeVisible({ timeout: 15_000 });
   expect(await pub.locator('#diapo').getAttribute('src')).toBe(await r1.locator('[data-slide-current]').getAttribute('src'));
@@ -363,9 +352,7 @@ test('mandat-b1 : reprise après un arrêt brutal au même point, au même minut
   await expect(r1.locator('[data-seance-reprise]')).toBeVisible();
   // Position inchangée depuis : rouvrir la Tenue ne déplace pas l'heure enregistrée.
   await expect(r1.locator('[data-seance-reprise] strong')).toHaveText(heure);
-  const opened2 = app.waitForEvent('window');
-  await r1.locator('[data-seance-reprendre]').click();
-  const pub2 = await opened2;
+  const pub2 = await ouvrirEcranPublic(app, () => r1.locator('[data-seance-reprendre]').click());
   await expect(r1.locator('[data-slides-error]')).toContainText('n’est plus disponible');
   await expect(pub2.locator('#diapo')).toBeHidden();
   await expect(pub2.locator('#titre')).toHaveText('Planning de déploiement');

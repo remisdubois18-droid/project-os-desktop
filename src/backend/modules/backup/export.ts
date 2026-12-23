@@ -23,7 +23,8 @@ import { PosError } from '../../../core/contracts/errors';
 import { streamExportFile, type ExportTarget, type ExportWritten } from '../../util/export-target';
 import { parseJson } from '../../util/json';
 import { buildExportAnonymizer, type ExportAnonymizer } from './anonymize';
-import { listManagedFiles } from './archive';
+import { isWhole, keptContentsOf } from '../../workspace/kept-contents';
+import { listManagedFiles, storedDocuments } from './archive';
 import { PosencEncryptor, PosencSink, type PosencKind } from './crypto';
 import { throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { readRangeChunks } from './stream-zip';
@@ -545,6 +546,12 @@ export async function exportData(
       throwIfAborted(ctl);
     }
     files.push({ path: f.rel, size: f.size, sha256: h.digest('hex') });
+  }
+  // Documents gardés chiffrés (D-500) : même inventaire, sous le nom que la base leur donne. Abîmé, un fichier n'y est pas.
+  const contents = keptContentsOf(s.db);
+  for (const d of contents === null ? [] : storedDocuments(s.db)) {
+    throwIfAborted(ctl);
+    if (await isWhole(contents!, d.sha256)) files.push({ path: d.rel, size: contents!.find(d.sha256)!.size, sha256: d.sha256 });
   }
   // EC-61 bis : l'annuaire des pseudonymes exige le balayage complet des données lues — les sections
   // sont alors matérialisées (volume des données, jamais le document sérialisé).

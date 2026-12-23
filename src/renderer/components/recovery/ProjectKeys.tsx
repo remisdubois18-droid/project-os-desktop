@@ -28,10 +28,11 @@ function Names({ projects }: { projects: readonly NamedProject[] }) {
 export function ProjectKeysNotice() {
   const q = useQuery(() => call('projectcopy.keys', {}), []);
   if (!q.data) return <ErrorBanner error={q.error} />;
-  if (q.data.folders === 0) return null;
+  if (q.data.folders === 0) return <ErrorBanner error={q.error} />;
   const { withPassword } = q.data;
   return (
     <div data-testid="project-keys-notice">
+      <ErrorBanner error={q.error} />
       <p>{T.CLOSES}</p>
       {withPassword.length > 0 && (
         <div className="banner banner-warning" role="status">
@@ -62,7 +63,7 @@ export function ProjectKeysFollowUp({ justRenewed }: { justRenewed: boolean }) {
   if (!q.data) return <ErrorBanner error={q.error} />;
   const { renewal, dropped, folders } = q.data;
   const told = justRenewed && folders > 0;
-  if (renewal === null && dropped.length === 0 && !told) return null;
+  if (renewal === null && dropped.length === 0 && !told) return <ErrorBanner error={q.error} />;
   const seen = () =>
     call('projectcopy.keysSeen', {})
       .then(() => reload())
@@ -70,7 +71,7 @@ export function ProjectKeysFollowUp({ justRenewed }: { justRenewed: boolean }) {
   return (
     <div className="banner banner-info" data-testid="project-keys-follow-up">
       <h3>{T.FOLLOW_TITLE}</h3>
-      <ErrorBanner error={error} />
+      <ErrorBanner error={error ?? q.error} />
       {(renewal !== null || told) && <p role="status">{T.progressLine(renewal)}</p>}
       {renewal !== null && renewal.left.length > 0 && (
         <>

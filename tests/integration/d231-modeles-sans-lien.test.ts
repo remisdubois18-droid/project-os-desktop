@@ -35,6 +35,9 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 import { methodeV2, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
 import { replaceFile } from '../helpers/remplacer-fichier';
 
+/** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
+vi.mock('../../src/backend/workspace/document-contents', async (original) => ({ ...(await original<typeof import('../../src/backend/workspace/document-contents')>()), storesDocuments: () => false }));
+
 const hook = vi.hoisted(() => ({
   afterWrite: null as ((target: string) => void) | null,
   afterLibrary: null as ((path: string) => void) | null,

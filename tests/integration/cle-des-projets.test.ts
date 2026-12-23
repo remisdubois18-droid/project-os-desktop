@@ -12,6 +12,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { projectKeysOf } from '../../src/backend/modules/projectcopy';
+import { FolderAccess } from '../../src/backend/modules/projectfolder/access';
 import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
 import { drawProjectKey, openWithKnown, openWithRecovery, openWithWorkspace, parseKeyFile, serializeKeyFile, type ProjectKeyFile } from '../../src/backend/modules/projectcopy/key-file';
 import { keyRows, openedRow, readProjectsKeys } from '../../src/backend/modules/projectcopy/projects-key';
@@ -641,7 +642,7 @@ describe('retour à une sauvegarde d’avant', () => {
     await until(() => expect(sql(back, 'SELECT 1 FROM workspace_meta WHERE key = ?', PROJECTS_KEY_DUE_META)).toEqual([]));
     expect(sql(back, 'SELECT project_id FROM project_folder_traces')).toEqual([{ project_id: school.id }]);
     const last = projectcopyMigrations.at(-1)!;
-    expect(last.id).toBe('projectcopy.0004_renewal');
+    expect(last.id).toBe('projectcopy.0005_renewal');
     back.requireSession().tx(() => {
       db.exec('ALTER TABLE project_copy_keys DROP COLUMN password_dropped_at; ALTER TABLE project_copy_keys DROP COLUMN renewal; ALTER TABLE project_copies DROP COLUMN key_id');
       last.up(db);
@@ -754,6 +755,49 @@ describe('fichier de clé fabriqué par l’ancien détenteur', () => {
     expect(new Set(closing(school.folder, kept))).toEqual(new Set([keyFileIn(school.folder).keyId]));
     // Elle se rouvre d'ici : la clé neuve est bien celle que la base a retenue.
     expect((await open(alice, school.folder)).found.continuations).toMatchObject([{ relation: 'split' }]);
+  });
+
+  it('clé renouvelée pendant la reprise : la reprise s’arrête, et rien d’ici ne reste sous l’ancienne clé', async () => {
+    const school = await project('École');
+    await keepImage();
+    await work(school, 'Suite du dossier');
+    await update(school);
+    await backToImage();
+    await work(school, 'Suite d’ici');
+    const before = secretsOf(alice);
+    const present = copiesIn(school.folder);
+    let renewed = false;
+    COPY_HOOKS.step = async (_step, path) => {
+      if (renewed || !path.includes('copie-')) return;
+      renewed = true;
+      await renew();
+    };
+    expect(await refusal(take(alice, school.folder))).toMatchObject({ code: 'CONFLICT', details: { reason: 'changed' } });
+    delete COPY_HOOKS.step;
+    expect(renewed).toBe(true);
+    expect(copiesIn(school.folder)).toEqual(present);
+    expect(before.reads(school.folder)).toEqual(present);
+    expect(sql(alice, "SELECT title FROM items WHERE title LIKE 'Suite%'")).toEqual([{ title: 'Suite d’ici' }]);
+  });
+
+  it('second renouvellement juste avant de noter le premier « fini » : le dossier attend encore', async () => {
+    const school = await project('École');
+    await renew();
+    const write = FolderAccess.prototype.write;
+    let again = false;
+    const late = vi.spyOn(FolderAccess.prototype, 'write').mockImplementation(async function (this: FolderAccess, fn: () => void) {
+      if (!again && fn.toString().includes("renewal = 'done'")) {
+        again = true;
+        await renew(NEXT_PW, SPACE_PW);
+      }
+      return write.call(this, fn);
+    });
+    await update(school);
+    late.mockRestore();
+    expect(again).toBe(true);
+    expect((await report()).renewal).toMatchObject({ done: 0, total: 1 });
+    await update(school);
+    expect((await report()).renewal).toBeNull();
   });
 
   it('63 anciennes clés déjà : la reprise et « Remettre le bon fichier » n’en font tomber aucune', async () => {

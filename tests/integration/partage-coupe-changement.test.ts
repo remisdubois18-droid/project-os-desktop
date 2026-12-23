@@ -2,7 +2,8 @@
  * Changement du dossier des documents (chantier `partage-coupe`, ordre 4) : la copie est menée par le programme à part, jamais par la partie
  * locale. Un serveur qui se tait arrête le changement en le disant ; pendant la copie, les documents se lisent et rien ne s'y enregistre.
  */
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,10 +17,16 @@ import { launchHere } from '../../src/backend/shared/runner';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { placeReads } from '../../src/backend/util/place';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
+import type { Db } from '../../src/backend/db/sqlite';
+import { sha256File } from '../../src/backend/util/hash';
+import { contentsKeyOf } from '../../src/backend/workspace/contents-key';
+import { documentContents } from '../../src/backend/workspace/document-contents';
+import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { fichierGarde } from '../helpers/magasin';
 import { partage, retablirPartage } from '../helpers/partage-coupe';
 import { PartageMuet } from '../helpers/partage-muet';
 
@@ -135,6 +142,99 @@ describe('changement du dossier des documents', () => {
     expect(fichiers(b)).toEqual(avant);
   });
 
+  describe('anciennes versions gardées chiffrées dans l’Espace de travail (D-500)', () => {
+    /** Aucun contenu en clair : ni dans l'Espace de travail, ni dans le dossier privé du poste une fois le geste fini. */
+    const rienEnClair = (quand: string) => {
+      const { db, info } = app.requireSession();
+      const versions = (readdirSync(info.directory, { recursive: true }) as string[]).filter((f) => /[\\/](versions|modeles|originals)[\\/].*\./.test(f));
+      expect(versions, quand).toEqual([]);
+      expect(readdirSync(keptContentsOf(db as Db)!.privateDir()).filter((f) => f.startsWith('copie-')), quand).toEqual([]);
+    };
+    const conformes = async (racine: string) => {
+      const versions = documentContents(app.requireSession().db as Db);
+      expect(versions.length).toBeGreaterThan(3);
+      for (const { rel, sha256 } of versions) expect(await sha256File(join(racine, ...rel.split('/').slice(2))), rel).toBe(sha256);
+    };
+    beforeEach(async () => {
+      for (const titre of ['Deux', 'Trois']) await produire(titre);
+    });
+
+    it.each([
+      ['refus nommé', false],
+      ['« Changer quand même »', true],
+    ])('serveur coupé net au milieu du passage vers un dossier commun (%s) : réglage gardé, rien en clair derrière, puis tout y est', async (_, acceptRefused) => {
+      let passes = 0;
+      for (let n = 16; ; n += 31) {
+        sharedFolders.useProgram((events) => {
+          const vrai = launchHere(events);
+          return { ...vrai, send: (m) => {
+            if ('do' in m && m.do === 'copyDocuments') Object.assign(partage, { appels: [], coupeAu: n });
+            vrai.send(m);
+          } };
+        });
+        const e = await refus(app.call('documents.setFolder', { folderPath: a, acceptRefused }));
+        Object.assign(partage, { coupe: false, coupeAu: 0 });
+        rienEnClair(`appel ${n}`);
+        if (e === null) break;
+        passes += 1;
+        expect(e.message, `appel ${n}`).toMatch(/est injoignable : il ne répond plus .* Le réglage n’a pas été modifié\./);
+        expect(await regle()).toBeNull();
+      }
+      expect(passes).toBeGreaterThan(5);
+      expect(await regle()).toBe(a);
+      await conformes(a);
+    });
+
+    it('le programme à part ne reçoit ni clé ni chemin du magasin, et la copie prêtée se lit au moment du geste', async () => {
+      const demandes: string[] = [];
+      sharedFolders.useProgram((events) => {
+        const vrai = launchHere(events);
+        return { ...vrai, send: (m) => {
+          if ('do' in m && m.do === 'copyDocuments') demandes.push(JSON.stringify(m));
+          vrai.send(m);
+        } };
+      });
+      let vus = 0;
+      FOLDER_CHANGE.betweenFiles = (path) => {
+        if (/copie-/.test(path) && existsSync(path)) vus += 1;
+      };
+      await regler(a);
+      expect(vus).toBeGreaterThan(3);
+      expect(demandes).toHaveLength(1);
+      expect(demandes[0]).not.toContain('.contents');
+      expect(demandes[0]).not.toContain((contentsKeyOf(app.requireSession().db as Db)!.key as Buffer).toString('base64'));
+      rienEnClair('fini');
+      await conformes(a);
+    });
+
+    it('une copie prêtée retenue par un autre programme : elle seule reste, et part au prêt suivant', async () => {
+      const contents = keptContentsOf(app.requireSession().db as Db)!;
+      const prises = () => readdirSync(contents.privateDir(), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && e.parentPath.includes('copie-'));
+      partage.retenu = (path) => /copie-.*[\\/]v1-[^\\/]*$/.test(path) && path.includes('modeles');
+      await regler(a);
+      expect(prises()).toHaveLength(1);
+      partage.retenu = null;
+      await contents.lendTree([], async () => undefined);
+      expect(prises()).toEqual([]);
+    });
+
+    it('une version abîmée dans le magasin : nommée, le réglage attend l’accord ; les autres sont copiées', async () => {
+      const { db } = app.requireSession();
+      const v = (db as Db).get<{ sha256: string; relative_path: string }>('SELECT sha256, relative_path FROM document_versions LIMIT 1')!;
+      const garde = fichierGarde(app.requireSession(), v.sha256);
+      const octets = readFileSync(garde);
+      octets[octets.length - 1]! ^= 1;
+      chmodSync(garde, 0o644);
+      writeFileSync(garde, octets);
+      const e = await refus(regler(a));
+      expect(e).toMatchObject({ code: 'CONFLICT', details: { refusedCount: 1, refused: [{ side: 'old', cause: 'unreadable', holdsRecorded: true }] } });
+      expect(await regle()).toBeNull();
+      expect(await app.call('documents.setFolder', { folderPath: a, acceptRefused: true })).toMatchObject({ folder: a, missing: 1 });
+      expect(existsSync(join(a, ...v.relative_path.split('/').slice(2)))).toBe(false);
+      rienEnClair('fini');
+    });
+  });
+
   describe('dossier débranché avant le changement', () => {
     beforeEach(async () => {
       await regler(a);
@@ -145,6 +245,7 @@ describe('changement du dossier des documents', () => {
     it.each([
       ['absent', () => undefined],
       ['vide', () => mkdirSync(a)],
+      ['remplacé par le dossier d’autres documents', () => (mkdirSync(join(a, randomUUID()), { recursive: true }), writeFileSync(join(a, readdirSync(a)[0]!, 'autre.odt'), 'x'))],
       ['remplacé par un dossier qui ne contient qu’un lien', () => (mkdirSync(a), symlinkSync(env.root, join(a, 'ailleurs'), 'junction'))],
     ])('%s : le changement ne passe pas en silence', async (_, prendre) => {
       prendre();
@@ -159,9 +260,11 @@ describe('changement du dossier des documents', () => {
     });
 
     it('perdu pour de bon : « Changer quand même » reste possible, et dit ce qui manque', async () => {
-      const r = await app.call('documents.setFolder', { folderPath: b, acceptRefused: true });
-      expect(r).toMatchObject({ folder: b, copied: 0, refusedCount: 1 });
-      expect(r.missing).toBeGreaterThan(0);
+      renameSync(`${a}-ailleurs`, a);
+      await produire('Dans le partage');
+      renameSync(a, `${a}-ailleurs`);
+      // Les versions d'avant le partage, l'Espace de travail les garde encore : elles seules repartent. L'autre était dans le dossier perdu.
+      expect(await app.call('documents.setFolder', { folderPath: b, acceptRefused: true })).toMatchObject({ folder: b, copied: 2, missing: 1, refusedCount: 1 });
     });
 
     it('déplacé à la main : rien ne dit que la copie de travail est la même, le choix est demandé', async () => {

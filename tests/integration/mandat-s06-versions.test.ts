@@ -14,7 +14,7 @@
  * - accès limité (espace d'équipe simulé, D-291 Q25) : un compte partiel ne reçoit aucun groupe ni titre de document qu'il ne lit pas.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -26,6 +26,7 @@ import { writeWordLikeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { estLibreOffice, exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { pathToFileURL } from 'node:url';
+import { copyFileSync, existsSync, readFileSync } from '../../src/backend/util/fs';
 
 /* Code de l'écran chargé à l'exécution (comme `sec2b-ecran-import-dossier`) : signatures recopiées de `DocumentsImport.tsx`. */
 const RUNTIME = { client: '../../src/renderer/api/client', screen: '../../src/renderer/features/imports/DocumentsImport' };

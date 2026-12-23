@@ -30,9 +30,9 @@
  * présente mais illisible : `documents-copie-illisible.test.ts` ; relevé d'un projet (OneNote refusé, coût, taille) :
  * `documents-releve-projet.test.ts`.
  */
-import { chmodSync, closeSync, existsSync, openSync, readFileSync, rmSync, statSync, utimesSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, openSync, rmSync, utimesSync, writeSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding, DocumentDetail, DocumentVersion } from '../../src/core/contracts/api/documents';
 import { DIGEST_REUSE, reusableStamp } from '../../src/backend/modules/documents/service-support';
@@ -43,6 +43,10 @@ import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { editDocx, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, readFileSync, statSync } from '../../src/backend/util/fs';
+
+/** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
+vi.mock('../../src/backend/workspace/document-contents', async (original) => ({ ...(await original<typeof import('../../src/backend/workspace/document-contents')>()), storesDocuments: () => false }));
 
 /** Date figée (milliseconde entière : reproduite à l'identique par `utimesSync` sous Linux comme sous NTFS). */
 const FROZEN = new Date('2026-03-04T05:06:07.890Z');
