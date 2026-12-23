@@ -10,6 +10,8 @@ h1 { font-size: var(--size-page); font-weight: var(--weight-strong); letter-spac
 .welcome-header h1 { font-size: var(--size-page); }
 h2 { font-weight: var(--weight-strong); letter-spacing: -0.01em; }
 .page { padding: 28px 36px 40px; }
+/* Encart des lectures en échec, en tête de la zone principale : aligné sur la page qui le suit. */
+.content > [data-read-failures] { margin: 20px 36px 0; }
 .page-header { margin-bottom: 20px; align-items: center; }
 
 /* ---------- Barre du haut (cinq parties) ---------- */

@@ -55,7 +55,7 @@ export const hasSummarySection = (detail: Pick<MeetingDetail, 'minutesDraft'>) =
 
 /** Connexions utilisables pour les résumés, lues par `providers.list` (vide si la lecture est refusée). */
 export function useSummaryConnections() {
-  const list = useQuery(() => call('providers.list', {}).catch(() => [] as ProviderConfig[]), [], exceptProjectContent);
+  const list = useQuery(() => call('providers.list', {}), [], exceptProjectContent);
   return { loading: list.loading && !list.data, connections: summaryConnections(list.data ?? []) };
 }
 

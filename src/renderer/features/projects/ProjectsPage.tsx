@@ -110,16 +110,18 @@ export function ProjectsPage() {
   }, [filter, trashed.data, trashedList.length]);
   // Lectures de T9a placées après les lectures existantes (l'ordre des lectures de la page ne change pas).
   const marks = useProjectMarks();
-  const everyone = useQuery(() => call('projects.list', {}).catch(() => [] as ProjectSummary[]), []);
+  const everyone = useQuery(() => call('projects.list', {}), []);
 
   const listed = filter === 'trashed' ? [] : (projects.data ?? []);
   const fieldShown = filter !== 'trashed' && searchFieldShown(listed.length);
   const searchText = fieldShown ? query : '';
   const searching = searchText.trim() !== '';
   const shown = searching ? listed.filter((p) => matchesProjectSearch(searchText, p)) : listed;
-  const onlyClosedExist = (everyone.data ?? []).some((p) => p.status !== 'active' && p.handedBack === undefined);
+  // Liste complète non lue : la personne ne doit pas croire que l'espace n'a aucun projet.
+  const onlyClosedExist = !everyone.data || everyone.data.some((p) => p.status !== 'active' && p.handedBack === undefined);
   const byId = useMemo(() => new Map((everyone.data ?? []).map((p) => [p.id, p] as const)), [everyone.data]);
-  const knownIds = useMemo(() => new Set(byId.keys()), [byId]);
+  // Liste non lue : tous les favoris sont dits connus, sinon le 31e effacerait les 30 autres (`addFavorite`).
+  const knownIds = useMemo(() => new Set(everyone.data ? byId.keys() : marks.favorites), [everyone.data, byId, marks.favorites]);
   // Un identifiant qu'aucune liste ne montre (projet supprimé) est ignoré, sans le dire.
   const favoriteProjects = marks.favorites.map((id) => byId.get(id)).filter((p): p is ProjectSummary => !!p);
   const recentProjects = marks.recent.map((id) => byId.get(id)).filter((p): p is ProjectSummary => !!p);

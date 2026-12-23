@@ -52,6 +52,7 @@ import {
   varianceText,
   type Draft,
   type NoteDraft,
+  WORKDAYS_UNREAD,
 } from './model';
 import { Sign } from '../../components/icons';
 
@@ -634,7 +635,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
     async () => {
       const week = await call('timesheets.week', { projectId, weekOf, ...(personId ? { personId } : {}) });
       const summary = await call('timesheets.summary', { projectId });
-      // Jours de travail illisibles : rien n'est signalé.
+      // Jours de travail illisibles : rien n'est signalé, la feuille le dit.
       const calendars = await loadCalendarsFor(projectId).catch(() => null);
       const review = await call('timesheets.reviewSettings', { projectId });
       return { week, summary, calendars, review };
@@ -677,6 +678,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
           Vous saisissez les temps de toute personne de la liste.{' '}
           Les temps sont enregistrés dans cet espace, sur ce poste.
         </p>
+        {data.calendars === null && <p className="timesheets-note" role="note" data-timesheets="jours-non-lus">{WORKDAYS_UNREAD}</p>}
         <div className="timesheets-toolbar">
           <Button size="sm" onClick={() => afterLeaveGuards(() => setWeekOf(shiftWeeks(week.days[0]!, -1)))} aria-label="Semaine précédente">
             ← Semaine précédente

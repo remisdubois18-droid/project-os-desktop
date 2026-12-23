@@ -115,11 +115,7 @@ export function useCommunicationContext(
   // Jours de travail (CAL-e) : « N jours de travail de retard » compte avec les jours de la personne responsable, sinon de l'équipe. Non lus : `null`, le retard reste en jours du calendrier.
   const workdays = useQuery(
     async (): Promise<{ calendars: WorkcalCalendars | null }> => {
-      try {
-        return { calendars: await loadCalendarsFor(projectId) };
-      } catch {
-        return { calendars: null };
-      }
+      return { calendars: await loadCalendarsFor(projectId) };
     },
     [projectId],
     (n) => n.some((x) => x.action.startsWith('workcal.')),
@@ -128,13 +124,9 @@ export function useCommunicationContext(
   const risks = useQuery(
     async (): Promise<ContextRisk[] | null> => {
       if (!needs.risks) return null;
-      try {
-        const reg = await call('risks.register', { projectId, scope: 'open' });
-        if (!reg.configured) return null;
-        return reg.rows.map((r) => ({ ref: r.ref, title: r.title, level: r.level?.label ?? null, score: r.score }));
-      } catch {
-        return null;
-      }
+      const reg = await call('risks.register', { projectId, scope: 'open' });
+      if (!reg.configured) return null;
+      return reg.rows.map((r) => ({ ref: r.ref, title: r.title, level: r.level?.label ?? null, score: r.score }));
     },
     [projectId, needs.risks],
     (n) => n.some((x) => x.entityKind === 'item'),
@@ -143,15 +135,11 @@ export function useCommunicationContext(
   const meetings = useQuery(
     async (): Promise<PublishedMeeting[]> => {
       if (!needs.minutes) return [];
-      try {
-        const list = await call('meetings.list', { projectId });
-        return list
-          .filter((m) => m.minutesVersion !== null)
-          .map((m) => ({ id: m.item.id, title: m.item.title, date: m.date, version: m.minutesVersion! }))
-          .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
-      } catch {
-        return [];
-      }
+      const list = await call('meetings.list', { projectId });
+      return list
+        .filter((m) => m.minutesVersion !== null)
+        .map((m) => ({ id: m.item.id, title: m.item.title, date: m.date, version: m.minutesVersion! }))
+        .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
     },
     [projectId, needs.minutes],
     isMeetingNotice,
@@ -178,12 +166,8 @@ export function useCommunicationContext(
   const report = useQuery(
     async (): Promise<{ latest: ReportContextValues | null }> => {
       if (choosing) return { latest: null };
-      try {
-        const sections: ('baseline' | 'budget')[] = ['baseline', 'budget'];
-        return { latest: (await call('report.latest', { projectId, sections }))?.context ?? null };
-      } catch {
-        return { latest: null };
-      }
+      const sections: ('baseline' | 'budget')[] = ['baseline', 'budget'];
+      return { latest: (await call('report.latest', { projectId, sections }))?.context ?? null };
     },
     [projectId, choosing],
     (n) => n.some((x) => x.projectId === projectId && (x.entityKind === 'report' || x.entityKind === 'item')),
@@ -194,11 +178,7 @@ export function useCommunicationContext(
   const editions = useQuery(
     async (): Promise<string[]> => {
       if (choosing) return [];
-      try {
-        return [...editionIdsOf(await call('report.list', { projectId }))].sort();
-      } catch {
-        return [];
-      }
+      return [...editionIdsOf(await call('report.list', { projectId }))].sort();
     },
     [projectId, choosing],
     (n) => n.some((x) => x.projectId === projectId && x.entityKind === 'report'),
@@ -212,7 +192,7 @@ export function useCommunicationContext(
   const point: ChosenPoint | null = chosen ? chosen.point : null;
 
   // Pendant la lecture : le départ (lundi à vendredi) ; lecture en échec : les jours du calendrier (`null`).
-  const calendars = workdays.data ? workdays.data.calendars : undefined;
+  const calendars = workdays.data ? workdays.data.calendars : workdays.failed ? null : undefined;
   const calendarOf = useMemo(() => (calendars === undefined ? undefined : calendars ? (who: string | null) => calendarFor(who, calendars, { asOf: today }).calendar : null), [calendars, today]);
 
   const context: CommunicationContext = useMemo(() => {

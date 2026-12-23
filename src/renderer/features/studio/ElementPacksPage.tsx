@@ -184,7 +184,7 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
             </fieldset>
             <fieldset>
               <legend>Modèles documentaires (références)</legend>
-              {(templates.data ?? []).length === 0 && <p className="muted small">Aucun modèle dans l’espace.</p>}
+              {templates.data?.length === 0 && <p className="muted small">Aucun modèle dans l’espace.</p>}
               {(templates.data ?? []).map((t) => (
                 <label key={t.id} className="checkbox">
                   <input type="checkbox" checked={refs.includes(t.id)} onChange={() => toggle(refs, setRefs, t.id)} />
@@ -438,7 +438,7 @@ function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: Pack
         <>
           <h3>Par rapport à la version {previous.version}</h3>
           {!cmp ? (
-            <Spinner />
+            before.failed ? null : <Spinner />
           ) : cmp.added.length + cmp.removed.length + cmp.changed.length === 0 ? (
             <p className="muted small">Contenu identique.</p>
           ) : (
@@ -480,7 +480,7 @@ export function ElementPacksPage({ onBack }: { onBack: () => void }) {
       <ErrorBanner error={packs.error} />
       {packs.loading && !packs.data ? (
         <Spinner />
-      ) : list.length === 0 ? (
+      ) : !packs.data ? null : list.length === 0 ? (
         <EmptyState title="Aucun ensemble d’éléments réutilisables">Créez un ensemble depuis une méthode, ou importez le fichier d’un ensemble reçu.</EmptyState>
       ) : (
         <div className="packs-split">

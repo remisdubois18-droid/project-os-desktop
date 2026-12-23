@@ -49,7 +49,7 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
       <ErrorBanner error={list.error} />
       {list.loading && !list.data ? (
         <Spinner />
-      ) : diagrams.length === 0 ? (
+      ) : !list.data ? null : diagrams.length === 0 ? (
         <EmptyState title="Aucun schéma dans ce projet">{EMPTY_TEXT}</EmptyState>
       ) : (
         <ul className="diagrams-list">

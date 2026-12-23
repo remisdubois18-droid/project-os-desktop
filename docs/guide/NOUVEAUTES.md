@@ -583,6 +583,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.
 - Pièces jointes : Project OS en garde l’original dans l’Espace de travail, pour pouvoir le remettre. Cet original est maintenant chiffré,
   et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
+- Quand une partie d’un écran n’a pas pu être chargée, Project OS le dit et propose « Réessayer ». Une liste non lue n’est plus montrée
+  comme une liste vide, et rien ne s’enregistre à partir d’une valeur qui n’a pas été lue.
 
 ## 0.9.0
 
