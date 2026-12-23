@@ -8,11 +8,12 @@
 import type * as Fs from 'node:fs';
 import type * as Promesses from 'node:fs/promises';
 
-export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; /** Le serveur ne connaît pas les liens physiques. */ sansLien: boolean; appels: string[]; /** Appels du produit venus d'ailleurs que du programme à part (`src/backend/shared`). */ directs: string[]; /** Ces appels-là échouent. */ directsRefuses: boolean } = {
+export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; /** Fichiers, où qu'ils soient, qu'un autre programme empêche de retirer. */ retenu: ((path: string) => boolean) | null; /** Le serveur ne connaît pas les liens physiques. */ sansLien: boolean; appels: string[]; /** Appels du produit venus d'ailleurs que du programme à part (`src/backend/shared`). */ directs: string[]; /** Ces appels-là échouent. */ directsRefuses: boolean } = {
   racine: '',
   coupe: false,
   coupeAu: 0,
   tenu: '',
+  retenu: null,
   sansLien: false,
   appels: [],
   directs: [],
@@ -20,7 +21,7 @@ export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième app
 };
 
 export function retablirPartage(): void {
-  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', sansLien: false, appels: [], directs: [], directsRefuses: false });
+  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', retenu: null, sansLien: false, appels: [], directs: [], directsRefuses: false });
 }
 
 const erreur = (code: string, syscall: string, path: string) => Object.assign(new Error(`${code}: ${syscall} '${path}'`), { code, syscall, path });
@@ -83,6 +84,7 @@ export function partageFs(real: typeof Fs): typeof Fs {
   for (const nom of new Set([...PAR_CHEMIN, ...PAR_DESCRIPTEUR])) {
     const vrai = real[nom] as (...a: unknown[]) => unknown;
     faux[nom] = Object.assign((...a: unknown[]) => {
+      if (nom === 'unlinkSync' && partage.retenu?.(String(a[0]))) throw erreur('EBUSY', nom, String(a[0]));
       const chemin = [a[0], a[1]].find(dessous);
       if (chemin !== undefined) {
         passe(nom, chemin);

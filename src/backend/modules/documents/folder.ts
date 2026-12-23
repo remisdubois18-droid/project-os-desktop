@@ -455,11 +455,11 @@ async function runCopy(asked: CopyDocuments): Promise<CopiedDocuments> {
 
 /**
  * La même copie, avec les anciennes versions que l'Espace de travail garde chiffrées : le programme à part n'a pas la clé et ne les lit pas.
- * Une copie en clair lui est prêtée, dans le dossier privé du poste, et retirée quoi qu'il arrive. Limite : elles y sont toutes à la fois,
- * il faut donc leur taille sur le disque du dossier temporaire.
+ * Une copie en clair lui est prêtée, dans le dossier privé du poste, et retirée à la fin du geste, réussi ou non. Limite : elles y sont toutes
+ * à la fois, il faut donc leur taille sur le disque du dossier temporaire.
  */
 async function copyWithKept(db: Db, asked: Omit<CopyDocuments, 'lent'>, kept: ReadonlyMap<string, string>): Promise<CopiedDocuments> {
-  if (kept.size === 0) return runCopy({ ...asked, lent: null });
+  if (kept.size === 0 || asked.from === asked.to) return runCopy({ ...asked, lent: null });
   return keptContentsOf(db)!.lendTree([...kept].map(([rel, sha256]) => ({ rel, sha256 })), (root, unread) =>
     runCopy({ ...asked, lent: { root, files: [...kept.keys()].filter((rel) => !unread.includes(rel)), unread } }),
   );
@@ -476,6 +476,7 @@ async function copyThenStore({ session: s, acceptRefused, store }: ChangeFolderI
     from,
     to,
     home: target === null,
+    leaves: documentsFolderOf(db) !== null,
     known: db.all<{ id: string }>('SELECT document_id AS id FROM document_details').map((r) => r.id),
     versions: [...recorded.versions],
     working: [...recorded.working],

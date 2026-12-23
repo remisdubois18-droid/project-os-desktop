@@ -64,13 +64,27 @@ export class PrivateDir {
     this.closed = true;
     process.removeListener('exit', this.onExit);
     if (!this.dir) return;
-    try {
-      // Copies en lecture seule comprises : sous Windows, `rmSync` les laisserait.
-      removeTreeSync(this.dir);
-    } catch {
-      /* fichier tenu par un autre programme : repris au lancement suivant */
-    }
+    // Un fichier tenu par un autre programme est repris au lancement suivant.
+    removeWhatCan(this.dir);
     this.dir = null;
+  }
+}
+
+/**
+ * Retire un dossier privé, ou une partie. Un fichier tenu par un autre programme (antivirus, visionneuse) reste, seul avec ses dossiers : il
+ * n'empêche pas de retirer les autres. Vrai si tout est parti. Ne lève jamais, ne suit aucun lien et n'entre dans aucun autre disque.
+ */
+export function removeWhatCan(path: string, device?: number): boolean {
+  let whole = true;
+  try {
+    const st = lstatSync(path);
+    if (device !== undefined && st.isDirectory() && st.dev !== device) return false;
+    if (st.isDirectory()) for (const name of readdirSync(path)) whole = removeWhatCan(join(path, name), st.dev) && whole;
+    // Copies en lecture seule comprises : sous Windows, `rmSync` les laisserait.
+    if (whole) removeTreeSync(path);
+    return whole;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT';
   }
 }
 
@@ -100,10 +114,9 @@ export function cleanStalePrivateDirs(parent: string = tmpdir()): string[] {
       if (!st.isDirectory() || st.isSymbolicLink() || !mine(st.uid)) continue;
       const owner = ownerOf(dir);
       if (owner !== null && processAlive(owner)) continue;
-      removeTreeSync(dir);
-      removed.push(dir);
+      if (removeWhatCan(dir)) removed.push(dir);
     } catch {
-      /* dossier retenu (antivirus, visionneuse ouverte) : repris au lancement suivant */
+      /* dossier illisible : repris au lancement suivant */
     }
   }
   return removed;
