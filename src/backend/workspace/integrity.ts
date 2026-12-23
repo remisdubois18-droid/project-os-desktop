@@ -1,6 +1,6 @@
 /** Contrôles non destructifs avant de servir un espace ou déclarer une sauvegarde intègre. */
 import { createHash } from 'node:crypto';
-import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readSync } from '../util/fs';
 import { isAbsolute, join, relative as pathRelative, sep } from 'node:path';
 import { SHA256_HEX } from '../../core/contracts/capture';
 import { PosError } from '../../core/contracts/errors';
