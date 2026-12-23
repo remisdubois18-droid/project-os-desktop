@@ -446,6 +446,8 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0013_contents': 'efb50cdb15f95e3179fd043ff419628d7f563ee5fb3555b8d4637d92649abc80',
   // D-500 : déclencheurs des versions, des modèles et des fichiers d'origine des documents.
   'documents.0008_contents': '42546dd7a64336c0c7f32cf8568d59d298eba44d6b99222c7423d13fedcbbd3f',
+  // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
+  'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
   // D-485 : suite d'un projet gardée à part à sa reprise ; tables et colonne créées vides, aucune lecture.
   'projectcopy.0003_take_over': 'c17143492d6ed14e263c5fc6934c7baa4fbb1cf145282de18f58a1a0b67dc715',
   // D-500 : déclencheurs des fichiers d'une suite mise de côté, qui citent encore leur contenu.
