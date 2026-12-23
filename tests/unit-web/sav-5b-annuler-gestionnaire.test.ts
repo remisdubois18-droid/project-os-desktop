@@ -132,6 +132,15 @@ describe('vrais gestionnaires de la carte (ScheduleCard)', () => {
     expect(H.calls).toEqual(['backup.scheduleSet']);
   });
 
+  it('réglage pas encore lu : le formulaire attend, sinon la saisie serait effacée à l’arrivée du réglage', () => {
+    const form = () => render().find((e) => (e.props as { className?: string }).className === 'backup-schedule-form')! as ReactElement<{ disabled?: boolean }>;
+    H.data = undefined;
+    expect(form().type).toBe('fieldset');
+    expect(form().props.disabled).toBe(true);
+    H.data = view(10, 0);
+    expect(form().props.disabled).toBe(false);
+  });
+
   it('monter N : aucune fenêtre, envoi direct', async () => {
     H.data = view(2, 5);
     expect(confirmWindow(lowerTo(5))).toBeUndefined();

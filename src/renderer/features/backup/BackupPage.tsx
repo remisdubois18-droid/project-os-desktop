@@ -210,7 +210,8 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
       <ErrorBanner error={view.error} />
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
       {data && <ScheduleState data={data} />}
-      <div className="backup-schedule-form">
+      {/* Rien ne se saisit avant la fin de la lecture du réglage (lente si le dossier ne répond pas) : son arrivée remplirait les champs par-dessus la saisie. */}
+      <fieldset className="backup-schedule-form" disabled={!loaded}>
         <div className="form-field">
           <label htmlFor="backup-schedule-dir">Dossier des sauvegardes</label>
           <div className="input-row">
@@ -310,7 +311,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
             {pwBlocker}
           </p>
         )}
-      </div>
+      </fieldset>
       {lowering && (
         <KeepLoweringConfirm
           lowering={lowering}

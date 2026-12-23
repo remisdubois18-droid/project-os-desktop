@@ -68,7 +68,7 @@ async function creerEspace(page: Page, s: Sandbox, nom: string): Promise<void> {
  * Lest non compressible (`mo` Mo, 300 par défaut) dans les fichiers gérés de l'espace : un passage dure le temps du geste
  * (aucune attente simulée). Mesuré sur le poste d'essai Linux : environ 4,6 s pour 300 Mo, sauvegarde à la main ou programmée.
  */
-function poserLest(p: Sandbox, espace: string, mo = 300): void {
+function poserLest(p: Sandbox, espace: string, mo: number): void {
   const lest = openSync(join(p.workspaces, espace, 'files', 'lest.bin'), 'w');
   try {
     for (let i = 0; i < mo; i++) writeSync(lest, randomBytes(1024 * 1024));
@@ -194,9 +194,10 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
     await creerEspace(page, poste, 'Espace barre');
     await ensureTestVault(page);
     await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
-    // 300 Mo (environ 4,6 s de passage sur le poste d'essai) : la dernière étape n'attend pas la lecture au rythme lent de
-    // la détection (5 s au plus), elle avance l'horloge de la page.
-    poserLest(poste, 'Espace barre');
+    // 1 Go : la sauvegarde doit durer plus que les vérifications faites pendant qu'elle tourne (300 Mo passaient en 2,6 s sur
+    // un poste rapide, trop peu). La dernière étape n'attend pas la lecture au rythme lent de la détection (5 s au plus),
+    // elle avance l'horloge de la page.
+    poserLest(poste, 'Espace barre', 1_000);
     // Horloge simulée installée avant le montage du bandeau (son minuteur doit être simulé) : rechargement de l'interface.
     // Elle avance d'elle-même au rythme réel ; seule la dernière étape la fait sauter.
     await page.clock.install();
