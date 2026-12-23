@@ -69,7 +69,7 @@ describe('reprise d’un espace ouvert sur un autre poste (EC-24)', () => {
       data: {
         previousUser: 'Camille',
         previousSince: foreign.since,
-        summary: 'Espace repris sur ce poste après confirmation : il était ouvert sur un autre poste par « Camille »',
+        summary: 'Espace de travail repris sur ce poste après confirmation : il était ouvert sur un autre poste par « Camille »',
       },
     });
   });

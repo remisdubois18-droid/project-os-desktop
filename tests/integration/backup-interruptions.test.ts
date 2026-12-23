@@ -203,7 +203,7 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
     await app.call('backup.create', { destination: archive, password: PW });
     app.dispose();
     const parent = join(r, 'restaurations');
-    const target = join(parent, 'Espace de travail restauré');
+    const target = join(parent, 'Espace restauré');
 
     await runAndKill(['restore', join(r, 'reglages-enfant'), archive, target, PW], () =>
       tempDirs(parent, '.Espace restauré.restauration-').some((t) => bytesUnder(join(parent, t)) > 8 * 1024 * 1024),
@@ -217,7 +217,7 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
 
     const restored = await other.call('backup.restore', { path: archive, directory: target, password: PW });
     expect(restored.directory).toBe(target);
-    expect(readdirSync(parent)).toEqual(['Espace de travail restauré']);
+    expect(readdirSync(parent)).toEqual(['Espace restauré']);
     await other.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: target });
     expect((await other.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Avant interruption']);
   });
