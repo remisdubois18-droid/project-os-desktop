@@ -314,7 +314,7 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
       )}
       {opened.otherKey > 0 && (
         <div className="banner banner-warning" role="status" data-testid="open-folder-other-key">
-          {T.otherKeyLines(opened.otherKey).map((line) => (
+          {T.otherKeyLines(opened.otherKey, opened.settled).map((line) => (
             <p key={line}>{line}</p>
           ))}
         </div>

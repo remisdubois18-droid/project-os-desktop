@@ -313,6 +313,11 @@ puis posée. Un dossier absent est nommé et mis à jour à son retour.
   clé en reprenant le projet. Un autre Espace de travail qui reprend le projet à ce moment-là reçoit l'ancienne clé : l'écran compte les copies
   faites avec une autre (`otherKey`) et conseille de changer la clé après la reprise. S'il ne reste aucune copie récente, rien ne le montre. De
   même, une base et un dossier revenus **ensemble** au même état d'avant s'accordent : rien ne dit que la clé avait changé.
+- **Base remise telle quelle dans un état d'avant** (image du poste, copie de ses fichiers ; pas une sauvegarde restaurée par Project OS, qui prend
+  une clé neuve), alors que le fichier de clé du dossier manque ou est abîmé : la base ne peut pas savoir que sa clé avait été changée, et dépose
+  avec l'ancienne. Après un tel retour, changer de nouveau la clé des projets partagés.
+- **Fichier de clé rempli de fausses anciennes clés** par qui avait le mot de passe : la reprise l'accepte jusqu'à 64, et la clé ne peut alors plus
+  être changée. Ramener le projet dans l'Espace de travail, puis le ranger de nouveau, tire une clé neuve ; le refus le dit.
 - **Mot de passe du projet.** Qui le connaît, comme qui a une ancienne feuille et un ancien fichier de clé, a la clé : il peut fabriquer un fichier de clé au sceau juste, avec un autre mot de passe. La base ne
   le suit pas, mais le dit « plus récent » : le geste de reprise doit le rappeler. Il ne peut pas signer une copie à la place du poste.
 - **Copie lue sans base.** Avec la feuille ou le mot de passe seuls, rien ne prouve qui a signé : l'application montre le nom et le repère du

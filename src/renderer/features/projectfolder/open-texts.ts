@@ -72,7 +72,7 @@ export const SPLIT_LINES = [
 
 /** Phrase de tête, selon ce que le dossier contient par rapport à ici. */
 export function openedLines(o: FolderOpened): string[] {
-  if (o.settled) return ['Tout est à jour : ce dossier est déjà celui du projet, et il ne contient rien de plus.'];
+  if (o.settled) return [`Ce dossier est déjà celui du projet${o.otherKey > 0 ? '. Tout ce qui s’y ouvre est déjà ici.' : ', et il ne contient rien de plus : tout est à jour.'}`];
   const usable = o.continuations.filter((c) => c.problems.length === 0);
   if (o.continuations.some((c) => c.relation === 'split')) return SPLIT_LINES;
   const next = usable.filter((c) => c.relation === 'next');
@@ -82,7 +82,7 @@ export function openedLines(o: FolderOpened): string[] {
   if (usable.length === 1) return ['Le projet sera créé dans cet Espace de travail, à partir de cette copie.'];
   if (o.hereAt !== null && o.continuations.length > 0) return ['Le dossier contient une copie qui ne peut pas être reprise. En voici la raison.'];
   if (o.strangers.length > 0) return [];
-  if (o.hereAt !== null) return ['Ce dossier ne contient rien de plus que ce que vous avez ici. Le projet continuera tel quel, dans ce dossier.'];
+  if (o.hereAt !== null) return [`${o.otherKey > 0 ? 'Tout ce qui s’ouvre dans ce dossier est déjà ici.' : 'Ce dossier ne contient rien de plus que ce que vous avez ici.'} Le projet continuera tel quel, dans ce dossier.`];
   return ['Aucune copie du projet ne peut être reprise dans ce dossier. Ses documents se lisent toujours.'];
 }
 /** Ce qui peut continuer. Une seule réponse et aucun inconnu : elle est déjà choisie. Sinon la personne coche, même une copie seule. */
@@ -94,11 +94,12 @@ export function sidesOf(o: FolderOpened): { sides: number; toChoose: boolean; ch
   return { sides, toChoose, choosesHere: offerHere && toChoose };
 }
 export const unreadableLine = (n: number): string => `${plural(n, 'copie est abîmée, ou vient', 'copies sont abîmées, ou viennent')} d’une personne que vous ne reconnaissez plus : laissée${n > 1 ? 's' : ''} de côté.`;
-/** Un ancien fichier de clé a pu être remis à la place du bon : la reprise le garderait. */
-export const otherKeyLines = (n: number): string[] => [
-  `${plural(n, 'copie de ce dossier ne s’ouvre', 'copies de ce dossier ne s’ouvrent')} pas : la clé du projet a changé.`,
-  'L’ancienne clé est encore dans le dossier, ou y a été remise.',
-  'Il peut donc manquer des changements récents. Si vous reprenez ce projet, changez ensuite sa clé avec « Partager ce projet… ».',
+/** Un ancien fichier de clé a pu être remis à la place du bon : la reprise le garderait. `settled` : le projet est déjà tenu ici. */
+export const otherKeyLines = (n: number, settled: boolean): string[] => [
+  `${plural(n, 'copie de ce dossier ne s’ouvre', 'copies de ce dossier ne s’ouvrent')} pas : ${n > 1 ? 'elles ont été faites' : 'elle a été faite'} avec une autre clé.`,
+  ...(settled
+    ? ['Personne ne peut dire d’ici ce qu’elles contiennent. Au besoin, demandez à la personne qui tenait le projet avant vous.']
+    : ['L’ancienne clé du projet a pu être remise dans ce dossier, et des changements récents peuvent manquer. Demandez à la personne qui tenait le projet.', 'Si vous le reprenez, changez ensuite sa clé avec « Partager ce projet… ».']),
 ];
 export const MORE = 'Ce dossier contient beaucoup de copies. Elles n’ont pas toutes été regardées : il peut y en avoir de plus récentes.';
 

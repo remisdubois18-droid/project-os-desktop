@@ -14,7 +14,7 @@ export const NOT_KEPT = 'Project OS ne garde pas ce mot de passe et ne pourra pa
 /** Changer ou retirer le mot de passe ne suffit pas : dit aussi quand il n'y en a plus. */
 export const NOT_TAKEN_BACK = {
   yes: 'Changer ou retirer le mot de passe n’écarte pas une personne qui l’a déjà eu : elle a pu garder de quoi ouvrir les copies suivantes.',
-  no: 'Une personne qui a eu un ancien mot de passe, ou tenu ce projet avant vous, a pu garder de quoi ouvrir les copies suivantes.',
+  no: 'Vous avez retiré un mot de passe, ou repris le projet de quelqu’un ? Tant que vous ne changez pas la clé, cette personne a pu garder de quoi ouvrir les copies suivantes.',
 };
 
 export const KEY_LEAD = 'Quelqu’un ne doit plus suivre ce projet ? Changez sa clé, et retirez-lui l’accès au dossier.';
