@@ -108,7 +108,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
         </div>
         <fieldset className="checkbox-group">
           <legend>Méthodes publiées</legend>
-          {methods.data && shareable.length === 0 && <p className="muted small">Aucune méthode publiée de l’espace à partager (les méthodes fournies ne se partagent pas).</p>}
+          {methods.data && shareable.length === 0 && <p className="muted small">Aucune méthode publiée de l’Espace de travail à partager (les méthodes fournies ne se partagent pas).</p>}
           {shareable.map((m) => {
             const ref = `${m.key}@${m.version}`;
             return (
@@ -125,7 +125,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
             Retirer les métadonnées ne rend pas un modèle anonyme : son contenu visible (texte, noms, logos, images) est copié tel quel. Relisez-le
             avant de partager l’extension.
           </p>
-          {templates.data?.length === 0 && <p className="muted small">Aucun modèle dans cet espace.</p>}
+          {templates.data?.length === 0 && <p className="muted small">Aucun modèle dans cet Espace de travail.</p>}
           {(templates.data ?? []).map((t) => {
             const chosen = t.id in chosenTemplates;
             return (

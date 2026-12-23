@@ -115,7 +115,7 @@ export function EncryptionPanel() {
         setNext2('');
         setRenewKey(false);
         if (renewing) setJustRenewed(true);
-        toast.success(renewing ? 'Mot de passe de l’espace changé et clé renouvelée.' : s?.passwordSet ? 'Mot de passe de l’espace changé.' : 'Mot de passe de l’espace choisi.');
+        toast.success(renewing ? 'Mot de passe de l’Espace de travail changé et clé renouvelée.' : s?.passwordSet ? 'Mot de passe de l’Espace de travail changé.' : 'Mot de passe de l’Espace de travail choisi.');
         status.reload();
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))

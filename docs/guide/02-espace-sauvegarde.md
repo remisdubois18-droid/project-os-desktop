@@ -8,8 +8,8 @@ Vos données sont à trois endroits. Rien n’est envoyé ailleurs sans que vous
 
 | Endroit | Ce qu’il contient | Sans Project OS |
 |---|---|---|
-| **Espace de travail**, un dossier de votre PC | tous vos projets, le Journal, le son et les transcriptions des réunions, et les documents des projets qui n’ont pas leur propre dossier | les fichiers s’ouvrent avec leur logiciel habituel : documents, pièces jointes, modèles, son des réunions, fichiers importés ou échangés ; les données des projets et le Journal sont chiffrés |
-| **Dossier du projet**, facultatif, là où vous le choisissez | les documents, les pièces jointes et les comptes rendus validés de ce projet | ces fichiers se lisent ; la copie du projet, dans `.project-os`, est chiffrée |
+| **Espace de travail**, un dossier de votre PC | tous vos projets, le Journal, le son et les transcriptions des réunions, et les documents des projets qui n’ont pas leur propre dossier | les documents en cours, les pièces jointes, le son des réunions, les fichiers importés ou échangés s’ouvrent avec leur logiciel habituel ; les données des projets, le Journal, les anciennes versions et les modèles sont chiffrés |
+| **Dossier du projet**, facultatif, là où vous le choisissez | les documents, les pièces jointes et les comptes rendus validés de ce projet | ces fichiers se lisent ; la copie du projet et les anciennes versions des documents, dans `.project-os`, sont chiffrées |
 | **Sauvegardes**, là où vous les rangez | tout l’Espace de travail, avec les documents et pièces jointes des Dossiers de projet | rien ne se lit : il faut Project OS et le mot de passe, ou la clé de secours imprimée |
 
 - **Pour partager les documents d’un projet**, donnez-lui son [propre dossier](08-documents-modeles.md#donner-son-propre-dossier-à-un-projet).
@@ -17,7 +17,7 @@ Vos données sont à trois endroits. Rien n’est envoyé ailleurs sans que vous
 - **Pour remettre un projet complet à lire**, faites-en une [archive](#exporter-une-archive-du-projet-à-lire).
 - **Pour ne rien perdre**, sauvegardez : l’Espace de travail n’existe que sur votre PC.
 - **Si vous avez réglé un [dossier partagé de l’entreprise](08-documents-modeles.md#ranger-les-documents-dans-un-dossier-partagé-de-lentreprise)**, les
-  documents y sont, lisibles, et la sauvegarde ne les prend pas.
+  documents y sont, anciennes versions et modèles compris. Tout y est lisible, et la sauvegarde ne les prend pas.
 
 ## L’Espace de travail
 
@@ -92,23 +92,23 @@ fonctionne sans réseau.
   sauvegarde…** (choisir un fichier `.posbackup` et son mot de passe ; seule cette pièce en est extraite) ou **Remplacer
   par un fichier…** (une copie du fichier d’origine). Le remplacement n’est accepté que si l’empreinte est exactement
   celle enregistrée ; sinon rien ne change. Chaque remplacement est inscrit au journal. Tant qu’une pièce est signalée,
-  la sauvegarde de l’espace est refusée (une pièce abîmée n’est jamais enregistrée comme bonne).
+  la sauvegarde de l’Espace de travail est refusée (une pièce abîmée n’est jamais enregistrée comme bonne).
 - **Fichiers gardés, chiffrés.** L’application garde pour elle l’original de chaque pièce jointe, chaque version enregistrée d’un
   document et les fichiers des modèles. Ils sont **chiffrés**, et leur nom ne dit rien. La pièce et le document en cours restent
   lisibles à leur place, et Word peut les ouvrir. **Consulter** une ancienne version en ouvre une copie en lecture seule, dans
-  le dossier temporaire de ce poste ; elle part à la fermeture de l’espace. Un original de pièce abîmé n’empêche
+  le dossier temporaire de ce poste ; elle part à la fermeture de l’Espace de travail. Un original de pièce abîmé n’empêche
   pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Les fichiers d’avant
-  cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’espace.
+  cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’Espace de travail.
   Vous pouvez travailler ou fermer pendant ce temps : le reste se fait à l’ouverture suivante. Le journal le note à la fin, avec le
   nombre de fichiers. Quatre limites :
   - un ancien fichier modifié ou abîmé reste tel quel, à sa place, et paraît dans « Fichiers à vérifier » ;
   - avec un dossier des documents commun, les versions qui y sont rangées restent lisibles par toute personne qui a accès à ce dossier ;
-  - dans un espace **sans mot de passe**, la clé se lit dans l’espace : ces fichiers ne sont protégés que par les droits du dossier ;
+  - dans un Espace de travail **sans mot de passe**, la clé se lit dans l’Espace de travail : ces fichiers ne sont protégés que par les droits du dossier ;
   - effacer un ancien fichier ne nettoie pas le disque : seul le chiffrement du disque (BitLocker) couvre les traces qui restent.
 - **Fichiers gardés sans usage.** Un fichier gardé que plus rien ne cite n’est jamais supprimé tout seul. Cela arrive après un arrêt brutal,
-  ou quand le dossier de l’espace a été remis à un état plus ancien, par OneDrive par exemple : le travail fait depuis est encore là. La page **Sauvegarde**,
+  ou quand le dossier de l’Espace de travail a été remis à un état plus ancien, par OneDrive par exemple : le travail fait depuis est encore là. La page **Sauvegarde**,
   sous **Autres gestes**, en montre le nombre et la taille après un jour. **Supprimer…** les efface **définitivement**, après une confirmation :
-  ils ne sont dans aucune sauvegarde. Un fichier qu’une donnée de l’espace cite encore est gardé, et l’écran le dit.
+  ils ne sont dans aucune sauvegarde. Un fichier qu’une donnée de l’Espace de travail cite encore est gardé, et l’écran le dit.
 - **Ouverture rapide, quel que soit le volume.** À l’ouverture, l’application regarde seulement si chaque
   fichier est là et a la bonne taille ; leur contenu est relu **ensuite, en arrière-plan** (une ligne discrète
   « Vérification des fichiers conservés en arrière-plan » en tête de l’écran), sauf pour les fichiers que ce poste a
@@ -177,7 +177,7 @@ Si le poste ouvre l’Espace de travail sans rien demander (**Se souvenir sur ce
 **La refaire ou la retirer.** Au même endroit : **Refaire la feuille…** ou **Retirer la clé de secours…**, mot de passe exigé.
 L’ancienne feuille ouvre encore les anciennes copies du fichier de clé, tant que la clé des données n’est pas renouvelée : cochez
 **Renouveler aussi la clé des données** si la feuille a pu être vue ou perdue. Les anciennes sauvegardes et les anciennes copies du
-dossier de l’espace s’ouvrent toujours avec l’ancienne feuille, même après.
+dossier de l’Espace de travail s’ouvrent toujours avec l’ancienne feuille, même après.
 
 **Bon à savoir.** Un Espace de travail qui a une clé de secours ne s’ouvre plus avec une version de Project OS antérieure à la 0.9.1 : elle
 demande de mettre le logiciel à jour et ne modifie rien. Si la clé de secours est modifiée hors de l’application, celle-ci refuse la

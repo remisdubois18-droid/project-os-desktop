@@ -45,13 +45,13 @@ test('Lectures en échec : dites une fois, « Réessayer » rétablit l’écran
     }).toPass({ timeout: 10_000 });
   };
   try {
-    await page.getByLabel('Nom de l’espace').fill('Lectures en panne');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Pannes'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Lectures en panne');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Pannes'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
-    await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+    await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toBeVisible();
     const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Portail', methodKey: 'builtin.simple', fields: {} });
     await api(page, 'meetings.schedule', { projectId: projet.id, title: 'Comité de décembre', date: '2026-12-29' });
     await installerPannes(app);

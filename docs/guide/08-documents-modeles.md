@@ -298,7 +298,7 @@ sont modifiables ; chaque enregistrement fait une nouvelle version, et l’édit
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
 l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
-**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une copie en lecture seule de cette ancienne version, retirée à la fermeture de l’espace. Les
+**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une copie en lecture seule de cette ancienne version, retirée à la fermeture de l’Espace de travail. Les
 versions ne sont jamais remplacées.
 
 - Au retour dans l’application, le relevé est automatique et rapide : une copie dont la taille et les dates n’ont pas
@@ -617,9 +617,9 @@ les copies suivantes. Pour l’écarter :
 2. Faites retirer à cette personne l’accès au dossier.
 
 Les copies faites ensuite ne s’ouvrent plus avec l’ancien mot de passe. Les copies déjà faites, et ce qu’elle a lu ou copié, restent lisibles pour
-elle. Votre espace et sa feuille de secours ouvrent toujours le projet.
+elle. Votre Espace de travail et sa feuille de secours ouvrent toujours le projet.
 
-**Une personne garde une ancienne sauvegarde de votre espace ?** Ce geste ne suffit pas : renouvelez la clé de tous vos projets
+**Une personne garde une ancienne sauvegarde de votre Espace de travail ?** Ce geste ne suffit pas : renouvelez la clé de tous vos projets
 ([Renouveler la clé des projets](02-espace-sauvegarde.md#renouveler-la-clé-des-projets)).
 
 **Des copies « faites avec une autre clé », à l’ouverture d’un dossier.** L’ancienne clé du projet a pu être remise dans le dossier. Il peut manquer des changements récents. Demandez à la personne qui tenait le projet. Si vous le reprenez, changez ensuite sa clé.
@@ -668,7 +668,7 @@ modèles sont dans l’Espace de travail. Vous pouvez les ranger dans un dossier
 
 1. **Choisir un dossier…** : un dossier **vide**, en dehors du dossier de l’Espace de travail. ProjectOS le contrôle (joignable, droit d’écrire) puis **copie** les documents existants en vérifiant leur empreinte.
    Il n’écrase rien et ne supprime rien : en cas de fichier différent déjà présent, la copie est refusée et le réglage
-   reste inchangé. Les anciennes copies restent dans l’espace.
+   reste inchangé. Les anciennes copies restent dans l’Espace de travail.
    Les versions et les modèles rangés dans ce dossier y sont **lisibles sans Project OS** par toute personne qui y a accès : ils ne sont pas chiffrés.
    - **Éléments refusés.** ProjectOS ne lit ni n’écrit jamais à travers un lien, un dossier qui mène ailleurs, un fichier
      qui a un autre nom sur le disque (lien physique) ou un disque monté sans lettre de lecteur qui n’est pas autorisé sur

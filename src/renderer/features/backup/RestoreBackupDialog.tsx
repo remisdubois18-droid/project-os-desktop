@@ -340,13 +340,13 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
           <>
             <Button onClick={close}>Fermer</Button>
             <Button variant="primary" onClick={() => void openRestored()} disabled={!!busy || openPassword === ''}>
-              Ouvrir l’espace restauré
+              Ouvrir l’Espace de travail restauré
             </Button>
           </>
         }
       >
         <RestoredWorkspace done={done} />
-        {words && <p data-restored-with-sheet>Votre clé de secours ouvrira cet espace. Vous choisirez aussitôt un nouveau mot de passe.</p>}
+        {words && <p data-restored-with-sheet>Votre clé de secours ouvrira cet Espace de travail. Vous choisirez aussitôt un nouveau mot de passe.</p>}
         {openPassword !== null && (
           <form
             onSubmit={(e) => {
@@ -354,7 +354,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
               if (!busy) void openRestored();
             }}
           >
-            <FormField label="Mot de passe de l’espace" htmlFor={wsPwId} required hint="Celui de l’espace sauvegardé, pas celui de la sauvegarde.">
+            <FormField label="Mot de passe de l’Espace de travail" htmlFor={wsPwId} required hint="Celui de l’Espace de travail sauvegardé, pas celui de la sauvegarde.">
               <input id={wsPwId} type="password" autoComplete="off" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
             </FormField>
           </form>

@@ -186,7 +186,7 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
             </fieldset>
             <fieldset>
               <legend>Modèles documentaires (références)</legend>
-              {templates.data?.length === 0 && <p className="muted small">Aucun modèle dans l’espace.</p>}
+              {templates.data?.length === 0 && <p className="muted small">Aucun modèle dans l’Espace de travail.</p>}
               {(templates.data ?? []).map((t) => (
                 <label key={t.id} className="checkbox">
                   <input type="checkbox" checked={refs.includes(t.id)} onChange={() => toggle(refs, setRefs, t.id)} />

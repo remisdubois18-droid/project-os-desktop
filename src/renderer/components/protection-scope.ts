@@ -11,4 +11,4 @@ export const PROTECTED_SCOPE =
 
 /** Ce qui ne l'est pas : les fichiers du dossier de l'espace, et ce qu'il faut faire pour eux. */
 export const UNPROTECTED_FILES =
-  'Il ne chiffre pas les fichiers : documents et leurs versions, pièces jointes, enregistrements des réunions, fichiers importés, échangés ou exportés restent lisibles dans le dossier de l’Espace de travail. Pour eux, activez le chiffrement de l’appareil de Windows (BitLocker) et ne rangez pas l’Espace de travail dans un dossier synchronisé.';
+  'Il ne chiffre pas les fichiers que d’autres logiciels ouvrent : documents en cours, pièces jointes, enregistrements des réunions, fichiers importés, échangés ou exportés restent lisibles dans le dossier de l’Espace de travail. Pour eux, activez le chiffrement de l’appareil de Windows (BitLocker) et ne rangez pas l’Espace de travail dans un dossier synchronisé.';

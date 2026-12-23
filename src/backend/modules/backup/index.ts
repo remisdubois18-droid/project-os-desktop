@@ -51,7 +51,7 @@ import { BEFORE_UPDATE_KEEP, databaseFingerprint, deleteBeforeUpdateCopy, pruneB
 import { backupPort } from './port';
 import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/backup/port';
 
-const insideWorkspace = (what: string) => `${what} doit se trouver en dehors du dossier de l’espace ouvert.`;
+const insideWorkspace = (what: string) => `${what} doit se trouver en dehors du dossier de l’Espace de travail ouvert.`;
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
   refuseInsideDirectory(ctx.app.currentSession?.info.directory, target, what);
@@ -547,8 +547,8 @@ export const backupModule: BackendModule = {
           if ((p.password !== undefined) === (p.plain === true)) {
             throw new PosError('VALIDATION', 'Choisissez une archive chiffrée (mot de passe) ou en clair, l’une des deux seulement.');
           }
-          const what = 'Le dossier du projet';
-          const r = await places.toFile(p.destination, { ctl, isClosed: () => s.isClosed, action: 'préparer le dossier du projet', inside: { open: insideWorkspace(what) } }, async (to) => {
+          const what = 'L’archive du projet';
+          const r = await places.toFile(p.destination, { ctl, isClosed: () => s.isClosed, action: 'préparer l’archive du projet', inside: { open: insideWorkspace(what) } }, async (to) => {
             const target = prepareExportTarget(to.path, {
               workspaceDir: s.info.directory,
               overwrite: p.overwrite,
@@ -557,11 +557,11 @@ export const backupModule: BackendModule = {
             });
             // Un dossier en clair ne porte jamais un nom réservé aux fichiers chiffrés : il paraîtrait protégé.
             if (p.plain === true && hasEncryptedExtension(basename(target.path))) {
-              throw new PosError('VALIDATION', 'Un dossier en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
+              throw new PosError('VALIDATION', 'Une archive en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
             }
             // Un dossier chiffré n'est pas une archive ZIP : un nom « .zip » ferait échouer « Extraire tout » chez le tiers.
             if (p.password !== undefined && basename(target.path).toLowerCase().endsWith('.zip')) {
-              throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
+              throw new PosError('VALIDATION', 'Une archive chiffrée ne peut pas porter l’extension « .zip » : elle ne s’ouvre pas comme un fichier zip. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
             }
             const written = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl, requireRoom: to.requireRoom });
             await to.deliver?.();
@@ -590,7 +590,7 @@ export const backupModule: BackendModule = {
           return places.fromFile(p.path, { ctl }, (path) => {
             const check = (output: DossierCheckRun['output']) => verifyProjectDossier({ path, password: p.password, output, workspaceDir: ctx.app.currentSession?.info.directory ?? null, ctl });
             if (p.output === 'zip') {
-              return places.toFile(destination!, { ctl, isClosed, action: 'préparer la copie du dossier', inside }, async (to) => {
+              return places.toFile(destination!, { ctl, isClosed, action: 'préparer la copie de l’archive', inside }, async (to) => {
                 const checked = await check({ kind: 'zip', destination: to.path, overwrite: p.overwrite });
                 await to.deliver?.();
                 return checked;
