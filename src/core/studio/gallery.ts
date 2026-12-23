@@ -11,8 +11,8 @@ import type { MethodVersionSummary } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
 import { plural } from '../domain/text';
-import { METHOD_LIBRARY, type MethodLibraryEntry } from '../methods/library';
-import { isLibraryKey, libraryEntryState, matchesLibrary, type LibraryEntryState } from './library';
+import type { MethodLibraryEntry } from '../methods/library';
+import { isLibraryKey, latestLibraryEntry, libraryEntry, libraryEntryState, matchesLibrary, type LibraryEntryState } from './library';
 
 /* ------------------------------------------------------------------ Textes */
 
@@ -356,6 +356,14 @@ function libraryCard(entry: MethodLibraryEntry, state: 'absent' | 'key_taken'): 
   };
 }
 
+/**
+ * Version de la bibliothèque que la carte d'une méthode de référence compare à l'espace : celle que l'espace emploie, quelle
+ * qu'elle soit ; méthode absente de l'espace : la plus récente, que « Ajouter à l'espace » ajoute (comme « Nouveau projet »).
+ */
+function referenceEntry(key: string, versions: readonly MethodVersionSummary[] | undefined): MethodLibraryEntry | undefined {
+  return (versions && libraryEntry(key, describedVersion(versions).version)) ?? latestLibraryEntry(key);
+}
+
 /** Méthode de référence : état d'après l'espace et, quand le même nom court et la même version y sont, d'après le contenu lu. */
 function referenceCard(entry: MethodLibraryEntry, versions: readonly MethodVersionSummary[] | undefined, input: GalleryInput): Draft {
   const def = entry.definition;
@@ -381,8 +389,9 @@ export function buildGallery(input: GalleryInput): GalleryModel {
   builtins.sort(([a, va], [b, vb]) => rank(a) - rank(b) || va[0]!.name.localeCompare(vb[0]!.name, 'fr'));
   for (const [, versions] of builtins) drafts.provided.push(spaceCard(versions, 'provided', input, null));
   for (const key of REFERENCE_METHOD_KEYS) {
-    const entry = METHOD_LIBRARY.find((e) => e.definition.key === key);
-    if (entry) drafts.provided.push(referenceCard(entry, groups.get(key), input));
+    const versions = groups.get(key);
+    const entry = referenceEntry(key, versions);
+    if (entry) drafts.provided.push(referenceCard(entry, versions, input));
   }
 
   const others: Draft[] = [];

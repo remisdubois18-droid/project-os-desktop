@@ -9,8 +9,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, shot } from './app';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { creerLivrable } from './helpers/livrable';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -51,7 +53,7 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
     await dialog.getByRole('button', { name: 'Ajouter la méthode et continuer' }).click();
     // NOV-09 (audit du 21/12/2026) : la version n'est plus dans la phrase, elle reste dans « Paramètres avancés ».
     await expect(dialog).toContainText('Méthode : Cycle en V.');
-    await expect(dialog.locator('#np-version')).toHaveValue('2.3.0');
+    await expect(dialog.locator('#np-version')).toHaveValue('2.4.0');
     await dialog.getByLabel('Nom du projet').fill('Refonte du portail');
     await dialog.getByRole('button', { name: 'Créer le projet' }).click();
     // Éléments de départ éventuels de la méthode : étape passée, le sujet est la méthode.
@@ -63,9 +65,26 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
 
     const projets = await api<{ name: string; methodKey: string; methodVersion: string }[]>(page, 'projects.list', {});
     const p = projets.find((x) => x.name === 'Refonte du portail')!;
-    expect([p.methodKey, p.methodVersion]).toEqual(['pret.cycle_v', '2.3.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['pret.cycle_v', '2.4.0']);
     const methodes = await api<{ key: string; version: string; status: string }[]>(page, 'methods.list', {});
-    expect(methodes.filter((m) => m.key === 'pret.cycle_v').map((m) => [m.version, m.status])).toEqual([['2.3.0', 'published']]);
+    expect(methodes.filter((m) => m.key === 'pret.cycle_v').map((m) => [m.version, m.status])).toEqual([['2.4.0', 'published']]);
+
+    // Suite de STU-08 : les rubriques du procès-verbal sont proposées avant de générer, et ce qu'on y saisit est dans le document.
+    await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
+    const montre = await creerLivrable(page, 'Procès-verbal de mise en production', {
+      avantGenerer: async (gen) => {
+        await gen.getByLabel('Objet', { exact: true }).fill('Portail des demandes');
+        await gen.getByLabel('Retour arrière prévu', { exact: true }).fill('Restaurer la version 1.4');
+        await shot(page, 'stu08-suite-cycle-v-pv');
+      },
+    });
+    expect(montre).toBe(true);
+    const lu = page.getByTestId('native-editor').getByTestId('native-read');
+    await expect(lu).toContainText('Portail des demandes');
+    await expect(lu).toContainText('Restaurer la version 1.4');
+    // Une rubrique laissée vide est signalée, jamais inventée.
+    await expect(lu).toContainText('À compléter : ');
+    await shot(page, 'stu08-suite-cycle-v-pv-genere');
 
     // Rouverte : la méthode est rangée avec celles de l'espace, plus dans le groupe.
     await rubrique(page, 'Projets');

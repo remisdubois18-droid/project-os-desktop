@@ -29,7 +29,7 @@ test('archiver puis restaurer une version de méthode', async () => {
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
-  // Archiver la méthode vierge fournie (ses deux versions), avec un motif obligatoire.
+  // Archiver la méthode vierge fournie (ses trois versions), avec un motif obligatoire.
   await openMethods(page);
   await page.getByRole('button', { name: 'Consulter « Méthode vierge » v1.0.0' }).click();
   await page.getByRole('button', { name: 'Archiver la version 1.0.0 de « Méthode vierge »' }).click();
@@ -44,14 +44,16 @@ test('archiver puis restaurer une version de méthode', async () => {
   await shot(page, 'studio-04-depreciation');
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.locator('tr[data-method="builtin.blank@1.0.0"]')).toContainText('Archivée');
-  // La version 1.1.0 reste proposée tant qu'elle n'est pas dépréciée à son tour.
-  await page.getByRole('button', { name: 'Consulter « Méthode vierge » v1.1.0' }).click();
-  await page.getByRole('button', { name: 'Archiver la version 1.1.0 de « Méthode vierge »' }).click();
-  await dialog.getByLabel('Motif de l’archivage').fill('Méthode non retenue par le service');
-  await dialog.getByRole('button', { name: 'Archiver la version', exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
-  await expect(page.locator('tr[data-method="builtin.blank@1.1.0"]')).toContainText('Archivée');
+  // La méthode reste proposée tant que chacune de ses versions n'est pas archivée à son tour.
+  for (const version of ['1.1.0', '1.2.0']) {
+    await page.getByRole('button', { name: `Consulter « Méthode vierge » v${version}` }).click();
+    await page.getByRole('button', { name: `Archiver la version ${version} de « Méthode vierge »` }).click();
+    await dialog.getByLabel('Motif de l’archivage').fill('Méthode non retenue par le service');
+    await dialog.getByRole('button', { name: 'Archiver la version', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
+    await expect(page.locator(`tr[data-method="builtin.blank@${version}"]`)).toContainText('Archivée');
+  }
 
   // Plus proposée pour un nouveau projet ; les autres méthodes le restent.
   let wizard = await wizardChoices(page);
