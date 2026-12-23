@@ -87,8 +87,9 @@ export function ArchiveUndoBar({ itemRef, title, busy, onUndo, onClose, many }: 
 export function KanbanArchiveButton({ itemRef, title, busy, onClick }: { itemRef: string; title: string; busy: boolean; onClick: () => void }) {
   return (
     <div className="kanban-card-archive">
-      <Button size="sm" onClick={onClick} aria-label={archiveButtonName(itemRef, title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="kanban-card-archive">
-        {ARCHIVE_BUTTON}
+      <Button size="sm" variant="ghost" title={ARCHIVE_BUTTON} onClick={onClick} aria-label={archiveButtonName(itemRef, title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="kanban-card-archive">
+        <Sign kind="archive" />
+        <span className="sr-only">{ARCHIVE_BUTTON}</span>
       </Button>
     </div>
   );

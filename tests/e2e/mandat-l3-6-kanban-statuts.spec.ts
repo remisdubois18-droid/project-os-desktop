@@ -185,7 +185,7 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   const boardEvents = async () => (await historyActions(page, projectId)).filter((a) => a.startsWith('board.')).length;
   const nBoard = await boardEvents();
   await page.locator('.kanban-card[data-item-ref="T-4"] .kanban-card-open').click();
-  await page.getByRole('complementary', { name: 'Statut et historique' }).getByRole('button', { name: 'Démarrer', exact: true }).click();
+  await page.getByRole('region', { name: 'Statut', exact: true }).getByRole('button', { name: 'Démarrer', exact: true }).click();
   await expect.poll(() => stateOf(page, t4.id)).toBe('en_cours');
   await page.keyboard.press('Escape');
   await expect.poll(() => cardsIn(page, 'En cours')).toEqual(['T-4']);

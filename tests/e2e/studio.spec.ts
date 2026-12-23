@@ -153,7 +153,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   // Les règles de la méthode se jouent dans la fiche : « À faire » → « En cours » passe, puis « En validation » exige un responsable.
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
-  const status = dialog.locator('aside[aria-label="Statut et historique"]');
+  const status = dialog.locator('section[aria-label="Statut"]');
   await status.getByRole('button', { name: 'En cours', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
   await expect(status.getByRole('button', { name: 'En validation', exact: true })).toBeDisabled();

@@ -51,7 +51,7 @@ test('action à statuts : régler, passer à « Fait », action suivante créée
   await expect(section.getByTestId('status-repeat-summary')).toHaveText('Chaque mois (le 15)');
 
   // 2. Passer l'action à « Fait » dans le volet « Statut » : l'action suivante est créée par cet écran.
-  await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Fait', exact: true }).click();
+  await dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Fait', exact: true }).click();
   const message = section.getByTestId('automation-message-text');
   await expect(message).toContainText('Action suivante créée');
   await expect(message).toContainText('au statut de départ');
@@ -106,7 +106,7 @@ test('relance 1 : « Annuler » depuis la fenêtre « Automatisations… » met 
   await api(page, 'items.update', { id: first.id, rev: first.rev, fields: { echeance: '2020-01-15' } });
   await api(page, 'automation.setDueRepeat', { projectId, itemId: first.id, rule: { unit: 'month', every: 1, anchorDay: 15 } });
   const { dialog, section } = await openFiche(page, first.ref);
-  await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Fait', exact: true }).click();
+  await dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Fait', exact: true }).click();
   await expect(section.getByTestId('automation-message-text')).toContainText('Action suivante créée');
   const next = (await items(page, projectId)).find((i) => i.id !== first.id)!;
   await page.keyboard.press('Escape');

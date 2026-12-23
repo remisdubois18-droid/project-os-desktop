@@ -1,0 +1,79 @@
+@layer apparence {
+/* Fiche d'un élément (Frise, D-514) : titre en grand, statut dessous, cases d'information, puis le contenu ; à droite, sur fond gris,
+   ce qui se raconte (commentaires, avancement, historique). Couche `apparence` : elle remplace l'ancien dessin de la fiche. */
+.modal:has(.editor) { max-width: 1080px; }
+.modal-body:has(> .editor) { position: relative; padding: 0; }
+.modal-body:has(> .editor) > :not(.editor) { margin: 16px 28px 0; }
+.modal:has(.editor .editor-side) .modal-header h2 { color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
+.editor { grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 100%; }
+.editor:has(> .editor-side) { grid-template-columns: minmax(0, 1fr) 324px; }
+.editor-main { min-width: 0; padding: 24px 28px 28px; }
+.editor-side { padding: 24px 22px 28px; border-left: 1px solid var(--border); background: var(--surface-2); }
+
+/* Titre : du texte, qui devient un champ quand on le survole ou qu'on y écrit. */
+.item-title .form-field { margin: 0 0 14px -10px; }
+.item-title .form-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.item-title-field { field-sizing: content; width: 100%; min-height: 0; padding: 5px 10px; border-color: transparent; border-radius: 9px; background: transparent; box-shadow: none; resize: none; font-size: var(--size-page); font-weight: var(--weight-strong); line-height: 1.3; }
+.item-title-field:hover:not(:disabled), .item-title .has-error .item-title-field { border-color: var(--border-strong); }
+/* En création, le champ garde son cadre et son libellé : rien n'est encore écrit. */
+.item-title.is-new .form-field { margin-left: 0; }
+.item-title.is-new .form-field > label { position: static; width: auto; height: auto; clip: auto; }
+.item-title.is-new .item-title-field { border-color: var(--border-strong); background: var(--surface); }
+
+/* Statut : l'état en plein, puis les gestes possibles sur la même ligne. */
+.item-status { margin-bottom: 18px; }
+.item-status-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.item-status-row .state-now { margin: 0; }
+.item-status-row .state-now .badge { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: var(--size-body); font-weight: var(--weight-strong); gap: 8px; }
+.item-status-row .state-now .badge-danger { border-color: transparent; background: var(--danger); color: var(--on-accent); }
+.item-status-row .transitions { display: contents; }
+.item-status-row .transition { max-width: 240px; }
+.item-status-row .transition .btn { min-height: 38px; padding: 0 14px; border-color: var(--border); border-radius: 9px; background: var(--surface-2); font-size: var(--size-body); }
+.item-status .comment-box { margin-top: 12px; }
+.item-blocked { margin-top: 14px; padding: 12px 16px 14px; border-radius: 11px; background: var(--danger-soft); }
+.item-blocked h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--danger); font-size: var(--size-body); }
+.item-blocked-since { font-weight: var(--weight-normal); }
+.item-blocked p { margin: 0; overflow-wrap: anywhere; }
+
+/* Cases d'information : le nom en petit, la valeur dessous ; toute la valeur est la commande. */
+.item-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 8px; }
+.item-tile { position: relative; min-width: 0; padding: 10px 12px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.item-tile:hover, .item-tile:focus-within { border-color: var(--border-strong); }
+.item-tile > .form-field { margin: 0; }
+.item-tile .form-field > label, .item-tile-name { display: block; margin: 0 0 2px; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
+.item-tile .form-field > :is(input:not([type='checkbox']), select) { width: calc(100% + 12px); min-height: 32px; margin: 0 -6px; padding: 2px 6px; border-color: transparent; border-radius: 7px; background-color: transparent; box-shadow: none; font-weight: var(--weight-medium); text-overflow: ellipsis; }
+.item-tile .has-error > :is(input, select) { border-color: var(--danger); }
+.item-tile.has-avatar .form-field > select { width: calc(100% - 22px); margin-left: 30px; padding-right: 0; }
+.item-tile > .avatar { position: absolute; left: 12px; top: 31px; }
+.item-tile-labels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; }
+.item-late { width: fit-content; margin: 0 0 4px; padding: 1px 8px; border-radius: 6px; background: var(--late-bg); color: var(--late-text); font-size: var(--size-small); font-weight: var(--weight-strong); }
+
+/* Contenu : une partie après l'autre, séparées par de l'air. */
+.editor h3 { font-size: var(--size-lead); }
+.editor-main .editor-form > .item-read-only-frame > .form-grid { margin-top: 14px; }
+.editor-main .editor-form .span-2 > .form-field > label { font-size: var(--size-lead); font-weight: var(--weight-strong); }
+/* La barre de mise en forme garde sa place dans le cadre du texte, en bas : elle paraît sans rien déplacer. */
+.editor-form .rich-editor { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); }
+.editor-form .rich-editor-bar { order: 2; margin: 0; padding: 6px 8px 8px; }
+/* `order` : le texte, la barre, puis l'aide. */
+.editor-form .rich-editor-note { order: 3; margin: 0; padding: 0 10px 8px; }
+.editor-form .rich-editor-input { min-height: 56px; border: 0; background: transparent; }
+.item-content .input-row { flex-wrap: nowrap; }
+.item-content .input-row + .input-row { margin-top: 8px; }
+.item-content .input-row > .btn { flex: none; }
+.item-content > * { margin-top: 24px; }
+.item-content .item-read-only-frame > * { margin-top: 24px; }
+.editor-side > :not(:first-child, :empty, .item-read-only-frame),
+.editor-side > .item-read-only-frame > :not(:empty) { margin-top: 26px; padding-top: 0; border-top: 0; }
+.editor-side .card-comment { border-color: transparent; border-radius: 4px 12px 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
+
+@media (max-width: 1000px) {
+  .editor:has(> .editor-side) { grid-template-columns: minmax(0, 1fr); }
+  .editor-side { border-left: 0; border-top: 1px solid var(--border); }
+  .item-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .editor-main, .editor-side { padding: 16px 14px; }
+  .item-tiles { grid-template-columns: minmax(0, 1fr); }
+}
+}

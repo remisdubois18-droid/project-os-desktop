@@ -5,6 +5,7 @@
  */
 import type { LabelRecord } from '../../../../core/contracts/api/labels';
 import { displayColor } from '../../../../core/domain/labels';
+import { Sign } from '../../../components/icons';
 import { Button } from '../../../components/ui';
 import './kanban-labels.css';
 import { LABELS_BUTTON, LABELS_BUTTON_EDIT, chipsGroupName, labelsButtonName } from './kanban-labels-messages';
@@ -32,8 +33,9 @@ export function KanbanLabelChips({ labels }: { labels: readonly LabelRecord[] })
 
 export function KanbanLabelsButton({ itemRef, hasLabels, onClick }: { itemRef: string; hasLabels: boolean; onClick: () => void }) {
   return (
-    <Button size="sm" variant="ghost" className="kanban-labels-open" aria-label={labelsButtonName(itemRef, hasLabels)} data-testid="kanban-labels-open" onClick={onClick}>
-      {hasLabels ? LABELS_BUTTON_EDIT : LABELS_BUTTON}
+    <Button size="sm" variant="ghost" className="kanban-labels-open" title={hasLabels ? LABELS_BUTTON_EDIT : LABELS_BUTTON} aria-label={labelsButtonName(itemRef, hasLabels)} data-testid="kanban-labels-open" onClick={onClick}>
+      <Sign kind="labels" />
+      <span className="sr-only">{hasLabels ? LABELS_BUTTON_EDIT : LABELS_BUTTON}</span>
     </Button>
   );
 }
