@@ -1,7 +1,7 @@
 /**
  * RCD-08 (audit du 21/12/2026) : mise à jour d'un espace RÉEL de la dernière version livrée (0.9.0), et non d'un petit espace
  * fabriqué avec le code actuel. L'archive `tests/fixtures/espaces-livres/0.9.0.posbackup` a été produite par le code du commit
- * bb119e7 (dernière révision en 0.9.0) : quatre projets de trois méthodes, actions dans tous les états, risques, liens,
+ * 113a6ef (dernière révision en 0.9.0) : quatre projets de trois méthodes, actions dans tous les états, risques, liens,
  * budget, réunions, documents et versions, cartes, corbeille, projet archivé (détail : `0.9.0.json`, script de fabrication
  * `fabriquer-0.9.0.ts.txt`). Sauvegarde chiffrée, espace protégé par mot de passe (valeurs d'essai).
  *

@@ -58,9 +58,9 @@ fichier et le réécrit d'un bloc sous le nouveau mot de passe (écriture durabl
 `security.vault.password_changed` est inscrit au journal de l'espace ouvert.
 
 Mot de passe faux, falsification ou troncature : **une seule erreur normalisée POSENC** (« Mot de
-passe incorrect ou fichier modifié/endommagé ») — pas d'oracle. Depuis `641c5bed` (décision 4C, scrypt
+passe incorrect ou fichier modifié/endommagé ») — pas d'oracle. Depuis `c00c0f10` (décision 4C, scrypt
 N = 2^17 : environ 1 s par dérivation sous Electron), le **contenu déchiffré est gardé en mémoire tant que le
-coffre est déverrouillé**, avec l'**empreinte SHA-256 des octets du fichier** dont il vient (`919f0ac9`). Chaque
+coffre est déverrouillé**, avec l'**empreinte SHA-256 des octets du fichier** dont il vient (`1ec7538c`). Chaque
 accès (`get`, `set`, `delete`, `keys`) relit le fichier en entier, sans dérivation, et compare son empreinte ; les
 métadonnées (appareil, nœud, taille, date) ne servent jamais à valider le contenu gardé. Un fichier réécrit ailleurs,
 altéré sur place ou remplacé est donc relu (dérivation), seule l'écriture redérive sinon, `vault.lock` oublie mot de
@@ -81,7 +81,7 @@ mot de passe. Écriture atomique et durable (temporaire + `fsync` + renommage, m
   de celle que la couche POSENC déchiffre ; un remplacement « ABA » pendant la dérivation (autre coffre valide sous le
   même mot de passe, puis retour octet pour octet au fichier d'origine avant la seconde empreinte) ferait garder le
   contenu de l'autre coffre sous l'empreinte du premier. Le scénario suppose un accès en écriture au fichier ; la
-  validation par métadonnées d'avant `919f0ac9` avait la même fenêtre. Fermeture possible : déchiffrer le tampon dont
+  validation par métadonnées d'avant `1ec7538c` avait la même fenêtre. Fermeture possible : déchiffrer le tampon dont
   l'empreinte a été prise. (2) Sous Windows, un processus qui tient le fichier sans partage en lecture (agent de
   sauvegarde, client de synchronisation) fait échouer l'accès au lieu de servir le contenu gardé — hypothèse tirée du
   code, non essayée sous Windows.
@@ -94,7 +94,7 @@ Chaque échec de vérification du mot de passe (`vault.unlock` — seule entrée
 indépendante du 2026-10-15) impose une
 **fenêtre d'attente croissante appliquée avant la tentative suivante** : 0,5 s, 1 s, 2 s, 4 s, 8 s,
 16 s, puis 30 s plafond (doublement à chaque échec, `min(500·2ⁿ⁻¹, 30 000)` ms), comptée **depuis l'échec**
-(`641c5bed` : la dérivation dure plus que la première fenêtre). Pendant la fenêtre,
+(`c00c0f10` : la dérivation dure plus que la première fenêtre). Pendant la fenêtre,
 la tentative est refusée **sans dérivation** — `VALIDATION` avec `details.retryAfterMs` (attente
 restante pour l'interface), message annonçant le délai, jamais le nombre d'échecs : mot de passe juste
 ou faux rendent la même erreur, aucun oracle. Le refus d'attente ne compte pas comme un échec (la

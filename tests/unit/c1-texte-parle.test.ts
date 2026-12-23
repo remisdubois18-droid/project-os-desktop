@@ -36,7 +36,7 @@ const input = (): MinutesInput =>
     sectionItems: new Map(),
   }) as unknown as MinutesInput;
 
-/** Objet relevé sur la tête de départ (49b7dee) avant tout changement. */
+/** Objet relevé sur la tête de départ (8ee487e) avant tout changement. */
 const EXPECTED_AT_START = {
   meetingType: 'revue',
   participants: [
@@ -56,7 +56,7 @@ const EXPECTED_AT_START = {
 describe('C1 étape 0 (d) : instantané de source inchangé sans texte parlé', () => {
   it('est identique à celui de la tête de départ', () => {
     expect(minutesSourceSnapshot(input())).toEqual(EXPECTED_AT_START);
-    // Empreinte relevée sur la tête de départ (49b7dee) : un brouillon déjà généré ne doit pas devenir « périmé ».
+    // Empreinte relevée sur la tête de départ (8ee487e) : un brouillon déjà généré ne doit pas devenir « périmé ».
     expect(fingerprintMinutesSource(input(), hash)).toBe('6b91a965eb9bda87646c2a615fe52bade1eccbaad9d400af3711cc538ac5653c');
   });
 });

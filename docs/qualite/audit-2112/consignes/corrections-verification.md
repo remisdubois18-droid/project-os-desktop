@@ -29,7 +29,7 @@ Attribués à ce chantier :
 ## Règles communes à tous les chantiers de l'audit du 21/12
 
 - Lis `CLAUDE.md` puis les documents qu'il cite avant de toucher au code. Ces consignes ne remplacent pas `CLAUDE.md`.
-- Base de travail : `main` à jour au lancement (au moins `c931d5677`, fusion de la demande 179). Travaille sur ta branche, intègre `main` régulièrement (`git fetch origin main && git merge origin/main`) et au moins une fois juste avant de rendre.
+- Base de travail : `main` à jour au lancement (au moins `c8931f1bf`, fusion de la demande 179). Travaille sur ta branche, intègre `main` régulièrement (`git fetch origin main && git merge origin/main`) et au moins une fois juste avant de rendre.
 - Avant de corriger un constat, **vérifie qu'il est toujours vrai** dans le code de `main` (les vagues 1 à 5 en ont déjà corrigé une partie, même sans le dire). S'il ne l'est plus, dis-le dans ton compte rendu avec la preuve.
 - La « correction proposée » vient de l'expert de l'audit. C'est une piste, pas un ordre : garde-la si elle tient, adapte-la si le code montre mieux, et explique tout écart.
 - **Ne tranche aucune décision du propriétaire.** Quand une correction contredit une décision écrite (`docs/decisions/D-*.md`, `docs/DECISIONS.md`) ou en demande une nouvelle, arrête-toi sur ce point : écris une proposition courte (deux options au plus, avec avantages et risques, en français simple) dans la demande de modification et pose la question au propriétaire dans cette conversation. Continue les autres points en attendant.
@@ -50,7 +50,7 @@ Attribués à ce chantier :
 
 ## Défauts à corriger
 
-Les essais qui reproduisent chaque défaut sont dans la branche `claude/project-thread-11z9lf` (chantier `verification-corrections`), révision `2d56a77bc` : `git fetch origin claude/project-thread-11z9lf`, puis reprends les trois fichiers d'essai (`git checkout 2d56a77bc -- <fichier>`). Ils passent tant que le défaut existe et rougissent une fois corrigé : garde l'attente juste, retire l'enveloppe « defautConnu » ou `test.fail`, et donne-leur un nom qui dit la règle et non le défaut. Montre chaque essai rouge avant ta correction, vert après.
+Les essais qui reproduisent chaque défaut sont dans la branche `claude/project-thread-11z9lf` (chantier `verification-corrections`), révision `7567d3906` : `git fetch origin claude/project-thread-11z9lf`, puis reprends les trois fichiers d'essai (`git checkout 7567d3906 -- <fichier>`). Ils passent tant que le défaut existe et rougissent une fois corrigé : garde l'attente juste, retire l'enveloppe « defautConnu » ou `test.fail`, et donne-leur un nom qui dit la règle et non le défaut. Montre chaque essai rouge avant ta correction, vert après.
 
 ### V-01 — Anciennes notes de réunion encore lisibles en clair (SAP-01, SAP-11)
 

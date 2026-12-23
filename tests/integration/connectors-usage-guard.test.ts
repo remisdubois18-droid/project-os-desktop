@@ -1,7 +1,7 @@
 /**
  * Règle d'usage des connexions et barrière de version (tranche CF0 de la fiche `connecteurs-familles`, §2.18 et §2.19),
  * dans l'application réelle, contre un serveur WebDAV simulé local qui enregistre chaque requête. Inverse les sondes de
- * conception G1 à G3 et H4 : à la tête 583f3d9c, une connexion rangée `remote.kind = 'rest'` est lue comme un fichier
+ * conception G1 à G3 et H4 : à la tête 092ac484, une connexion rangée `remote.kind = 'rest'` est lue comme un fichier
  * WebDAV (l'analyse envoie un `GET`, le test un `PROPFIND`) et un tableur « entrant » s'applique comme un tableur ordinaire.
  * Genres `rest` et tableur entrant seulement : les cas CardDAV, LDAP, flux et Git sont chacun dans leur fichier
  * (`connectors-usage-guard-<genre>.test.ts`), que leur tranche inverse. Ce fichier est repris par CF1a puis CF-W.

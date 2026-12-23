@@ -51,8 +51,8 @@ Consignes des agents : [CLAUDE.md](CLAUDE.md) (`AGENTS.md` y renvoie). Fichiers 
 
 L'historique des livraisons de septembre à novembre 2026, les fiches de chantier, le registre des responsabilités, les
 revues et la coordination sont **archivés** depuis le 2026-12-15 (US-023) : ils restent dans l'historique Git, au commit
-`36ebb85d1`. Pour les consulter : `git show 36ebb85d1:docs/LIVRAISONS.md`, ou
-`git checkout 36ebb85d1 -- docs/chantiers` pour remettre un dossier sur le disque.
+`fb9fcbcf9`. Pour les consulter : `git show fb9fcbcf9:docs/LIVRAISONS.md`, ou
+`git checkout fb9fcbcf9 -- docs/chantiers` pour remettre un dossier sur le disque.
 
 ## Règles qui ne bougent pas
 

@@ -1,5 +1,5 @@
 /**
- * Fabrication de la sauvegarde témoin 0.9.1 (commit 78890c78e, avant le format 2 des sauvegardes : chaque contenu y est écrit autant de
+ * Fabrication de la sauvegarde témoin 0.9.1 (commit 0dbfe89bf, avant le format 2 des sauvegardes : chaque contenu y est écrit autant de
  * fois qu'il a de places). Un projet a son dossier, un autre est rangé dans l'Espace de travail. Données inventées, mots de passe d'essai.
  *
  * Lancé dans une copie de travail de ce commit : ranger ce fichier dans tests/integration/ avec l'extension .ts, puis

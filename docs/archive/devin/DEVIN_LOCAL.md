@@ -6,7 +6,7 @@ Préparation du 7 octobre 2026.
 
 - Dossier : `C:\Users\Camille\Documents\devin\project-os-desktop`.
 - Branche de travail : `devin/preparation-locale`.
-- Base : `origin/claude/cool-curie-c6snmd`, commit `fdf2c1a48d722d413906f4acb9329e3b8a8b67d7`.
+- Base : `origin/claude/cool-curie-c6snmd`, commit `af2855293f2540629441b7cbb7f92aa807c74928`.
 - Application : Project OS 0.8.0, Electron et React, données locales SQLite.
 
 Le clone est complet. Ses 26 références distantes correspondent au dépôt GitHub contrôlé le 7 octobre.

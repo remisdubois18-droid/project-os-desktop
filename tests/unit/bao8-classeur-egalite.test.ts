@@ -3,7 +3,7 @@
  * elle, le classeur du tableau de bord et celui du portefeuille (BAO-16) sont égaux **à l'octet** à ceux de la brique d'avant
  * l'option. La référence n'est plus une empreinte fixe (relevée deux fois quand le *document* a changé, cause BAO-7) : c'est
  * la brique d'avant l'option elle-même, figée dans `tests/fixtures/avant-ch160/print-workbook.ts` (copie exacte de
- * `c805f825`), appelée sur les mêmes documents.
+ * `3e10b079`), appelée sur les mêmes documents.
  */
 import { describe, expect, it } from 'vitest';
 import type { BudgetSummary } from '../../src/core/contracts/api/finance';
