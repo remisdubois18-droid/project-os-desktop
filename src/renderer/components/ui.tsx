@@ -1,6 +1,7 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
 import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
+import { hasSlowReads, retrySlowReads, SLOW_READ_MS } from '../api/read-loop';
 import { Sign, StatusIcon } from './icons';
 import { ErrorBoundary } from './error-boundary';
 
@@ -23,11 +24,34 @@ export function Badge({ children, tone, title }: { children: ReactNode; tone?: s
   );
 }
 
+export const SLOW_READ_TEXT = 'C’est plus long que d’habitude.';
+
 export function Spinner({ label = 'Chargement…' }: { label?: string }) {
+  // Lecture sans réponse (RCI-04) : refaire est proposé, sauf sous le nom d'un autre travail (« Écriture… », « Envoi en cours… »).
+  const offered = /^(Chargement|Lecture)/.test(label);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setSlow(hasSlowReads()), SLOW_READ_MS / 4);
+    return () => clearInterval(t);
+  }, []);
   return (
     <div className="spinner" role="status" aria-live="polite">
       <span className="spinner-dot" aria-hidden="true" />
       {label}
+      {offered && slow && (
+        <>
+          <span>{SLOW_READ_TEXT}</span>
+          <Button
+            size="sm"
+            onClick={() => {
+              retrySlowReads();
+              setSlow(false);
+            }}
+          >
+            Réessayer
+          </Button>
+        </>
+      )}
     </div>
   );
 }

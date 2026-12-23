@@ -8,8 +8,8 @@
  * Limite écrite : cette dernière lecture, et l'écriture qui suit, sont synchrones. Un serveur qui se coupe à cet instant précis fait
  * attendre la partie locale jusqu'à ce que le système abandonne.
  */
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { closeSync, constants, fstatSync, isMissingFact, lstatSync, mkdirSync, openSync, readdirSync, readSync } from '../../util/fs';
+import { basename, join, relative, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, type MarkerReading, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { acceptedFoldersOf, type FolderBackup, type FolderBackupReport, type FolderRemovalReport, type KnownFolder, type ProjectFilePlace, type ProjectFilesDir, type ProjectFolderAccess } from '../../workspace/project-folders';
@@ -17,19 +17,26 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { newId } from '../../../core/domain/ids';
 import { relationOf } from '../../util/folder-relation';
 import { removeQuietly } from '../../util/files';
+import { temporaryFor } from '../../util/temp-files';
 import { INTERNET_ZONE } from '../../util/zone-mark';
+import { pendingWritesOf, type PendingLine, type PendingWrites, type Settled } from '../../workspace/pending-writes';
 import { SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { explainCopy } from '../../shared/files-io';
 import { markerCause, type Expected } from '../../shared/folder-probe';
-import type { GestureOptions, SharedFolders } from '../../shared/folders';
+import { unanswered, type GestureOptions, type SharedFolders } from '../../shared/folders';
 import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestures';
+import { folderIdOf } from '../../shared/inspect';
 import { locationOf } from '../../shared/location';
 import { codeOf, isAbsent } from '../../shared/marker';
 import { SHARED_FOLDER_RULES } from '../../shared/rules';
+import type { ShareRoot } from '../../shared/view';
 import { settledBackup } from './backup';
 import { freeName, nameKey } from './names';
 import { finishRemovals } from './removal';
+
+/** Ligne du carnet pour la copie d'une pièce jointe. */
+export const ATTACHMENT_LINE = 'attachment';
 
 export interface FolderRow {
   project_id: string;
@@ -214,6 +221,16 @@ export class FolderAccess implements ProjectFolderAccess {
     return new PosError('NOT_FOUND', `${PROJECT_FOLDER_CAUSES[cause].message} Les documents de ce projet sont dans son dossier : rien n’a été ouvert ni écrit ailleurs.`, { projectFolder: true, cause, projectId });
   }
 
+  shares(): ShareRoot[] {
+    return this.rows().map((row) => ({
+      root: row.folder,
+      location: locationOf(row.real_folder),
+      projectFolder: row.folder_id,
+      dead: !this.accepted(row) ? 'EACCES' : this.unreachable(row.project_id) !== null ? 'ETIMEDOUT' : null,
+      silent: (cause) => void this.known.set(row.project_id, { cause, at: Date.now() }),
+    }));
+  }
+
   requireWritable(projectId: string): void {
     const refused = this.unreachable(projectId);
     if (refused) throw refused;
@@ -226,6 +243,7 @@ export class FolderAccess implements ProjectFolderAccess {
       const dirs = [PROJECT_FOLDER_DIRS.documents, PROJECT_FOLDER_DIRS.minutes, PROJECT_FOLDER_DIRS.attachments];
       if (cause === null && dirs.some((dir) => lstatSync(join(row.folder, dir), { throwIfNoEntry: false })?.isDirectory() === false)) cause = 'linkedDir';
     } catch (e) {
+      if (isMissingFact(e)) throw e;
       cause = ['EACCES', 'EPERM'].includes(codeOf(e)) ? 'noAccess' : 'location';
     }
     if (cause === null) return;
@@ -271,25 +289,40 @@ export class FolderAccess implements ProjectFolderAccess {
     }
   }
 
+  /** Copie d'une pièce jamais enregistrée : retirée, sauf si son nom est devenu celui d'un fichier suivi. */
+  async settleCopy(line: PendingLine, writes: PendingWrites): Promise<Settled> {
+    const used = this.s.db.get("SELECT 1 AS x FROM project_folder_files f JOIN project_folders p ON p.project_id = f.project_id WHERE p.folder_id = ? AND f.dir = 'attachments' AND f.file_name = ?", line.projectFolder!, basename(line.files[0]!.path));
+    return used === undefined ? writes.undoFiles(line) : 'settled';
+  }
+
+  /** Avant d'y copier un fichier : le programme à part contrôle le dossier, essai d'écriture compris. */
+  private async requireReady(projectId: string): Promise<FolderRow> {
+    const row = this.row(projectId);
+    if (row === null) throw new PosError('NOT_FOUND', 'Ce projet n’a plus de dossier. Recommencez.');
+    const cause = await this.probe(row, true);
+    if (cause !== null) throw this.refusal(projectId, cause);
+    return row;
+  }
+
   async place(projectId: string, a: { rel: string; wanted: string; source: string; sha256: string }): Promise<{ commit(): void; undo(): Promise<void> }> {
-    this.requireWritable(projectId);
-    const row = this.row(projectId)!;
+    const row = await this.requireReady(projectId);
     const root = join(row.folder, PROJECT_FOLDER_DIRS.attachments);
+    const writes = pendingWritesOf(this.s);
     try {
-      const taken = new Set(((await this.ask(row, 'names', { dir: root })) ?? []).map(nameKey));
+      const levels = await this.ask(row, 'lookAtLevels', { root: row.folder, names: [PROJECT_FOLDER_DIRS.attachments] });
+      const top = levels['']!;
+      if ('code' in top) throw this.refusal(projectId, 'location');
+      const dirs = 'stat' in levels[PROJECT_FOLDER_DIRS.attachments]! ? [root] : [];
+      // Un nom encore tenu au carnet n'est jamais repris : le retrait de l'ancienne copie emporterait la nouvelle.
+      const taken = new Set([...((await this.ask(row, 'names', { dir: root })) ?? []), ...writes.namesIn(root)].map(nameKey));
       for (const f of this.s.db.all<{ name: string }>("SELECT file_name AS name FROM project_folder_files WHERE project_id = ? AND dir = 'attachments'", projectId)) taken.add(nameKey(f.name));
       for (;;) {
         const name = freeName(a.wanted, taken);
         this.requireOwned();
-        // Noté comme à retirer avant la copie, oublié quand la pièce est enregistrée : une copie coupée ne reste pas dans le dossier.
-        const mark = newId();
-        this.placing.add(mark);
-        const abandon = () => {
-          this.placing.delete(mark);
-          // Dans une opération en plusieurs étapes, attendre sa fin d'ici la bloquerait.
-          return this.s.inBatch ? this.removeSoon() : this.finishRemovals().catch(() => undefined);
-        };
-        this.insertRemoval(mark, row, [{ dir: 'attachments', file_name: name, sha256: a.sha256 }], false);
+        // Notée au carnet avant la copie : coupée, ou jamais enregistrée (opération annulée, application fermée), elle ne reste pas dans le dossier.
+        const path = join(root, name);
+        const file = { op: 'put', path, temp: temporaryFor(path), sha256: a.sha256, mark: 'name', old: null, made: null, dirs } as const;
+        const line = writes.begin({ kind: ATTACHMENT_LINE, location: locationOf(row.real_folder), folder: row.folder, root: folderIdOf(top.stat), projectFolder: row.folder_id, files: [file], about: { projects: [projectId], items: [] } });
         try {
           const copied = await this.ask(row, 'copyIn', { source: a.source, folder: row.folder, to: { root, name }, zone: INTERNET_ZONE });
           if (copied === null) throw new PosError('NOT_FOUND', 'Le contenu de cette pièce jointe n’est plus dans l’Espace de travail.');
@@ -298,19 +331,19 @@ export class FolderAccess implements ProjectFolderAccess {
               // Ramené, ou dossier changé, pendant la copie : la pièce n'irait nulle part.
               if (this.row(projectId)?.folder !== row.folder) throw new PosError('CONFLICT', 'Le dossier de ce projet a changé pendant la copie. Recommencez.');
               this.s.db.run("INSERT OR REPLACE INTO project_folder_files (rel, project_id, dir, file_name) VALUES (?, ?, 'attachments', ?)", a.rel, projectId, name);
-              this.s.db.run('DELETE FROM project_folder_removals WHERE id = ?', mark);
-              this.placing.delete(mark);
+              writes.prove(line);
+              // Une fois la transaction finie : retenue, la ligne est retirée ; annulée, la copie l'est.
+              this.afterwards(() => void writes.release(line).catch(() => undefined));
             },
-            undo: async () => void (await abandon()),
+            undo: () => writes.release(line),
           };
         } catch (e) {
           if (codeOf(e) !== 'EEXIST') {
-            await abandon();
+            await writes.release(line, { later: unanswered(e) });
             throw e;
           }
           // Nom pris entre-temps par quelqu'un d'autre : ce fichier n'est pas à retirer.
-          this.placing.delete(mark);
-          this.s.tx(() => this.s.db.run('DELETE FROM project_folder_removals WHERE id = ?', mark));
+          writes.forget(line);
           taken.add(nameKey(name));
         }
       }
@@ -322,10 +355,9 @@ export class FolderAccess implements ProjectFolderAccess {
   async replace(rel: string, source: string): Promise<void> {
     const place = this.placeOf(rel);
     if (place === null) throw new PosError('NOT_FOUND', 'Ce fichier n’est pas dans le dossier d’un projet.');
-    this.requireWritable(place.projectId);
+    const row = await this.requireReady(place.projectId);
     this.requireOwned();
     try {
-      const row = this.row(place.projectId)!;
       const to = { root: place.root, name: relative(place.root, place.path).split(sep).join('/') };
       if ((await this.ask(row, 'copyIn', { source, folder: row.folder, to, zone: INTERNET_ZONE })) === null) throw new PosError('NOT_FOUND', 'Le contenu de cette pièce jointe n’est plus dans l’Espace de travail.');
     } catch (e) {
@@ -391,9 +423,6 @@ export class FolderAccess implements ProjectFolderAccess {
       ),
     );
   }
-
-  /** Retraits notés pour une copie encore en cours. */
-  readonly placing = new Set<string>();
 
   /** Ce nom est aujourd'hui celui d'un fichier suivi ou d'un compte rendu écrit dans ce même dossier. */
   uses(target: Pick<FolderRow, 'project_id' | 'folder_id'>, file: { dir: string; file_name: string }): boolean {
