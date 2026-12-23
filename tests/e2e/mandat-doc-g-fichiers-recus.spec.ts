@@ -22,6 +22,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { motsInterdits } from './helpers/w4-3-mots';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -77,7 +78,7 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
 
   // 1. La présentation reçue est ajoutée, puis « Modifier dans Project OS ».
   const support = await addDocument(page, projectId, pptx, 'Support du partenaire');
-  const v1Sha = sha(support.versions[0]!.absolutePath);
+  const v1Sha = sha(await versionLue(page, support.versions[0]!));
   await page.locator(`.documents-row[data-item-ref="${support.item.ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${support.item.ref}"]`);
   await docView.getByTestId('document-native').click();
@@ -116,9 +117,9 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   await expect(docView.getByRole('button', { name: 'Lire la version 2 dans Project OS' })).toBeVisible();
   const afterPptx = await api<Detail>(page, 'documents.get', { documentId: support.item.id });
   expect(afterPptx.versions.map((v) => v.version)).toEqual([1, 2]);
-  expect(readZipPart(afterPptx.versions[1]!.absolutePath, 'ppt/slides/slide1.xml')).toContain('Ouverture du portail des agents');
-  expect(readZipPart(afterPptx.versions[1]!.absolutePath, 'ppt/notesSlides/notesSlide2.xml')).toContain('Remercier Claire et Marie Martin');
-  expect(sha(support.versions[0]!.absolutePath)).toBe(v1Sha);
+  expect(readZipPart(await versionLue(page, afterPptx.versions[1]!), 'ppt/slides/slide1.xml')).toContain('Ouverture du portail des agents');
+  expect(readZipPart(await versionLue(page, afterPptx.versions[1]!), 'ppt/notesSlides/notesSlide2.xml')).toContain('Remercier Claire et Marie Martin');
+  expect(sha(await versionLue(page, support.versions[0]!))).toBe(v1Sha);
   const lossTexts = await losses.innerText();
   await editor.getByRole('button', { name: 'Fermer', exact: true }).click();
 
@@ -151,9 +152,9 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   await expect(sheetEditor).toHaveAttribute('data-native-version', '3');
   const afterXlsx = await api<Detail>(page, 'documents.get', { documentId: suivi.item.id });
   expect(afterXlsx.versions.map((v) => v.version)).toEqual([1, 2, 3]);
-  expect(readZipPart(afterXlsx.versions[2]!.absolutePath, 'xl/worksheets/sheet1.xml')).toContain('<c r="B2" s="2"><v>14.25</v></c>');
-  expect(readZipPart(afterXlsx.versions[2]!.absolutePath, 'xl/workbook.xml')).toContain('fullCalcOnLoad="1"');
-  expect(readZipPart(afterXlsx.versions[1]!.absolutePath, 'xl/worksheets/sheet2.xml')).toContain('<v>1500</v>');
+  expect(readZipPart(await versionLue(page, afterXlsx.versions[2]!), 'xl/worksheets/sheet1.xml')).toContain('<c r="B2" s="2"><v>14.25</v></c>');
+  expect(readZipPart(await versionLue(page, afterXlsx.versions[2]!), 'xl/workbook.xml')).toContain('fullCalcOnLoad="1"');
+  expect(readZipPart(await versionLue(page, afterXlsx.versions[1]!), 'xl/worksheets/sheet2.xml')).toContain('<v>1500</v>');
   await sheetEditor.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   // 6. « Types de fichiers lus » : XLSX et PPTX partiellement pris en charge ; aucun écart bloquant.
