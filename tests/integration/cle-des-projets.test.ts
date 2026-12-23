@@ -687,13 +687,15 @@ describe('fichier de clé fabriqué par l’ancien détenteur', () => {
     const school = await project('École');
     const words = await sheet();
     await renew();
+    // Le mot de passe est dans la base ; le fichier trouvé n'en a pas.
+    await call(alice, 'projectcopy.setPassword', { projectId: school.id, password: FIRST });
     await update(school);
     const mine = keyFileIn(school.folder).keyId;
     const forged = plant(school, { keyId: randomUUID(), key: randomBytes(32) });
     await work(school, 'Après');
     expect(await update(school)).toMatchObject({ status: 'waiting', keyRefusal: 'unknown' });
     await take(alice, school.folder, { passphrase: words });
-    expect(await update(school)).toMatchObject({ status: 'upToDate', keyRefusal: null });
+    expect(await update(school)).toMatchObject({ status: 'upToDate', keyRefusal: null, sharing: { password: false, dropped: true } });
     expect([mine, forged.keyId]).not.toContain(keyFileIn(school.folder).keyId);
     expect(closing(school.folder)).not.toContain(forged.keyId);
     // Le bon fichier remis à sa place : la même issue, sans preuve.
