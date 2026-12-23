@@ -51,7 +51,7 @@ const backUp = async (app: ElectronApplication, page: Page, archive: string) => 
   await rubrique(page, 'Sauvegarde et restauration');
   await autresGestes(page);
   await stubDialogs(app, { save: archive });
-  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
   await section.getByLabel('Mot de passe de la sauvegarde').fill(PASSWORD);
   await section.getByLabel('Confirmation').fill(PASSWORD);
   await section.getByRole('button', { name: 'Créer une sauvegarde…' }).click();

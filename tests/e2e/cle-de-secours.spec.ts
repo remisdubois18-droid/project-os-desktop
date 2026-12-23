@@ -260,7 +260,7 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     // Mot de passe oublié alors que l'espace est ouvert (poste qui se souvient) : la feuille est demandée tout de suite.
     await rubrique(page, 'Coffre à mots de passe');
     await panel.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
-    await panel.getByRole('button', { name: 'Fermer l’espace et utiliser la feuille' }).click();
+    await panel.getByRole('button', { name: 'Fermer l’Espace de travail et utiliser la feuille' }).click();
     await expect(page.locator('[data-recovery-open]')).toBeVisible();
     await paste(second);
     await page.getByRole('button', { name: 'Ouvrir avec la clé de secours' }).click();

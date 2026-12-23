@@ -134,7 +134,7 @@ test('« Plus tard », puis rappel après 7 jours, report de 30 jours, « Sauveg
 
     // « Sauvegarder maintenant » : écran de sauvegarde, carte « Sauvegarder cet espace » en focus.
     await rappel(page).getByRole('button', { name: 'Sauvegarder maintenant' }).click();
-    await expect(page.getByRole('heading', { name: 'Sauvegarder cet espace' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' })).toBeVisible();
     await expect(page.locator('[data-anchor="backup-save"]')).toBeFocused();
     // Sauvegarde chiffrée faite à la main : le rappel s'éteint sans recharger.
     await api(page, 'backup.create', { destination: join(s.root, 'main.posbackup'), password: 'mot-de-passe-sauvegarde' });

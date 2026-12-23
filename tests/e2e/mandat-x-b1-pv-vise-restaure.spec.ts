@@ -173,7 +173,7 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       await list.focus();
       await expect(list).toBeFocused();
 
-      await dialog.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+      await dialog.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
       await expectPvVise(page, pvRef);
     } finally {

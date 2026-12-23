@@ -86,7 +86,7 @@ test('deux profils : ordinateur neuf depuis l’accueil, ancien poste prévenu, 
   try {
     await chooses(app, folder);
     await page.locator('[data-welcome-restore]').getByRole('button', { name: 'Ouvrir le projet d’un dossier…' }).click();
-    await expect(page.locator('[data-welcome-folder]')).toContainText('Créez d’abord votre espace');
+    await expect(page.locator('[data-welcome-folder]')).toContainText('Créez d’abord votre Espace de travail');
     await shot(page, 'd485-reprise-accueil');
     await createWorkspace(page, fresh, 'Mairie bis');
     await ensureTestVault(page);

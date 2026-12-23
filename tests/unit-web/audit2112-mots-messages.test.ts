@@ -28,6 +28,26 @@ const EXCEPTIONS: { file: RegExp; text: RegExp; reason: string }[] = [
   { file: /^(components\/diagram|features\/diagrams)\//, text: /nœud/i, reason: 'le nœud d’un schéma, mot du dessin et non de l’informatique' },
   { file: /./, text: /files\/backup\/auto/, reason: 'nom réel d’un dossier du disque' },
   { file: /^features\/search\/gestures\.ts$/, text: /^[a-z0-9 ]+$/, reason: 'mots que la personne peut taper dans la recherche, jamais affichés' },
+  { file: /^(components\/recovery\/RecoveryWordsInput|features\/projects\/views\/kanban-select-messages)\.tsx?$/, text: /(La touche Espace|: Espace choisit)/, reason: 'la touche Espace du clavier' },
+  { file: /^features\/imports\/ImportWizard\.tsx$/, text: /^Espaces \(|Texte vide et espaces/, reason: 'les blancs d’un texte importé' },
+  { file: /^features\/backup\/BackupPage\.tsx$/, text: /^Espace$/, reason: 'début du nom de fichier proposé : un nom de fichier ne change pas' },
+];
+
+/** Hors de l'interface, les messages du noyau, de la partie locale et du processus principal arrivent aussi à l'écran (mots-finaux). */
+const MESSAGES = Object.entries(import.meta.glob('../../src/{core,backend,main}/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).flatMap(([path, source]) => {
+  const file = path.replace('../../src/', '');
+  return displayedTexts(source, file).map((t) => ({ file, ...t }));
+});
+const FINAL_WORDS = ['espace', 'dossier exporté'];
+const MESSAGE_EXCEPTIONS: { file: RegExp; text: RegExp; reason: string }[] = [
+  { file: /\/migrations\.ts$/, text: /./, reason: 'une mise à jour de la base est figée : son texte entre dans son empreinte' },
+  { file: /^core\/methods\/builtin\/(phases-1\.1[12]|simple-1\.1[34])\.0\.ts$/, text: /./, reason: 'une version de méthode publiée ne change jamais' },
+  { file: /^core\/contracts\/path-access\.ts$/, text: /./, reason: 'raisons écrites pour qui relit le code, jamais affichées' },
+  { file: /^core\/ui\/(how-to|lexique)\.ts$/, text: /^[a-z ]+$|espaces\?|^dossier exporté$/, reason: 'mots que la personne peut taper dans la recherche, et la règle elle-même' },
+  { file: /^backend\/modules\/backup\/schedule\.ts$/, text: /^Espace$/, reason: 'début du nom de fichier proposé : un nom de fichier ne change pas' },
+  { file: /./, text: /espaces? (de bord|répétés?|OneDrive|insuffisant sur le serveur)|espaces ou fins|mot sans espace|ni espace|quota ou espace|\(retour à la ligne, espace|par une espace|vides?\/espaces|ponctuation ou espaces|^Espaces \(/, reason: 'un blanc dans un texte, ou la place chez un service extérieur' },
+  { file: /^core\/formats\/documents\.ts$/, text: /\(espaces `text:s`/, reason: 'les blancs d’un document, nommés dans le format' },
+  { file: /^backend\/modules\/backup\/export\.ts$/, text: /le blanc entre ses mots : espace, espace insécable/, reason: 'les blancs entre deux mots d’un nom' },
 ];
 
 describe('lecture des textes affichés', () => {
@@ -64,6 +84,29 @@ describe('NOV-04 — lexique unique', () => {
     });
     expect(refused.map((t) => `${t.file}:${t.line} ${bannedWordsIn(t.text)} : ${t.text}`)).toEqual([]);
     expect([...used].sort(), 'exceptions devenues inutiles').toEqual(EXCEPTIONS.map((_, i) => i));
+  });
+
+  it('mots finaux : « espace » seul et « dossier exporté » sont refusés, « Espace de travail » et l’espace disque sont admis', () => {
+    expect(bannedWordsIn('Changer d’espace')).toEqual(['espace']);
+    expect(bannedWordsIn('Mes espaces')).toEqual(['espace']);
+    expect(bannedWordsIn('Ouvrir un dossier exporté')).toEqual(['dossier exporté']);
+    expect(bannedWordsIn('Mes Espaces de travail ; espace disque insuffisant')).toEqual([]);
+  });
+
+  it('mots finaux : « Espace de travail » garde sa majuscule dans toute l’interface', () => {
+    expect(TEXTS.filter((t) => /(?<!\p{L})espaces? de travail/u.test(t.text)).map((t) => `${t.file}:${t.line} ${t.text}`)).toEqual([]);
+  });
+
+  it('mots finaux : aucun message du noyau, de la partie locale ni du processus principal ne dit « espace » seul', () => {
+    const used = new Set<number>();
+    const refused = MESSAGES.filter((t) => {
+      if (!bannedWordsIn(t.text).some((w) => FINAL_WORDS.includes(w)) && !/(?<!\p{L})espaces? de travail/u.test(t.text)) return false;
+      const i = MESSAGE_EXCEPTIONS.findIndex((e) => e.file.test(t.file) && e.text.test(t.text));
+      if (i >= 0) used.add(i);
+      return i < 0;
+    });
+    expect(refused.map((t) => `${t.file}:${t.line} ${t.text}`)).toEqual([]);
+    expect([...used].sort((a, b) => a - b), 'exceptions devenues inutiles').toEqual(MESSAGE_EXCEPTIONS.map((_, i) => i));
   });
 
   it('bulle d’aide : bouton nommé, explication liée, fermée au départ', () => {

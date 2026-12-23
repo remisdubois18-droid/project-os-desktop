@@ -66,11 +66,11 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
   let words: string[] = [];
   let mark = '';
   try {
-    await page.getByLabel('Nom de l’espace').fill('Mairie');
-    await page.getByLabel('Dossier de l’espace').fill(join(lost.workspaces, 'Mairie'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(lost.workspaces, 'Mairie'));
     await page.locator('#ws-password').fill(WS_PW);
     await page.locator('#ws-password2').fill(WS_PW);
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
     await api(page, 'projects.create', { name: 'Salle des fêtes', methodKey: 'builtin.simple' });
     await api(page, 'backup.create', { destination: before, password: WS_PW });
@@ -79,7 +79,7 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
     await rubrique(page, 'Coffre à mots de passe');
     await page.locator('[data-recovery-panel]').getByRole('button', { name: 'Créer la clé de secours…' }).click();
     await expect(page.locator('[data-recovery-understand]')).toContainText('Qui trouve la feuille et une sauvegarde peut tout lire');
-    await page.getByRole('dialog').getByLabel('Mot de passe de l’espace').fill(WS_PW);
+    await page.getByRole('dialog').getByLabel('Mot de passe de l’Espace de travail').fill(WS_PW);
     await page.keyboard.press('Enter');
     const sheet = page.locator('[data-recovery-sheet]');
     await expect(sheet).toContainText('Ordinateur perdu');
@@ -124,13 +124,13 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
     // Copie dont l'espace demande son mot de passe : la feuille est proposée là aussi, et l'on peut en revenir.
     await nextAsksWorkspaceKey(app, { mark, createdAt: new Date().toISOString() });
     await browse(app, dialog, after);
-    await expect(dialog.getByLabel('Mot de passe de l’espace sauvegardé')).toBeVisible();
+    await expect(dialog.getByLabel('Mot de passe de l’Espace de travail sauvegardé')).toBeVisible();
     await forgotten.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
     await expect(forgotten).toContainText(mark);
     await dialog.getByRole('button', { name: 'J’ai ma clé de secours' }).click();
-    await expect(dialog.getByLabel('Mot de passe de l’espace sauvegardé')).toHaveCount(0);
+    await expect(dialog.getByLabel('Mot de passe de l’Espace de travail sauvegardé')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Revenir au mot de passe' }).click();
-    await expect(dialog.getByLabel('Mot de passe de l’espace sauvegardé')).toBeFocused();
+    await expect(dialog.getByLabel('Mot de passe de l’Espace de travail sauvegardé')).toBeFocused();
 
     await browse(app, dialog, after);
     await tabUntilFocused(page, forgotten.getByRole('button', { name: 'Mot de passe oublié ?' }));
@@ -158,12 +158,12 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
     await expect(dialog.getByTestId('backup-check-result')).toContainText('Sauvegarde valide.');
     await expect(entry).toHaveCount(0);
     const directory = join(station.workspaces, 'Mairie retrouvée');
-    await dialog.getByLabel('Dossier du nouvel espace').fill(directory);
+    await dialog.getByLabel('Dossier du nouvel Espace de travail').fill(directory);
     await dialog.getByRole('button', { name: 'Restaurer', exact: true }).click();
-    const done = page.getByRole('dialog', { name: 'Espace restauré' });
+    const done = page.getByRole('dialog', { name: 'Espace de travail restauré' });
     await expect(done.locator('[data-restored-with-sheet]')).toBeVisible();
     await shot(page, 'cle-secours-sauvegarde-04-restaure');
-    await done.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+    await done.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
 
     const choose = page.getByRole('dialog', { name: 'Choisissez un nouveau mot de passe' });
     await choose.getByLabel('Nouveau mot de passe').fill(NEW_PW);
@@ -176,8 +176,8 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
 
     // Rouvert plus tard : le nouveau mot de passe suffit.
     ({ app, page } = await launch(station));
-    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill(NEW_PW);
-    await page.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’Espace de travail').fill(NEW_PW);
+    await page.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
     await app.close();
 
