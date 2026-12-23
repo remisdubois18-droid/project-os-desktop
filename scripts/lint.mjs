@@ -1,7 +1,8 @@
 // Analyse du code (ARCH-N01, audit du 2026-12-16, D-426) : jeu de règles court lancé par `npm run lint`, `npm run check`
 // et les vérifications GitHub. Outil : oxlint (licence MIT, dépendance de développement seulement), configuration
 // `.oxlintrc.json` :
-// - partout : code inatteignable (`no-unreachable`), `throw`/`return` dans un `finally` (`no-unsafe-finally`) ;
+// - partout : règles de justesse d'oxlint (catégorie « correctness », RCI-08), code inatteignable, `finally` dangereux,
+//   bloc d'erreur vide, imports en cercle ; chaque exception est nommée et justifiée dans `.oxlintrc.json` ;
 // - interface (`src/renderer`) : règles des hooks React (`rules-of-hooks` en erreur, `exhaustive-deps` en avertissement) ;
 // - un commentaire `eslint-disable` / `oxlint-disable` qui ne désactive plus rien est une erreur.
 // Aucune règle de style ni de mise en forme. ESLint n'est pas retenu : typescript-eslint 8 ne lit pas TypeScript 7 (pas
@@ -13,8 +14,8 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Avertissements tolérés le 2026-12-17 : effets React aux dépendances incomplètes, à relire écran par écran. */
-export const PLAFOND_AVERTISSEMENTS = 56;
+/** Avertissements tolérés : effets React aux dépendances incomplètes, à relire écran par écran (57 le 2026-12-17). */
+export const PLAFOND_AVERTISSEMENTS = 42;
 
 const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Lancé par node, sans interpréteur de commandes : un dossier dont le chemin contient une espace (« projet OS test »)

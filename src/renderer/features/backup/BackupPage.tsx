@@ -126,6 +126,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
   const data = view.data;
   const settings = data?.settings ?? null;
 
+  const loaded = data !== undefined;
   // Le formulaire reprend le réglage enregistré quand il change (chargement, enregistrement, retrait).
   const savedKey = settings ? JSON.stringify([settings.destination, settings.rhythm, settings.keep]) : 'aucun';
   useEffect(() => {
@@ -135,7 +136,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
     // Nouveau réglage : « garder les 10 dernières » proposé ; réglage existant : son choix, « tout garder » compris.
     setKeepAll(settings !== null && settings.keep == null);
     setKeepN(settings?.keep ?? DEFAULT_KEEP);
-  }, [savedKey, !!data]);
+  }, [savedKey, loaded]);
   // L'état évolue sans geste de la personne (minuteur) : relu chaque minute tant que l'écran est ouvert.
   useEffect(() => {
     const t = setInterval(view.reload, 60_000);

@@ -14,6 +14,14 @@ Tranche 6 de l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` (parties
 - Ne va pas dans le dossier, donc ne se retrouve pas : son, transcriptions, notes privées, temps passés, affectations, taux. L'écran le dit **avant** la reprise.
 - Pas de travail à plusieurs en même temps, pas de compte, pas de serveur.
 
+## Où en est le code au lancement (23/12/2026)
+
+- La clé d'un projet et sa copie sont faites : demandes 197 (D-492) et 204 (D-498). Format : `docs/formats/CLE_ET_COPIE_DU_PROJET.md` ; code : `src/backend/modules/projectcopy/` (`reread.ts` relit et déchiffre, `store.ts` est le seul accès au dossier, `keys.ts` tient les clés, `adopt` reprend une clé plus récente). Ne refais pas ces parties. Le mot de passe d'un projet et le renouvellement de sa clé sont décrits par le format, pas encore construits.
+- Une copie n'est relue qu'avec un signataire connu ; ouverte avec la feuille seule, elle demande d'accepter l'empreinte montrée. C'est le cas du PC neuf : le parcours doit le rendre simple sans le cacher.
+- Le dossier n'est atteint que par le programme à part (`src/backend/shared`, D-490, D-496). Rien n'y est lu ni écrit directement, et aucune clé ne lui est donnée.
+- `partage-coupe` livre bientôt sa deuxième demande (D-499) : carnet des écritures (`pending-writes.ts`), et changements dans `src/backend/modules/projectfile/` (`relay.ts`, `relay-file.ts`, `shared.ts`). Ne modifie pas ces trois fichiers avant qu'elle soit dans `main` ; commence par la lecture du dossier, la preuve et la comparaison.
+- Si la demande 205 n'est pas encore dans `main`, pars de la branche `claude/project-thread-tfd6k0`, puis fusionne `main` dès qu'elle y est.
+
 Deux demandes, dans cet ordre.
 
 ### Demande A : reprendre un projet
