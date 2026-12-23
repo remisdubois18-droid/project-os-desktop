@@ -385,9 +385,9 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     refuseProjectFolderOverlap(db, [target, real]);
   }
   if (copying.has(db)) throw new PosError('CONFLICT', `Un changement du dossier des documents est déjà en cours. ${UNCHANGED}`);
-  await settleOld(s);
   copying.add(db);
   try {
+    await settleOld(s);
     return await copyThenStore(input, target);
   } finally {
     copying.delete(db);
@@ -445,7 +445,11 @@ async function copyThenStore({ session: s, acceptRefused, store }: ChangeFolderI
     known: db.all<{ id: string }>('SELECT document_id AS id FROM document_details').map((r) => r.id),
     versions: [...recorded.versions],
     working: [...recorded.working],
-    leave: pendingWritesOf(s).leftoversIn(from).map((path) => relative(from, path).split(sep).join('/')),
+    // Un nom repris depuis par un enregistrement que la base a retenu n'est plus un reste : il se copie comme les autres.
+    leave: pendingWritesOf(s)
+      .leftoversIn(from)
+      .map((path) => relative(from, path).split(sep).join('/'))
+      .filter((rel) => !recorded.versions.has(rel) && !recorded.working.has(rel)),
     permits: mountsPermitted(db, 'documents', DOCUMENTS_DIR),
   });
   if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', `L’Espace de travail a été fermé pendant la copie. ${UNCHANGED}`);

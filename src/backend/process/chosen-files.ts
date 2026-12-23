@@ -23,7 +23,7 @@ import { SHARED_FOLDER_RULES } from '../shared/rules';
 import { LINK_REFUSAL } from '../util/bounded-file';
 import { relationOf } from '../util/folder-relation';
 import { isNetworkPath } from '../util/paths';
-import { writeRefusal } from '../util/temp-files';
+import { TEMP_SUFFIX, writeRefusal } from '../util/temp-files';
 
 /** `bring` : fichier apporté sur le poste ; `deliver` : export posé par le programme à part ; `probe` : le serveur répond-il ? ; `own` : le module s'en charge. */
 export type PathWay = 'bring' | 'deliver' | 'probe' | 'own';
@@ -74,7 +74,7 @@ export interface SettledFolders {
 }
 
 /** Méthodes qui inscrivent leur export au Journal avant que le fichier soit à sa place. */
-const JOURNALLED: ReadonlySet<string> = new Set(['packs.export', 'studio.exportPack', 'extensions.create', 'people.exportEverything']);
+export const JOURNALLED: ReadonlySet<string> = new Set(['packs.export', 'studio.exportPack', 'extensions.create', 'people.exportEverything', 'backup.exportData']);
 
 interface Chosen {
   key: string;
@@ -118,12 +118,13 @@ export class ChosenFiles {
   async run(method: string, params: unknown, inBatch: boolean, settled: SettledFolders, call: (params: unknown) => Promise<ApiResponse>): Promise<ApiResponse> {
     const chosen = this.chosenIn(method, params, settled);
     if (chosen.length === 0) return call(params);
-    const own = mkdtempSync(join(tmpdir(), 'project-os-passage-'));
+    let own: string | null = null;
     /** Dossier du poste → dossier choisi, pour la réponse. */
     const back: [string, string][] = [];
     const mirrors: Mirror[] = [];
     const local: Record<string, unknown> = { ...(params as Record<string, unknown>) };
     try {
+      own = mkdtempSync(join(tmpdir(), 'project-os-passage-'));
       for (const [i, { key, path, way }] of chosen.entries()) {
         if (way === 'probe') {
           await this.ask(path, 'touch', { path }, inBatch, SHARED_FOLDER_RULES.probeMs);
@@ -156,7 +157,7 @@ export class ChosenFiles {
       return onPaths({ ok: false, error: refusal.toData() }, back);
     } finally {
       try {
-        rmSync(own, { recursive: true, force: true });
+        if (own !== null) rmSync(own, { recursive: true, force: true });
       } catch {
         /* fichier encore tenu par un antivirus : le dossier est privé, et dans le dossier provisoire du système */
       }
@@ -228,6 +229,8 @@ export class ChosenFiles {
       const source = join(dir, name);
       const target = join(folder, name);
       const before = occupants.get(name);
+      // Provisoire que le module n'a pas pu retirer : il n'est pas l'export.
+      if (before === undefined && name.endsWith(TEMP_SUFFIX)) continue;
       if (before?.kind === 'dir' || (before !== undefined && stampSync(source) === stamps.get(name))) continue;
       let done: 'written' | 'replaced' | 'taken' | 'notAFolder' | 'edited';
       try {
