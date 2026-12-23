@@ -1,0 +1,82 @@
+/*
+ * Haut des écrans et listes de l'apparence « Frise » (D-515) : la rubrique ouverte est le titre, le reste de l'en-tête et les
+ * outils se lisent après. Couche « accessibilite », après cadre.css (couches.css) : elle remplace le dessin que celle-ci donne
+ * aux choix du Planning, en gardant leurs 32 px de haut et leur contour de focus.
+ */
+
+/* ---------- En-tête d'un projet : la rubrique en grand, puis le projet ; méthode et nombre d'éléments en texte calme ---------- */
+.project-heading { gap: 0 12px; }
+.project-heading > .project-tab-title { order: -1; color: var(--text); font-size: var(--size-page); font-weight: var(--weight-strong); line-height: 1.25; }
+.project-heading:has(> .project-tab-title) > h1 { margin: 0; color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
+.project-header .project-meta { margin-top: 6px; }
+.project-meta > .badge:first-child { padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: var(--weight-normal); }
+.project-meta .phase-stepper { border-color: transparent; }
+
+/* ---------- Outils d'une vue : des boutons sans cadre, le champ de recherche en retrait ---------- */
+:is(.kanban-filter-row, .portfolio-toolbar-end) .btn-secondary:not([aria-pressed='true'], :disabled) { border-color: transparent; background: var(--surface-2); box-shadow: none; }
+:is(.kanban-filter-row, .portfolio-toolbar-end) .btn-secondary:not([aria-pressed='true'], :disabled):hover { background: var(--sidebar-active); }
+.kanban-filter-row .view-toolbar-inline input[type='search'] { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+.kanban-filter-row .checkbox { color: var(--text-2); font-size: var(--size-small); }
+
+/* ---------- Un choix parmi quelques-uns (Liste / Arbre, Frise / Gantt, échelle, regroupement) : une piste grise, le choix en relief.
+   Le bouton radio reste là, invisible, au bord de sa case, à côté du texte et jamais dessus : clavier, souris et lecteur d'écran le trouvent comme avant. ---------- */
+.wbs-switch, .gantt-switch { gap: 0; overflow: visible; padding: 2px; border: 0; border-radius: 9px; background: var(--surface-2); }
+.wbs-switch-option, .gantt-switch-option, .timeline-radio { position: relative; min-height: 32px; padding: 2px 12px; border: 0; border-radius: 7px; color: var(--text-2); background: transparent; cursor: pointer; }
+.timeline-radio:not(:has(input:checked, input[aria-disabled='true'])):hover { background: var(--border); }
+.wbs-switch-option + .wbs-switch-option, .gantt-switch-option + .gantt-switch-option { border-left: 0; }
+.wbs-switch-option { min-height: 28px; }
+:is(.wbs-switch-option, .gantt-switch-option, .timeline-radio) > input { position: absolute; inset: 0 auto 0 0; width: 8px; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.wbs-switch-option.is-checked, .gantt-switch-option.is-checked, .timeline-radio:has(input:checked) { background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); color: var(--text); font-weight: var(--weight-strong); }
+/* Les deux réglages du Planning tiennent sur une ligne à 1280 px. */
+.timeline-radio { padding: 2px 8px; }
+.timeline-radio:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.timeline-radio:has(input[aria-disabled='true']) { cursor: default; color: var(--muted); }
+.timeline-controls { gap: 8px 20px; margin-bottom: 8px; }
+.timeline-radios { padding: 2px; border-radius: 9px; background: var(--surface-2); }
+.timeline-radios > .timeline-radios-title { margin: 0 4px 0 10px; color: var(--muted); font-weight: var(--weight-normal); }
+@media (forced-colors: active) {
+  .wbs-switch-option.is-checked, .gantt-switch-option.is-checked, .timeline-radio:has(input:checked) { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* ---------- Listes : le titre en noir, la référence en texte calme, la personne avec ses initiales ---------- */
+.view-list .table .link-button { color: var(--text); font-weight: var(--weight-medium); text-align: left; }
+.view-list .table .link-button:hover { color: var(--primary); }
+.view-list .table .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+.view-list .table tbody tr:hover > td { background: var(--surface-2); }
+.view-list .table tbody td { vertical-align: middle; }
+.list-person { display: inline-flex; align-items: center; gap: 8px; }
+.timeline-label-col .link-button { color: var(--text); }
+.timeline-label-col .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+
+/* ---------- Planning et Calendrier (D-520) : un blocage en rouge avec la main, un retard en jaune, de l'échéance à aujourd'hui ---------- */
+.blocked-tag { flex: none; gap: 5px; }
+.timeline-row .timeline-label-col { gap: 8px; align-self: stretch; }
+/* Les titres s'alignent à gauche, les marques à droite ; la marque reste lue avant le titre et n'est jamais coupée. */
+.timeline-row .timeline-label-col > .badge { order: 1; margin-right: 0; }
+.timeline-row .timeline-label-col > .link-button { flex: 1 1 auto; }
+.timeline-row:hover .timeline-label-col { background: var(--surface-2); }
+.timeline-bar.is-overdue:not(.is-milestone) { outline: 0; background: var(--bar-planned); color: var(--text); }
+.timeline-bar.is-blocked:not(.is-milestone) { border-radius: 8px 0 0 8px; background: var(--danger); color: var(--on-accent); }
+.timeline-track .timeline-bar.is-milestone.is-blocked::before { background: var(--danger); }
+/* Terminé : en retrait. Un retard est un trait, un blocage garde toute la hauteur : c'est lui que l'œil trouve d'abord. */
+.timeline-bar.cat-done:not(.is-milestone) { background: var(--success-soft); box-shadow: inset 0 0 0 1px var(--success-border); color: var(--success); }
+.timeline-late-tail { position: absolute; top: 16px; height: 8px; border-radius: 0 4px 4px 0; background: var(--late-bg); pointer-events: none; }
+.timeline-late-tail.is-blocked { top: 8px; height: 24px; border-radius: 0 8px 8px 0; background: var(--bar-blocked-late); }
+
+.view.calendar > .view-toolbar > .btn-secondary { border-color: transparent; background: var(--surface-2); box-shadow: none; }
+.view.calendar > .view-toolbar > .btn-secondary:hover { background: var(--sidebar-active); }
+.calendar-mode { gap: 0; padding: 2px; border-radius: 9px; background: var(--surface-2); }
+.calendar-mode .btn { min-height: 28px; border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); font-weight: var(--weight-normal); }
+.calendar-mode .btn[aria-pressed='true'] { border-color: var(--border-strong); background: var(--surface); color: var(--text); font-weight: var(--weight-strong); }
+.calendar-chip { padding: 3px 7px; }
+.calendar-chip .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+.calendar-chip.is-blocked { background: var(--danger-soft); }
+/* La marque sur sa ligne : le titre garde toute la largeur de la case. */
+.calendar-chip > :is(.overdue-word, .blocked-word) { display: flex; align-items: center; gap: 4px; }
+.blocked-word { color: var(--danger); font-weight: var(--weight-strong); }
+.calendar-day-list .blocked-word { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
+.calendar-week-grid .calendar-chip { white-space: normal; overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .timeline-late-tail { border: 1px solid CanvasText; }
+  .calendar-mode .btn[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
