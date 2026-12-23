@@ -16,7 +16,7 @@ import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { projectFolderService } from '../../src/backend/modules/projectfolder';
 import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
-import { ASIDE_TABLE, hasHeldFiles, liveEvent, settleAsideFiles } from '../../src/backend/workspace/aside-events';
+import { ASIDE_TABLE, ASIDE_USE, hasHeldFiles, liveEvent, settleAsideFiles } from '../../src/backend/workspace/aside-events';
 import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 import { findOrphanFiles } from '../../src/backend/workspace/orphan-files';
 import { parseProjectCopyName, projectKeyFileName, type FolderChoice, type FolderOpened, type FolderProof, type FolderTaken } from '../../src/core/contracts/project-copy';
@@ -1001,6 +1001,31 @@ describe('ce que l’autre suite n’a pas', () => {
     await take(a, null);
     await eraseProject(a);
     expect(existsSync(join(info.directory, stored))).toBe(false);
+  });
+
+  it('fichier importé gardé chiffré (D-500) : mis de côté, il reste ; il revient avec sa suite, et part avec le projet', async () => {
+    await deposit(b, projectId);
+    await work(a, projectId, 'Par Alice seule');
+    const sourcePath = join(env.root, 'actions.csv');
+    writeFileSync(sourcePath, 'Titre\nLigne importée\n');
+    const params = { target: { projectId }, sourcePath, typeKey: 'action', settings: { mapping: ['title'] } };
+    const { fingerprint } = await call(a, 'imports.preview', params);
+    const batch = await call(a, 'imports.execute', { ...params, fingerprint });
+    const { db } = a.app.requireSession();
+    const there = () => keptContentsOf(db)!.holds(batch.fileSha256);
+    const uses = () => sql<{ use: string }>(a.app, 'SELECT use FROM stored_contents WHERE sha256 = ?', batch.fileSha256).map((r) => r.use);
+    expect(uses()).toEqual(['imported_file']);
+    await take(a, null);
+    expect(sql(a.app, 'SELECT 1 FROM import_batches')).toEqual([]);
+    expect(there()).toBe(true);
+    expect(uses()).toEqual([ASIDE_USE]);
+    await deposit(a, projectId);
+    await take(a, null);
+    expect(uses()).toEqual(['imported_file']);
+    expect(keptText(a, batch.fileSha256)).toContain('Ligne importée');
+    await take(a, null);
+    await eraseProject(a);
+    expect(there()).toBe(false);
   });
 
   it('un autre projet cite un élément mis de côté : dit avant, et le lien part avec le projet effacé', async () => {

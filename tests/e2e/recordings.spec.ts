@@ -8,7 +8,7 @@
  * l'extraction d'actions sont prouvés par `tests/integration/recordings.test.ts` (coffre de test).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -19,6 +19,7 @@ import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
 import { deplierOutilsReunion } from './helpers/blocs-replies';
+import { contenusGardes, sonLu, sonsHorsMagasin } from './helpers/magasin';
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
     async ([m, p]) => {
@@ -121,7 +122,8 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     }
     const recs = await api<{ id: string }[]>(page, 'recordings.list', { projectId: project.id });
     expect(recs).toHaveLength(1);
-    expect(readFileSync(join(wsDir, 'files', 'recordings', meeting.id, `${recs[0]!.id}-comite.wav`))).toEqual(readFileSync(audio));
+    expect(await sonLu(page, recs[0]!.id)).toEqual(readFileSync(audio));
+    expect(sonsHorsMagasin(wsDir)).toEqual([]);
     await shot(page, 'm04-enregistrement');
 
     // 6. Retrait de l'accord : plus d'import possible ; historique tracé.
@@ -162,7 +164,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     const settings = await api<{ retention: { audio: { days: number | null }; transcript: { days: number | null } } }>(page, 'recordings.settings', {});
     expect(settings.retention.audio.days).toBe(90);
     expect(settings.retention.transcript.days).toBeNull();
-    expect(existsSync(join(wsDir, 'files', 'recordings', meeting.id))).toBe(true);
+    expect(contenusGardes(wsDir)).toHaveLength(1); // le son déjà importé reste
     expect(server.uploads).toHaveLength(0);
     await app.close();
   } finally {
@@ -216,11 +218,8 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
     const recs = await api<{ id: string; size: number; mimeType: string; fileName: string }[]>(page, 'recordings.list', { meetingId: meeting.id });
     expect(recs).toHaveLength(1);
     expect(recs[0]!.mimeType).toBe('audio/webm');
-    const dir = join(wsDir, 'files', 'recordings', meeting.id);
-    const files = readdirSync(dir);
-    expect(files.filter((f) => f.endsWith('.webm'))).toHaveLength(1);
-    expect(files.some((f) => f.endsWith('.project-os-partial'))).toBe(false);
-    const bytes = readFileSync(join(dir, files.find((f) => f.endsWith('.webm'))!));
+    expect(sonsHorsMagasin(wsDir)).toEqual([]);
+    const bytes = await sonLu(page, recs[0]!.id);
     expect(bytes.length).toBe(recs[0]!.size);
     expect([...bytes.subarray(0, 4)]).toEqual([0x1a, 0x45, 0xdf, 0xa3]); // en-tête EBML (WebM)
     const caps = await api<{ status: string; seconds: number }[]>(page, 'recordings.captures', { meetingId: meeting.id });
@@ -235,7 +234,7 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
     await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'withdrawn', participantsInformed: true });
     await expect(panel.locator('[data-capture]')).toHaveCount(0);
     await expect(panel).toContainText('Capture arrêtée : accord d’enregistrement retiré');
-    expect(readdirSync(dir).some((f) => f.endsWith('.project-os-partial'))).toBe(false);
+    expect(sonsHorsMagasin(wsDir)).toEqual([]);
   } finally {
     await app.close();
   }
