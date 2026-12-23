@@ -13,7 +13,7 @@ import { needsPreview, type ButtonScope, type ButtonSpec, type DueDaysOf, type P
 import { call } from '../../../api/client';
 import { loadCalendarsFor } from '../../../api/workcal';
 import { useQuery } from '../../../api/hooks';
-import { readScreenScope } from './use-current-person';
+import { loadScreenScope } from './use-current-person';
 import { dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
@@ -91,7 +91,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const q = useQuery<Loaded>(
     async () => {
       if (skip) return { me: '', state: null };
-      const [state, scope] = await Promise.all([call('automation.list', { projectId }), readScreenScope()]);
+      const [state, scope] = await Promise.all([call('automation.list', { projectId }), loadScreenScope()]);
       return { me: scope.me ?? '', state };
     },
     [projectId, viewKey, skip],

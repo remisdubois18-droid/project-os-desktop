@@ -314,7 +314,7 @@ function usePublishedMeetings(enabled: boolean) {
     async () => {
       if (!enabled) return [];
       const projects = await call('projects.list');
-      const lists = await Promise.all(projects.map((pr) => call('meetings.list', { projectId: pr.id }).then((l) => l.map((m) => ({ ...m, projectName: pr.name })), () => [])));
+      const lists = await Promise.all(projects.map((pr) => call('meetings.list', { projectId: pr.id }).then((l) => l.map((m) => ({ ...m, projectName: pr.name })))));
       return lists.flat().filter((m) => m.minutesVersion !== null);
     },
     [enabled],
@@ -338,7 +338,7 @@ function PreviewPanel({ version, associated, minutes = false }: { version: Templ
       {minutes ? (
         <FormField label="Réunion de l’aperçu" htmlFor={`documents-preview-meeting-${version.id}`} hint="Dernière version publiée du compte rendu de la réunion choisie.">
           <select id={`documents-preview-meeting-${version.id}`} value={meetingId} onChange={(e) => setMeetingId(e.target.value)}>
-            <option value="">{meetings.loading ? 'Chargement…' : (meetings.data ?? []).length === 0 ? 'Aucune réunion avec un compte rendu publié' : 'Choisir une réunion…'}</option>
+            <option value="">{meetings.loading ? 'Chargement…' : meetings.data?.length === 0 ? 'Aucune réunion avec un compte rendu publié' : 'Choisir une réunion…'}</option>
             {(meetings.data ?? []).map((m) => (
               <option key={m.item.id} value={m.item.id}>
                 {m.item.ref} — {m.item.title} ({m.projectName}, v{m.minutesVersion})

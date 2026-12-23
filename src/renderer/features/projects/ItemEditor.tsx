@@ -100,14 +100,20 @@ const dateFr = (iso: string) => {
  * la référence externe quand elle existe, le détail de la source et, pour une connexion, l'issue de sa dernière
  * synchronisation si elle a pu être lue.
  */
+/** Connexion d'un autre poste (projet reçu par fichier) : elle n'existe pas ici, ce n'est pas une lecture en échec. */
+const absentHere = (e: unknown): null => {
+  if (toApiError(e).code === 'NOT_FOUND') return null;
+  throw e;
+};
+
 function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
   const origin = item.origin;
   const connectionId = origin.kind === 'connector' ? origin.connectionId : null;
   // Historique de la connexion seulement (aucune lecture du coffre, contrairement au résumé de la connexion).
-  const syncs = useQuery(() => (connectionId ? call('connectors.syncs', { connectionId }).catch(() => null) : Promise.resolve(null)), [connectionId, projectId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
+  const syncs = useQuery(() => (connectionId ? call('connectors.syncs', { connectionId }).catch(absentHere) : Promise.resolve(null)), [connectionId, projectId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
   // Outil connecté remplacé (x-c-titre, D-310 Q9) : source active qui suit l'élément aujourd'hui, si ce n'est pas celle d'origine.
   const following = useQuery(
-    () => (origin.kind === 'import' || origin.kind === 'connector' ? call('connectors.list', { projectId, followingItemId: item.id }).catch(() => null) : Promise.resolve(null)),
+    () => (origin.kind === 'import' || origin.kind === 'connector' ? call('connectors.list', { projectId, followingItemId: item.id }) : Promise.resolve(null)),
     [item.id, origin.kind, projectId],
     (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync'),
   );

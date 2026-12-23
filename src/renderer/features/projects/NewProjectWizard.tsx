@@ -465,7 +465,7 @@ export function NewProjectWizard({
   }, [methods.data, initialMethod]);
   const [name, setName] = useState(fromRequest?.name ?? '');
   // FUN-N24 : avertissement (jamais un refus) quand un projet de l'espace porte déjà ce nom, actif, clôturé ou archivé.
-  const existingProjects = useQuery(() => call('projects.list', { status: ['active', 'closed', 'archived'] }).catch(() => []), []);
+  const existingProjects = useQuery(() => call('projects.list', { status: ['active', 'closed', 'archived'] }), []);
   const homonyms = sameNameProjects(name, existingProjects.data ?? []);
   const [code, setCode] = useState('');
   const [description, setDescription] = useState(fromRequest?.description ?? '');
@@ -534,7 +534,7 @@ export function NewProjectWizard({
   const totalSteps = starters.length > 0 ? 3 : 2;
   // « Créer le projet et fermer » (garde de sortie) sauterait l'étape des éléments de départ : non proposé si la méthode
   // en a (stu-T7) ; la garde ne propose alors que de rester ou d'abandonner.
-  const canSave = step === 2 && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0 && starters.length === 0;
+  const canSave = step === 2 && record.data !== undefined && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0 && starters.length === 0;
   const createAndClose = async () => (await create()) !== null;
   useDirtyGuard(() => !createdOk.current && dirty, canSave ? createAndClose : undefined);
   const requestClose = () => {
@@ -688,7 +688,7 @@ export function NewProjectWizard({
             </span>
             <Button onClick={requestClose}>Annuler</Button>
             <Button onClick={() => setStep(1)}>Retour</Button>
-            <Button variant="primary" type="submit" form="new-project-form" disabled={busy || !name.trim()} aria-describedby={name.trim() ? undefined : 'np-name-hint'}>
+            <Button variant="primary" type="submit" form="new-project-form" disabled={busy || !name.trim() || !record.data} aria-describedby={name.trim() ? undefined : 'np-name-hint'}>
               Créer le projet
             </Button>
           </>
@@ -760,10 +760,12 @@ export function NewProjectWizard({
       {step === 2 && (
         <form id="new-project-form" onSubmit={submit}>
           <ErrorBanner error={error} />
-          <p className="muted">
-            Méthode : <strong>{record.data?.name}</strong>
-            {requiredFieldsSentence(record.data) ? `. ${requiredFieldsSentence(record.data)}` : '.'}
-          </p>
+          {record.data && (
+            <p className="muted">
+              Méthode : <strong>{record.data.name}</strong>
+              {requiredFieldsSentence(record.data) ? `. ${requiredFieldsSentence(record.data)}` : '.'}
+            </p>
+          )}
           <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')} hint={name.trim() ? undefined : 'Donnez un nom au projet pour pouvoir le créer.'}>
             <input id="np-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus aria-describedby={homonyms.length > 0 ? 'np-name-homonym' : undefined} />
           </FormField>

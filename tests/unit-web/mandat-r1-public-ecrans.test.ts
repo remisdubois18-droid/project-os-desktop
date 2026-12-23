@@ -64,9 +64,9 @@ describe('lecture des captures de la réunion', () => {
     answer = [capture('finished')];
     expect(await readCollection('m1', 'p1')).toBeNull();
   });
-  it('lecture en échec : rien (jamais un état deviné)', async () => {
+  it('lecture en échec : levée, l’encart de l’écran la dit (jamais un état deviné, ni « aucune collecte »)', async () => {
     answer = 'panne';
-    expect(await readCollection('m1', 'p1')).toBeNull();
+    await expect(readCollection('m1', 'p1')).rejects.toBeTruthy();
   });
   it('capture la plus récente : interrompue hier, en pause aujourd’hui → suspendue', async () => {
     answer = [capture('interrupted', '2026-12-08T09:00:00Z'), capture('paused', '2026-12-09T09:00:00Z')];
