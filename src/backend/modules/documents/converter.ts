@@ -20,7 +20,7 @@
 import { spawn } from 'node:child_process';
 import { runExternal, type ExternalProcessPort } from '../../util/external-process';
 export { batchCommandLine, spawnPlan, type SpawnPlan } from '../../util/external-process';
-import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, extname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';

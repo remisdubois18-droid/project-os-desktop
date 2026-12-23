@@ -128,6 +128,10 @@ export const withdrawnText = (w: { kind: string; from: string; to: string; part:
 
 /** Ligne « par nom » dont le nom est aussi celui d'une ligne à identifiant : celle-ci l'emporte dans le calcul. */
 export const BEFORE_ACCOUNT_NOTE = 'Une autre ligne de la liste porte ce nom : ces jours-ci ne sont pas comptés.';
+/** « Moi » est la fiche : des jours notés sous le nom du profil ou un ancien nom y restent, et ne comptent pas partout pour elle. */
+export const otherNamesNote = (names: readonly string[]): string => `Des jours sont notés sous ${names.map((n) => `« ${n} »`).join(', ')} et y restent. Pour qu’ils comptent partout pour vous, notez-les aussi ici. Pour les relire, choisissez ce nom dans « ${PICK_LABEL} ».`;
+/** Une ligne vide ferait oublier dans la charge les jours notés sous un ancien nom : on ne la crée pas. */
+export const NOTHING_TO_SAVE = 'Il n’y a encore rien à enregistrer : notez d’abord un jour ou un rythme.';
 /** « Une autre personne » dont le nom est déjà une ligne : l'enregistrer écraserait ses jours (valeurs absolues). */
 export const ALREADY_THERE_PROBLEM = 'Cette personne existe déjà : choisissez-la dans la liste pour modifier ses jours.';
 export const ACCOUNT_NAME_PROBLEM = 'Ce nom est déjà dans la liste : choisissez cette personne dans la liste pour saisir ses jours.';

@@ -15,7 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Avertissements tolérés : effets React aux dépendances incomplètes, à relire écran par écran (57 le 2026-12-17). */
-export const PLAFOND_AVERTISSEMENTS = 42;
+export const PLAFOND_AVERTISSEMENTS = 41;
 
 const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Lancé par node, sans interpréteur de commandes : un dossier dont le chemin contient une espace (« projet OS test »)

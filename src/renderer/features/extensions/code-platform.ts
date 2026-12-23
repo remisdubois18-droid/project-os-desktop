@@ -8,6 +8,7 @@ import type { IsolationStatus } from '../../../core/contracts/api/extensions';
 import { codeRefusalForScreen } from '../../../core/extensions/platform';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 
 export interface CodePlatformGate {
   /** Statut de l'isolation rendu par le backend, ou `null` tant qu'il n'a pas répondu (ou en cas d'erreur). */
@@ -27,6 +28,6 @@ export function gateFor(status: IsolationStatus | null | undefined, failed = fal
 }
 
 export function useCodePlatformGate(): CodePlatformGate {
-  const isolation = useQuery(() => call('extensions.isolation'), []);
+  const isolation = useQuery(() => call('extensions.isolation'), [], exceptProjectContent);
   return gateFor(isolation.data, isolation.error !== null);
 }

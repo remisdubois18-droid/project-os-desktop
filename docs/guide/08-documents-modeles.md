@@ -633,6 +633,10 @@ enregistrements restent dans l’espace. ProjectOS ne synchronise aucun fichier.
 « dossier injoignable », les documents ne peuvent pas être lus, et **toute écriture de document est refusée** — rien
 n’est jamais écrit dans l’espace à la place.
 
+**Si le serveur se coupe pendant un enregistrement**, le message dit que rien n’est enregistré. Un fichier a pu arriver quand même dans
+le dossier. Dès que le dossier répond, Project OS le retire ou remet l’ancien contenu. Un fichier que quelqu’un a modifié entre-temps
+reste tel quel. L’ancien contenu est alors mis de côté dans l’Espace de travail. Le Journal le dit, et dit où.
+
 **Limites** :
 
 - **Pas de coédition ni de verrou entre postes** : deux postes qui modifient le même fichier en même temps ne sont pas
@@ -645,8 +649,8 @@ n’est jamais écrit dans l’espace à la place.
   demandé à l’accueil).
 - Les **droits** sur les fichiers sont ceux du partage de l’entreprise : ProjectOS n’empêche pas l’Explorateur de lire ou de
   modifier le dossier.
-- Avec des chemins réseau Windows (`\\serveur\partage`), la casse et les chemins longs demandent de l’attention ; un partage coupé peut bloquer
-  une écriture (le délai maximal ne borne que les contrôles de l’écran).
+- Avec des chemins réseau Windows (`\\serveur\partage`), la casse et les chemins longs demandent de l’attention. Importer un
+  fichier choisi sur un serveur qui se coupe peut encore faire attendre Project OS.
 - Poste neuf : quand la sauvegarde restaurée range les documents dans
   le dossier partagé de l’entreprise, l’écran **demande ce dossier sur ce poste** (choix du dossier, contrôle : joignable
   et inscriptible, hors de l’espace), le règle pour l’espace créé, puis l’ouvre en relisant les documents dans le

@@ -9,7 +9,7 @@
  * `readOnly` : version figée, mise en lecture seule, jamais écrite par-dessus une version existante.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, read, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, read, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from './fs';
 import { open, rm } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';

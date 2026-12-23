@@ -216,7 +216,7 @@ export function MyWorkPage() {
   useEffect(() => () => cancelMyWork(), []);
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
-  const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
+  const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)), { everyMs: 500 });
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.

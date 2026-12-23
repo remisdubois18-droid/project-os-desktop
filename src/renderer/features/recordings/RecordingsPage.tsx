@@ -11,6 +11,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
 import { DEFAULT_NOTICE, placeholdersSentence } from './NoticeStep';
@@ -235,7 +236,7 @@ export function ExtractionGapsNotice({ gaps }: { gaps: readonly DataKind[] }) {
 export function TranscriptPanel({ transcriptId, projectId, recordingId, afterText }: { transcriptId: string; projectId: string; recordingId?: string; afterText?: ReactNode }) {
   const uid = useId();
   const transcript = useQuery(() => call('recordings.transcript', { id: transcriptId }), [transcriptId]);
-  const configs = useQuery(() => call('providers.list'), []);
+  const configs = useQuery(() => call('providers.list'), [], exceptProjectContent);
   const project = useQuery(() => call('projects.get', { id: projectId }), [projectId]);
   const assistants = (configs.data ?? []).filter((c) => c.enabled && c.capability === 'assistant');
   const types = (project.data?.method.definition.objectTypes ?? []).filter((t) => t.traits.includes('action'));
@@ -528,7 +529,7 @@ export function ConsentActions({ inForce, canGrant, busy, onDecide }: { inForce:
 function MeetingPanel({ meetingId }: { meetingId: string }) {
   const uid = useId();
   const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
-  const settings = useQuery(() => call('recordings.settings'), []);
+  const settings = useQuery(() => call('recordings.settings'), [], exceptProjectContent);
   const [informed, setInformed] = useState(false);
   const { busy, error, run } = useRunner();
   if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;

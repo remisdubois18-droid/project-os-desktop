@@ -1,5 +1,5 @@
 /** Lecture par descripteur : allocation bornée et détection d’un changement de taille. */
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, type Stats } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, type Stats } from './fs';
 import { basename } from 'node:path';
 import { getSystemErrorMap } from 'node:util';
 import { PosError } from '../../core/contracts/errors';
