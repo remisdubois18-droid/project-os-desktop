@@ -496,6 +496,8 @@ export class PosencReader {
       const candidates = password !== undefined ? typedCandidates(material) : [material];
       for (let i = 0; ; i++) {
         const reader = new PosencReader(path, fd, header, line, await deriveKey(candidates[i]!, header), blocks, plainSize);
+        // Coffre recréé depuis : il a une autre clé sous le même nom. Aucun mot de passe n'est en cause, la feuille est proposée.
+        if (password === undefined && header.recovery && reader.openBlock(0, blocks.length === 1) === null && !reader.keyOpensAnotherBlock(0)) throw keyMissing(header);
         if (i === candidates.length - 1) return reader;
         try {
           reader.plainBlock(0);
