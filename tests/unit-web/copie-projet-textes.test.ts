@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { PROJECT_COPY_WAITS, type ProjectCopyState } from '../../src/core/contracts/project-copy';
 import * as texts from '../../src/renderer/features/projectfolder/copy-texts';
+import * as share from '../../src/renderer/features/projectfolder/share-texts';
 
-const base: ProjectCopyState = { projectId: 'p', status: 'upToDate', copyAt: 'HIER', waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false, aside: { leaves: false, stays: [] } };
+const base: ProjectCopyState = { projectId: 'p', status: 'upToDate', copyAt: 'HIER', waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, sharing: { password: false, waiting: false }, running: false, aside: { leaves: false, stays: [] } };
 const date = (iso: string) => iso;
 const other = { fileId: 'f', at: 'HIER', by: 'Bruno' };
 const waits = Object.entries(PROJECT_COPY_WAITS).map(([cause, message]) => ({ ...base, status: 'waiting', waiting: { cause, message, since: 'HIER' } }) as unknown as ProjectCopyState);
@@ -30,9 +31,39 @@ const all = [
   ...texts.CLEAR_FORMER_LINES,
 ];
 
+const gestures = ['set', 'removed', 'key', 'keyWithPassword'] as const;
+const cut = { ...base, status: 'behind', sharing: { password: true, waiting: true } } as const;
+const sharing = [
+  share.SHARE,
+  share.SHARE_TITLE,
+  share.SHARE_LEAD,
+  ...Object.values(share.PASSWORD_STATE),
+  share.CLEAR_FILES,
+  share.NOT_TAKEN_BACK,
+  share.KEY_LEAD,
+  share.CHANGE_KEY,
+  share.KEY_TITLE,
+  ...share.KEY_LINES,
+  share.KEY_PASSWORD,
+  ...gestures.flatMap((g) => share.doneLines(g, cut)),
+];
+
 describe('textes de la copie du projet', () => {
+  it('partage : ce qu’un mot de passe ne reprend pas, et ce qui n’est pas encore fait, sont dits', () => {
+    expect(share.NOT_TAKEN_BACK).toContain('n’écarte pas');
+    expect(share.KEY_LINES.join(' ')).toMatch(/déjà lu ou copié reste lisible.*retirez-lui aussi cet accès/);
+    expect(share.CLEAR_FILES).toContain('se lisent sans mot de passe');
+    for (const g of gestures) {
+      expect(share.doneLines(g, cut)).toContain(share.WAITING);
+      expect(share.doneLines(g, base)).not.toContain(share.WAITING);
+      expect(share.doneLines(g, base).includes(share.NOT_KEPT)).toBe(g === 'set' || g === 'keyWithPassword');
+    }
+    // « Clé du projet » est le nom du geste ; aucun autre mot de spécialiste.
+    expect(sharing.filter((text) => /chiffr|enveloppe|empreinte|signature|sceau|serveur|json|\bbase\b/i.test(text))).toEqual([]);
+  });
+
   it('25 mots au plus par phrase', () => {
-    const sentences = all.flatMap((text) => text.split(/(?<=[.!?…])\s/));
+    const sentences = [...all, ...sharing].flatMap((text) => text.split(/(?<=[.!?…])\s/));
     expect(sentences.filter((s) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length > 25)).toEqual([]);
   });
 

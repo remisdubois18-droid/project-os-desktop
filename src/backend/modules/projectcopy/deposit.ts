@@ -387,6 +387,9 @@ export class ProjectCopies {
       check();
       staying = await this.sweepAside(dir, folder, ring, check);
       let last = await this.look(dir, folder, ring, check);
+      // Clé du projet changée depuis : cette copie se lit encore, mais une autre est faite, que la nouvelle ferme.
+      if (last !== null && (await this.closedBefore(dir, last, ring))) last = null;
+      check();
       if (last !== null && last.head_event === this.headOf(projectId)) {
         if (!asked || (await this.stillWhole(dir, last, ring, check))) {
           // Des copies d'avant ont pu rester, tenues par une synchronisation ou un antivirus.
@@ -620,6 +623,12 @@ export class ProjectCopies {
     return last;
   }
 
+  /** Cette copie nomme une autre clé que celle d'aujourd'hui. Un en-tête illisible n'en dit rien. */
+  private async closedBefore(dir: AppDir, copy: CopyRow, ring: ProjectKeyring): Promise<boolean> {
+    const line = await sealedHeaderOf(dir, copy.file_name).catch((e: unknown) => (isUnbelievable(e) ? null : Promise.reject(e as Error)));
+    return line !== null && line.keyId !== ring.keyId;
+  }
+
   /**
    * Copies de ce poste, ou d'un poste dont le dossier a été repris, que la base ne suit pas : publiée par un geste dont on n'attendait plus la réponse, ou oubliée pendant une coupure.
    * Relue en entier, et arrêtée à un événement d'ici, une telle copie est de nouveau inscrite : elle partira à son tour, ou dès le prochain
@@ -777,7 +786,7 @@ export class ProjectCopies {
   state(projectId: string): ProjectCopyState {
     this.s.projects.get(projectId);
     const folder = this.access.row(projectId);
-    const none: ProjectCopyState = { projectId, status: 'none', copyAt: null, waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false, aside: { leaves: false, stays: [] } };
+    const none: ProjectCopyState = { projectId, status: 'none', copyAt: null, waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, sharing: { password: false, waiting: false }, running: false, aside: { leaves: false, stays: [] } };
     const row = folder && this.folderRow(folder.folder_id);
     none.aside = this.aside(projectId, folder !== null && row?.waiting !== 'otherFolder' ? folder.folder_id : null);
     if (!folder) return none;
@@ -785,7 +794,8 @@ export class ProjectCopies {
     const behind = this.behind(projectId);
     const since = behind ? this.behindSince(projectId, row?.head_event ?? null, folder.chosen_at) : null;
     const late = since !== null && Date.parse(this.s.now()) - Date.parse(since) >= COPY_TIMES.lateMs;
-    if (!row) return { ...none, status: 'never', late, running };
+    const sharing = this.keys.sharing(folder.folder_id);
+    if (!row) return { ...none, status: 'never', late, sharing, running };
     const seen = new Set(JSON.parse(row.seen) as string[]);
     const holder = row.holder === null ? null : (JSON.parse(row.holder) as { account: string; at: string });
     return {
@@ -797,6 +807,7 @@ export class ProjectCopies {
       others: (JSON.parse(row.others) as OtherProjectCopy[]).filter((o) => !seen.has(o.fileId)),
       lostAt: row.lost_at,
       keyRefusal: this.keys.refusalOf(folder.folder_id),
+      sharing,
       holder: holder && { account: holder.account, sameAccount: holder.account === this.host.account, at: holder.at },
       formerFiles: row.former_files,
       running,
@@ -843,6 +854,19 @@ export class ProjectCopies {
       clearTimeout(timer);
       gesture.catch(() => undefined);
     }
+  }
+
+  /** Le refus remonte tant que rien n'a changé. Ensuite, un fichier de clé pas encore dans le dossier se lit dans l'état. */
+  async setPassword(projectId: string, password: string | null): Promise<ProjectCopyState> {
+    const placed = await this.exclusive(() => this.access.row(projectId), () => this.keys.setPassword(projectId, password));
+    if (placed.state !== 'placed') this.soon(projectId);
+    return this.state(projectId);
+  }
+
+  /** La clé est changée dès que `renew` a rendu la main : une copie qui tarde ou qui échoue se lit alors dans l'état. */
+  async changeKey(projectId: string, password: string | null): Promise<ProjectCopyState> {
+    await this.exclusive(() => this.access.row(projectId), () => this.keys.renew(projectId, password));
+    return this.answer(projectId, this.update(projectId)).catch(() => this.state(projectId));
   }
 
   /** Reprend la clé du dossier, puis dépose. Le refus éventuel est dans l'état rendu. */

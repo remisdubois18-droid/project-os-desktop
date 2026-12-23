@@ -577,7 +577,8 @@ La carte **Dossier du projet** donne la date de la dernière copie. **Mettre à 
 en entier celle du dossier. Les trois dernières sont gardées.
 
 - **Elle ne se lit pas sans Project OS.** Il faut votre Espace de travail, ou la feuille de sa [clé de
-  secours](02-espace-sauvegarde.md#clé-de-secours-à-imprimer). Sans l’un des deux, la copie est perdue.
+  secours](02-espace-sauvegarde.md#clé-de-secours-à-imprimer), ou le mot de passe du projet s’il en a un. Sans aucun des trois, la copie est
+  perdue.
 - **Elle ne remplace pas une sauvegarde** : elle ne contient que ce projet, et pas tout (point suivant).
 - Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.
 - Dossier absent : vous travaillez comme d’habitude. La copie se fait au retour du dossier.
@@ -592,6 +593,28 @@ en entier celle du dossier. Les trois dernières sont gardées.
 | **Fichiers d’anciennes copies** | Ils datent d’avant la dernière reprise du dossier. Ils restent tant que vous ne les retirez pas. |
 
 Ne rangez rien dans `.project-os` et n’en retirez rien : ce dossier est réservé à Project OS.
+
+### Partager un projet
+
+Un collègue doit pouvoir ouvrir ce projet sur son ordinateur ? Il lui faut l’accès au dossier et un mot de passe.
+
+1. Dans la **Fiche projet**, carte **Dossier du projet**, cliquez **Partager ce projet…**.
+2. Choisissez un mot de passe, avec la même règle que celui de votre espace, et confirmez-le. Le dossier doit être joignable.
+3. Donnez-le de vive voix, jamais dans le dossier. Project OS ne le garde pas et ne pourra pas vous le redire : oublié, choisissez-en un autre.
+
+Votre collègue choisit alors **Ouvrir le projet d’un dossier…** (point suivant). Un seul espace à la fois tient le projet : s’il le reprend, le
+vôtre n’y dépose plus de copie.
+
+**Un mot de passe donné ne se reprend pas.** Le changer ou le retirer n’écarte pas une personne qui l’a eu : elle a pu garder de quoi ouvrir aussi
+les copies suivantes. Pour l’écarter :
+
+1. **Partager ce projet…**, puis **Changer la clé du projet…**. Donnez un nouveau mot de passe si vous partagez encore le projet, ou laissez vide.
+2. Faites retirer à cette personne l’accès au dossier.
+
+Les copies faites ensuite ne s’ouvrent plus avec l’ancien mot de passe. Ce qu’elle a déjà lu ou copié reste lisible pour elle. Votre espace et sa
+feuille de secours ouvrent toujours le projet.
+
+**Les documents, comptes rendus et pièces jointes du dossier se lisent sans mot de passe** : seuls les droits d’accès au dossier les protègent.
 
 ### Ouvrir le projet d’un dossier
 
