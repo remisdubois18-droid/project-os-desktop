@@ -6,7 +6,7 @@
  * recherches globales sur l'espace entier. Pendant tout ce temps, la boucle du processus principal est mesurée par une
  * minuterie de 10 ms : aucun retard de plus de 100 ms n'est admis (critère d'acceptation d'US-017).
  *
- * Relevé du 14/12/2026 (session Cloud, Linux) : avant (main 1362ca83), la boucle restait bloquée de 1 à 2 s par import
+ * Relevé du 14/12/2026 (session Cloud, Linux) : avant (main b784b114), la boucle restait bloquée de 1 à 2 s par import
  * et 886 ms par recherche ; après, moins de 20 ms. Les appels de l'essai ne rendent qu'un champ du résultat : un résultat
  * entier passerait par le protocole de Playwright, qui traverse le processus principal et fausserait la mesure.
  */

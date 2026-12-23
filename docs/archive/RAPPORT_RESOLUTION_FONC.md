@@ -45,12 +45,12 @@ Voir [DEPENDENCIES](docs/DEPENDENCIES.md) et [SheetJS](scripts/sheetjs/README.md
 | Preuve | Résultat |
 |---|---|
 | `non-regression-complete-1` | 4 279 PASS, 8 FAIL, 35 SKIP ; première reprise, conservée |
-| `non-regression-complete-2`, source 909e5df7 | Backend : 4 289 PASS, 35 SKIP ; Electron : 137 PASS, 2 SKIP, 1 FAIL (ancienne attente ONE « à faire ») ; commande verify exit 1 conservée |
+| `non-regression-complete-2`, source ef73dcb0 | Backend : 4 289 PASS, 35 SKIP ; Electron : 137 PASS, 2 SKIP, 1 FAIL (ancienne attente ONE « à faire ») ; commande verify exit 1 conservée |
 | `formats-entete-matrice-reelle` | 13 PASS avec composants réels et ODB confiné ; matrice générée, pas modifiée à la main |
-| `integration-formats-electron-final-1`, source 1fb695ab | Scénario complet ODT/Formats : 1 PASS, sans suppression des assertions ODB/MPP/31 ; ONE/XLSB partiels et limites vérifiés |
+| `integration-formats-electron-final-1`, source f174c3dc | Scénario complet ODT/Formats : 1 PASS, sans suppression des assertions ODB/MPP/31 ; ONE/XLSB partiels et limites vérifiés |
 | `integration-formats-types-lint-licences-final-1` | Typage, frontières, contrôle statique et licences : exit 0 |
-| `bundles-distribues-final-identity.json` | Dix fichiers distribués identiques à 909e5df7 ; seules des sourcemaps exclues du paquet diffèrent |
-| `paquet-linux-resolution-build-1` | Paquet a794eed8 construit et inspecté, 723 empreintes de tests contrôlées |
+| `bundles-distribues-final-identity.json` | Dix fichiers distribués identiques à ef73dcb0 ; seules des sourcemaps exclues du paquet diffèrent |
+| `paquet-linux-resolution-build-1` | Paquet 5d13e435 construit et inspecté, 723 empreintes de tests contrôlées |
 | `paquet-linux-resolution-access-odb-1` | Vrai paquet : Access/ODB, annulation et persistance PASS |
 | `paquet-linux-one-xlsb-2` | Vrai paquet `app.isPackaged` : huit étapes ONE/XLSB/refus/destination/redémarrage PASS |
 
@@ -72,7 +72,7 @@ est fictive ; son confinement intérieur produit reste obligatoire.
 
 [PR #2](https://github.com/remisdubois18-droid/project-os-desktop/pull/2)
 a enregistré le workflow manuel dans main, sans publication générale du code
-applicatif. La source Windows est 01c36495 sur `codex/resolution-windows-x4`.
+applicatif. La source Windows est 035dd527 sur `codex/resolution-windows-x4`.
 [Précontrôle Actions](https://github.com/remisdubois18-droid/project-os-desktop/actions/runs/38382371516) :
 SKIPPED, aucun runner alloué, `cost_authorized=false`, zéro essai Windows.
 

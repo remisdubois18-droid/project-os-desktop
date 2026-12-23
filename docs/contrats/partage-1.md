@@ -72,7 +72,7 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
 
 ### 9.4 Ce que M fait ensuite (fichiers de M)
 
-1. **Étape 0** (LIV-20261002-1000-M, livrée par M en `1f4a4f0`, moment C MC30) : citation dans `recording_excerpts`
+1. **Étape 0** (LIV-20261002-1000-M, livrée par M en `e5c185b`, moment C MC30) : citation dans `recording_excerpts`
    dans tous les modes ; `recordings.0003_author_account` (`created_by_account_id`) ; `recordings.0004_excerpts` (table
    `recording_excerpts`, vide à sa création). **Suite de l'étape 0, responsable M** (K14V-1) : migration suivante qui
    copie dans `recording_excerpts` les citations anciennes des propositions issues d'un enregistrement

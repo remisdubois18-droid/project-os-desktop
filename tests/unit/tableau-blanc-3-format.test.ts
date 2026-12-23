@@ -3,7 +3,7 @@
  * aiguillage sur `kind === 'whiteboard'` (jamais une branche par défaut), sans rien changer à la carte ni à la procédure.
  *
  * - Carte et procédure : octets écrits, dessins et plans **à l'octet** (empreintes relevées sur la tête de départ
- *   `01b5dab13`, avant tout changement de TB-3).
+ *   `d6b09cd4f`, avant tout changement de TB-3).
  * - Tableau blanc : relu, écrit, dessiné et mis en plan par les portes communes (`checkDiagram`, `parseDiagramBytes`,
  *   `encodeDiagram`, `diagramModelSchema`, `diagramSvg`, `outlineEntries`, `diagramOutline`).
  * - Format (TB-D4) : « plus récent » se juge par sorte — carte, procédure ou sorte inconnue au-delà de 1, tableau blanc

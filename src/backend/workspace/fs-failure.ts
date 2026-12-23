@@ -73,7 +73,7 @@ export function systemFailure(e: unknown, directory: string, verb: 'créé' | 'o
   const reported = systemCode(e) ?? sqliteSystemCode(e);
   if (!reported) return null;
   // Un nom de dossier du chemin au-delà de la borne du système est la cause, quel que soit le code rendu : Windows rend
-  // `ENOENT` là où Linux rend `ENAMETOOLONG` (recette Windows du 2026-10-05 sur eef4ffcf). Code d'origine en détail.
+  // `ENOENT` là où Linux rend `ENAMETOOLONG` (recette Windows du 2026-10-05 sur 57bbe490). Code d'origine en détail.
   const code = componentTooLong(directory) ? 'ENAMETOOLONG' : reported;
   const long =
     withLength && directory.length > LONG_WORKSPACE_PATH

@@ -42,7 +42,7 @@ const maxCharsOf = (w: number) => (w - 20) / 7;
 const maxLinesOf = (h: number) => Math.max(1, Math.floor((h - 20) / 16));
 const capOf = (w: number, h: number) => (Math.max(4, Math.floor(maxCharsOf(w))) + 1) * (maxLinesOf(h) + 1);
 
-/** Copie de `noteLines` telle que livrée en TB-2 (`9219ad284`), avant la borne : la référence du dessin. */
+/** Copie de `noteLines` telle que livrée en TB-2 (`a32f1224a`), avant la borne : la référence du dessin. */
 function oldNoteLines(text: string, maxChars: number, maxLines: number): string[] {
   const out: string[] = [];
   for (const line of text.split('\n')) {
