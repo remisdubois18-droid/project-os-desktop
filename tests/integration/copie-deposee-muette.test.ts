@@ -2,7 +2,7 @@
  * Dépôt des copies vers un serveur qui se tait (D-485, D-490), sans réseau : à chaque étape, l'application répond, la copie attend, et la
  * suivante aboutit sans rien laisser. Puis un dépôt entier par le vrai programme des dossiers partagés.
  */
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -211,7 +211,10 @@ it('attribut changé pendant le retrait d’une ancienne copie : elle part quand
   }
   let touched = 0;
   before('remove', ({ file }) => {
-    if (touched++ === 0) chmodSync(join(file.root, file.name), 0o640);
+    if (touched++ > 0) return;
+    // Dates retouchées, contenu intact. Sous Windows, `chmod` ne changerait rien d'un fichier ordinaire.
+    const at = join(file.root, file.name);
+    utimesSync(at, new Date(0), statSync(at).mtime);
   });
   await work('Trois');
   await update();

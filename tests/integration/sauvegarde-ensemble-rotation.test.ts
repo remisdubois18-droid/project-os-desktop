@@ -5,7 +5,7 @@
  */
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { erasedCopiesSentences } from '../../src/core/backup/erased-copies';
 import { lastCopies, trackedProjects } from '../../src/backend/modules/backup/last-copies';
 import { pruneScheduledFilesForTests } from '../../src/backend/modules/backup/schedule';
@@ -19,8 +19,10 @@ beforeEach(async () => {
 afterEach(() => t.cleanup());
 
 const away = () => `${t.folder}-absent`;
-const unplug = () => renameSync(t.folder, away());
-const plug = () => renameSync(away(), t.folder);
+/** Sous Windows, un dossier dont un fichier est encore ouvert un instant (dépôt en cours, antivirus) ne se renomme pas. */
+const move = (from: string, to: string) => vi.waitFor(() => renameSync(from, to), { timeout: 5_000, interval: 50 });
+const unplug = () => move(t.folder, away());
+const plug = () => move(away(), t.folder);
 const stateFile = () => JSON.parse(readFileSync(join(t.env.settingsDir, SCHEDULE_DIR, SCHEDULE_FILE), 'utf8')) as { version: number };
 const restored = async (name: string) => {
   const directory = join(t.env.workspacesDir, `restaure-${name.replace(/\W/g, '')}`);
@@ -36,7 +38,7 @@ describe('dernière copie d’un projet', () => {
     const second = t.copies().at(-1)!;
     const inFolder = Object.values(tree(join(t.folder, 'Documents')));
     expect(inFolder).toHaveLength(1);
-    unplug();
+    await unplug();
     for (let day = 3; day <= 10; day++) {
       const before = await t.app.call('backup.scheduleGet');
       const was = t.copies();
@@ -58,7 +60,7 @@ describe('dernière copie d’un projet', () => {
     // Rien de lisible sur les fichiers dans les réglages du poste, qui ne sont pas chiffrés.
     expect(JSON.stringify(stateFile())).not.toMatch(/plan\.txt|note\.txt/i);
 
-    plug();
+    await plug();
     const after = await t.nextDay();
     expect(t.copies()).toHaveLength(2);
     expect(t.copies()).not.toContain(second);
@@ -89,7 +91,7 @@ describe('dernière copie d’un projet', () => {
     await t.app.call('projectfolder.move', { projectId: t.gym.id, folderPath: gymFolder });
     await t.schedule(1);
     await t.nextDay();
-    unplug();
+    await unplug();
     await t.nextDay();
     renameSync(gymFolder, `${gymFolder}-absent`);
     for (let i = 0; i < 3; i++) await t.nextDay();
@@ -103,7 +105,7 @@ describe('dernière copie d’un projet', () => {
     await t.schedule(1);
     await t.nextDay();
     const [first] = t.copies();
-    unplug();
+    await unplug();
     await t.nextDay();
     expect(t.copies()).toContain(first);
     // La sauvegarde retenue pour École garde aussi ce qui est effacé ailleurs : l'écran le dit, sans promettre de date.
@@ -123,7 +125,7 @@ describe('dernière copie d’un projet', () => {
   it('application arrêtée au milieu de la rotation, puis support plein : la dernière copie est toujours là', { timeout: 60_000 }, async () => {
     await t.schedule(null);
     for (let i = 0; i < 2; i++) await t.nextDay();
-    unplug();
+    await unplug();
     for (let i = 0; i < 2; i++) await t.nextDay();
     const all = t.copies();
     const { files } = Object.values((stateFile() as unknown as { workspaces: Record<string, { files: ScheduleWrittenFile[] }> }).workspaces)[0]!;
@@ -150,7 +152,7 @@ describe('dernière copie d’un projet', () => {
     await t.schedule(1);
     await t.nextDay();
     const [first] = t.copies();
-    unplug();
+    await unplug();
     await t.nextDay();
     const incomplete = t.copies().at(-1)!;
     const directory = join(t.env.workspacesDir, 'restauré');
@@ -164,7 +166,7 @@ describe('dernière copie d’un projet', () => {
     expect(t.copies()).toContain(first);
     expect(view.lastFolders).toMatchObject([{ name: 'École', taken: false, message: expect.stringContaining('restauration') }]);
     // Le dossier retrouvé, la sauvegarde suivante a tout : plus rien n'est retenu.
-    plug();
+    await plug();
     await t.app.call('projectfolder.relocate', { projectId: t.school.id, folderPath: t.folder });
     await t.nextDay();
     expect(t.copies()).toHaveLength(1);
@@ -217,7 +219,7 @@ describe('dernière copie d’un projet', () => {
   });
 
   it('fichier ajouté entre la restauration et la reprise du dossier : la seule sauvegarde qui l’a reste', { timeout: 60_000 }, async () => {
-    unplug();
+    await unplug();
     const path = join(t.env.root, 'incomplète.posbackup');
     await t.app.call('backup.create', { destination: path, password: PASSWORD });
     const directory = join(t.env.workspacesDir, 'restauré');
@@ -227,9 +229,9 @@ describe('dernière copie d’un projet', () => {
     await t.schedule(1);
     expect((await t.nextDay()).lastFolders).toMatchObject([{ name: 'École', taken: false }]);
     const [first] = t.copies();
-    plug();
+    await plug();
     await t.app.call('projectfolder.relocate', { projectId: t.school.id, folderPath: t.folder });
-    unplug();
+    await unplug();
     await t.nextDay();
     await t.nextDay();
     expect(t.copies()).toContain(first);
@@ -269,7 +271,7 @@ describe('dernière copie d’un projet', () => {
   it('projet repris sans son dossier : la dernière sauvegarde, qui ne l’a pas, ne le dit pas sauvegardé', { timeout: 60_000 }, async () => {
     await t.schedule(3);
     await t.nextDay();
-    unplug();
+    await unplug();
     await t.nextDay();
     await t.app.call('projectfolder.recover', { projectId: t.school.id });
     expect(await t.app.call('backup.scheduleGet')).toMatchObject({ lastFolders: [{ name: 'École', taken: false }], lastOthers: 1 });
@@ -308,7 +310,7 @@ describe('dernière copie d’un projet', () => {
   it('dossier des sauvegardes débranché : rien n’est retiré, rien n’est annoncé', { timeout: 60_000 }, async () => {
     await t.schedule(1);
     await t.nextDay();
-    unplug();
+    await unplug();
     await t.nextDay();
     renameSync(t.dest, `${t.dest}-debranchee`);
     const view = await t.nextDay();
@@ -324,18 +326,18 @@ describe('rappel projet par projet', () => {
   it('dossier manqué depuis plus de sept jours : nommé, même si la sauvegarde de la veille a réussi', { timeout: 60_000 }, async () => {
     await t.schedule(3);
     await t.nextDay();
-    unplug();
+    await unplug();
     for (let i = 0; i < 7; i++) await t.nextDay();
     expect((await t.app.call('backup.freshness')).folders).toBeUndefined();
     await t.nextDay();
     expect(await t.app.call('backup.freshness')).toMatchObject({ stale: false, daysSince: 0, folders: [{ name: 'École', days: 8, never: false }] });
-    plug();
+    await plug();
     await t.nextDay();
     expect((await t.app.call('backup.freshness')).folders).toBeUndefined();
   });
 
   it('sans programmation : la sauvegarde faite à la main compte de même ; jamais prise, c’est dit', { timeout: 60_000 }, async () => {
-    unplug();
+    await unplug();
     t.clock.t += 9 * 86_400_000;
     const info = await t.app.call('backup.create', { destination: join(t.dest, 'a.posbackup'), password: PASSWORD });
     expect(info.projectFolders).toMatchObject([{ name: 'École', taken: false }]);
@@ -345,7 +347,7 @@ describe('rappel projet par projet', () => {
   it('nouveau dossier choisi après une reprise : l’ancien manque ne fait pas de faux rappel ; à la corbeille, plus de rappel', { timeout: 60_000 }, async () => {
     await t.schedule(3);
     await t.nextDay();
-    unplug();
+    await unplug();
     for (let i = 0; i < 9; i++) await t.nextDay();
     expect((await t.app.call('backup.freshness')).folders).toMatchObject([{ name: 'École' }]);
     await t.app.call('projectfolder.recover', { projectId: t.school.id });
@@ -362,7 +364,7 @@ describe('rappel projet par projet', () => {
   });
 
   it('projet restauré sans ses fichiers : rappelé lui aussi', { timeout: 60_000 }, async () => {
-    unplug();
+    await unplug();
     const path = join(t.dest, 'a.posbackup');
     await t.app.call('backup.create', { destination: path, password: PASSWORD });
     const directory = join(t.env.workspacesDir, 'copie');

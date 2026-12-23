@@ -595,6 +595,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Un dossier à moitié copié n’est jamais utilisé : l’ancien reste en place. S’il est introuvable, Project OS le demande avant d’en changer.
 - Enregistrement coupé sur un dossier partagé : il est aussi remis en ordre sur les serveurs qui changent la date de leurs dossiers.
   En attendant, le document se lit et s’exporte toujours.
+- Quand une partie d’un écran n’a pas pu être chargée, Project OS le dit et propose « Réessayer ». Une liste non lue n’est plus montrée
+  comme une liste vide, et rien ne s’enregistre à partir d’une valeur qui n’a pas été lue.
 - Les originaux, anciennes versions et modèles déjà gardés dans l’Espace de travail sont chiffrés à leur tour, tout seuls, après l’ouverture.
   Vous pouvez travailler ou fermer pendant ce temps. Le Journal le note à la fin.
 - Page Sauvegarde, sous « Autres gestes » : « Fichiers gardés sans usage » montre les fichiers chiffrés que plus rien ne cite. Project OS ne les
