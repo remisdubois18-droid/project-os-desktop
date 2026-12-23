@@ -145,7 +145,7 @@ export class ProjectTakeOver {
         otherKey: survey.otherKey,
         more: survey.more,
         hereAt: here?.at ?? null,
-        settled: project.mine && here !== null && row !== null && this.sameFolder(row, shown) && continuations.length === 0 && survey.strangers.length === 0,
+        settled: project.mine && !project.keyChanged && here !== null && row !== null && this.sameFolder(row, shown) && continuations.length === 0 && survey.strangers.length === 0,
         motiveRequired: !project.mine,
       };
     });
@@ -207,6 +207,7 @@ export class ProjectTakeOver {
   private describe(shown: ShownFolder, found: KeyFound, holder: { account: string; at: string } | null): FolderProject {
     const { folder, marker } = shown;
     const row = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', marker.projectId);
+    const opens = found.kind === 'ok' && this.opensAlone(found.file);
     const envelopes = found.kind === 'ok' ? found.file.envelopes : null;
     return {
       folder,
@@ -216,7 +217,9 @@ export class ProjectTakeOver {
       begun: this.named(shown) && this.begun(marker.folderId),
       holder: holder && { account: displayText(holder.account), sameAccount: holder.account === this.host.account, at: holder.at },
       here: row === undefined ? (this.erased(marker.projectId) ? 'erased' : 'absent') : row.deleted_at === null ? 'present' : 'trash',
-      opens: found.kind === 'ok' && this.opensAlone(found.file),
+      opens,
+      opensFromBefore: opens && found.kind === 'ok' && this.keys.opensFromBefore(found.file),
+      keyChanged: found.kind === 'ok' && !opens && this.holds(shown),
       proofs: { password: envelopes?.password != null, recovery: envelopes?.recovery != null },
       keyProblem: found.kind === 'ok' ? null : KEY_PROBLEMS[found.kind],
     };
@@ -310,6 +313,7 @@ export class ProjectTakeOver {
     const reason = this.holds(shown) ? null : motiveOf(motive);
     const here = this.here(projectId);
     if (here === null && choice.kind === 'here') throw changed();
+    const wanted = this.keys.keyIdOf(shown.marker.folderId);
 
     let chosen: ReadFile | null = null;
     const { file, bytes, ring, survey, holder } = await this.reach(shown, async (dir) => {
@@ -331,12 +335,17 @@ export class ProjectTakeOver {
       throw new PosError('CONFLICT', `Une copie de ce dossier vient d’un ordinateur inconnu. Dites d’abord si vous la reconnaissez, ou si vous continuez sans elle. ${UNCHANGED}`, { reason: 'stranger' });
     }
 
-    const act = new Taking(this, shown, { file, bytes, ring }, survey, new Set(seen));
+    // Un fichier de clé qui ne sert qu'à lire ne ferme rien, pas même la suite d'ici gardée à part.
+    const held = reason === null;
+    const next = this.keys.onlyReads(file, held) ? ring.successor() : null;
+    const act = new Taking(this, shown, next ?? ring, survey, new Set(seen));
     const inTx = (names: readonly BoundFile[], stored: boolean) => {
+      // Clé renouvelée pendant la reprise : la suite d'ici a pu être fermée avec celle d'avant.
+      if (this.keys.keyIdOf(shown.marker.folderId) !== wanted || this.keys.onlyReads(file, held) !== (next !== null)) throw changed();
       act.keep.forEach((id) => act.seen.add(id));
       this.folders.register(shown, names, stored);
       this.noteTake(shown.marker.folderId, false);
-      this.keys.inherit(file, ring, bytes);
+      this.keys.inherit(file, ring, bytes, next);
       this.copies.taken(this.target(shown), survey.tags, [...act.seen]);
       // Seule la personne dont la copie est reprise est reconnue pour la suite.
       const signed = picked?.copy;
@@ -564,7 +573,8 @@ class Taking {
   constructor(
     private readonly by: ProjectTakeOver,
     readonly shown: ShownFolder,
-    private readonly key: { file: ProjectKeyFile; bytes: Buffer; ring: ProjectKeyring },
+    /** Trousseau qui ferme la suite d'ici gardée à part. */
+    private readonly ring: ProjectKeyring,
     private readonly survey: Survey<FolderContinuation>,
     readonly seen: Set<string>,
   ) {}
@@ -588,7 +598,7 @@ class Taking {
   }
 
   async keepLocal(here: Here): Promise<string> {
-    const { head, fileId, drop } = await this.by.keepHere(this.shown, this.key.ring, this.survey.current);
+    const { head, fileId, drop } = await this.by.keepHere(this.shown, this.ring, this.survey.current);
     if (drop) this.back.push(drop);
     if (head !== here.head) throw changed();
     this.keep.push(fileId);

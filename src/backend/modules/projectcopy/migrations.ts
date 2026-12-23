@@ -1,5 +1,6 @@
 /** Schéma du module « projectcopy » (D-485). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
+import { markProjectsKeyDue } from '../../workspace/project-keys';
 import { ASIDE_USE } from '../../workspace/aside-events';
 
 export const projectcopyMigrations: Migration[] = [
@@ -150,6 +151,22 @@ export const projectcopyMigrations: Migration[] = [
         CREATE TRIGGER project_files_aside_content_removed AFTER DELETE ON project_files_aside BEGIN ${drop('OLD')} END;
         INSERT INTO stored_contents (sha256, use, owner_id, size) SELECT ${cite('f.')} FROM project_files_aside f;
       `);
+    },
+  },
+  {
+    id: 'projectcopy.0005_renewal',
+    description: 'Renouvellement de la clé des projets : mots de passe à redonner, dossiers à mettre à jour, clé de chaque copie',
+    up(db) {
+      db.exec(`
+        -- Le projet a perdu son mot de passe avec un renouvellement ; NULL : non, ou la personne en a choisi la suite.
+        ALTER TABLE project_copy_keys ADD COLUMN password_dropped_at TEXT;
+        -- Dernier renouvellement de tout : due, ce dossier n'a pas encore sa clé et une copie fermée avec elle ; done, il les a.
+        ALTER TABLE project_copy_keys ADD COLUMN renewal TEXT CHECK (renewal IN ('due', 'done'));
+        -- Clé qui ferme la copie ; NULL : copie posée avant cette colonne.
+        ALTER TABLE project_copies ADD COLUMN key_id TEXT;
+      `);
+      // Base revenue d'une sauvegarde plus ancienne que cette version : elle n'a pas pu recevoir la marque (`detachProjectFolders`).
+      if (db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'project_folder_traces'") && db.get('SELECT 1 AS x FROM project_folder_traces LIMIT 1')) markProjectsKeyDue(db);
     },
   },
 ];
