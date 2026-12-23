@@ -583,7 +583,7 @@ export const coreMigrations: Migration[] = [
           owner_id TEXT NOT NULL,
           size INTEGER NOT NULL,
           PRIMARY KEY (sha256, use, owner_id)
-        ) WITHOUT ROWID;
+        );
       `);
       drawContentsKey(db);
     },

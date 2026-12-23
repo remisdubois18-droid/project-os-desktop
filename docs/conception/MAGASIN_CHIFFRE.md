@@ -1,6 +1,7 @@
 # Les anciennes versions chiffrées : où, comment, et le passage
 
-Page de choix du chantier `magasin-chiffre`, écrite le 23/12/2026, avant le code. Elle attend l'accord de la coordination. Elle applique
+Page de choix du chantier `magasin-chiffre`, écrite le 23/12/2026, avant le code, acceptée le même jour par la coordination avec les
+précisions reportées ici (D-500). Format des fichiers : [MAGASIN.md](../formats/MAGASIN.md). Elle applique
 D-485 : les documents, les comptes rendus et les pièces jointes d'un projet se lisent sans Project OS ; ses anciennes versions et sa copie
 complète sont chiffrées. Constats visés : FDP-03 et RCD-13.
 
@@ -18,7 +19,7 @@ Chaque point est marqué **[vérifié]** (mesure, essai ou lecture du code), **[
    comparaison et la recherche n'écrivent plus aucune copie en clair.
 5. Le passage des fichiers existants se fait seul, en arrière-plan. Mesuré sur un disque rapide : **moins d'une minute pour 5 Go**, 61 Mo de place en plus au pire.
 
-Quatre points demandent une réponse avant le code : voir « À trancher ».
+Les quatre points laissés ouverts ont reçu leur réponse : voir « Tranché ».
 
 ## Ce que les mesures montrent
 
@@ -114,7 +115,11 @@ connue, et le contrôle à l'ouverture reste rapide.
 la clé de secours ne touche donc à aucun fichier. Elle voyage dans les sauvegardes complètes. Elle ne doit sortir ni dans un export ni
 dans la copie d'un projet : la liste des lignes secrètes (`isSecretRow`) la recevra, avec un essai.
 
-**Limite** : base perdue, magasin illisible. Les recours sont la sauvegarde et, pour un projet avec dossier, sa copie déposée.
+**Limites** :
+
+- Base perdue, magasin illisible. Les recours sont la sauvegarde et, pour un projet avec dossier, sa copie déposée.
+- **Espace de travail sans mot de passe** : la base est en clair, la clé s'y lit donc aussi. Ses fichiers ne sont protégés que par les droits
+  du dossier. Le guide le dira.
 
 **Ce qui reste en clair, et pourquoi** :
 
@@ -122,7 +127,7 @@ dans la copie d'un projet : la liste des lignes secrètes (`isSecretRow`) la rec
 |---|---|
 | Documents en cours | Word doit les ouvrir |
 | Pièces jointes et fichiers de réunion d'un projet **sans** dossier | Règle de D-485 : la documentation se lit sans Project OS là où elle est rangée |
-| Versions et modèles rangés dans le **dossier commun des documents** (D-33) | Un projet prêté par fichier y fait lire ses versions à l'autre poste, qui n'a pas la clé : voir « À trancher » |
+| Versions et modèles rangés dans le **dossier commun des documents** (D-33) | Un projet prêté par fichier y fait lire ses versions à l'autre poste, qui n'a pas la clé : voir « Tranché » |
 | Extensions | Du code, pas des données de projet |
 | Fichiers d'échange des connecteurs | Lus par un autre logiciel |
 | `fichiers-mis-de-cote/` | Fait pour que la personne y récupère ses fichiers, puis le vide |
@@ -131,7 +136,7 @@ FDP-03 n'est donc **pas entièrement fermé** : ces fichiers restent protégés 
 
 ## 3. Le nom des fichiers
 
-**[proposition]** `files/.magasin/<2 signes>/<64 signes>`. Le nom est une empreinte calculée avec une clé, à partir de l'empreinte du contenu.
+**[proposition]** `files/.contents/<64 signes>.project-os` : le dossier d'aujourd'hui et ses protections restent. Le nom est une empreinte calculée avec une clé, à partir de l'empreinte du contenu.
 Elle vient de la clé du magasin dans l'Espace de travail, de celle du projet dans son dossier. Dans l'Espace de travail, le nom est aussi scellé
 dans le fichier : un fichier échangé est refusé dès le premier bloc.
 
@@ -154,8 +159,11 @@ dans le fichier : un fichier échangé est refusé dès le premier bloc.
     inutile et le perdrait ;
   - l'effacement garde aujourd'hui un contenu dès qu'une colonne cite son empreinte, or la fiche d'un son supprimé la cite encore : ce son
     ne partirait jamais.
-- **Un contenu part quand cette table ne le cite plus.** Un fichier rangé sans ligne (arrêt entre les deux) est relevé et retiré à
-  l'ouverture suivante, après le même délai que les fichiers sans propriétaire d'aujourd'hui (D-420).
+- **La table est tenue par la base elle-même** : un déclencheur sur chaque table qui cite un contenu. Aucune écriture ne peut l'oublier.
+- **Avant tout retrait, deux contrôles** : cette table, puis toutes les colonnes d'empreinte de la base. En cas de désaccord, le contenu est
+  gardé et montré. Seul le son supprimé suit une règle écrite. Un essai compare la table et les colonnes sur un Espace de travail complet.
+- **Un contenu que la base ne cite pas est gardé et montré**, jamais retiré seul à l'ouverture. C'est le cas après un retour à une sauvegarde
+  plus ancienne : le magasin contient alors des versions plus récentes que la base.
 - **Branchement** : la deuxième demande de `partage-coupe` fait passer les accès des documents par un seul fichier (`fs.ts`, dans
   `src/backend/util/`). Présence, taille et liste s'y posent. **Le contenu, non** : cette vue rend un vrai fichier ouvert, donc en clair
   sur le disque. Les lecteurs recevront les octets du module. **[vérifié]** Sur la maquette, Word, Excel et PowerPoint se lisent ainsi en
@@ -168,7 +176,7 @@ dans le fichier : un fichier échangé est refusé dès le premier bloc.
 | Conversion, formats lus par un autre programme, transcription | copie prêtée, voir le point 5 |
 | Écouter une réunion | par morceaux |
 | « Fichiers à vérifier » (D-372) | présence et taille à l'ouverture, contenu ensuite. Un fichier refusé y paraît comme un fichier modifié aujourd'hui, et se remplace par un fichier de même empreinte |
-| Sauvegarde | lit par le module et garde les contenus en clair **dans** son archive chiffrée. Le format 2 ne change pas, et un contenu identique reste écrit une fois |
+| Sauvegarde | lit par le module et garde les contenus en clair **dans** son archive chiffrée. Le format 2 ne change pas, et un contenu identique reste écrit une fois. Elle prend déjà les dossiers des projets : `.project-os/versions` n'y entre pas, ce serait le magasin une seconde fois |
 
 **Modules voisins à modifier, chaque fil prévenu avant** **[vérifié]** :
 
@@ -234,23 +242,22 @@ autres versions. Les réunir ferait dépendre la preuve d'un fichier que n'impor
   l'Espace de travail.** Ce n'est pas nouveau, mais « sans doubler la place » ne vaut que pour le passage lui-même.
 - **Anciennes sauvegardes** : lues comme avant, puis restaurées directement dans le magasin.
 
-## À trancher
+## Tranché
 
-1. **Les deux endroits (point 1, C) ?** Pour la coordination. Si « gardées une fois » doit se lire « une fois en tout », le choix devient A :
-   un serveur perdu emporte alors l'historique.
-2. **Dossier commun des documents (D-33).** Les anciennes versions et les modèles y sont en clair et hors des sauvegardes.
-   - **A, recommandé** : ne rien y changer. Avantage : le prêt d'un projet entre postes marche comme avant. Risque : ces versions restent
-     lisibles par qui a accès au dossier. Un projet qui reçoit son propre dossier sort de ce cas.
-   - **B** : les ranger dans le magasin. Avantage : chiffrées et sauvegardées. Risque : l'autre poste ne lit plus l'historique d'un projet
-     prêté, sauf à changer le fichier d'échange.
+Réponses de la coordination, le 23/12/2026, réversibles :
 
-   A ne change aucune décision. B toucherait D-33 : il faudrait la poser au propriétaire.
-3. **Son et fichiers importés dans ce chantier ?** Pour la coordination. Recommandé : oui, en dernière demande. Les versions n'en dépendent pas.
-4. **Fichiers en clair que la base ne cite pas** : les montrer seulement (recommandé), ou les retirer seuls ? Pour la coordination.
+1. **Les deux endroits**, chiffrés, une fois par endroit (C du point 1).
+2. **Dossier commun des documents (D-33)** : rien ne change. Le prêt d'un projet entre postes marche comme avant. Le guide dira que les
+   versions y restent lisibles par qui a accès au dossier. Un projet qui reçoit son propre dossier sort de ce cas.
+3. **Son et fichiers importés** : dans ce chantier, en dernière demande.
+4. **Fichiers en clair que la base ne cite pas** : montrés seulement.
+
+La mesure sous Windows se fait une seule fois, avec la recette d'avant la remise.
 
 ## Étape 2, en quatre demandes
 
-Aucune ne commence avant l'accord sur cette page et l'arrivée dans `main` de la deuxième demande de `partage-coupe`.
+La première peut être coupée en deux : le magasin et les contenus d'origine des pièces jointes d'abord, les documents ensuite. Le branchement
+attend l'arrivée dans `main` de la deuxième demande de `partage-coupe`.
 
 | Demande | Contenu | L'application après |
 |---|---|---|
