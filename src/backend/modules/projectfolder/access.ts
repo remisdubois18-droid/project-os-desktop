@@ -322,7 +322,7 @@ export class FolderAccess implements ProjectFolderAccess {
         // Notée au carnet avant la copie : coupée, ou jamais enregistrée (opération annulée, application fermée), elle ne reste pas dans le dossier.
         const path = join(root, name);
         const file = { op: 'put', path, temp: temporaryFor(path), sha256: a.sha256, mark: 'name', old: null, made: null, dirs } as const;
-        const line = writes.begin({ kind: ATTACHMENT_LINE, location: locationOf(row.real_folder), folder: row.folder, root: folderIdOf(top.stat), projectFolder: row.folder_id, files: [file] });
+        const line = writes.begin({ kind: ATTACHMENT_LINE, location: locationOf(row.real_folder), folder: row.folder, root: folderIdOf(top.stat), projectFolder: row.folder_id, files: [file], about: { projects: [projectId], items: [] } });
         try {
           const copied = await this.ask(row, 'copyIn', { source: a.source, folder: row.folder, to: { root, name }, zone: INTERNET_ZONE });
           if (copied === null) throw new PosError('NOT_FOUND', 'Le contenu de cette pièce jointe n’est plus dans l’Espace de travail.');

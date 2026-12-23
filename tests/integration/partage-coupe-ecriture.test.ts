@@ -59,6 +59,7 @@ async function daccord(etape: string): Promise<void> {
   }
   expect(Object.keys(contenu()).filter((f) => !connus.has(f) && !f.startsWith('modeles/')), etape).toEqual([]);
 }
+const regler = () => pendingWritesOf(app.requireSession()).settle(true);
 const retour = async () => {
   partage.muetA = null;
   partage.faitQuandMeme = false;
@@ -278,7 +279,6 @@ it('modèle importé dans un dossier qui se tait : dit, puis ni modèle ni fichi
 });
 
 describe('réglage du carnet', () => {
-  const regler = () => pendingWritesOf(app.requireSession()).settle(true);
   const absent = () => `${shared}-ailleurs`;
   /** Coupe `geste` après son arrivée sur le partage, puis rouvre l'Espace de travail pendant que le dossier n'est pas là. */
   async function rouvertSansDossier(geste: () => Promise<unknown>, vide: boolean): Promise<void> {
@@ -310,6 +310,28 @@ describe('réglage du carnet', () => {
     expect(contenu()).toEqual(avant);
     expect(carnet()).toEqual([]);
     await daccord('retour');
+  });
+
+  it('ancienne copie du serveur un moment à la même place : rien n’y est touché, et le vrai dossier est remis comme avant', async () => {
+    const doc = (await produire()).document;
+    const avant = contenu();
+    Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+    await refus(nouvelleVersion(doc.item.id));
+    Object.assign(partage, { muetA: null, faitQuandMeme: false });
+    partage.retour();
+    renameSync(shared, absent());
+    cpSync(absent(), shared, { recursive: true, preserveTimestamps: true });
+    writeFileSync(doc.workingPath!, 'copie ancienne');
+    const miroir = contenu();
+    await regler();
+    expect(contenu()).toEqual(miroir);
+    expect(carnet()).toHaveLength(1);
+    rmSync(shared, { recursive: true });
+    renameSync(absent(), shared);
+    await regler();
+    expect(contenu()).toEqual(avant);
+    expect(carnet()).toEqual([]);
+    expect(misDeCote()).toEqual([]);
   });
 
   it('dossier du document effacé par quelqu’un : la ligne n’attend pas pour rien', async () => {
@@ -498,6 +520,40 @@ describe('lire', () => {
     await nouvelleVersion(doc.item.id);
     delete SHARE_RUN_HOOKS.step;
     expect((await liste!).workingCopy).toBe('unchanged');
+  });
+
+  it('un fichier sans réponse parmi plusieurs lus de front : une opération d’un autre écran commence sans attendre', async () => {
+    for (const nom of ['a', 'b', 'c', 'd']) await produire(nom);
+    await app.call('workspace.close', {});
+    await app.call('workspace.open', { directory: ws });
+    let lectures = 0;
+    Object.assign(SHARED_FOLDER_RULES, { chunkMs: 1_500 });
+    partage.muetSi = (geste) => geste === 'readWhole' && ++lectures === 2;
+    const liste = app.invoke('documents.list', { projectId });
+    await vi.waitFor(() => expect(lectures).toBeGreaterThan(3));
+    const debut = performance.now();
+    const lot = await lotOf<unknown>(app);
+    await lot(async () => undefined);
+    expect(performance.now() - debut).toBeLessThan(1_000);
+    partage.muetSi = null;
+    partage.retour();
+    await liste;
+  });
+
+  it('Espace de travail fermé pendant un enregistrement : c’est dit, et rien n’en reste à l’ouverture suivante', async () => {
+    const avant = contenu();
+    let fermeture: Promise<unknown> | null = null;
+    SHARE_RUN_HOOKS.step = (step) => {
+      if (step === 'staged') fermeture ??= app.requireSession().close() as unknown as Promise<unknown>;
+    };
+    expect(await refus(produire())).toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+    await fermeture;
+    delete SHARE_RUN_HOOKS.step;
+    await app.call('workspace.close', {}).catch(() => undefined);
+    await app.call('workspace.open', { directory: ws });
+    await regler();
+    expect(contenu()).toEqual(avant);
+    expect(carnet()).toEqual([]);
   });
 
   it.each([0, 15, 30, 45, 60, 90])('fiche lue %s ms avant qu’un document s’enregistre : jamais un état entre les deux', async (ms) => {

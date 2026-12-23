@@ -124,10 +124,11 @@ export interface Undone {
 /** Remet un fichier comme il était. */
 export async function undo({ op, path, temp, folder, id, dirs, ours, old, made }: ToUndo, tick: Tick): Promise<Undone> {
   if ((await folderPresence(folder)) !== null) return { state: 'away', mark: null };
-  const same = sameFolder(folderIdOf(fieldsOf(await stat(folder, { bigint: true }))), id);
+  // Une copie du dossier (miroir, ancienne sauvegarde) porte les mêmes noms : ce qui s'y trouve ne dit rien du nôtre.
+  if (!sameFolder(folderIdOf(fieldsOf(await stat(folder, { bigint: true }))), id)) return { state: 'other', mark: null };
   for (const dir of dirs) {
     const st = await lstatOrNull(dir);
-    if (st === null) return { state: same ? 'gone' : 'other', mark: null };
+    if (st === null) return { state: 'gone', mark: null };
     // Un lien a pris la place du dossier : rien n'est touché à travers lui.
     if (!st.isDirectory()) return { state: 'left', mark: null };
   }
@@ -139,7 +140,6 @@ export async function undo({ op, path, temp, folder, id, dirs, ours, old, made }
     if (PosError.is(e)) return 'notAFile' as const;
     throw e;
   });
-  if (now === null && !same) return { state: 'other', mark: null };
   const left = now === 'notAFile' || !(await putBackOld({ op, path, temp, ours, old }, now, tick));
   const mark = left || old === null ? null : markOf(await lstat(path, { bigint: true }));
   // Dossiers créés pour ce fichier : un dossier qui garde quelque chose n'est pas vide, le système refuse de le retirer.

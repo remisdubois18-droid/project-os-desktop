@@ -15,7 +15,9 @@ import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { ProjectFolderCause } from '../../core/contracts/project-folder';
 import { newId, withIds } from '../../core/domain/ids';
+import { awayFromQueue } from '../shared/call-place';
 import { sharedFolders, unanswered, wentSilent } from '../shared/folders';
+import type { GestureResult } from '../shared/gestures';
 import { locationOf } from '../shared/location';
 import { sideBySide } from '../shared/side-by-side';
 import type { OurMark, SeenDirs, ToPublish } from '../shared/publish';
@@ -193,6 +195,7 @@ class ShareRun<T> {
 
   /** Une fois : dans une transaction, sur la vue. `keep` dit s'il faut la retenir. */
   private once<R>(keep: (outcome: Outcome<T>, effects: Effects) => R): R {
+    this.requireOpen();
     const inside = (): R => {
       this.view.restart();
       const before = this.lastEvent();
@@ -217,6 +220,11 @@ class ShareRun<T> {
     // Espace repris sur un autre poste : il se lit encore, sans transaction, et rien ne s'y écrit.
     const guarded = this.s.lockLost ? inside : () => this.s.tx(inside);
     return this.s.atInstant(this.at, () => withIds(this.ids, guarded));
+  }
+
+  /** L'Espace de travail a pu se fermer pendant une attente. Ce qui est déjà posé se règle à l'ouverture suivante. */
+  private requireOpen(): void {
+    if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail a été fermé pendant cette opération : rien n’a été enregistré.');
   }
 
   private lastEvent(): number {
@@ -280,13 +288,15 @@ class ShareRun<T> {
         }
         for (const path of mine(needs.names)) this.view.learnNames(path, await this.ask(root, 'names', { dir: path }));
         for (const path of mine(needs.writable)) this.view.learnWritable(path, await this.ask(root, 'writable', { folder: path }));
-        await sideBySide([...new Set([...mine(needs.content), ...mine(needs.digest)])], async (path) => {
+        // Une seule sortie de file pour toutes : la première finie ne reprend pas sa place pendant que les autres attendent le serveur.
+        const reads = [...new Set([...mine(needs.content), ...mine(needs.digest)])];
+        await awayFromQueue(() => sideBySide(reads, async (path) => {
           const target = needs.content.has(path) ? this.view.scratchFile() : null;
           const seen = await this.ask(root, 'readWhole', { path, target });
           await this.stillThere(root, seen);
           if ('code' in seen) this.view.learnContent(path, seen);
           else this.view.learnContent(path, { ...seen.content, backing: target }, seen.level);
-        });
+        }));
       };
       try {
         await ask();
@@ -305,10 +315,15 @@ class ShareRun<T> {
     if ('code' in level && isSilent(level)) throw Object.assign(new Error(`${level.code} : ${root.root}`), { code: level.code });
   }
 
-  private ask = <N extends 'lookAtLevels' | 'names' | 'writable' | 'readWhole' | 'stage' | 'publish'>(root: ShareRoot, name: N, args: Parameters<typeof sharedFolders.ask<N>>[3]) => sharedFolders.ask(root.location, root.root, name, args);
+  private async ask<N extends 'lookAtLevels' | 'names' | 'writable' | 'readWhole' | 'stage' | 'publish'>(root: ShareRoot, name: N, args: Parameters<typeof sharedFolders.ask<N>>[3]): Promise<GestureResult<N>> {
+    const answer = await sharedFolders.ask(root.location, root.root, name, args);
+    this.requireOpen();
+    return answer;
+  }
 
   /** `null` : le partage ou la base a changé entre-temps, tout est remis comme avant et le geste est à refaire. */
   private async write({ shared }: Effects, writes: PendingWrites): Promise<Outcome<T> | null> {
+    this.requireOpen();
     this.requireSettled(writes, (path) => shared.some((e) => e.path === path));
     const about = this.ownersNow();
     const lines: { root: ShareRoot; line: PendingLine; effects: Effect[] }[] = [];

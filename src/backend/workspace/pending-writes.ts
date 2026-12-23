@@ -262,7 +262,14 @@ export class PendingWrites {
   }
 
   private forgetErased(): void {
-    for (const line of this.lines.values()) if (!this.busy.has(line.id)) this.eraseIfGone(line);
+    for (const line of this.lines.values()) {
+      if (this.busy.has(line.id)) continue;
+      try {
+        this.eraseIfGone(line);
+      } catch {
+        /* disque plein, fichier tenu : repris au prochain règlement de la ligne */
+      }
+    }
   }
 
   /** Ce que l'écriture touchait n'existe plus : son ancien contenu n'est jamais remis, et n'est plus gardé. */
@@ -270,9 +277,9 @@ export class PendingWrites {
     const gone = (table: 'projects' | 'items', ids: readonly string[] = []) => ids.length > 0 && ids.every((id) => this.s.db.get(`SELECT 1 AS x FROM ${table} WHERE id = ?`, id) === undefined);
     if (!line.erased && !gone('projects', line.about?.projects) && !gone('items', line.about?.items)) return;
     if (!line.erased) {
+      this.save({ ...line, erased: true, files: line.files.map((f) => ({ ...f, old: null })) });
       line.erased = true;
       for (const f of line.files) f.old = null;
-      this.save(line);
     }
     for (const name of readdirSync(this.dirOf(line.id))) if (name !== LINE) rmSync(join(this.dirOf(line.id), name), { force: true });
   }
@@ -403,10 +410,12 @@ export class PendingWrites {
         };
         return sharedFolders.ask(now.location, now.folder, 'undo', args);
       });
+      // Effacé pendant cette attente : il ne reste rien à garder.
+      this.eraseIfGone(line);
       // Dossier absent : le fichier y est peut-être encore. Un dossier qui ne sert plus à cet Espace de travail n'est pas attendu ; un
-      // projet donné l'est toujours, quelqu'un d'autre pourrait y prendre son fichier.
+      // projet donné l'est toujours, quelqu'un d'autre pourrait y prendre son fichier ; un projet effacé aussi, rien d'autre ne le retirera.
       const tooLate = result.state === 'other' && Date.now() - line.since > PENDING_WRITES_RULES.otherFolderMs;
-      if ((result.state === 'away' || result.state === 'other') && (line.kind === 'relay' || (this.inUse(now.folder) && !tooLate))) return 'keep';
+      if ((result.state === 'away' || result.state === 'other') && (line.kind === 'relay' || ((line.erased || this.inUse(now.folder)) && !tooLate))) return 'keep';
       if (result.state === 'left') edited.push(f.path);
       if (f.old === null) continue;
       if (result.state !== 'done') {
@@ -417,7 +426,7 @@ export class PendingWrites {
         kept.push(aside);
       } else this.nowHeldBy(line, here(f.path), f.old.sha256, result.mark);
     }
-    if (line.kind !== 'relay' && !line.erased && edited.length + kept.length > 0) await this.tell(edited, kept);
+    if (line.kind !== 'relay' && edited.length + kept.length > 0) await this.tell(line, edited, kept);
     return 'settled';
   }
 
@@ -440,6 +449,11 @@ export class PendingWrites {
     const name = basename(f.path);
     await this.restore(line, old.kept, join(this.s.info.directory, SET_ASIDE_DIR, folder, name));
     await this.outsideBatch();
+    this.eraseIfGone(line);
+    if (line.erased) {
+      rmSync(join(this.s.info.directory, SET_ASIDE_DIR, folder), { recursive: true, force: true });
+      return null;
+    }
     // Retiré avec le projet, ou l'élément, s'il est un jour effacé définitivement.
     for (const project of line.about?.projects.slice(0, 1) ?? [])
       this.s.tx(() => this.s.db.run('INSERT OR REPLACE INTO project_folder_asides (path, project_id, rel) VALUES (?, ?, ?)', `${SET_ASIDE_DIR}/${folder}/${name}`, project, `files/documents/${line.about!.items[0] ?? project}/${name}`));
@@ -447,12 +461,14 @@ export class PendingWrites {
   }
 
   /** Au Journal, les noms seulement : un chemin du partage ne vaut que sur ce poste. */
-  private async tell(edited: readonly string[], kept: readonly string[]): Promise<void> {
+  private async tell(line: PendingLine, edited: readonly string[], kept: readonly string[]): Promise<void> {
     await this.outsideBatch();
+    this.eraseIfGone(line);
+    if (line.erased) return;
     const said = ['Un enregistrement a été coupé dans un dossier partagé.'];
     if (edited.length > 0) said.push(`${edited.map((p) => `« ${basename(p)} »`).join(', ')} : modifié depuis, laissé tel quel. Project OS n’a pas retenu cet enregistrement.`);
     if (kept.length > 0) said.push(`L’ancien contenu n’a pas pu reprendre sa place : il est dans « ${kept.join(' », « ')} » de l’Espace de travail.`);
-    this.s.tx(() => this.s.record({ projectId: null, entityKind: 'workspace', entityId: this.s.info.id, action: 'shared_write_left', data: { count: edited.length, kept: kept.length, summary: said.join(' ') } }));
+    this.s.tx(() => this.s.record({ projectId: null, entityKind: 'workspace', entityId: this.s.info.id, action: 'shared_write_left', data: { ...line.about, count: edited.length, kept: kept.length, summary: said.join(' ') } }));
   }
 
   /** La base et le partage disent la même chose. */
