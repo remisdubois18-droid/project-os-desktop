@@ -59,12 +59,15 @@ import { newId } from '../../../core/domain/ids';
 import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
 import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
-import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
+import { SHA256_HEX } from '../../../core/contracts/capture';
+import { isAltered, keptContentsOf, keptName, type KeptContents } from '../../workspace/kept-contents';
+import { STORED_CONTENTS_TABLE } from '../../workspace/stored-contents';
+import { CONTENTS_DIR, FILES_DIR, isSealedContent, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, type WorkspaceKeyFile } from '../../workspace/keys';
 import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
 import { MARKER_FILE, cancelledError, cleanStaleTemps, finishTemp, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { copyShared, sharedContents } from './shared-contents';
-import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
+import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
 
 /** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
@@ -215,7 +218,8 @@ export function listManagedFiles(directory: string, exclude: ReadonlySet<string>
     for (const name of readdirSync(abs).sort()) {
       const childAbs = join(abs, name);
       const childRel = `${rel}/${name}`;
-      if (isExcludedFromBackup(childRel) || exclude.has(childRel)) continue;
+      // Contenu chiffré du magasin (D-500) : pris par `keptFiles`, sous le nom que la base lui donne.
+      if (isExcludedFromBackup(childRel) || exclude.has(childRel) || isSealedContent(childRel)) continue;
       const st = lstatSync(childAbs);
       if (st.isDirectory()) walk(childAbs, childRel);
       else if (st.isFile()) {
@@ -238,6 +242,36 @@ export function listManagedFiles(directory: string, exclude: ReadonlySet<string>
       throw new PosError('VALIDATION', `Deux fichiers ne diffèrent que par la casse (${other} et ${f.rel}) : renommez l’un d’eux puis recommencez.`, { paths: [other, f.rel] });
     }
     folded.set(k, f.rel);
+  }
+  return out;
+}
+
+/** Fichier à écrire dans l'archive ; `sha256` : empreinte déjà contrôlée. */
+type ArchivedFile = { rel: string; source: EntrySource; size: number; mtime: Date; sha256?: string };
+const fromDisk = (rel: string, path: string, { size, mtime }: { size: number; mtime: Date }): ArchivedFile => ({ rel, source: { kind: 'file', path, size }, size, mtime });
+const fromKept = (contents: KeptContents, rel: string, sha256: string, { size, mtime }: { size: number; mtime: Date }): ArchivedFile => ({ rel, source: { kind: 'blocks', size, read: () => contents.blocks(sha256) }, size, mtime, sha256 });
+
+/**
+ * Contenus chiffrés que la base cite (D-500), sous le nom d'avant : `files/.contents/<empreinte>`. Ils sont écrits en clair dans l'archive,
+ * elle-même chiffrée : le format ne change pas, et un contenu présent ailleurs n'y est qu'une fois. Relus d'abord en entier : un contenu
+ * abîmé reste à sa place et n'empêche pas de sauvegarder le reste. Ce que la base ne cite pas n'a plus d'empreinte connue : il ne part pas.
+ */
+function* keptFiles(db: Db, already: ReadonlySet<string>): Generator<void, ArchivedFile[]> {
+  const contents = keptContentsOf(db);
+  if (contents === null || !tableExists(db, STORED_CONTENTS_TABLE)) return [];
+  const out: ArchivedFile[] = [];
+  for (const { sha256 } of db.all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} ORDER BY sha256`)) {
+    const rel = keptName(sha256);
+    const found = already.has(rel) || !SHA256_HEX.test(sha256) ? null : contents.find(sha256);
+    if (found === null) continue;
+    try {
+      for (const _ of contents.blocks(sha256)) yield;
+    } catch (e) {
+      // Effacé entre-temps, ou abîmé.
+      if (isAltered(e) || (PosError.is(e) && e.code === 'NOT_FOUND')) continue;
+      throw e;
+    }
+    out.push(fromKept(contents, rel, sha256, found));
   }
   return out;
 }
@@ -397,9 +431,12 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     const orphans = (input.pendingMigrations?.length ?? 0) > 0 ? new Set<string>() : orphanPaths(input.db, input.directory);
     // Dossiers de projet (D-485) : leurs fichiers entrent sous le chemin qu'ils auraient dans l'Espace de travail.
     const inFolders = new Set(folders?.files.map((f) => f.rel));
-    const files = [
-      ...listManagedFiles(input.directory, orphans).filter((f) => !inFolders.has(f.rel)).map((f) => ({ ...f, stat: statSync(f.abs) })),
-      ...(folders?.files.map((f) => ({ rel: f.rel, abs: f.abs, stat: { size: f.size, mtime: f.mtime } })) ?? []),
+    const inWorkspace = listManagedFiles(input.directory, orphans).filter((f) => !inFolders.has(f.rel)).map((f) => fromDisk(f.rel, f.abs, statSync(f.abs)));
+    const contents = keptContentsOf(input.db);
+    const files: ArchivedFile[] = [
+      ...(yield* keptFiles(input.db, new Set(inWorkspace.map((f) => f.rel)))),
+      ...inWorkspace,
+      ...(folders?.files.map((f) => (f.kept === undefined ? fromDisk(f.rel, f.abs, f) : fromKept(contents!, f.rel, f.kept, f))) ?? []),
     ];
     let meta: Record<string, string>;
     let migrations: { id: string; module: string }[];
@@ -454,11 +491,11 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     const dbSize = statSync(snapshot).size;
     // Contenus présents à plusieurs places (FSE-10) : écrits une fois. Jamais dans la copie d'avant une mise à jour : elle sert à revenir à
     // la version précédente du logiciel, qui ne lit que le format 1.
-    const shared = input.reason === 'before-migration' ? new Map<string, { path: string; sha256: string }>() : yield* sharedContents(files.map((f) => ({ path: f.rel, abs: f.abs, size: f.stat.size })), (path) => progress('Recherche des contenus identiques', 0, 0, path));
+    const shared = input.reason === 'before-migration' ? new Map<string, { path: string; sha256: string }>() : yield* sharedContents(files.map((f) => ({ path: f.rel, source: f.source, size: f.size, sha256: f.sha256 })), (path) => progress('Recherche des contenus identiques', 0, 0, path));
     const own = files.filter((f) => !shared.has(f.rel));
     // Support FAT32 (FSE-12) : refus avant d'écrire quand la sauvegarde dépassera à coup sûr la taille d'un fichier qu'il accepte.
-    yield* refuseTooBigForSupport(tmp, own.map((f) => ({ abs: f.abs, size: f.stat.size })));
-    const total = wsManifestRaw.length + (keyFileRaw?.length ?? 0) + (keySecretRaw?.length ?? 0) + dbSize + own.reduce((n, f) => n + f.stat.size, 0);
+    yield* refuseTooBigForSupport(tmp, own);
+    const total = wsManifestRaw.length + (keyFileRaw?.length ?? 0) + (keySecretRaw?.length ?? 0) + dbSize + own.reduce((n, f) => n + f.size, 0);
     let done = 0;
     const zipPath = join(tmp, ARCHIVE_TEMP_NAME);
     const entries: BackupEntry[] = [];
@@ -469,7 +506,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       : null;
     const writer = new StreamZipWriter(zipPath, { ...(input.forceZip64 ? { forceZip64: true } : {}), ...(enc ? { sink: new PosencSink(zipPath, enc) } : {}) });
     try {
-      const add = function* (path: string, source: { kind: 'file'; path: string; size: number } | { kind: 'buffer'; data: Buffer }, mtime: Date) {
+      const add = function* (path: string, source: EntrySource, mtime: Date) {
         const hash = createHash('sha256');
         const w = yield* (function* () {
           const gen = writer.add(path, source, mtime, (c) => hash.update(c));
@@ -487,7 +524,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       if (keyFileRaw) yield* add(KEY_FILE_ENTRY, { kind: 'buffer', data: keyFileRaw }, now);
       if (keySecretRaw) yield* add(KEY_SECRET_ENTRY, { kind: 'buffer', data: keySecretRaw }, now);
       yield* add(DB_ENTRY, { kind: 'file', path: snapshot, size: dbSize }, now);
-      for (const f of own) yield* add(f.rel, { kind: 'file', path: f.abs, size: f.stat.size }, f.stat.mtime);
+      for (const f of own) yield* add(f.rel, f.source, f.mtime);
       const byPath = new Map(entries.map((e) => [e.path, e]));
       for (const f of files) {
         const source = shared.get(f.rel);
@@ -495,7 +532,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         const written = byPath.get(source.path)!;
         if (written.sha256 === source.sha256) entries.push({ path: f.rel, size: written.size, sha256: written.sha256, sameAs: source.path });
         // L'autre a été modifié depuis la comparaison : celui-ci est écrit à part.
-        else yield* add(f.rel, { kind: 'file', path: f.abs, size: f.stat.size }, f.stat.mtime);
+        else yield* add(f.rel, f.source, f.mtime);
       }
       requireFileInventory(required, new Map(entries.map((entry) => [entry.path, entry])));
       const manifest: BackupManifest = {
