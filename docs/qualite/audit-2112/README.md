@@ -92,7 +92,7 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `restes-securite` | Restes de l'audit : sécurité et essais jamais joués | V-21 (empreintes de Java et du moteur de transcription, WebRTC en TCP) ; FDP-12 en proposition ; EFC-04 | Opus 5.6, élevé | Sécurité de ce qui est lancé sur le poste |
 | `documents-types` | Restes de l'audit : documents types utiles dès la première fois | NOV-01 point 5, STU-08 pour la Méthode par phases, deux textes de V-21 | Opus 5.6, moyen | Règles métier et méthode fournie, sans changement de structure |
 | `lectures-en-echec` | Reste de RCI-03 | Une lecture en échec se voit toujours, avec « Réessayer » | Opus 5.6, moyen | Beaucoup d'écrans, une réponse commune, sans changement de données |
-| `lecture-isolee` | Reste de SAP-06 | OneNote et Excel binaire lus à part, dans un bac à sable (fil ouvert par le coordinateur du projet le 23/12) | Opus 5.6, élevé | Fichiers reçus de l'extérieur |
+| `lecture-isolee` | Reste de SAP-06 | OneNote et Excel binaire lus à part, dans un bac à sable (sans consigne versionnée : fil ouvert le 23/12 d'après ce tableau) | Opus 5.6, élevé | Fichiers reçus de l'extérieur |
 
 Fichiers séparés entre ces chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
 `fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
@@ -121,6 +121,7 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `partage-coupe` | un fil | 20 h 20 | c8f3b2d6c |
 | `sauvegarde-ensemble` | un fil | 20 h 48 | 78890c78e |
 | `mots-finaux`, lecture isolée des fichiers reçus | un fil chacun | 23/12, 3 h 01 | 6cbdd919c |
+| `lectures-en-echec`, `cle-des-projets` | un fil chacun | 23/12, 3 h 10 | 1a8256122 |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
