@@ -13,7 +13,7 @@ import { z } from 'zod';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
-import { scopeCovers } from '../../../core/extensions/scope';
+import { oneProjectScopes, scopeCovers } from '../../../core/extensions/scope';
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { ExtensionGrantHost, ExtensionNetwork, ExtensionScope } from '../../../core/contracts/api/extensions';
@@ -38,14 +38,16 @@ import {
   NETWORK_RESPONSE_MAX_BYTES,
   NETWORK_TIMEOUT_MS,
   REFUSED_WRITE_CAPABILITIES,
+  ONE_PROJECT_RULE,
   REFUSED_WRITE_MESSAGE,
   capabilityPermission,
+  readsAndSends,
   type ExtensionRunLimits,
 } from '../../../core/extensions';
 import { boundedFetch, scrubSecrets, TransportError } from '../../../core/providers/transport';
 import { originOf } from '../../../core/providers/endpoint';
 import { isWithinDirectory, realPathOf } from '../../util/paths';
-import { withinCeiling, type Ceiling } from './ceiling';
+import { itemLookup, withinCeiling, type Ceiling } from './ceiling';
 import { extensionFetchFor, type AddressRefusal } from './network';
 import { parseGrantHosts } from './grant-hosts';
 import { callTarget } from './call-targets';
@@ -254,6 +256,7 @@ export class RunBroker {
         throw new Refusal('permission', `La version exécutée ne demande pas la permission « ${permission} » : l’appel est refusé.`);
       }
       const scopes = this.scopes(permission);
+      if (scopes.length === 0 && this.activeGrants(permission).length > 0) throw new Refusal('permission', `${ONE_PROJECT_RULE} Aucun accord de lecture en vigueur ne désigne un seul projet présent dans l’espace : l’appel est refusé.`);
       if (scopes.length === 0) throw new Refusal('permission', `La permission « ${permission} » n’est pas accordée (ou a été retirée) : l’appel est refusé.`);
       this.inflight++;
       let performed: Awaited<ReturnType<RunBroker['perform']>>;
@@ -347,8 +350,10 @@ export class RunBroker {
       });
   }
 
+  /** Portées ouvertes par une permission. Lecture et réseau ensemble : un seul projet à la fois (FDP-12), sinon aucune. */
   private scopes(permission: string): ExtensionScope[] {
-    return this.activeGrants(permission).map((g) => g.scope);
+    const scopes = this.activeGrants(permission).map((g) => g.scope);
+    return permission === 'data.read' && readsAndSends(this.run.permissions) ? oneProjectScopes(scopes, itemLookup(this.s)) : scopes;
   }
 
   /** Projet et type d'un objet, lus en base pour décider de la portée SANS appeler l'API (aucune donnée rendue). */
