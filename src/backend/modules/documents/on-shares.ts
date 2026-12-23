@@ -2,8 +2,11 @@
  * Service des documents tel que les appels de l'écran s'en servent (D-490) : chaque méthode est menée par `onShares`, et peut donc se faire
  * attendre quand des documents sont sur un dossier partagé. Sans dossier partagé, c'est le service lui-même.
  */
-import { onShares, shareRootsOf } from '../../workspace/share-run';
+import { sharedFolders } from '../../shared/folders';
+import { PROTECTED_ZONE_MIN, writeZoneMark, zoneMarkIo } from '../../util/zone-mark';
+import { onShares, shareRootOf, shareRootsOf } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
+import { openingZone } from './origin-mark';
 import { DocumentService } from './service';
 
 /** Méthodes qui se font déjà attendre : elles mènent elles-mêmes leurs gestes par `onShares`. */
@@ -32,4 +35,21 @@ export function documentsOnShares(s: WorkspaceSession): Documents {
       return (...args: unknown[]) => onShares(s, () => call.apply(target, args), READ_NEXT.has(String(name)) ? bring : undefined);
     },
   }) as Documents;
+}
+
+/** Pose la marque sur le fichier à ouvrir quand la zone retenue la demande (Windows seulement). Rend vrai si posée. */
+export async function markForOpening(s: WorkspaceSession, documentId: string, path: string): Promise<boolean> {
+  const zone = openingZone(s.db, documentId);
+  return zone >= PROTECTED_ZONE_MIN && (await markFile(s, path, zone));
+}
+
+/**
+ * Sur un dossier partagé, la marque est posée par le programme à part. Elle ne passe pas par une vue : c'est un flux du fichier, pas un
+ * fichier à publier.
+ */
+async function markFile(s: WorkspaceSession, path: string, zone: number): Promise<boolean> {
+  const share = shareRootOf(s, path);
+  if (share === null) return writeZoneMark(path, zone);
+  if (share.dead !== null || zoneMarkIo.platform !== 'win32') return false;
+  return sharedFolders.ask(share.location, share.root, 'markOrigin', { path, zone }).catch(() => false);
 }

@@ -18,7 +18,7 @@ import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './off
 import { documentsMergeHandlers } from './merge-list';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
-import { documentsOnShares, type Documents } from './on-shares';
+import { documentsOnShares, markForOpening, type Documents } from './on-shares';
 import { onShares, withShareScopes } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
 import { validateLinkedDeliverables } from './deliverable-validation';
@@ -415,7 +415,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const session = ctx.requireSession(), documents = d();
       const target = await documents.pathToOpen(p.documentId, p.versionId);
       const activeContent = await onShares(session, () => activeContentOf(target.path));
-      return { ...target, protectedView: await documents.markForOpening(p.documentId, target.path), activeContent };
+      return { ...target, protectedView: await markForOpening(session, p.documentId, target.path), activeContent };
     },
     'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
     'documents.prepareFileOpen': async (p) => {
