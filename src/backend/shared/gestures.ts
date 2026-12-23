@@ -106,15 +106,18 @@ async function prepareDirs({ folder, dirs }: { folder: string; dirs: readonly Pr
   return null;
 }
 
-/** Écrit la fiche puis la relit. `replacing` : identifiant de celle que l'on remplace ; `null` : il ne doit pas y en avoir. */
-async function putMarker({ folder, marker, replacing }: { folder: string; marker: ProjectFolderMarker; replacing: string | null }, tick: Tick): Promise<'written' | 'changed' | 'unreadable'> {
+/** Un dossier repris garde son identifiant : seul l'Espace de travail dit alors à qui est la fiche. */
+type MarkerOwner = Pick<ProjectFolderMarker, 'folderId' | 'workspaceId'>;
+const isMarkerOf = (found: MarkerReading | null, owner: MarkerOwner): boolean => found?.kind === 'ok' && found.marker.folderId === owner.folderId && found.marker.workspaceId === owner.workspaceId;
+
+/** Écrit la fiche puis la relit. `replacing` : à qui est celle que l'on remplace ; `null` : il ne doit pas y en avoir. */
+async function putMarker({ folder, marker, replacing }: { folder: string; marker: ProjectFolderMarker; replacing: MarkerOwner | null }, tick: Tick): Promise<'written' | 'changed' | 'unreadable'> {
   const present = await readMarker(folder);
-  if (replacing === null ? present !== null : present?.kind !== 'ok' || present.marker.folderId !== replacing) return 'changed';
+  if (replacing === null ? present !== null : !isMarkerOf(present, replacing)) return 'changed';
   tick.alive();
   await writeMarker(folder, marker, { replace: replacing !== null, expired: tick.late });
   tick.alive();
-  const written = await readMarker(folder);
-  return written?.kind === 'ok' && written.marker.folderId === marker.folderId ? 'written' : 'unreadable';
+  return isMarkerOf(await readMarker(folder), marker) ? 'written' : 'unreadable';
 }
 
 /** Contenu d'un fichier ; `null` s'il est absent. */

@@ -1,6 +1,6 @@
 /** « Pendant votre absence » (F3) : la synthèse de l'aperçu d'une mise à jour, par jour et par personne, sans texte saisi. */
 import type { ProjectFileAbsence } from '../../../core/contracts/api/projectfile';
-import { absenceLines } from './relay-messages';
+import { absenceLines } from '../../components/absence-lines';
 
 export function AbsenceSummary({ absence }: { absence: ProjectFileAbsence }) {
   return (

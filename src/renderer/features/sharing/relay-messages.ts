@@ -4,7 +4,7 @@
  * **ne promettent jamais un verrou** : le prêt est souple (chez celui qui a donné ; F3D : chez celui qui a rendu, la copie se lit mais ne se modifie plus, et le bandeau le dit). Tout texte venu d'un fichier arrive déjà nettoyé par le backend
  * (`displayText`) ; l'écran n'insère jamais de HTML et ne construit jamais de chemin. Mots à relire par le propriétaire (P-9).
  */
-import type { ProjectFileAbsence, ProjectFileGivePreview, ProjectFileInspection, ProjectFileTaken, ProjectRelayView } from '../../../core/contracts/api/projectfile';
+import type { ProjectFileGivePreview, ProjectFileInspection, ProjectFileTaken, ProjectRelayView } from '../../../core/contracts/api/projectfile';
 import { handedBackVerdict } from '../../../core/domain/relay-guard';
 import { canRedoReturn } from '../../../core/domain/project-relay';
 import type { WorkcalProjectCalendar, WorkcalRhythm, WorkcalSpan } from '../../../core/contracts/api/workcal';
@@ -12,6 +12,7 @@ import { lentCopySummary, type LentCopySummary } from '../../../core/domain/work
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { displayText } from '../../../core/domain/project-file';
 import { RELAY_FILE_PENDING_TEXT, RETURN_NOT_WRITTEN_TEXT, bannerText, formatRelayDay, handedBackBannerText } from '../../../core/domain/relay-text';
+import { absenceLines } from '../../components/absence-lines';
 import { plural } from '../../components/text';
 import { FOCUS_IDS, countsLine } from './sharing-messages';
 
@@ -249,36 +250,6 @@ export function giveResultView(r: { to: string | null; until: string | null; fil
 }
 
 /* ------------------------------------------------------------------ Reprendre ----------------------------------- */
-
-const CATEGORY: Record<string, [string, string]> = {
-  created: ['ajout', 'ajouts'],
-  modified: ['modification', 'modifications'],
-  decision: ['décision', 'décisions'],
-  meeting: ['action sur une réunion', 'actions sur des réunions'],
-  comment: ['commentaire', 'commentaires'],
-  other: ['autre action', 'autres actions'],
-};
-
-/** « Pendant votre absence » : par jour et par personne, des décomptes, jamais un texte saisi. */
-export function absenceLines(a: ProjectFileAbsence): string[] {
-  const lines: string[] = [];
-  if (a.total === 0 && a.traces.length === 0) return ['Rien de nouveau dans l’historique du projet.'];
-  for (const day of a.days)
-    for (const p of day.people) {
-      const parts = Object.entries(p.counts)
-        .filter(([, n]) => n > 0)
-        .map(([k, n]) => plural(n, CATEGORY[k]![0], CATEGORY[k]![1]));
-      lines.push(`Le ${formatRelayDay(day.day)}, ${p.name || 'une personne'} : ${parts.join(', ')}.`);
-    }
-  for (const t of a.traces) {
-    const when = formatRelayDay(t.day);
-    if (t.kind === 'taken_over') lines.push(`Le ${when}, ${t.personName} a repris le projet sans l’accord de la personne qui le tenait${t.motive ? ` (motif : ${t.motive})` : ''}.`);
-    else if (t.kind === 'received') lines.push(`Le ${when}, ${t.personName} a repris le projet sur son poste.`);
-    else lines.push(`Le ${when}, ${t.personName} a mis à jour le projet depuis un fichier.`);
-  }
-  if (a.inconsistentDates) lines.push('Certaines dates sont plus anciennes que le don : vérifiez la date et l’heure des deux postes.');
-  return lines;
-}
 
 /** Décomptes d'une mise à jour, sans nom de table : « 12 lignes ajoutées, 3 modifiées, 1 retirée ». */
 export function updateCountsLine(counts: Record<string, { inserted: number; modified: number; retired: number }>): string {
