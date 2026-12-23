@@ -1,7 +1,7 @@
 /**
  * D-348 — aide commune d'essai pour les cinq parties de l'application (Ma journée, Portefeuille, Projet, Studio,
  * Paramètres) : choisies en haut de l'écran (navigation « Parties de l’application »), avec un menu de gauche propre à
- * chacune (navigation « Navigation de l’espace »).
+ * chacune (navigation « Navigation de l’Espace de travail »).
  *
  * - `rubrique(nav | page, nom)` : ouvre une rubrique, quelle que soit la partie qui la range (la partie est choisie d'abord) ;
  * - `entreeRubrique(nav | page, nom)` : la même entrée, sa partie ouverte, sans la cliquer ;
