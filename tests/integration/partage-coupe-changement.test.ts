@@ -2,7 +2,7 @@
  * Changement du dossier des documents (chantier `partage-coupe`, ordre 4) : la copie est menée par le programme à part, jamais par la partie
  * locale. Un serveur qui se tait arrête le changement en le disant ; pendant la copie, les documents se lisent et rien ne s'y enregistre.
  */
-import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,6 +55,7 @@ beforeEach(async () => {
 afterEach(() => {
   TEST_SERVERS.length = 0;
   delete FOLDER_CHANGE.betweenFiles;
+  delete FOLDER_CHANGE.beforeSource;
   Object.assign(SHARED_FOLDER_RULES, regles);
   retablirPartage();
   env.cleanup();
@@ -138,14 +139,17 @@ describe('changement du dossier des documents', () => {
       await regler(a);
       renameSync(a, `${a}-ailleurs`);
     });
-    const attendu = { code: 'CONFLICT', details: { refusedCount: 1, refused: [{ label: 'Le dossier actuel des documents', holdsRecorded: true, advice: expect.stringMatching(/introuvable ou vide.*Rétablissez l’accès/) }] } };
+    const attendu = { label: 'Le dossier actuel des documents', holdsRecorded: true, advice: expect.stringMatching(/introuvable ou vide.*Rétablissez l’accès/) };
 
     it.each([
       ['absent', () => undefined],
       ['vide', () => mkdirSync(a)],
+      ['remplacé par un dossier qui ne contient qu’un lien', () => (mkdirSync(a), symlinkSync(env.root, join(a, 'ailleurs'), 'junction'))],
     ])('%s : le changement ne passe pas en silence', async (_, prendre) => {
       prendre();
-      expect(await refus(regler(b))).toMatchObject(attendu);
+      const e = await refus(regler(b));
+      expect(e).toMatchObject({ code: 'CONFLICT' });
+      expect(e.details.refused[0]).toMatchObject(attendu);
       expect(await regle()).toBe(a);
       // Revenu : rien n'a été perdu.
       rmSync(a, { recursive: true, force: true });
@@ -159,9 +163,16 @@ describe('changement du dossier des documents', () => {
       expect(r.missing).toBeGreaterThan(0);
     });
 
-    it('déplacé à la main : le montrer à sa nouvelle place suffit', async () => {
-      expect(await regler(`${a}-ailleurs`)).toMatchObject({ folder: `${a}-ailleurs`, copied: 0, missing: 0 });
+    it('déplacé à la main : rien ne dit que la copie de travail est la même, le choix est demandé', async () => {
+      const folderPath = `${a}-ailleurs`;
+      expect(await refus(regler(folderPath))).toMatchObject({ code: 'CONFLICT', details: { refused: [{ advice: expect.stringMatching(/même une copie de travail modifiée/) }] } });
+      expect(await app.call('documents.setFolder', { folderPath, acceptRefused: true })).toMatchObject({ folder: folderPath, copied: 0, missing: 0 });
       await produire('Ensuite');
+    });
+
+    it('retour dans l’Espace, où il reste d’anciennes copies : jamais en silence', async () => {
+      expect(await refus(regler(null))).toMatchObject({ code: 'CONFLICT', details: { refusedCount: 1 } });
+      expect(await regle()).toBe(a);
     });
   });
 
@@ -181,6 +192,19 @@ describe('changement du dossier des documents', () => {
     const e = await refus(app.call('documents.setFolder', { folderPath: b, acceptRefused }));
     expect(e?.message).toContain(`« ${qui()} » est injoignable`);
     expect(e?.message).toContain('Le réglage n’a pas été modifié.');
+    expect(await regle()).toBe(a);
+  });
+
+  it.each([false, true])('le nouveau dossier, déjà rempli en partie, est remplacé pendant la comparaison (accord : %s) : arrêt, réglage gardé', async (acceptRefused) => {
+    await regler(b);
+    await regler(a);
+    await produire('Second');
+    FOLDER_CHANGE.beforeSource = () => {
+      delete FOLDER_CHANGE.beforeSource;
+      renameSync(b, `${b}-parti`);
+      mkdirSync(b);
+    };
+    expect((await refus(app.call('documents.setFolder', { folderPath: b, acceptRefused })))?.message).toContain(`« ${b} » est injoignable`);
     expect(await regle()).toBe(a);
   });
 

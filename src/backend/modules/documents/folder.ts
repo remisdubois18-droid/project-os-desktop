@@ -269,7 +269,10 @@ function adviceOf(r: RefusedElement, x: string, note: AdviceNote): string {
 
 /** Texte d'un élément refusé de l'ancien dossier. */
 function oldAdviceOf(r: RefusedElement, x: string): string {
-  if (r.rel === '') return `${x} est introuvable ou vide (lecteur réseau déconnecté, dossier déplacé ou supprimé ?). Rétablissez l’accès, puis recommencez. Si vous changez quand même, ses documents ne seront pas copiés.`;
+  if (r.rel === '') {
+    if (!r.holds) return `${x} est introuvable ou vide : rien n’en a été copié. Le nouveau dossier a déjà toutes les versions enregistrées.`;
+    return `${x} est introuvable ou vide (lecteur réseau déconnecté, dossier déplacé ou supprimé ?). Rétablissez l’accès, puis recommencez. Si vous changez quand même, rien n’en sera copié, même une copie de travail modifiée depuis sa dernière version.`;
+  }
   if (r.cause === 'otherName') return `${x} a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a pas copié. Retirez l’autre nom, puis recommencez.`;
   if (r.cause === 'link') return `${x} est un lien : Project OS ne le suit pas et ne l’a pas copié. ${BACK}`;
   if (r.cause === 'elsewhere') return `${x} ne mène pas à l’endroit attendu : Project OS ne l’a pas lu. ${BACK}`;
