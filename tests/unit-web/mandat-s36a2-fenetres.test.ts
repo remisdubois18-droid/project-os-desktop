@@ -106,7 +106,7 @@ describe('« Ouvrir une archive de projet » : carte et fenêtre', () => {
 
   it('résultat : projet, auteur, date, décompte ; pièces absentes dès l’export ; chemin de l’index', () => {
     const r = check();
-    expect(open.dossierCheckHeadline(r)).toBe('Archive du projet « Intranet », exportée par Claire le 09/12/2026 (chiffré) : 2 pièces conformes, 1 altérée, 0 manquante.');
+    expect(open.dossierCheckHeadline(r)).toBe('Archive du projet « Intranet », exportée par Claire le 09/12/2026 (chiffrée) : 2 pièces conformes, 1 altérée, 0 manquante.');
     const notes = open.dossierCheckNotes(r);
     expect(notes[0]).toBe('1 pièce était déjà absente à l’export : l’index la nomme.');
     expect(notes.at(-1)).toBe('Dossier extrait : /bureau/Intranet. Ouvrez « index.html » dans un navigateur : /bureau/Intranet/index.html');
