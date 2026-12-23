@@ -11,7 +11,8 @@ Code : `src/backend/workspace/keys.ts`, `src/backend/db/sqlite.ts` ; clé de sec
   Sans la clé, le fichier n'est pas une base SQLite lisible (`SQLITE_NOTADB`).
 - Les copies faites par le logiciel (sauvegardes, `VACUUM INTO`) sont chiffrées avec la même clé.
 - **Chiffrés aussi, avec une autre clé gardée dans la base** (D-500, [MAGASIN.md](MAGASIN.md)) : les anciennes versions des documents, les
-  fichiers des modèles, les originaux, le son des réunions et les fichiers importés.
+  fichiers des modèles, les originaux, le son des réunions et les fichiers importés. Dans un dossier des
+  documents partagé de l'entreprise, les versions et les modèles restent lisibles.
 - **Ne sont pas chiffrés** : les documents en cours et les pièces jointes du dossier `files/`, les fichiers d'échange de projet
   (`.posprojet`) et les sorties produites pour d'autres logiciels. Ils doivent rester lisibles par Word et les autres outils. L'écran le dit
   à la création de l'espace, à la protection d'un espace antérieur et dans « Chiffrement de l'espace » (constat SEC-N03 de l'audit du

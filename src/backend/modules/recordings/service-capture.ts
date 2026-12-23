@@ -199,7 +199,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const ext = p.mimeType === 'audio/ogg' ? '.ogg' : '.webm';
     const stamp = this.s.now().slice(0, 19).replace(/[:T]/g, '-');
     const rel = join('files', 'recordings', m.id, `${id}-capture-${stamp}${ext}`);
-    const writer = await this.contents().captureWriter(join(this.s.info.directory, rel), { failure: 'La capture ne peut pas être écrite dans l’espace : rien n’est enregistré.', maxBytes: RECORDING_MAX_BYTES });
+    const writer = await this.contents().captureWriter(join(this.s.info.directory, rel), { failure: 'La capture ne peut pas être écrite dans l’Espace de travail : rien n’est enregistré.', maxBytes: RECORDING_MAX_BYTES });
     try {
       media.armMicrophone(id, CAPTURE_ARM_MS, { systemAudio: source === 'microphone+system' });
     } catch (e) {

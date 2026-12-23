@@ -63,7 +63,7 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const prompt = page.locator('[data-workspace-protect-prompt]');
   await expect(prompt).toBeVisible();
-  await expect(prompt).toContainText('Si vous aviez déjà protégé cet espace par un mot de passe, ne l’ouvrez pas');
+  await expect(prompt).toContainText('Si vous aviez déjà protégé cet Espace de travail par un mot de passe, ne l’ouvrez pas');
   await expect(prompt).toContainText('Il ne chiffre pas tous les fichiers');
   await expect(prompt.getByLabel('Se souvenir sur ce poste')).not.toBeChecked();
   await shot(page, 'sec-n02-espace-non-protege');

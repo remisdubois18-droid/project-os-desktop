@@ -8,7 +8,7 @@ Vos données sont à trois endroits. Rien n’est envoyé ailleurs sans que vous
 
 | Endroit | Ce qu’il contient | Sans Project OS |
 |---|---|---|
-| **Espace de travail**, un dossier de votre PC | tous vos projets, le Journal, le son et les transcriptions des réunions, et les documents des projets qui n’ont pas leur propre dossier | les documents en cours, les pièces jointes, le son des réunions, les fichiers importés ou échangés s’ouvrent avec leur logiciel habituel ; les données des projets, le Journal, les anciennes versions et les modèles sont chiffrés |
+| **Espace de travail**, un dossier de votre PC | tous vos projets, le Journal, le son et les transcriptions des réunions, et les documents des projets qui n’ont pas leur propre dossier | les documents en cours, les pièces jointes et les fichiers échangés s’ouvrent avec leur logiciel habituel ; les données des projets, le Journal, les anciennes versions, les modèles, le son des réunions et les fichiers importés sont chiffrés |
 | **Dossier du projet**, facultatif, là où vous le choisissez | les documents, les pièces jointes et les comptes rendus validés de ce projet | ces fichiers se lisent ; la copie du projet et les anciennes versions des documents, dans `.project-os`, sont chiffrées |
 | **Sauvegardes**, là où vous les rangez | tout l’Espace de travail, avec les documents et pièces jointes des Dossiers de projet | rien ne se lit : il faut Project OS et le mot de passe, ou la clé de secours imprimée |
 
@@ -96,11 +96,11 @@ fonctionne sans réseau.
 - **Fichiers gardés, chiffrés.** L’application garde pour elle l’original de chaque pièce jointe, chaque version enregistrée d’un
   document, les fichiers des modèles, le son des réunions et le fichier de chaque import. Ils sont **chiffrés**, et leur nom ne dit rien. La pièce et le document en cours restent
   lisibles à leur place, et Word peut les ouvrir. **Consulter** une ancienne version en ouvre une copie en lecture seule, dans
-  le dossier temporaire de ce poste ; elle part à la fermeture de l’espace. Un original de pièce abîmé n’empêche
+  le dossier temporaire de ce poste ; elle part à la fermeture de l’Espace de travail. Un original de pièce abîmé n’empêche
   pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Le son est chiffré
   dès l’enregistrement, morceau par morceau : après un arrêt brutal, vous pouvez garder ce qui était écrit. Si le disque
   a abîmé un morceau, lui seul manque, et la fiche du son le dit. Les fichiers d’avant
-  cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’espace.
+  cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’Espace de travail.
   Vous pouvez travailler ou fermer pendant ce temps : le reste se fait à l’ouverture suivante. Le journal le note à la fin, avec le
   nombre de fichiers. Cinq limites :
   - un ancien fichier modifié ou abîmé reste tel quel, à sa place, et paraît dans « Fichiers à vérifier » ;
