@@ -16,6 +16,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { plural } from '../../components/text';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, FormField, Spinner, TabGroups } from '../../components/ui';
@@ -312,7 +313,7 @@ export function MeetingContent({
 
 export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: ProjectContext }) {
   const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId], concernsProject(ctx.project.id));
-  const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id]);
+  const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id], exceptProjectContent);
 
   if (detail.error) return <ErrorBanner error={detail.error} />;
   const d = detail.data;

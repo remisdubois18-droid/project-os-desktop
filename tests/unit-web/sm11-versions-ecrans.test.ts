@@ -347,7 +347,7 @@ describe('relance 1 — archiver un brouillon modifié (constat 12)', () => {
     expect(clean).toContain('Archiver le brouillon');
   });
   it('l’éditeur n’archive jamais en silence depuis l’essai quand le brouillon est modifié (lecture du source)', () => {
-    expect(draftEditorSource).toMatch(/onAbandon=\{\(\) => \{[^}]*dirty[^}]*setArchiving\(true\)/s);
+    expect(draftEditorSource).toMatch(/onAbandon=\{\(\) => \{[^}]*if \(dirty\) \{(?:(?!return;|void abandon).)*setWindows\(\{[^}]*archiving: true/s);
   });
 });
 

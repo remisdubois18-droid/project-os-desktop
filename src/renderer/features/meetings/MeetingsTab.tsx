@@ -20,6 +20,7 @@ import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFi
 import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -100,7 +101,7 @@ function PrepareFromReportDialog({
   const objectType = typesWithTrait(def, 'meeting')[0];
   const today = toIsoDate(new Date());
   const report = useQuery(() => call('report.get', { id: reportId }), [reportId]);
-  const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id]);
+  const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id], exceptProjectContent);
   const types = config.data?.config.meetingTypes ?? [];
   const committee = committeeMeetingType(types);
   const upcoming = openUpcoming(meetings, today);
@@ -319,7 +320,7 @@ function InvitationImport({ onRead, invitation, refusal }: { onRead: (file: File
 function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectContext; meetings: readonly MeetingSummary[]; onClose: () => void; onScheduled: (id: string) => void }) {
   const def = ctx.method.definition;
   const objectTypes = typesWithTrait(def, 'meeting');
-  const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id]);
+  const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id], exceptProjectContent);
   const [typeKey, setTypeKey] = useState(objectTypes[0]?.key ?? '');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(toIsoDate(new Date()));

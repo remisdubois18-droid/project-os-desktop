@@ -93,6 +93,9 @@ export function handedBackGiveText(): string {
   return 'Ce projet a été rendu depuis ce poste : le donner ou le prêter revient à la personne qui le tient maintenant. Rien n’a été écrit.';
 }
 
+/** Don ou retour fait pendant une coupure : le fichier est gardé sur ce poste et part tout seul au retour du dossier. */
+export const RELAY_FILE_PENDING_TEXT = 'Le dossier partagé ne répond plus : le fichier n’y est peut-être pas encore. Project OS le déposera dès que le dossier répondra.';
+
 /** Note du fichier de retour qui n'a pas pu être écrit (C7). */
 export const RETURN_NOT_WRITTEN_TEXT = 'Le fichier de retour n’a pas été écrit : choisissez « Rendre le projet » pour le refaire.';
 

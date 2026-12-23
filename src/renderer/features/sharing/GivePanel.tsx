@@ -71,7 +71,7 @@ export function GivePanel({ projects, folderSet, name, confirmName, onGiven }: {
 
   // La personne saisie dit ce que la phrase du prêt peut promettre (point (k) : sans destinataire, qui reprend compte avec ses propres jours).
   const view = preview ? givePreviewView(preview, { lend: until !== '', to: to.trim() === '' ? null : to.trim() }) : null;
-  const result = done ? giveResultView({ to: done.result.to, until: done.result.until, fileName: done.result.fileName, unchanged: done.result.unchanged, warnings: done.result.warnings }, done.projectName) : null;
+  const result = done ? giveResultView({ to: done.result.to, until: done.result.until, fileName: done.result.fileName, unchanged: done.result.unchanged, warnings: done.result.warnings, filePending: done.result.filePending }, done.projectName) : null;
   return (
     <section aria-labelledby={RELAY_FOCUS_IDS.giveTitle} className="sharing-block">
       <h2 id={RELAY_FOCUS_IDS.giveTitle} tabIndex={-1}>
