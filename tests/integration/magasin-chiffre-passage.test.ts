@@ -207,17 +207,40 @@ describe('passage d’un fichier', () => {
     expect((await journal('files_sealed')).map((e) => (e.data as { count: number; left: number })).map(({ count, left }) => [count, left]).sort()).toEqual([[1, 0], [3, 1], [4, 0]]);
   });
 
-  it('disque plein : le passage s’arrête, tout reste lisible, rien au Journal', async () => {
-    const { rels } = await anciennes(3);
-    const noms = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
-      throw Object.assign(new Error('plein'), { code: 'ENOSPC' });
+  it('disque plein : le passage s’arrête, tout reste lisible, le Journal dit ce qui est fait et ce qui reste', async () => {
+    const { rels } = await anciennes(4);
+    const renommer = fs.renameSync;
+    let renommes = 0;
+    const noms = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(from).includes('.pos-tmp-') && (renommes += 1) === 3) throw Object.assign(new Error('plein'), { code: 'ENOSPC' });
+      renommer(from, to);
     });
     await passer();
-    expect(noms).toHaveBeenCalledTimes(1);
     noms.mockRestore();
-    expect(enClair()).toEqual(rels);
-    expect(await journal('files_sealed')).toEqual([]);
+    expect(renommes).toBe(3);
+    expect(enClair()).toHaveLength(2);
+    expect(rels).toEqual(expect.arrayContaining(enClair()));
+    expect(await journal('files_sealed')).toMatchObject([{ data: { count: 2, left: 2 } }]);
     toutSeLit();
+  });
+
+  it('même contenu à deux places, l’une illisible : l’autre est chiffrée', async () => {
+    const { rels: [rel] } = await anciennes(1);
+    const illisible = `files/.contents/${sha(readFileSync(abs(rel!)))}`;
+    writeFileSync(abs(illisible), readFileSync(abs(rel!)));
+    const contents = keptContentsOf(db())! as WorkspaceContentStore;
+    const lire = vi.spyOn(contents as unknown as { clearCopy: (path: string) => Promise<unknown> }, 'clearCopy');
+    const vrai = lire.getMockImplementation() ?? Object.getPrototypeOf(contents).clearCopy.bind(contents);
+    lire.mockImplementation(async (path, ...rest: []) => {
+      if (path === abs(rel!)) throw Object.assign(new Error('illisible'), { code: 'EIO' });
+      return vrai(path, ...rest);
+    });
+    await passer();
+    expect(enClair()).toEqual([rel]);
+    toutSeLit();
+    lire.mockRestore();
+    await passer();
+    expect(enClair()).toEqual([]);
   });
 
   it('fiche ouverte avant le passage : le chemin d’avant ouvre et joint encore la version', async () => {
@@ -334,14 +357,22 @@ describe('fichiers que plus rien ne cite', () => {
     toutSeLit();
   });
 
-  it('encore en clair, d’avant D-500 : absent des sauvegardes', async () => {
+  it('libre, encore en clair : absent des sauvegardes ; cité par une colonne seulement : présent', async () => {
     await anciennes(1);
     const libre = Buffer.from('vieux et libre');
     writeFileSync(abs(`files/.contents/${sha(libre)}`), libre);
+    // Cité par une colonne sans l'être par la table, et déjà chiffré : gardé par prudence, donc sauvegardé.
+    const simple = await app.call('projects.create', { name: 'Simple', methodKey: 'builtin.simple' });
+    const { id } = await app.call('items.create', { projectId: simple.id, typeKey: 'action', title: 'Carte' });
+    const source = join(env.root, 'piece.txt');
+    writeFileSync(source, 'pièce que la table oublie');
+    await app.call('cardfile.add', { itemId: id, sourcePath: source });
+    const piece = sha(readFileSync(source));
+    db().run('DELETE FROM stored_contents WHERE sha256 = ?', piece);
     const copie = join(env.root, 'sans-usage.posbackup'), password = randomUUID();
     await app.call('backup.create', { destination: copie, password });
     await app.call('backup.restore', { path: copie, directory: join(env.root, 'restaure'), password });
-    expect(readdirSync(join(env.root, 'restaure', 'files'), { recursive: true }).filter((f) => String(f).includes(sha(libre)))).toEqual([]);
+    expect(readdirSync(join(env.root, 'restaure', 'files', '.contents'))).toEqual([piece]);
   });
 
   it('refusé pendant une sauvegarde et dans un lot', async () => {
