@@ -158,9 +158,10 @@ export function workspacePasswordProblem(password: string): string | null {
 
 /**
  * Ce que protège un nouveau mot de passe autre que celui de l'espace (audit du 21/12/2026, constats FDP-02, ERG-17,
- * SAP-05) : copie de sécurité et autres fichiers chiffrés qui quittent l'espace, ou coffre des secrets du poste.
+ * SAP-05) : copie de sécurité et autres fichiers chiffrés qui quittent l'espace, coffre des secrets du poste, ou projet partagé par son
+ * dossier (D-485) : l'espace et la feuille de secours l'ouvrent aussi.
  */
-export type SecretPasswordUse = 'fichier' | 'coffre';
+export type SecretPasswordUse = 'fichier' | 'coffre' | 'projet';
 
 /**
  * Raison du refus d'un **nouveau** mot de passe de fichier chiffré (copie de sécurité, export, dossier d'un projet, export
@@ -170,6 +171,7 @@ export type SecretPasswordUse = 'fichier' | 'coffre';
  */
 export function secretPasswordProblem(password: string, use: SecretPasswordUse): string | null {
   if (password.length < WORKSPACE_PASSWORD_MIN) {
+    if (use === 'projet') return `Le mot de passe du projet fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’espace. Une phrase de quatre mots convient bien.`;
     return use === 'coffre'
       ? `Le mot de passe du coffre fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’Espace de travail : il est la seule protection du coffre, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`
       : `Le mot de passe fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’Espace de travail : sans lui le fichier est illisible, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`;
