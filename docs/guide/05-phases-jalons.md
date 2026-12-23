@@ -329,7 +329,7 @@ propres états « réussi » et « en échec ».
 
 - **Méthodes fournies** : la Méthode par phases (1.4.0) et les méthodes prêtes à l’emploi depuis leurs versions 2.3.0 ou 1.3.0 déclarent
   d’office le rôle « réserves » (voir « Suivre les réserves une à une ») ; l’onglet n’a alors que les réserves. Cycle en V
-  (2.3.0) et Agile à échéance fixe (1.3.0) déclarent aussi le rôle « exigences » sur leur type Exigence : une réunion peut alors
+  (depuis la 2.3.0) et Agile à échéance fixe (depuis la 1.3.0) déclarent aussi le rôle « exigences » sur leur type Exigence : une réunion peut alors
   proposer une exigence (chapitre 9) ; sans cas de test déclaré, l’onglet ne montre pas de matrice pour autant. Pour toute
   méthode qui déclare un type réserve, une réserve ne compte pas dans l’avancement (l’action qui la lève compte) ; « Bloquante »,
   elle compte dans les blocages.

@@ -266,7 +266,7 @@ export const flux_2_4_0: MethodDefinition = {
           {
             key: 'dossier_exploitation',
             label: 'Dossier d’exploitation',
-            description: 'À remplir seulement pour ce dossier : repris par le modèle fourni.',
+            description: 'À remplir seulement pour ce dossier. Le service remis vient de la fiche du projet.',
             fields: ['date_mise_en_service', 'responsable_service', 'contacts', 'exploitation', 'supervision', 'sauvegardes', 'reprise', 'remis_a', 'date_remise'],
             collapsed: true,
           },
