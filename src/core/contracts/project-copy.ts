@@ -31,10 +31,10 @@ export const PROJECT_KEY_MAX_BYTES = 64 * 1024;
 /** Anciennes clés gardées après un renouvellement, pour lire ce qu'elles ont fermé. */
 export const PROJECT_KEY_MAX_PREVIOUS = 64;
 /**
- * Anciennes clés au plus dans un fichier repris du dossier. Qui connaît le mot de passe du projet peut y en ajouter de fausses : il reste
- * ainsi toujours de quoi changer la clé, donc de quoi l'écarter.
+ * Anciennes clés au plus dans un fichier plus récent que la base, repris par « Utiliser celui du dossier ». Qui connaît le mot de passe du
+ * projet peut y en ajouter de fausses : il reste ainsi de quoi changer la clé, donc de quoi l'écarter.
  */
-export const PROJECT_KEY_MAX_TAKEN = 32;
+export const PROJECT_KEY_MAX_TAKEN = PROJECT_KEY_MAX_PREVIOUS - 1;
 
 /** Fichier de clé que l'application n'a pas reconnu, mis de côté quand la personne remet le bon. */
 export const setAsideKeyName = (folderId: string, id: string): string => `cle-mise-de-cote-${folderId}-${id}.json`;
@@ -168,6 +168,8 @@ export interface ProjectCopyState {
   lostAt: string | null;
   /** Fichier de clé étranger, abîmé ou plus récent à la place du bon. */
   keyRefusal: ProjectKeyRefusal | null;
+  /** Partage du projet : il a un mot de passe à lui ; `waiting` : le dernier changement (mot de passe, clé, feuille) n'est pas encore dans le dossier. */
+  sharing: { password: boolean; waiting: boolean };
   /** Dernier autre passage dans ce dossier ; `sameAccount` : même compte, autre ordinateur. */
   holder: { account: string; sameAccount: boolean; at: string } | null;
   /** Fichiers de clé et copies laissés par d'anciens rattachements de ce dossier à ce projet. */
@@ -255,6 +257,8 @@ export interface FolderOpened {
   continuations: FolderContinuation[];
   /** Copies abîmées, ou signées par une personne que l'on a cessé de reconnaître : laissées de côté. */
   unreadable: number;
+  /** Copies de ce dossier que son fichier de clé n'ouvre pas : il a pu être remplacé par un plus ancien. */
+  otherKey: number;
   /** Le dossier contient trop de copies : elles n'ont pas toutes été regardées. */
   more: boolean;
   /** Date du dernier changement d'ici ; `null` : projet absent. */
@@ -305,7 +309,7 @@ export const PROJECT_COPY_PHRASES = {
   altered: 'Ce fichier est abîmé, ou il a été modifié hors de Project OS. Il n’a pas été ouvert.',
   keyDamaged: 'Le fichier de clé de ce dossier est illisible.',
   keyAltered: 'Le fichier de clé de ce dossier a été modifié hors de Project OS. Il n’a pas été utilisé.',
-  keyCrowded: 'Le fichier de clé de ce dossier contient trop d’anciennes clés. Il n’a pas été repris.',
+  keyCrowded: 'Le fichier de clé de ce dossier contient trop d’anciennes clés. Il n’a pas été repris. Ramenez le projet dans l’Espace de travail, puis rangez-le de nouveau : il aura une clé neuve.',
   keyRefused: 'Le fichier de clé de ce dossier n’est pas celui de cet Espace de travail. Il n’a pas été utilisé.',
 } as const;
 export type ProjectCopyReason = keyof typeof PROJECT_COPY_PHRASES;
