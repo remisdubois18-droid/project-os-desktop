@@ -26,6 +26,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   avec le motif. Les retards sont écrits en jours, et « Mes projets » montre où en est chaque projet.
 - Portefeuille : les projets bloqués viennent en premier, puis ceux en retard. Une barre montre l’avancement de chacun ;
   le graphique s’ouvre sous le tableau.
+- Paramètres : chaque page se lit de la même façon, le nom du réglage à gauche et ce qui se règle à droite. La page
+  « Sauvegarde et restauration » dit d’abord de quand date la dernière sauvegarde.
+- Studio : chaque carte de méthode montre ses étapes en une petite frise. L’éditeur de méthode est plus calme, et ses
+  réglages avancés tiennent sur une seule ligne d’onglets dans une grande fenêtre.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
   s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

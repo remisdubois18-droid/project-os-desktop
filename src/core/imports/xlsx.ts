@@ -272,7 +272,7 @@ function closeOf(xml: string, re: RegExp, name: string, from: number): { start: 
 
 /**
  * Ligne de la feuille : enfant direct de `sheetData` de nom local `row`, quel que soit son préfixe ou son espace de noms
- * (règle de la lecture complète, `children(data, 'row')`, inchangée depuis `cb19102` ; revue IMP-4).
+ * (règle de la lecture complète, `children(data, 'row')`, inchangée depuis `0c4288b` ; revue IMP-4).
  */
 const isRowName = (name: string): boolean => localName(name) === 'row';
 

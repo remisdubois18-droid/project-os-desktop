@@ -65,7 +65,7 @@ test('UTF-16 LE avec BOM (« Texte Unicode » d’Excel, tabulations) : détect�
   await app.close();
 });
 
-// QA-01 (corrigée par R, lot R6, intégrée en `746a050`, puis lecture en `c893e7b`) : un fichier UTF-16 BE avec BOM était
+// QA-01 (corrigée par R, lot R6, intégrée en `f2395a7`, puis lecture en `4b1c530`) : un fichier UTF-16 BE avec BOM était
 // lu comme du Windows-1252 sans explication. Critère : reconnu, ou refusé avec une explication qui nomme l'UTF-16.
 test('QA-01 UTF-16 BE avec BOM : reconnu, ou refusé avec une explication (jamais importé en silence)', async () => {
   const s = sandbox();
@@ -80,7 +80,7 @@ test('QA-01 UTF-16 BE avec BOM : reconnu, ou refusé avec une explication (jamai
   await app.close();
 });
 
-// QA-02 (corrigée par R, lot R6, intégrée en `746a050`) : même critère pour un fichier UTF-16 LE sans BOM.
+// QA-02 (corrigée par R, lot R6, intégrée en `f2395a7`) : même critère pour un fichier UTF-16 LE sans BOM.
 test('QA-02 UTF-16 LE sans BOM : reconnu, ou refusé avec une explication (jamais importé en silence)', async () => {
   const s = sandbox();
   const file = join(s.root, 'suivi-sans-bom.txt');
@@ -94,7 +94,7 @@ test('QA-02 UTF-16 LE sans BOM : reconnu, ou refusé avec une explication (jamai
   await app.close();
 });
 
-// QA-05 (corrigée par R, `0b3ec32`, assemblage `b44cce0` ; marque retirée) : reste de QA-01 et QA-02. Depuis la correction de R, les UTF-16 BE avec BOM et LE sans BOM à majorité latine
+// QA-05 (corrigée par R, `ce3a22f`, assemblage `f38b8e4` ; marque retirée) : reste de QA-01 et QA-02. Depuis la correction de R, les UTF-16 BE avec BOM et LE sans BOM à majorité latine
 // sont lus (critère de QA-01 et QA-02). Cas résiduel (revue MC11-R-8) : UTF-16 LE sans BOM au motif ambigu (majorité
 // cyrillique) : refus « octets nuls », mais l'écran affiche en même temps l'encodage détecté (« UTF-8 ») et des
 // lignes de données issues de la lecture refusée.
@@ -124,7 +124,7 @@ test('QA-05 UTF-16 LE sans BOM à majorité cyrillique, refusé : l’aperçu ne
   await app.close();
 });
 
-// QA-03 (corrigée par la coordination en `f8de8b3`) : l'écran « Types de fichiers lus » annonçait « UTF-16 refusé »
+// QA-03 (corrigée par la coordination en `c3648fb`) : l'écran « Types de fichiers lus » annonçait « UTF-16 refusé »
 // pour l'import CSV, qui l'accepte (cas 1).
 test('QA-03 écran des formats : la limite affichée pour l’import CSV est cohérente avec l’import UTF-16 accepté', async () => {
   const s = sandbox();

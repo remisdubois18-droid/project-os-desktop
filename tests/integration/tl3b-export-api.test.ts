@@ -70,7 +70,7 @@ const part = (file: string, name: string) => zipEntries(file).find((e) => e.name
 /** Le document HTML remis à l'imprimeur, hors pied de page daté (« Produit par Project OS le… »). */
 const htmlWithoutDate = (html: string) => html.replace(/Produit par Project OS[^<]*/g, 'PIED');
 
-// Empreintes relevées sur la tête 23912fdc, AVANT toute modification du code (étape 1 de la fiche).
+// Empreintes relevées sur la tête 13c4b1a4, AVANT toute modification du code (étape 1 de la fiche).
 const BASELINE = { csv: '80eda1556ea7053241a682d3438308e734065ed5455897ae44cc0babf15e242e', xlsxSheet: '996e8e06a074ae2134519c47eb30c955b9c4c84755921d4da68f686ee9ba56d2', odsContent: '042f5f880d627b677e342a3cfaca9c2f6b6c451a4f20a0281875241b9dbf8cd7', pdfHtml: '06573274f03c2e004e486f191ce2bf7133da3dcdef8fa3fb7b029488e7404fbd' };
 
 describe('non-régression : sans `itemIds`, le fichier est celui d’avant', () => {

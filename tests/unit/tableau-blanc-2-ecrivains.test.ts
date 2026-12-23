@@ -264,7 +264,7 @@ describe('TB-2 — écrivain SVG du tableau blanc', () => {
     expect(el('g', {}, '')).toBe('<g></g>');
     expect(el('rect', { x: 1 })).toBe('<rect x="1"/>');
     expect(Object.keys(PALETTE)).toEqual(['neutral', 'blue', 'green', 'yellow', 'orange', 'red', 'purple']);
-    // Empreinte relevée sur `svg-writer.ts` **avant** le passage (tête `98ec9185f`) : trois dessins, à l'octet.
+    // Empreinte relevée sur `svg-writer.ts` **avant** le passage (tête `bac809427`) : trois dessins, à l'octet.
     const all = [diagramSvg(sampleMindmap(), { title: 'Carte du projet' }), diagramSvg(sampleProcedure()), diagramSvg(hostileMindmap())].map((d) => d.svg).join('\n');
     expect(all).toHaveLength(9686);
     expect(createHash('sha256').update(all).digest('hex')).toBe('c7e2f05fd762391526bded88725166263720e72d98c2dd0a28e52987101b74b8');

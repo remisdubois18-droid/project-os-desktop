@@ -3,7 +3,7 @@
  *
  * - Schéma v2 : chaque membre neuf accepté seul et tous ensemble, objets stricts, `phase` requis (clé ou `null`), deux niveaux de point,
  *   `at_least` et `point` dans le « Si » d'une règle de la méthode seulement, quatre effets, aucune borne de taille dans le schéma.
- * - TÉMOIN : le schéma v1 juge exactement comme avant ce lot. La référence `REFERENCE_V1` a été relevée à la tête `862b54ff`
+ * - TÉMOIN : le schéma v1 juge exactement comme avant ce lot. La référence `REFERENCE_V1` a été relevée à la tête `50a47bfe`
  *   (avant toute retouche de `method.ts`) par ce même jeu de cas ; elle ne se régénère pas.
  */
 import { describe, expect, it } from 'vitest';
@@ -297,7 +297,7 @@ function problemesV1(entree: unknown): [string, string, string][] {
   return r.success ? [] : r.error.issues.map((i) => [i.path.map(String).join('.'), i.code, i.message]);
 }
 
-/** Relevée à `862b54ff`, avant ce lot. Ne jamais régénérer : un écart est un changement de comportement de la v1. */
+/** Relevée à `50a47bfe`, avant ce lot. Ne jamais régénérer : un écart est un changement de comportement de la v1. */
 const REFERENCE_V1: Record<string, [string, string, string][]> = {
   "clé de sorte invalide": [["objectTypes.0.key","invalid_format","Clé invalide : minuscules, chiffres et « _ », commençant par une lettre."]],
   "libellé de sorte vide": [["objectTypes.0.label","too_small","Libellé obligatoire."]],

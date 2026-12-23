@@ -1,6 +1,6 @@
 /**
  * Dossier de travail resté de la lecture Access, de l'aperçu à l'exécution d'un import (UC-06), par l'API réelle
- * (`app.call`). Suite de la relecture du correctif cleanup-readonly (0887b14f), reproduite par un essai jetable :
+ * (`app.call`). Suite de la relecture du correctif cleanup-readonly (51a44e57), reproduite par un essai jetable :
  * l'avertissement `WORK_DIRECTORY_LEFT` entrait dans les diagnostics de la source, donc dans l'empreinte de l'aperçu ;
  * un retrait impossible à l'aperçu OU à l'exécution seulement faisait diverger l'empreinte, et l'exécution refusait
  * l'import pour une raison fausse (CONFLICT « le fichier… a changé »), sans avertissement, dossier laissé en place.

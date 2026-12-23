@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { ImportDelimiter } from '../../src/core/contracts/api/imports';
 import { parseCsv, type CsvParseResult, type CsvRecord, type CsvIssue } from '../../src/core/imports/csv';
 
-/** Lecture d'avant EC-57 (`src/core/imports/csv.ts` à `08d1f92`), quadratique sur les guillemets d'un champ non guillemeté. */
+/** Lecture d'avant EC-57 (`src/core/imports/csv.ts` à `a91cbc2`), quadratique sur les guillemets d'un champ non guillemeté. */
 function parseCsvAvantEC57(text: string, delimiter: ImportDelimiter, opts: { raw?: boolean } = {}): CsvParseResult {
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];

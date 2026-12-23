@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CARD_FILE_NAME_MAX, cardFileName } from '../../src/core/domain/card-notes';
 
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
-/** Copie de la fonction avant correction (tête `99507c97`), pour comparer les sorties sur les noms déjà stables. */
+/** Copie de la fonction avant correction (tête `9f1e5d71`), pour comparer les sorties sur les noms déjà stables. */
 function legacyCardFileName(name: string): string {
   const cleaned = name
     .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '_')

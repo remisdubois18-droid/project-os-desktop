@@ -6,7 +6,7 @@ de Project OS (`FMT.xlsb-export`) s'ouvrent et gardent leurs données. Ce n'est 
 qualification : **aucun résultat de ce dossier n'a encore été obtenu sous Windows ni dans Excel**, et aucun cas
 d'usage ne change de statut du fait de ce dossier.
 
-Origine : portage à la main (2026-10-16) du brouillon Codex de la PR #13 (commits `7919ec7e` et `f547abe4`, issue #6),
+Origine : portage à la main (2026-10-16) du brouillon Codex de la PR #13 (commits `4a8078f8` et `8115a800`, issue #6),
 jamais fusionné. Le suivi racine et les dossiers `diagnostics/` autodéclarés de ce brouillon ne sont pas repris.
 
 ## Chaîne

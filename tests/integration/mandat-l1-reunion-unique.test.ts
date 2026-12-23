@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, lot 1, tranche L1-B — réunion de lancement créée une seule fois.
  *
- * Constat reproduit sur la base (c45633769) : la méthode prévoit une réunion de départ dans une étape différente de l'étape
+ * Constat reproduit sur la base (e7b2737f6) : la méthode prévoit une réunion de départ dans une étape différente de l'étape
  * courante du projet ; l'assistant la créait par `meetings.schedule` puis la rattachait par `items.update`. Un compte qui
  * peut planifier une réunion sans pouvoir modifier un élément voyait chaque essai « échouer » (refus du rattachement)
  * en laissant une réunion de plus, dans la mauvaise étape (deux essais : R-1 et R-2 en « cadrage »).
