@@ -138,6 +138,6 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
     (notices) => notices.some((n) => n.entityKind === 'board' && n.projectId === projectId),
   );
   // Prêt dès la première lecture (réussie ou non : une erreur de lecture se replie sur les colonnes de la méthode).
-  const ready = skip || q.data !== undefined || q.error !== null;
+  const ready = skip || q.data !== undefined || q.failed;
   return { board: q.data ?? null, fallback: copy, canArrange: !readOnly && !skip && q.data !== undefined, ready, reload: q.reload };
 }

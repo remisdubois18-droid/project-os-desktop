@@ -39,6 +39,11 @@ on:
         default: '6'
         type: choice
         options: ['1', '2', '3', '4', '5', '6', '7', '8']
+      vitest_files:
+        description: Recette ciblée, fichiers Vitest séparés par une espace (une seule part) ; vide = toute la suite
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -87,6 +92,7 @@ jobs:
           IN_SCOPE: ${{ inputs.scope }}
           IN_SHA: ${{ inputs.source_sha }}
           IN_PARTS: ${{ inputs.vitest_shards }}
+          IN_FILES: ${{ inputs.vitest_files }}
           REF_SHA: ${{ github.sha }}
         run: |
           nb_parts=1
@@ -99,6 +105,9 @@ jobs:
               [1-8]) nb_parts="${IN_PARTS:-6}" ;;
               *) echo "demande refusée : vitest_shards doit être un nombre entier de 1 à 8"; autorise=false ;;
             esac
+            fichiers=$(jq -cn --arg f "${IN_FILES:-}" '$f | split(" ") | map(select(. != ""))')
+            # Le nombre de parts a toujours une valeur ici : une recette ciblée la ramène à une seule.
+            [ "$fichiers" = '[]' ] || nb_parts=1
           else
             autorise=$(jq -r '.cost_authorized // false' .github/recette-windows.demande.json)
             etendue=$(jq -r '.scope // "tests"' .github/recette-windows.demande.json)
@@ -112,27 +121,7 @@ jobs:
             if [ "$(jq -r 'if has("scope") then (.scope | type == "string" and IN("tests", "e2e-sources", "installateur", "tout")) else true end' .github/recette-windows.demande.json)" != "true" ]; then
               echo "demande refusée : portée (scope) inconnue, reçu $(jq -c '.scope' .github/recette-windows.demande.json | cut -c1-80) ; attendu tests, e2e-sources, installateur ou tout"; autorise=false; etendue=inconnue
             fi
-            # D-226 : liste facultative de fichiers Vitest (recette ciblée) ; absente ou vide = toute la suite, comme avant.
-            # D-228 : motif ancré par \A et \z (début et fin exacts du texte) : « $ » admettrait un retour à la ligne final,
-            # qui ouvrirait une ligne dans GITHUB_OUTPUT.
-            vitest_files=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|unit-web|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | join(" ")' .github/recette-windows.demande.json)
-            demandes=$(jq -r '(.vitest_files // []) | length' .github/recette-windows.demande.json)
-            retenus=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|unit-web|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | length' .github/recette-windows.demande.json)
-            # Une entrée hors du motif refuse toute la demande (jamais de repli silencieux sur toute la suite, plus coûteuse) ;
-            # la liste refusée n'est pas recopiée dans les sorties.
-            if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|unit-web|integration)/<nom>.test.ts"; autorise=false; vitest_files=; fi
-            # D-228 (contre-vérification) : une recette ciblée joue aussi les fichiers témoins des composants que la tâche
-            # « tests » installe et exige (LibreOffice, composant OneNote) : sans eux, la part payée serait rouge par
-            # construction (« aucun fichier témoin joué »). Liste recopiée de TEMOINS_VITEST
-            # (scripts/windows/parcours-libreoffice-plan.mjs), comparée par tests/unit/recette-windows-flux.test.ts ; un témoin
-            # déjà demandé n'est pas doublé ; recette complète (liste vide) ou liste refusée : rien d'ajouté.
-            if [ -n "${vitest_files:-}" ]; then
-              ajoutes=
-              for temoin in tests/integration/b1-visionneuse-api.test.ts tests/integration/documents-xlsb.test.ts tests/integration/formats-office-export.test.ts tests/integration/formats-publisher.test.ts tests/integration/meetings-slide-deck.test.ts tests/unit/formats-conversion.test.ts tests/unit/formats-plat.test.ts tests/unit/one-wasm-component.test.ts; do
-                case " $vitest_files " in *" $temoin "*) ;; *) vitest_files="$vitest_files $temoin"; ajoutes="$ajoutes $temoin" ;; esac
-              done
-              [ -z "$ajoutes" ] || echo "témoins des composants ajoutés à la recette ciblée :$ajoutes"
-            fi
+            fichiers=$(jq -c '.vitest_files // []' .github/recette-windows.demande.json)
             # D-227 : répartition facultative de la suite unitaire en parts (vitest --shard=i/N), une tâche Windows par part.
             # Absente = 1 (comme avant). Présente : un nombre entier de 1 à 8 écrit tel quel (ni texte, ni 4.0, ni null) ;
             # toute autre valeur refuse la demande (jamais de repli silencieux). Une recette ciblée (vitest_files non vide)
@@ -143,8 +132,29 @@ jobs:
             else
               echo "demande refusée : vitest_shards doit être un nombre entier de 1 à 8"; autorise=false
             fi
-            if [ -n "${vitest_files:-}" ] && [ "$nb_parts" != "1" ]; then echo "demande refusée : une recette ciblée (vitest_files) tient en une seule part, vitest_shards=$nb_parts"; autorise=false; nb_parts=1; fi
           fi
+          # D-226 : liste facultative de fichiers Vitest (recette ciblée) ; absente ou vide = toute la suite, comme avant.
+          # D-228 : motif ancré par \A et \z (début et fin exacts du texte) : « $ » admettrait un retour à la ligne final,
+          # qui ouvrirait une ligne dans GITHUB_OUTPUT.
+          vitest_files=$(jq -r 'map(select(test("\\Atests/(unit|unit-web|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | join(" ")' <<< "$fichiers")
+          demandes=$(jq -r 'length' <<< "$fichiers")
+          retenus=$(jq -r 'map(select(test("\\Atests/(unit|unit-web|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | length' <<< "$fichiers")
+          # Une entrée hors du motif refuse toute la demande (jamais de repli silencieux sur toute la suite, plus coûteuse) ;
+          # la liste refusée n'est pas recopiée dans les sorties.
+          if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|unit-web|integration)/<nom>.test.ts"; autorise=false; vitest_files=; fi
+          # D-228 (contre-vérification) : une recette ciblée joue aussi les fichiers témoins des composants que la tâche
+          # « tests » installe et exige (LibreOffice, composant OneNote) : sans eux, la part payée serait rouge par
+          # construction (« aucun fichier témoin joué »). Liste recopiée de TEMOINS_VITEST
+          # (scripts/windows/parcours-libreoffice-plan.mjs), comparée par tests/unit/recette-windows-flux.test.ts ; un témoin
+          # déjà demandé n'est pas doublé ; recette complète (liste vide) ou liste refusée : rien d'ajouté.
+          if [ -n "${vitest_files:-}" ]; then
+            ajoutes=
+            for temoin in tests/integration/b1-visionneuse-api.test.ts tests/integration/documents-xlsb.test.ts tests/integration/formats-office-export.test.ts tests/integration/formats-publisher.test.ts tests/integration/meetings-slide-deck.test.ts tests/unit/formats-conversion.test.ts tests/unit/formats-plat.test.ts tests/unit/one-wasm-component.test.ts; do
+              case " $vitest_files " in *" $temoin "*) ;; *) vitest_files="$vitest_files $temoin"; ajoutes="$ajoutes $temoin" ;; esac
+            done
+            [ -z "$ajoutes" ] || echo "témoins des composants ajoutés à la recette ciblée :$ajoutes"
+          fi
+          if [ -n "${vitest_files:-}" ] && [ "$nb_parts" != "1" ]; then echo "demande refusée : une recette ciblée (vitest_files) tient en une seule part, vitest_shards=$nb_parts"; autorise=false; nb_parts=1; fi
           case "$etendue" in tests|e2e-sources|installateur|tout) ;; *) [ "$etendue" = inconnue ] || echo "demande refusée : portée inconnue"; autorise=false; etendue=inconnue ;; esac
           case "$nb_parts" in [1-8]) ;; *) autorise=false; nb_parts=1 ;; esac
           parts=$(jq -cn --argjson n "$nb_parts" '[range(1; $n + 1)]')

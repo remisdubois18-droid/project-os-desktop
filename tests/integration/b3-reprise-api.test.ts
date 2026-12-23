@@ -3,7 +3,7 @@
  * Étape 2 : `documents.reusePlan` (lecture, aucune écriture). Étape 3 : `documents.generate` avec `carryOver`.
  * UC-25 (génération), UC-27 (aucune version remplacée), UC-28 (écarts et provenance).
  */
-import { chmodSync, existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -12,6 +12,8 @@ import { sha256 } from '../../src/backend/util/hash';
 import { editDocx, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { montage, type Montage } from '../fixtures/reprise/montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -170,13 +172,14 @@ describe('plan de reprise — version source sans valeurs relisibles', () => {
     const id = doc.document.item.id;
     await typedIn(id, { objectif: 'Saisi' });
     const v2 = (await app.call('documents.get', { documentId: id })).versions[1]!;
-    chmodSync(v2.absolutePath, 0o644);
-    writeFileSync(v2.absolutePath, 'altéré');
+    const kept = surDisque(app, v2.absolutePath);
+    chmodSync(kept, 0o644);
+    writeFileSync(kept, 'altéré');
     const altered = await planNew(id);
     expect(altered.slots.filter((l) => l.kind === 'slot')).toHaveLength(0);
     expect(altered.notes.join(' ')).toContain('altéré');
     expect(line(altered.fields, 'auteur')).toMatchObject({ state: 'will', value: 'Alice' });
-    unlinkSync(v2.absolutePath);
+    unlinkSync(kept);
     const absent = await planNew(id);
     expect(absent.slots.filter((l) => l.kind === 'slot')).toHaveLength(0);
     expect(absent.notes.join(' ')).toContain('introuvable');

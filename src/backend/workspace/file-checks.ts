@@ -13,12 +13,13 @@
  */
 import { logTech, systemCodeOf } from '../app/tech-log';
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, type Stats } from '../util/fs';
+import { closeSync, openSync, readFileSync, readSync, type Stats } from '../util/fs';
 import { open } from 'node:fs/promises';
-import { join } from 'node:path';
+import { keptAt } from '../util/kept-files';
 import type { Db } from '../db/sqlite';
 import { writeFileAtomic } from '../util/files';
-import { attachmentFiles, damagedFilesOf, requiredFiles, setDamagedFiles, type FileProblem, type FileProblemKind, type RequiredFile, type SkippedDocuments } from './integrity';
+import { isAltered } from './kept-contents';
+import { attachmentFiles, damagedFilesOf, lookAtFile, type LookedFile, requiredFiles, setDamagedFiles, type FileProblem, type FileProblemKind, type RequiredFile, type SkippedDocuments } from './integrity';
 import { sha256 } from '../util/hash';
 
 export const VERIFIED_FILES_FILE = 'fichiers-verifies.json';
@@ -84,24 +85,6 @@ export class VerifiedFiles {
   }
 }
 
-/** Fichier conservé lu sans suivre de lien dans son chemin : élément refusé, ou ses attributs. */
-function lookAt(directory: string, relative: string): { kind: 'missing' | 'link' | 'not_file' | 'unreadable' } | { kind: 'file'; path: string; st: Stats } {
-  let path = directory;
-  try {
-    for (const segment of relative.split('/')) {
-      path = join(path, segment);
-      if (lstatSync(path).isSymbolicLink()) return { kind: 'link' };
-    }
-    const st = lstatSync(path);
-    return st.isFile() ? { kind: 'file', path, st } : { kind: 'not_file' };
-  } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT' || code === 'ENOTDIR') return { kind: 'missing' };
-    if (code === 'EACCES' || code === 'EPERM' || code === 'EBUSY' || code === 'EIO') return { kind: 'unreadable' };
-    throw e;
-  }
-}
-
 /** Avancement du contrôle en arrière-plan d'un espace ouvert. */
 /** `failed` (RCD-17) : contrôle arrêté par une erreur, jamais montré comme terminé ; `stopped` seul : arrêt voulu (fermeture, relance). */
 interface Progress { total: number; done: number; generation: number; stopped: boolean; failed?: boolean; finished: Promise<void> }
@@ -160,13 +143,13 @@ export function quickInspect(
   opts: { skipDocuments?: SkippedDocuments; withAttachments?: boolean; full?: boolean } = {},
 ): { required: RequiredFile[]; problems: FileProblem[]; toHash: RequiredFile[] } {
   const required = [...requiredFiles(db, opts.skipDocuments), ...(opts.withAttachments ? attachmentFiles(db) : [])];
-  const looked = new Map<string, ReturnType<typeof lookAt>>();
+  const looked = new Map<string, LookedFile>();
   const problems: FileProblem[] = [];
   const toHash: RequiredFile[] = [];
   for (const file of required) {
     let state = looked.get(file.path);
     if (!state) {
-      state = lookAt(directory, file.path);
+      state = lookAtFile(db, directory, file);
       looked.set(file.path, state);
     }
     if (state.kind !== 'file') problems.push({ ...file, problem: state.kind });
@@ -216,6 +199,23 @@ async function hashAsync(path: string, isStopped: () => boolean): Promise<string
   }
 }
 
+/** Empreinte d'un contenu gardé chiffré, qui ne se lit que par `util/fs.ts` : la main est rendue avant chaque bloc. */
+async function hashKept(path: string, isStopped: () => boolean): Promise<string | null> {
+  const fd = openSync(path, 'r');
+  try {
+    const hash = createHash('sha256'), buffer = Buffer.allocUnsafe(1024 * 1024);
+    for (;;) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      if (isStopped()) return null;
+      const n = readSync(fd, buffer, 0, buffer.length, null);
+      if (n === 0) return hash.digest('hex');
+      hash.update(buffer.subarray(0, n));
+    }
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /**
  * Relit en arrière-plan l'empreinte des fichiers `toHash`, un à la fois. Un écart s'ajoute à « Fichiers à vérifier » ; un
  * fichier conforme est retenu dans la mémoire du poste (sauf s'il a changé pendant sa lecture). S'arrête à la fermeture.
@@ -261,20 +261,20 @@ async function hashAll(
     if (isStopped()) return;
     let result = results.get(file.path);
     if (!result) {
-      const before = lookAt(directory, file.path);
+      const before = lookAtFile(db, directory, file);
       if (before.kind !== 'file') result = { problem: before.kind };
       else {
-        let sha: string | null;
+        let sha: string | null | { problem: FileProblemKind };
         try {
-          sha = await hashAsync(before.path, isStopped);
-        } catch {
-          sha = '';
+          sha = await (keptAt(before.path) === null ? hashAsync : hashKept)(before.path, isStopped);
+        } catch (e) {
+          sha = { problem: isAltered(e) ? 'altered' : 'unreadable' };
         }
         if (sha === null) return; // arrêté pendant la lecture
-        if (sha === '') result = { problem: 'unreadable' };
+        if (typeof sha !== 'string') result = sha;
         else {
           result = { sha };
-          const after = lookAt(directory, file.path);
+          const after = lookAtFile(db, directory, file);
           // Retenu seulement si le fichier n'a pas bougé pendant sa lecture et correspond à ce qui est enregistré.
           if (after.kind === 'file' && after.st.size === before.st.size && after.st.mtimeMs === before.st.mtimeMs && sha === file.sha256) {
             verified.remember(workspaceId, file.path, after.st, sha);

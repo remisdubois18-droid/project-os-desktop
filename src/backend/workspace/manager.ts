@@ -648,6 +648,8 @@ export class WorkspaceManager {
         });
       }
       requireDataIntegrity(db);
+      // Avant tout contrôle de fichier, et avant la mise à jour de la base : la copie de sécurité faite juste avant lit aussi ces contenus.
+      this.attachContents(db, directory);
       // Documents rangés hors de l'espace (P4B) : leur contrôle relève du dossier réglé, leur absence ne bloque pas l'ouverture.
       // Accueil (P4D) : sans dossier réglé, un dossier proposé n'est retenu qu'après contrôle ; il n'est écrit dans les réglages
       // qu'une fois l'espace ouvert (voie la plus sûre : un échec d'ouverture ne laisse aucun réglage à retirer).
@@ -658,8 +660,6 @@ export class WorkspaceManager {
         documentsFolder = proposedFolder;
       }
       attachDocumentsFolder(db, documentsFolder);
-      // Avant la mise à jour de la base : la copie de sécurité faite juste avant lit aussi ces contenus.
-      this.attachContents(db, directory);
       settleAsideFiles(db, directory);
       // D-372 (DATA-N01) : un fichier conservé absent ou modifié ne ferme plus l'espace ; il est signalé dans « Fichiers à
       // vérifier ». Seul cas encore refusé : un document absent d'un espace qui range ses documents dans un dossier partagé

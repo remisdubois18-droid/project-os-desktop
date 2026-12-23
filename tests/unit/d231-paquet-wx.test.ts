@@ -40,7 +40,7 @@
  * de place au texte neutre mot pour mot, essai Windows réel qui vérifie sa prémisse et l'origine du refus.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, constants, mkdirSync, mkdtempSync, readdirSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
@@ -54,6 +54,7 @@ import { IDENTIFYING_PROPS, writeDocx } from '../fixtures/documents/docx-builder
 import { writeFlat } from '../fixtures/formats/flat-builder';
 import { identifyingMeta, writeOdt, zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, lstatSync, readFileSync, statSync } from '../../src/backend/util/fs';
 
 /**
  * Crochets d'essai du double de `node:fs` (course et plate-forme rendues déterministes, jamais par une variable
@@ -960,7 +961,7 @@ describe('appelants réels : importTemplate et exportTemplateFile (nom long non 
     expect(odtAdapter.inspect(t.versions[0]!.absolutePath).identifying).toEqual([]);
     expect(t.versions[0]!.notices.join(' ')).toMatch(/Métadonnées identifiantes retirées/);
     expect(readFileSync(source).equals(before)).toBe(true);
-    expect(readdirSync(join(t.versions[0]!.absolutePath, '..')).filter((f) => f.includes('.anon'))).toEqual([]);
+    expect(readdirSync(join(app.requireSession().info.directory, 'files'), { recursive: true }).filter((f) => String(f).includes('.anon'))).toEqual([]);
   });
 
   it('export anonymisé vers un nom de 199 octets : copie sans métadonnées ; cible déjà présente refusée par l’aide d’export (CONFLICT de prepareExportTarget, avant tout appel à l’adaptateur)', async () => {

@@ -378,7 +378,7 @@ function ProjectChooser({ connections }: { connections: readonly ProviderConfig[
   const list = (projects.data ?? []).filter((p) => p.status === 'active');
   const chosen = list.find((p) => p.id === projectId) ?? list[0] ?? null;
   const detail = useQuery(() => (chosen ? call('projects.get', { id: chosen.id }) : Promise.resolve(null)), [chosen?.id], (n) => n.some((x) => x.entityKind === 'project'));
-  const items = useQuery(() => (chosen ? call('items.list', { projectId: chosen.id }) : Promise.resolve([])), [chosen?.id], (n) => n.some((x) => x.entityKind === 'item'));
+  const items = useQuery(async () => (chosen ? { projectId: chosen.id, rows: await call('items.list', { projectId: chosen.id }) } : null), [chosen?.id], (n) => n.some((x) => x.entityKind === 'item'));
   if (projects.data !== undefined && list.length === 0) return <EmptyState title="Aucun projet actif">Créez un projet pour interroger l’assistant.</EmptyState>;
   return (
     <section className="assistant-ask" aria-label="Poser une question">
@@ -391,12 +391,13 @@ function ProjectChooser({ connections }: { connections: readonly ProviderConfig[
           ))}
         </select>
       </FormField>
-      {chosen && detail.data && items.data && (
+      {/* `useQuery` garde le projet précédent pendant la lecture ou après un échec : jamais ses données pour une question sur un autre. */}
+      {chosen && detail.data?.project.id === chosen.id && items.data?.projectId === chosen.id && (
         <AssistantConversation
           key={chosen.id}
           projectId={chosen.id}
           typeKeys={detail.data.method.definition.objectTypes.map((t) => t.key)}
-          items={items.data}
+          items={items.data.rows}
           project={detail.data.project}
           method={detail.data.method}
           onOpenItem={(itemId) => nav.navigate({ kind: 'project', projectId: chosen.id, tab: 'assistants', itemId })}

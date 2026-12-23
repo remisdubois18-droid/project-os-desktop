@@ -430,10 +430,13 @@ export class ProjectCopies {
 
   /** Le dossier a sa clé neuve, et une copie fermée avec elle vient d'être relue : le renouvellement y est fini. */
   private async settleRenewal({ folder_id: folderId }: FolderRow): Promise<void> {
-    const keyId = this.keys.keyIdOf(folderId);
-    if (this.keys.sharing(folderId).waiting || !this.placed(folderId).some((c) => c.key_id === keyId)) return;
-    if (!this.s.db.get("SELECT 1 AS x FROM project_copy_keys WHERE folder_id = ? AND renewal = 'due'", folderId)) return;
-    await this.access.write(() => this.s.db.run("UPDATE project_copy_keys SET renewal = 'done' WHERE folder_id = ?", folderId));
+    const settled = () =>
+      !this.keys.sharing(folderId).waiting && this.placed(folderId).some((c) => c.key_id === this.keys.keyIdOf(folderId)) && this.s.db.get("SELECT 1 AS x FROM project_copy_keys WHERE folder_id = ? AND renewal = 'due'", folderId) !== undefined;
+    if (!settled()) return;
+    await this.access.write(() => {
+      // L'écriture a pu attendre : un second renouvellement serait dit fini trop tôt.
+      if (settled()) this.s.db.run("UPDATE project_copy_keys SET renewal = 'done' WHERE folder_id = ?", folderId);
+    });
   }
 
   /** Ce que la copie compte comme déjà copié : rien, si elle est fermée avec une clé que la base a remplacée. */

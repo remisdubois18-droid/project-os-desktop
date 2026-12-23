@@ -144,7 +144,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await shot(page, 'd02-document-genere');
 
   // 4. UC-26 : ouvrir avec l'éditeur du poste (ouverture simulée) : c'est bien la copie de travail du document.
-  const detail = await api<{ item: { id: string }; workingPath: string; versions: { absolutePath: string }[] }>(page, 'documents.list', { projectId: project.id }).then(
+  const detail = await api<{ item: { id: string }; workingPath: string }>(page, 'documents.list', { projectId: project.id }).then(
     (list) => api<{ item: { id: string }; workingPath: string; versions: { absolutePath: string }[] }>(page, 'documents.get', { documentId: (list as unknown as { item: { id: string } }[])[0]!.item.id }),
   );
   await stubOpenPath(app);
@@ -152,7 +152,11 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await expect.poll(() => openedPaths(app)).toEqual([detail.workingPath]);
   expect(readPart(detail.workingPath)).toContain('À compléter : responsable du projet');
   await doc.getByRole('button', { name: 'Consulter la version 1' }).click();
-  await expect.poll(() => openedPaths(app)).toEqual([detail.workingPath, detail.versions[0]!.absolutePath]);
+  await expect.poll(async () => (await openedPaths(app)).length).toBe(2);
+  // Une ancienne version, gardée chiffrée, s'ouvre par une copie hors de l'Espace de travail (D-500).
+  const ouverte = (await openedPaths(app))[1]!;
+  expect(ouverte.startsWith(s.workspaces)).toBe(false);
+  expect(readPart(ouverte)).toContain('À compléter : responsable du projet');
 
   // Modification dans l'éditeur (fichier réécrit), puis retour dans l'application.
   editDocx(detail.workingPath, (x, name) => (name === 'word/document.xml' ? setControlText(x, 'pos:objectif', 'Moderniser et simplifier l’intranet') : x));

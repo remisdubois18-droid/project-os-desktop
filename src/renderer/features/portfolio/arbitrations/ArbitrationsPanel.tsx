@@ -106,7 +106,7 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
         <fieldset className="demand-projects">
           <legend>Projets concernés et effet sur chacun</legend>
           {!overview.data ? (
-            <Spinner />
+            overview.failed ? null : <Spinner />
           ) : overview.data.rows.length === 0 ? (
             <p className="muted">Aucun projet actif.</p>
           ) : (

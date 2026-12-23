@@ -19,6 +19,7 @@ import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 /**
  * LibreOffice du poste (`soffice` du PATH), même garde que `meetings-slides.spec.ts` et `b1-visionneuse.spec.ts` : exigé
@@ -96,7 +97,7 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
     await api(page, 'documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
     await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Recenser les besoins' });
     const g = await api<{ document: { item: { ref: string } }; version: { absolutePath: string } }>(page, 'documents.generate', { projectId: project.id, templateId: t.id, title: 'Présentation de lancement' });
-    const versionPath = g.version.absolutePath;
+    const versionPath = await versionLue(page, g.version);
     expect(readZipPart(versionPath, 'ppt/slides/slide2.xml')).toMatch(MARK);
     const before = createHash('sha256').update(readFileSync(versionPath)).digest('hex');
 

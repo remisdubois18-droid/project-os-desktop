@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { appel, comptes, methodeV2, modelePublie, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
+import { versionSurDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -25,7 +26,7 @@ afterEach(() => env.cleanup());
 
 const fichierDuModele = (templateId: string): string => {
   const r = app.requireSession().db.get<{ relative_path: string }>('SELECT v.relative_path FROM document_template_versions v WHERE v.template_id = ? ORDER BY v.version DESC', templateId)!;
-  return join(dossier, ...r.relative_path.split('/'));
+  return versionSurDisque(app, r.relative_path);
 };
 /**
  * Une version publiée est protégée en écriture (0o444). Windows : cela pose l'attribut « lecture seule » et `appendFileSync` échoue
