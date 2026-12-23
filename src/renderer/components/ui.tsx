@@ -4,6 +4,7 @@ import type { ApiError } from '../api/client';
 import { retryOf } from '../api/read-failures';
 import { hasSlowReads, retrySlowReads, SLOW_READ_MS } from '../api/read-loop';
 import { useFocusBack } from './focus-back';
+import { EmptyDrawing } from './frise-drawing';
 import { Sign, StatusIcon } from './icons';
 import { ErrorBoundary } from './error-boundary';
 
@@ -61,7 +62,7 @@ export function Spinner({ label = 'Chargement…' }: { label?: string }) {
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">
-      <StatusIcon kind="empty" size="md" />
+      <EmptyDrawing />
       <p className="empty-title">{title}</p>
       {children && <div className="empty-text">{children}</div>}
       {action && <div className="empty-action">{action}</div>}
