@@ -18,6 +18,7 @@ import { editDocx, readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -164,10 +165,10 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   const detail = await api<{ versions: Version[] }>(page, 'documents.get', { documentId });
   expect(detail.versions.map((v) => v.version)).toEqual([1, 2, 3]);
   expect(detail.versions[2]!.note).toBe('Modifiée dans Project OS à partir de la version 1 — Décision de recette');
-  const xml3 = readPart(detail.versions[2]!.absolutePath);
+  const xml3 = readPart(await versionLue(page, detail.versions[2]!));
   for (const t of ['prononcée avec réserves', '12/10/2031', 'Camille Martin, cheffe de projet', 'Export comptable à vérifier', 'Bulletin de décembre à revoir', 'Recette menée sur le jeu de paie de septembre.']) expect(xml3).toContain(t);
-  expect(readPart(detail.versions[1]!.absolutePath)).toContain('Lucie Bernard');
-  expect(readPart(detail.versions[0]!.absolutePath)).not.toContain('Camille Martin, cheffe de projet');
+  expect(readPart(await versionLue(page, detail.versions[1]!))).toContain('Lucie Bernard');
+  expect(readPart(await versionLue(page, detail.versions[0]!))).not.toContain('Camille Martin, cheffe de projet');
 
   // 5. Commenter sur la fiche du document.
   await docView.getByRole('button', { name: 'Fiche et statut' }).click();
@@ -276,7 +277,7 @@ test('PV : mise à jour depuis les données, puis copie modifiée dans l’édit
   await editor.getByTestId('native-save').click();
   await expect(page.getByText('Version 2 enregistrée (les versions précédentes sont conservées)')).toBeVisible();
   let detail = await api<{ workingPath: string; versions: (Version & { source: string })[] }>(page, 'documents.get', { documentId });
-  expect(readPart(detail.versions[1]!.absolutePath)).toContain('Bulletin de décembre corrigé, à revoir');
+  expect(readPart(await versionLue(page, detail.versions[1]!))).toContain('Bulletin de décembre corrigé, à revoir');
   const ecarts = await api<{ unavailable: string | null; divergences: unknown[] }>(page, 'documents.divergences', { documentId, versionId: detail.versions[1]!.id });
   expect(ecarts).toEqual({ ...ecarts, unavailable: null, divergences: [] });
 
@@ -299,8 +300,8 @@ test('PV : mise à jour depuis les données, puis copie modifiée dans l’édit
   detail = await api(page, 'documents.get', { documentId });
   expect(detail.versions.map((v) => [v.version, v.source])).toEqual([[1, 'generated'], [2, 'imported'], [3, 'external'], [4, 'imported']]);
   expect(detail.versions[3]!.note).toBe('Modifiée dans Project OS à partir de la version 2');
-  expect(readPart(detail.versions[2]!.absolutePath)).toContain('Paragraphe ajouté dans Word');
-  expect(readPart(detail.versions[3]!.absolutePath)).toContain('prononcée');
+  expect(readPart(await versionLue(page, detail.versions[2]!))).toContain('Paragraphe ajouté dans Word');
+  expect(readPart(await versionLue(page, detail.versions[3]!))).toContain('prononcée');
   expect(await ouvertures(app)).toEqual([]);
   await app.close();
 });

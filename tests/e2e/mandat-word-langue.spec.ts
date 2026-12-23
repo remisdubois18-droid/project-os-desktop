@@ -19,6 +19,7 @@ import { EN, englishBody, mark, MIXED, run, runsOf } from '../fixtures/documents
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -70,7 +71,7 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   const found = (await api<{ item: { id: string; title: string } }[]>(page, 'documents.list', { projectId })).find((d) => d.item.title === 'Steering committee')!;
   const documentId = found.item.id;
   const doc1 = await api<Detail>(page, 'documents.get', { documentId });
-  const v1Sha = sha(doc1.versions[0]!.absolutePath);
+  const v1Sha = sha(await versionLue(page, doc1.versions[0]!));
   await page.locator(`.documents-row[data-item-ref="${doc1.item.ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${doc1.item.ref}"]`);
   await docView.getByTestId('document-native').click();
@@ -94,14 +95,14 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   await expect(page.getByText('Version 2 enregistrée (les versions précédentes sont conservées)')).toBeVisible();
   const doc2 = await api<Detail>(page, 'documents.get', { documentId });
   const v2 = doc2.versions.find((v) => v.version === 2)!;
-  const xml2 = readPart(v2.absolutePath);
+  const xml2 = readPart(await versionLue(page, v2));
   expect(xml2).toContain(`<w:p><w:pPr><w:spacing w:after="240"/><w:rPr>${EN}</w:rPr></w:pPr>${run('Steering committee — 3 November', `<w:b/><w:sz w:val="32"/>${EN}`)}</w:p>`);
   expect(xml2).toContain(`${run('Owner : ', `<w:b/>${EN}`)}${run('Marie Martin', EN)}`);
   expect(xml2).toContain(`<w:p>${mark}${run('Next meeting in February.', EN)}</w:p>`);
   expect(xml2).toContain(`<w:p>${mark}${run('Claire', EN)}</w:p>`);
   expect(xml2).toContain(MIXED);
   expect(runsOf(xml2).filter((r) => !r.includes('<w:lang '))).toEqual([]);
-  expect(sha(doc1.versions[0]!.absolutePath)).toBe(v1Sha);
+  expect(sha(await versionLue(page, doc1.versions[0]!))).toBe(v1Sha);
 
   // 3. Panne : version concurrente arrivée pendant la saisie.
   editor = page.getByTestId('native-editor');
@@ -120,7 +121,7 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   await conflict.getByRole('button', { name: 'Enregistrer mon brouillon comme version 4' }).click();
   await expect(page.getByText('Version 4 enregistrée (les versions précédentes sont conservées)')).toBeVisible();
   const v4 = (await api<Detail>(page, 'documents.get', { documentId })).versions.find((v) => v.version === 4)!;
-  const xml4 = readPart(v4.absolutePath);
+  const xml4 = readPart(await versionLue(page, v4));
   expect(xml4).toContain(`<w:p>${mark}${run('Next meeting in March.', EN)}</w:p>`);
   expect(xml4).toContain(MIXED);
 

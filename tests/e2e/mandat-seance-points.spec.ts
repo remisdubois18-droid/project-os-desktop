@@ -15,7 +15,7 @@ import type { MeetingDetail } from '../../src/core/contracts/api/meetings';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { appendToFile } from '../helpers/remplacer-fichier';
+import { abimerVersion } from './helpers/magasin';
 import { nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -160,7 +160,7 @@ test('seance-points : panne — pièce du point altérée (dite, non jointe), sa
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   const { projectId, support, planning } = await preparer(page, s);
-  appendToFile(planning.versions[0]!.absolutePath, 'altération');
+  await abimerVersion(page, planning.versions[0]!);
   const r1 = await preparerDepuisLePoint(page);
   await expect(page.getByText(/« Planning de déploiement » non jointe : le fichier de la version 1 a été altéré ou a disparu/)).toBeVisible();
   const dossier = r1.locator('[data-seance-dossier]');
