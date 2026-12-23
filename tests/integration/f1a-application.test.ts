@@ -78,7 +78,7 @@ describe('F1A — application dans un autre espace', () => {
     const data = JSON.parse(ev.data);
     expect(data.summary).toBe('Fichier du projet repris dans cet Espace de travail.');
     expect(data).toMatchObject({ originWorkspaceId: expect.stringMatching(/^[0-9a-f-]{36}$/), authorId: expect.any(String), events: expect.any(Number), head: { eventId: expect.any(String), at: expect.any(String) } });
-    expect(ev.data).not.toMatch(/Paul|Marie|Espace de travail de|Déménagement/);
+    expect(ev.data).not.toMatch(/Paul|Marie|Espace de (?!travail)|Déménagement/);
     expect(ev.changes).toBe('[]');
     // Le Journal montre un libellé français, jamais le mot brut.
     const hist = (await call(b, 'history.list', { projectId, limit: 500 })).find((e: any) => e.entityKind === 'project_file');

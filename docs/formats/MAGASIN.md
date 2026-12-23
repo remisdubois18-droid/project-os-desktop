@@ -11,7 +11,7 @@ Format des fichiers de `files/.contents/` (D-500). Choix et mesures : [MAGASIN_C
 - Indépendante du mot de passe, de la clé de la base et de la clé de secours : les changer ne touche à aucun fichier. Une
   sauvegarde d'avant ce changement porte donc la même clé, et ouvre encore les fichiers à qui a accès au dossier.
 - Absente, elle n'est jamais remplacée par une neuve : l'erreur est dite, et la sauvegarde est le recours.
-- Espace de travail sans mot de passe : la base est en clair, la clé s'y lit.
+- Espace de travail sans mot de passe : la base est chiffrée, et sa clé est gardée sur le poste (`workspace-keys.json`) : qui ouvre la session lit les fichiers.
 
 ## Fichier
 
