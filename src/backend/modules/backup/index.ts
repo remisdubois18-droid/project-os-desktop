@@ -529,12 +529,12 @@ export const backupModule: BackendModule = {
           const target = prepareExportTarget(p.destination, {
             workspaceDir: s.info.directory,
             overwrite: p.overwrite,
-            what: 'Le dossier du projet',
+            what: 'L’archive du projet',
             example: 'C:\\Users\\vous\\Documents\\dossier.zip',
           });
           // Un dossier en clair ne porte jamais un nom réservé aux fichiers chiffrés : il paraîtrait protégé.
           if (p.plain === true && hasEncryptedExtension(basename(target.path))) {
-            throw new PosError('VALIDATION', 'Un dossier en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
+            throw new PosError('VALIDATION', 'Une archive en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
           }
           // Un dossier chiffré n'est pas une archive ZIP : un nom « .zip » ferait échouer « Extraire tout » chez le tiers.
           if (p.password !== undefined && basename(target.path).toLowerCase().endsWith('.zip')) {

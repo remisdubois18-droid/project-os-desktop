@@ -30,7 +30,7 @@ const EXCEPTIONS: { file: RegExp; text: RegExp; reason: string }[] = [
   { file: /^features\/search\/gestures\.ts$/, text: /^[a-z0-9 ]+$/, reason: 'mots que la personne peut taper dans la recherche, jamais affichés' },
   { file: /^(components\/recovery\/RecoveryWordsInput|features\/projects\/views\/kanban-select-messages)\.tsx?$/, text: /(La touche Espace|: Espace choisit)/, reason: 'la touche Espace du clavier' },
   { file: /^features\/imports\/ImportWizard\.tsx$/, text: /^Espaces \(|Texte vide et espaces/, reason: 'les blancs d’un texte importé' },
-  { file: /^features\/backup\/BackupPage\.tsx$/, text: /^Espace$/, reason: 'début du nom de fichier proposé : un nom de fichier ne change pas' },
+  { file: /^features\/backup\/(BackupPage|common)\.tsx$/, text: /^Espace$/, reason: 'début du nom de fichier proposé : un nom de fichier ne change pas' },
 ];
 
 /** Hors de l'interface, les messages du noyau, de la partie locale et du processus principal arrivent aussi à l'écran (mots-finaux). */
@@ -40,14 +40,15 @@ const MESSAGES = Object.entries(import.meta.glob('../../src/{core,backend,main}/
 });
 const FINAL_WORDS = ['espace', 'dossier exporté'];
 const MESSAGE_EXCEPTIONS: { file: RegExp; text: RegExp; reason: string }[] = [
-  { file: /\/migrations\.ts$/, text: /./, reason: 'une mise à jour de la base est figée : son texte entre dans son empreinte' },
+  { file: /^backend\/modules\/.*\/migrations\.ts$/, text: /./, reason: 'une mise à jour de la base est figée : son texte entre dans son empreinte' },
   { file: /^core\/methods\/builtin\/(phases-1\.1[12]|simple-1\.1[34])\.0\.ts$/, text: /./, reason: 'une version de méthode publiée ne change jamais' },
   { file: /^core\/contracts\/path-access\.ts$/, text: /./, reason: 'raisons écrites pour qui relit le code, jamais affichées' },
   { file: /^core\/ui\/(how-to|lexique)\.ts$/, text: /^[a-z ]+$|espaces\?|^dossier exporté$/, reason: 'mots que la personne peut taper dans la recherche, et la règle elle-même' },
   { file: /^backend\/modules\/backup\/schedule\.ts$/, text: /^Espace$/, reason: 'début du nom de fichier proposé : un nom de fichier ne change pas' },
-  { file: /./, text: /espaces? (de bord|répétés?|OneDrive|insuffisant sur le serveur)|espaces ou fins|mot sans espace|ni espace|quota ou espace|\(retour à la ligne, espace|par une espace|vides?\/espaces|ponctuation ou espaces|^Espaces \(/, reason: 'un blanc dans un texte, ou la place chez un service extérieur' },
+  { file: /^(backend\/modules\/(connectors\/|documents\/odt)|core\/(connectors|documents|imports)\/|core\/(people\/index|portfolio\/workload))/, text: /espaces? (de bord|répétés?|OneDrive|insuffisant sur le serveur)|espaces ou fins|mot sans espace|ni espace|quota ou espace|\(retour à la ligne, espace|par une espace|vides?\/espaces|ponctuation ou espaces|^Espaces \(/, reason: 'un blanc dans un texte, ou la place chez un service extérieur' },
   { file: /^core\/formats\/documents\.ts$/, text: /\(espaces `text:s`/, reason: 'les blancs d’un document, nommés dans le format' },
   { file: /^backend\/modules\/backup\/export\.ts$/, text: /le blanc entre ses mots : espace, espace insécable/, reason: 'les blancs entre deux mots d’un nom' },
+  { file: /^core\/connectors\/descriptors\/trello-cards\.ts$/, text: /votre espace de travail Trello/, reason: 'l’espace de travail de Trello, pas celui de Project OS' },
 ];
 
 describe('lecture des textes affichés', () => {
@@ -90,6 +91,10 @@ describe('NOV-04 — lexique unique', () => {
     expect(bannedWordsIn('Changer d’espace')).toEqual(['espace']);
     expect(bannedWordsIn('Mes espaces')).toEqual(['espace']);
     expect(bannedWordsIn('Ouvrir un dossier exporté')).toEqual(['dossier exporté']);
+    expect(bannedWordsIn('Exporter le dossier du projet…')).toEqual(['dossier exporté']);
+    expect(bannedWordsIn('Un dossier en clair ne peut pas porter ce nom')).toEqual(['dossier exporté']);
+    // Le « Dossier du projet » de la Fiche projet et l'export d'un dossier d'opportunité gardent leur nom.
+    expect(bannedWordsIn('Ouvrir le dossier du projet ; exporter le dossier d’opportunité')).toEqual([]);
     expect(bannedWordsIn('Mes Espaces de travail ; espace disque insuffisant')).toEqual([]);
   });
 

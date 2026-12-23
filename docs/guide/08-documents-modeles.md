@@ -70,7 +70,7 @@ responsable, leur échéance et leur statut (une ligne « Aucun élément » s�
 
 1. Préparez un fichier dans votre traitement de texte, avec des **champs à remplir** entre doubles accolades, par
    exemple `Projet : {{projet}}`. Le nom d’un champ est fait de lettres, **accentuées ou non**, de chiffres et de « _ »
-   (`{{échéance}}` convient) ; pas d’Espace de travail ni de tiret. « Échéance » et « echeance » sont deux champs différents.
+   (`{{échéance}}` convient) ; pas d’espace ni de tiret. « Échéance » et « echeance » sont deux champs différents.
 2. Menu **Modèles de documents**, **Ajouter un modèle…**, **Importer un modèle…**, **Parcourir…**. Formats acceptés : Word, Excel, PowerPoint
    et LibreOffice (la liste exacte s’affiche dans le dialogue).
 3. Choisissez la **Méthode** et le **Type de document**, ou importez le modèle **sans méthode** : le choix de la
