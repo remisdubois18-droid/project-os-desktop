@@ -118,8 +118,8 @@ dans la copie d'un projet : la liste des lignes secrètes (`isSecretRow`) la rec
 **Limites** :
 
 - Base perdue, magasin illisible. Les recours sont la sauvegarde et, pour un projet avec dossier, sa copie déposée.
-- **Espace de travail sans mot de passe** : la base est en clair, la clé s'y lit donc aussi. Ses fichiers ne sont protégés que par les droits
-  du dossier. Le guide le dira.
+- **Espace de travail sans mot de passe** : la base est chiffrée aussi, mais sa clé est gardée sur ce poste : qui ouvre la session lit ces
+  fichiers. Le guide le dit.
 
 **Ce qui reste en clair, et pourquoi** :
 
@@ -236,7 +236,7 @@ autres versions. Les réunir ferait dépendre la preuve d'un fichier que n'impor
   côté puis vidé, ou supprimé par la personne.
 - **Dossier commun des documents** : rien n'y est déplacé ni retiré. Les copies restées dans l'Espace de travail après ce choix sont
   citées : elles sont chiffrées comme les autres (écart avec la première rédaction, qui les laissait en clair).
-- **Empreinte absente** (possible pour un ancien import) : à traiter avec les fichiers importés, demande 4. Toute version de document a la sienne.
+- **Empreinte absente** (possible pour un ancien import) : le fichier reste en clair, à sa place. Toute version de document a la sienne.
 - **Place** : celle du plus gros fichier.
 - **Version plus ancienne de l'application** : elle refuse l'Espace de travail, par le numéro de la base, sans rien toucher.
 - **Retour en arrière** : la copie de sécurité faite avant un changement de structure de la base contient les fichiers, sauf ceux du
@@ -262,10 +262,11 @@ La mesure sous Windows se fait une seule fois, avec la recette d'avant la remise
 La première peut être coupée en deux : le magasin et les contenus d'origine des pièces jointes d'abord, les documents ensuite. Le branchement
 attend l'arrivée dans `main` de la deuxième demande de `partage-coupe`.
 
-**État** : les demandes 1, 2 et 3 sont écrites. La première couvre le module, la clé, le format, la table, l'effacement, la sauvegarde,
+**État** : les quatre demandes sont écrites. La première couvre le module, la clé, le format, la table, l'effacement, la sauvegarde,
 les contenus joints, les versions, les modèles et les fichiers d'origine des documents. La deuxième couvre le passage des fichiers déjà
 là, les fichiers que rien ne cite, `fichiers-verifies.json` et les dossiers temporaires. La troisième couvre le dossier du projet : voir « Les anciennes versions » dans
-[CLE_ET_COPIE_DU_PROJET.md](../formats/CLE_ET_COPIE_DU_PROJET.md). Limites :
+[CLE_ET_COPIE_DU_PROJET.md](../formats/CLE_ET_COPIE_DU_PROJET.md). La quatrième couvre le son, pendant l'enregistrement compris, et les fichiers
+importés. Limites :
 
 - Un fichier posé par une restauration est en clair jusqu'au passage qui suit l'ouverture. Si un dossier commun est réglé, il se lit dans l'Espace de travail,
   mais ni l'ouverture ni la liste des fichiers à vérifier ne le contrôle avant ce passage.
@@ -282,6 +283,8 @@ là, les fichiers que rien ne cite, `fichiers-verifies.json` et les dossiers tem
 - Un lien posé à la place d'un contenu chiffré est dit « absent ».
 - Une copie prêtée demande de la place sur le disque du dossier temporaire, autant que le fichier. Choisir un dossier commun les prête toutes
   à la fois : il y faut la taille des anciennes versions, le temps du changement.
+- Un son en cours, resté en clair d'une version d'avant, l'est jusqu'à ce que la personne le garde ou le supprime.
+- Le son du micro est écrit deux fois à l'arrêt : il faut sur le disque la place d'un second exemplaire, le temps du rangement.
 - **La clé du magasin ne change jamais**, même avec un nouveau mot de passe ou une clé de la base renouvelée. Une vieille sauvegarde et son
   mot de passe la donnent : avec un accès au dossier de l'Espace de travail, elle ouvre encore tous les fichiers gardés, neufs compris.
 

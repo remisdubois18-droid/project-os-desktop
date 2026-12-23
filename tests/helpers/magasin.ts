@@ -95,3 +95,59 @@ export function originalSurDisque(app: Application, versionId: string): string {
   const s = app.requireSession();
   return fichierGarde(s, (s.db as Db).get<{ sha256: string }>("SELECT sha256 FROM stored_contents WHERE use = 'document_original' AND owner_id = ?", versionId)!.sha256);
 }
+
+/** Contenu gardé sous cette empreinte, ou encore en clair à sa place `rel` ; `null` : ni l'un ni l'autre. */
+function octetsGardes(app: Application, { rel, sha256 }: { rel: string; sha256: string }): Buffer | null {
+  const s = app.requireSession();
+  const kept = keptContentsOf(s.db as Db)!;
+  const clear = join(s.info.directory, ...rel.split('/'));
+  if (kept.holds(sha256)) return readFileSync(kept.pathOf(sha256, 'contenu'));
+  return existsSync(clear) ? readFileSync(clear) : null;
+}
+
+const sonCite = (app: Application, recordingId: string): { rel: string; sha256: string } => (app.requireSession().db as Db).get<{ rel: string; sha256: string }>('SELECT file_path AS rel, sha256 FROM recordings WHERE id = ?', recordingId)!;
+
+/** Son de cet enregistrement, tel que l'application le lit ; `null` : il n'est plus sur ce poste. */
+export const octetsDuSon = (app: Application, recordingId: string): Buffer | null => octetsGardes(app, sonCite(app, recordingId));
+
+/** Fichier chiffré du son de cet enregistrement. */
+export const sonSurDisque = (app: Application, recordingId: string): string => fichierGarde(app.requireSession(), sonCite(app, recordingId).sha256);
+
+/** Remet ce son en clair à sa place d'avant D-500. */
+export function sonEnClair(app: Application, recordingId: string): string {
+  const { rel } = sonCite(app, recordingId);
+  const bytes = octetsDuSon(app, recordingId)!;
+  const clear = join(app.requireSession().info.directory, ...rel.split('/'));
+  rmSync(sonSurDisque(app, recordingId), { force: true });
+  mkdirSync(dirname(clear), { recursive: true });
+  writeFileSync(clear, bytes);
+  return clear;
+}
+
+/** Fichier source gardé avec cet import, tel que l'application le lit ; `null` : il n'est plus sur ce poste. */
+export const octetsImportes = (app: Application, batchId: string): Buffer | null =>
+  octetsGardes(app, (app.requireSession().db as Db).get<{ rel: string; sha256: string }>('SELECT stored_path AS rel, file_sha256 AS sha256 FROM import_batches WHERE id = ?', batchId)!);
+
+/** Noms des contenus rangés dans le magasin, pour vérifier qu'un geste refusé n'y laisse rien. */
+export function contenusGardes(app: Application): string[] {
+  const contents = join(app.requireSession().info.directory, 'files', '.contents');
+  return existsSync(contents) ? readdirSync(contents).sort() : [];
+}
+
+/** Vrai pendant qu'un contenu s'écrit dans le magasin. */
+const depotEnCours = (directory: string): boolean => {
+  const contents = join(directory, 'files', '.contents');
+  return existsSync(contents) && readdirSync(contents).some((name) => name.startsWith('.pos-tmp-'));
+};
+
+/** Attend qu'un contenu s'écrive dans le magasin, pour agir pendant la copie. */
+export async function attendreDepot(directory: string): Promise<void> {
+  for (const end = Date.now() + 20_000; !depotEnCours(directory); await new Promise((r) => setImmediate(r))) if (Date.now() > end) throw new Error('Aucun contenu ne s’écrit dans le magasin.');
+}
+
+/** Sons décodés prêts pour le moteur du poste : dans le dossier privé, ou laissés dans l'Espace de travail par une version d'avant. */
+export function sonsDuMoteur(app: Application): string[] {
+  const s = app.requireSession();
+  const before = join(s.info.directory, 'files', 'recordings', '.local-stt');
+  return [...(existsSync(before) ? readdirSync(before) : []), ...readdirSync(keptContentsOf(s.db as Db)!.privateDir()).filter((name) => name.endsWith('.wav'))];
+}

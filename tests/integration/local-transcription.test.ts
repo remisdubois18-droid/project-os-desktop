@@ -7,7 +7,7 @@
  * Preuve de l'état « testé (tests automatisés du dépôt) » du descripteur (`src/core/providers/catalog.ts`).
  */
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -15,6 +15,7 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { LOCAL_STT_DESTINATION, LOCAL_STT_MODEL_ID, LOCAL_STT_SAMPLE_RATE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
+import { sonsDuMoteur } from '../helpers/magasin';
 
 let root: string;
 let app: BackendApp;
@@ -142,8 +143,7 @@ describe('moteur de transcription local embarqué (R-34)', () => {
     expect(t.text).toContain('transcription locale simulée');
     expect(t.segments[0]).toMatchObject({ startMs: 0, speaker: null });
     // Fichier de travail du moteur effacé après la transcription.
-    const workdir = join(wsDir, 'files', 'recordings', '.local-stt');
-    expect(existsSync(workdir) ? readdirSync(workdir) : []).toEqual([]);
+    expect(sonsDuMoteur(app)).toEqual([]);
   });
 
   it('sans accord d’enregistrement, ou sans consentement explicite, ou sans WAV décodé : refus, rien n’est transcrit', async () => {
@@ -194,8 +194,7 @@ describe('moteur de transcription local embarqué (R-34)', () => {
     });
     const summary = (await app.call('recordings.list', { meetingId })).find((x) => x.id === rec.id);
     expect(summary!.transcripts).toEqual([]);
-    const workdir = join(wsDir, 'files', 'recordings', '.local-stt');
-    expect(existsSync(workdir) ? readdirSync(workdir) : []).toEqual([]);
+    expect(sonsDuMoteur(app)).toEqual([]);
     // L'échec est tracé dans le journal (cause en donnée).
     const failed = (await app.call('history.list', { projectId, limit: 30 })).find((e) => e.entityKind === 'recording_transcript' && e.action === 'failed');
     expect(failed).toBeDefined();
@@ -227,8 +226,7 @@ describe('moteur de transcription local embarqué (R-34)', () => {
       message: expect.stringMatching(/déjà en cours/),
     });
     await expect(first).resolves.toMatchObject({ text: 'transcription locale simulée' });
-    const workdir = join(wsDir, 'files', 'recordings', '.local-stt');
-    expect(existsSync(workdir) ? readdirSync(workdir) : []).toEqual([]);
+    expect(sonsDuMoteur(app)).toEqual([]);
   });
 
   it('délai maximal de la connexion : le processus de travail est arrêté, l’échec est tracé, rien n’est persisté', async () => {
@@ -246,7 +244,6 @@ describe('moteur de transcription local embarqué (R-34)', () => {
     });
     const summary = (await app.call('recordings.list', { meetingId })).find((x) => x.id === rec.id);
     expect(summary!.transcripts).toEqual([]);
-    const workdir = join(wsDir, 'files', 'recordings', '.local-stt');
-    expect(existsSync(workdir) ? readdirSync(workdir) : []).toEqual([]);
+    expect(sonsDuMoteur(app)).toEqual([]);
   });
 });
