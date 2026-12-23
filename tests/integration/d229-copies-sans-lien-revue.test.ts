@@ -229,7 +229,7 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
     chmodSync(v1.absolutePath, 0o644);
     unlinkSync(v1.absolutePath);
     symlinkSync(same, v1.absolutePath);
-    expect(await rejection(app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id }))).toMatchObject({ code: 'NOT_FOUND', message: 'Le fichier de la version 1 est illisible dans l’espace.' });
+    expect(await rejection(app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id }))).toMatchObject({ code: 'NOT_FOUND', message: 'Le fichier de la version 1 est illisible dans l’Espace de travail.' });
     expect((await app.call('documents.get', { documentId: doc.item.id })).versions[0]!.intact).toBe(false);
   });
 
