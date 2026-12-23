@@ -981,7 +981,7 @@ async function acceptProposedDocumentsFolder(db: Db, directory: string, proposed
   const missing = first.path;
   const folder = await checkNewStationFolder(proposed, directory);
   if (!(await folderHoldsDocument(folder, missing))) {
-    throw new PosError('VALIDATION', `Ce dossier ne contient pas les documents de cet espace (fichier attendu : ${expectedFileName(missing.slice(DOCUMENTS_FILES_PREFIX.length))}). Choisissez le dossier partagé où ils sont rangés. Rien n’a été réglé.`, { folder });
+    throw new PosError('VALIDATION', `Ce dossier ne contient pas les documents de cet Espace de travail (fichier attendu : ${expectedFileName(missing.slice(DOCUMENTS_FILES_PREFIX.length))}). Choisissez le dossier partagé où ils sont rangés. Rien n’a été réglé.`, { folder });
   }
   return folder;
 }
