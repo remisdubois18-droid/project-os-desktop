@@ -10,7 +10,7 @@
  * `util/pdf-text.ts`), formats lus par le module Documents (Word, Excel, PowerPoint, OpenDocument, RTF, courriels, Visio…), texte
  * brut (`.txt`, `.md`, `.csv`). Tout autre format, ou toute lecture qui échoue : nom seulement, jamais une erreur.
  */
-import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 import { UUID_PATTERN } from '../../../core/domain/ids';
@@ -29,6 +29,7 @@ const TEXT_MAX = 1_000_000;
 /** Texte gardé au plus pour toutes les pièces de la session (signes, ~400 Mio de chaînes au pire) : au-delà, le nom seul. */
 const TOTAL_MAX = 200_000_000;
 const PLAIN = new Set(['.txt', '.md', '.csv']);
+const READ_NOFOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
 
 /** Où lire les pièces : dossier de l'Espace de travail, et contenus gardés par l'application. */
 export interface AttachmentSpace {
@@ -113,8 +114,15 @@ function readInWorkspace(directory: string, relative: string): Buffer | null {
   const root = realpathSync.native(directory);
   const parent = realpathSync.native(dirname(path));
   if (parent !== join(root, ...dirname(relative).split('/'))) return null;
-  const st = lstatSync(path);
-  return st.isFile() && st.size <= ATTACHMENT_TEXT_MAX_BYTES ? readFileSync(path) : null;
+  // Contrôlé puis lu par la même ouverture. Sous Windows, où l'ouverture suit un lien, `lstat` le refuse d'abord.
+  if (!lstatSync(path).isFile()) return null;
+  const fd = openSync(path, READ_NOFOLLOW);
+  try {
+    const st = fstatSync(fd);
+    return st.isFile() && st.size <= ATTACHMENT_TEXT_MAX_BYTES ? readFileSync(fd) : null;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 const cut = (text: string): string => (text.length > TEXT_MAX ? text.slice(0, TEXT_MAX) : text);
