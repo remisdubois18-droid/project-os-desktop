@@ -1,4 +1,4 @@
-/** SEC-002 : vraie base, vrai fichier et EACCES POSIX ; reprise durable et bilan exact. */
+/** SEC-002 : vraie base, vrai fichier et EACCES POSIX ; reprise durable et bilan exact. Sons en clair, d'avant D-500. */
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -10,6 +10,8 @@ vi.mock('node:fs', async (importOriginal) => {
 });
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { SEAL_PACE } from '../../src/backend/workspace/seal-existing';
+import { sonEnClair } from '../helpers/magasin';
 const nativeFs = await vi.importActual<typeof import('node:fs')>('node:fs');
 
 let root: string;
@@ -18,7 +20,10 @@ let ws: string;
 let meetingId: string;
 let now: Date;
 const changedDirs: string[] = [];
+const rythme = { ...SEAL_PACE };
+let sons = 0;
 beforeEach(async () => {
+  SEAL_PACE.startMs = 3_600_000;
   root = mkdtempSync(join(tmpdir(), 'audit-audio-purge-'));
   ws = join(root, 'espace');
   now = new Date('2026-10-01T09:00:00Z');
@@ -31,6 +36,7 @@ beforeEach(async () => {
   await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
 });
 afterEach(() => {
+  Object.assign(SEAL_PACE, rythme);
   vi.mocked(fs.rmSync).mockImplementation(nativeFs.rmSync);
   for (const dir of changedDirs.splice(0)) if (existsSync(dir)) chmodSync(dir, 0o700);
   app.dispose();
@@ -38,10 +44,9 @@ afterEach(() => {
 });
 async function imported() {
   const source = join(root, 'source.wav');
-  writeFileSync(source, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+  writeFileSync(source, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, (sons += 1))]));
   const recording = await app.call('recordings.importAudio', { meetingId, sourcePath: source });
-  const row = app.requireSession().db.get<{ file_path: string }>('SELECT file_path FROM recordings WHERE id = ?', recording.id)!;
-  return { recording, file: join(ws, row.file_path) };
+  return { recording, file: sonEnClair(app, recording.id) };
 }
 async function expired() {
   now = new Date('2026-10-12T09:00:00Z');

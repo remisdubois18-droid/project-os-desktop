@@ -457,6 +457,9 @@ const INTEGRATED: Record<string, string> = {
   'projectcopy.0005_renewal': 'cf7cbb244b2c8d22a225cfa5a8bce82ef82c7f79eec3eb911534138e48679c68',
   // D-500, magasin-chiffre, troisième demande : anciennes versions des documents déposées dans le dossier.
   'projectcopy.0006_versions': '8570cd3cd9bd8a4c05d9f6461cbc99768bb90169a24fc8f19efef9c1f9bb0f39',
+  // D-500, magasin-chiffre, quatrième demande : son des réunions et fichiers importés dans le magasin.
+  'recordings.0015_contents': '9821d6430c336aa041e72c9a103512db541a2ce23ec4cf1c9df14bf4a294f236',
+  'imports.0005_contents': 'a0c176868c9b091d4b22c21ab079737aa817383a7afe4d71b4a8bac628d8063c',
 };
 
 /**

@@ -106,10 +106,12 @@ function legacyBase(): SqliteDb {
 const columns = (db: SqliteDb, table: string) => db.all<{ name: string }>('SELECT name FROM pragma_table_info(?)', table).map((c) => c.name);
 
 describe('D-460 : colonnes du compte de l’auteur retirées par migration', () => {
-  it('les migrations de D-460 sont les dernières de leur module', () => {
+  /** Migrations ajoutées depuis, qui ne touchent pas aux colonnes retirées. */
+  const LATER = ['recordings.0015_contents'];
+  it('les migrations de D-460 suivent toutes les précédentes de leur module', () => {
     for (const id of NEW) {
       const mod = BACKEND_MODULES.find((m) => id.startsWith(`${m.id}.`))!;
-      const ids = (mod.migrations ?? []).map((m) => m.id);
+      const ids = (mod.migrations ?? []).map((m) => m.id).filter((m) => !LATER.includes(m));
       const mine = NEW.filter((n) => ids.includes(n));
       expect(ids.slice(-mine.length), id).toEqual(mine);
     }

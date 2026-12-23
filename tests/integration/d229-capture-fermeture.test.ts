@@ -7,12 +7,14 @@
  * 2. l'écrivain du fichier partiel est fermé (aucun descripteur ouvert jusqu'au ramasse-miettes) ;
  * 3. à la réouverture, la capture est « interrompue » et son fichier partiel est gardé, entier (reprise sans perte).
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
+import { octetsDuSon } from '../helpers/magasin';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
 
@@ -131,13 +133,14 @@ describe('D229-CAPTURE-FERMETURE : fermeture de l’espace pendant une capture',
     const st = await app.call('recordings.meeting', { meetingId });
     expect(st.captures).toEqual([expect.objectContaining({ id: c.id, status: 'interrupted', bytes: 500, keepable: true })]);
     expect(partialOf(meetingId, c.id)).toBe(partial);
-    expect(Buffer.compare(readFileSync(partial!), Buffer.concat([first, second]))).toBe(0);
+    expect(keptContentsOf(app.requireSession().db)!.captureSize(partial!)).toBe(500);
     const history = (await app.call('history.list', { limit: 200 })).filter((e) => e.entityKind === 'recording_capture' && e.entityId === c.id).map((e) => e.action);
     expect(history).toContain('interrupted');
     // Reprise : la partie synchronisée devient un enregistrement, octet pour octet.
     expect((await app.call('recordings.recoverCapture', { captureId: c.id, keep: true })).status).toBe('recovered');
     const rec = (await app.call('recordings.meeting', { meetingId })).recordings;
     expect(rec).toEqual([expect.objectContaining({ size: 500, fileName: expect.stringMatching(/partielle\.webm$/) })]);
+    expect(octetsDuSon(app, rec[0]!.id)).toEqual(Buffer.concat([first, second]));
     expect(partialOf(meetingId, c.id)).toBeNull();
   });
 });

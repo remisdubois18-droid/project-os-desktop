@@ -21,6 +21,9 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { RecordingService } from '../../src/backend/modules/recordings/service';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { ZipReader } from '../../src/backend/util/zip';
+import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
+import { SEAL_PACE } from '../../src/backend/workspace/seal-existing';
+import { attendreDepot, octetsDuSon, sonEnClair, sonSurDisque } from '../helpers/magasin';
 import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 
 const KEY = 'sk-transcription-SIMULEE-QXZW-0001';
@@ -40,6 +43,7 @@ let failBefore: boolean;
 let beforeTranscribe: (() => Promise<void>) | null;
 
 beforeAll(async () => {
+  SEAL_PACE.startMs = 3_600_000; // un son remis en clair par un essai y reste
   server = await startSimulatedAssistantServer({ key: KEY });
 });
 afterAll(() => server.close());
@@ -171,7 +175,8 @@ describe('UC-30 : accord avant tout enregistrement', () => {
     const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
     const source = readFileSync(audio);
     expect(rec).toMatchObject({ meetingId, projectId, meetingTitle: 'Comité de pilotage', fileName: 'comite.wav', mimeType: 'audio/wav', size: source.length });
-    expect(readFileSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toEqual(source);
+    expect(octetsDuSon(app, rec.id)).toEqual(source);
+    expect(existsSync(join(wsDir, 'files', 'recordings'))).toBe(false); // gardé chiffré, jamais en clair
     st = await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
     expect(st.recordingConsent).toBeNull();
     expect(st.recordings).toHaveLength(1); // retrait : l'audio déjà importé n'est jamais supprimé automatiquement
@@ -224,14 +229,14 @@ describe('UC-30 : accord avant tout enregistrement', () => {
       () => ((importDone = true), { ok: true as const }),
       (e: unknown) => ((importDone = true), { ok: false as const, e }),
     );
-    const dir = join(wsDir, 'files', 'recordings', meetingId);
-    for (let i = 0; i < 5000 && !(existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.project-os-tmp'))); i++) await new Promise((r) => setImmediate(r));
+    await attendreDepot(wsDir);
     await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
     expect(importDone).toBe(false); // le retrait a bien eu lieu pendant la copie
     const outcome = await pImport;
     expect(outcome).toMatchObject({ ok: false, e: { code: 'CONFLICT', message: expect.stringMatching(/a changé pendant l’import/) } });
     expect(await app.call('recordings.list', { meetingId })).toEqual([]);
-    expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
+    expect(readdirSync(join(wsDir, 'files', '.contents'))).toEqual([]);
+    expect(existsSync(join(wsDir, 'files', 'recordings'))).toBe(false);
   });
 });
 
@@ -245,8 +250,7 @@ describe('RW3-M-1 : un seul accord en vigueur', () => {
     writeFileSync(big, content);
     let importDone = false;
     const pImport = app.call('recordings.importAudio', { meetingId, sourcePath: big }).finally(() => (importDone = true));
-    const dir = join(wsDir, 'files', 'recordings', meetingId);
-    for (let i = 0; i < 5000 && !(existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.project-os-tmp'))); i++) await new Promise((r) => setImmediate(r));
+    await attendreDepot(wsDir);
     await expect(app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true })).rejects.toMatchObject({
       code: 'VALIDATION',
       message: expect.stringMatching(/déjà en vigueur.*donné le .* par .*Retirez-le avant d’en consigner un nouveau/),
@@ -808,10 +812,9 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     const e = await config('transcription-external');
     const audioRequests = () => server.requests.filter((x) => x.path.endsWith('/audio/transcriptions')).length;
     const before = audioRequests();
-    const session = (app as unknown as { requireSession(): { db: { get<T>(sql: string, ...p: unknown[]): T | undefined } } }).requireSession();
     const attempt = async (alter: (abs: string) => void) => {
       const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
-      alter(join(wsDir, session.db.get<{ file_path: string }>('SELECT file_path FROM recordings WHERE id = ?', rec.id)!.file_path));
+      alter(sonEnClair(app, rec.id)); // laissé en clair par une version d'avant D-500
       const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
       return app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).then(
         () => 'envoyé',
@@ -875,7 +878,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     await granted();
     const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
     const e = await config('transcription-external');
-    const file = join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`);
+    const file = sonSurDisque(app, rec.id), sealed = readFileSync(file);
     // Remise directe d'un jeton valable après retrait du fichier du disque.
     failBefore = true;
     let pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
@@ -887,7 +890,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
       details: { cause: 'fichier audio introuvable' },
     });
     // Par l'écran : fichier retiré entre le jeton et la remise ; trace `failed` avec la cause exacte.
-    writeFileSync(file, readFileSync(audio));
+    writeFileSync(file, sealed);
     pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
     beforeTranscribe = async () => {
       beforeTranscribe = null;
@@ -976,7 +979,7 @@ describe('conservation (R-31) : séparée, justifiée, aperçu, application expl
     await expect(app.call('recordings.applyRetention', { kind: 'audio', fingerprint: 'autre' })).rejects.toMatchObject({ code: 'CONFLICT' });
     const run = await app.call('recordings.applyRetention', { kind: 'audio', fingerprint: p.fingerprint });
     expect(run).toMatchObject({ kind: 'audio', days: 30, deleted: 1, by: 'Testeur' });
-    expect(existsSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toBe(false);
+    expect(octetsDuSon(app, rec.id)).toBeNull();
     const st = await app.call('recordings.meeting', { meetingId });
     expect(st.recordings[0]!.audioDeletedAt).not.toBeNull();
     expect(st.recordings[0]!.transcripts[0]!.deletedAt).toBeNull();
@@ -994,7 +997,7 @@ describe('conservation (R-31) : séparée, justifiée, aperçu, application expl
     const p = await app.call('recordings.previewRetention', { kind: 'transcript' });
     await app.call('recordings.applyRetention', { kind: 'transcript', fingerprint: p.fingerprint });
     expect(await app.call('recordings.transcript', { id: transcript.id })).toMatchObject({ text: '', segments: [], deletedAt: expect.any(String) });
-    expect(existsSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toBe(true);
+    expect(octetsDuSon(app, rec.id)).toEqual(readFileSync(audio));
   });
 
   it('E5 : transcription effacée par la conservation : absente de tous les fichiers de l’espace après fermeture', async () => {
@@ -1036,7 +1039,7 @@ describe('conservation automatique (mission 3, R-31) : jamais par défaut, activ
     const m = await app.call('recordings.meeting', { meetingId });
     expect(m.recordings[0]!.audioDeletedAt).toBe('2026-11-15T09:00:00.000Z');
     expect(m.recordings[0]!.transcripts[0]!.deletedAt).toBeNull();
-    expect(existsSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toBe(false);
+    expect(octetsDuSon(app, rec.id)).toBeNull();
     const settings = await app.call('recordings.settings');
     expect(settings.retention.audio.lastAutoRun).toEqual({ at: '2026-11-15T09:00:00.000Z', deleted: 1 });
     const events = await app.call('history.list', { limit: 50 });
@@ -1103,9 +1106,9 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     expect(rec).toMatchObject({ meetingId, mimeType: 'audio/webm', size: 1710, fileName: expect.stringMatching(/^capture-.*\.webm$/) });
     // Auteur (ADK9-4, MC30-M-3) : nommé par `created_by` (colonne du compte auteur retirée, D-460).
     expect(app.requireSession().db.get<{ a: string }>('SELECT created_by AS a FROM recordings WHERE id = ?', rec.id)!.a).toBe(app.requireSession().actor.name);
-    const file = join(wsDir, 'files', 'recordings', meetingId);
-    expect(readdirSync(file).filter((f) => f.endsWith('.webm'))).toHaveLength(1);
-    expect(readdirSync(file).some((f) => f.endsWith('.project-os-partial'))).toBe(false);
+    // Son gardé chiffré ; plus rien en clair, ni en cours, à côté.
+    expect(octetsDuSon(app, rec.id)).toEqual(Buffer.concat([webm(1000), chunk(500), chunk(10), chunk(200)]));
+    expect(readdirSync(join(wsDir, 'files', 'recordings', meetingId))).toEqual([]);
     const st = await app.call('recordings.meeting', { meetingId });
     expect(st.captures).toEqual([expect.objectContaining({ status: 'finished', seconds: 8, recordingId: rec.id })]);
     // L'enregistrement capté se transcrit comme un import (accord d'envoi à chaque envoi).
@@ -1306,7 +1309,7 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     app.microphone.armMicrophone('autre-capture', 60_000);
     await expect(app.call('recordings.appendCapture', { captureId: c.id, seq: 1, chunk: chunk(50) })).rejects.toMatchObject({ code: 'CONFLICT' });
     const partial = join(wsDir, 'files', 'recordings', meetingId, partials()[0]!);
-    expect(statSync(partial).size).toBe(100);
+    expect(keptContentsOf(app.requireSession().db)!.captureSize(partial)).toBe(100);
     expect((await app.call('recordings.meeting', { meetingId })).captures[0]).toMatchObject({ bytes: 100, chunks: 1 });
     app.microphone.disarmMicrophone('autre-capture');
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 1, chunk: chunk(50) });
