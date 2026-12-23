@@ -140,6 +140,15 @@ test('Lectures en échec : dites une fois, « Réessayer » rétablit l’écran
     await expect(fenetre.locator('[data-read-failures]')).toHaveCount(0);
     await expect(fenetre.getByRole('button', { name: 'Créer le projet', exact: true })).toBeEnabled();
     await expect(fenetre.getByLabel('Nom du projet')).toHaveValue('Second');
+    // Autre méthode choisie, non lue : la précédente, encore en mémoire, ne permet pas de créer.
+    await fenetre.getByRole('button', { name: 'Retour' }).click();
+    await pannes(app, ['methods.get']);
+    await fenetre.locator('fieldset.method-choices').first().getByRole('radio').and(page.locator(':not(:checked)')).first().check();
+    await fenetre.getByRole('button', { name: 'Continuer' }).click();
+    await expect(fenetre.locator('[data-read-failures]')).toContainText(PHRASE);
+    await expect(fenetre.getByRole('button', { name: 'Créer le projet', exact: true })).toBeDisabled();
+    await expect(fenetre).not.toContainText('Méthode :');
+    await pannes(app, []);
     await fenetre.getByRole('button', { name: 'Annuler' }).click();
     await page.getByRole('button', { name: /Abandonner/ }).click();
 
@@ -148,7 +157,6 @@ test('Lectures en échec : dites une fois, « Réessayer » rétablit l’écran
     await pannes(app, ['extensions.policy']);
     await rubrique(page, 'Extensions');
     const politique = page.locator('.extension-policy');
-    await politique.locator('summary').click();
     await expect(politique).toContainText('Impossible de lire la politique des extensions.');
     await expect(politique.getByRole('checkbox', { name: /Exiger une signature/ })).toBeDisabled();
     await pannes(app, []);

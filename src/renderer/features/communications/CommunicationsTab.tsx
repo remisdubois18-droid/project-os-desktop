@@ -258,7 +258,7 @@ function Editor({
     minutes: used.some((v) => v === 'compte_rendu' || v === 'reunion' || v === 'version_compte_rendu'),
   };
   const wantsAssignee = used.includes('responsable') || used.includes('retards_responsable');
-  const { context, cockpit, published, meetingId, minutesLoading } = useCommunicationContext(ctx, needs, { assignee, meetingId: meetingChoice }, chosen);
+  const { context, cockpit, published, publishedUnread, meetingId, minutesLoading } = useCommunicationContext(ctx, needs, { assignee, meetingId: meetingChoice }, chosen);
   const rendered = useMemo(() => renderCommunication(draft, context, format), [draft, context, format]);
   const assignees = overdueAssignees(cockpit);
 
@@ -345,7 +345,7 @@ function Editor({
         <div className="comm-field">
           <label htmlFor={ids.meeting}>Réunion du compte rendu</label>
           <select id={ids.meeting} value={meetingId ?? ''} onChange={(e) => setMeetingChoice(e.target.value || null)} disabled={published.length === 0}>
-            {published.length === 0 && <option value="">Aucun compte rendu publié</option>}
+            {published.length === 0 && <option value="">{publishedUnread ? 'Comptes rendus non lus' : 'Aucun compte rendu publié'}</option>}
             {published.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.title}

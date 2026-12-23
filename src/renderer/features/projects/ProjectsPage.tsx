@@ -118,7 +118,7 @@ export function ProjectsPage() {
   const searching = searchText.trim() !== '';
   const shown = searching ? listed.filter((p) => matchesProjectSearch(searchText, p)) : listed;
   // Liste complète non lue : la personne ne doit pas croire que l'espace n'a aucun projet.
-  const onlyClosedExist = !everyone.data || everyone.data.some((p) => p.status !== 'active' && p.handedBack === undefined);
+  const onlyClosedExist = (everyone.failed && !everyone.data) || (everyone.data ?? []).some((p) => p.status !== 'active' && p.handedBack === undefined);
   const byId = useMemo(() => new Map((everyone.data ?? []).map((p) => [p.id, p] as const)), [everyone.data]);
   // Liste non lue : tous les favoris sont dits connus, sinon le 31e effacerait les 30 autres (`addFavorite`).
   const knownIds = useMemo(() => new Set(everyone.data ? byId.keys() : marks.favorites), [everyone.data, byId, marks.favorites]);

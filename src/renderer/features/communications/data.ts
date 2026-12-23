@@ -219,5 +219,5 @@ export function useCommunicationContext(
   // l3-5 ; aucun pour un point plus ancien) ; sinon ceux du jour.
   const shownCockpit = useMemo(() => (point ? (point.frozen ? { ...cockpit, ...frozenCockpit(point.frozen, point.snapshot) } : { ...cockpit, overdue: [], blocked: [], pendingDecisions: [] }) : cockpit), [point, cockpit]);
 
-  return { context, cockpit: shownCockpit, published, meetingId, minutesLoading: needs.minutes && (meetings.loading || detail.loading) };
+  return { context, cockpit: shownCockpit, published, publishedUnread: meetings.failed && !meetings.data, meetingId, minutesLoading: needs.minutes && (meetings.loading || detail.loading) };
 }
