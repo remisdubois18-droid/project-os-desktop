@@ -8,16 +8,23 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { PROJECTS_KEY_META } from '../../src/backend/workspace/project-keys';
+import { SEAL_PACE } from '../../src/backend/workspace/seal-existing';
 import { openWorkspaceDbWithPassword, testEnv, type TestEnv } from '../helpers/backend';
 
 const FIXTURES = join(__dirname, '..', 'fixtures', 'espaces-livres');
 const delivered = JSON.parse(readFileSync(join(FIXTURES, '0.9.0.json'), 'utf8')) as { motDePasseEspace: string; motDePasseSauvegarde: string };
 
 let env: TestEnv;
+const rythme = { ...SEAL_PACE };
 beforeEach(() => {
   env = testEnv();
+  // Le passage des anciens fichiers en chiffré (3 s après l'ouverture) a ses essais ; sur un poste lent, il déplacerait ceux d'ici.
+  SEAL_PACE.startMs = 3_600_000;
 });
-afterEach(() => env.cleanup());
+afterEach(() => {
+  Object.assign(SEAL_PACE, rythme);
+  env.cleanup();
+});
 
 function files(root: string, at = ''): Record<string, string> {
   const out: Record<string, string> = {};

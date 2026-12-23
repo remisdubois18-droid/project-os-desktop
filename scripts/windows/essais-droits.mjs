@@ -12,11 +12,12 @@ import { PLAFOND, ignoresParFichier } from '../ci/essais-ignores.mjs';
 /**
  * Essais joués au moins, par fichier : relevé du passage Windows 50317638185 du 18/12/2026 (suite complète en 6 parts, serveur
  * hébergé par GitHub). À monter quand des essais sont ajoutés ; à baisser seulement si des essais sont retirés, jamais parce
- * qu'ils sont ignorés.
+ * qu'ils sont ignorés. Baissés le 23/12/2026 : les trois essais du dossier d'un lot d'import (26 → 25, 22 → 20), retiré avec les
+ * fichiers importés chiffrés (D-500).
  */
 export const JOUES_AU_MOINS = Object.freeze({
-  'tests/integration/d229-copies-sans-lien-r2.test.ts': 26,
-  'tests/integration/d229-copies-sans-lien-revue.test.ts': 22,
+  'tests/integration/d229-copies-sans-lien-r2.test.ts': 25,
+  'tests/integration/d229-copies-sans-lien-revue.test.ts': 20,
   'tests/integration/d234-import-document-sans-lien.test.ts': 149,
   'tests/integration/f1a-deux-espaces.test.ts': 6,
   'tests/integration/f2-liste.test.ts': 23,

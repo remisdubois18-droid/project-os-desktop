@@ -1,5 +1,5 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -129,9 +129,10 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
   const settings = data?.settings ?? null;
 
   const loaded = data !== undefined;
-  // Le formulaire reprend le réglage enregistré quand il change (chargement, enregistrement, retrait).
+  // Le formulaire reprend le réglage enregistré quand il change (chargement, enregistrement, retrait), avant que les champs ne
+  // s'ouvrent à la saisie : un `useEffect` passerait après elle et l'effacerait.
   const savedKey = settings ? JSON.stringify([settings.destination, settings.rhythm, settings.keep]) : 'aucun';
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!data) return;
     setDestination(settings?.destination ?? '');
     setRhythm(settings?.rhythm ?? DEFAULT_RHYTHM);

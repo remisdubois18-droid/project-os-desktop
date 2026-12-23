@@ -27,7 +27,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { FOLDER_CHANGE } from '../../src/backend/shared/documents-copy';
 import type { Binding, DocumentsFolderRefusal } from '../../src/core/contracts/api/documents';
@@ -35,6 +35,9 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { avecDisqueVirtuel, avecDisqueVirtuelParJonction, sauter } from '../helpers/d233-disque-virtuel';
+
+/** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
+vi.mock('../../src/backend/workspace/document-contents', async (original) => ({ ...(await original<typeof import('../../src/backend/workspace/document-contents')>()), storesDocuments: () => false }));
 
 const ON_WINDOWS = process.platform === 'win32';
 const SECRET = 'CONTENU-TEMOIN-HORS-DES-RACINES';
