@@ -122,6 +122,7 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `sauvegarde-ensemble` | un fil | 20 h 48 | 78890c78e |
 | `mots-finaux`, lecture isolée des fichiers reçus | un fil chacun | 23/12, 3 h 01 | 6cbdd919c |
 | `lectures-en-echec`, `cle-des-projets` | un fil chacun | 23/12, 3 h 10 | 1a8256122 |
+| `sauvegarde-partage` | un fil | demandé le 23/12, 4 h 30 | copie du dossier du projet, puis lot 12 |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
@@ -147,6 +148,7 @@ Tranches de la section 10 de l'étude, dans l'ordre prévu :
 | `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé, `partage-coupe` et `sauvegarde-ensemble` | Opus 5.6, élevé |
 | `reprise-projet` | Reprendre un projet depuis son dossier (6), mot de passe d'un projet | `etat-depose`, demandes A et B | Opus 5.6, élevé |
 | `cle-des-projets` | Renouveler la clé des projets : une ancienne sauvegarde n'ouvre plus les copies à venir (limite de D-505) ; page de conception acceptée, D-506 réservé | Demande 217 dans `main` | Opus 5.6, élevé |
+| `sauvegarde-partage` | Une sauvegarde vers un partage ne bloque plus l'application : dernier reste de `partage-coupe` ; l'instantané de la base se prépare sur le poste | Demande 225 dans `main`, et la 224 avant de toucher à l'archive | Opus 5.6, élevé |
 | `mots-finaux` (seconde demande de `mots-messages`) | « Espace de travail », « volets », nom de l'export (1) ; puis guide, RGPD et exploitation (10) | Tout ce qui précède | Opus 5.6, moyen |
 
 Puis l'essai avec le propriétaire, sur un de ses projets et son lecteur réseau (question 8). Fils ouverts le 22/12/2026 à 18 h 02
