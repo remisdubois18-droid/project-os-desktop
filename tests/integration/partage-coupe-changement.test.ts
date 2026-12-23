@@ -3,6 +3,7 @@
  * locale. Un serveur qui se tait arrête le changement en le disant ; pendant la copie, les documents se lisent et rien ne s'y enregistre.
  */
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -206,6 +207,17 @@ describe('changement du dossier des documents', () => {
       await conformes(a);
     });
 
+    it('une copie prêtée retenue par un autre programme : elle seule reste, et part au prêt suivant', async () => {
+      const contents = keptContentsOf(app.requireSession().db as Db)!;
+      const prises = () => readdirSync(contents.privateDir(), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && e.parentPath.includes('copie-'));
+      partage.retenu = (path) => /copie-.*[\\/]v1-[^\\/]*$/.test(path) && path.includes('modeles');
+      await regler(a);
+      expect(prises()).toHaveLength(1);
+      partage.retenu = null;
+      await contents.lendTree([], async () => undefined);
+      expect(prises()).toEqual([]);
+    });
+
     it('une version abîmée dans le magasin : nommée, le réglage attend l’accord ; les autres sont copiées', async () => {
       const { db } = app.requireSession();
       const v = (db as Db).get<{ sha256: string; relative_path: string }>('SELECT sha256, relative_path FROM document_versions LIMIT 1')!;
@@ -233,6 +245,7 @@ describe('changement du dossier des documents', () => {
     it.each([
       ['absent', () => undefined],
       ['vide', () => mkdirSync(a)],
+      ['remplacé par le dossier d’autres documents', () => (mkdirSync(join(a, randomUUID()), { recursive: true }), writeFileSync(join(a, readdirSync(a)[0]!, 'autre.odt'), 'x'))],
       ['remplacé par un dossier qui ne contient qu’un lien', () => (mkdirSync(a), symlinkSync(env.root, join(a, 'ailleurs'), 'junction'))],
     ])('%s : le changement ne passe pas en silence', async (_, prendre) => {
       prendre();
