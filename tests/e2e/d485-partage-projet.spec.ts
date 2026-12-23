@@ -128,7 +128,7 @@ test('deux profils : projet partagé avec un mot de passe, puis clé changée, l
     await expect(share(page)).toContainText('n’écarte pas une personne qui l’a déjà eu');
     await share(page).getByRole('button', { name: 'Changer la clé du projet…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Changer la clé du projet' });
-    await expect(dialog).toContainText('reste lisible pour elle');
+    await expect(dialog).toContainText('restent lisibles pour elle');
     const change = dialog.getByRole('button', { name: 'Changer la clé du projet' });
     await type(dialog, FIRST);
     await change.click();

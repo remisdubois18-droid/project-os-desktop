@@ -94,6 +94,12 @@ export function sidesOf(o: FolderOpened): { sides: number; toChoose: boolean; ch
   return { sides, toChoose, choosesHere: offerHere && toChoose };
 }
 export const unreadableLine = (n: number): string => `${plural(n, 'copie est abîmée, ou vient', 'copies sont abîmées, ou viennent')} d’une personne que vous ne reconnaissez plus : laissée${n > 1 ? 's' : ''} de côté.`;
+/** Un ancien fichier de clé a pu être remis à la place du bon : la reprise le garderait. */
+export const otherKeyLines = (n: number): string[] => [
+  `${plural(n, 'copie de ce dossier ne s’ouvre', 'copies de ce dossier ne s’ouvrent')} pas : la clé du projet a changé.`,
+  'L’ancienne clé est encore dans le dossier, ou y a été remise.',
+  'Il peut donc manquer des changements récents. Si vous reprenez ce projet, changez ensuite sa clé avec « Partager ce projet… ».',
+];
 export const MORE = 'Ce dossier contient beaucoup de copies. Elles n’ont pas toutes été regardées : il peut y en avoir de plus récentes.';
 
 export const MOTIVE_LEAD = 'Ce dossier sert à un autre Espace de travail. Si vous le reprenez, l’autre cessera d’y déposer ses copies et en sera prévenu. Il ne perdra rien.';

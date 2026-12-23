@@ -141,6 +141,7 @@ export class ProjectTakeOver {
         strangers: survey.strangers,
         continuations,
         unreadable: survey.unreadable,
+        otherKey: survey.otherKey,
         more: survey.more,
         hereAt: here?.at ?? null,
         settled: project.mine && here !== null && row !== null && this.sameFolder(row, shown) && continuations.length === 0 && survey.strangers.length === 0,
