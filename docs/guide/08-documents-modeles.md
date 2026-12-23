@@ -9,7 +9,8 @@
 > confirmiez le changement de version dans **Fiche projet**, **Version de la méthode** (« Examiner le passage à la version 1.6.0 ») : rien
 > ne change tout seul, et ce changement n’enlève aucune donnée du projet.
 
-Le type « Document » des méthodes fournies a trois champs facultatifs (rédacteur, échéance, description) et **deux états**,
+Le type « Document » des méthodes fournies a trois champs facultatifs (rédacteur, échéance, description), deux sections repliées
+pour le procès-verbal de mise en production et le dossier d’exploitation dans les versions récentes, et **deux états**,
 « En cours » et « Terminé » : aucun cycle de validation n’est imposé. Vous pouvez en construire un autre dans votre propre
 méthode (rubrique **Méthodes** (partie **Studio**)).
 
@@ -173,10 +174,12 @@ Les deux autres livrables sont le **Relevé de décisions** (liste `decisions` :
 statut ; reliée aux décisions avec le filtre « Tous », elle reprend aussi les décisions prises ou abandonnées) et le
 **Procès-verbal de mise en production**, calqué sur celui de recette (fenêtre, mises en production et changements, retour
 arrière prévu, réserves, visas ; la décision « go » ou « no-go », sa date et les signataires sont saisis par une personne,
-jamais préremplis ni reliés par le nom). Chaque emplacement doit être relié avant de publier ; le type « Document » des
-méthodes fournies n’a pas de champ pour la décision, sa date, les signataires, la fenêtre, etc. : reliez-les à **À rédiger
-dans le document** (voir plus bas) ou ajoutez ces champs au type « Document » dans **Studio** (sur une copie de la
-méthode). Parmi les méthodes fournies, seule « Services et changements » a un type « Mise en production ».
+jamais préremplis ni reliés par le nom). Chaque emplacement doit être relié avant de publier. Dans la version la plus récente de chaque méthode
+fournie ou prête à l’emploi (sauf « Tableau libre »), le type « Document » porte l’objet, la version, la fenêtre, les participants,
+le retour arrière et les réserves du procès-verbal, ainsi que les rubriques du dossier d’exploitation : tout est facultatif. La
+décision, sa date et les signataires n’ont pas de champ : reliez-les à **À rédiger dans le document** (voir plus bas) ou ajoutez
+ces champs dans **Studio** (sur une copie de la méthode). « Services et changements », la Méthode simple et la Méthode par phases
+ont aussi un type « Mise en production », repris dans le tableau du procès-verbal ; ailleurs, ce tableau se remplit à la main.
 
 Depuis le projet, rubrique **Documents**, **Créer un livrable (note de cadrage…)** puis **Créer ce livrable** (note de cadrage,
 relevé de décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
@@ -188,7 +191,7 @@ la **Fiche projet** reprises par le document sont vides, la fenêtre les nomme :
 section concernée (par exemple « Cadrage ») dépliée ; **Générer quand même** les laisse signalées à compléter dans le document.
 La fenêtre **Générer un document** ne s’ouvre que si la génération vous demande une saisie (signataires d’un procès-verbal à
 vérifier, champ obligatoire du document, champs du document que le modèle reprend, comme ceux du dossier d’exploitation de la
-Méthode simple). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
+Méthode simple ou des méthodes prêtes à l’emploi). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
 la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écrire, et dit quoi faire dans **Modèles de documents**.
 
 **Le livrable et son jalon.** Quand la méthode du projet a un type « Livrable » (Méthode par phases, par exemple),

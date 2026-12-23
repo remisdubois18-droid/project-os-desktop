@@ -47,6 +47,8 @@ const FROZEN: Record<string, string> = {
   'builtin.simple@1.13.0': '922ad4004d46673065a7661380d1ed22b5ad6fd71895abf0da4d0c0d033d47f9',
   // Audit du 2026-12-21, chantier documents-types (STU-08) : la 1.11.0 de « par phases » devient figée.
   'builtin.phases@1.11.0': 'd1f30f330fa0f1c14cd83f30e32fa1104bd4acc7f9633b4083ebd3df907b5420',
+  // Suite de STU-08 (2026-12-23) : la 1.1.0 de la méthode vierge devient figée.
+  'builtin.blank@1.1.0': 'a5b8e7a648eab9df11b7c77c5f5b208f4c239c37c61ccb11a3b10002723d9126',
 };
 
 /** Versions courantes (empreinte mise à jour uniquement en même temps que le numéro de version). */
@@ -55,7 +57,8 @@ const CURRENT: Record<string, string> = {
   'builtin.simple@1.14.0': '28e8a6ccae517f247af7aaf9ba57889fd79d350c9c1200ad13094d73f1239914',
   // Même constat, chantier documents-types : mêmes champs du type Document pour la Méthode par phases.
   'builtin.phases@1.12.0': 'd2dc19daba3bede04690b411d37cf9ff80f53ce581f428ab4b0e3cdda19fa8bc',
-  'builtin.blank@1.1.0': 'a5b8e7a648eab9df11b7c77c5f5b208f4c239c37c61ccb11a3b10002723d9126',
+  // Suite de STU-08 (2026-12-23) : mêmes champs pour la méthode vierge.
+  'builtin.blank@1.2.0': '0b21fce9735d307803e976c02761a7e0f20677e5b3b2176f97c39220761526cf',
   // TL1 (2026-10-30) : « Tableau libre » 1.2.0 = 1.0.0 + responsable, début, échéance (1.1.0 jamais diffusée).
   'builtin.board@1.2.0': 'da59472c59cc6bee0903c7ba2960e3d64563b7ca009de3a60fa5b999fa4b7eda',
 };
