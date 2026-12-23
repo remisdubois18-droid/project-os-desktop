@@ -20,8 +20,7 @@
 import { spawn } from 'node:child_process';
 import { runExternal, type ExternalProcessPort } from '../../util/external-process';
 export { batchCommandLine, spawnPlan, type SpawnPlan } from '../../util/external-process';
-import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from '../../util/fs';
-import { tmpdir } from 'node:os';
+import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from '../../util/fs';
 import { basename, delimiter, extname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';
@@ -31,6 +30,7 @@ import { removeWorkDirectory, runInWorkDirectory } from '../../util/files';
 import { isOfficeConverter, locateOffice, officeArgs, officeBaseEnv, officeConvertEnv, officeSaveFormat, officeShell, officeStatusFrom, protectedPresentation } from './office-converter';
 import { openCfb } from '../../../core/documents/cfb';
 import { activeContentOf, reachesOutside, unverifiable } from './origin-mark';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Variable d'environnement qui désigne le convertisseur (`none` : aucun) ; ignorée dans l'application installée (SEC-A-2). */
 export const CONVERTER_ENV = 'PROJECT_OS_CONVERTER';
@@ -312,7 +312,7 @@ async function probe(exe: string): Promise<ConverterStatus> {
   const m = /^(\S+(?: \S+)*?) (\d+(?:\.\d+)+)/.exec(line.trim());
   const name = m ? m[1]! : 'LibreOffice';
   const ver = m ? m[2]! : null;
-  const root = mkdtempSync(join(tmpdir(), WORK_PREFIX));
+  const root = temporaryFolder(WORK_PREFIX);
   const families: Record<ConverterFamily, boolean> = { text: false, spreadsheet: false, presentation: false, drawing: false };
   let failure = '';
   try {
@@ -377,7 +377,7 @@ export async function requireConverter(family: ConverterFamily, what: string): P
 export async function convertFile(exe: string, source: string, target: string, what: string): Promise<Buffer> {
   if (isOfficeConverter(exe)) return convertWithOffice(exe, source, target, what);
   const { value, leftover } = await runInWorkDirectory(
-    mkdtempSync(join(tmpdir(), WORK_PREFIX)),
+    temporaryFolder(WORK_PREFIX),
     async (root) => {
       const w = workLayout(root);
       const ext = extname(source).toLowerCase();
@@ -458,7 +458,7 @@ async function convertWithOfficeNow(path: string, source: string, target: string
     );
   }
   const { value, leftover } = await runInWorkDirectory(
-    mkdtempSync(join(tmpdir(), WORK_PREFIX)),
+    temporaryFolder(WORK_PREFIX),
     async (root) => {
       const inputDir = join(root, 'entree');
       const outputDir = join(root, 'sortie');

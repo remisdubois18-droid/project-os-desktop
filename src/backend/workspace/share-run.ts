@@ -9,8 +9,7 @@
  * Sans dossier partagé en jeu, le service est appelé tel quel.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { ProjectFolderCause } from '../../core/contracts/project-folder';
@@ -30,6 +29,7 @@ import { PENDING_WRITES_DIR, pendingWritesOf, type FileLine, type Owners, type P
 import { projectFoldersOf } from './project-folders';
 import type { WorkspaceSession } from './session';
 import { shareTrafficOf, type ShareTraffic } from './share-traffic';
+import { temporaryFolder } from '../util/private-dir';
 
 /** Essais d'un geste dont le partage a changé pendant qu'il se menait. */
 const ATTEMPTS = 3;
@@ -67,7 +67,7 @@ const scopes = new AsyncLocalStorage<CallScope>();
 /** Repris sur un autre poste, l'Espace de travail se lit encore, mais rien ne s'y écrit : le passage est alors un dossier privé du système. */
 async function withWorkDir<T>(s: WorkspaceSession, use: (path: string) => Promise<T>): Promise<T> {
   if (!s.lockLost) return withPassage(s.info.directory, use);
-  const own = mkdtempSync(join(tmpdir(), 'project-os-passage-'));
+  const own = temporaryFolder('project-os-passage-');
   try {
     return await use(join(own, 'contenu'));
   } finally {

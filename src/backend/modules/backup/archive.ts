@@ -71,6 +71,7 @@ import { copyShared, sharedContents } from './shared-contents';
 import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader, type PosencKeySource } from './crypto';
 import { ensureOpensWithSheet, sheetOfDatabase, type BackupSheet } from './sheet';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
 export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
@@ -675,7 +676,7 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
         if (workDir !== null) return workDir;
         // Copies de travail laissées par un arrêt brutal : des documents en clair, sur le disque du poste.
         cleanStaleTemps(tmpdir(), FOLDERS_TEMP_PREFIX);
-        workDir = mkdtempSync(join(tmpdir(), FOLDERS_TEMP_PREFIX));
+        workDir = temporaryFolder(FOLDERS_TEMP_PREFIX);
         writeMarker(workDir, 'relevé des dossiers de projet');
         return workDir;
       },
@@ -1096,7 +1097,7 @@ export async function inspectArchive(
   dbKey?: (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array,
 ): Promise<VerifiedArchive> {
   cleanStaleTemps(tmpdir(), 'pos-controle-');
-  const work = mkdtempSync(join(tmpdir(), 'pos-controle-'));
+  const work = temporaryFolder('pos-controle-');
   writeMarker(work, 'vérification');
   try {
     return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl, dbKey, decrypt });

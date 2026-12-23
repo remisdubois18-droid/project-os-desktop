@@ -588,6 +588,13 @@ export const coreMigrations: Migration[] = [
       drawContentsKey(db);
     },
   },
+  {
+    id: 'core.0024_stored_contents_owner',
+    description: 'Magasin chiffré (D-500) : contenus retrouvés par ce qui les cite. La copie de sécurité d’avant précède le passage des fichiers existants',
+    up(db) {
+      db.exec('CREATE INDEX stored_contents_owner ON stored_contents (use, owner_id)');
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

@@ -19,6 +19,7 @@ import { requireFullPath, WorkspaceManager, workspaceInfo, type OpeningStep } fr
 import { stationIdIn } from '../workspace/lock';
 import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
+import { ExistingFilesSeal } from '../workspace/seal-existing';
 import { VERIFIED_FILES_FILE, VerifiedFiles } from '../workspace/file-checks';
 import { AppSettingsStore, MAX_RECENT } from './settings';
 import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
@@ -468,6 +469,7 @@ export class BackendApp {
       );
     }
     for (const m of this.modules) m.onWorkspaceReady?.(session, this.contexts.get(m)!);
+    this.sealing = new ExistingFilesSeal(session, async () => !(await this.backupRunning()) && !this.lockBusy());
     for (const l of this.workspaceListeners) l(info);
     return info;
   }
@@ -480,6 +482,8 @@ export class BackendApp {
   }
 
   private detach(): void {
+    this.sealing?.stop();
+    this.sealing = null;
     this.recovery.forget();
     this.batches.reset();
     this.unsubscribeSession?.();
@@ -501,6 +505,13 @@ export class BackendApp {
       if (this.sessionRenewalKeyId) this.keys.release(this.sessionRenewalKeyId);
       this.sessionRenewalKeyId = null;
     }
+  }
+
+  /** Passage au chiffré des fichiers d'avant D-500, pour l'espace ouvert. */
+  private sealing: ExistingFilesSeal | null = null;
+  /** Fin de ce passage (essais). */
+  get filesSealed(): Promise<void> {
+    return this.sealing?.finished ?? Promise.resolve();
   }
 
   private sessionKeyId: string | null = null;

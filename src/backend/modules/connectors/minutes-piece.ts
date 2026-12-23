@@ -15,14 +15,14 @@
  * L'appelant contrôle **avant** d'appeler ici ce qui ne demande aucune lecture (compte, adresses, objet, réunion du
  * projet attendu).
  */
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { M365_ATTACHMENT_MAX_BYTES, type M365MailAttachment } from '../../../core/contracts/api/connectors';
 import type { MeetingDetail, MinutesExport } from '../../../core/contracts/api/meetings';
 import { PosError } from '../../../core/contracts/errors';
 import { sha256 } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Lectures demandées au reste du produit, toujours par l'API (`ctx.app.call`, voir `microsoft/handlers.ts`). */
 export interface MinutesPiecePorts {
@@ -55,7 +55,7 @@ export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string |
   if (!versions.includes(want.version)) throw new PosError('VALIDATION', `La version ${want.version} du compte rendu n’est pas publiée. Rien n’a été envoyé.`);
   const tooBig = (size: number) =>
     new PosError('VALIDATION', `Le compte rendu à joindre pèse ${size.toLocaleString('fr-FR')} octets : au-delà de 2 Mo, Project OS ne le joint pas (il n’envoie pas en plusieurs morceaux). Rien n’a été envoyé.`);
-  const dir = mkdtempSync(join(tmpdir(), 'pos-m365-cr-'));
+  const dir = temporaryFolder('pos-m365-cr-');
   try {
     const out = await ports.exportMinutes({ meetingId, version: want.version, format: want.format, targetPath: join(dir, `compte-rendu.${want.format}`) });
     // Seul un fichier écrit dans le dossier de travail créé ici est lu (jamais un chemin rendu d'ailleurs).

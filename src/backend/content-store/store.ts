@@ -79,14 +79,15 @@ import {
   type Purpose,
   type Walk,
 } from '../util/ancestry';
-import { removeTreeSync } from '../util/files';
+import { removeTreeSync, requireConfinedPath } from '../util/files';
 import { closeSync as closeSource, fstatSync as statSource, openSync as openSource, readAsync as readSource } from '../util/fs';
 import { sha256File } from '../util/hash';
 import { attachKeptSource, keptPath, type KeptReader, type KeptSource } from '../util/kept-files';
 import { LENT_PREFIX, PrivateDir, removeWhatCan } from '../util/private-dir';
 import { releaseBlock } from '../util/sealed-blocks';
 import type { ContentsKey } from '../workspace/contents-key';
-import { isAltered, UNREADABLE, type KeptContents } from '../workspace/kept-contents';
+import { isAltered, UNREADABLE, type KeptContents, type UncitedFile } from '../workspace/kept-contents';
+import type { KnownContents } from '../workspace/stored-contents';
 import { CONTENTS_DIR_NAME, isReservedFilesEntry, isShortNameAlias, isUnderContentsDir, resolvedFilesSegment, SEALED_CONTENT_SUFFIX, workspacePaths } from '../workspace/layout';
 import { bufferBytes, sealStored, sourceBytes, STORED_BLOCK_BYTES, storedError, storedName, StoredReader } from './sealed-content';
 
@@ -188,22 +189,33 @@ async function measure(fd: number, limit: number | null): Promise<{ sha256: stri
  */
 async function writeBlocks(blocks: Iterable<Buffer>, to: string, finalMode: number): Promise<WrittenTemp> {
   const steps = writing(blocks, to, finalMode);
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-    await new Promise<void>((resolve) => setImmediate(resolve));
+  let step = steps.next();
+  while (!step.done) {
+    let failed: unknown = null;
+    if (step.value === null) await breath();
+    else await flushed(step.value).catch((e: unknown) => (failed = e));
+    step = failed === null ? steps.next() : steps.throw(failed);
   }
+  return step.value;
 }
+/** Rend la main. */
+const breath = () => new Promise<void>((resolve) => setImmediate(resolve));
+/** Vider un gros fichier sur un disque lent prend des secondes : pas pendant que l'application attend. */
+const flushed = (fd: number) => new Promise<void>((resolve, reject) => fs.fsync(fd, (e) => (e ? reject(e) : resolve())));
 /** La même écriture, sans rendre la main. */
 function writeBlocksSync(blocks: Iterable<Buffer>, to: string, finalMode: number): WrittenTemp {
   const steps = writing(blocks, to, finalMode);
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
+    if (step.value !== null) fsyncSync(step.value);
   }
 }
-/** Chaque bloc de `blocks` est écrit puis rendu à la mémoire : celui qui les donne ne les relit pas. */
-function* writing(blocks: Iterable<Buffer>, to: string, finalMode: number): Generator<void, WrittenTemp> {
+/**
+ * Chaque bloc de `blocks` est écrit puis rendu à la mémoire : celui qui les donne ne les relit pas. Rend `null` entre deux blocs, puis le
+ * descripteur que l'appelant vide sur le disque.
+ */
+function* writing(blocks: Iterable<Buffer>, to: string, finalMode: number): Generator<number | null, WrittenTemp> {
   const fd = openSync(to, 'wx', 0o600);
   try {
     const created = lstatBig(to);
@@ -211,9 +223,9 @@ function* writing(blocks: Iterable<Buffer>, to: string, finalMode: number): Gene
       let off = 0;
       while (off < chunk.length) off += writeSync(fd, chunk, off, chunk.length - off);
       releaseBlock(chunk);
-      yield;
+      yield null;
     }
-    fsyncSync(fd);
+    yield fd;
     fchmodSync(fd, finalMode);
     const st = fstatSync(fd, { bigint: true });
     return { dev: st.dev, ino: st.ino, named: created?.isFile() && created.size === 0n && created.nlink === 1n ? { dev: created.dev, ino: created.ino } : null };
@@ -638,6 +650,93 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     }
   }
 
+  async sealExisting(sha256: string, places: readonly string[], atCalm: (gesture: () => void) => Promise<boolean>): Promise<number> {
+    const same: { path: string; stamp: string; size: number }[] = [];
+    for (const path of places) {
+      const seen = await this.clearCopy(path, sha256);
+      if (seen !== null) same.push({ path, ...seen });
+    }
+    if (same.length === 0) return 0;
+    const ready = this.readyToWrite();
+    const content = { sha256, size: same[0]!.size };
+    let tmp: string | null = null;
+    let written: WrittenTemp | null = null;
+    try {
+      if (!(await this.yieldsWhole(ready.key, this.sealedPath(ready.key, sha256), content))) {
+        const src = openSync(same[0]!.path, READ_NOFOLLOW);
+        try {
+          tmp = this.tempPath();
+          written = await writeBlocks(sealStored(ready.key, content, sourceBytes(src)), tmp, STORED_MODE);
+        } finally {
+          closeSync(src);
+        }
+        // Relue avant de retirer la seule autre copie.
+        if (!(await this.yieldsWhole(ready.key, tmp, content))) throw storedError('altered');
+      }
+      let removed = 0;
+      await atCalm(() => {
+        if (written !== null) this.publish(tmp!, written, sha256, ready);
+        for (const { path, stamp } of same) {
+          if (stampOf(path) === stamp && this.isInside(path)) removeTemporary(path);
+          if (lstatOrNull(path) === null) removed += 1;
+        }
+      });
+      return removed;
+    } catch (e) {
+      // Changé pendant qu'il était chiffré : il reste.
+      if (isAltered(e)) return 0;
+      throw e;
+    } finally {
+      if (tmp !== null) removeTemporary(tmp);
+    }
+  }
+
+  /** Aucun lien ne mène à cette place, dans l'Espace de travail. */
+  private isInside(path: string): boolean {
+    try {
+      requireConfinedPath(path, dirname(this.files));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Le fichier en clair à cette place, s'il porte ce contenu et n'a pas changé pendant sa lecture ; sinon `null`. */
+  private async clearCopy(path: string, sha256: string): Promise<{ stamp: string; size: number } | null> {
+    const stamp = stampOf(path);
+    if (stamp === null || !this.isInside(path)) return null;
+    let fd: number;
+    try {
+      fd = openSync(path, READ_NOFOLLOW);
+    } catch {
+      return null; // parti, ou retenu par un autre programme : au passage suivant
+    }
+    try {
+      if (!fstatSync(fd).isFile()) return null;
+      const got = await measure(fd, null);
+      return got.sha256 === sha256 && stampOf(path) === stamp ? { stamp, size: got.size } : null;
+    } finally {
+      closeSync(fd);
+    }
+  }
+
+  /** Le fichier chiffré `path` rend ce contenu, en entier. */
+  private async yieldsWhole(key: ContentsKey, path: string, { sha256, size }: { sha256: string; size: number }): Promise<boolean> {
+    if (!lstatOrNull(path)?.isFile()) return false;
+    let read = 0;
+    try {
+      for (const block of this.read({ path, key }, sha256)) {
+        read += block.length;
+        releaseBlock(block);
+        await breath();
+      }
+    } catch (e) {
+      if (isAltered(e)) return false;
+      throw e;
+    }
+    return read === size;
+  }
+
   /** `expected` : la taille du contenu ; sans elle, celle que porte le fichier chiffré. */
   private isSealedWhole(key: ContentsKey, sha256: string, expected?: number): boolean {
     const path = this.sealedPath(key, sha256);
@@ -833,6 +932,32 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     for (const path of paths) removeTemporary(path);
     if (paths.length === 0) return 'none';
     return paths.some((path) => lstatOrNull(path) !== null) ? 'left' : 'removed';
+  }
+
+  clearNames(): string[] {
+    return this.names().filter((name) => SHA256_HEX.test(name));
+  }
+
+  private names(): string[] {
+    this.requireRoot(false);
+    return lstatOrNull(this.root) === null ? [] : readdirSync(this.root);
+  }
+
+  uncited({ cited, disputed }: KnownContents, before: number): UncitedFile[] {
+    const key = this.key();
+    const sealed = (known: ReadonlySet<string>) => new Set(key === null ? [] : [...known].map((sha256) => `${storedName(key, sha256)}${SEALED_CONTENT_SUFFIX}`));
+    const [citedNames, disputedNames] = [sealed(cited), sealed(disputed)];
+    const out: UncitedFile[] = [];
+    for (const name of this.names()) {
+      if (cited.has(name) || citedNames.has(name) || !(SHA256_HEX.test(name) || name.endsWith(SEALED_CONTENT_SUFFIX))) continue;
+      const st = lstatOrNull(join(this.root, name));
+      if (st?.isFile() && Math.max(st.mtimeMs, st.ctimeMs) < before) out.push({ name, bytes: st.size, disputed: disputed.has(name) || disputedNames.has(name) });
+    }
+    return out;
+  }
+
+  removeFile(name: string): boolean {
+    return basename(name) === name && removeTemporary(join(this.root, name));
   }
 
   close(): void {

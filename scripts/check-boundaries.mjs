@@ -124,7 +124,7 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/workspace/manager.ts', to: 'node:fs', names: ['chmodSync', 'existsSync', 'mkdirSync', 'readdirSync', 'rmSync', 'statSync'] },
   { from: 'backend/workspace/pending-writes.ts', to: 'node:fs', names: ['createReadStream', 'createWriteStream', 'existsSync', 'mkdirSync', 'readdirSync', 'readFileSync', 'renameSync', 'rmSync', 'writeFileSync'] },
   { from: 'backend/workspace/pending-writes.ts', to: 'node:fs/promises', names: ['open'] },
-  { from: 'backend/workspace/share-run.ts', to: 'node:fs', names: ['chmodSync', 'copyFileSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'renameSync', 'rmSync'] },
+  { from: 'backend/workspace/share-run.ts', to: 'node:fs', names: ['chmodSync', 'copyFileSync', 'lstatSync', 'mkdirSync', 'renameSync', 'rmSync'] },
   // Fichier de projet choisi, déjà apporté sur le poste ; fichiers de l'Espace de travail.
   { from: 'backend/modules/projectfile/read.ts', to: 'node:fs', names: ['constants', 'Stats'] },
   { from: 'backend/modules/projectfile/read.ts', to: 'node:fs/promises', names: ['FileHandle', 'lstat', 'open'] },
