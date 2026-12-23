@@ -12,6 +12,8 @@ export class PartageMuet {
   delaiMs = 0;
   /** Le serveur se tait à ce geste. */
   muetA: GestureName | null = null;
+  /** Ce seul geste reste sans réponse ; les autres en reçoivent une. */
+  muetSi: ((geste: string) => boolean) | null = null;
   /** Ce geste-là va quand même au bout : le serveur l'a fait, seule sa réponse manque. */
   faitQuandMeme = false;
   /** Le serveur répond, mais refuse ce geste (fichier tenu par un logiciel). */
@@ -29,13 +31,14 @@ export class PartageMuet {
     let bloque = false;
     const vrai = launchHere({
       message: (m) => (bloque ? undefined : events.message(m)),
-      ended: (e) => (bloque ? void this.fins.push(() => events.ended(e)) : events.ended(e)),
+      ended: (e) => (bloque && this.muet ? void this.fins.push(() => events.ended(e)) : events.ended(e)),
     });
     return {
       send: (m) => {
         const ici = 'do' in m && inspect(m.args, { depth: 6, maxStringLength: null }).includes(this.racine);
         if (ici) this.gestes.push(m.do);
         if (ici && m.do === this.muetA) this.muet = true;
+        if (ici && 'do' in m && this.muetSi?.(m.do)) return;
         if (ici && this.muet) {
           bloque = true;
           if (this.faitQuandMeme) vrai.send(m);
