@@ -10,13 +10,14 @@
  * - espace d'équipe simulé : un compte sans droit d'écriture sur les enregistrements est refusé.
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { PosError } from '../../src/core/contracts/errors';
+import { octetsDuSon } from '../helpers/magasin';
 import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { TEAMS_RECENT, teamsDocx } from '../helpers/teams-docx';
 
@@ -371,14 +372,13 @@ describe('RD-4d — son non gardé après la transcription', () => {
     const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id, language: 'fr' });
     return { rec, e, pv, send: { recordingId: rec.id, configId: e.id, language: 'fr', fingerprint: pv.fingerprint, consent: true } };
   }
-  const audioFile = (rec: { id: string }) => join(wsDir, db().get<{ file_path: string }>('SELECT file_path FROM recordings WHERE id = ?', rec.id)!.file_path);
 
   it('supprimé après un succès : le texte reste ; badge « après la transcription » ; Journal', async () => {
     const { rec, send } = await imported();
-    expect(existsSync(audioFile(rec))).toBe(true);
+    expect(octetsDuSon(app, rec.id)).toEqual(readFileSync(audio));
     const t = await call('recordings.transcribe', { ...send, dropAudio: true });
     expect(t.text).toContain('Bonjour à tous.');
-    expect(existsSync(audioFile(rec))).toBe(false);
+    expect(octetsDuSon(app, rec.id)).toBeNull();
     const after = (await app.call('recordings.list', { meetingId }))[0]!;
     expect(after).toMatchObject({ audioDeletedBy: 'after_transcription', audioPurgePending: false });
     expect(after.audioDeletedAt).not.toBeNull();
@@ -403,13 +403,13 @@ describe('RD-4d — son non gardé après la transcription', () => {
     const { rec, send, e } = await imported();
     server.set({ mode: 'server-error' });
     await expect(call('recordings.transcribe', { ...send, dropAudio: true })).rejects.toBeTruthy();
-    expect(existsSync(audioFile(rec))).toBe(true);
+    expect(octetsDuSon(app, rec.id)).toEqual(readFileSync(audio));
     server.set({ mode: 'ok' });
     beforeTranscribe = async () => {
       throw new PosError('CANCELLED', 'Annulée (essai).');
     };
     await expect(call('recordings.transcribe', { ...send, dropAudio: true })).rejects.toMatchObject({ code: 'CANCELLED' });
-    expect(existsSync(audioFile(rec))).toBe(true);
+    expect(octetsDuSon(app, rec.id)).toEqual(readFileSync(audio));
     beforeTranscribe = null;
     afterTranscribe = async () => {
       afterTranscribe = null;
@@ -417,7 +417,7 @@ describe('RD-4d — son non gardé après la transcription', () => {
     };
     const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id, language: 'fr' });
     await expect(call('recordings.transcribe', { ...send, fingerprint: pv.fingerprint, dropAudio: true })).rejects.toMatchObject({ code: 'CONFLICT' });
-    expect(existsSync(audioFile(rec))).toBe(true);
+    expect(octetsDuSon(app, rec.id)).toEqual(readFileSync(audio));
     expect((await app.call('recordings.list', { meetingId }))[0]!.audioDeletedAt).toBeNull();
     expect(db().all('SELECT recording_id FROM recording_audio_purges')).toEqual([]);
   });
@@ -427,7 +427,7 @@ describe('RD-4d — son non gardé après la transcription', () => {
     server.set({ transcript: '' });
     const t = await call('recordings.transcribe', { ...send, dropAudio: true });
     expect(t.text.trim()).toBe('');
-    expect(existsSync(audioFile(rec))).toBe(true);
+    expect(octetsDuSon(app, rec.id)).toEqual(readFileSync(audio));
     expect((await app.call('recordings.list', { meetingId }))[0]!).toMatchObject({ audioDeletedAt: null, audioDeletedBy: null });
     expect(db().all('SELECT recording_id FROM recording_audio_purges')).toEqual([]);
     const ev = db().get<{ data: string }>("SELECT data FROM events WHERE entity_kind = 'recording' AND action = 'audio_kept' AND entity_id = ?", rec.id)!;
@@ -448,6 +448,6 @@ describe('RD-4d — son non gardé après la transcription', () => {
     process.stdout.write(`[r1] refus projet clôturé : ${closed.code} « ${closed.message} »\n`);
     for (const e of [closed, closedImport]) expect(e).toMatchObject({ code: CLOSED.code, message: CLOSED.message });
     expect(audios()).toBe(before);
-    expect(existsSync(audioFile(rec))).toBe(true);
+    expect(octetsDuSon(app, rec.id)).toEqual(readFileSync(audio));
   });
 });

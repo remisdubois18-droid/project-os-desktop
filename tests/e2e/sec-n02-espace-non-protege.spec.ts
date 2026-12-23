@@ -24,7 +24,7 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
   // SEC-N03 : dit dès la phrase d'accueil (D-475) ; texte exact déplié par « Ce que protège ce mot de passe » (F1, D-384).
   await expect(page.getByText('Le mot de passe chiffre leurs données ; les fichiers joints restent lisibles.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Ce que protège ce mot de passe' }).click();
-  await expect(page.getByText('Il ne chiffre pas les fichiers', { exact: false })).toBeVisible();
+  await expect(page.getByText('Il ne chiffre pas tous les fichiers', { exact: false })).toBeVisible();
   await expect(page.getByText('chiffre les données de vos projets', { exact: false })).toBeVisible();
   await page.getByLabel('Nom de l’Espace de travail').fill('Espace de Claire');
   await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
@@ -63,8 +63,8 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const prompt = page.locator('[data-workspace-protect-prompt]');
   await expect(prompt).toBeVisible();
-  await expect(prompt).toContainText('Si vous aviez déjà protégé cet Espace de travail par un mot de passe, ne l’ouvrez pas');
-  await expect(prompt).toContainText('Il ne chiffre pas les fichiers');
+  await expect(prompt).toContainText('Si vous aviez déjà protégé cet espace par un mot de passe, ne l’ouvrez pas');
+  await expect(prompt).toContainText('Il ne chiffre pas tous les fichiers');
   await expect(prompt.getByLabel('Se souvenir sur ce poste')).not.toBeChecked();
   await shot(page, 'sec-n02-espace-non-protege');
   await prompt.getByLabel('Nouveau mot de passe de l’Espace de travail').fill('nouveau-mot-de-passe');

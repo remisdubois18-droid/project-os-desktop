@@ -1,5 +1,6 @@
 /** Schéma du module Import (UC-06). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
+import { citationTriggers } from '../../workspace/stored-contents';
 
 export const importsMigrations: Migration[] = [
   {
@@ -96,6 +97,20 @@ export const importsMigrations: Migration[] = [
     description: 'Import : bilan des liens entre tâches recréés par le lot et identifiants des liens créés',
     up(db) {
       db.exec(`ALTER TABLE import_batches ADD COLUMN links TEXT;`);
+    },
+  },
+  {
+    id: 'imports.0005_contents',
+    description: 'Fichier source de chaque import cité dans la table des contenus (D-500)',
+    up(db) {
+      db.exec(
+        citationTriggers('import_batches', 'imported_file', {
+          sha256: 'file_sha256',
+          size: (row) => `COALESCE(${row}size, 0)`,
+          held: (row) => `${row}stored_path IS NOT NULL AND ${row}file_sha256 IS NOT NULL`,
+          columns: ['stored_path'],
+        }),
+      );
     },
   },
 ];

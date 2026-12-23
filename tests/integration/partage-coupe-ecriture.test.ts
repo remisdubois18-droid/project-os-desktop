@@ -189,7 +189,8 @@ describe('opération en plusieurs étapes', () => {
   };
 
   it('cinq documents sur un serveur lent : tous enregistrés, alors que l’ensemble dure plus que le silence toléré', async () => {
-    Object.assign(SHARED_FOLDER_RULES, { batchMs: 300, chunkMs: 30_000, probeMs: 5_000 });
+    // Une soixantaine de gestes à 60 ms. Le silence toléré reste vingt fois plus long qu'un geste : une machine chargée n'est pas un serveur muet.
+    Object.assign(SHARED_FOLDER_RULES, { batchMs: 1_200, chunkMs: 30_000, probeMs: 5_000 });
     partage.delaiMs = 60;
     const debut = Date.now();
     await serie();

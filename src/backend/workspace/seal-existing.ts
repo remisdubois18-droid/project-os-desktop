@@ -1,6 +1,6 @@
 /**
  * Passage au chiffré des fichiers gardés avant D-500, ou posés en clair par une restauration : versions des documents, modèles, fichiers
- * d'origine, contenus joints. En arrière-plan après l'ouverture, un contenu à la fois. Aucun avancement n'est noté : un fichier est lu dans le
+ * d'origine, contenus joints, sons des réunions, fichiers importés. En arrière-plan après l'ouverture, un contenu à la fois. Aucun avancement n'est noté : un fichier est lu dans le
  * magasin, sinon à sa place d'avant ; arrêté n'importe quand, le passage reprend à l'ouverture suivante.
  *
  * Rien n'est touché dans un dossier commun ni dans celui d'un projet. Un fichier que la base ne cite pas, ou dont le contenu n'est pas celui
@@ -12,7 +12,7 @@ import { SHA256_HEX } from '../../core/contracts/capture';
 import { logTech, systemCodeOf } from '../app/tech-log';
 import type { Db } from '../db/sqlite';
 import { asideContents } from './aside-events';
-import { documentContents } from './document-contents';
+import { documentContents, stationContents } from './document-contents';
 import { fileChecksFinished, forgetRepaired } from './file-checks';
 import { DOCUMENTS_FILES_PREFIX, insideWorkspace } from './integrity';
 import { keptContentsOf, keptName } from './kept-contents';
@@ -29,13 +29,21 @@ const pause = (ms: number) =>
     setTimeout(resolve, ms).unref();
   });
 
+/** Dossiers dont le passage range les fichiers, et combien de leurs niveaux il laisse, même vides : jamais celui du document, où Word écrit. */
+const CLEAR_FOLDERS: readonly (readonly [prefix: string, kept: number])[] = [
+  [DOCUMENTS_FILES_PREFIX, 3],
+  ['files/recordings/', 2],
+  ['files/imports/', 2],
+];
+const folderOf = (rel: string) => CLEAR_FOLDERS.find(([prefix]) => rel.startsWith(prefix));
+
 /** Places, dans l'Espace de travail, où un contenu que la base cite a pu rester en clair. */
 function possiblePlaces(db: Db): Map<string, Set<string>> {
   const places = new Map<string, Set<string>>();
   const add = (sha256: string, rel: string) => {
     if (SHA256_HEX.test(sha256)) places.set(sha256, (places.get(sha256) ?? new Set()).add(rel));
   };
-  for (const { rel, sha256 } of [...documentContents(db), ...asideContents(db)]) if (rel.startsWith(DOCUMENTS_FILES_PREFIX)) add(sha256, rel);
+  for (const { rel, sha256 } of [...documentContents(db), ...stationContents(db), ...asideContents(db)]) if (folderOf(rel)) add(sha256, rel);
   // Gardé en cas de désaccord entre la table et une autre colonne : chiffré comme les autres.
   for (const sha256 of keptContentsOf(db)!.clearNames()) if (contentUse(db, sha256) !== 'free') add(sha256, keptName(sha256));
   return places;
@@ -144,9 +152,10 @@ export class ExistingFilesSeal {
     return true;
   }
 
-  /** Retire les dossiers que le passage vient de vider, jamais celui du document, où Word écrit. */
+  /** Retire les dossiers que le passage vient de vider. */
   private tidy(rel: string): void {
-    for (let dir = rel.split('/').slice(0, -1); rel.startsWith(DOCUMENTS_FILES_PREFIX) && dir.length > 3; dir = dir.slice(0, -1)) {
+    const kept = folderOf(rel)?.[1] ?? Number.POSITIVE_INFINITY;
+    for (let dir = rel.split('/').slice(0, -1); dir.length > kept; dir = dir.slice(0, -1)) {
       try {
         rmdirSync(insideWorkspace(this.s.info.directory, dir.join('/')));
       } catch {

@@ -18,6 +18,7 @@ import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
 import { launch, sandbox } from './app';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { rubrique } from './helpers/espaces';
+import { escapeRegExp } from '../helpers/texte-html';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -103,7 +104,7 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
       await rubrique(nav, 'Projets');
       await rubrique(nav, 'Méthodes');
       await ouvrirToutesLesVersions(page);
-      const modifier = page.getByRole('button', { name: new RegExp(`^Modifier « Volumineuse ${nom === '×1' ? 'x1' : 'x3'} » v${brouillon.version.replace(/\./g, '\\.')}`) }).first();
+      const modifier = page.getByRole('button', { name: new RegExp(`^Modifier « Volumineuse ${nom === '×1' ? 'x1' : 'x3'} » v${escapeRegExp(brouillon.version)}`) }).first();
       ouverture.push(
         await chrono(async () => {
           await modifier.click();
