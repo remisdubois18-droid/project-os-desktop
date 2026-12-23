@@ -2,6 +2,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { reopenWithRecovery } from '../../components/recovery/offer';
 import { RecoverySheetDialog, RenewChoice } from '../../components/recovery/RecoverySheetDialog';
@@ -11,7 +12,7 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, FormField, Modal } from '../../components/ui';
 
 export function RecoveryPanel({ passwordSet }: { passwordSet: boolean }) {
-  const status = useQuery(() => call('workspace.recoveryStatus'), []);
+  const status = useQuery(() => call('workspace.recoveryStatus'), [], exceptProjectContent);
   const [open, setOpen] = useState<'create' | 'remove' | null>(null);
   const sheet = status.data?.sheet ?? null;
   const toast = useToast();

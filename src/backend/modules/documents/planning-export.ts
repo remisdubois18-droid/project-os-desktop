@@ -19,15 +19,15 @@ import { checkFileName } from './export-board';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { planningOf } from './readers';
-import type { DocumentService } from './service';
+import type { Documents } from './on-shares';
 
 const WHAT = 'Export en XML de projet';
 
-export function exportProjectXml(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportProjectXml'>): ApiResult<'documents.exportProjectXml'> {
+export async function exportProjectXml(ctx: ModuleContext, d: Documents, p: ApiParams<'documents.exportProjectXml'>): Promise<ApiResult<'documents.exportProjectXml'>> {
   const session = ctx.requireSession();
   // Destination : aide commune R-41 (jamais dans l'espace ; remplacement seulement s'il est confirmé ; dossier existant).
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le fichier XML de projet exporté', example: 'C:\\Users\\vous\\Documents\\planning.xml' });
-  const v = d.versionFile(p.documentId, p.versionId);
+  const v = await d.versionFile(p.documentId, p.versionId);
   const model = planningOf(v.path, v.fileName, WHAT);
   const w = writeExportFile(target, mspdiXml(model), 'Le fichier XML de projet n’a pas pu être écrit à cet emplacement.');
   return { path: w.path, sha256: w.sha256, size: w.size, version: v.version, tasks: model.tasks.length, resources: model.resources.length, replaced: w.replaced };
@@ -38,11 +38,11 @@ export function exportProjectXml(ctx: ModuleContext, d: DocumentService, p: ApiP
  * document imprimable de Project OS (`planningPrintDocument`), impression par le port du processus principal
  * (`ctx.print`), bornes contrôlées avant l'impression, PDF jamais cru, écriture par l'aide commune R-41.
  */
-export async function exportPlanningPdf(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportPlanningPdf'>): Promise<ApiResult<'documents.exportPlanningPdf'>> {
+export async function exportPlanningPdf(ctx: ModuleContext, d: Documents, p: ApiParams<'documents.exportPlanningPdf'>): Promise<ApiResult<'documents.exportPlanningPdf'>> {
   const what = 'Export du planning en PDF';
   const session = ctx.requireSession();
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le fichier PDF du planning', example: 'C:\\Users\\vous\\Documents\\planning.pdf' });
-  const v = d.versionFile(p.documentId, p.versionId);
+  const v = await d.versionFile(p.documentId, p.versionId);
   const model = planningOf(v.path, v.fileName, what);
   const html = printHtml(planningPrintDocument(model, printedBy(new Date())));
   const pdf = Buffer.from(await ctx.print.htmlToPdf(html, { orientation: 'landscape', pageSize: 'A4' }));

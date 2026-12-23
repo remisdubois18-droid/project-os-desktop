@@ -9,8 +9,9 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
-import { canonicalSpans, normalizeName, normalizeRhythm } from '../../../core/domain/workcal-resolve';
+import { canonicalSpans, normalizeName, normalizeRhythm, sameName } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, selfEntryOf, type PeopleDirectorySource } from '../../../core/people';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
 import { sha256 } from '../../util/hash';
@@ -59,8 +60,18 @@ export class WorkcalService {
    * Qui appelle, et ce qu'il lit des jours des personnes (D-136 Q2). V1 sans équipe (D-313) : la seule personne du poste lit et écrit tout.
    */
   private view(): PeopleView {
-    const self: WorkcalSelf = { name: this.s.actor.name };
-    return { seeAll: true, self };
+    return { seeAll: true, self: this.self() };
+  }
+
+  /** « Moi » est la fiche de la liste des personnes (`selfEntryOf`), comme dans les temps passés : c'est son nom que portent les éléments. */
+  private self(): WorkcalSelf {
+    const profile = this.s.actor.name;
+    const { people } = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+    const entry = selfEntryOf(people, profile);
+    if (!entry) return { name: profile };
+    // Un nom porté par une fiche (la sienne ou celle de quelqu'un d'autre) n'est pas une autre écriture de « moi ».
+    const otherNames = [...new Set([...entry.aliases, profile].map(normalizeName))].filter((n) => n !== '' && !people.some((p) => sameName(p.name, n)));
+    return { name: entry.name, ...(otherNames.length > 0 ? { otherNames } : {}) };
   }
 
   get(): WorkcalState {

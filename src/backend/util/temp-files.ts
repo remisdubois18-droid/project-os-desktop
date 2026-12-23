@@ -9,8 +9,8 @@
  * Limite : le poste est désigné par son nom et par le compte. Deux ordinateurs de même nom et de même compte pourraient se retirer un
  * provisoire en cours : l'écriture échoue alors en le disant, et l'ancien fichier reste intact.
  */
-import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { inView, lstatSync, mkdirSync, readdirSync, statSync, unlinkSync } from './fs';
 import { hostname, userInfo } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -29,8 +29,13 @@ function accountName(): string {
   }
 }
 
-const STATION = createHash('sha256').update(`${hostname()}\0${accountName()}`).digest('hex').slice(0, 8);
+export const STATION = createHash('sha256').update(`${hostname()}\0${accountName()}`).digest('hex').slice(0, 8);
 const OWN = /\.([0-9a-f]{8})-([0-9a-z]+)-([0-9a-z]+)\.project-os-tmp$/;
+/** Tient la place du programme dans un nom provisoire d'une vue ; jamais un numéro de programme. */
+const VIEW = 'vue0vue0vue0';
+/** Une extension peut suivre : un fichier à lire est posé sous celle que son lecteur attend. */
+const VIEW_TEMPORARY = new RegExp(`\\.[0-9a-f]{8}-${VIEW}-[0-9a-z]+\\.project-os-tmp[^\\\\/]*$`);
+export const isViewTemporary = (path: string): boolean => VIEW_TEMPORARY.test(path);
 let count = 0;
 
 /** Provisoires de ce programme qui n'ont pas pu être retirés (partage coupé) : seuls restes de ce programme à reprendre. */
@@ -51,8 +56,14 @@ function shortened(name: string, max: number): string {
 
 /** Nom d'un provisoire neuf, à côté de `target` ; jamais deux fois le même. */
 export function temporaryFor(target: string): string {
-  const tag = `.${STATION}-${process.pid.toString(36)}-${(count++).toString(36)}${TEMP_SUFFIX}`;
+  // Dans une vue, le nom ne dépend que du geste et n'existe jamais sur le disque.
+  const tag = `.${STATION}-${inView() ? VIEW : process.pid.toString(36)}-${(count++).toString(36)}${TEMP_SUFFIX}`;
   return join(dirname(target), `${shortened(basename(target), MAX_NAME - tag.length)}${tag}`);
+}
+
+/** Nom provisoire neuf dans `dir`, qui commence par `start` et ne sert qu'à ce geste. */
+export function freshTemporary(dir: string, start: string): string {
+  return inView() ? temporaryFor(join(dir, start)) : join(dir, `${start}${randomUUID()}${TEMP_SUFFIX}`);
 }
 
 /** Retire un provisoire. S'il ne peut pas l'être (partage coupé), il le sera à la prochaine écriture dans son dossier ou au prochain contrôle. */
@@ -81,6 +92,7 @@ function alive(pid: number): boolean {
  * programme-ci, connus par leur chemin, sont repris aussi dans ses sous-dossiers. Ne lève jamais.
  */
 export function sweepLeftovers(folder: string): void {
+  if (inView()) return; // rien n'est encore écrit sur le disque : le ménage se fait à la publication
   for (const temp of [...leftBehind]) {
     if (!temp.startsWith(folder.endsWith(sep) ? folder : folder + sep)) continue;
     removeTemporary(temp);

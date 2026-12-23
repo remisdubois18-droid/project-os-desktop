@@ -252,7 +252,7 @@ function PointPhotograph({ reportId, projectId, writable }: { reportId: string; 
  * lue par `call` ; une lecture impossible est dite.
  */
 function EditionViewer({ projectId, edition, onClose }: { projectId: string; edition: ReportEdition; onClose(): void }) {
-  const view = useQuery(() => call('documents.viewVersion', { documentId: edition.documentId, versionId: edition.versionId }), [edition.documentId, edition.versionId, projectId]);
+  const view = useQuery(() => call('documents.viewVersion', { documentId: edition.documentId, versionId: edition.versionId }), [edition.documentId, edition.versionId, projectId], undefined, { long: true });
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <ViewerFrame title={`Édition diffusée — ${edition.fileName} (version ${edition.version})`} onClose={onClose}>

@@ -12,7 +12,7 @@
  *
  * Comportement de Windows et d'Office déduit de leur documentation ; non rejoué sous Windows à cette révision.
  */
-import { chmodSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, statSync, writeFileSync } from './fs';
 
 /** Zone d'Internet : la marque posée d'office sur un fichier reçu dont l'origine n'est pas connue. */
 export const INTERNET_ZONE = 3;

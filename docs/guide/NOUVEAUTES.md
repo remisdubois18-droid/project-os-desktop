@@ -556,11 +556,19 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   intact. Après une coupure, vous pouvez enregistrer de nouveau sous le même nom.
 - Serveur de fichiers muet : la liste des projets, les réunions et la fermeture de Project OS n’attendent plus le contrôle du dossier
   d’un projet. Ce dossier est dit « ne répond pas », puis redevient joignable sans relancer l’application.
+- Document enregistré pendant une coupure du serveur : au retour, le dossier et Project OS disent la même chose. Un fichier non
+  confirmé est retiré, et l’ancien contenu revient. Un fichier modifié entre-temps par quelqu’un n’est jamais touché ; le Journal le dit.
+- Projet donné ou rendu pendant une coupure : il est donné tout de suite, avec la mention « Fichier en attente ». Le fichier part tout
+  seul quand le dossier répond de nouveau.
 - Un projet rangé dans son propre dossier y garde aussi une copie complète : tâches, réunions, décisions. Elle se fait toute seule et ne se
   lit pas sans Project OS. La Fiche projet en donne la date, et dit quand elle attend.
 - Temps passés : « moi » est votre fiche de la liste des personnes, comme dans Mon travail, même si elle ne porte pas le nom de votre profil.
   Les temps déjà saisis sur une autre fiche y restent : fusionnez les deux fiches si c’est vous.
 - Export anonymisé : quelques noms y restaient lisibles, ils sont remplacés comme les autres. Par exemple, la personne à qui un projet a été prêté.
+- Gros projets : le Kanban et la Liste s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez, ou avec « Afficher plus ».
+- Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
+- Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.
+  Les absences déjà notées sous un autre nom y restent : l’écran le dit, pour que vous les notiez aussi sur votre fiche.
 
 ## 0.9.0
 

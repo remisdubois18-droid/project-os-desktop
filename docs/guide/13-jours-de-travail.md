@@ -15,6 +15,9 @@ travaillés quand même**, qui s’ouvre de lui-même dès que la personne en a.
 
 - **Qui écrit.** L’application est réservée au chef de projet : vous écrivez les jours de toutes les personnes de l’espace,
   qu’elles aient une fiche ou non.
+- **« Moi ».** La page s’ouvre sur votre fiche de la **Liste des personnes** (celle marquée « C’est moi », sinon celle qui porte le nom
+  de votre profil). Les jours notés sous votre nom de profil ou un ancien nom y restent. L’écran le dit : notez-les aussi sur votre
+  fiche pour qu’ils comptent partout.
 - **Au planning.** Les jours non travaillés d’une personne sont montrés sur la barre de **tout élément dont elle est nommée
   responsable**, pendant la période de cet élément (barre hachurée).
 - **Rythme daté.** Un rythme vaut **à partir de sa date** : le passé garde l’ancien. Un rythme « comme l’équipe » remet les jours de

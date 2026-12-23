@@ -1,7 +1,8 @@
 /** Chargement de données avec rafraîchissement automatique après chaque écriture validée. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../core/contracts/entities';
 import { onAppEvent, toApiError, type ApiError } from './client';
+import { ReadLoop } from './read-loop';
 
 /**
  * État d'une lecture (RCI-03, audit du 21/12/2026) : `loading` tant que rien n'est encore lu, `error` quand la dernière lecture a
@@ -26,49 +27,45 @@ export function queryStatus(q: Pick<QueryState<unknown>, 'data' | 'error' | 'loa
 
 /**
  * Exécute `fetcher` et le réexécute quand `deps` changent ou quand une écriture validée
- * satisfait `refreshOn` (par défaut : toute écriture). Une seule source de vérité : le backend.
+ * satisfait `refreshOn` (par défaut : toute écriture ; voir `refresh.ts`). Une seule source de vérité : le backend.
+ * `everyMs` : au plus une relecture par intervalle, pour un écran coûteux ; `long` : travail long par nature (voir `read-loop.ts`).
  */
 export function useQuery<T>(
   fetcher: () => Promise<T>,
   deps: unknown[],
   refreshOn: (notices: ChangeNotice[]) => boolean = () => true,
+  { everyMs = 0, long = false }: { everyMs?: number; long?: boolean } = {},
 ): QueryState<T> {
   const [data, setData] = useState<T | undefined>(undefined);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
-  const fetcherRef = useRef(fetcher);
-  fetcherRef.current = fetcher;
-  const refreshRef = useRef(refreshOn);
-  refreshRef.current = refreshOn;
-  const generation = useRef(0);
+  const latest = useRef({ fetcher, refreshOn, everyMs, long });
+  latest.current = { fetcher, refreshOn, everyMs, long };
+  const [loop] = useState(
+    () =>
+      new ReadLoop<T>({
+        read: () => latest.current.fetcher(),
+        everyMs: () => latest.current.everyMs,
+        long: () => latest.current.long,
+        started: () => setLoading(true),
+        data: (d) => {
+          setData(d);
+          setError(null);
+        },
+        failed: (e) => setError(toApiError(e)),
+        idle: () => setLoading(false),
+      }),
+  );
 
-  const reload = useCallback(() => {
-    const g = ++generation.current;
-    setLoading(true);
-    fetcherRef.current().then(
-      (d) => {
-        if (g !== generation.current) return;
-        setData(d);
-        setError(null);
-        setLoading(false);
-      },
-      (e) => {
-        if (g !== generation.current) return;
-        setError(toApiError(e));
-        setLoading(false);
-      },
-    );
-  }, []);
-
-  useEffect(reload, deps);
-
+  useEffect(loop.reload, deps);
+  useEffect(() => loop.stop, [loop]);
   useEffect(
     () =>
       onAppEvent('data.changed', (notices) => {
-        if (refreshRef.current(notices)) reload();
+        if (loop.broken || latest.current.refreshOn(notices)) loop.changed();
       }),
-    [reload],
+    [loop],
   );
 
-  return { data, error, loading, status: queryStatus({ data, error, loading }), reload };
+  return { data, error, loading, status: queryStatus({ data, error, loading }), reload: loop.reload };
 }

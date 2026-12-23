@@ -8,6 +8,7 @@ import { MINUTES_LIBRARY_KEY } from '../../../core/documents/library-minutes';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { neverChanges } from '../../api/refresh';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { MOTS } from './mots-modeles';
 import { AssociationFields, type Association } from './AssociationFields';
@@ -212,7 +213,7 @@ function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () =>
 }
 
 function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
-  const lib = useQuery(() => call('documents.library'), []);
+  const lib = useQuery(() => call('documents.library'), [], neverChanges);
   const [open, setOpen] = useState<LibraryEntry | null>(null);
   const { run, error, busy } = useRunner();
   const add = async (key: string) => {
@@ -373,7 +374,7 @@ export function TemplatesPage() {
   const minutesIds = new Set(minutesTemplates.all.map((m) => m.id));
   const current = templates.some((t) => t.id === selected) ? selected : null;
   /** Exemples fournis (bibliothèque) : leur nombre est dit quand l'espace n'a encore aucun modèle (STU-14). */
-  const library = useQuery(() => call('documents.library'), []);
+  const library = useQuery(() => call('documents.library'), [], neverChanges);
   const newRef = useRef<HTMLDetailsElement>(null);
   /**
    * STU-14 (audit du 21/12/2026) : un modèle importé, ajouté ou copié est montré tout de suite : sa fiche vient à l'écran (elle restait

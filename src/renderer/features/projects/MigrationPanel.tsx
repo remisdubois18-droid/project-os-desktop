@@ -19,6 +19,7 @@ import { compareSemver } from '../../../core/domain/semver';
 import { isLibraryKey } from '../../../core/studio/library';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { useLockGuard } from '../../components/leave-guard';
 import { QueryView } from '../../components/query-state';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -160,12 +161,14 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
       return { before: before.definition, diff: diffMethods(before.definition, after.definition) };
     },
     [project.methodKey, project.methodVersion, target.key, toVersion],
+    exceptProjectContent,
   );
   // Impact documentaire (demande D-3) : modèles publiés dont une correspondance casse dans la version cible. Après un
   // changement de méthode, les modèles de l'ancienne méthode ne servent plus à ce projet (limite, demande STU-5 b à SD).
   const documents = useQuery(
     () => (switching ? Promise.resolve([]) : call('documents.checkMethodVersion', { methodKey: project.methodKey, version: toVersion })),
     [project.methodKey, toVersion, switching],
+    exceptProjectContent,
   );
   const [mappings, setMappings] = useState<Record<string, Record<string, string>>>({});
   // Verrouillage de l'espace (FDP-04) : un choix par statut et par élément, listes redessinées à chaque choix.
