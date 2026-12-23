@@ -137,6 +137,7 @@ export const PROJECT_COPY_WAITS = {
   tooBig: 'Ce projet est trop gros pour qu’une copie en soit faite. La dernière copie reste en place.',
   busy: 'L’Espace de travail changeait pendant la copie. Project OS réessaiera au prochain moment calme.',
   notReadBack: 'La copie écrite dans le dossier ne se relit pas. Elle n’est pas comptée. Vérifiez le disque ou le dossier partagé.',
+  asideStays: 'La copie du projet est faite. Mais une copie mise de côté, d’avant une suppression définitive, n’a pas pu quitter le dossier. Project OS réessaiera.',
   failed: 'La copie n’a pas pu se faire. Project OS réessaiera.',
 } as const;
 export type ProjectCopyWait = keyof typeof PROJECT_COPY_WAITS;
@@ -173,8 +174,11 @@ export interface ProjectCopyState {
   formerFiles: number;
   /** Une copie se fait en ce moment. */
   running: boolean;
-  /** Une autre suite de ce projet a été mise de côté, et peut encore être reprise. */
-  keptAside: boolean;
+  /**
+   * Copies mises de côté qui peuvent encore être reprises. `leaves` : celles du dossier d'aujourd'hui, qu'une suppression définitive y
+   * retirera ; `stays` : dossiers que cet Espace de travail ne tient plus, où rien ne les retire.
+   */
+  aside: { leaves: boolean; stays: string[] };
 }
 
 /* ------------------------------------------------------------------ Reprendre un projet depuis son dossier */

@@ -203,12 +203,15 @@ l'autre ; seul le dernier écrit.
 restent au Journal chaîné, dont rien n'est jamais retiré, mais ne comptent plus dans le projet (`project_events_aside`). Le même geste rouvre
 cette copie, « mise de côté », et peut la faire continuer.
 
-**Suppression définitive et copies mises de côté.** Quand la personne supprime quelque chose pour de bon dans le projet, l'écran la prévient, puis
-toutes les copies mises de côté jusque-là quittent le dossier : elles le contiennent peut-être encore. Leur suite ne se reprend plus
-(`dropped`), même si le dossier est absent à ce moment-là ; ses copies partent alors à son retour. Leurs lignes restent au Journal, sauf le contenu
-supprimé, et leurs fichiers dans l'Espace de travail jusqu'à l'effacement du projet. Restent dans le dossier : la copie d'un autre poste que la
-personne a choisi de ne pas reprendre, car elle porte un travail que rien d'autre ne garde ici ; et les copies mises de côté quand la suppression
-vient de la suite reprise, car l'avertissement n'a été montré que sur l'autre poste.
+**Suppression définitive et copies mises de côté.** Quand la personne supprime quelque chose pour de bon dans le projet, l'écran la prévient,
+puis toutes les copies mises de côté jusque-là quittent le dossier : elles le contiennent peut-être encore. Leur suite ne se reprend plus
+(`dropped`), même si le dossier est absent à ce moment-là ; ses copies partent alors à son retour. Une copie tenue par un autre programme est
+dite sur la carte du dossier, et un nouvel essai a lieu dix minutes plus tard. Le dossier vu en entier sans elles, le retrait est fini : une
+copie posée ensuite par un poste qui suit encore cette suite est la sienne, elle reste et se montre. Leurs lignes restent au Journal, sauf le
+contenu supprimé, et leurs fichiers dans l'Espace de travail jusqu'à l'effacement du projet. Restent dans le dossier : la copie d'un autre poste
+que la personne a choisi de ne pas reprendre, car elle porte un travail que rien d'autre ne garde ici ; les copies d'un ancien dossier, ou d'un
+dossier repris par un autre, que l'écran nomme avant la suppression ; et les copies mises de côté quand la suppression vient de la suite reprise,
+car l'avertissement n'a été montré que sur l'autre poste.
 
 Ce qu'une copie ne porte jamais reste sur le poste, et l'écran le compte avant le choix : liens avec un autre projet, brouillons tirés d'un
 enregistrement et place du fichier d'un import (`project_rows_aside`, remis en place si la suite revient), temps, notes privées, affectations et

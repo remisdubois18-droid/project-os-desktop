@@ -804,21 +804,22 @@ describe('ce que l’autre suite n’a pas', () => {
     expect(sql(a.app, 'SELECT 1 FROM project_rows_aside')).toEqual([]);
   });
 
-  it('suppression pour de bon : les copies mises de côté quittent le dossier, celles d’un autre poste y restent', async () => {
+  it('suppression pour de bon : les copies mises de côté quittent le dossier, une fois pour toutes', async () => {
     await deposit(b, projectId);
     await work(a, projectId, 'Par Alice seule');
-    expect(await call(a, 'projectcopy.state', { projectId })).toMatchObject({ keptAside: false });
+    expect(await call(a, 'projectcopy.state', { projectId })).toMatchObject({ aside: { leaves: false, stays: [] } });
     const before = copies();
     await take(a, null);
     const [aside] = copies().filter((name) => !before.includes(name));
     expect(aside).toBeDefined();
-    expect(await deposit(a, projectId)).toMatchObject({ keptAside: true, others: [] });
+    expect(await deposit(a, projectId)).toMatchObject({ aside: { leaves: true, stays: [] }, others: [] });
     expect((await openAll(a, null)).opened.continuations).toMatchObject([{ setAside: true }]);
 
     // Dossier débranché pendant la suppression : la suite ne se reprend déjà plus, et sa copie part au retour du dossier.
+    const kept = readFileSync(join(folder, '.project-os', aside!));
     renameSync(folder, `${folder}-parti`);
     await erase(a, common);
-    expect(await call(a, 'projectcopy.state', { projectId })).toMatchObject({ keptAside: false });
+    expect(await call(a, 'projectcopy.state', { projectId })).toMatchObject({ aside: { leaves: false, stays: [] } });
     renameSync(`${folder}-parti`, folder);
     expect(copies()).toContain(aside);
     expect((await openAll(a, null)).opened.continuations).toEqual([]);
@@ -828,6 +829,61 @@ describe('ce que l’autre suite n’a pas', () => {
     expect(sql(a.app, `SELECT 1 FROM ${ASIDE_TABLE}`).length).toBeGreaterThan(0);
     expect(titles(a, projectId)).toEqual(['Par Bob']);
     intact(a);
+
+    // Un poste qui suit encore cette suite y repose sa copie : c'est la sienne, elle reste et se montre.
+    writeFileSync(join(folder, '.project-os', aside!), kept);
+    await deposit(a, projectId);
+    await work(a, projectId, 'Encore');
+    await deposit(a, projectId);
+    expect(copies()).toContain(aside);
+    expect((await openAll(a, null)).opened.continuations).toMatchObject([{ setAside: true }]);
+  });
+
+  it('copie mise de côté tenue par un autre programme : dite, puis retirée au passage suivant', async () => {
+    await deposit(b, projectId);
+    await work(a, projectId, 'Par Alice seule');
+    const before = copies();
+    await take(a, null);
+    const [aside] = copies().filter((name) => !before.includes(name));
+    await deposit(a, projectId);
+    await erase(a, common);
+    COPY_HOOKS.step = (name, path) => {
+      if (name === 'remove' && path.endsWith(aside!)) throw Object.assign(new Error('tenu'), { code: 'EBUSY' });
+    };
+    try {
+      expect(await call(a, 'projectcopy.update', { projectId })).toMatchObject({ status: 'waiting', waiting: { cause: 'asideStays' } });
+      expect(copies()).toContain(aside);
+    } finally {
+      delete COPY_HOOKS.step;
+    }
+    expect(await deposit(a, projectId)).toMatchObject({ waiting: null });
+    expect(copies()).not.toContain(aside);
+  });
+
+  it('suite mise de côté juste après une suppression pour de bon : la copie d’avant part, celle de la suite reste', async () => {
+    await deposit(b, projectId);
+    const mine = await work(a, projectId, 'Par Alice seule');
+    await call(a, 'projectcopy.update', { projectId });
+    const before = copies();
+    await erase(a, mine);
+    await work(a, projectId, 'Alice ensuite');
+    await take(a, null);
+    const [aside] = copies().filter((name) => !before.includes(name));
+    expect(aside).toBeDefined();
+    const old = before.filter((name) => copies().includes(name));
+    await deposit(a, projectId);
+    expect(copies()).toContain(aside);
+    expect(old.filter((name) => !copies().includes(name))).toHaveLength(1);
+    expect((await openAll(a, null)).opened.continuations).toMatchObject([{ setAside: true }]);
+  });
+
+  it('projet ramené dans l’Espace de travail : la copie mise de côté reste dans l’ancien dossier, et c’est dit avant de supprimer', async () => {
+    await deposit(b, projectId);
+    await work(a, projectId, 'Par Alice seule');
+    await take(a, null);
+    await deposit(a, projectId);
+    await call(a, 'projectfolder.bringBack', { projectId });
+    expect(await call(a, 'projectcopy.state', { projectId })).toMatchObject({ status: 'none', aside: { leaves: false, stays: [folder] } });
   });
 
   it('suppression pour de bon après avoir gardé la sienne : la copie de l’autre, jamais reprise, n’est pas retirée', async () => {

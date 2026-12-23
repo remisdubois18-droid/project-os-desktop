@@ -54,16 +54,31 @@ export const asideContent = (db: Db, eventId: string): string | null => db.get<{
 export function moveAside(db: Db, projectId: string, { back, out }: { back: readonly string[]; out: readonly { id: string; content: string }[] }, at: string): void {
   for (const id of back) db.run(`DELETE FROM ${ASIDE_TABLE} WHERE event_id = ?`, id);
   for (const { id, content } of out) db.run(`INSERT INTO ${ASIDE_TABLE} (event_id, of_project, content_sha256, set_aside_at) VALUES (?, ?, ?, ?)`, id, projectId, content, at);
+  if (out.length === 0) return;
+  // Une copie arrêtée avant une suppression définitive de cette suite n'est peut-être pas encore partie : elle ne se reprend pas non plus.
+  db.run(
+    `UPDATE ${ASIDE_TABLE} SET dropped = 1 WHERE of_project = ?1 AND folder_id IS NULL AND (SELECT seq FROM events e WHERE e.id = event_id) <
+       (SELECT MAX(e.seq) FROM events e JOIN ${ASIDE_TABLE} a ON a.event_id = e.id WHERE a.of_project = ?1 AND a.folder_id IS NULL AND e.entity_kind = 'project' AND e.action = 'purged')`,
+    projectId,
+  );
 }
+
+/** Les suites mises de côté par cette reprise ont leur copie dans ce dossier. */
+export const asideIsIn = (db: Db, projectId: string, folderId: string): void => void db.run(`UPDATE ${ASIDE_TABLE} SET folder_id = ? WHERE of_project = ? AND folder_id IS NULL`, folderId, projectId);
+/** Dossiers où une suite mise de côté peut encore être reprise. */
+export const asideFolders = (db: Db, projectId: string): string[] => db.all<{ id: string }>(`SELECT DISTINCT folder_id AS id FROM ${ASIDE_TABLE} WHERE of_project = ? AND dropped = 0 AND folder_id IS NOT NULL`, projectId).map((r) => r.id);
 
 /**
  * Quelque chose vient d'être supprimé pour de bon : les copies des suites mises de côté jusqu'ici le contiennent peut-être encore. Elles
  * quittent le dossier au prochain passage et ne se reprennent plus. Leurs événements restent au Journal, hors du projet.
  */
-export const dropAside = (db: Db, projectId: string): void => void db.run(`UPDATE ${ASIDE_TABLE} SET dropped = 1 WHERE of_project = ?`, projectId);
+export const dropAside = (db: Db, projectId: string): void => void db.run(`UPDATE ${ASIDE_TABLE} SET dropped = 1 WHERE of_project = ? AND dropped = 0`, projectId);
+/** Derniers événements possibles des copies qui doivent encore quitter le dossier. */
 export const droppedEvents = (db: Db, projectId: string): ReadonlySet<string> => new Set(db.all<{ id: string }>(`SELECT event_id AS id FROM ${ASIDE_TABLE} WHERE of_project = ? AND dropped = 1`, projectId).map((r) => r.id));
-/** Une suite mise de côté peut encore être reprise depuis le dossier. */
-export const hasKeptAside = (db: Db, projectId: string): boolean => db.get(`SELECT 1 AS x FROM ${ASIDE_TABLE} WHERE of_project = ? AND dropped = 0 LIMIT 1`, projectId) !== undefined;
+/** Ce dossier vient d'être regardé en entier : plus aucune copie arrêtée à ces événements n'y est. */
+export function asideHasLeft(db: Db, folderId: string, events: ReadonlySet<string>): void {
+  for (const id of events) db.run(`UPDATE ${ASIDE_TABLE} SET dropped = 2 WHERE event_id = ? AND folder_id = ? AND dropped = 1`, id, folderId);
+}
 
 type Row = Record<string, string | number | null>;
 

@@ -47,7 +47,7 @@ export interface SurveyInput<T> {
   local: ReadonlySet<string>;
   /** Dernier événement d'ici ; `null` : projet inconnu ici. */
   head: string | null;
-  /** Derniers événements des suites qui ne se reprennent plus : leurs copies n'ont pas encore quitté le dossier. */
+  /** Suites qui ne se reprennent plus : leurs copies n'ont pas encore quitté le dossier. */
   dropped: ReadonlySet<string>;
   /** Travail sur une copie lue en entier ; le contenu n'est pas gardé après lui. */
   use: (read: ReadFile, copy: SeenCopy) => Promise<T>;
