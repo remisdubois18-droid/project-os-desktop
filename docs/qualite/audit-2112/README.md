@@ -365,11 +365,18 @@ reporter dans `docs/DECISIONS.md` à l'intégration) :
 
 Lots nouveaux à confier plus tard : contenu des pages de rubriques à rendre dynamique (suite de NOV-05 : pas de long
 texte quand il n'y a aucune donnée) → Mots et messages ou Navigation ; conversion des méthodes au format 2 (STU-05) ;
-NOV-01 point 5 (marqueur du noyau) ; lecture des OneNote, XLSB et de la transcription dans un cadre fermé (suite de
-SAP-06) ; outils RGPD (FDP-08 option A, FDP-09 options A et B : rappel et effacement automatique) ; code du projet devant la
+NOV-01 point 5 (marqueur du noyau) ; lecture des OneNote, XLSB et de la transcription dans un cadre fermé (fait, voir
+« Suite de SAP-06 » ci-dessous) ; outils RGPD (FDP-08 option A, FDP-09 options A et B : rappel et effacement automatique) ; code du projet devant la
 référence dans les écrans (RCD-19), après les demandes de Fiabilité et de Navigation ; interface servie par `app://`
 (SAP-11) ; étude « Espace de travail et dossiers de projet » (lancée, avant FDP-11 et FDP-03) ; nouveaux mots « Espace de
 travail » et « volets » à l'écran et dans l'aide (Mots et messages, après Navigation) ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
+
+Suite de SAP-06 (23/12/2026) : les sections OneNote sous Windows et la conversion XLSB tournent dans des fenêtres cachées en bac
+à sable, comme les PDF (`src/main/sealed-page.ts`) ; sous Linux, OneNote reste confiné par Bubblewrap. La transcription locale
+n'est pas déplacée : le son reçu (MP3, M4A…) est décodé par la fenêtre de l'application, déjà en bac à sable
+(`decodeAudio.ts`) ; le moteur ne reçoit qu'un son brut 16 bits produit par elle, contrôlé avant d'être écrit
+(`localWavProblem`), avec un modèle vérifié par empreinte. Limite restante, proposée en l'état : ce moteur est un module
+natif, qui ne se charge pas dans une page ; son processus garde les droits du compte.
 
 Défauts nouveaux relevés par les chantiers, inscrits dans `docs/STATUS.md` (« Limites connues ») par la vague 5 : Points d'avancement,
 « Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la

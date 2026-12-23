@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { PosError } from '../../../core/contracts/errors';
 import { findActiveContent } from '../../../core/documents/active-content';
 import { attr, elements, innerText, parseXml, rawDepthExceeds, rawNodeCount, rootElement, walk, type XmlElement } from '../../../core/documents/xml';
+import { checkSealedOutcome, checkXlsbPageResult, XLSB_ENGINE_SHA256, XLSB_MAX_OUTPUT_BYTES, XLSB_WORKER_SHA256, type XlsbPageInput } from '../../../core/documents/sealed-readers';
 import { decodeXstring, sharedStrings, workbookSheets } from '../../../core/imports/xlsx';
 import { appIsPackaged } from '../../app/packaged';
 import { readBoundedFile } from '../../util/bounded-file';
@@ -17,11 +18,10 @@ import { ZipReader } from '../../util/zip';
 import { checkMainType, invalidPackage, packageParts, partText, type Entry } from './package';
 
 export const XLSB_LIMITS = Object.freeze({ sourceBytes: 5 * 1024 * 1024, expandedBytes: 20 * 1024 * 1024,
-  outputBytes: 10 * 1024 * 1024, entries: 128, nodes: 200_000, depth: 64, sheets: 8,
+  outputBytes: XLSB_MAX_OUTPUT_BYTES, entries: 128, nodes: 200_000, depth: 64, sheets: 8,
   cells: 10_000, positions: 10_000, text: 1_000_000, cellText: 32_767, styles: 64, merges: 128 });
-export const XLSB_ENGINE_SHA256 = '1a0fb062ee9781b13f6687371b202aaefc53b6ce55b530c027e01f9c087b77db';
 /** Pinned in the built application, not trusted from a replaceable component manifest. */
-export const XLSB_WORKER_SHA256 = '34a684ae4bdb02211595f4e78be07ae1d68092a8443303521b05cdc3b0ded92b';
+export { XLSB_ENGINE_SHA256, XLSB_WORKER_SHA256 };
 export const XLSB_ENGINE = 'SheetJS CE 0.20.3' as const;
 export const XLSB_WARNINGS = [
   'Export de données XLSB limité : formules, plages nommées, protections et fonctions complexes refusées.',
@@ -31,7 +31,19 @@ export const XLSB_WARNINGS = [
 export interface XlsbInput { source: Buffer; fileName: string }
 export interface XlsbExportResult { bytes: Buffer; sourceSha256: string; engine: typeof XLSB_ENGINE; fidelity: 2; warnings: string[] }
 /** Explicit test seam; never supplied by an API or an input document. */
-export interface XlsbPort { componentDirectory: string; run: (options: NodeRunOptions) => Promise<ExternalProcessResult>; tempRoot?: string }
+export interface XlsbPort { componentDirectory: string; run: (options: NodeRunOptions) => Promise<ExternalProcessResult>; tempRoot?: string; page?: XlsbPageConverter | null }
+
+/**
+ * SAP-06 (audit du 21/12/2026) : conversion dans une page en bac à sable du processus principal (`src/main/received-file-hosts.ts`),
+ * installée par la partie locale au démarrage de l'application. Elle reçoit des octets, jamais un chemin, et rend une issue non
+ * sûre, revérifiée ici. Absente (essais sous Node) : le processus séparé, sous le modèle de permissions de Node.
+ */
+export type XlsbPageConverter = (input: XlsbPageInput) => Promise<unknown>;
+let pageConverter: XlsbPageConverter | null = null;
+/** Installé une fois par la partie locale (`backend/process/service.ts`) ; `null` le retire. */
+export function registerXlsbPageConverter(converter: XlsbPageConverter | null): void {
+  pageConverter = converter;
+}
 
 const invalid = invalidPackage('un classeur XLSX/XLTX du profil XLSB');
 const refusal = (detail: string): PosError => new PosError('UNSUPPORTED', `Export XLSB refusé : ${detail}. Aucun fichier de destination n’a été écrit.`);
@@ -198,16 +210,87 @@ export function inspectXlsbSource(source: Buffer, fileName: string): Counts {
 const componentSchema = z.strictObject({ protocol: z.literal(1), version: z.literal('0.20.3'), license: z.literal('Apache-2.0'), engineSha256: z.literal(XLSB_ENGINE_SHA256), workerSha256: z.literal(XLSB_WORKER_SHA256) });
 const countSchema = z.strictObject({ sheets: z.number().int().min(1).max(8), cells: z.number().int().min(0).max(10_000), positions: z.number().int().min(1).max(10_000), text: z.number().int().min(0).max(1_000_000), merges: z.number().int().min(0).max(128) });
 const resultSchema = z.strictObject({ protocol: z.literal(1), sourceSha256: z.string().regex(/^[a-f0-9]{64}$/), outputSha256: z.string().regex(/^[a-f0-9]{64}$/), engineVersion: z.literal('0.20.3'), size: z.number().int().min(1).max(XLSB_LIMITS.outputBytes), counts: countSchema });
-const messages: Record<string, string> = { FORMULAS: 'les formules ne sont pas conservées', ROUNDTRIP_LOSS: 'une valeur, un type ou une structure change à la relecture du XLSB', NUMERIC_LOSS: 'une valeur numérique ne peut pas être conservée', SOURCE_CHANGED: 'la source a changé', LIMIT: 'les bornes du profil sont dépassées' };
+const messages: Record<string, string> = { FORMULAS: 'les formules ne sont pas conservées', ROUNDTRIP_LOSS: 'une valeur, un type ou une structure change à la relecture du XLSB', NUMERIC_LOSS: 'une valeur numérique ne peut pas être conservée', LIMIT: 'les bornes du profil sont dépassées' };
 let running = false;
 function defaultPort(): XlsbPort {
   const resources = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
   const componentDirectory = appIsPackaged() ? (resources ? join(resources, 'sheetjs') : reject('ressources installées absentes')) : join(process.cwd(), 'build', 'sheetjs');
-  return { componentDirectory, run: (options) => runNodeModule(options) };
+  return { componentDirectory, run: (options) => runNodeModule(options), page: pageConverter };
 }
 
 /** Avertissement d'un dossier de travail resté en place : il contient une copie du classeur ; chemin exact à supprimer. */
 const leftoverNotice = (directory: string): string => `Le dossier de travail temporaire n’a pas pu être supprimé : il contient une copie du classeur, supprimez-le (${directory}).`;
+
+interface Converted { bytes: Buffer; counts: unknown }
+
+/** Contrôle commun de ce que rend la conversion, quel que soit l'endroit où elle a tourné. */
+function checkedOutput(converted: Converted, expected: Counts): Buffer {
+  const counts = countSchema.safeParse(converted.counts);
+  if (!counts.success || Object.keys(expected).some(key => expected[key as keyof Counts] !== counts.data[key as keyof Counts])) return reject('conversion incomplète ou compteurs incohérents');
+  const output = entriesOf(converted.bytes);
+  if (!output.some(entry => entry.name === 'xl/workbook.bin') || !output.some(entry => /^xl\/worksheets\/sheet\d+\.bin$/.test(entry.name)) || output.some(entry => entry.name === 'xl/workbook.xml' || /vba|externalLinks|connections|activeX|embeddings|comments|drawings/i.test(entry.name))) return reject('le résultat n’est pas un XLSB de données');
+  checkMainType(output, 'xl/workbook.bin', ['application/vnd.ms-excel.sheet.binary.macroEnabled.main'], 'classeur binaire', 'XLSB', invalid);
+  return converted.bytes;
+}
+const failureOf = (code: string): string => messages[code] ?? 'le classeur contient une structure ou valeur non qualifiée';
+
+/** Application : page en bac à sable, sans dossier de travail ni copie du classeur sur le disque. */
+async function convertInPage(page: XlsbPageConverter, input: XlsbPageInput): Promise<Converted> {
+  const outcome = checkSealedOutcome(await page(input));
+  if (!outcome.ok) return reject(outcome.reason === 'timeout' ? 'délai de 30 secondes dépassé' : outcome.reason === 'memory' ? 'mémoire de la conversion dépassée' : 'la conversion s’est arrêtée');
+  const result = checkXlsbPageResult(outcome.value);
+  if (!result) return reject('résultat absent ou protocole invalide');
+  if (!result.ok) return reject(failureOf(result.error));
+  return { bytes: Buffer.from(result.bytes), counts: result.counts };
+}
+
+/** Programme du processus Node des essais : fichiers du dossier privé autour de la même conversion que la page. */
+const NODE_HOST = `import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { convert, errorCode } from './worker.mjs';
+const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const write = (value) => writeFileSync('result.json', JSON.stringify(value), { flag: 'wx', mode: 0o600 });
+try {
+  const source = readFileSync('source.xlsx');
+  const { bytes, counts } = convert(new Uint8Array(source));
+  writeFileSync('result.xlsb', bytes, { flag: 'wx', mode: 0o600 });
+  write({ protocol: 1, sourceSha256: hash(source), outputSha256: hash(bytes), engineVersion: '0.20.3', size: bytes.length, counts });
+} catch (error) {
+  write({ protocol: 1, error: errorCode(error) });
+  process.exitCode = 1;
+}
+`;
+
+/** Essais sous Node : processus séparé dans un dossier privé, sous le modèle de permissions de Node. */
+async function convertUnderNode(port: XlsbPort, input: XlsbPageInput, sourceSha256: string): Promise<{ value: Converted; leftover: string | undefined }> {
+  // Dossier de travail retiré AVANT de rendre la main, jamais par un `finally` qui lève (recette Windows du 2026-10-15 :
+  // l'échec du retrait remplaçait le résultat vérifié et laissait `running` armé). Retrait impossible : résultat rendu
+  // avec un avertissement, ou refus d'origine suivi de l'avertissement (`runInWorkDirectory`).
+  return runInWorkDirectory(mkdtempSync(join(port.tempRoot ?? tmpdir(), 'project-os-xlsb-')), async (created): Promise<Converted> => {
+    try {
+      // Chemin réel (noms longs sous Windows) : le modèle de permissions de Node compare les chemins tels quels.
+      const directory = realpathSync.native(created);
+      for (const [name, bytes] of [['xlsx.mjs', input.engine], ['worker.mjs', input.worker], ['host.mjs', Buffer.from(NODE_HOST)], ['source.xlsx', input.source]] as const) writeFileSync(join(directory, name), bytes, { mode: 0o400, flag: 'wx' });
+      const env: NodeJS.ProcessEnv = { LANG: 'C.UTF-8', TZ: 'UTC' };
+      if (process.platform === 'win32' && process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
+      // Lecture et écriture limitées au dossier de travail ; ni processus enfant, ni thread, ni module natif.
+      const execArgv = ['--permission', `--allow-fs-read=${directory}`, `--allow-fs-write=${directory}`, '--max-old-space-size=256', '--disable-proto=throw', '--no-addons'];
+      const result = await port.run({ modulePath: join(directory, 'host.mjs'), args: [], execArgv, cwd: directory, env, serviceName: 'Export XLSB', timeoutMs: 30_000, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 });
+      if (result.timedOut || result.outputExceeded) return reject(result.timedOut ? 'délai de 30 secondes dépassé' : 'diagnostic trop volumineux');
+      let report: z.infer<typeof resultSchema>;
+      try {
+        const value: unknown = JSON.parse(readBoundedFile(join(directory, 'result.json'), 16_384, 'Le résultat XLSB', { noFollow: true }).toString('utf8'));
+        const failure = z.strictObject({ protocol: z.literal(1), error: z.string().max(80) }).safeParse(value);
+        if (failure.success) return reject(failureOf(failure.data.error));
+        report = resultSchema.parse(value);
+      } catch (error) { if (PosError.is(error)) throw error; return reject('résultat absent ou protocole invalide'); }
+      if (result.code !== 0 || report.sourceSha256 !== sourceSha256) return reject('conversion incomplète ou compteurs incohérents');
+      const bytes = readBoundedFile(join(directory, 'result.xlsb'), XLSB_LIMITS.outputBytes, 'Le classeur exporté', { noFollow: true });
+      if (bytes.length !== report.size || sha256(bytes) !== report.outputSha256) return reject('empreinte ou taille du résultat incohérente');
+      return { bytes, counts: report.counts };
+    } catch (error) { throw asRefusal(error); }
+  }, leftoverNotice);
+}
 
 /** No final destination, session or authorization is accepted here. Caller rechecks them before publication. */
 export async function exportXlsbValues(input: XlsbInput, port: XlsbPort = defaultPort()): Promise<XlsbExportResult> {
@@ -223,41 +306,11 @@ export async function exportXlsbValues(input: XlsbInput, port: XlsbPort = defaul
       worker = readBoundedFile(join(port.componentDirectory, 'worker.mjs'), 64 * 1024, 'La passerelle XLSB', { noFollow: true });
       if (sha256(engine) !== manifest.engineSha256 || sha256(worker) !== manifest.workerSha256) return reject('composant XLSB altéré');
     } catch { return reject('composant SheetJS local absent, altéré ou incomplet ; réinstaller le composant'); }
-    // Dossier de travail retiré AVANT de rendre la main, jamais par un `finally` qui lève (recette Windows du 2026-10-15 :
-    // l'échec du retrait remplaçait le résultat vérifié et laissait `running` armé). Retrait impossible : résultat rendu
-    // avec un avertissement, ou refus d'origine suivi de l'avertissement (`runInWorkDirectory`).
-    const { value, leftover } = await runInWorkDirectory(mkdtempSync(join(port.tempRoot ?? tmpdir(), 'project-os-xlsb-')), async (created): Promise<XlsbExportResult> => {
-      try {
-        // Chemin réel (noms longs sous Windows) : le modèle de permissions de Node compare les chemins tels quels.
-        const directory = realpathSync.native(created);
-        for (const [name, bytes] of [['xlsx.mjs', engine], ['worker.mjs', worker], ['source.xlsx', source], ['request.json', Buffer.from(JSON.stringify({ protocol: 1, operation: 'export-values', sourceSha256 }))]] as const) writeFileSync(join(directory, name), bytes, { mode: 0o400, flag: 'wx' });
-        const env: NodeJS.ProcessEnv = { LANG: 'C.UTF-8', TZ: 'UTC' };
-        if (process.platform === 'win32' && process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
-        // Processus séparé lancé par l'hôte des processus Node (SEC-02 : `utilityProcess` dans l'application, plus aucun
-        // recours au fusible RunAsNode). Confinement (revue du 2026-10-14 zone 4) : dossier de travail privé, environnement
-        // fixé, délai et sorties bornés ; sous Node (essais), modèle de permissions en plus — lecture et écriture limitées
-        // au dossier de travail, ni processus enfant, ni thread, ni module natif. Electron n'applique pas ces options à un
-        // processus utilitaire (limite consignée, docs/securite/SEC02_FUSIBLES.md).
-        const execArgv = ['--permission', `--allow-fs-read=${directory}`, `--allow-fs-write=${directory}`, '--max-old-space-size=256', '--disable-proto=throw', '--no-addons'];
-        const result = await port.run({ modulePath: join(directory, 'worker.mjs'), args: [], execArgv, cwd: directory, env, serviceName: 'Export XLSB', timeoutMs: 30_000, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 });
-        if (result.timedOut || result.outputExceeded) return reject(result.timedOut ? 'délai de 30 secondes dépassé' : 'diagnostic trop volumineux');
-        let report: z.infer<typeof resultSchema>;
-        try {
-          const value: unknown = JSON.parse(readBoundedFile(join(directory, 'result.json'), 16_384, 'Le résultat XLSB', { noFollow: true }).toString('utf8'));
-          const failure = z.strictObject({ protocol: z.literal(1), error: z.string().max(80) }).safeParse(value);
-          if (failure.success) return reject(messages[failure.data.error] ?? 'le classeur contient une structure ou valeur non qualifiée');
-          report = resultSchema.parse(value);
-        } catch (error) { if (PosError.is(error)) throw error; return reject('résultat absent ou protocole invalide'); }
-        if (result.code !== 0 || report.sourceSha256 !== sourceSha256 || Object.keys(counts).some(key => counts[key as keyof Counts] !== report.counts[key as keyof Counts])) return reject('conversion incomplète ou compteurs incohérents');
-        const bytes = readBoundedFile(join(directory, 'result.xlsb'), XLSB_LIMITS.outputBytes, 'Le classeur exporté', { noFollow: true });
-        if (bytes.length !== report.size || sha256(bytes) !== report.outputSha256) return reject('empreinte ou taille du résultat incohérente');
-        const output = entriesOf(bytes);
-        if (!output.some(entry => entry.name === 'xl/workbook.bin') || !output.some(entry => /^xl\/worksheets\/sheet\d+\.bin$/.test(entry.name)) || output.some(entry => entry.name === 'xl/workbook.xml' || /vba|externalLinks|connections|activeX|embeddings|comments|drawings/i.test(entry.name))) return reject('le résultat n’est pas un XLSB de données');
-        checkMainType(output, 'xl/workbook.bin', ['application/vnd.ms-excel.sheet.binary.macroEnabled.main'], 'classeur binaire', 'XLSB', invalid);
-        return { bytes, sourceSha256, engine: XLSB_ENGINE, fidelity: 2, warnings: [...XLSB_WARNINGS] };
-      } catch (error) { throw asRefusal(error); }
-    }, leftoverNotice);
-    return leftover ? { ...value, warnings: [...value.warnings, leftover] } : value;
+    const { value: converted, leftover } = port.page
+      ? { value: await convertInPage(port.page, { engine, worker, source }), leftover: undefined }
+      : await convertUnderNode(port, { engine, worker, source }, sourceSha256);
+    const bytes = checkedOutput(converted, counts);
+    return { bytes, sourceSha256, engine: XLSB_ENGINE, fidelity: 2, warnings: leftover ? [...XLSB_WARNINGS, leftover] : [...XLSB_WARNINGS] };
   } catch (error) {
     throw asRefusal(error);
   } finally {

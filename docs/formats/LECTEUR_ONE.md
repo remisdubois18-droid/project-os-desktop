@@ -28,21 +28,23 @@ Recette du paquet : `paquet-linux-one-xlsb-2` et `revue-paquet-one-xlsb-addendum
 Windows dans le produit : la levée de l'inactivité relève de la tranche W3d, après la recette hébergée. Aucun essai n'a été
 exécuté sous Windows ; rien ici ne qualifie Windows.
 
-**Ce que le confinement est, sans l'édulcorer.** Sous Windows, le lecteur est un module WebAssembly exécuté dans un processus
-Node séparé. **Le moteur d'exécution WebAssembly n'est pas une frontière du système d'exploitation** : un défaut du moteur
-(V8) serait une évasion, et la sécurité du moteur suit celle de la version d'Electron livrée. Ce niveau est accepté par le
-propriétaire pour ONE sous Windows (D-57) ; il est **plus faible** que celui de Linux (espaces de noms Bubblewrap). Ce que le
-confinement apporte réellement :
+**Ce que le confinement est, sans l'édulcorer.** Sous Windows, le lecteur est un module WebAssembly exécuté dans l'application
+par une fenêtre cachée **en bac à sable** (SAP-06, audit du 21/12/2026 : `src/main/sealed-page.ts`, page
+`src/renderer/sealed/one-page.ts`), sans Node, sans réseau et sans accès aux fichiers ; elle reçoit les octets de la section,
+jamais un chemin. **Le moteur d'exécution WebAssembly n'est pas une frontière du système d'exploitation** : un défaut du moteur
+(V8) laisserait le code dans le bac à sable de Chromium, comme pour une page web, et la sécurité suit celle de la version
+d'Electron livrée. Avant SAP-06, ce processus avait tous les droits du compte (niveau accepté par D-57). Sous Node (essais), la
+même lecture tourne dans un processus séparé, sous le modèle de permissions de Node. Ce que le confinement apporte réellement :
 
 - **le module ne déclare aucun import** (il ne peut appeler ni fichier, ni réseau, ni horloge, ni processus : il n'a aucune
   fonction hôte) ; la liste d'imports et le plafond de mémoire sont lus dans l'en-tête du module **avant toute instanciation**,
-  puis revérifiés par le processus hôte ; l'objet d'import fourni à l'instanciation est vide ;
+  puis revérifiés par la page (ou le processus) qui l'exécute ; l'objet d'import fourni à l'instanciation est vide ;
 - **plafond de mémoire écrit dans le module** : 512 Mio (mémoire maximale de 8 192 pages, `--max-memory` du lien) ; un dépassement
-  arrête le module (piège), qui est un échec fermé. Ce plafond ne compte ni le code, ni la pile du moteur, ni le processus Node ;
-- **plafond de temps tenu par l'hôte, pas par le module** : 8 s, au-delà desquelles le processus hôte est tué avec son arbre ;
+  arrête le module (piège), qui est un échec fermé. Ce plafond ne compte ni le code, ni la pile du moteur ;
+  l'application arrête aussi la page entière au-delà de 1 Gio ;
+- **plafond de temps tenu par l'hôte, pas par le module** : 8 s, au-delà desquelles la fenêtre et son processus sont détruits, même occupés ;
   il n'y a pas de quota de CPU comparable à celui de Linux ;
-- **processus séparé** (jamais le processus principal ni un fil de celui-ci), **détruit après chaque lecture**, lancé avec le
-  modèle de permissions de Node (lecture du seul dossier privé, ni écriture, ni processus enfant, ni fil, ni module natif) ;
+- **processus séparé** (jamais le processus principal ni un fil de celui-ci), **détruit après chaque lecture** ;
 - **entrée bornée** : 16 Mio, et 16 Mio + 1 octet est refusé (`INPUT_LIMIT`) ; sortie bornée à 8 Mio ;
 - **aucun repli non confiné** : module absent, altéré, avec un import, sans plafond de mémoire, ou qui piège à la sonde →
   statut `COMPONENT_*` / `LIMITS_UNAVAILABLE` / `PROBE_FAILED`, jamais une lecture sans ces plafonds.
