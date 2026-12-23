@@ -29,12 +29,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   );
 }
 
-/** Un accord ne vaut que dans la minute de son aperçu (règle du produit) : pas d'aperçu dans les 15 dernières secondes. */
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais refusé ; reprise des destinataires', async () => {
   const relay = await startSimulatedRelay();
   relay.mechanisms = ['LOGIN'];
@@ -106,7 +100,6 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     const sendNow = async (to: string) => {
       await panel.getByLabel('Destinataires').fill(to);
       await panel.getByLabel('Format de la pièce jointe').selectOption('html');
-      await awayFromMinuteEnd();
       await panel.getByRole('button', { name: 'Voir le message exact' }).click();
       const preview = panel.getByLabel('Message exact');
       await preview.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.').check();
