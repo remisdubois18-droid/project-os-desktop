@@ -15,6 +15,7 @@ import { launch, sandbox, shot, type Sandbox, arretBrutal } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { deplierOutilsReunion } from './helpers/blocs-replies';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -59,10 +60,7 @@ async function ouvrirTenue(page: Page): Promise<Locator> {
 }
 
 async function projeter(app: ElectronApplication, r1: Locator): Promise<Page> {
-  const opened = app.waitForEvent('window');
-  await r1.locator('[data-public-start]').click();
-  const pub = await opened;
-  await pub.waitForLoadState('domcontentloaded');
+  const pub = await ouvrirEcranPublic(app, () => r1.locator('[data-public-start]').click());
   await expect(pub.locator('#titre')).toHaveText('Budget');
   return pub;
 }
@@ -152,9 +150,7 @@ test('r1-public (c) : fermeture brutale pendant la capture → « Enregistrement
       const reprise = r1.locator('[data-seance-reprendre]');
       let pub: Page;
       if (await reprise.isVisible()) {
-        const opened = app.waitForEvent('window');
-        await reprise.click();
-        pub = await opened;
+        pub = await ouvrirEcranPublic(app, () => reprise.click());
       } else pub = await projeter(app, r1);
       await expect(bandeau(pub)).toHaveText('Enregistrement interrompu');
       await expect(r1.locator('[data-public-collecte]')).toHaveText('La salle voit : Enregistrement interrompu');

@@ -422,25 +422,21 @@ export interface MinutesTemplateOption {
 /**
  * Modèles de compte rendu **publiés** de l'espace, le dernier publié d'abord (présélection C-b). Marque déduite (C-d, règle écrite :
  * sans rattachement à une méthode, non archivé, correspondances de la dernière version nommant `cr.*`, `reunion.*` ou
- * `@cr.sections`, `isMinutesTemplate`). En cas d'erreur : liste vide, l'export sans modèle reste
- * possible. (Cette lecture est l'écho de celle de l'écran des modèles : un module d'interface n'en importe pas un autre.)
+ * `@cr.sections`, `isMinutesTemplate`). Lecture en échec : dite par l'encart, l'export sans modèle
+ * reste possible. (Cette lecture est l'écho de celle de l'écran des modèles : un module d'interface n'en importe pas un autre.)
  */
 async function loadMinutesTemplates(): Promise<MinutesTemplateOption[]> {
-  try {
-    const list = await call('documents.listTemplates', {});
-    const candidates = list.filter((t) => !t.methodKey && !t.archived && t.scope === 'private' && t.publishedVersion !== null && (t.format === 'docx' || t.format === 'odt'));
-    const details = await Promise.all(candidates.map((t) => call('documents.getTemplate', { templateId: t.id })));
-    return details
-      .filter((d) => isMinutesTemplate(d.methodKey, d.versions.at(-1)?.bindings ?? []))
-      .flatMap((d) => {
-        const published = d.versions.filter((v) => v.status === 'published').at(-1);
-        return published ? [{ id: d.id, name: d.name, format: d.format as 'docx' | 'odt', publishedVersion: published.version, publishedAt: published.publishedAt ?? '' }] : [];
-      })
-      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.name.localeCompare(b.name, 'fr'))
-      .map(({ publishedAt: _publishedAt, ...rest }) => rest);
-  } catch {
-    return [];
-  }
+  const list = await call('documents.listTemplates', {});
+  const candidates = list.filter((t) => !t.methodKey && !t.archived && t.scope === 'private' && t.publishedVersion !== null && (t.format === 'docx' || t.format === 'odt'));
+  const details = await Promise.all(candidates.map((t) => call('documents.getTemplate', { templateId: t.id })));
+  return details
+    .filter((d) => isMinutesTemplate(d.methodKey, d.versions.at(-1)?.bindings ?? []))
+    .flatMap((d) => {
+      const published = d.versions.filter((v) => v.status === 'published').at(-1);
+      return published ? [{ id: d.id, name: d.name, format: d.format as 'docx' | 'odt', publishedVersion: published.version, publishedAt: published.publishedAt ?? '' }] : [];
+    })
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.name.localeCompare(b.name, 'fr'))
+    .map(({ publishedAt: _publishedAt, ...rest }) => rest);
 }
 
 /**
@@ -455,7 +451,7 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
   const [format, setFormat] = useState<'html' | 'docx'>('html');
   const templates = useQuery(loadMinutesTemplates, []);
   const templateList = templates.data ?? [];
-  const converter = useQuery(() => call('documents.converterStatus').catch(() => null), [], exceptProjectContent);
+  const converter = useQuery(() => call('documents.converterStatus'), [], exceptProjectContent);
   const [withTemplate, setWithTemplate] = useState(false);
   const [chosenTemplate, setChosenTemplate] = useState('');
   const [chosenFormat, setChosenFormat] = useState<TemplatedFormat>('docx');

@@ -50,6 +50,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
 import { fermerFiche } from './helpers/fiche';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -335,9 +336,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await slides.getByLabel('Présentation').selectOption({ label: pvName });
     await slides.locator('[data-slides-open]').click();
     await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 1 sur 3', { timeout: 30_000 });
-    const pubOpened = app.waitForEvent('window');
-    await m1.locator('[data-public-start]').click();
-    const pub = await pubOpened;
+    const pub = await ouvrirEcranPublic(app, () => m1.locator('[data-public-start]').click());
     await expect(pub.locator('#diapo')).toBeVisible({ timeout: 15_000 });
     await expect(pub.locator('#titre')).toHaveText('Recette métier');
     // Écran simulé (x = 1440) sans moniteur réel derrière : Windows replace la fenêtre plein écran sur un moniteur existant.
