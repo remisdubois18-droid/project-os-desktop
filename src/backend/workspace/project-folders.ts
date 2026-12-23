@@ -55,6 +55,8 @@ export interface ProjectFolderAccess {
   /** `null` : le fichier est dans l'Espace de travail (ou dans le dossier des documents commun). */
   placeOf(rel: string): ProjectFilePlace | null;
   hasFolder(projectId: string): boolean;
+  /** Ces éléments vont être effacés pour de bon, dans la transaction de l'appelant : leurs versions sont encore dans la base. */
+  versionsLeaving(projectId: string, itemIds: readonly string[]): void;
   /** Refait le contrôle si le dernier est trop ancien ; `null` : ce projet n'a pas de dossier, rien à attendre. */
   ready(projectId: string): Promise<void> | null;
   /** Pour une page relue souvent : comme `ready`, mais n'attend presque pas un dossier qui ne répondait déjà pas. */

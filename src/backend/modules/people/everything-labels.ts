@@ -27,6 +27,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   project_folder_traces: ['elements', 'Ancien dossier du projet'],
   project_copies: ['elements', 'Copie du projet posée dans son dossier'],
   project_copy_folders: ['elements', 'Dossier où une copie du projet a été posée'],
+  project_copy_versions: ['elements', 'Ancienne version posée dans le dossier du projet'],
   project_rows_aside: ['elements', 'Ligne mise de côté à la reprise d’un projet'],
   project_files_aside: ['elements', 'Fichier mis de côté à la reprise d’un projet'],
   items: ['elements', 'Élément'],
@@ -146,6 +147,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'project_folder_traces',
   'project_copies',
   'project_copy_folders',
+  'project_copy_versions',
   'project_rows_aside',
   'project_files_aside',
 ]);
