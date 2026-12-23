@@ -111,7 +111,8 @@ export const accessSync = (p: fs.PathLike, mode?: number): void => {
 
 export const openSync = (p: fs.PathLike, flags: fs.OpenMode, mode?: fs.Mode | null): number => {
   const v = viewOf(p);
-  return v ? v.open(text(p), flags, mode ?? undefined) : fs.openSync(p, flags, mode);
+  if (v) return v.open(text(p), flags, mode ?? undefined);
+  return mode === undefined ? fs.openSync(p, flags) : fs.openSync(p, flags, mode);
 };
 
 export const closeSync = (fd: number): void => {
