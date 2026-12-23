@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { workspacePaths } from '../../src/backend/workspace/layout';
+import { PENDING_WRITES_KEY_META } from '../../src/backend/workspace/pending-writes-key';
 import { AUTO_BACKUP_DIR } from '../../src/core/backup/format';
 import { openWorkspaceDbWithPassword, testEnv, type TestEnv } from '../helpers/backend';
 
@@ -73,9 +74,10 @@ const COLONNES_RETIREES: Record<string, string[]> = {
 const TABLES_RETIREES = ['ui_meta', 'ui_station_preferences', 'ui_team_templates'];
 /**
  * Tables dont l'ouverture AJOUTE des lignes (jamais n'en retire ni n'en change) : migrations appliquées, journal des
- * événements (ouverture et mise à jour tracées), compte du poste qui ouvre, méthodes fournies parues depuis 0.9.0.
+ * événements (ouverture et mise à jour tracées), compte du poste qui ouvre, méthodes fournies parues depuis 0.9.0, clé du carnet des
+ * écritures en attente (D-499).
  */
-const AJOUTS_ADMIS = new Set(['_migrations', 'events', 'actors', 'method_versions']);
+const AJOUTS_ADMIS = new Set(['_migrations', 'events', 'actors', 'method_versions', 'workspace_meta']);
 
 /** Multiensemble : chaque ligne d'avant compte autant de fois après. */
 function manquantes(avant: string[], apres: string[]): string[] {
@@ -135,8 +137,11 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
       if (!AJOUTS_ADMIS.has(t)) expect(apres.lignes[t]!.length, `lignes ajoutées dans ${t}`).toBe(avant.lignes[t]!.length);
     }
     expect(colonnesRetirees).toEqual(COLONNES_RETIREES);
-    // Ajouts admis, chacun borné : le compte du poste seul ; des méthodes fournies seulement.
+    // Ajouts admis, chacun borné : le compte du poste seul ; la clé du carnet seule ; des méthodes fournies seulement.
     expect(apres.lignes.actors!.length).toBe(avant.lignes.actors!.length + 1);
+    const reglagesDAvant = new Set(avant.lignes.workspace_meta!.map((r) => r.key));
+    expect(apres.lignes.workspace_meta!.map((r) => r.key).filter((k) => !reglagesDAvant.has(k))).toEqual([PENDING_WRITES_KEY_META]);
+    expect(apres.lignes.workspace_meta!.length).toBe(avant.lignes.workspace_meta!.length + 1);
     const nouvellesMethodes = apres.lignes.method_versions!.filter((r) => !avant.lignes.method_versions!.some((a) => a.method_key === r.method_key && a.version === r.version));
     expect(nouvellesMethodes.every((r) => r.origin === 'builtin' || r.origin === 'library' || String(r.method_key).startsWith('builtin.')), JSON.stringify(nouvellesMethodes.map((r) => [r.method_key, r.version, r.origin]))).toBe(true);
 

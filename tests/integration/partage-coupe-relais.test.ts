@@ -5,7 +5,6 @@
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { launchHere } from '../../src/backend/shared/runner';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { PENDING_WRITES_DIR, pendingWritesOf } from '../../src/backend/workspace/pending-writes';
@@ -21,12 +20,12 @@ beforeEach(async () => {
   kit = await relayKit();
   partage = new PartageMuet(kit.shared);
   sharedFolders.useProgram(partage.launch);
-  Object.assign(SHARED_FOLDER_RULES, { chunkMs: 200, probeMs: 200, unreachableForMs: 0 });
+  partage.attenteCourte(200);
+  Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 0 });
 });
 afterEach(() => {
-  partage.retour();
+  partage.retire();
   kit.env.cleanup();
-  sharedFolders.useProgram(launchHere);
   Object.assign(SHARED_FOLDER_RULES, rules);
 });
 
