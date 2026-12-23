@@ -2,7 +2,7 @@
  * Projet, ou document, effacé définitivement pendant qu'une écriture coupée attend au carnet (D-490, D-379) : son contenu ne revient jamais
  * dans le dossier, et ne reste pas non plus sur ce poste.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -150,4 +150,78 @@ it('contenu mis de côté après une coupure : il part avec le projet', async ()
   expect(misDeCote()).toHaveLength(1);
   await effacer.projet();
   await vi.waitFor(() => expect(misDeCote()).toEqual([]));
+});
+
+it('écriture locale impossible pendant l’effacement : rien ne s’arrête, l’Espace de travail s’ouvre, et le contenu part ensuite', async () => {
+  await remplacementCoupe(false);
+  const [id] = readdirSync(join(ws, PENDING_WRITES_DIR));
+  // Disque plein, ou antivirus : la ligne ne peut pas être réécrite.
+  const gene = join(ws, PENDING_WRITES_DIR, id!, 'ligne.neuf');
+  mkdirSync(gene);
+  const perdues = vi.fn();
+  process.on('uncaughtException', perdues);
+  try {
+    await effacer.projet();
+    await new Promise((fin) => setTimeout(fin, 50));
+    await app.call('workspace.close', {});
+    await app.call('workspace.open', { directory: ws });
+  } finally {
+    process.off('uncaughtException', perdues);
+  }
+  expect(perdues).not.toHaveBeenCalled();
+  rmSync(gene, { recursive: true });
+  await regler();
+  expect(gardes()).toEqual([['ligne']]);
+  retour();
+  await vi.waitFor(async () => {
+    await regler();
+    expect(readdirSync(join(ws, PENDING_WRITES_DIR))).toEqual([]);
+  });
+});
+
+it('projet effacé pendant que le dossier est débranché : le fichier jamais enregistré y est retiré au retour', async () => {
+  Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+  const avant = readdirSync(shared, { recursive: true }).length;
+  expect(await refus(app.call('documents.generate', { projectId, templateId, title: 'Secret' }))).not.toBeNull();
+  retour();
+  const ailleurs = `${shared}-ailleurs`;
+  renameSync(shared, ailleurs);
+  await effacer.projet();
+  await app.call('documents.setFolder', { folderPath: null, acceptRefused: true }).catch(() => undefined);
+  await regler();
+  expect(readdirSync(join(ws, PENDING_WRITES_DIR))).toHaveLength(1);
+  renameSync(ailleurs, shared);
+  await regler();
+  expect(readdirSync(shared, { recursive: true })).toHaveLength(avant);
+  expect(readdirSync(join(ws, PENDING_WRITES_DIR))).toEqual([]);
+});
+
+it('projet effacé pendant le règlement de sa ligne : aucun contenu mis de côté, rien au Journal', async () => {
+  const doc = await remplacementCoupe(true);
+  retour();
+  writeFileSync(doc.workingPath!, 'encore autre chose');
+  Object.assign(SHARED_FOLDER_RULES, { chunkMs: 2_000, probeMs: 2_000 });
+  partage.delaiMs = 300;
+  partage.gestes.length = 0;
+  const reglement = regler();
+  await vi.waitFor(() => expect(partage.gestes).toContain('undo'));
+  await effacer.projet();
+  await reglement;
+  partage.delaiMs = 0;
+  await regler();
+  expect(existsSync(join(ws, SET_ASIDE_DIR)) ? readdirSync(join(ws, SET_ASIDE_DIR)) : []).toEqual([]);
+  const { db } = app.requireSession();
+  expect(db.all('SELECT 1 AS x FROM project_folder_asides')).toEqual([]);
+  expect(db.all("SELECT 1 AS x FROM events WHERE action = 'shared_write_left'")).toEqual([]);
+});
+
+it('phrase du Journal qui nomme un document : effacée avec lui', async () => {
+  const doc = await remplacementCoupe(true);
+  retour();
+  writeFileSync(doc.workingPath!, 'encore autre chose');
+  await regler();
+  const phrase = () => app.requireSession().db.get<{ data: string }>("SELECT data FROM events WHERE action = 'shared_write_left'")!.data;
+  expect(phrase()).toContain('Doc');
+  await effacer.projet();
+  expect(phrase()).not.toContain('Doc');
 });

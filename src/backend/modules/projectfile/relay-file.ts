@@ -73,7 +73,7 @@ function isWanted(session: WorkspaceSession, line: PendingLine): boolean {
 /** Effacé maintenant, ce projet n'arriverait jamais à la personne qui l'attend, et ne serait plus nulle part. */
 export function requireRelayGone(session: WorkspaceSession, projectId: string): void {
   if (!pendingWritesOf(session).waiting((l) => l.kind === RELAY_LINE && (l.data as unknown as RelayLineData).projectId === projectId && isWanted(session, l))) return;
-  throw new PosError('CONFLICT', 'Le fichier de ce projet attend encore de partir vers le dossier partagé. Effacez le projet une fois ce fichier parti. Rien n’a été effacé.');
+  throw new PosError('CONFLICT', 'Le fichier de ce projet attend encore de partir vers le dossier partagé. Reprenez la main sur ce projet, ou attendez que ce fichier soit parti. Rien n’a été effacé.');
 }
 
 /** Au retour du dossier : dépose le fichier si la ligne de relais l'attend toujours, sinon retire celui qui aurait été posé. */
