@@ -15,9 +15,11 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { readPdfText } from '../../util/pdf-text';
+import { LENT_PREFIX } from '../../util/private-dir';
 import { adapterFor } from '../documents/adapters';
 import { readerFor } from '../documents/readers';
-import { CONTENTS_DIR } from '../../workspace/layout';
+import { SHA256_HEX } from '../../../core/contracts/capture';
+import type { KeptContents } from '../../workspace/kept-contents';
 import { sha256 } from '../../util/hash';
 
 /** Taille au-delà de laquelle une pièce jointe n'est pas lue (même capacité que les lecteurs de documents). */
@@ -27,6 +29,12 @@ const TEXT_MAX = 1_000_000;
 /** Texte gardé au plus pour toutes les pièces de la session (signes, ~400 Mio de chaînes au pire) : au-delà, le nom seul. */
 const TOTAL_MAX = 200_000_000;
 const PLAIN = new Set(['.txt', '.md', '.csv']);
+
+/** Où lire les pièces : dossier de l'Espace de travail, et contenus gardés par l'application. */
+export interface AttachmentSpace {
+  directory: string;
+  contents: KeptContents | null;
+}
 
 export interface AttachmentRef {
   kind: 'cardfile' | 'meetingfile';
@@ -58,30 +66,21 @@ export function derivedPath(ref: AttachmentRef): string | null {
  * retenter plus tard), `''` si elle est lue mais sans texte (format inconnu, image). Les octets vérifiés (empreinte égale à la
  * ligne) sont copiés dans un dossier privé et c'est cette copie qui est lue : un fichier remplacé entre-temps n'est jamais lu.
  */
-export async function readAttachmentText(directory: string, ref: AttachmentRef): Promise<string | null> {
+export async function readAttachmentText({ directory, contents }: AttachmentSpace, ref: AttachmentRef): Promise<string | null> {
   const own = derivedPath(ref);
   if (!own) return null;
-  // Rangée dans le dossier de son projet (D-485) : son contenu d'origine est aussi dans l'Espace de travail, sans dépendre d'un serveur.
-  const kept = `${CONTENTS_DIR}/${ref.sha256}`;
-  const relative = ref.inFolder && /^[0-9a-f]{64}$/.test(ref.sha256) ? kept : own;
-  const path = join(directory, ...relative.split('/'));
-  let bytes: Buffer;
+  let bytes: Buffer | null;
   try {
-    // Aucun lien suivi : ni le fichier, ni un dossier parent (le dossier réel doit rester sous celui de l'espace).
-    const root = realpathSync.native(directory);
-    const parent = realpathSync.native(dirname(path));
-    if (parent !== join(root, ...dirname(relative).split('/'))) return null;
-    const st = lstatSync(path);
-    if (!st.isFile() || st.size > ATTACHMENT_TEXT_MAX_BYTES) return null;
-    bytes = readFileSync(path);
-    if (sha256(bytes) !== ref.sha256) return null;
+    // Rangée dans le dossier de son projet (D-485) : son contenu d'origine est gardé par l'application, sans dépendre d'un serveur.
+    bytes = ref.inFolder ? readKept(contents, ref.sha256) : readInWorkspace(directory, own);
   } catch {
     return null;
   }
+  if (bytes === null || sha256(bytes) !== ref.sha256) return null;
   const ext = extname(ref.fileName).toLowerCase();
   if (PLAIN.has(ext)) return cut(bytes.toString('utf8'));
   if (ext !== '.pdf' && !readerFor(ref.fileName) && !hasAdapter(ref.fileName)) return '';
-  const dir = mkdtempSync(join(tmpdir(), 'project-os-piece-texte-'));
+  const dir = mkdtempSync(join(tmpdir(), LENT_PREFIX));
   try {
     const copy = join(dir, `piece${ext}`);
     writeFileSync(copy, bytes, { mode: 0o600 });
@@ -101,6 +100,21 @@ export async function readAttachmentText(directory: string, ref: AttachmentRef):
       // copie encore tenue : le dossier temporaire du système la reprendra
     }
   }
+}
+
+function readKept(contents: KeptContents | null, sha: string): Buffer | null {
+  const found = SHA256_HEX.test(sha) ? contents?.find(sha) : null;
+  return found && found.size <= ATTACHMENT_TEXT_MAX_BYTES ? Buffer.concat([...contents!.blocks(sha)]) : null;
+}
+
+function readInWorkspace(directory: string, relative: string): Buffer | null {
+  const path = join(directory, ...relative.split('/'));
+  // Aucun lien suivi : ni le fichier, ni un dossier parent (le dossier réel doit rester sous celui de l'espace).
+  const root = realpathSync.native(directory);
+  const parent = realpathSync.native(dirname(path));
+  if (parent !== join(root, ...dirname(relative).split('/'))) return null;
+  const st = lstatSync(path);
+  return st.isFile() && st.size <= ATTACHMENT_TEXT_MAX_BYTES ? readFileSync(path) : null;
 }
 
 const cut = (text: string): string => (text.length > TEXT_MAX ? text.slice(0, TEXT_MAX) : text);
@@ -128,7 +142,7 @@ export class AttachmentTexts {
 
   /** `closed` : la session est fermée, plus rien n'est lu. */
   constructor(
-    private readonly directory: () => string,
+    private readonly space: () => AttachmentSpace,
     private readonly closed: () => boolean = () => false,
   ) {}
 
@@ -178,7 +192,7 @@ export class AttachmentTexts {
         let text: string | null = null;
         for (const ref of refs) {
           try {
-            text = await readAttachmentText(this.directory(), ref);
+            text = await readAttachmentText(this.space(), ref);
           } catch {
             text = null;
           }

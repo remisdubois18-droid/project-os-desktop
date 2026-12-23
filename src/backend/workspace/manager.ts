@@ -22,6 +22,7 @@ import { logTech, systemCodeOf } from '../app/tech-log';
 import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
 import { attachAcceptedFolders, type AcceptedFolders } from './project-folders';
+import { attachKeptContents, keptContentsOf, type KeptContents } from './kept-contents';
 import {
   MANIFEST_FILE,
   WORKSPACE_FORMAT,
@@ -176,6 +177,8 @@ export interface ManagerOptions {
   storeDocumentsFolder?: (workspaceId: string, folder: string) => void;
   /** Dossiers de projet acceptés sur ce poste (D-485). Absent : aucun n'est contacté. */
   acceptedProjectFolders?: (workspaceId: string) => AcceptedFolders;
+  /** Magasin des contenus gardés d'un Espace de travail (D-500), rattaché à sa base dès qu'elle est ouverte. Absent : aucun n'est lu. */
+  contentsOf?: (directory: string, db: Db) => KeptContents;
 }
 
 /** Identifiant d'une base en clair, ouverte en lecture seule ; `null` s'il ne se lit pas (RCD-18). */
@@ -251,6 +254,10 @@ export class WorkspaceManager {
     );
   }
 
+  private attachContents(db: Db, directory: string): void {
+    if (this.opts.contentsOf && keptContentsOf(db) === null) attachKeptContents(db, this.opts.contentsOf(directory, db));
+  }
+
   private startSession(db: Db, directory: string, actor: Actor, lock: WorkspaceLock): WorkspaceSession {
     const session = new WorkspaceSession({
       db,
@@ -277,6 +284,7 @@ export class WorkspaceManager {
     emptyPassage(directory);
     const accepted = this.opts.acceptedProjectFolders?.(session.info.id);
     if (accepted) attachAcceptedFolders(db, accepted);
+    this.attachContents(db, directory);
     const writes = pendingWritesOf(session);
     for (const m of this.opts.modules) m.onSessionOpen?.(session);
     writes.start();
@@ -649,6 +657,8 @@ export class WorkspaceManager {
         documentsFolder = proposedFolder;
       }
       attachDocumentsFolder(db, documentsFolder);
+      // Avant la mise à jour de la base : la copie de sécurité faite juste avant lit aussi ces contenus.
+      this.attachContents(db, directory);
       // D-372 (DATA-N01) : un fichier conservé absent ou modifié ne ferme plus l'espace ; il est signalé dans « Fichiers à
       // vérifier ». Seul cas encore refusé : un document absent d'un espace qui range ses documents dans un dossier partagé
       // (Journal) non réglé sur ce poste (P4D) ; l'accueil propose alors ce dossier, ou d'ouvrir sans ces documents.

@@ -2,12 +2,13 @@
 import { createHash } from 'node:crypto';
 import { closeSync, lstatSync, openSync, readSync } from '../util/fs';
 import { isAbsolute, join, relative as pathRelative, sep } from 'node:path';
+import { SHA256_HEX } from '../../core/contracts/capture';
 import { PosError } from '../../core/contracts/errors';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { cardFileName } from '../../core/domain/card-notes';
 import { UUID_PATTERN } from '../../core/domain/ids';
 import { CORE_JSON_COLUMNS, invalidJsonCondition, jsonGuarded } from './json-guards';
-import { CONTENTS_DIR } from './layout';
+import { keptContentsOf } from './kept-contents';
 import { projectFoldersOf } from './project-folders';
 
 export interface RequiredFile { path: string; sha256: string | null; size: number | null; table: string }
@@ -103,22 +104,28 @@ export function resolveDocumentPath(db: Db, workspaceDir: string, relative: stri
   return own === null ? sharedDocumentPath(db, workspaceDir, relative) : confined(own.root, own.path, relative);
 }
 
+/** Fichier à lire, ou contenu gardé par l'application, qui se lit par `KeptContents`. */
+export type AttachmentSource = { path: string; kept?: undefined } | { kept: string; path?: undefined };
+
 /**
  * Où lire le contenu d'origine d'une pièce jointe : à sa place dans l'Espace de travail ; si elle est rangée dans le dossier de son projet
  * (D-485), le contenu gardé par empreinte dans l'Espace de travail, sans dépendre d'un serveur ; à défaut, le fichier du dossier.
  */
-export function attachmentReadPath(db: Db, workspaceDir: string, relative: string): string {
+export function attachmentSource(db: Db, workspaceDir: string, relative: string): AttachmentSource {
   const inside = confined(workspaceDir, join(workspaceDir, ...relative.split('/')), relative);
   const folders = projectFoldersOf(db);
   const place = folders?.placeOf(relative) ?? null;
-  if (place === null) return inside;
+  if (place === null) return { path: inside };
   const row = db.get<{ sha256: string }>('SELECT sha256 FROM card_files WHERE relative_path = ? UNION ALL SELECT sha256 FROM meeting_attachments WHERE relative_path = ?', relative, relative);
-  const kept = row && /^[0-9a-f]{64}$/.test(row.sha256) ? join(workspaceDir, ...CONTENTS_DIR.split('/'), row.sha256) : null;
-  if (kept !== null && lstatSync(kept, { throwIfNoEntry: false })?.isFile()) return kept;
+  if (row && SHA256_HEX.test(row.sha256) && keptContentsOf(db)?.find(row.sha256)) return { kept: row.sha256 };
   const refused = folders!.unreachable(place.projectId);
   if (refused) throw refused;
-  return resolveDocumentPath(db, workspaceDir, relative);
+  return { path: resolveDocumentPath(db, workspaceDir, relative) };
 }
+
+/** Fichier d'une pièce jointe, pour dire s'il est là ; `null` : son contenu est gardé par l'application. */
+export const attachmentPlace = (session: { db: Db; info: { directory: string } }, relative: string): string | null =>
+  attachmentSource(session.db, session.info.directory, relative).path ?? null;
 
 /** Même chemin pour un projet sans dossier propre : `files/documents/…` sous le dossier réglé sur ce poste, tout le reste dans l'espace. */
 export function sharedDocumentPath(db: Db, workspaceDir: string, relative: string): string {

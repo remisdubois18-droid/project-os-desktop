@@ -23,6 +23,7 @@ import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/con
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
 import { projectPrefix, splitQualified } from '../../../core/domain/qualified-ref';
 import { matchText, parseQuery, searchFold, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
+import { keptContentsOf } from '../../workspace/kept-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
@@ -161,7 +162,7 @@ export class SearchService {
    * déjà lus, partagés avec un autre service de la même session (essais).
    */
   constructor(private readonly s: WorkspaceSession, options: { index?: boolean; files?: AttachmentTexts } = {}) {
-    this.files = options.files ?? new AttachmentTexts(() => s.info.directory, () => s.isClosed);
+    this.files = options.files ?? new AttachmentTexts(() => ({ directory: s.info.directory, contents: keptContentsOf(s.db) }), () => s.isClosed);
     this.index = options.index === false ? null : new SearchTextIndex(s.db, (key, version) => s.methods.definition(key, version), this.files);
   }
 
