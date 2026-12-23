@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
-import { installerPannes, pannes } from './helpers/pannes';
+import { installerPannes, lecturesRefusees, pannes } from './helpers/pannes';
 import { appelPont as api } from './helpers/pont';
 import { tousLesProjets } from './helpers/projets-filtre';
 
@@ -81,8 +81,9 @@ test('Lectures en échec : dites une fois, « Réessayer » rétablit l’écran
     await page.getByLabel('Projet', { exact: true }).focus();
     await page.evaluate(COMPTER_LES_ANNONCES);
     for (const n of [1, 2, 3]) {
+      const avant = await lecturesRefusees(app);
       await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: `Action ${n}` });
-      await page.waitForTimeout(300);
+      await expect.poll(() => lecturesRefusees(app)).toBeGreaterThan(avant);
     }
     await expect(encart(page)).toHaveCount(1);
     expect(await page.evaluate('window.__annonces')).toBe(0);
