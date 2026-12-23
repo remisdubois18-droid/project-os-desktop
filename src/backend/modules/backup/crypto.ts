@@ -9,8 +9,8 @@
  * - ligne 1 (terminée par `\n`) : en-tête JSON **en clair** qui déclare `format`, version, genre
  *   (`kind`), paramètres KDF scrypt (`N`, `r`, `p`, sel base64), algorithme de chiffrement
  *   (AES-256-GCM), taille des blocs en clair et préfixe de nonce base64 ; peut contenir `keyId`
- *   (référence d'une clé gardée dans le coffre du poste, jamais la clé) et `documentation`
- *   (rappel de spécification pour un déchiffrement tiers) ;
+ *   (référence d'une clé gardée dans le coffre du poste, jamais la clé), `recovery` (sauvegarde : clé du fichier fermée pour la
+ *   clé de secours imprimée, `sheet.ts`) et `documentation` (rappel de spécification pour un déchiffrement tiers) ;
  * - corps : blocs `[uint32 LE longueur][chiffré + étiquette GCM 16 octets]` ; le nonce du bloc `i`
  *   est `préfixe 4 octets || index 8 octets gros-boutien` ; la donnée authentifiée (AAD) lie
  *   l'en-tête exacte, l'index du bloc et le marqueur « dernier bloc ».
@@ -29,6 +29,8 @@ import { closeSync, fstatSync, fsyncSync, openSync, readSync, writeSync } from '
 import { promisify } from 'node:util';
 import { PosError } from '../../../core/contracts/errors';
 import { READ_NONBLOCK } from '../../util/bounded-file';
+import type { RecoverySecret } from '../../workspace/recovery-key';
+import { damagedForSheet, openFileKey, readSheetBlock, sealFileKey, sheetOfBlock, type BackupSheet, type SheetBlock } from './sheet';
 
 /* ------------------------------------------------------------------ constantes du format */
 
@@ -101,15 +103,26 @@ export const invalidKey = () =>
 /** Fichier abîmé alors que la clé est juste ou sans objet (`invalidBody`). */
 const isDamaged = (e: unknown): boolean => PosError.is(e) && (e.details as { damaged?: unknown } | undefined)?.damaged === true;
 
+/** Feuille de secours qui ouvre aussi le fichier, à dire à l'écran (`details.sheet`) ; rien pour un fichier qui n'en a pas. */
+const sheetDetail = (header: PosencHeader) => (header.recovery ? { sheet: sheetOfBlock(header.recovery) } : {});
+
+/** Refus du coffre du poste (verrouillé) : la feuille, si elle ouvre le fichier, reste proposée. */
+const withSheet = (e: unknown, header: PosencHeader): unknown =>
+  PosError.is(e) && header.recovery ? new PosError(e.code, e.message, { ...(e.details as object | undefined), ...sheetDetail(header) }) : e;
+
 /** Le fichier est chiffré et aucun mot de passe n'a été fourni (interface : demander puis réessayer). */
-export const passwordRequired = () =>
-  new PosError('VALIDATION', 'Ce fichier est chiffré : indiquez son mot de passe.', { passwordRequired: true });
+const passwordRequired = (header: PosencHeader) =>
+  new PosError('VALIDATION', 'Ce fichier est chiffré : indiquez son mot de passe.', { passwordRequired: true, ...sheetDetail(header) });
 
 /** Sauvegarde automatique dont la clé d'espace n'est pas dans le coffre de ce poste. */
-export const keyMissing = () =>
-  new PosError('VALIDATION', 'Sauvegarde automatique chiffrée, clé absente du coffre de ce poste : elle ne peut pas être lue ici.', {
-    keyMissing: true,
-  });
+const keyMissing = (header: PosencHeader) =>
+  new PosError(
+    'VALIDATION',
+    header.recovery
+      ? 'La clé de cette copie automatique n’est pas sur ce poste. « Restaurer une sauvegarde… » l’ouvre avec la clé de secours imprimée.'
+      : 'Sauvegarde automatique chiffrée, clé absente du coffre de ce poste : elle ne peut pas être lue ici.',
+    { keyMissing: true, ...sheetDetail(header) },
+  );
 
 /* ------------------------------------------------------------------ en-tête */
 
@@ -120,6 +133,8 @@ export interface PosencHeader {
   kdf: { algo: 'scrypt'; N: number; r: number; p: number; salt: string };
   cipher: { algo: 'aes-256-gcm'; chunkBytes: number; noncePrefix: string };
   keyId?: string;
+  /** Sauvegarde d'un espace qui a une clé de secours : clé du fichier, fermée pour la feuille imprimée. */
+  recovery?: SheetBlock;
   documentation: string;
 }
 
@@ -163,6 +178,7 @@ function validateHeader(raw: unknown): PosencHeader {
   }
   const keyId = h.keyId;
   if (keyId !== undefined && (typeof keyId !== 'string' || !KEY_ID_PATTERN.test(keyId))) throw invalidHeader('keyId invalide');
+  const recovery = h.kind === 'posbackup' && h.recovery !== undefined ? readSheetBlock(h.recovery) : undefined;
   const header: PosencHeader = {
     format: POSENC_FORMAT,
     v: POSENC_VERSION,
@@ -171,6 +187,7 @@ function validateHeader(raw: unknown): PosencHeader {
     cipher: { algo: 'aes-256-gcm', chunkBytes, noncePrefix: cipher.noncePrefix },
     documentation: typeof h.documentation === 'string' ? h.documentation : '',
     ...(typeof keyId === 'string' ? { keyId } : {}),
+    ...(recovery ? { recovery } : {}),
   };
   return header;
 }
@@ -283,6 +300,8 @@ export interface PosencEncryptOptions {
   password: string;
   /** Référence d'une clé gardée dans le coffre du poste (sauvegardes automatiques) ; jamais la clé. */
   keyId?: string;
+  /** Sauvegarde seulement : clé de secours de l'espace, qui ouvrira aussi le fichier. */
+  sheet?: BackupSheet;
 }
 
 /** Chiffre un flux d'octets vers la trame POSENC : `headerLine` puis `update()`/`final()`. */
@@ -311,7 +330,7 @@ export class PosencEncryptor {
   constructor(opts: PosencEncryptOptions) {
     this.salt = randomBytes(POSENC_KDF.saltBytes);
     this.noncePrefix = randomBytes(NONCE_PREFIX_BYTES);
-    this.header = {
+    const base = {
       format: POSENC_FORMAT,
       v: POSENC_VERSION,
       kind: opts.kind,
@@ -319,11 +338,12 @@ export class PosencEncryptor {
       cipher: { algo: 'aes-256-gcm', chunkBytes: POSENC_CHUNK_BYTES, noncePrefix: this.noncePrefix.toString('base64') },
       ...(opts.keyId !== undefined ? { keyId: opts.keyId } : {}),
       documentation: DOC,
-    };
-    this.headerLine = Buffer.from(`${JSON.stringify(this.header)}\n`, 'utf8');
+    } as const satisfies PosencHeader;
     // Mot de passe saisi : forme normalisée (NFC), pour que « é » en un signe ou en deux ouvre la même sauvegarde. Une clé d'espace
     // (`keyId`) est une matière générée, gardée telle quelle.
-    this.key = deriveKeySync(opts.keyId === undefined ? opts.password.normalize('NFC') : opts.password, this.header);
+    this.key = deriveKeySync(opts.keyId === undefined ? opts.password.normalize('NFC') : opts.password, base);
+    this.header = opts.sheet ? { ...base, recovery: sealFileKey(opts.sheet, this.key, base.kdf.salt) } : base;
+    this.headerLine = Buffer.from(`${JSON.stringify(this.header)}\n`, 'utf8');
   }
 
   private aad(index: number, last: boolean): Buffer {
@@ -397,6 +417,8 @@ export interface PosencKeySource {
   password?: string;
   /** Résout la matière d'une clé d'espace depuis le coffre ; `null` si absente. */
   resolveKey?: (keyId: string) => string | null | Promise<string | null>;
+  /** Feuille de secours recopiée : passe avant le mot de passe, qui n'est alors pas essayé. */
+  recovery?: RecoverySecret;
 }
 
 interface Block {
@@ -448,17 +470,34 @@ export class PosencReader {
       const found = readPosencHeader(fd);
       if (!found) throw new PosError('VALIDATION', 'Ce fichier n’est pas un fichier Project OS chiffré.', { path });
       const { header, line } = found;
-      let material: string | null = opts.password ?? null;
+      // Copie automatique faite avant que les sauvegardes portent l'enveloppe : le coffre de ce poste l'ouvre, et la feuille ouvrira sa base.
+      const fromVault = opts.recovery && !header.recovery && header.keyId !== undefined ? ((await opts.resolveKey?.(header.keyId)) ?? null) : null;
+      if (opts.recovery && fromVault === null) {
+        const key = openFileKey(opts.recovery, header.recovery, header.kdf.salt, header.keyId !== undefined);
+        const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
+        const reader = new PosencReader(path, fd, header, line, key, blocks, plainSize);
+        // Clé juste, premier bloc refusé : l'en-tête ou le bloc a changé, aucun mot de passe n'y ferait rien.
+        if (reader.openBlock(0, blocks.length === 1) === null) throw damagedForSheet('premier bloc non authentifié, clé de secours juste');
+        return reader;
+      }
+      const password = fromVault === null ? opts.password : undefined;
+      let material: string | null = fromVault ?? password ?? null;
       if (material === null && header.keyId !== undefined) {
-        material = opts.resolveKey ? ((await opts.resolveKey(header.keyId)) ?? null) : null;
-        if (material === null) throw keyMissing();
+        try {
+          material = opts.resolveKey ? ((await opts.resolveKey(header.keyId)) ?? null) : null;
+        } catch (e) {
+          throw withSheet(e, header);
+        }
+        if (material === null) throw keyMissing(header);
       } else if (material === null) {
-        throw passwordRequired();
+        throw passwordRequired(header);
       }
       const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
-      const candidates = opts.password !== undefined ? typedCandidates(material) : [material];
+      const candidates = password !== undefined ? typedCandidates(material) : [material];
       for (let i = 0; ; i++) {
         const reader = new PosencReader(path, fd, header, line, await deriveKey(candidates[i]!, header), blocks, plainSize);
+        // Coffre recréé depuis : il a une autre clé sous le même nom. Aucun mot de passe n'est en cause, la feuille est proposée.
+        if (password === undefined && header.recovery && reader.openBlock(0, blocks.length === 1) === null && !reader.keyOpensAnotherBlock(0)) throw keyMissing(header);
         if (i === candidates.length - 1) return reader;
         try {
           reader.plainBlock(0);
@@ -504,9 +543,9 @@ export class PosencReader {
         let material: string | null = opts.password ?? null;
         if (material === null && header.keyId !== undefined) {
           material = opts.resolveKey?.(header.keyId) ?? null;
-          if (material === null) throw keyMissing();
+          if (material === null) throw keyMissing(header);
         } else if (material === null) {
-          throw passwordRequired();
+          throw passwordRequired(header);
         }
         key = null;
         const candidates = opts.password !== undefined ? typedCandidates(material) : [material];
