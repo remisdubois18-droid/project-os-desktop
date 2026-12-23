@@ -35,10 +35,11 @@ const work = (title: string) => call('items.create', { projectId, typeKey: 'acti
 const inside = () => readdirSync(join(folder, '.project-os'));
 const copies = () => inside().filter((name) => parseProjectCopyName(name) !== null);
 const leftovers = () => inside().filter((name) => name.endsWith('.project-os-tmp'));
+/** Le serveur revient, avec les attentes ordinaires : sur une machine chargée, une réponse lente n'est pas un silence. */
 const back = async () => {
   partage.muetA = null;
-  partage.retour();
-  await new Promise((done) => setTimeout(done, 30));
+  await partage.revenu();
+  Object.assign(SHARED_FOLDER_RULES, { probeMs: rules.probeMs, gestureMs: rules.gestureMs, chunkMs: rules.chunkMs });
 };
 /** Juste avant un geste demandé au dossier : ce qui arrive entre deux gestes. */
 const before = (gesture: GestureName, act: (args: any) => void) =>
@@ -74,9 +75,8 @@ beforeEach(async () => {
   await update();
 });
 afterEach(() => {
-  partage.retour();
+  partage.retire();
   env.cleanup();
-  sharedFolders.useProgram(launchHere);
   registerNodeProcessHost(null);
   Object.assign(SHARED_FOLDER_RULES, rules);
   Object.assign(COPY_TIMES, times);
@@ -85,7 +85,8 @@ afterEach(() => {
 
 it.each<GestureName>(['state', 'readSmallFile', 'listAppFiles', 'readStart', 'stageAppFile', 'publishAppFile', 'bring', 'writeSmallFile'])('silence au geste « %s » : la copie attend, l’application répond, la suivante aboutit sans reste', async (gesture) => {
   await work('Suite');
-  Object.assign(SHARED_FOLDER_RULES, { probeMs: 300, gestureMs: 300, chunkMs: 300, unreachableForMs: 0, reachableForMs: 0 });
+  Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 0, reachableForMs: 0 });
+  partage.attenteCourte(300);
   partage.muetA = gesture;
   const waiting = update();
   await quickly('liste des projets', () => call('projects.list'));
