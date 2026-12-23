@@ -14,6 +14,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CONTENTS_KEY_META } from '../../src/backend/workspace/contents-key';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { workspacePaths } from '../../src/backend/workspace/layout';
@@ -73,9 +74,9 @@ const COLONNES_RETIREES: Record<string, string[]> = {
 const TABLES_RETIREES = ['ui_meta', 'ui_station_preferences', 'ui_team_templates'];
 /**
  * Tables dont l'ouverture AJOUTE des lignes (jamais n'en retire ni n'en change) : migrations appliquées, journal des
- * événements (ouverture et mise à jour tracées), compte du poste qui ouvre, méthodes fournies parues depuis 0.9.0.
+ * événements (ouverture et mise à jour tracées), compte du poste qui ouvre, méthodes fournies parues depuis 0.9.0, clé du magasin (D-500).
  */
-const AJOUTS_ADMIS = new Set(['_migrations', 'events', 'actors', 'method_versions']);
+const AJOUTS_ADMIS = new Set(['_migrations', 'events', 'actors', 'method_versions', 'workspace_meta']);
 
 /** Multiensemble : chaque ligne d'avant compte autant de fois après. */
 function manquantes(avant: string[], apres: string[]): string[] {
@@ -135,7 +136,12 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
       if (!AJOUTS_ADMIS.has(t)) expect(apres.lignes[t]!.length, `lignes ajoutées dans ${t}`).toBe(avant.lignes[t]!.length);
     }
     expect(colonnesRetirees).toEqual(COLONNES_RETIREES);
-    // Ajouts admis, chacun borné : le compte du poste seul ; des méthodes fournies seulement.
+    // Ajouts admis, chacun borné : la clé du magasin seule ; le compte du poste seul ; des méthodes fournies seulement.
+    expect(apres.lignes.workspace_meta!.map((r) => r.key).filter((k) => !avant.lignes.workspace_meta!.some((a) => a.key === k))).toEqual([CONTENTS_KEY_META]);
+    // D-500 : la table des contenus dit exactement ce que disent les colonnes des pièces jointes.
+    const cites = ([['card_files', 'cardfile'], ['meeting_attachments', 'meetingfile']] as const).flatMap(([t, use]) => apres.lignes[t]!.map((r) => [r.sha256, use, r.id, r.size].join(' ')));
+    expect(cites.length).toBeGreaterThan(0);
+    expect(apres.lignes.stored_contents!.map((r) => [r.sha256, r.use, r.owner_id, r.size].join(' ')).sort()).toEqual(cites.sort());
     expect(apres.lignes.actors!.length).toBe(avant.lignes.actors!.length + 1);
     const nouvellesMethodes = apres.lignes.method_versions!.filter((r) => !avant.lignes.method_versions!.some((a) => a.method_key === r.method_key && a.version === r.version));
     expect(nouvellesMethodes.every((r) => r.origin === 'builtin' || r.origin === 'library' || String(r.method_key).startsWith('builtin.')), JSON.stringify(nouvellesMethodes.map((r) => [r.method_key, r.version, r.origin]))).toBe(true);
