@@ -204,6 +204,11 @@ La carte **Sauvegarde programmée** est en haut de l’écran **Sauvegarde et re
 choisi (clé USB, disque externe), **tant que l’application est ouverte**. Hors de l’application de bureau, rien ne se
 lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
 
+**Sur un dossier partagé.** La copie est d’abord préparée sur cet ordinateur, puis envoyée : il faut donc la place d’une
+sauvegarde sur le disque de l’ordinateur, et l’écran dit s’il en manque. Si le serveur ne répond plus, l’envoi s’arrête et
+l’écran le dit. Vous pouvez continuer à travailler, et la sauvegarde précédente reste intacte. Il en va de même quand vous
+vérifiez ou restaurez une sauvegarde rangée là.
+
 **Régler**
 
 1. **Dossier des sauvegardes** : saisissez le chemin ou cliquez sur **Parcourir…**. Un chemin saisi fait apparaître, à
