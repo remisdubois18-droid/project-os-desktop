@@ -65,7 +65,7 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/relay.ts', names: ['openRelayOf'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/signers.ts', names: ['judgeSignerLabel', 'recognizeSigner'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },
-  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/update.ts', names: ['checkAfterUpdate', 'planUpdate', 'writeUpdate'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/update.ts', names: ['checkAfterUpdate', 'planUpdate', 'PREVIOUS_ACCOUNT', 'takeOverOf', 'writeUpdate'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/verify.ts', names: ['verifyProjectFile', 'Verified'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfolder/bind.ts', names: ['BoundFile'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfolder/service.ts', names: ['ProjectFolderService', 'ShownFolder'] },

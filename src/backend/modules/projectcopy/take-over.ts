@@ -4,7 +4,8 @@
  * Trois temps, sans mémoire d'un appel à l'autre : `look` dit à quel projet est le dossier, `open` l'ouvre et compare ses copies à ce qui
  * est ici, `take` refait tout le contrôle puis reprend. Ordre de `take` : tout est lu et vérifié ; la fiche du dossier passe à cet Espace de
  * travail ; si la personne a préféré la suite du dossier, celle d'ici y est gardée et relue ; enfin une seule transaction écrit le projet, son
- * dossier, sa clé et le motif. Un échec avant elle remet la fiche d'avant : ni la base ni le dossier ne gardent une reprise à moitié faite.
+ * dossier, sa clé et le motif. Un échec avant elle remet la fiche d'avant. Si le dossier est parti à ce moment-là, la fiche reste au nom de cet
+ * Espace de travail, qui sait que cette reprise n'est pas finie : elle se refait, et le motif est de nouveau demandé.
  *
  * Aucun fichier de la personne n'est copié ni déplacé : ceux du dossier sont rattachés au projet.
  */
@@ -32,6 +33,7 @@ import { newId } from '../../../core/domain/ids';
 import { displayText } from '../../../core/domain/project-file';
 import { judgeMotive, summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
 import { notCarriedText } from '../../../core/domain/sharing-text';
+import { plural } from '../../../core/domain/text';
 import type { SecretStore } from '../../app/secrets';
 import { asideEvents, liveEvent } from '../../workspace/aside-events';
 import { checkFileOnDisk, documentsFolderOf, writeDeclaredLost } from '../../workspace/integrity';
@@ -41,7 +43,7 @@ import type { ReadFile } from '../projectfile/read';
 import { openRelayOf } from '../projectfile/relay';
 import { judgeSignerLabel, recognizeSigner } from '../projectfile/signers';
 import { isStationHistory, stationDataOf } from '../projectfile/station-data';
-import { checkAfterUpdate, planUpdate, writeUpdate } from '../projectfile/update';
+import { checkAfterUpdate, planUpdate, PREVIOUS_ACCOUNT, takeOverOf, writeUpdate } from '../projectfile/update';
 import { verifyProjectFile, type Verified } from '../projectfile/verify';
 import type { BoundFile } from '../projectfolder/bind';
 import type { ProjectFolderService, ShownFolder } from '../projectfolder/service';
@@ -53,7 +55,7 @@ import { parseKeyFile, type ProjectKeyFile, type ProjectKeyring } from './key-fi
 import type { ProjectKeys } from './keys';
 import { isUnbelievable, rereadCopy } from './reread';
 import { ProjectStore, type AppDir, type Entered, type StoreTarget } from './store';
-import { publicKeyOf, readWhole, surveyCopies, type SeenCopy, type Survey } from './survey';
+import { eventsOf, publicKeyOf, readWhole, surveyCopies, type SeenCopy, type Survey } from './survey';
 
 export interface TakeOverHost {
   modules: readonly BackendModule[];
@@ -94,6 +96,8 @@ const KEY_PROBLEMS: Record<Exclude<KeyFound['kind'], 'ok'>, string> = {
   otherFolder: 'Le fichier de clé de ce dossier vient d’un autre dossier. Il n’a pas été utilisé.',
   tooNew: PROJECT_COPY_PHRASES.tooNew,
 };
+
+const ERASED_HERE = `Ce projet a été supprimé pour de bon de cet Espace de travail : il ne peut pas y revenir. Ouvrez-le depuis un autre Espace de travail. ${UNCHANGED}`;
 
 const changed = () => new PosError('CONFLICT', `Le dossier ou le projet a changé depuis son ouverture. ${UNCHANGED} Ouvrez de nouveau le dossier.`, { reason: 'changed' });
 const refusedBecause = (cause: ProjectFolderCause, folder: string) => new PosError('NOT_FOUND', `${PROJECT_FOLDER_CAUSES[cause].message} ${UNCHANGED}`, { reason: 'notReachable', cause, folder });
@@ -153,6 +157,25 @@ export class ProjectTakeOver {
     return { project_id: marker.projectId, folder_id: marker.folderId, folder, real_folder: real };
   }
 
+  /** Le dossier est déjà à cet Espace de travail : sa fiche le dit, et ce n'est pas la trace d'une reprise coupée au milieu. */
+  private holds({ marker }: ShownFolder): boolean {
+    return marker.workspaceId === this.s.info.id && !this.begun(marker.folderId);
+  }
+
+  private begun(folderId: string): boolean {
+    return this.s.db.get('SELECT 1 AS x FROM project_takes_begun WHERE folder_id = ?', folderId) !== undefined;
+  }
+  /** Note une reprise avant que la fiche du dossier change de nom, et l'oublie quand elle est finie ou défaite. */
+  noteTake(folderId: string, begun: boolean): void {
+    if (begun) this.s.tx(() => this.s.db.run('INSERT OR REPLACE INTO project_takes_begun (folder_id, begun_at) VALUES (?, ?)', folderId, this.s.now()));
+    else this.s.tx(() => this.s.db.run('DELETE FROM project_takes_begun WHERE folder_id = ?', folderId));
+  }
+
+  /** Projet supprimé pour de bon ici : son historique est effacé et garde ses identifiants, il ne peut pas revenir. */
+  private erased(projectId: string): boolean {
+    return this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId) === undefined && this.s.db.get('SELECT 1 AS x FROM events WHERE project_id = ? LIMIT 1', projectId) !== undefined;
+  }
+
   private sameFolder(row: { folder_id: string; folder: string }, shown: ShownFolder): boolean {
     return row.folder_id === shown.marker.folderId && row.folder === shown.folder;
   }
@@ -171,16 +194,18 @@ export class ProjectTakeOver {
     return { ...found, project: this.describe(shown, found, await holderIn(dir)) };
   }
 
-  private describe({ folder, marker }: ShownFolder, found: KeyFound, holder: { account: string; at: string } | null): FolderProject {
+  private describe(shown: ShownFolder, found: KeyFound, holder: { account: string; at: string } | null): FolderProject {
+    const { folder, marker } = shown;
     const row = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', marker.projectId);
     const envelopes = found.kind === 'ok' ? found.file.envelopes : null;
     return {
       folder,
       projectId: marker.projectId,
       projectName: displayText(marker.projectName) || '—',
-      mine: marker.workspaceId === this.s.info.id,
+      mine: this.holds(shown),
+      begun: marker.workspaceId === this.s.info.id && this.begun(marker.folderId),
       holder: holder && { account: displayText(holder.account), sameAccount: holder.account === this.host.account, at: holder.at },
-      here: row === undefined ? 'absent' : row.deleted_at === null ? 'present' : 'trash',
+      here: row === undefined ? (this.erased(marker.projectId) ? 'erased' : 'absent') : row.deleted_at === null ? 'present' : 'trash',
       opens: found.kind === 'ok' && this.opensAlone(found.file),
       proofs: { password: envelopes?.password != null, recovery: envelopes?.recovery != null },
       keyProblem: found.kind === 'ok' ? null : KEY_PROBLEMS[found.kind],
@@ -207,12 +232,12 @@ export class ProjectTakeOver {
   private localEvents(projectId: string): AbsenceEvent[] {
     const kinds = new Set(stationDataOf(this.host.modules).eventKinds);
     return this.s.db
-      .all<{ id: string; at: string; actorName: string; actorId: string; entity_kind: string; action: string }>(
-        `SELECT id, at, COALESCE(actor_name, '') AS actorName, COALESCE(actor_id, '') AS actorId, entity_kind, action FROM events WHERE project_id = ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
+      .all<{ id: string; at: string; actorName: string; actorId: string; entity_kind: string; action: string; changes: string | null }>(
+        `SELECT id, at, COALESCE(actor_name, '') AS actorName, COALESCE(actor_id, '') AS actorId, entity_kind, action, changes FROM events WHERE project_id = ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
         projectId,
       )
       .filter((e) => !isStationHistory(e, kinds))
-      .map(({ entity_kind: entityKind, ...e }) => ({ ...e, entityKind }));
+      .map(({ entity_kind: entityKind, changes, ...e }) => ({ ...e, entityKind, ...takeOverOf(e.action, changes) }));
   }
 
   private survey<T>(dir: AppDir, ring: ProjectKeyring, accepted: ReadonlySet<string>, here: Here | null, use: (read: ReadFile, copy: SeenCopy) => Promise<T>): Promise<Survey<T>> {
@@ -223,28 +248,28 @@ export class ProjectTakeOver {
   private async weigh(read: ReadFile, copy: SeenCopy, here: Here | null): Promise<FolderContinuation> {
     const { header } = read;
     const shown = { fileId: copy.fileId, bodySha256: read.bodySha256, at: header.createdAt, by: displayText(copy.signer.label ?? header.createdBy.name), setAside: asideEvents(this.s.db, header.project.id).has(header.history.head?.eventId ?? '') };
-    const nothing = { brings: null, lacks: null, warnings: [], notCarried: [] };
+    const nothing = { brings: null, lacks: null, warnings: [], notCarried: [], staysHere: [] };
     let verified: Verified;
     try {
       verified = await this.verify(read, false);
       if (verified.inspection.relation === 'diverged') verified = await this.verify(read, true);
     } catch (e) {
       if (!PosError.is(e)) throw e;
-      return { ...shown, ...nothing, relation: here === null ? 'new' : 'split', problems: [problemOf(e, read)] };
+      const theirs = eventsOf(read);
+      const relation = here === null ? 'new' : [...here.events].every((id) => theirs.has(id)) ? 'next' : 'split';
+      return { ...shown, ...nothing, relation, problems: [problemOf(e, read)] };
     }
     const { inspection, body, plan } = verified;
-    const events = body.tables.find((t) => t.name === 'events');
-    const at = events?.columns.indexOf('id') ?? -1;
-    const theirs = new Set((events?.rows ?? []).map((r) => String(r[at])));
-    const lacks: AbsenceSummary | null = inspection.relation === 'diverged' ? summarizeAbsence(this.localEvents(header.project.id), theirs, null) : null;
+    const lacks: AbsenceSummary | null = inspection.relation === 'diverged' ? summarizeAbsence(this.localEvents(header.project.id), eventsOf(read), null) : null;
     return {
       ...shown,
       relation: here === null ? 'new' : inspection.relation === 'diverged' ? 'split' : 'next',
       brings: plan?.absence ?? null,
       lacks,
       problems: inspection.blockers.map((b) => b.message),
-      warnings: inspection.warnings,
+      warnings: [...inspection.warnings, ...returningLines(plan?.returning ?? [])],
       notCarried: leftBehind(body.notCarried),
+      staysHere: staysHereLines(plan?.left ?? {}),
     };
   }
 
@@ -264,6 +289,7 @@ export class ProjectTakeOver {
   private refuseHeld(projectId: string): void {
     const refuse = (message: string) => new PosError('CONFLICT', message, { reason: 'held' });
     if (this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND deleted_at IS NOT NULL', projectId)) throw refuse(PROJECT_FILE_PHRASES.in_trash);
+    if (this.erased(projectId)) throw refuse(ERASED_HERE);
     if (openRelayOf(this.s, projectId)?.role === 'gave') throw refuse(`Ce projet est donné ou prêté à une autre personne. Reprenez d’abord la main dessus. ${UNCHANGED}`);
     if (this.s.handedBack(projectId)) throw refuse(PROJECT_FILE_PHRASES.handed_back_update);
   }
@@ -271,8 +297,7 @@ export class ProjectTakeOver {
   private async taking(projectId: string, { folderPath, proof, accepted, choice, seen, motive }: TakeParams): Promise<FolderTaken> {
     const shown = await this.folders.show(folderPath);
     if (shown.marker.projectId !== projectId) throw changed();
-    const mine = shown.marker.workspaceId === this.s.info.id;
-    const reason = mine ? null : motiveOf(motive);
+    const reason = this.holds(shown) ? null : motiveOf(motive);
     const here = this.here(projectId);
     if (here === null && choice.kind === 'here') throw changed();
 
@@ -292,12 +317,15 @@ export class ProjectTakeOver {
       if (picked.result.problems.length > 0) throw new PosError('CONFLICT', picked.result.problems[0]!, { reason: 'blocked' });
     } else if (survey.found.some((f) => f.result.relation === 'next' && f.result.problems.length === 0)) {
       throw new PosError('CONFLICT', `Le dossier contient la suite de ce projet. Reprenez-la plutôt que de continuer sans elle. ${UNCHANGED}`, { reason: 'next' });
+    } else if (survey.strangers.some((x) => !choice.without.includes(x.fingerprint))) {
+      throw new PosError('CONFLICT', `Une copie de ce dossier vient d’un ordinateur inconnu. Dites d’abord si vous la reconnaissez, ou si vous continuez sans elle. ${UNCHANGED}`, { reason: 'stranger' });
     }
 
     const act = new Taking(this, shown, { file, bytes, ring }, survey, new Set(seen));
     const inTx = (names: readonly BoundFile[], stored: boolean) => {
       act.keep.forEach((id) => act.seen.add(id));
       this.folders.register(shown, names, stored);
+      this.noteTake(shown.marker.folderId, false);
       this.keys.inherit(file, ring, bytes);
       this.copies.taken(this.target(shown), survey.tags, [...act.seen]);
       // Seule la personne dont la copie est reprise est reconnue pour la suite.
@@ -309,11 +337,11 @@ export class ProjectTakeOver {
     };
     const traceMotive = (): number | null => {
       if (reason === null) return null;
-      const changes = [{ field: 'motive', before: null, after: reason }, ...(holder ? [{ field: 'previousHolder', before: null, after: holder.account }] : [])];
+      const changes = [{ field: 'motive', before: null, after: reason }, { field: PREVIOUS_ACCOUNT, before: null, after: holder?.account ?? null }];
       return this.s.record({ projectId, entityKind: 'project_relay', entityId: newId(), action: 'relay_taken_over', data: { summary: TAKEN_SUMMARY }, changes }).seq;
     };
 
-    let versionsLeft = 0;
+    let done: Written = { versionsLeft: 0, cleared: 0 };
     try {
       if (choice.kind === 'here') {
         await act.prepare(trackedFiles(this.s, projectId), here!.name);
@@ -324,23 +352,23 @@ export class ProjectTakeOver {
           inTx(act.bound, stored);
         });
       } else if (here === null) {
-        versionsLeft = await this.create(act, chosen!, traceMotive, () => inTx(act.bound, false));
+        done = await this.create(act, chosen!, traceMotive, () => inTx(act.bound, false));
       } else {
-        versionsLeft = await this.update(act, chosen!, choice.relation === 'split' ? here : null, traceMotive, inTx);
+        done = await this.update(act, chosen!, choice.relation === 'split' ? here : null, traceMotive, inTx);
       }
     } catch (e) {
       await act.undo();
       throw e;
     }
-    return { ...(await this.settle(shown, act.bound)), mode: choice.kind === 'here' ? 'here' : here === null ? 'created' : 'updated', versionsLeft, keptApart: act.keep.length > 0, notCarried: picked?.result.notCarried ?? [] };
+    return { ...(await this.settle(shown, act.bound)), mode: choice.kind === 'here' ? 'here' : here === null ? 'created' : 'updated', versionsLeft: done.versionsLeft, keptApart: act.keep.length > 0, notCarried: [...(picked?.result.notCarried ?? []), ...clearedLines(done.cleared)], staysHere: picked?.result.staysHere ?? [] };
   }
 
   /** Projet inconnu ici : les règles d'un fichier reçu, dans la même transaction que le rattachement au dossier. */
-  private async create(act: Taking, read: ReadFile, traceMotive: () => number | null, inTx: () => void): Promise<number> {
+  private async create(act: Taking, read: ReadFile, traceMotive: () => number | null, inTx: () => void): Promise<Written> {
     let files: TrackedFile[] = [];
-    let lost = 0;
+    let versionsLeft = 0;
     const { projectId } = act.shown.marker;
-    await applyProjectFile({
+    const { clearedTemplateLinks: cleared } = await applyProjectFile({
       session: this.s,
       modules: this.host.modules,
       profile: this.host.profile(),
@@ -354,15 +382,15 @@ export class ProjectTakeOver {
         afterReceived: ({ receivedSeq }) => traceMotive() ?? receivedSeq,
         beforeIntegrity: () => {
           inTx();
-          lost = this.leaveVersions(projectId, new Set());
+          versionsLeft = this.leaveVersions(projectId, new Set());
         },
       },
     });
-    return lost;
+    return { versionsLeft, cleared };
   }
 
   /** Projet déjà ici : ce qui manque est ajouté. `replaced` : la personne préfère la suite du dossier, celle d'ici est d'abord gardée à part. */
-  private async update(act: Taking, read: ReadFile, replaced: Here | null, traceMotive: () => number | null, inTx: (names: readonly BoundFile[], stored: boolean) => void): Promise<number> {
+  private async update(act: Taking, read: ReadFile, replaced: Here | null, traceMotive: () => number | null, inTx: (names: readonly BoundFile[], stored: boolean) => void): Promise<Written> {
     const { s, host } = this;
     const { projectId } = act.shown.marker;
     let files: TrackedFile[] = [];
@@ -371,7 +399,8 @@ export class ProjectTakeOver {
     if (inspection.blockers.length > 0) throw new PosError('CONFLICT', inspection.blockers[0]!.message, { reason: 'blocked' });
     await act.prepare(files, header.project.name);
     const kept = replaced === null ? null : await act.keepLocal(replaced);
-    let lost = 0;
+    let versionsLeft = 0;
+    let cleared = 0;
     s.tx(() => {
       // Un changement fait pendant la reprise n'est pas dans la copie gardée à part.
       if (kept !== null && this.copies.headOf(projectId) !== kept) throw changed();
@@ -380,7 +409,7 @@ export class ProjectTakeOver {
       const stored = this.folders.access.row(projectId) === null;
       const before = new Set(s.db.all<{ path: string }>(VERSIONS, projectId).map((v) => v.path));
       if (inspection.method.status === 'to-add') s.methods.importDefinition(body.method);
-      writeUpdate({
+      ({ cleared } = writeUpdate({
         session: s,
         modules: host.modules,
         plan,
@@ -396,12 +425,12 @@ export class ProjectTakeOver {
           });
           return traceMotive() ?? seq;
         },
-      });
+      }));
       inTx(act.bound, stored);
-      lost = this.leaveVersions(projectId, before);
+      versionsLeft = this.leaveVersions(projectId, before);
       checkAfterUpdate(s);
     });
-    return lost;
+    return { versionsLeft, cleared };
   }
 
   /**
@@ -454,7 +483,8 @@ export class ProjectTakeOver {
     };
     return within(async (dir) => {
       const judge = copyJudge(this.s, this.host.secrets, this.keys, ring.folderId);
-      for (const copy of current) if ((await readWhole(dir, ring, judge, copy)) !== null) return { head: copy.header.history.head?.eventId ?? '', fileId: copy.fileId, drop: null };
+      // Copie déjà faite ici : celle d'un autre pourrait s'arrêter au même événement sans dire la même chose.
+      for (const copy of current.filter((c) => c.signer.state === 'mine')) if ((await readWhole(dir, ring, judge, copy)) !== null) return { head: copy.header.history.head?.eventId ?? '', fileId: copy.fileId, drop: null };
       const made = await buildProjectCopy({ session: this.s, modules: this.host.modules, profile: this.host.profile(), secrets: this.host.secrets, keys: this.keys, projectId: target.project_id, ring });
       const { id } = made.sealed;
       const name = projectCopyFileName(this.copies.tag(target.folder_id), id);
@@ -468,6 +498,12 @@ export class ProjectTakeOver {
       return { head: made.header.history.head?.eventId ?? '', fileId: id, drop };
     });
   }
+}
+
+/** Ce qu'une écriture n'a pas pu reprendre : anciennes versions de documents, liens vers un modèle absent d'ici. */
+interface Written {
+  versionsLeft: number;
+  cleared: number;
 }
 
 const VERSIONS = 'SELECT v.relative_path AS path, v.sha256, v.size FROM document_versions v JOIN items i ON i.id = v.document_id WHERE i.project_id = ?';
@@ -490,7 +526,13 @@ class Taking {
   /** Tout est vérifié : fichiers retrouvés dans le dossier, puis fiche au nom de cet Espace de travail. */
   async prepare(files: readonly TrackedFile[], name: string): Promise<void> {
     this.bound = await this.by.bind(this.shown, files);
-    this.back.push(await this.by.claim(this.shown, name));
+    const { folderId } = this.shown.marker;
+    this.by.noteTake(folderId, true);
+    const putBack = await this.by.claim(this.shown, name);
+    this.back.push(async () => {
+      await putBack();
+      this.by.noteTake(folderId, false);
+    });
   }
 
   async keepLocal(here: Here): Promise<string> {
@@ -527,6 +569,31 @@ function leftBehind(notCarried: Readonly<Record<string, number>>): string[] {
   return [...counts].map(([key, n]) => notCarriedText(key, n));
 }
 const OTHERS = 'others';
+
+/** Ce qui est attaché à un élément retiré et que la copie ne porte pas. Rien n'est effacé : tout revient avec cette suite. */
+const STAYS_HERE: Record<string, [one: string, many: string]> = {
+  timesheets_entries: ['temps passé', 'temps passés'],
+  timesheets_remaining: ['reste à faire en heures', 'restes à faire en heures'],
+  resources_assignments: ['affectation de personne', 'affectations de personnes'],
+  meeting_private_notes: ['note privée', 'notes privées'],
+  recordings: ['enregistrement sonore', 'enregistrements sonores'],
+  recording_transcripts: ['transcription', 'transcriptions'],
+  links: ['lien vers un autre projet', 'liens vers d’autres projets'],
+  meeting_minutes_drafts: ['brouillon de compte rendu tiré d’un enregistrement', 'brouillons de compte rendu tirés d’un enregistrement'],
+  files: ['document ou pièce jointe, dont le fichier reste où il est', 'documents ou pièces jointes, dont les fichiers restent où ils sont'],
+};
+const staysHereLines = (left: Readonly<Record<string, number>>): string[] => Object.entries(left).map(([table, n]) => plural(n, ...STAYS_HERE[table]!));
+
+const clearedLines = (n: number): string[] =>
+  n === 0 ? [] : [`${plural(n, 'document n’est plus relié à son modèle, qui n’existe', 'documents ne sont plus reliés à leur modèle, qui n’existe')} pas dans cet Espace de travail.`];
+
+/** Supprimé pour de bon ici, et encore dans la copie : dit avant le choix. */
+function returningLines(titles: readonly string[]): string[] {
+  if (titles.length === 0) return [];
+  const named = titles.slice(0, 3).map((t) => `« ${displayText(t)} »`).join(', ');
+  const more = titles.length > 3 ? ` et ${plural(titles.length - 3, 'autre', 'autres')}` : '';
+  return [titles.length === 1 ? `Vous avez supprimé pour de bon ${named}. Cette copie le contient encore : il reviendra.` : `Vous avez supprimé pour de bon ${named}${more}. Cette copie les contient encore : ils reviendront.`];
+}
 
 async function holderIn(dir: AppDir): Promise<{ account: string; at: string } | null> {
   const bytes = await dir.small(PROJECT_HOLDER_FILE, PROJECT_HOLDER_MAX_BYTES);

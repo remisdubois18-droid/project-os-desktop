@@ -15,6 +15,7 @@
  * Après la validation : fichiers du projet retirés (pièces, documents, réunions, enregistrements, imports), puis contenus rangés
  * qui ne sont plus cités. Le code du projet redevient libre. Les sauvegardes déjà faites gardent leur copie (limite écrite).
  */
+import { asideBelongings } from '../../workspace/aside-events';
 import { forgetChainCheck } from '../../workspace/event-chain';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -77,7 +78,15 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
   const contents = new Set<string>();
   const objectDirs: { dir: string; id: string }[] = [];
   const itemIds = s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ?', projectId).map((r) => r.id);
-  const purgedItems = new Set(itemIds);
+  // Suite du projet gardée à part (D-485) : ses éléments n'ont plus de ligne, mais encore des données du poste et des fichiers.
+  const aside = asideBelongings(s.db, projectId);
+  const known = [...itemIds, ...aside.itemIds];
+  const purgedItems = new Set(known);
+  for (const { path, sha256 } of aside.files) {
+    files.add(path);
+    contents.add(sha256);
+  }
+  for (const id of aside.itemIds) for (const dir of ['cards', 'meetings', 'documents', 'recordings']) objectDirs.push({ dir, id });
   let rows = 0;
 
   const events = s.tx(() =>
@@ -97,8 +106,8 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
         }
       }
       const owned: PurgeOwned[] = [];
-      for (let i = 0; i < itemIds.length; i += CHUNK) {
-        const part = itemIds.slice(i, i + CHUNK);
+      for (let i = 0; i < known.length; i += CHUNK) {
+        const part = known.slice(i, i + CHUNK);
         for (const m of modules) if (m.purgeItemData) owned.push(m.purgeItemData(s, { projectId, itemIds: part }));
       }
       for (const m of modules) if (m.purgeProjectData) rows += m.purgeProjectData(s, projectId);

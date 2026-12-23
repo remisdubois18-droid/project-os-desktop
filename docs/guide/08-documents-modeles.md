@@ -605,10 +605,13 @@ prouver que vous pouvez l’ouvrir.
    vous le reprenez : c’est écrit au Journal.
 
 Vos fichiers ne bougent pas : ils restent dans le dossier. **Ne reviennent pas** : le son, les transcriptions, les notes privées, les temps passés,
-les affectations, les taux, et les anciennes versions des documents.
+les affectations, les taux, et les anciennes versions des documents. Les fiches de personnes, les jours de travail, les modèles, les connexions et
+les extensions se règlent sur chaque ordinateur.
 
 **Le projet a changé des deux côtés ?** Les deux suites sont montrées côte à côte, avec leurs dates et ce que chacune a de plus. Vous choisissez
-celle qui continue. L’autre reste dans le dossier, et se rouvre par ce même geste. Project OS ne mélange jamais deux suites.
+celle qui continue. Une copie de l’autre reste dans le dossier, et se reprend par ce même geste. Project OS ne mélange jamais deux suites.
+Si vous laissez la vôtre, l’écran compte d’abord ce qui restera sur cet ordinateur sans être dans le projet : temps passés, notes privées, liens
+vers d’autres projets, documents que l’autre suite n’a pas.
 
 **Sur l’autre ordinateur**, rien n’est perdu : la carte **Dossier du projet** dit que le dossier a été repris, et n’y dépose plus de copie. Cette
 personne peut encore lire le dossier si elle y a accès.

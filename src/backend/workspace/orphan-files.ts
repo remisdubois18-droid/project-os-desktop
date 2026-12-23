@@ -39,6 +39,7 @@ import { UUID_PATTERN } from '../../core/domain/ids';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { TEMP_SUFFIX } from '../util/files';
 import { documentsFolderOf, documentsRangedOutside } from './integrity';
+import { asideFiles } from './aside-events';
 import { FILES_DIR } from './layout';
 
 /** Âge minimal d'un fichier sans propriétaire avant sa mise de côté à l'ouverture (la sauvegarde, elle, ne l'emporte jamais). */
@@ -182,6 +183,8 @@ export function findOrphanFiles(db: Db, directory: string): OrphanFile[] {
   const out: OrphanFile[] = [];
   const filesRoot = listDir(join(directory, FILES_DIR));
   if (!filesRoot) return out;
+  // Fichiers d'une suite de projet gardée à part (D-485) : aucune ligne du projet ne les cite plus, et ils peuvent y revenir.
+  const kept = asideFiles(db);
 
   if (hasColumns(db, 'card_files', ['relative_path', 'item_id', 'id', 'file_name'])) {
     const cited = new Citations(directory);
@@ -189,11 +192,13 @@ export function findOrphanFiles(db: Db, directory: string): OrphanFile[] {
       cited.add(r.relative_path);
       cited.add(`${FILES_DIR}/cards/${r.item_id}/${r.id}-${r.file_name}`);
     }
+    kept.forEach((path) => cited.add(path));
     attachmentZone(directory, 'cards', cited, out);
   }
   if (hasColumns(db, 'meeting_attachments', ['relative_path'])) {
     const cited = new Citations(directory);
     for (const r of db.all<{ relative_path: string }>('SELECT relative_path FROM meeting_attachments')) cited.add(r.relative_path);
+    kept.forEach((path) => cited.add(path));
     attachmentZone(directory, 'meetings', cited, out);
   }
 
@@ -215,6 +220,7 @@ export function findOrphanFiles(db: Db, directory: string): OrphanFile[] {
   if (!docEntries) return out;
   const versions = new Citations(directory);
   for (const r of db.all<{ relative_path: string }>('SELECT relative_path FROM document_versions')) versions.add(r.relative_path);
+  kept.forEach((path) => versions.add(path));
   const knownDocument = (id: string): boolean =>
     exists(db, 'items', 'id', id) || exists(db, 'document_details', 'document_id', id) || exists(db, 'document_versions', 'document_id', id) || exists(db, 'events', 'entity_id', id);
 

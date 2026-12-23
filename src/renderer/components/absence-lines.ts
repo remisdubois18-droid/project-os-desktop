@@ -12,7 +12,7 @@ const CATEGORY: Record<string, [string, string]> = {
   other: ['autre action', 'autres actions'],
 };
 
-/** « Pendant votre absence » : par jour et par personne, des décomptes, jamais un texte saisi. */
+/** Par jour et par personne, des décomptes, jamais un texte saisi. */
 export function absenceLines(a: AbsenceSummary): string[] {
   const lines: string[] = [];
   if (a.total === 0 && a.traces.length === 0) return ['Rien de nouveau dans l’historique du projet.'];
@@ -25,7 +25,7 @@ export function absenceLines(a: AbsenceSummary): string[] {
     }
   for (const t of a.traces) {
     const when = formatRelayDay(t.day);
-    if (t.kind === 'taken_over') lines.push(`Le ${when}, ${t.personName} a repris le projet sans l’accord de la personne qui le tenait${t.motive ? ` (motif : ${t.motive})` : ''}.`);
+    if (t.kind === 'taken_over') lines.push(`Le ${when}, ${t.personName} a repris le projet ${t.fromFolder ? 'depuis son dossier' : 'sans l’accord de la personne qui le tenait'}${t.motive ? ` (motif : ${t.motive})` : ''}.`);
     else if (t.kind === 'received') lines.push(`Le ${when}, ${t.personName} a repris le projet sur son poste.`);
     else lines.push(`Le ${when}, ${t.personName} a mis à jour le projet depuis un fichier.`);
   }

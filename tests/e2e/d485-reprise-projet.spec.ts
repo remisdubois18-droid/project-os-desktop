@@ -153,6 +153,10 @@ test('deux profils : ordinateur neuf depuis l’accueil, ancien poste prévenu, 
     await dialog.getByRole('button', { name: 'Choisir le dossier…' }).click();
     await expect(dialog).toContainText('Cet Espace de travail peut l’ouvrir');
     await dialog.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+    // Copie pas encore reconnue : continuer sans elle est possible, jamais choisi d'office.
+    await expect(dialog.getByLabel('Continuer avec ce qui est sur cet ordinateur')).not.toBeChecked();
+    await expect(dialog.getByRole('button', { name: 'Reprendre ce projet' })).toBeDisabled();
+    await shot(page, 'd485-reprise-inconnu');
     await dialog.getByRole('button', { name: /^C’est bien cette personne/ }).click();
     await expect(dialog).toContainText('Ce projet a continué des deux côtés');
     await expect(dialog.getByRole('button', { name: 'Reprendre ce projet' })).toBeDisabled();
@@ -160,7 +164,7 @@ test('deux profils : ordinateur neuf depuis l’accueil, ancien poste prévenu, 
     await dialog.getByLabel('Pourquoi reprenez-vous ce projet ?').fill('Le travail continue ici');
     await shot(page, 'd485-reprise-deux-suites');
     await dialog.getByRole('button', { name: 'Reprendre ce projet' }).click();
-    await expect(dialog.getByTestId('open-folder-taken')).toContainText('Ce que vous aviez ici est gardé dans le dossier');
+    await expect(dialog.getByTestId('open-folder-taken')).toContainText('Une copie de ce que vous aviez ici est gardée dans le dossier');
     await dialog.getByRole('button', { name: 'Ouvrir le projet' }).click();
     expect(await titles(page, projectId)).toEqual(['Commander les cartons', 'Réserver le camion']);
     await copied(page, projectId);

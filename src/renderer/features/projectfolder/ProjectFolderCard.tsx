@@ -54,7 +54,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
 
   /**
    * Rattache un dossier qui porte la fiche de ce projet. S'il a servi ailleurs, ses copies sont d'abord comparées à ce qui est ici ; un
-   * dossier sans copie lisible est repris après un simple accord.
+   * dossier dont rien n'ouvre les copies est repris après un simple accord.
    */
   const attach = async (folderPath: string): Promise<ProjectFolderState | null> => {
     try {
@@ -64,7 +64,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
       const { reason } = (refusal.details ?? {}) as { reason?: string };
       if (refusal.code !== 'CONFLICT' || (reason !== 'otherWorkspace' && reason !== 'otherFolder')) throw e;
       const found = await call('projectcopy.look', { folderPath });
-      if (found.keyProblem === null) {
+      if (found.keyProblem === null && (found.opens || found.proofs.password || found.proofs.recovery)) {
         setOpening({ found });
         return null;
       }

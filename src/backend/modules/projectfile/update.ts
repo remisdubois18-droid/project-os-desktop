@@ -26,7 +26,7 @@ import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
 import { isPurgedEventData } from '../../../core/trash';
 import { withProtectionsLifted } from '../trash/purge';
-import { asideEvents, liveEvent, moveAside } from '../../workspace/aside-events';
+import { asideContent, asideEvents, eventContent, FILE_TABLES, keepFileAside, keepRowAside, liveEvent, moveAside, returnFiles, returnRows } from '../../workspace/aside-events';
 import { fileError } from './read';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
 import { collectProject, commonStateTables, orderByDependencies, type Value } from './select';
@@ -58,9 +58,17 @@ export interface UpdatePlan {
   newEvents: Value[][];
   absence: AbsenceSummary;
   /** Événements qui rejoignent la suite d'aujourd'hui (ils étaient notés à part) ou la quittent. */
-  aside: { back: string[]; out: string[] };
+  aside: { back: string[]; out: { id: string; content: string }[] };
   /** Événements d'ici dont le contenu a été effacé pour de bon dans l'autre suite : le jeton qui le remplace. */
   erased: { id: string; data: string }[];
+  /** Éléments d'ici que l'autre suite a supprimés pour de bon. */
+  erasedItems: ReadonlySet<string>;
+  /** Brouillons d'ici, jamais dans une copie, dont la réunion reçoit un autre brouillon : mis de côté. */
+  displaced: string[];
+  /** Ce qui reste ici sans être dans le projet mis à jour, par table : attaché à un élément retiré. `files` : documents et pièces jointes. */
+  left: Record<string, number>;
+  /** Titres des éléments supprimés pour de bon ici, que l'autre suite contient encore. */
+  returning: string[];
   /** Nombre de versions de documents que le fichier ajoute (le Dossier des documents doit être réglé, U11). */
   newDocumentVersions: number;
 }
@@ -78,6 +86,17 @@ export interface PlanInput {
   /** La copie vient du dossier du projet. */
   folder?: { replace: boolean } | undefined;
 }
+
+/** Tables du poste rattachées à un élément sans clé étrangère, et la colonne qui le désigne. */
+const ATTACHED: readonly (readonly [table: string, column: string])[] = [
+  ['timesheets_entries', 'item_id'],
+  ['timesheets_remaining', 'item_id'],
+  ['resources_assignments', 'item_id'],
+  ['meeting_private_notes', 'meeting_id'],
+  ['recordings', 'meeting_id'],
+  ['recording_transcripts', 'meeting_id'],
+];
+const DRAFTS = 'meeting_minutes_drafts';
 
 const hostile = (): PosError => fileError('hostile');
 const keyText = (values: readonly Value[]): string => JSON.stringify(values);
@@ -163,6 +182,8 @@ export function planUpdate(input: PlanInput): Planned {
   const schema: Schema = readSchema(db);
   const appendOnly = appendOnlyTables(session);
   const localTables = new Map(local.tables.map((t) => [t.name, t]));
+  const items = localTables.get('items');
+  const localItems = new Set(items?.rows.map((r) => String(r[items.columns.indexOf('id')])));
   const counts: Record<string, UpdateCounts> = {};
   const plans: TablePlan[] = [];
   let newEvents: Value[][] = [];
@@ -170,6 +191,10 @@ export function planUpdate(input: PlanInput): Planned {
   let newDocumentVersions = 0;
   const aside: UpdatePlan['aside'] = { back: [], out: [] };
   const erased: UpdatePlan['erased'] = [];
+  const erasedItems = new Set<string>();
+  const displaced = new Set<string>();
+  const left: Record<string, number> = {};
+  let returning: string[] = [];
   const setAside = asideEvents(db, P);
   const fileTables = new Map(body.tables.map((t) => [t.name, t]));
 
@@ -194,7 +219,8 @@ export function planUpdate(input: PlanInput): Planned {
     if (name === 'events') {
       // U6 : chaque événement d'ici est dans le fichier, avec le même contenu (toutes colonnes).
       eventColumns = lt.columns;
-      const [idAt, changesAt, dataAt] = ['id', 'changes', 'data'].map((c) => lt.columns.indexOf(c)) as [number, number, number];
+      const [idAt, changesAt, dataAt, entityAt] = ['id', 'changes', 'data', 'entity_id'].map((c) => lt.columns.indexOf(c)) as [number, number, number, number];
+      const content = (r: readonly Value[]): string => eventContent(r[changesAt], r[dataAt]);
       /** Une suppression définitive passée d'un seul côté a remplacé le contenu par un jeton : l'effacement l'emporte. */
       const same = (mine: readonly Value[], theirs: readonly Value[]): boolean => {
         const differing = compared.filter(([, i]) => theirs[i] !== mine[i]);
@@ -203,11 +229,12 @@ export function planUpdate(input: PlanInput): Planned {
         if (isErased(mine[dataAt])) return true;
         if (!isErased(theirs[dataAt]) || theirs[changesAt] !== '[]') return false;
         erased.push({ id: String(mine[idAt]), data: theirs[dataAt] as string });
+        erasedItems.add(String(mine[entityAt]));
         return true;
       };
       for (const [k, r] of localByKey) {
         const f = fileByKey.get(k);
-        if (!f && replace) aside.out.push(String(r[idAt]));
+        if (!f && replace) aside.out.push({ id: String(r[idAt]), content: content(r) });
         else if (!f || !same(r, f)) throw hostile();
       }
       newEvents = fileRows.filter((r) => !localByKey.has(keyText(keyOf(r))));
@@ -217,7 +244,11 @@ export function planUpdate(input: PlanInput): Planned {
         const known = newEvents.filter((r) => setAside.has(String(r[idAt])));
         for (const r of known) {
           const mine = db.get<Record<string, Value>>(`SELECT ${selected} FROM events WHERE id = ?`, r[idAt] as Value);
-          if (!mine || !same(lt.columns.map((c) => mine[c] as Value), r)) throw hostile();
+          if (!mine) throw hostile();
+          const row = lt.columns.map((c) => mine[c] as Value);
+          // La copie porte l'événement sans ses liens vers d'autres projets ni ses citations : son contenu d'alors fait foi.
+          if (content(r) === asideContent(db, String(r[idAt]))) [row[changesAt], row[dataAt]] = [r[changesAt]!, r[dataAt]!];
+          if (!same(row, r)) throw hostile();
           aside.back.push(String(r[idAt]));
         }
         newEvents = newEvents.filter((r) => !setAside.has(String(r[idAt])));
@@ -246,7 +277,11 @@ export function planUpdate(input: PlanInput): Planned {
     const selectKey = key.map(q).join(', ');
     for (const r of plan.insert) {
       const hit = db.get(`SELECT 1 AS x FROM ${q(name)} WHERE ${key.map((c) => `${q(c)} IS ?`).join(' AND ')} LIMIT 1`, ...keyOf(r));
-      if (hit) throw hostile();
+      if (!hit) continue;
+      // Un brouillon tiré d'un enregistrement ne voyage pas : celui d'ici, dans ce même projet, laisse la place à celui de la copie.
+      const meeting = String(r[lt.columns.indexOf('meeting_id')]);
+      if (name !== DRAFTS || !input.folder || !localItems.has(meeting)) throw hostile();
+      displaced.add(meeting);
     }
     for (const cols of uniqueIndexes(session, name)) {
       if (cols.some((c) => !lt.columns.includes(c))) continue;
@@ -254,7 +289,8 @@ export function planUpdate(input: PlanInput): Planned {
         const values = cols.map((c) => r[lt.columns.indexOf(c)] as Value);
         if (values.some((v) => v === null)) continue;
         for (const other of db.all<Record<string, Value>>(`SELECT ${selectKey} FROM ${q(name)} WHERE ${cols.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...values)) {
-          if (!localByKey.has(keyText(key.map((c) => other[c] as Value)))) throw hostile();
+          const owner = key.map((c) => other[c] as Value);
+          if (!localByKey.has(keyText(owner)) && !(name === DRAFTS && displaced.has(String(owner[0])))) throw hostile();
         }
       }
     }
@@ -268,6 +304,11 @@ export function planUpdate(input: PlanInput): Planned {
         plan.modify = plan.modify.filter((m) => !moving.includes(m));
       }
     }
+    if (name === 'items') {
+      const idAt = lt.columns.indexOf('id');
+      const purgedHere = (id: Value) => db.all<{ data: string | null }>('SELECT data FROM events WHERE entity_id = ? AND project_id = ?', id, P).some((e) => isErased(e.data));
+      if (input.folder) returning = plan.insert.filter((r) => purgedHere(r[idAt]!)).map((r) => String(r[lt.columns.indexOf('title')]));
+    }
     if (name === 'document_versions') newDocumentVersions = plan.insert.length;
     if (plan.insert.length + plan.modify.length + plan.retire.length + plan.parked.length > 0) {
       counts[name] = { inserted: plan.insert.length, modified: plan.modify.length + plan.parked.length, retired: plan.retire.length };
@@ -275,24 +316,46 @@ export function planUpdate(input: PlanInput): Planned {
     }
   }
 
+  if (input.folder) {
+    const gone = new Set(plans.find((t) => t.name === 'items')?.retire.map((k) => String(k[0])) ?? []);
+    const count = (table: string, n: number) => {
+      if (n > 0) left[table] = (left[table] ?? 0) + n;
+    };
+    const rowsOn = (from: string, id: string) => db.get<{ n: number }>(`SELECT count(*) AS n FROM ${from} = ?`, id)!.n;
+    for (const id of gone) {
+      for (const [table, column] of ATTACHED) if (schema.has(table)) count(table, rowsOn(`${q(table)} WHERE ${q(column)}`, id));
+      count('links', rowsOn('links l JOIN items i ON i.id = l.to_id AND i.project_id <> l.project_id WHERE l.from_id', id));
+      if (!localTables.get(DRAFTS)?.rows.some((r) => r.includes(id))) count(DRAFTS, rowsOn(`${DRAFTS} WHERE meeting_id`, id));
+    }
+    count(DRAFTS, displaced.size);
+    for (const table of ['document_details', 'card_files', 'meeting_attachments']) count('files', plans.find((t) => t.name === table)?.retire.length ?? 0);
+  }
+
   // Synthèse « pendant votre absence » : les événements du fichier absents d'ici, par jour et par personne, sans texte saisi.
   const col = (c: string): number => fileEvents.columns.indexOf(c);
   const localIds = new Set(local.eventIds);
   const events: AbsenceEvent[] = fileEvents.rows.map((r) => {
-    const e: AbsenceEvent = { id: String(r[col('id')]), at: String(r[col('at')]), actorName: String(r[col('actor_name')] ?? ''), actorId: String(r[col('actor_id')] ?? ''), entityKind: String(r[col('entity_kind')]), action: String(r[col('action')]) };
-    if (e.action === 'relay_taken_over' && typeof r[col('changes')] === 'string') {
-      try {
-        const changes: unknown = JSON.parse(r[col('changes')] as string);
-        const motive = Array.isArray(changes) ? changes.find((c) => c && typeof c === 'object' && c.field === 'motive') : undefined;
-        if (motive && typeof motive.after === 'string') e.motive = motive.after;
-      } catch {
-        /* texte illisible : aucun motif */
-      }
-    }
-    return e;
+    const e = { id: String(r[col('id')]), at: String(r[col('at')]), actorName: String(r[col('actor_name')] ?? ''), actorId: String(r[col('actor_id')] ?? ''), entityKind: String(r[col('entity_kind')]), action: String(r[col('action')]) };
+    return { ...e, ...takeOverOf(e.action, r[col('changes')]) };
   });
   const absence = summarizeAbsence(events, localIds, line ? (line.closed_at ?? line.opened_at) : null);
-  return { blockers: [], plan: { line, counts, tables: plans, eventColumns, newEvents, absence, aside, erased, newDocumentVersions } };
+  return { blockers: [], plan: { line, counts, tables: plans, eventColumns, newEvents, absence, aside, erased, erasedItems, displaced: [...displaced], left, returning, newDocumentVersions } };
+}
+
+/** Champ écrit au Journal par une reprise depuis un dossier : le compte qui y était passé avant. */
+export const PREVIOUS_ACCOUNT = 'previousAccount';
+
+/** Motif d'une reprise, et si elle a été faite depuis le dossier du projet. */
+export function takeOverOf(action: string, changes: unknown): Pick<AbsenceEvent, 'motive' | 'fromFolder'> {
+  if (action !== 'relay_taken_over' || typeof changes !== 'string') return {};
+  try {
+    const list: unknown = JSON.parse(changes);
+    const field = (name: string) => (Array.isArray(list) ? (list as ({ field?: unknown; after?: unknown } | null)[]).find((c) => c?.field === name) : undefined);
+    const motive = field('motive')?.after;
+    return { ...(typeof motive === 'string' ? { motive } : {}), ...(field(PREVIOUS_ACCOUNT) ? { fromFolder: true } : {}) };
+  } catch {
+    return {}; // texte illisible : aucun motif
+  }
 }
 
 /* ------------------------------------------------------------------ Écriture (dans la transaction) ----------- */
@@ -337,7 +400,10 @@ function writeRows(input: WriteInput): { cleared: number } {
 
   const where = (key: readonly string[]): string => key.map((c) => `${q(c)} IS ?`).join(' AND ');
   // Retraits d'abord (enfants avant parents), puis modifications, puis ajouts (parents avant enfants).
-  if (plan.counts.links && plan.counts.links.retired > 0 && db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'link_ends'") && db.get('SELECT 1 AS x FROM link_ends LIMIT 1')) throw fileError('changed_here');
+  if (plan.line !== null && plan.counts.links && plan.counts.links.retired > 0 && db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'link_ends'") && db.get('SELECT 1 AS x FROM link_ends LIMIT 1')) throw fileError('changed_here');
+  const folder = plan.line === null;
+  if (folder) keepFiles(input);
+  for (const id of plan.displaced) setRowAside(db, P, DRAFTS, 'meeting_id = ?', id, session.now());
   for (const t of [...plan.tables].reverse()) {
     for (const key of t.retire) db.run(`DELETE FROM ${q(t.name)} WHERE ${where(t.key)}`, ...key);
     for (const p of t.parked) db.run(`DELETE FROM ${q(t.name)} WHERE ${where(t.key)}`, ...p.key);
@@ -377,7 +443,52 @@ function writeRows(input: WriteInput): { cleared: number } {
     if (a.id === '') continue;
     db.run('INSERT INTO actors (id, name, first_seen_at, last_seen_at) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM actors WHERE id = ?)', a.id, a.name, now, now, a.id);
   }
+  if (folder) {
+    settleStrays(input);
+    returnRows(db, P);
+    returnFiles(db, P);
+  }
   return { cleared };
+}
+
+/** Avant les retraits : les fichiers des lignes retirées restent à cette suite, sauf ceux d'un élément supprimé pour de bon. */
+function keepFiles({ session, plan, projectId }: WriteInput): void {
+  const { db } = session;
+  for (const t of plan.tables) {
+    if (!FILE_TABLES.some((name) => name === t.name)) continue;
+    for (const key of t.retire) {
+      const row = db.get<{ path: string; sha256: string } & Record<string, Value>>(`SELECT *, relative_path AS path FROM ${q(t.name)} WHERE ${t.key.map((c) => `${q(c)} IS ?`).join(' AND ')}`, ...key);
+      const owner = row && (row.document_id ?? row.item_id ?? row.meeting_id);
+      if (row && !plan.erasedItems.has(String(owner))) keepFileAside(db, projectId, row, session.now());
+    }
+  }
+}
+
+function setRowAside(db: WorkspaceSession['db'], projectId: string, table: string, where: string, value: Value, at: string): Record<string, Value> {
+  const row = db.get<Record<string, Value>>(`SELECT * FROM ${q(table)} WHERE ${where}`, value)!;
+  keepRowAside(db, projectId, table, row, at);
+  db.run(`DELETE FROM ${q(table)} WHERE ${where}`, value);
+  return row;
+}
+
+/** Lignes qu'aucune copie ne porte et dont l'élément vient d'être retiré : mises de côté, ou effacées avec un élément supprimé pour de bon. */
+function settleStrays({ session, plan, projectId }: WriteInput): void {
+  const { db } = session;
+  const gone = new Map(plan.tables.map((t) => [t.name, new Set(t.retire.map((k) => String(k[0])))]));
+  for (;;) {
+    let settled = 0;
+    for (const { table, rowid, parent, fkid } of db.all<{ table: string; rowid: number | null; parent: string; fkid: number }>('PRAGMA foreign_key_check')) {
+      const { column } = db.get<{ column: string }>('SELECT "from" AS column FROM pragma_foreign_key_list(?) WHERE id = ?', table, fkid)!;
+      const row = rowid === null ? undefined : db.get<Record<string, Value>>(`SELECT * FROM ${q(table)} WHERE rowid = ?`, rowid);
+      const cited = String(row?.[column]);
+      if (!row || !gone.get(parent)?.has(cited)) continue;
+      if (plan.erasedItems.has(cited)) db.run(`DELETE FROM ${q(table)} WHERE rowid = ?`, rowid);
+      else setRowAside(db, projectId, table, 'rowid = ?', rowid, session.now());
+      gone.set(table, (gone.get(table) ?? new Set()).add(String(row.id)));
+      settled += 1;
+    }
+    if (settled === 0) return;
+  }
 }
 
 /** Contrôles de fin de transaction (U10). */

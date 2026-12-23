@@ -275,6 +275,8 @@ export interface AbsenceEvent {
   action: string;
   /** Motif d'une reprise sans accord, lu dans `changes` (jamais dans le résumé). */
   motive?: string;
+  /** Reprise faite depuis le dossier du projet, peut-être par la personne qui le tenait déjà. */
+  fromFolder?: boolean;
 }
 
 export const ABSENCE_CATEGORIES = ['created', 'modified', 'decision', 'meeting', 'comment', 'other'] as const;
@@ -293,6 +295,7 @@ export interface AbsenceTrace {
   day: string;
   personName: string;
   motive: string | null;
+  fromFolder?: boolean;
 }
 export interface AbsenceSummary {
   total: number;
@@ -336,7 +339,7 @@ export function summarizeAbsence(file: readonly AbsenceEvent[], localIds: Readon
     const trace = Object.hasOwn(TRACE_ACTIONS, e.action) && (e.entityKind === 'project_file' || e.entityKind === 'project_relay') ? TRACE_ACTIONS[e.action] : undefined;
     if (trace) {
       const motive = trace === 'taken_over' && e.motive !== undefined ? displayText(e.motive) || null : null;
-      traces.push({ kind: trace, day, personName: who, motive });
+      traces.push({ kind: trace, day, personName: who, motive, ...(e.fromFolder ? { fromFolder: true } : {}) });
       continue;
     }
     total++;

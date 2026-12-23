@@ -92,9 +92,35 @@ export const projectcopyMigrations: Migration[] = [
         CREATE TABLE project_events_aside (
           event_id TEXT PRIMARY KEY,
           of_project TEXT NOT NULL,
+          -- Empreinte de son contenu tel qu'une copie le porte, pour reconnaître le sien dans la copie gardée.
+          content_sha256 TEXT NOT NULL,
           set_aside_at TEXT NOT NULL
         );
         CREATE INDEX idx_project_events_aside_project ON project_events_aside (of_project);
+
+        -- Dossiers dont la reprise a commencé et n'est pas finie : leur fiche porte peut-être déjà le nom de cet Espace de travail.
+        CREATE TABLE project_takes_begun (
+          folder_id TEXT PRIMARY KEY,
+          begun_at TEXT NOT NULL
+        );
+
+        -- Lignes de cette suite qu'aucune copie ne porte (JSON) : remises en place si elle revient.
+        CREATE TABLE project_rows_aside (
+          of_project TEXT NOT NULL,
+          table_name TEXT NOT NULL,
+          row TEXT NOT NULL CHECK (json_valid(row)),
+          set_aside_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_project_rows_aside_project ON project_rows_aside (of_project);
+
+        -- Fichiers de cette suite restés dans l'Espace de travail : ils ne sont ni sans propriétaire, ni absents des sauvegardes.
+        CREATE TABLE project_files_aside (
+          path TEXT PRIMARY KEY,
+          of_project TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          set_aside_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_project_files_aside_project ON project_files_aside (of_project);
 
         -- Empreintes des postes dont les copies étaient là quand le dossier a été repris (liste JSON) : une fois relues, elles se retirent
         -- comme les nôtres, sinon rien ne les enlèverait après un effacement définitif.

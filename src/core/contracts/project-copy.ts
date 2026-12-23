@@ -190,11 +190,14 @@ export interface FolderProject {
   folder: string;
   projectId: string;
   projectName: string;
-  /** La fiche porte le nom de cet Espace de travail. */
+  /** Le dossier est déjà à cet Espace de travail. */
   mine: boolean;
+  /** Une reprise de ce dossier a commencé ici et n'est pas finie. */
+  begun: boolean;
   /** Dernier compte passé par ce dossier : un avis, que chacun peut changer. */
   holder: { account: string; sameAccount: boolean; at: string } | null;
-  here: 'absent' | 'present' | 'trash';
+  /** `erased` : supprimé pour de bon ici, il ne peut pas y revenir. */
+  here: 'absent' | 'present' | 'trash' | 'erased';
   /** S'ouvre sans rien demander. */
   opens: boolean;
   /** Preuves possibles. */
@@ -232,6 +235,8 @@ export interface FolderContinuation {
   warnings: string[];
   /** Ce qui ne la suit pas, en phrases. */
   notCarried: string[];
+  /** Ce qui restera sur cet ordinateur sans être dans le projet, si elle est choisie. */
+  staysHere: string[];
 }
 
 export interface FolderOpened {
@@ -254,7 +259,11 @@ export const folderChoiceSchema = z.discriminatedUnion('kind', [
   /** `split` : la suite d'ici est d'abord gardée dans le dossier, puis remplacée. */
   z.strictObject({ kind: z.literal('copy'), fileId: uuid, bodySha256: z.string().regex(/^[0-9a-f]{64}$/), relation: z.enum(['new', 'next', 'split']) }),
   /** Le projet continue comme il est ici. */
-  z.strictObject({ kind: z.literal('here') }),
+  z.strictObject({
+    kind: z.literal('here'),
+    /** Signataires inconnus dont les copies ont été montrées, et que la personne laisse de côté sans les lire. */
+    without: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(500).default([]),
+  }),
 ]);
 export type FolderChoice = z.infer<typeof folderChoiceSchema>;
 
@@ -271,6 +280,7 @@ export interface FolderTaken {
   /** Le rangement des fichiers n'est pas fini : il reprendra. */
   unsettled: string | null;
   notCarried: string[];
+  staysHere: string[];
 }
 
 /* ------------------------------------------------------------------ Refus */
