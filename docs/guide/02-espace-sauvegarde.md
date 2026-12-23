@@ -208,8 +208,8 @@ renouvelez de nouveau la clé.
 
 ## Sauvegarder
 
-La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration** : en tête, seule, la carte **Sauvegarder cet
-Espace de travail** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
+La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration**. En tête, une ligne dit de quand date la dernière
+sauvegarde, en jaune si elle est trop ancienne. Dessous, **Sauvegarder cet Espace de travail** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
 **Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés,
 confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’Espace de travail). L’application vérifie la
 sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** : sans ce mot de passe, ni [clé de secours](#clé-de-secours-à-imprimer) imprimée, le fichier est illisible et **aucune récupération n’est

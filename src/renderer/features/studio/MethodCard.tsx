@@ -50,6 +50,14 @@ export function MethodCard({
   return (
     <li className="studio-gallery-card" data-gallery-card={token} data-gallery-content={card.content}>
       <h3>{card.name}</h3>
+      {/* D-518 : une barre par étape, pour comparer les méthodes d'un regard ; les noms des étapes sont écrits dessous. */}
+      {card.steps > 0 && (
+        <span className="studio-gallery-steps" aria-hidden="true">
+          {Array.from({ length: card.steps }, (_, i) => (
+            <i key={i} />
+          ))}
+        </span>
+      )}
       {card.badge && (
         <p>
           <Badge tone="neutral">{card.badge}</Badge>
