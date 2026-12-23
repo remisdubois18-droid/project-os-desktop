@@ -1,7 +1,7 @@
 # Fausses alertes de gitleaks, par empreinte (commit:fichier:règle:ligne). Une ligne = un mot de passe d’essai, jamais un vrai secret.
 # Demande 150 (audit du 21/12/2026) : mot de passe courant « refusé » dans un essai du coffre.
-8ae1a7b800e480068e154cdf7f120d6a6f59ae99:tests/integration/audit2112-chiffrement.test.ts:generic-api-key:128
+7eb6458814b1d51a2a3126aef2d70426bbd875d2:tests/integration/audit2112-chiffrement.test.ts:generic-api-key:128
 # Demande 202 : mot de passe d’essai de la sauvegarde témoin 0.9.1, données inventées.
-3a9aeae1f4cae71d2c67389640e1c38d44c2b46a:tests/fixtures/espaces-livres/fabriquer-0.9.1.ts.txt:generic-api-key:41
+5ff79a22d79bc949c03fb66fa33b6e5dbafad1c9:tests/fixtures/espaces-livres/fabriquer-0.9.1.ts.txt:generic-api-key:41
 # Demande 197 (D-485, copie du projet) : empreinte publique de la migration « projectcopy.0001_keys », prise pour une clé à cause de son nom.
-8d2d5ceedd76facfca9af930295f82f69e8279a7:tests/unit/migrations-frozen.test.ts:generic-api-key:436
+a76302ae7f36ada59124aa851c5899ae27282c93:tests/unit/migrations-frozen.test.ts:generic-api-key:436

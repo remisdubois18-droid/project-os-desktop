@@ -234,7 +234,7 @@ describe('SM-35 (4) — un fichier exporté avant ce lot s’importe à l’iden
     expect(r.record.checksum).toBe(checksumOf(def));
   });
 
-  // Empreintes SHA-256 du texte écrit, relevées avec le code de la tête d'avant le lot (`10a66ffd`) puis avec le code de ce lot : identiques.
+  // Empreintes SHA-256 du texte écrit, relevées avec le code de la tête d'avant le lot (`3ae5a282`) puis avec le code de ce lot : identiques.
   const AVANT_LOT = { v2: '4c1322fc1c06ed604651f9a5743cca52715d44c10885a0b670dae803fe2812b0', v1: '9f8166c65728c15249be8607cda9e26d12b9275d29592d8d651b6296991011ff' };
   const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
 

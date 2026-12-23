@@ -229,7 +229,7 @@ describe('SM-13 : TÉMOINS v1', () => {
     }
   });
 
-  it('le jeu v1 ×3 : zéro problème ; les appels existants du générateur rendent les mêmes octets (relevés à `862b54ff`)', () => {
+  it('le jeu v1 ×3 : zéro problème ; les appels existants du générateur rendent les mêmes octets (relevés à `50a47bfe`)', () => {
     const sha = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
     expect(sha(methodeVolumineuse({ types: 'options', facteur: 1 }))).toBe('eb7d2d203c123715edc03222757ca06af5eb92617f7ae361d131a6094d86412b');
     expect(sha(methodeVolumineuse({ types: 'types', facteur: 1 }))).toBe('887cce84355a3b25bef746120cbb3e84649c68953fa50b2b45e78bcd5a1c11e8');

@@ -100,7 +100,7 @@ export function migrationFingerprints(): Record<string, string> {
   return out;
 }
 
-/** Migrations diffusées dans l'installateur 0.3.0 (commit cb19038, 2026-09-27) : empreinte du SQL exécuté. */
+/** Migrations diffusées dans l'installateur 0.3.0 (commit ce677f3, 2026-09-27) : empreinte du SQL exécuté. */
 const FROZEN: Record<string, string> = {
   'core.0001_init': 'd6698ca2a59a50541e70aa4ce6d86fa5f112dbc096304f42ab9070d560bd54a9',
   'core.0002_project_migrations': '30290c41e4cfdbb86e55c57e06c3c0b8218b384a2a1e65e1f6c69feef9588a68',
@@ -195,7 +195,7 @@ const INTEGRATED: Record<string, string> = {
   // `meeting_attachments` (clé (empreinte, projet) du contenu, remplie depuis meeting_details/items), index sha256
   // ; ALTER + UPDATE + CREATE INDEX dans le même `exec`, aucune lecture préalable (empreinte « lectures » identique).
   'meetings.0003_attachment_project': '3843ae1955d1d61ec4b4e0feffa6f5f56b798d324d3b0bae7d8d27989dd41cb2',
-  // Moment C local (2026-10-10, coordination, chantier partage CH-P3, commit `cdcd4608`) : réglage responsable de
+  // Moment C local (2026-10-10, coordination, chantier partage CH-P3, commit `5a288f35`) : réglage responsable de
   // conservation automatique des partages — `recording_share_auto_retention`, table répliquée ; CREATE TABLE simple,
   // aucune lecture (empreinte « lectures » identique).
   'recordings.0007_share_auto_retention': 'ab75220eae9ba5e24cf2db0fcdee8763c15c37bf20467b7099b5c74802b2d773',

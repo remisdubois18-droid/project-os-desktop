@@ -20,24 +20,24 @@ dit lesquels l'ont été, pourquoi, et ce qui a été fait.
 
 20 verts, 24 rouges, 10 annulés. Relevé fait le 21/12/2026 à partir des journaux GitHub (`gh api …/parcours-ecran.yml/runs`).
 La plupart des rouges sont des pannes réelles de branches en cours, corrigées avant fusion (par exemple les 7 parcours
-rouges ensemble sur six commits du 18/12 entre 00:23 et 01:20, réparés par 74bb2d7). Restent ceux qui ont échoué sur
+rouges ensemble sur six commits du 18/12 entre 00:23 et 01:20, réparés par aee7d8b). Restent ceux qui ont échoué sur
 des commits sans rapport entre eux :
 
 | Parcours | Rouges (commits distincts) | Dernier rouge | Cause | État |
 |---|---|---|---|---|
-| `mandat-b3-notes.spec.ts:70` (diaporama d'un point) | 1 (main e1751fd) | 50353799076 | « Diffuser… » cliqué pendant que « Fermer » enregistrait encore les choix du diaporama : second enregistrement sur la même révision, refusé (`CONFLICT`), la fenêtre ne s'ouvrait pas | **Corrigé** (21/12, EFC-02) : on attend la fermeture du panneau |
-| `tl3-filtres-complets.spec.ts:390` (touches f et x) | 1 (main e1751fd) | 50353799076 | Chaque vue relit au montage le réglage « touches f et x » ; un f tapé avant la fin de cette lecture ne fait rien | **Corrigé** (21/12, EFC-02) : f retapé jusqu'à l'ouverture de la fenêtre ; contrôle « focus hors de la vue » fait après |
-| `extensions-host.spec.ts:307` (hôte isolé) | 8 (dont main 9024d56, 1db11d8 le 21/12) | 51071809064 (22/12) | La requête coupée était comptée par processus : partie avant que celui de la fenêtre isolée existe, elle n'était rattachée à aucune exécution (journal vide) | **Corrigé** (22/12, f1a4880) : l'application compte par fenêtre ; l'essai envoie aussi une requête dès la création de la fenêtre. À surveiller |
-| `t5-collage.spec.ts:62` et `:87` | 1 (21/12, 1d1363d, après la vague 2 de l'audit) | demande 152 | Sur un tableau sans carte, les noms des colonnes étaient lus avant leur affichage (« Colonne undefined ») | **Corrigé** (21/12) : on attend les colonnes avant de les lire |
-| `mandat-b1-console.spec.ts:111` | 1 (21/12, 1d1363d) | demande 152 | La première fenêtre née après « Projeter » était prise pour l'écran public ; une fenêtre passagère se fermait (« Target page … closed ») | **Corrigé** (21/12) : on attend la fenêtre de `public.html` elle-même |
+| `mandat-b3-notes.spec.ts:70` (diaporama d'un point) | 1 (main 6a4c7e5) | 50353799076 | « Diffuser… » cliqué pendant que « Fermer » enregistrait encore les choix du diaporama : second enregistrement sur la même révision, refusé (`CONFLICT`), la fenêtre ne s'ouvrait pas | **Corrigé** (21/12, EFC-02) : on attend la fermeture du panneau |
+| `tl3-filtres-complets.spec.ts:390` (touches f et x) | 1 (main 6a4c7e5) | 50353799076 | Chaque vue relit au montage le réglage « touches f et x » ; un f tapé avant la fin de cette lecture ne fait rien | **Corrigé** (21/12, EFC-02) : f retapé jusqu'à l'ouverture de la fenêtre ; contrôle « focus hors de la vue » fait après |
+| `extensions-host.spec.ts:307` (hôte isolé) | 8 (dont main a85f15e, 0488ab9 le 21/12) | 51071809064 (22/12) | La requête coupée était comptée par processus : partie avant que celui de la fenêtre isolée existe, elle n'était rattachée à aucune exécution (journal vide) | **Corrigé** (22/12, 3369dbb) : l'application compte par fenêtre ; l'essai envoie aussi une requête dès la création de la fenêtre. À surveiller |
+| `t5-collage.spec.ts:62` et `:87` | 1 (21/12, 89025d5, après la vague 2 de l'audit) | demande 152 | Sur un tableau sans carte, les noms des colonnes étaient lus avant leur affichage (« Colonne undefined ») | **Corrigé** (21/12) : on attend les colonnes avant de les lire |
+| `mandat-b1-console.spec.ts:111` | 1 (21/12, 89025d5) | demande 152 | La première fenêtre née après « Projeter » était prise pour l'écran public ; une fenêtre passagère se fermait (« Target page … closed ») | **Corrigé** (21/12) : on attend la fenêtre de `public.html` elle-même |
 | `mandat-seance-points.spec.ts:84` | 0 (vu en local, 1 fois sur 6 à 15) | relecture de la demande 224 (23/12) | Même cause que `mandat-b1-console` : la fenêtre cachée qui lit un PDF pour la recherche était prise pour l'écran public, puis se fermait. L'écran public, lui, restait ouvert (relevé des événements de la fenêtre) | **Corrigé** (23/12) : `helpers/ecran-public.ts`, employé par les onze parcours qui projettent |
-| `bao8-budget-complet.spec.ts:62` | 1 (21/12, adcf04e) | demande 152, part 1/8 | « ongletProjet(« Budget ») » échoue après 15 s alors que « Budget » figure dans le menu relevé : rubrique pas atteinte à temps sur GitHub ; vert 3 fois sur 3 ici et au passage précédent | **À surveiller** (aide `tests/e2e/helpers/onglets-projet.ts`) ; hors du lot de fumée |
-| `bao-6-graphiques.spec.ts:106` | 3 | 50191917042 | Changement de rubrique avant l'enregistrement de la fiche | Corrigé le 18/12 (6b26f18) ; à surveiller |
-| `bao12-registre-carte.spec.ts:29` | 3 | 50197271049 | Gestes du projet chargés après l'ouverture de la fenêtre « Rechercher ou demander » | Corrigé le 18/12 (74bb2d7) ; à surveiller |
-| `d422-ecrans-metier.spec.ts:31` | 3 | 50197872220 | Recalage sur la barre « Rechercher ou demander » | Corrigé le 18/12 (72e75c6) ; à surveiller |
-| `mandat-kanban-focus.spec.ts:160` | 3 | 50162700532 | Recalage sur le lot D | Corrigé le 17/12 (2e78258) ; à surveiller |
+| `bao8-budget-complet.spec.ts:62` | 1 (21/12, e33613c) | demande 152, part 1/8 | « ongletProjet(« Budget ») » échoue après 15 s alors que « Budget » figure dans le menu relevé : rubrique pas atteinte à temps sur GitHub ; vert 3 fois sur 3 ici et au passage précédent | **À surveiller** (aide `tests/e2e/helpers/onglets-projet.ts`) ; hors du lot de fumée |
+| `bao-6-graphiques.spec.ts:106` | 3 | 50191917042 | Changement de rubrique avant l'enregistrement de la fiche | Corrigé le 18/12 (4764fe7) ; à surveiller |
+| `bao12-registre-carte.spec.ts:29` | 3 | 50197271049 | Gestes du projet chargés après l'ouverture de la fenêtre « Rechercher ou demander » | Corrigé le 18/12 (aee7d8b) ; à surveiller |
+| `d422-ecrans-metier.spec.ts:31` | 3 | 50197872220 | Recalage sur la barre « Rechercher ou demander » | Corrigé le 18/12 (839b2c2) ; à surveiller |
+| `mandat-kanban-focus.spec.ts:160` | 3 | 50162700532 | Recalage sur le lot D | Corrigé le 17/12 (a69c20a) ; à surveiller |
 
-Aucun parcours en quarantaine au 21/12/2026. Passages de la demande 152 : deux complets entièrement verts (cb62da9, 3400aaf) ; deux interrompus par une poussée suivante (9d8bfaa : 6 parts vertes ; cd1a0b8 : préparation refusée par Maven Central, corrigée) ; puis 1db11d8, dont le seul rouge est `extensions-host` ci-dessus, corrigé depuis.
+Aucun parcours en quarantaine au 21/12/2026. Passages de la demande 152 : deux complets entièrement verts (6147e91, c8ffed8) ; deux interrompus par une poussée suivante (4f7bdf3 : 6 parts vertes ; 5fc78e9 : préparation refusée par Maven Central, corrigée) ; puis 0488ab9, dont le seul rouge est `extensions-host` ci-dessus, corrigé depuis.
 
 ## Défaut de l'application relevé en passant
 

@@ -2,7 +2,7 @@
  * SM-13 (11) — fichier de méthode : enveloppe 1 ou 2 (`src/core/studio/pack.ts`, fiche point 8).
  * Une v1 s'exporte en enveloppe 1, octet pour octet comme avant le Studio ; une v2 en enveloppe 2, refusée par un poste « avant
  * Studio » avec son message existant. Le critère est prouvé contre une COPIE FIGÉE des règles de lecture et de fabrication d'avant
- * Studio (`git show e70d7d68:src/core/studio/pack.ts`, lignes 47-65 et 76-95), jamais par l'exécution d'un logiciel d'avant Studio.
+ * Studio (`git show 6971bced:src/core/studio/pack.ts`, lignes 47-65 et 76-95), jamais par l'exécution d'un logiciel d'avant Studio.
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -26,12 +26,12 @@ const v2 = (): MethodDefinition => {
   return d;
 };
 
-/* Copie figée de `e70d7d68:src/core/studio/pack.ts` (fabrication : lignes 47-65). */
+/* Copie figée de `6971bced:src/core/studio/pack.ts` (fabrication : lignes 47-65). */
 function fabricationAvantStudio(definition: unknown): string {
   const pack = { format: 'project-os/method-pack', formatVersion: 1, exportedAt: meta.exportedAt, author: meta.author, software: { ...meta.software }, checksum: checksumOf(definition), method: definition, dependencies: [] };
   return `${JSON.stringify(pack, null, 2)}\n`;
 }
-/* Copie figée de `e70d7d68:src/core/studio/pack.ts` (lecture : lignes 76-95, jusqu'au jugement de l'enveloppe). */
+/* Copie figée de `6971bced:src/core/studio/pack.ts` (lecture : lignes 76-95, jusqu'au jugement de l'enveloppe). */
 function lectureAvantStudio(text: string): { formatVersion: number; method: unknown } {
   let raw: unknown;
   try {
@@ -80,7 +80,7 @@ describe('SM-13 (11) : fichier de méthode, enveloppe 1 ou 2', () => {
     expect(relu.pack.methodChecksum).toBe(checksumOf(v2()));
   });
 
-  it('la règle de lecture d’avant Studio (copie figée, `e70d7d68`) refuse l’enveloppe 2 par son message « …version plus récente… »', () => {
+  it('la règle de lecture d’avant Studio (copie figée, `6971bced`) refuse l’enveloppe 2 par son message « …version plus récente… »', () => {
     const texte = serializePack(buildPack(v2(), meta, checksumOf));
     expect(() => lectureAvantStudio(texte)).toThrow('Ce pack a été créé par une version plus récente du logiciel (format 2) : mettez à jour Project OS pour l’importer.');
   });

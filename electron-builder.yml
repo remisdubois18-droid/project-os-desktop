@@ -17,7 +17,7 @@ asar: true
 #   la transcription locale passe par `utilityProcess` (src/main/node-process-host.ts), les fichiers reçus par des pages en
 #   bac à sable (SAP-06, src/main/sealed-page.ts) ;
 # - enableNodeOptionsEnvironmentVariable coupé : NODE_OPTIONS n'est plus lu par l'application installée (vérifié,
-#   52f7acea) ;
+#   33975873) ;
 # - enableNodeCliInspectArguments coupé (SEC-02) : --inspect et --inspect-brk sont ignorés ; seul le paquet de recette
 #   (`POS_DIST_RECETTE=1`, jamais diffusé) le garde actif, car Playwright lance l'application avec --inspect=0 ;
 # - enableEmbeddedAsarIntegrityValidation activé (SEC-02) : l'empreinte de app.asar est ancrée dans l'exécutable

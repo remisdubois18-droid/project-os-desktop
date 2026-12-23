@@ -1,6 +1,6 @@
 /**
  * T10, leçon 2 : la recherche n'écrit rien et n'ajoute ni méthode rejouée, ni table, ni migration, ni champ de récupération.
- * Valeurs de référence relevées sur la tête de départ `a360c639` (avant T10) et écrites au journal de la fiche :
+ * Valeurs de référence relevées sur la tête de départ `bdd12b3c` (avant T10) et écrites au journal de la fiche :
  *   lignes du catalogue de nature « write » + « admin » : 304 ; « read » : 198 (199 avec `search.run`) ;
  *   `RECOVERY_FIELDS` : 267 entrées, empreinte 1949d6acffa3fbb2 ; migrations de tous les modules : 95, empreinte 854ec007f8f5b8aa.
  *   Ces totaux ne sont plus figés depuis l'intégration de T7a et T7b (D-118) : les essais portent sur la seule recherche.
