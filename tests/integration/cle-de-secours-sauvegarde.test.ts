@@ -7,14 +7,14 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { peekPosencHeader, POSENC_KDF } from '../../src/backend/modules/backup/crypto';
-import { sealFileKey } from '../../src/backend/modules/backup/sheet';
-import { drawRecoveryKey, recoveryMark } from '../../src/backend/workspace/recovery-key';
+import { MemorySecretStore, vaultLockedError } from '../../src/backend/app/secrets';
+import { peekPosencHeader, POSENC_KDF, PosencEncryptor, PosencReader } from '../../src/backend/modules/backup/crypto';
+import { openFileKey, sealFileKey } from '../../src/backend/modules/backup/sheet';
+import { drawRecoveryKey, readRecoveryKey, recoveryMark, sealRecoveryEnvelope } from '../../src/backend/workspace/recovery-key';
 import { RECOVERY_META, sealRecoveryFor } from '../../src/backend/workspace/recovery-file';
-import { KEY_COPY_FILE, KEY_FILE, readKeyFile, withRecovery } from '../../src/backend/workspace/keys';
+import { KEY_COPY_FILE, KEY_FILE, KEY_FORMAT, readKeyFile, withRecovery } from '../../src/backend/workspace/keys';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const PW = randomUUID();
@@ -187,7 +187,99 @@ describe('ce que la feuille n’ouvre pas', () => {
   });
 });
 
+describe('même poste', () => {
+  /** Copie d'avant une mise à jour : clé du coffre, sans la clé de la base jointe. */
+  async function automatic(app: BackendApp, dir: string, id: string, secrets: MemorySecretStore): Promise<string> {
+    const { createArchive } = await import('../../src/backend/modules/backup/archive');
+    const key = randomUUID();
+    const keyId = `auto-${id}`;
+    const get = secrets.get.bind(secrets);
+    secrets.get = (name) => (name.endsWith(keyId) ? key : get(name));
+    const destination = join(env.root, 'automatique.posbackup');
+    const session = app.currentSession!;
+    await createArchive({ db: session.db, directory: dir, destination, appVersion: session.appVersion, createdBy: null, reason: 'before-migration', now: new Date(), encryption: { password: key, keyId } });
+    return destination;
+  }
+
+  it('espace perdu, coffre présent : le refus nomme la feuille, qui restaure et ouvre', async () => {
+    const secrets = new MemorySecretStore(true);
+    const { app, dir, id } = await workspace(env.makeApp({ secrets }));
+    const s = await sheet(app);
+    const path = await automatic(app, dir, id, secrets);
+    await app.call('workspace.close');
+    // Même coffre, mais la clé de l'espace n'y est pas gardée : son mot de passe est demandé, et la feuille proposée.
+    const later = env.makeApp({ settingsDir: join(env.root, 'reglages-neufs'), secrets });
+    await expect(later.call('backup.inspect', { path })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { recoverySheet: { mark: s.mark, createdAt: s.createdAt } } });
+    expect(await later.call('backup.inspect', { path, passphrase: phrase(s) })).toMatchObject({ valid: true });
+    const directory = join(env.root, 'rendu');
+    await later.call('backup.restore', { path, directory, passphrase: phrase(s) });
+    await later.call('workspace.openWithRecovery', { directory, passphrase: phrase(s) });
+    expect(await names(later)).toEqual(['Projet témoin']);
+  }, 60_000);
+
+  it('coffre verrouillé : le refus le dit et nomme la feuille, qui ouvre sans lui', async () => {
+    const secrets = new MemorySecretStore(true);
+    const { app, dir, id } = await workspace(env.makeApp({ secrets }));
+    const s = await sheet(app);
+    const path = await automatic(app, dir, id, secrets);
+    await app.call('workspace.close');
+    const locked = new MemorySecretStore(true);
+    locked.get = () => {
+      throw vaultLockedError();
+    };
+    const later = env.makeApp({ settingsDir: join(env.root, 'verrouille'), secrets: locked });
+    await expect(later.call('backup.inspect', { path })).rejects.toMatchObject({ details: { vaultLocked: true, sheet: { mark: s.mark } } });
+    expect(await later.call('backup.inspect', { path, passphrase: phrase(s) })).toMatchObject({ valid: true });
+  }, 60_000);
+
+  it('note de clé de secours illisible dans la base : la sauvegarde se fait, sans enveloppe', async () => {
+    const { app } = await workspace();
+    await sheet(app);
+    const db = app.currentSession!.db;
+    const note = JSON.parse(db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', RECOVERY_META)!.value) as object;
+    for (const [i, value] of [JSON.stringify({ ...note, suite: 1 }), 'abîmée'].entries()) {
+      db.run('UPDATE workspace_meta SET value = ? WHERE key = ?', value, RECOVERY_META);
+      const path = await backup(app, `illisible-${i}`);
+      expect(headerOf(path)).not.toHaveProperty('recovery');
+      expect(await newStation().call('backup.inspect', { path, password: BACKUP_PW })).toMatchObject({ valid: true });
+    }
+  }, 60_000);
+});
+
 describe('fichier retouché', () => {
+  it('l’enveloppe ne vaut que pour son fichier et son usage', () => {
+    const drawn = drawRecoveryKey();
+    const secret = readRecoveryKey(phrase(drawn));
+    const sheetFor = { reference: { ...drawn, createdAt: new Date().toISOString() }, workspaceId: 'espace' };
+    const key = Buffer.alloc(32, 9);
+    const block = sealFileKey(sheetFor, key, 'sel-a');
+    expect(openFileKey(secret, block, 'sel-a', false)).toEqual(key);
+    const refused = expect.objectContaining({ details: expect.objectContaining({ damaged: true }) as unknown }) as Error;
+    expect(() => openFileKey(secret, block, 'sel-b', false)).toThrow(refused);
+    expect(() => openFileKey(secret, { ...block, workspaceId: 'autre' }, 'sel-a', false)).toThrow(refused);
+    const fromKeyFile = { ...block, envelope: sealRecoveryEnvelope(drawn, key, { format: KEY_FORMAT, workspaceId: 'espace', keyId: 'sel-a' }) };
+    expect(() => openFileKey(secret, fromKeyFile, 'sel-a', false)).toThrow(refused);
+  });
+
+  it('fichier entier fabriqué pour la bonne feuille mais sans sa preuve, ou en clair : refusé', async () => {
+    const drawn = drawRecoveryKey();
+    const make = (proof: string) => {
+      const enc = new PosencEncryptor({ kind: 'posbackup', password: randomUUID(), sheet: { reference: { publicKey: drawn.publicKey, proof, createdAt: new Date().toISOString() }, workspaceId: 'espace' } });
+      const path = join(env.root, `${randomUUID()}.posbackup`);
+      writeFileSync(path, Buffer.concat([enc.headerLine, enc.update(Buffer.from('contenu')), enc.final()]));
+      return path;
+    };
+    const recovery = readRecoveryKey(phrase(drawn));
+    const good = await PosencReader.open(make(drawn.proof), { recovery });
+    expect(good.readAt(0, good.size).toString()).toBe('contenu');
+    good.close();
+    await expect(PosencReader.open(make(Buffer.alloc(32, 3).toString('base64')), { recovery })).rejects.toMatchObject({ details: { damaged: true } });
+
+    const plain = join(env.root, 'clair.posbackup');
+    writeFileSync(plain, Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(64)]));
+    await expect(newStation().call('backup.inspect', { path: plain, passphrase: phrase(drawn) })).rejects.toMatchObject({ details: { sheetRefused: 'plain' } });
+  });
+
   it('enveloppe retirée, déplacée d’une autre sauvegarde, fabriquée sans la preuve, ou bloc abîmé', async () => {
     const { app, dir, id } = await workspace();
     const s = await sheet(app);
@@ -235,7 +327,9 @@ describe('fichier retouché', () => {
   }, 90_000);
 });
 
-it('ni les mots ni la preuve ne sont écrits en clair, ni sur le poste, ni dans la sauvegarde, ni dans l’espace restauré', async () => {
+it('ni les mots ni la preuve ne sont écrits en clair : poste, sauvegarde, espace restauré, messages', async () => {
+  const said: string[] = [];
+  for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) vi.spyOn(console, method).mockImplementation((...args: unknown[]) => void said.push(args.map(String).join(' ')));
   const { app } = await workspace();
   const s = await sheet(app);
   const { proof, publicKey } = JSON.parse(app.currentSession!.db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', RECOVERY_META)!.value) as { proof: string; publicKey: string };
@@ -243,6 +337,9 @@ it('ni les mots ni la preuve ne sont écrits en clair, ni sur le poste, ni dans 
   expect(recoveryMark(publicKey)).toBe(s.mark);
   await app.call('workspace.close');
   await recoverFrom(path, s);
+  await expect(newStation().call('backup.inspect', { path, passphrase: s.words.toReversed().join(' ') })).rejects.toThrow();
+  vi.restoreAllMocks();
+  for (const secret of [proof, phrase(s), s.words.slice(0, 3).join(' ')]) expect(said.join('\n').includes(secret)).toBe(false);
   const files = readdirSync(env.root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
   expect(files.length).toBeGreaterThan(5);
   for (const f of files) {

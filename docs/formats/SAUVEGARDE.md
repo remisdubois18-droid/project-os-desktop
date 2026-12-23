@@ -37,7 +37,8 @@ Règles d'un renvoi `sameAs`, contrôlées à la lecture (sinon le manifeste est
 
 `backup.inspect` et `backup.restore` acceptent les mots de la feuille (`passphrase`) à la place du mot de passe de la sauvegarde ; l'enveloppe
 est décrite dans [POSENC](POSENC.md). La clé de la base vient ensuite de `project-os-dbkey.json`. Une copie automatique n'a pas cette
-entrée : la clé vient alors de l'enveloppe du fichier de clé, que la même feuille ouvre.
+entrée : la clé vient alors de l'enveloppe du fichier de clé, que la même feuille ouvre. Une copie automatique d'avant D-501 s'ouvre par le
+coffre du poste, puis sa base par la feuille ; ailleurs, elle ne s'ouvre pas.
 
 Le mot de passe de l'espace étant oublié, la clé n'est pas tenue sur le poste après la restauration : l'espace restauré s'ouvre avec la
 feuille (`workspace.openWithRecovery`), qui fait choisir un nouveau mot de passe. Avant de publier le dossier, la restauration vérifie que la feuille

@@ -392,7 +392,7 @@ export const backupModule: BackendModule = {
           // le pont) sans mot de passe est refusé, quel que soit le nom, avant toute écriture. Restent permis : l'appel
           // imbriqué d'un module (archive d'état initial d'un point, `hosting`) et le processus du serveur commun (hors bureau).
           if (p.password === undefined && ctx.app.opts.desktop && s.callInfo().depth === 0) {
-            throw new PosError('VALIDATION', 'Une sauvegarde est toujours chiffrée : choisissez un mot de passe (sans lui le fichier sera illisible, aucune récupération possible).', { destination });
+            throw new PosError('VALIDATION', 'Une sauvegarde est toujours chiffrée : choisissez un mot de passe (sans lui ni clé de secours imprimée, le fichier sera illisible).', { destination });
           }
           refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
           // V-09 : espace repris ailleurs : c'est à l'autre poste de le sauvegarder ; refus avant toute écriture.
@@ -401,7 +401,7 @@ export const backupModule: BackendModule = {
           // instantanés internes (état servi par un point, archive initiale d'un point) sont produits,
           // et jamais sous ce nom — transport interne hors périmètre SEC-01, convention « .zip ».
           if (p.password === undefined && basename(destination).toLowerCase().endsWith(`.${BACKUP_EXTENSION}`)) {
-            throw new PosError('VALIDATION', 'Une sauvegarde « .posbackup » est toujours chiffrée : choisissez un mot de passe (sans lui le fichier sera illisible, aucune récupération possible).', { destination });
+            throw new PosError('VALIDATION', 'Une sauvegarde « .posbackup » est toujours chiffrée : choisissez un mot de passe (sans lui ni clé de secours imprimée, le fichier sera illisible).', { destination });
           }
           // Mot de passe fourni (sauvegarde manuelle, toujours par l'interface) : POSENC ; absent :
           // archive héritée en clair pour les instantanés internes (point de synchronisation, archive

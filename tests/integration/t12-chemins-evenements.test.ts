@@ -14,7 +14,7 @@ const count = (s: string, re: RegExp): number => (s.match(re) ?? []).length;
 
 describe('T12a : chemins qui réveillent les règles', () => {
   it('le rangement d’une carte (glisser-déposer, Alt+flèches, menu) publie « arrivée », une seule fois, dans `place` après l’écriture réussie', () => {
-    const view = read('KanbanView.tsx');
+    const view = read('kanban-card-moves.ts');
     expect(count(view, /publishCardMoved\(/g)).toBe(1);
     const place = view.slice(view.indexOf('const place = async'), view.indexOf('const failure ='));
     expect(place).toContain("await call('board.placeCard'");
@@ -64,13 +64,13 @@ describe('T12a : chemins qui ne réveillent AUCUNE règle', () => {
     }
     expect(src).not.toMatch(/publishCardEvent\(|publishCardCreated\(|publishCardMoved\(|publishLabelPosed\(/);
   });
-  it('seuls cinq fichiers publient : la vue, l’ajout rapide, les étiquettes, la case « Terminé » et le dépôt qui change le statut (l3-6)', () => {
+  it('seuls cinq fichiers publient : les déplacements de carte, l’ajout rapide, les étiquettes, la case « Terminé » et le dépôt qui change le statut (l3-6)', () => {
     const publishers = readdirSync(DIR)
       .filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => /publishCardEvent\(|publishCardCreated\(|publishCardMoved\(|publishLabelPosed\(/.test(read(f)))
       .filter((f) => f !== 'rules-events.ts' && f !== 'automation-events.ts')
       .sort();
-    expect(publishers).toEqual(['KanbanLabelsDialog.tsx', 'KanbanQuickAdd.tsx', 'KanbanView.tsx', 'use-done-state.ts', 'use-status-follow.ts']);
+    expect(publishers).toEqual(['KanbanLabelsDialog.tsx', 'KanbanQuickAdd.tsx', 'kanban-card-moves.ts', 'use-done-state.ts', 'use-status-follow.ts']);
   });
   it('ce qu’un poste reçoit d’un autre ne publie rien : le concentrateur ne vit que dans l’écran qui a vu le geste (aucun abonnement au flux de réception)', () => {
     const engine = read('use-rules-engine.ts');

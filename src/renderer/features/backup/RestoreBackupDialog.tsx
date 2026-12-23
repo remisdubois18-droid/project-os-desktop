@@ -22,11 +22,15 @@ import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, canc
 
 /** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
 const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: unknown } } | null)?.details?.passwordRequired;
-/** Copie automatique faite sur un autre poste, sans mot de passe : seule la clé de secours l'ouvre ici (details.keyMissing). */
-const asksSheet = (e: unknown) => sheetOf(e) !== null && !!(e as { details?: { keyMissing?: unknown } }).details?.keyMissing;
-/** Feuille qui ouvre la sauvegarde, dite par le refus (details.sheet) ; `null` : aucune. */
+/** Feuille qui ouvre la sauvegarde (details.sheet) ou l'espace qu'elle contient (details.recoverySheet), dite par le refus ; `null` : aucune. */
 function sheetOf(e: unknown): RecoverySheet | null {
-  return (e as { details?: { sheet?: RecoverySheet | null } } | null)?.details?.sheet ?? null;
+  const d = (e as { details?: { sheet?: RecoverySheet | null; recoverySheet?: RecoverySheet } } | null)?.details;
+  return d?.sheet ?? d?.recoverySheet ?? null;
+}
+/** Copie automatique, sans mot de passe, dont la clé manque à ce poste ou reste dans son coffre verrouillé : la clé de secours l'ouvre. */
+function asksSheet(e: unknown): boolean {
+  const d = (e as { details?: { keyMissing?: unknown; vaultLocked?: unknown } } | null)?.details;
+  return sheetOf(e) !== null && (!!d?.keyMissing || !!d?.vaultLocked);
 }
 /** Sauvegarde sans clé de base jointe (zip non chiffré) : le mot de passe de l'espace sauvegardé est requis (D-315). */
 const asksWorkspacePassword = (e: unknown) => (e as { code?: unknown } | null)?.code === 'WORKSPACE_KEY_NEEDED';
@@ -168,6 +172,8 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
   // D-501 : feuille qui ouvre aussi la sauvegarde, et ses mots recopiés à la place du mot de passe (`null` : mot de passe demandé).
   const [sheet, setSheet] = useState<RecoverySheet | null>(null);
   const [words, setWords] = useState<string[] | null>(null);
+  /** Mot de passe que la feuille remplace, et auquel on peut revenir ; `null` : aucun n'ouvrirait ce fichier ici. */
+  const [backTo, setBackTo] = useState<'backup' | 'workspace' | null>(null);
   const wsPwId = useId();
   // Poste neuf (P4C, D-33) : la sauvegarde range ses documents dans un dossier partagé de l'entreprise ; dossier de ce poste demandé.
   const [needsDocumentsFolder, setNeedsDocumentsFolder] = useState(false);
@@ -204,6 +210,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
     setWsPassword('');
     setSheet(null);
     setWords(null);
+    setBackTo(null);
   };
 
   const check = (p: string, pw?: string, wsPw?: string, sheetWords?: string[] | null) =>
@@ -230,6 +237,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
           return;
         }
         if (wsPw === undefined && asksWorkspacePassword(e)) {
+          if (!sheetWords) setSheet(sheetOf(e));
           setWsPwNeeded(true);
           return;
         }
@@ -392,10 +400,11 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
               unknown={unknownWordsOf(error)}
               disabled={!!busy}
             />
-            {pwNeeded && (
+            {backTo && (
               <Button
                 onClick={() => {
                   setWords(null);
+                  setWsPwNeeded(backTo === 'workspace');
                   setError(null);
                 }}
                 disabled={!!busy}
@@ -412,10 +421,20 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
             required
             hint="Cette sauvegarde est chiffrée : le mot de passe choisi à sa création est requis pour la vérifier et la restaurer."
           >
-            <input id={pwId} type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input id={pwId} type="password" autoComplete="off" autoFocus={backTo !== null} value={password} onChange={(e) => setPassword(e.target.value)} required />
           </FormField>
         )}
-        {pwNeeded && !words && !inspection && (
+        {wsPwNeeded && (
+          <FormField
+            label="Mot de passe de l’espace sauvegardé"
+            htmlFor={wsPwId}
+            required
+            hint="Cette sauvegarde ne contient pas la clé des données de l’espace : le mot de passe de l’espace, choisi à sa création, permet de l’ouvrir."
+          >
+            <input id={wsPwId} type="password" autoComplete="off" autoFocus={backTo !== null} value={wsPassword} onChange={(e) => setWsPassword(e.target.value)} required />
+          </FormField>
+        )}
+        {(pwNeeded || wsPwNeeded) && !words && !inspection && (
           <MoreHelp label="Mot de passe oublié ?" testId="backup-password-forgotten">
             {sheet ? (
               <>
@@ -425,7 +444,10 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
                 <Button
                   size="sm"
                   onClick={() => {
+                    setBackTo(wsPwNeeded ? 'workspace' : 'backup');
                     setPassword('');
+                    setWsPwNeeded(false);
+                    setWsPassword('');
                     setError(null);
                     setWords(emptyRecoveryWords());
                   }}
@@ -435,19 +457,9 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
                 </Button>
               </>
             ) : (
-              <p>Cette sauvegarde a été faite sans clé de secours : elle ne s’ouvre qu’avec son mot de passe. Personne ne peut le retrouver.</p>
+              <p>Aucune clé de secours n’ouvre cette sauvegarde : elle ne s’ouvre qu’avec {wsPwNeeded ? 'le mot de passe de l’espace' : 'son mot de passe'}. Personne ne peut le retrouver.</p>
             )}
           </MoreHelp>
-        )}
-        {wsPwNeeded && (
-          <FormField
-            label="Mot de passe de l’espace sauvegardé"
-            htmlFor={wsPwId}
-            required
-            hint="Cette sauvegarde ne contient pas la clé des données de l’espace : le mot de passe de l’espace, choisi à sa création, permet de l’ouvrir."
-          >
-            <input id={wsPwId} type="password" autoComplete="off" value={wsPassword} onChange={(e) => setWsPassword(e.target.value)} required />
-          </FormField>
         )}
         {inspection && (
           <>

@@ -261,7 +261,7 @@ describe.skipIf(REAL_FLAG === undefined)('là où O_NOFOLLOW existe (Linux, macO
     track();
     expect(readBoundedFile(path, 5, 'Source', { noFollow: true, checkMtime: true }).toString()).toBe('exact');
     expect(readBoundedFile(path, 5, 'Source').toString()).toBe('exact');
-    expect(vi.mocked(fs.openSync).mock.calls).toEqual([[path, READ_NONBLOCK | REAL_FLAG!], [path, READ_NONBLOCK]]);
+    expect(vi.mocked(fs.openSync).mock.calls.map(([opened, flags]) => [opened, flags])).toEqual([[path, READ_NONBLOCK | REAL_FLAG!], [path, READ_NONBLOCK]]);
     expect(closed()).toEqual(opened());
     expect(fs.lstatSync).not.toHaveBeenCalled();
     expect(hook).not.toHaveBeenCalled();

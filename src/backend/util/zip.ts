@@ -11,7 +11,7 @@
  * En mémoire (revue NOUVEAU-D-10) : `ZipReader.fromBytes` et `ZipWriter.inMemory` évitent toute copie temporaire d'un
  * fichier de l'utilisateur (classeur d'un connecteur). Une entrée de dossier (nom terminé par `/`) garde sa nature.
  */
-import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs';
+import { closeSync, fstatSync, gestureTime, openSync, readSync, writeSync } from './fs';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 import { PosError } from '../../core/contracts/errors';
 import { READ_NONBLOCK } from './bounded-file';
@@ -87,7 +87,7 @@ export class ZipWriter {
    * Ajoute une entrée. `store: true` impose le stockage sans compression (entrée `mimetype` d'un paquet ODF, qui doit
    * être la première et non compressée ; demande L-2) ; sinon la méthode la plus courte est choisie.
    */
-  add(name: string, data: Buffer, mtime: Date = new Date(), opts: { store?: boolean } = {}): void {
+  add(name: string, data: Buffer, mtime: Date = gestureTime(), opts: { store?: boolean } = {}): void {
     if (this.records.length >= MAX_ENTRIES) throw tooLarge();
     const nameBuf = Buffer.from(name, 'utf8');
     const deflated = opts.store ? null : deflateRawSync(data, { level: 6 });

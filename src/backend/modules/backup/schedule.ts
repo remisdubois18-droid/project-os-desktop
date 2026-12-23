@@ -1104,7 +1104,7 @@ export class ScheduleRunner {
     }
     const key = schedulePasswordKey(s.info.id);
     if (p.password === undefined && this.ctx.secrets.get(key) === null) {
-      throw new PosError('VALIDATION', 'Choisissez un mot de passe pour les sauvegardes programmées : sans lui les fichiers seraient illisibles, aucune récupération possible.');
+      throw new PosError('VALIDATION', 'Choisissez un mot de passe pour les sauvegardes programmées : sans lui ni clé de secours imprimée, les fichiers seraient illisibles.');
     }
     const accountId = this.ctx.app.profile().id;
     // Le passage en cours ne saurait plus où noter son résultat : sa copie ne serait pas comptée, puis refaite (V-04).

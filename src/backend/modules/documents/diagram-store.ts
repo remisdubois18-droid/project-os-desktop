@@ -10,12 +10,14 @@
  *    en français, jamais rendu « au mieux », et l'écran ne reçoit alors aucun contenu.
  * Lecture seule : aucune écriture, aucun événement.
  */
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from '../../util/fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { DIAGRAM_FILE_EXTENSION, DIAGRAM_LIMITS, diagramOutline, isDiagramFileName, parseDiagramBytes, type AnyDiagramModel } from '../../../core/diagrams';
 import type { ModuleContext } from '../types';
-import type { DocumentService } from './service';
+import { onShares } from '../../workspace/share-run';
+import type { WorkspaceSession } from '../../workspace/session';
+import { documentServiceOf, type DocumentService } from './service';
 
 export interface StoredDiagram {
   documentId: string;
@@ -31,7 +33,11 @@ export interface StoredDiagram {
 const NOT_A_DIAGRAM = 'Ce document n’est pas un schéma.';
 
 /** Relit et valide une version d'un schéma (la dernière par défaut). Tout appelant passe par ici : aucun export ne lit le fichier lui-même. */
-export function loadDiagram(documents: DocumentService, documentId: string, versionId?: string): StoredDiagram {
+export function loadDiagram(session: WorkspaceSession, documentId: string, versionId?: string): StoredDiagram | Promise<StoredDiagram> {
+  return onShares(session, () => loadFrom(documentServiceOf(session), documentId, versionId));
+}
+
+function loadFrom(documents: DocumentService, documentId: string, versionId?: string): StoredDiagram {
   const detail = documents.get(documentId);
   const row = versionId ? detail.versions.find((v) => v.id === versionId) : detail.versions[detail.versions.length - 1];
   if (!row) throw new PosError(versionId ? 'NOT_FOUND' : 'VALIDATION', versionId ? 'Version introuvable.' : NOT_A_DIAGRAM, { versionId });
@@ -59,8 +65,8 @@ export function loadDiagram(documents: DocumentService, documentId: string, vers
   };
 }
 
-export function readDiagram(documents: DocumentService, p: ApiParams<'documents.readDiagram'>): ApiResult<'documents.readDiagram'> {
-  const stored = loadDiagram(documents, p.documentId, p.versionId);
+export async function readDiagram(session: WorkspaceSession, p: ApiParams<'documents.readDiagram'>): Promise<ApiResult<'documents.readDiagram'>> {
+  const stored = await loadDiagram(session, p.documentId, p.versionId);
   return {
     documentId: stored.documentId,
     versionId: stored.versionId,
