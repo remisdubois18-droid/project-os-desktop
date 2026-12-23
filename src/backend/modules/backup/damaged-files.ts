@@ -17,7 +17,7 @@ import type { Db } from '../../db/sqlite';
 import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
 import { makeWritable, removeQuietly, requireConfinedPath, TEMP_SUFFIX } from '../../util/files';
 import { presentSync } from '../../util/temp-files';
-import { keptDocument } from '../../workspace/document-contents';
+import { keptDocument, STORED_TABLES } from '../../workspace/document-contents';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, setDamagedFiles, requiredFiles, writeDeclaredLost, type FileProblem, type FileProblemKind } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -171,8 +171,8 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
   const label = describe(db, expected);
   // Cible dans le dossier de l'espace, chemin relu de la base (déjà validé par le relevé : `files/…`, sans « .. » ni « : »).
   const target = join(directory, ...expected.path.split('/'));
-  // Un document va dans le magasin : la copie se prépare hors de l'Espace de travail, où rien ne doit rester en clair.
-  const contents = expected.table.startsWith('document_') && expected.sha256 !== null ? keptContentsOf(db) : null;
+  // Ce fichier va dans le magasin : la copie se prépare hors de l'Espace de travail, où rien ne doit rester en clair.
+  const contents = STORED_TABLES.includes(expected.table) && expected.sha256 !== null ? keptContentsOf(db) : null;
   try {
     if (lstatSync(target).isDirectory()) throw new PosError('VALIDATION', `Un dossier a pris la place de la pièce « ${label.title} » : retirez-le, puis réessayez. Rien n’a été remplacé.`, { path: expected.path });
   } catch (e) {

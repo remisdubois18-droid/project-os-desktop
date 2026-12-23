@@ -15,8 +15,7 @@
  * extraction des actions). Aides sans état : `service-support.ts`.
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { join } from 'node:path';
 import type { AssistantRunResult } from '../../../core/contracts/api/providers';
 import { RECORDING_MAX_BYTES, type ExtractionPreview, type RecordingAudioData, type RecordingSummary, type RedeemedSend, type SendPreview, type TranscriptDetail } from '../../../core/contracts/api/recordings';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
@@ -24,8 +23,10 @@ import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
 import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
-import { checksumOf, sha256, sha256File } from '../../util/hash';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from '../../util/fs';
+import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
+import { isSameSound, soundPath } from '../../workspace/sound-file';
 import { audioPurgePending } from './purge';
 import type { TranscriptionSegment } from '../../../core/providers/catalog';
 import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
@@ -93,8 +94,8 @@ export class RecordingService extends RecordingCapture {
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'L’audio ou le réglage du moteur a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu.');
     this.requireRecordingConsent(r.meeting_id);
     if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite pour cet envoi est obligatoire.');
-    // Moteur embarqué (R-34) : l'audio décodé par l'écran (WAV 16 kHz mono, borné) est écrit dans le dossier des
-    // enregistrements le temps de la transcription, puis effacé ; pour un moteur externe il est refusé.
+    // Moteur embarqué (R-34) : l'audio décodé par l'écran (WAV 16 kHz mono, borné) est écrit dans le dossier
+    // privé du poste, hors de l'Espace de travail, le temps de la transcription, puis effacé ; pour un moteur externe il est refusé.
     const embedded = preview.config.embedded;
     let wavPath: string | null = null;
     if (embedded) {
@@ -102,10 +103,7 @@ export class RecordingService extends RecordingCapture {
       if (p.decodedWav.byteLength > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `Le son préparé dépasse la borne du moteur (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
       const problem = localWavProblem(p.decodedWav);
       if (problem) throw new PosError('VALIDATION', `Le son préparé est refusé (${problem}).`);
-      const dir = join(this.s.info.directory, 'files', 'recordings', '.local-stt');
-      mkdirSync(dir, { recursive: true });
-      wavPath = join(dir, `${newId()}.wav`);
-      writeFileSync(wavPath, p.decodedWav);
+      wavPath = join(this.contents().privateDir(), `${newId()}.wav`);
     } else if (p.decodedWav !== undefined) {
       throw new PosError('VALIDATION', 'Le son préparé ne se remet qu’au moteur du poste : rien n’a été envoyé.');
     }
@@ -116,6 +114,7 @@ export class RecordingService extends RecordingCapture {
     let failure: unknown = null;
     const audioSeconds = embedded && p.decodedWav ? Math.max(0, p.decodedWav.byteLength - 44) / 32000 : null;
     try {
+    if (wavPath) writeFileSync(wavPath, p.decodedWav!, { flag: 'wx', mode: 0o600 });
     // Accord d'envoi tracé pour CET envoi : jeton à usage unique, seulement son empreinte est conservée.
     const token = randomBytes(32).toString('hex');
     const consentId = newId();
@@ -366,7 +365,7 @@ export class RecordingService extends RecordingCapture {
   }
 
   /**
-   * Fichiers de travail du moteur laissés par un arrêt brutal (la voix de la réunion ne doit pas rester sur le disque) :
+   * Fichiers de travail du moteur laissés dans l'Espace de travail par un arrêt brutal d'une version d'avant D-500 (la voix de la réunion ne doit pas rester sur le disque) :
    * effacés à l'ouverture de l'espace, sauf pendant qu'une transcription du poste tourne. Les enregistrements ordinaires
    * voisins ne sont pas touchés.
    */
@@ -407,14 +406,10 @@ export class RecordingService extends RecordingCapture {
     this.assertHasSound(r);
     if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
     if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé ${goneBy(r).words} : rien à lire.`);
-    const abs = join(this.s.info.directory, r.file_path);
-    if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail.');
-    const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
-    const real = realpathSync(abs);
-    const rel = relative(root, real);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’Espace de travail : refusé.');
-    if (statSync(real).size > RECORDING_MAX_BYTES) throw new PosError('VALIDATION', 'Audio au-delà de la taille maximale d’un enregistrement : refusé.');
-    const data = new Uint8Array(readFileSync(real));
+    const path = soundPath(this.s.db, this.s.info.directory, { path: join(this.s.info.directory, r.file_path), sha256: r.sha256 });
+    if (path === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
+    if (statSync(path).size > RECORDING_MAX_BYTES) throw new PosError('VALIDATION', 'Audio au-delà de la taille maximale d’un enregistrement : refusé.');
+    const data = new Uint8Array(readFileSync(path));
     if (sha256(data) !== r.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : lecture refusée.');
     return { fileName: r.file_name, mimeType: r.mime_type, size: Number(r.size), sha256: r.sha256, data };
   }
@@ -451,23 +446,19 @@ export class RecordingService extends RecordingCapture {
       return { c, r };
     };
     const { r } = check();
-    const abs = join(this.s.info.directory, r.file_path);
-    if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
-    // Fichier remis contrôlé ici, avant de consommer le jeton (M2R6-M-3) : dans le dossier des enregistrements, taille
+    const audioPath = soundPath(this.s.db, this.s.info.directory, { path: join(this.s.info.directory, r.file_path), sha256: r.sha256 });
+    if (audioPath === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
+    // Fichier remis contrôlé ici, avant de consommer le jeton (M2R6-M-3) : dans le dossier des enregistrements (`soundPath`), taille
     // d'envoi, contenu inchangé depuis l'import. `providers.transcribe` refait ces contrôles (défense en profondeur).
-    const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
-    const real = realpathSync(abs);
-    const rel = relative(root, real);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’Espace de travail : refusé.', { cause: 'fichier audio hors du dossier' });
-    if (statSync(real).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
+    if (statSync(audioPath).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
       throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`, { cause: 'audio trop grand' });
     }
-    if ((await sha256File(real)) !== r.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.', { cause: 'fichier audio modifié' });
+    if (!(await isSameSound(audioPath, r.sha256))) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.', { cause: 'fichier audio modifié' });
     const again = check();
     // Consommation atomique : un seul appel remet l'audio pour un jeton.
     const used = this.s.tx(() => this.s.db.run('UPDATE recording_consents SET used_at = ? WHERE id = ? AND used_at IS NULL', this.s.now(), again.c.id).changes);
     if (used !== 1) throw refused();
-    return { recordingId: r.id, audioPath: abs, fileName: r.file_name, mimeType: r.mime_type, sizeBytes: Number(r.size), sha256: r.sha256, language: again.c.language };
+    return { recordingId: r.id, audioPath, fileName: r.file_name, mimeType: r.mime_type, sizeBytes: Number(r.size), sha256: r.sha256, language: again.c.language };
   }
 
   transcript(id: string): TranscriptDetail {

@@ -9,13 +9,12 @@
  * `readOnly` : version figée, mise en lecture seule, jamais écrite par-dessus une version existante.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readAsync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, withReadFd, writeFileSync } from './fs';
+import { chmodSync, closeSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readAsync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, withReadFd, writeFileSync } from './fs';
 import { open, rm } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isTransientFsError } from '../../core/backup/errors';
 import { PosError } from '../../core/contracts/errors';
 import { requireTrustedAncestry } from './ancestry';
-import { sha256File } from './hash';
 import { TEMP_SUFFIX, ensureFolderOf, presentSync, removeTemporary, requireNameFits, sweepLeftovers, temporaryFor, writeRefusal } from './temp-files';
 
 export { TEMP_SUFFIX };
@@ -239,13 +238,13 @@ export const PARTIAL_SUFFIX = '.project-os-partial';
 
 /** Écriture en flux d'un nouveau fichier (capture) : voir `createAppendWriter`. */
 export interface AppendWriter {
-  /** Fichier partiel en cours d'écriture (conservé après un incident, pour reprise par le module). */
+  /** Fichier en cours d'écriture : il garde ce nom, avec tout ce qui a été synchronisé. */
   readonly partialPath: string;
-  /** Octets déjà écrits et synchronisés sur le disque. */
+  /** Octets reçus, écrits et synchronisés sur le disque. */
   readonly size: number;
   /** Ajoute un morceau, puis synchronise le disque ; refusé au-delà de `maxBytes` (rien de ce morceau n'est écrit). */
   append(chunk: Uint8Array): Promise<void>;
-  /** Termine : publie le fichier sous la cible sans jamais remplacer un fichier existant ; rend taille et empreinte. */
+  /** Termine l'écriture ; le fichier reste sous son nom partiel. Rend taille et empreinte de ce qui a été reçu. */
   finish(): Promise<{ size: number; sha256: string }>;
   /** Abandonne : ferme et retire le fichier partiel, sauf `keepPartial` (conservé pour reprise). */
   abort(opts?: { keepPartial?: boolean }): Promise<void>;
@@ -254,16 +253,15 @@ export interface AppendWriter {
 /**
  * Écriture **en flux** d'un **nouveau** fichier, morceau par morceau (pré-câblage P3-3 : capture du micro, chantier M) :
  * fichier partiel exclusif `<cible>.project-os-partial`, chaque morceau synchronisé sur le disque (`fsync`) avant de
- * rendre la main, taille bornée (`maxBytes`), empreinte SHA-256 calculée pendant l'écriture ; `finish` publie sans
- * jamais remplacer une cible existante (`CONFLICT`) ; après un arrêt brutal, le fichier partiel reste avec tout ce qui
- * a été synchronisé (reprise : `publishPartialFile`). Une cible ou un fichier partiel déjà présents : `CONFLICT`.
+ * rendre la main, taille bornée (`maxBytes`), empreinte SHA-256 des morceaux reçus calculée pendant l'écriture. Après un arrêt
+ * brutal, le fichier partiel reste avec tout ce qui a été synchronisé. Un fichier partiel déjà présent : `CONFLICT`.
+ * `head` est écrit d'abord ; `seal` rend les octets à écrire pour un morceau.
  */
-export async function createAppendWriter(target: string, opts: { failure: string; maxBytes: number; readOnly?: boolean; within?: string }): Promise<AppendWriter> {
+export async function createAppendWriter(target: string, opts: { failure: string; maxBytes: number; within?: string; head?: Uint8Array; seal?: (chunk: Uint8Array) => Uint8Array }): Promise<AppendWriter> {
   if (!(Number.isFinite(opts.maxBytes) && opts.maxBytes > 0)) throw new PosError('INTERNAL', 'Taille maximale d’écriture invalide.', { maxBytes: opts.maxBytes });
   if (opts.within !== undefined) requireConfinedPath(target, opts.within);
   mkdirSync(dirname(target), { recursive: true });
   const partialPath = `${target}${PARTIAL_SUFFIX}`;
-  if (existsSync(target)) throw conflict(target);
   let handle: Awaited<ReturnType<typeof open>>;
   try {
     handle = await open(partialPath, 'wx');
@@ -275,6 +273,7 @@ export async function createAppendWriter(target: string, opts: { failure: string
   }
   const hash = createHash('sha256');
   let size = 0;
+  let written = 0;
   let closed = false;
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(task: () => Promise<T>): Promise<T> => {
@@ -291,6 +290,26 @@ export async function createAppendWriter(target: string, opts: { failure: string
     closed = true;
     await handle.close();
   };
+  /** Tout ou rien : un morceau écrit à moitié (disque plein) est repris, sinon les suivants ne se reliraient pas. */
+  const write = async (bytes: Uint8Array) => {
+    try {
+      for (let done = 0; done < bytes.byteLength; ) done += (await handle.write(bytes, done, bytes.byteLength - done, written + done)).bytesWritten;
+      await handle.sync();
+      written += bytes.byteLength;
+    } catch (e) {
+      await handle.truncate(written).catch(() => undefined);
+      fail(e);
+    }
+  };
+  if (opts.head) {
+    try {
+      await write(opts.head);
+    } catch (e) {
+      await closeHandle().catch(() => undefined);
+      removeQuietly(partialPath);
+      throw e;
+    }
+  }
   return {
     partialPath,
     get size() {
@@ -302,13 +321,7 @@ export async function createAppendWriter(target: string, opts: { failure: string
         if (size + chunk.byteLength > opts.maxBytes) {
           throw new PosError('VALIDATION', `Taille maximale atteinte (${opts.maxBytes} octets) : ce morceau n’a pas été écrit.`, { maxBytes: opts.maxBytes, size });
         }
-        try {
-          let written = 0;
-          while (written < chunk.byteLength) written += (await handle.write(chunk, written, chunk.byteLength - written)).bytesWritten;
-          await handle.sync();
-        } catch (e) {
-          fail(e);
-        }
+        await write(opts.seal ? opts.seal(chunk) : chunk);
         hash.update(chunk);
         size += chunk.byteLength;
       }),
@@ -318,8 +331,6 @@ export async function createAppendWriter(target: string, opts: { failure: string
         try {
           await handle.sync();
           await closeHandle();
-          if (opts.readOnly) chmodSync(partialPath, 0o444);
-          publishWithoutReplace(partialPath, target, { within: opts.within });
         } catch (e) {
           fail(e);
         }
@@ -334,26 +345,6 @@ export async function createAppendWriter(target: string, opts: { failure: string
         }
       }),
   };
-}
-
-/**
- * Reprise d'un fichier partiel laissé par une écriture en flux interrompue : publié sous la cible sans jamais la
- * remplacer (`CONFLICT`), avec sa taille et son empreinte. `NOT_FOUND` s'il n'y a pas de fichier partiel.
- */
-export async function publishPartialFile(target: string, opts: { failure: string; readOnly?: boolean }): Promise<{ size: number; sha256: string }> {
-  const partialPath = `${target}${PARTIAL_SUFFIX}`;
-  if (!existsSync(partialPath)) throw new PosError('NOT_FOUND', 'Aucun fichier partiel à reprendre.', { partialPath });
-  if (existsSync(target)) throw conflict(target);
-  try {
-    const sha256 = await sha256File(partialPath);
-    const size = statSync(partialPath).size;
-    if (opts.readOnly) chmodSync(partialPath, 0o444);
-    publishWithoutReplace(partialPath, target);
-    return { size, sha256 };
-  } catch (e) {
-    if (PosError.is(e)) throw e;
-    throw new PosError('INTERNAL', opts.failure, { message: e instanceof Error ? e.message : String(e) });
-  }
 }
 
 /**

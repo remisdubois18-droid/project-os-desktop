@@ -19,6 +19,7 @@ import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { octetsDe } from '../helpers/lire-fichier';
 
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 const SECRET = 'CONTENU-TEMOIN-HORS-DES-RACINES';
@@ -55,7 +56,7 @@ function snapshot(root: string): Record<string, string> {
       else if (st.isDirectory()) {
         out[r] = 'dossier';
         walk(path, r);
-      } else out[r] = readFileSync(path).toString('base64');
+      } else out[r] = octetsDe(path).toString('base64');
     }
   };
   walk(root, '');

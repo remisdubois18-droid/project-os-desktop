@@ -20,6 +20,7 @@ import { COMPONENT_TOO_LONG_MESSAGE, componentTooLong, fsError, pathComponentToo
 import type { BackendModule } from '../../src/backend/modules/types';
 import { fileRefSchema } from '../../src/core/contracts/capture';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { texteDe } from '../helpers/lire-fichier';
 import { lire, magasin, nomChiffre, poserPiege } from '../helpers/magasin';
 
 let env: TestEnv;
@@ -127,19 +128,19 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const ref = await store.stage(file);
     await store.materialize(ref, 'files/documents/Projet A/plan.pdf', { readOnly: true });
     const out = join(ws, 'files', 'documents', 'Projet A', 'plan.pdf');
-    expect(readFileSync(out, 'utf8')).toBe('version 1');
+    expect(texteDe(out)).toBe('version 1');
     expect(statSync(out).mode & 0o222).toBe(0);
     writeFileSync(file, 'version 2');
     const ref2 = await store.stage(file);
     await store.materialize(ref2, 'files/documents/Projet A/plan.pdf');
-    expect(readFileSync(out, 'utf8')).toBe('version 2');
+    expect(texteDe(out)).toBe('version 2');
     expect(statSync(out).mode & 0o200).not.toBe(0);
     expect(readdirSync(join(ws, 'files', 'documents', 'Projet A'))).toEqual(['plan.pdf']);
 
     // Contenu altéré dans le magasin (même taille) : refus, fichier en place inchangé.
     alterer(join(ws, 'files', '.contents', nomChiffre(ref.sha256)));
     await expect(store.materialize(ref, 'files/documents/Projet A/plan.pdf')).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: 'Ce contenu est abîmé dans l’Espace de travail : il n’est pas rendu.' });
-    expect(readFileSync(out, 'utf8')).toBe('version 2');
+    expect(texteDe(out)).toBe('version 2');
     expect(readdirSync(join(ws, 'files', 'documents', 'Projet A'))).toEqual(['plan.pdf']);
     // Contenu absent du magasin : `NOT_FOUND` (sync en fait un nouvel essai pendant un rejeu).
     await expect(store.materialize({ sha256: sha('jamais'), size: 6, fileName: 'x.txt' }, 'files/x.txt')).rejects.toMatchObject({ code: 'NOT_FOUND' });

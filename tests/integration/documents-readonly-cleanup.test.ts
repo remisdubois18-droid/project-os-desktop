@@ -75,6 +75,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { redirectTmp } from '../fixtures/formats/private-tmp';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { empreinteDe } from '../helpers/lire-fichier';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -129,7 +130,7 @@ async function publishedTemplate(): Promise<{ versionId: string; path: string; s
   const version = published.versions[0]!;
   // Préalable de l'essai : la version publiée est bien en lecture seule.
   expect(statSync(version.absolutePath).mode & 0o222).toBe(0);
-  return { versionId: version.id, path: version.absolutePath, sha256: sha256(readFileSync(version.absolutePath)) };
+  return { versionId: version.id, path: version.absolutePath, sha256: empreinteDe(version.absolutePath) };
 }
 
 /** Version 1 d'un document importé : fichier de version en lecture seule (0o444). */

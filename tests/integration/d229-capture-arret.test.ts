@@ -4,16 +4,12 @@
  * Fermeture de l'espace (`workspace.close`) pendant un arrêt de capture (`recordings.stopCapture`) en cours. Ordre des
  * étapes de l'arrêt, et ce qui arrive si la fermeture survient à chacune :
  * - (a) avant que l'arrêt ne commence (il attend son tour derrière un morceau en cours d'écriture) : la libération du
- *   service ferme l'écrivain en gardant le fichier partiel ; l'arrêt échoue ensuite sur la base fermée ;
- * - (b) pendant la finalisation du fichier (`writer.finish` : synchronisation puis fermeture du descripteur, deux
- *   attentes), donc avant la publication : la finalisation continue, publie le fichier sous son nom final, puis la
- *   transaction échoue (base fermée) ;
- * - (c) après la publication et avant la transaction (seuls des relais de promesses les séparent) : même effet que (b) ;
+ *   service ferme l'écrivain en gardant le son en cours ; l'arrêt échoue ensuite sur la base fermée ;
+ * - (b) pendant la fin de l'écriture (`writer.finish`), donc avant le rangement dans le magasin (D-500) ;
+ * - (c) après elle, pendant le rangement : le contenu n'est pas posé, l'Espace de travail est fermé ;
  * - (d) pendant la transaction : impossible (transaction SQLite synchrone, un seul fil d'exécution).
- * Avant le correctif, en (b) et (c), le fichier publié était effacé : la capture, présentée « interrompue » et « à
- * reprendre » à la réouverture, était refusée à la reprise (« Aucun son n'a été écrit… ») et tout était perdu.
- * Correctif : seul un accord retiré (refus relu dans la transaction) efface le fichier ; toute autre erreur lui rend son
- * nom de fichier partiel, sans jamais remplacer un fichier existant.
+ * Le son en cours ne part qu'une fois l'enregistrement inscrit, ou l'accord retiré. Toute autre erreur le laisse à sa
+ * place : la capture, « interrompue » à la réouverture, se reprend sans perte.
  *
  * Crochet : l'écrivain de la capture, objet tenu par le service, comme dans l'essai LM3-3 de `recordings.test.ts` ; sa
  * finalisation (ou son ajout) est enveloppée pour fermer l'espace au bon moment. Aucun réglage du produit n'est lu.
@@ -24,6 +20,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { octetsDuSon } from '../helpers/magasin';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
 
@@ -120,7 +117,7 @@ function withdrawDirectly(meetingId: string): void {
 }
 
 /**
- * Après la fermeture : un seul fichier, le partiel, octet pour octet ; à la réouverture, capture « interrompue », compteur
+ * Après la fermeture : un seul fichier, le son en cours, chiffré ; à la réouverture, capture « interrompue », compteur
  * juste, « à reprendre » ; la reprise donne un enregistrement identique à tout ce qui avait été accusé.
  */
 async function expectRecoveredWithoutLoss(meetingId: string, captureId: string, expected: Buffer): Promise<void> {
@@ -128,7 +125,7 @@ async function expectRecoveredWithoutLoss(meetingId: string, captureId: string, 
   // `soft` : sur le produit fautif, la suite de l'essai montre aussi le refus de la reprise.
   expect.soft(files).toHaveLength(1);
   expect.soft(files[0] ?? '').toMatch(/\.project-os-partial$/);
-  if (files[0]) expect.soft(Buffer.compare(readFileSync(join(wsDir, 'files', 'recordings', meetingId, files[0])), expected)).toBe(0);
+  if (files[0]) expect.soft(readFileSync(join(wsDir, 'files', 'recordings', meetingId, files[0])).includes(expected.subarray(0, 64))).toBe(false);
   await app.call('workspace.open', { directory: wsDir });
   expect(app.microphone.allows('media', ['audio'])).toBe(false);
   const st = await app.call('recordings.meeting', { meetingId });
@@ -137,14 +134,13 @@ async function expectRecoveredWithoutLoss(meetingId: string, captureId: string, 
   expect(await app.call('recordings.recoverCapture', { captureId, keep: true })).toMatchObject({ status: 'recovered' });
   const recordings = (await app.call('recordings.meeting', { meetingId })).recordings;
   expect(recordings).toEqual([expect.objectContaining({ size: expected.length, fileName: expect.stringMatching(/partielle\.webm$/) })]);
-  const row = app.requireSession().db.get<{ file_path: string }>('SELECT file_path FROM recordings WHERE id = ?', recordings[0]!.id)!;
-  expect(Buffer.compare(readFileSync(join(wsDir, row.file_path)), expected)).toBe(0);
-  // Plus aucun partiel : un seul fichier, celui de l'enregistrement.
-  expect(filesOf(meetingId, captureId)).toEqual([row.file_path.split('/').pop()]);
+  expect(octetsDuSon(app, recordings[0]!.id)).toEqual(expected);
+  // Plus aucun son en cours, et rien en clair.
+  expect(filesOf(meetingId, captureId)).toEqual([]);
 }
 
 describe('D229-CAPTURE-ARRET : fermeture de l’espace pendant l’arrêt d’une capture', () => {
-  it('(b) fermeture pendant la finalisation du fichier (avant sa publication) : reprise sans perte', async () => {
+  it('(b) fermeture pendant la fin de l’écriture du son : reprise sans perte', async () => {
     const meetingId = await meetingWithConsent('Comité de pilotage');
     const { captureId, first } = await captureWith300(meetingId);
     const w = writerOf(captureId);
@@ -157,7 +153,7 @@ describe('D229-CAPTURE-ARRET : fermeture de l’espace pendant l’arrêt d’un
     await expectRecoveredWithoutLoss(meetingId, captureId, Buffer.from(first));
   });
 
-  it('(c) fermeture après la publication du fichier, avant la transaction : reprise sans perte', async () => {
+  it('(c) fermeture après la fin de l’écriture, avant que le son soit rangé et inscrit : reprise sans perte', async () => {
     const meetingId = await meetingWithConsent('Comité de pilotage');
     const { captureId, first } = await captureWith300(meetingId);
     const w = writerOf(captureId);
@@ -242,7 +238,7 @@ describe('D229-CAPTURE-ARRET : fermeture de l’espace pendant l’arrêt d’un
     expect(app.microphone.allows('media', ['audio'])).toBe(false);
   });
 
-  it('accord retiré puis fermeture pendant l’arrêt : le partiel rendu est retiré à la réouverture (R-31), rien n’est conservé', async () => {
+  it('accord retiré puis fermeture pendant l’arrêt : le son en cours est retiré à la réouverture (R-31), rien n’est conservé', async () => {
     const meetingId = await meetingWithConsent('Comité de pilotage');
     const { captureId } = await captureWith300(meetingId);
     const w = writerOf(captureId);

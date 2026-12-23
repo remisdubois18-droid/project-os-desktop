@@ -18,6 +18,7 @@ import { excelSerial, writeXlsx, type XlsxSheet } from '../fixtures/imports/xlsx
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ecrireFichier, texteDe } from '../helpers/lire-fichier';
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -105,11 +106,11 @@ test('agenda entrant : configuration, import réel, mises à jour, conflit et re
     await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Agenda entrant fictif » appliquée' })).toContainText('2 lignes reportées dans le projet, 0 dans le fichier');
     const all = await api<Item[]>(page, 'items.list', { projectId: project.id }); expect(all).toHaveLength(2);
     const item = all.find((i) => i.title === 'Atelier fictif')!; expect(item.fields.debut).toBe('2026-10-20');
-    expect(readFileSync(source, 'utf8')).toBe(initial); expect(statSync(source).mtimeMs).toBe(mtime);
+    expect(texteDe(source)).toBe(initial); expect(statSync(source).mtimeMs).toBe(mtime);
     await page.getByRole('button', { name: 'Nouvelle analyse' }).click();
     await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toBeVisible();
     await api(page, 'items.update', { id: item.id, rev: item.rev, title: 'Titre local' });
-    const changed = initial.replace('Atelier fictif', 'Titre de l’agenda'); writeFileSync(source, changed);
+    const changed = initial.replace('Atelier fictif', 'Titre de l’agenda'); ecrireFichier(source, changed);
     await page.getByRole('button', { name: 'Relancer l’analyse' }).click();
     const conflict = page.getByRole('group', { name: `Conflit sur « Titre » de ${item.ref} « Titre local »` });
     await expect(conflict).toBeVisible();
@@ -124,7 +125,7 @@ test('agenda entrant : configuration, import réel, mises à jour, conflit et re
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('1 ligne reportée dans le projet, 0 dans le fichier');
     expect(await api<Item>(page, 'items.get', { id: item.id })).toMatchObject({ title: 'Titre de l’agenda', fields: { debut: '2026-10-20' } });
-    expect(readFileSync(source, 'utf8')).toBe(changed);
+    expect(texteDe(source)).toBe(changed);
     await app.close(); ({ app, page } = await launch(s));
     await rubrique(page, 'Connecteurs');
     const row = page.locator('tr[data-connection="Agenda entrant fictif"]'); await expect(row).toBeVisible();
