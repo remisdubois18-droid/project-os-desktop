@@ -1,4 +1,4 @@
-// Copie FIGÉE du lecteur v1 des schémas : `git show 961c5dc1:src/core/diagrams/model.ts`, à l'identique, hormis ces trois lignes
+// Copie FIGÉE du lecteur v1 des schémas : `git show 2c7fedad:src/core/diagrams/model.ts`, à l'identique, hormis ces trois lignes
 // d'en-tête et le chemin de l'import de `PosError`. Elle joue un poste d'avant le tableau blanc (essais TB-3). Ne pas la corriger.
 /**
  * Modèle d'un schéma du produit (chantier SCHEMAS, UC-16 et UC-21) : carte d'idées (`mindmap`) ou procédure simple

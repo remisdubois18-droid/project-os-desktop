@@ -1,6 +1,6 @@
 # Formats des suites bureautiques — matrice format × opération × fidélité et plan (R-02)
 
-Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 et le 2026-12-07 (tranche Doc-E du mandat D-288 : §2 et §3). Sources : `git show 36ebb85d1:docs/coordination/reponses/REP-20260927-2150-R-02.md`
+Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 et le 2026-12-07 (tranche Doc-E du mandat D-288 : §2 et §3). Sources : `git show fb9fcbcf9:docs/coordination/reponses/REP-20260927-2150-R-02.md`
 (décision), `REP-20260927-2203-R-02.md` (précision des opérations), `REP-20260928-0615-R-20.md` (inventaire confirmé).
 
 ## 1. Besoin confirmé par le propriétaire
@@ -67,11 +67,11 @@ Abréviations : I = importer, P = prévisualiser, G = générer, E = exporter ; 
 tableaux ci-dessous gardent l'état reporté au 2026-09-28). Cible proposée entre crochets.
 
 **La matrice générée par les tests fait foi : `docs/formats/MATRICE.md`** (lots FMT-0 et FMT-1 du chantier L, intégrés
-le 2026-09-28, `20772a3` ; régénération `npm run formats:matrice`, par qui intègre). Chaque case « couverte » y cite les
+le 2026-09-28, `f6eba1c` ; régénération `npm run formats:matrice`, par qui intègre). Chaque case « couverte » y cite les
 tests qui la prouvent. Ce §3 garde l'inventaire confirmé (R-02, R-20 : aucune extension retirée, le test
 `formats-matrix.test.ts` le vérifie) et reprend l'état des cases prouvées (report demandé par L-3). Les lignes des
 formats traités hors du module Documents (import, journal, connecteurs) sont déclarées par leur module (règle
-NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les connecteurs). **Report L-4 (intégration de L, `04c80c2`)** : les imports `.mpp` (tâches), `.odb`, `.accdb` (tables) et `.vcf` (contacts) sont attribués à « Import de projets (coordination) » et restent « à faire » ; l'aperçu et l'export « XML de projet » d'un `.mpp` restent au module Documents (L) ; une case n'est « couverte » que si un test qui la prouve a réellement réussi (légende de `MATRICE.md`) ; contenu actif ODF détecté sur le XML analysé (relances 1 à 3 de L).
+NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les connecteurs). **Report L-4 (intégration de L, `ae3b2bf`)** : les imports `.mpp` (tâches), `.odb`, `.accdb` (tables) et `.vcf` (contacts) sont attribués à « Import de projets (coordination) » et restent « à faire » ; l'aperçu et l'export « XML de projet » d'un `.mpp` restent au module Documents (L) ; une case n'est « couverte » que si un test qui la prouve a réellement réussi (légende de `MATRICE.md`) ; contenu actif ODF détecté sur le XML analysé (relances 1 à 3 de L).
 
 **Report Doc-E (mandat D-288, L2.3-o, 2026-12-07)** : colonnes M et D dans la matrice générée et à l'écran « Formats
 pris en charge ». M : `.docx` **partiel F2** (éditeur par blocs de la tranche Doc-A : titre, intertitres, champs,
@@ -98,7 +98,7 @@ conservées : ADR-L3-1 option (a), choix réversible de la coordination) ; **exp
 « Export des vues », `documents.exportView`) en `.xlsx`, `.ods` et `.csv` : **couvert F2** (valeurs en texte, aucune
 formule). Réserves de la revue du moment C à lever par la relance 1 de L : caractères interdits en XML 1.0 (export
 ODS, génération ODF et Word) et écriture des archives (fichier temporaire voisin supprimé) : voir
-`git show 36ebb85d1:docs/chantiers/controle/revues/2026-09-29-moment-C-mission3-L.md`.
+`git show fb9fcbcf9:docs/chantiers/controle/revues/2026-09-29-moment-C-mission3-L.md`.
 
 ### 3.1 Traitement de texte
 
@@ -190,12 +190,12 @@ silence).
 | FMT-6 | Autres familles (dessin, messagerie, bases de données, formules) et produits à part confirmés par R-20 (planification de projet, diagrammes, notes, publication) | Idem |
 
 **État au 2026-09-28** : FMT-0 (déclarations, inventaire, banc, matrice générée, corpus reproductible, écran « Formats
-pris en charge ») et FMT-1 (`.odt`, `.ott`, `.dotx` prouvés) **intégrés** (chantier L, `20772a3`) ; relance 1 de L
+pris en charge ») et FMT-1 (`.odt`, `.ott`, `.dotx` prouvés) **intégrés** (chantier L, `f6eba1c`) ; relance 1 de L
 (contenu actif ODF, contrôle des preuves) ; FMT-2 et suivants à venir. Ouverture réelle dans Word et LibreOffice : recette
 (non vérifiée). Fichiers produits par les suites elles-mêmes : à ajouter au corpus lors de la recette.
 
 **État au 2026-09-29** : FMT-3 (présentations `.pptx`, `.potx`, `.ppsx`, `.odp`, `.otp` comme modèles) et la partie
-« modèles » de FMT-2 (classeurs `.xlsx`, `.xltx`, `.ods`, `.ots`) **intégrés** (mission 2 de L, `da2e6d4` ; mission close le
+« modèles » de FMT-2 (classeurs `.xlsx`, `.xltx`, `.ods`, `.ots`) **intégrés** (mission 2 de L, `0726536` ; mission close le
 2026-09-29, décision R-32, périmètre de la mission seulement). Restent : export des vues et registres en classeur (fin
 de FMT-2), FMT-4 à FMT-6 et les variantes à plat ou à macros listées au §3 (écart EC-05).
 

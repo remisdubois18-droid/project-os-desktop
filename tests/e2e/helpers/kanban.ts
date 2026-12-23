@@ -10,7 +10,7 @@
  * 1280×813 px utiles (écran xvfb de 1440×900), le défilement n'est que de 5 px et `dragTo` réussit ; à 1024×733, il est
  * de 102 px et `dragTo` échoue.
  *
- * Taille de la fenêtre du poste Windows hébergé : 1008×663 px utiles (journal de la recette Windows de 949d7f71). À cette
+ * Taille de la fenêtre du poste Windows hébergé : 1008×663 px utiles (journal de la recette Windows de 95029868). À cette
  * taille, la carte et le point de dépôt ne sont souvent pas visibles ensemble : le tableau est plus large que sa zone
  * (colonnes d'au moins 200 px), et une colonne de cinq cartes dépasse le bas de la fenêtre. `POS_E2E_WINDOW=1008x663`
  * (voir `applyHostedDisplay`) reproduit cette taille sous Linux.

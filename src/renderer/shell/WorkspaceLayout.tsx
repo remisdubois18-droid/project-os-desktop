@@ -535,7 +535,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           </Modal>
         )}
         {/* D-336 (RGAA 12.6) : zone principale identifiée ; focalisable par le lien d'évitement seulement. */}
-        <main className="content" id="contenu" ref={mainRef}>
+        <main className="content" id="contenu" ref={mainRef} data-partie={space}>
           <ReadFailures />
           {banners.length > 0 && (
             <div className="module-banners" data-module-banners="">

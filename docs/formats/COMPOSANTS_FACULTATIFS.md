@@ -47,7 +47,7 @@ Points ouverts pour le propriétaire :
 ## Décisions confirmées (rappel)
 
 - Lecteur ONE : même profil Bubblewrap que le lecteur ODB (décision 11A du propriétaire, 2026-10-15,
-  `git show 36ebb85d1:docs/coordination/reponses/REP-20261015-R-53.md`). Mise en œuvre `fe8dc924` : aucun repli non confiné ; Bubblewrap devient un
+  `git show fb9fcbcf9:docs/coordination/reponses/REP-20261015-R-53.md`). Mise en œuvre `09f263a5` : aucun repli non confiné ; Bubblewrap devient un
   prérequis du lecteur ONE sous Linux. La décision 11A ne dit rien des autres plates-formes.
 - Lecteur ONE sous Windows (décision D-57 du propriétaire, 2026-10-27, distincte de 11A) : voie « C d'abord » — module
   WebAssembly sans import dans un processus séparé, niveau de confinement **accepté** ; renforcé le 2026-12-23 par une page en
@@ -93,7 +93,7 @@ relecture croisée du 2026-10-16), `tests/e2e/imports-access.spec.ts` et `tests/
 
 ## Préparer OneNote et Access dans une session Cloud (constaté le 2026-10-26)
 
-Constat des sessions V9a et V9b (conteneur neuf Ubuntu 24.04, root, Node 22.22.0, JDK 21.0.12, tête `76f142c6`, rapports `git show 36ebb85d1:docs/revue/VERIFICATION_V9A_2026-10-26.md` et `VERIFICATION_V9B_2026-10-26.md`) : **toutes les étapes ont fonctionné**, durées mesurées entre parenthèses. Sans cette préparation, les passes V7 et V8 comptaient 7 échecs vitest « connus » (lecteur OneNote) et des essais Access ignorés : ce n'étaient pas des défauts du produit.
+Constat des sessions V9a et V9b (conteneur neuf Ubuntu 24.04, root, Node 22.22.0, JDK 21.0.12, tête `57e8bcbe`, rapports `git show fb9fcbcf9:docs/revue/VERIFICATION_V9A_2026-10-26.md` et `VERIFICATION_V9B_2026-10-26.md`) : **toutes les étapes ont fonctionné**, durées mesurées entre parenthèses. Sans cette préparation, les passes V7 et V8 comptaient 7 échecs vitest « connus » (lecteur OneNote) et des essais Access ignorés : ce n'étaient pas des défauts du produit.
 
 1. `npm ci --ignore-scripts` (≈ 10 s).
 2. Bubblewrap, prérequis du lecteur OneNote sous Linux : `apt-get update -qq && apt-get install -y -qq bubblewrap` (≈ 5 s ; version 0.9.0 ; le miroir Ubuntu est joignable).

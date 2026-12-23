@@ -190,7 +190,8 @@ export function EncryptionPanel() {
               (seules ses sauvegardes le pourront). Choisissez-en un ci-dessous.
             </p>
           )}
-          <form onSubmit={submit}>
+          <form onSubmit={submit} data-change-password>
+            <h3>{s.passwordSet ? 'Changer de mot de passe' : 'Choisir un mot de passe'}</h3>
             {s.passwordSet && (
               <FormField label="Mot de passe actuel" htmlFor="enc-current" required>
                 <input id="enc-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />

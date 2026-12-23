@@ -1,6 +1,6 @@
 /**
  * TL1B, étape 1 (D-66, D-69) — **vert d'emblée** : l'écran des rappels du projet garde ses valeurs de référence, relevées sur
- * le code de départ (tête `b0c9f9c4`, étape 0) : nom du bouton, phrases des lectures sautées, rendu statique du panneau sans
+ * le code de départ (tête `36f2543b`, étape 0) : nom du bouton, phrases des lectures sautées, rendu statique du panneau sans
  * propriété neuve (quatre groupes pour le projet de référence, aucune mention des cartes du tableau). Complète
  * `tests/unit/tl1b-noyau-sans-effet.test.ts` (calculs).
  */
