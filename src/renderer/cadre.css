@@ -4,7 +4,8 @@
  *
  * Fenêtre large et assez haute, menu montré : les parties de l'application, la recherche et « Rappels » rejoignent la barre de
  * gauche. Les deux navigations gardent leurs noms et leurs boutons ; `display: contents` range leurs éléments dans une même
- * colonne. Le clavier suit les groupes : recherche, les cinq parties, « Rappels », puis le menu de la partie ouverte. Fenêtre plus petite, grand zoom ou menu masqué :
+ * colonne. Le clavier garde l'ordre du document : les cinq parties, la recherche,
+ * « Rappels », puis le menu de la partie ouverte (`reading-flow` donnait un ordre variable d'un lancement à l'autre). Fenêtre plus petite, grand zoom ou menu masqué :
  * barre du haut, comme avant.
  */
 .rail-brand { display: none; }
@@ -17,10 +18,7 @@
 @media (min-width: 1200px) and (min-height: 700px) {
   .layout:not(.nav-hidden) {
     grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto auto auto auto auto;
-    reading-flow: grid-columns;
   }
-  /* « Aller au contenu » est hors de la grille : il reste le premier arrêt du clavier. */
-  .layout:not(.nav-hidden) > .skip-link { reading-order: -1; }
   .layout:not(.nav-hidden) :is(.spaces-bar, .spaces-list, .spaces-list > li, .sidebar) { display: contents; }
   .layout:not(.nav-hidden) > .content {
     grid-area: 1 / 2 / -1 / 3;
