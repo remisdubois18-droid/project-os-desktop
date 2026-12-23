@@ -140,6 +140,24 @@ Essais existants rejoués avec leurs dossiers sur le partage :
 - Parcours d'écran `documents-dossier-partage` et `f2-partage-dossier` : les trois réussis au passage 51159830296, écran
   de 1440 x 900. À 1024 x 768, taille par défaut de la machine, le menu de gauche est replié (ERG-04) et `f2` échoue.
 
+### Second essai, l'application entière (23/12/2026, passage 51243724638, demandes 220 et 223 comprises)
+
+Un seul passage. La partie « application » est nouvelle : l'application assemblée travaille sur le partage, que le relais coupe.
+
+| Geste, sous Windows | Constaté |
+|---|---|
+| Coupure franche ou muette pendant un document produit, une version enregistrée, un import, un export, une pièce jointe | refusé et dit, « injoignable » ou « ne répond pas », en 5 s ; un document produit pendant une coupure muette : 30 s |
+| Un autre écran pendant ce temps | 5 ms au plus (**plus de 240 s** au premier essai) |
+| Coupure muette 15, 45, 75 puis 120 ms après le début d'un enregistrement | dossier et application d'accord, aucun fichier en trop |
+| Retour du partage | tout repart sans relancer ; copie du projet à jour, sans reste |
+| Sauvegarde de l'ensemble, un projet rangé dans son dossier | créée en 2,3 s, relue en 0,7 s |
+
+- Sous Linux, mêmes résultats, sauf la sauvegarde : « database is locked », comme plus haut. Elle prépare la base à côté de sa destination, contre la
+  règle 11. Corrigé par le chantier `sauvegarde-partage`.
+- Coupure **pendant** une sauvegarde : pas encore mesurée. L'essai a été arrêté avant par la garde des chemins, faute d'un dossier choisi à l'écran.
+- Les écarts des parties « coupures » et « abandon » restent, et c'est voulu : elles mesurent l'accès **direct**, que l'application n'emploie plus pour
+  les documents, les projets et les fichiers choisis.
+
 ## Règles à suivre
 
 Pour tout code qui lit ou écrit dans un dossier partagé (dossier de projet de D-485 compris). Chaque règle se vérifie par

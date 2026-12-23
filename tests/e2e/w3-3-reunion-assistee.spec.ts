@@ -18,6 +18,7 @@ import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
 import { fermerFiche } from './helpers/fiche';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 // Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
@@ -227,10 +228,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page)).toBeHidden();
 
     // Écran public : seulement le titre du point courant, jamais les notes ; fermeture par le bouton.
-    const ouverte = app.waitForEvent('window');
-    await r1.locator('[data-public-start]').click();
-    const pub = await ouverte;
-    await pub.waitForLoadState('domcontentloaded');
+    const pub = await ouvrirEcranPublic(app, () => r1.locator('[data-public-start]').click());
     await expect(pub.locator('#titre')).toHaveText('Hébergement');
     expect(await pub.locator('body').innerText()).not.toContain('Hébergement interne privilégié');
     await ecran(pub, 'écran public');

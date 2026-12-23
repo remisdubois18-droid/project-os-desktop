@@ -201,7 +201,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           )}
           <ErrorBanner error={list.error} />
           {list.loading && !list.data && <Spinner />}
-          {hits.length === 0 ? (
+          {!list.data ? null : hits.length === 0 ? (
             <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : 'Aucun document pour l’instant.'}</p>
           ) : (
             <ul className="documents-rows" aria-label={query.trim() ? 'Résultats de la recherche' : 'Documents'}>
@@ -237,7 +237,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             </>
           ) : (
             <>
-              <EmptyState title={hits.length ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
+              <EmptyState title={hits.length || list.failed ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
                 {EMPTY_TEXT}
               </EmptyState>
               {writable && (

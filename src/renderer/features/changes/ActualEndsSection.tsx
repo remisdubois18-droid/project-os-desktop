@@ -38,7 +38,7 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
   if (events.data === undefined || comparison.data === undefined) return events.error || comparison.error ? <ErrorBanner error={events.error ?? comparison.error} /> : <Spinner />;
   const ends = actualEnds(def, ctx.items, events.data);
   const cal = team.data ?? null;
-  const teamLoading = team.data === undefined && !team.error;
+  const teamLoading = team.data === undefined && !team.failed;
   const teamNote = cal ? TEAM_DAYS_NOTE : teamLoading ? TEAM_LOADING_NOTE : TEAM_UNREAD_NOTE;
   const gap = cal ? (from: string, to: string) => workdayGap(cal.calendar, from, to) : null;
   const rows: ActualEndRow[] = actualEndRows(def, ctx.items, ends, comparison.data, gap);

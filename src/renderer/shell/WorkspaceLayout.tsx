@@ -10,6 +10,7 @@ import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { exceptProjectContent } from '../api/refresh';
+import { ReadFailures } from '../components/read-failures';
 import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
 import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
 import { MenuIcon, Sign } from '../components/icons';
@@ -343,7 +344,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // sans projet ouvert.
   // FUN-N24 : deux projets actifs de même nom se distinguent par leur code, sinon par leur date de création.
   const sidebarNames = distinctProjectNames(projects.data ?? []);
-  const projectLinks = !projects.error && projects.data && projects.data.length > 0 && (
+  const projectLinks = !projects.failed && projects.data && projects.data.length > 0 && (
     // Lecture en échec : rien de la liste précédente.
     <ul className="sidebar-sub">
       {projects.data.slice(0, 12).map((p) => (
@@ -444,7 +445,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                   <span className="sidebar-group-label" id="menu-group-choix-projet">
                     Projets actifs
                   </span>
-                  {projectLinks || <p className="sidebar-empty">Aucun projet actif.</p>}
+                  {projectLinks || (projects.data && !projects.failed && <p className="sidebar-empty">Aucun projet actif.</p>)}
                 </div>
               )}
               {route.kind === 'project' && (
@@ -530,6 +531,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         )}
         {/* D-336 (RGAA 12.6) : zone principale identifiée ; focalisable par le lien d'évitement seulement. */}
         <main className="content" id="contenu" ref={mainRef}>
+          <ReadFailures />
           {banners.length > 0 && (
             <div className="module-banners" data-module-banners="">
               {banners.map((b) => (

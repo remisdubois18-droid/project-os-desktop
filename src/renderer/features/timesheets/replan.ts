@@ -61,11 +61,11 @@ export async function loadReplan(projectId: string, ids: readonly string[]): Pro
   }
   if (items.length === 0) return none;
   const workload = await call('finance.workload', { projectId }).catch(() => null);
-  const list = await call('people.list', undefined).catch(() => null);
+  const list = await call('people.list', undefined);
   return {
     items,
     workload,
-    people: list ? directoryOf(list) : null,
+    people: directoryOf(list),
   };
 }
 
@@ -76,9 +76,8 @@ export type ReplanShares = ReadonlyMap<string, readonly { name: string | null; p
  * Relance 6 (r2) — parts des affectations du projet, lues par `call('resources.project', …)` ; seules
  * les parts sont gardées (ni charge, ni coût, ni taux, ni titre). `null` : non lues. Appelée une fois par ouverture de l'onglet.
  */
-export async function loadShares(projectId: string): Promise<ReplanShares | null> {
-  const r = await call('resources.project', { projectId }).catch(() => null);
-  if (!r) return null;
+export async function loadShares(projectId: string): Promise<ReplanShares> {
+  const r = await call('resources.project', { projectId });
   return new Map(r.items.filter((x) => x.parts.length > 0).map((x) => [x.itemId, x.parts.map((p) => ({ name: p.name, percent: p.percent }))]));
 }
 
