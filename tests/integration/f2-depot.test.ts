@@ -349,7 +349,7 @@ describe('F2 — avertissements corrigés : documents et pièces', () => {
     const seed = await (await import('./f1a-montage')).seedDemenagement(lea.app, kit.env);
     const built = await call(lea.app, 'projectfile.build', { projectId: seed.projectId, filePath: join(kit.env.root, 'lea.posprojet'), plain: true });
     const text = built.warnings.join(' | ');
-    expect(text).toMatch(/2 documents ne sont que sur ce poste \(dans l’espace : [^)]*Plan du camion[^)]*\) : la personne qui reprendra le projet ne les retrouvera pas ; rangez-les dans le Dossier des documents partagé/);
+    expect(text).toMatch(/2 documents ne sont que sur ce poste \(dans l’Espace de travail : [^)]*Plan du camion[^)]*\) : la personne qui reprendra le projet ne les retrouvera pas ; rangez-les dans le Dossier des documents partagé/);
     expect(text).toMatch(/pièces? jointes? (reste|restent) sur ce poste/);
     // Les deux phrases sont distinctes.
     expect(built.warnings.filter((w: string) => /document/.test(w) && /rangez/.test(w))).toHaveLength(1);

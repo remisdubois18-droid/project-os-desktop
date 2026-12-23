@@ -300,7 +300,7 @@ describe('M3 — conversion d’une version en lecture seule (convertFile : expo
     expect(left).toHaveLength(1);
     const lines = traces();
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^\[documents:nettoyage\] Conversion témoin : le dossier de travail temporaire n’a pas pu être supprimé \(fichiers témoins et profil jetable de LibreOffice, aucune donnée de l’espace ; EBUSY\) : supprimez-le \(.*project-os-conversion-/);
+    expect(lines[0]).toMatch(/^\[documents:nettoyage\] Conversion témoin : le dossier de travail temporaire n’a pas pu être supprimé \(fichiers témoins et profil jetable de LibreOffice, aucune donnée de l’Espace de travail ; EBUSY\) : supprimez-le \(.*project-os-conversion-/);
     expect(lines[0]).toContain(left[0]);
   });
 });
