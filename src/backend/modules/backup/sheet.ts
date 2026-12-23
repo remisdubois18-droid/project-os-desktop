@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import { PosError } from '../../../core/contracts/errors';
 import type { RecoverySheet } from '../../../core/domain/recovery-key';
-import { KEY_FORMAT, readKeyFile, writeKeyFile, type WorkspaceKeyFile } from '../../workspace/keys';
+import { KEY_FORMAT, readKeyFile, recoverySheetOf, writeKeyFile, type WorkspaceKeyFile } from '../../workspace/keys';
 import { workspacePaths } from '../../workspace/layout';
 import { SqliteDb, type Db } from '../../db/sqlite';
 import { openWithRecoverySecret, reconcileRecovery, recoveryReference, type RecoveryReference } from '../../workspace/recovery-file';
@@ -40,12 +40,23 @@ export interface BackupSheet {
  * sauvegarde : elle se fait sans enveloppe, et s'ouvre avec son mot de passe.
  */
 export function sheetOfDatabase(db: Db, workspaceId: string | undefined): BackupSheet | null {
+  let reference: RecoveryReference | null;
   try {
-    const reference = recoveryReference(db);
-    return reference && workspaceId ? { reference, workspaceId } : null;
+    reference = recoveryReference(db);
   } catch (e) {
     if (e instanceof z.ZodError || e instanceof SyntaxError) return null;
     throw e;
+  }
+  const sheet = reference && workspaceId ? { reference, workspaceId } : null;
+  return sheet && usable(sheet) ? sheet : null;
+}
+
+/** Une enveloppe d'essai se ferme-t-elle pour cette feuille, et se relit-elle ? */
+function usable(sheet: BackupSheet): boolean {
+  try {
+    return readSheetBlock(sealFileKey(sheet, Buffer.alloc(FILE_KEY_BYTES), 'essai')) !== undefined;
+  } catch {
+    return false;
   }
 }
 
@@ -66,6 +77,9 @@ export function readSheetBlock(raw: unknown): SheetBlock | undefined {
 /** Repère et date de la feuille qui ouvre la sauvegarde, à dire avant de demander les mots ; `null` : son mot de passe seul l'ouvre. */
 export const sheetOfBlock = (block: SheetBlock | undefined): RecoverySheet | null => (block ? { mark: recoveryMark(block.publicKey), createdAt: block.createdAt } : null);
 
+const wrongSheet = (sheet: RecoverySheet) =>
+  new PosError('VALIDATION', `Ces mots ne sont pas ceux de la bonne feuille : cette sauvegarde s’ouvre avec la feuille au repère ${sheet.mark}. Une feuille refaite n’ouvre pas les sauvegardes d’avant.`, { sheetRefused: 'wrong', sheet });
+
 /** Clé du fichier ouverte par la feuille `secret`. Refus : `VALIDATION`, qui dit laquelle il faut. */
 export function openFileKey(secret: RecoverySecret, block: SheetBlock | undefined, salt: string, automatic: boolean): Buffer {
   if (!block) {
@@ -77,10 +91,7 @@ export function openFileKey(secret: RecoverySecret, block: SheetBlock | undefine
       { sheetRefused: 'none' },
     );
   }
-  if (block.publicKey !== secret.publicKey) {
-    const sheet = sheetOfBlock(block);
-    throw new PosError('VALIDATION', `Ces mots ne sont pas ceux de la bonne feuille : cette sauvegarde s’ouvre avec la feuille au repère ${sheet!.mark}. Une feuille refaite n’ouvre pas les sauvegardes d’avant.`, { sheetRefused: 'wrong', sheet });
-  }
+  if (block.publicKey !== secret.publicKey) throw wrongSheet({ mark: recoveryMark(block.publicKey), createdAt: block.createdAt });
   const key = secret.open(block.envelope, contextOf(block.workspaceId, salt));
   if (key?.length !== FILE_KEY_BYTES) throw damagedForSheet('enveloppe de la clé de secours non reconnue');
   return key;
@@ -91,17 +102,22 @@ export const damagedForSheet = (detail: string) =>
   new PosError('VALIDATION', 'Ce fichier est abîmé ou a été modifié. Votre clé de secours n’est pas en cause : utilisez une autre copie du fichier.', { damaged: true, detail });
 
 /**
- * Clé de la base ouverte par la feuille dans le fichier de clé de la sauvegarde : une copie automatique ne joint pas cette clé. `undefined`
- * si le fichier de clé n'est pas fermé pour cette feuille.
+ * Clé de la base ouverte par la feuille dans le fichier de clé de la sauvegarde : une copie automatique ne joint pas cette clé. Une feuille
+ * qui ne l'ouvre pas est refusée ici, même si ce poste a gardé la clé : elle n'ouvrirait pas l'espace restauré.
  */
-export function databaseKeyBySheet(secret: RecoverySecret, file: WorkspaceKeyFile): Uint8Array | undefined {
+export function databaseKeyBySheet(secret: RecoverySecret, file: WorkspaceKeyFile): Uint8Array {
   const block = file.recovery;
-  return (block && secret.open(block.envelope, { format: KEY_FORMAT, workspaceId: block.workspaceId, keyId: file.keyId })) ?? undefined;
+  const key = block && secret.open(block.envelope, { format: KEY_FORMAT, workspaceId: block.workspaceId, keyId: file.keyId });
+  if (key) return key;
+  const sheet = recoverySheetOf(file);
+  if (sheet && block?.publicKey !== secret.publicKey) throw wrongSheet(sheet);
+  throw new PosError('VALIDATION', 'Aucune clé de secours n’ouvre l’espace de cette copie : il faut le mot de passe de l’espace.', { sheetRefused: 'none' });
 }
 
 /**
  * Espace restauré avec la feuille : il doit s'ouvrir avec elle, puisque son mot de passe est oublié. Si le fichier de clé sauvegardé ne le
- * permet pas (modifié hors de l'application avant la sauvegarde), sa clé de secours est remise d'après la base, comme à une ouverture.
+ * permet pas (modifié hors de l'application avant la sauvegarde), sa clé de secours est remise d'après la base, comme à une ouverture. Une
+ * feuille qui n'ouvre toujours pas est refusée, avant que le dossier devienne un espace.
  */
 export function ensureOpensWithSheet(directory: string, workspaceId: string, key: Uint8Array, secret: RecoverySecret): void {
   const file = readKeyFile(directory);
@@ -117,5 +133,6 @@ export function ensureOpensWithSheet(directory: string, workspaceId: string, key
     } finally {
       db.close();
     }
+    openWithRecoverySecret(directory, dbPath, workspaceId, secret);
   }
 }

@@ -232,12 +232,45 @@ describe('même poste', () => {
     expect(await later.call('backup.inspect', { path, passphrase: phrase(s) })).toMatchObject({ valid: true });
   }, 60_000);
 
+  it('copie automatique d’avant l’enveloppe : le coffre l’ouvre, la bonne feuille ouvre sa base, une autre feuille est refusée', async () => {
+    const secrets = new MemorySecretStore(true);
+    const { app, dir, id } = await workspace(env.makeApp({ secrets }));
+    const first = await sheet(app);
+    const s = await sheet(app);
+    const db = app.currentSession!.db;
+    const note = db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', RECOVERY_META)!.value;
+    // Sans enveloppe : note absente le temps de la copie, fichier de clé intact.
+    db.run('DELETE FROM workspace_meta WHERE key = ?', RECOVERY_META);
+    const path = await automatic(app, dir, id, secrets);
+    db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?)', RECOVERY_META, note);
+    expect(headerOf(path)).not.toHaveProperty('recovery');
+    // Refusée aussi sur le poste qui tient la clé de l'espace.
+    for (const station of [app, env.makeApp({ settingsDir: join(env.root, 'reglages-neufs'), secrets })]) {
+      await expect(station.call('backup.inspect', { path, passphrase: phrase(first) })).rejects.toMatchObject({ code: 'VALIDATION', details: { sheetRefused: 'wrong', sheet: { mark: s.mark } } });
+      expect(await station.call('backup.inspect', { path, passphrase: phrase(s) })).toMatchObject({ valid: true });
+    }
+  }, 60_000);
+
+  it('coffre recréé, autre clé sous le même nom : la feuille est proposée et ouvre', async () => {
+    const secrets = new MemorySecretStore(true);
+    const { app, dir, id } = await workspace(env.makeApp({ secrets }));
+    const s = await sheet(app);
+    const path = await automatic(app, dir, id, secrets);
+    await app.call('workspace.close');
+    const fresh = new MemorySecretStore(true);
+    fresh.get = () => randomUUID();
+    const later = env.makeApp({ settingsDir: join(env.root, 'recree'), secrets: fresh });
+    await expect(later.call('backup.inspect', { path })).rejects.toMatchObject({ details: { keyMissing: true, sheet: { mark: s.mark } } });
+    expect(await later.call('backup.inspect', { path, passphrase: phrase(s) })).toMatchObject({ valid: true });
+  }, 60_000);
+
   it('note de clé de secours illisible dans la base : la sauvegarde se fait, sans enveloppe', async () => {
     const { app } = await workspace();
     await sheet(app);
     const db = app.currentSession!.db;
     const note = JSON.parse(db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', RECOVERY_META)!.value) as object;
-    for (const [i, value] of [JSON.stringify({ ...note, suite: 1 }), 'abîmée'].entries()) {
+    const unusable = [{ suite: 1 }, { publicKey: Buffer.alloc(32).toString('base64') }, { createdAt: 'hier' }].map((change) => JSON.stringify({ ...note, ...change }));
+    for (const [i, value] of [...unusable, 'abîmée'].entries()) {
       db.run('UPDATE workspace_meta SET value = ? WHERE key = ?', value, RECOVERY_META);
       const path = await backup(app, `illisible-${i}`);
       expect(headerOf(path)).not.toHaveProperty('recovery');

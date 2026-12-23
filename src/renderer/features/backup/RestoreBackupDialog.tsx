@@ -27,10 +27,11 @@ function sheetOf(e: unknown): RecoverySheet | null {
   const d = (e as { details?: { sheet?: RecoverySheet | null; recoverySheet?: RecoverySheet } } | null)?.details;
   return d?.sheet ?? d?.recoverySheet ?? null;
 }
+const vaultLocked = (e: unknown): boolean => !!(e as { details?: { vaultLocked?: unknown } } | null)?.details?.vaultLocked;
 /** Copie automatique, sans mot de passe, dont la clé manque à ce poste ou reste dans son coffre verrouillé : la clé de secours l'ouvre. */
 function asksSheet(e: unknown): boolean {
-  const d = (e as { details?: { keyMissing?: unknown; vaultLocked?: unknown } } | null)?.details;
-  return sheetOf(e) !== null && (!!d?.keyMissing || !!d?.vaultLocked);
+  const d = (e as { details?: { keyMissing?: unknown } } | null)?.details;
+  return sheetOf(e) !== null && (!!d?.keyMissing || vaultLocked(e));
 }
 /** Sauvegarde sans clé de base jointe (zip non chiffré) : le mot de passe de l'espace sauvegardé est requis (D-315). */
 const asksWorkspacePassword = (e: unknown) => (e as { code?: unknown } | null)?.code === 'WORKSPACE_KEY_NEEDED';
@@ -234,10 +235,12 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
         if (!sheetWords && asksSheet(e)) {
           setSheet(sheetOf(e));
           setWords(emptyRecoveryWords());
+          // Coffre du poste resté verrouillé : cela se dit, la feuille n'est que l'autre moyen.
+          if (vaultLocked(e)) throw e;
           return;
         }
-        if (wsPw === undefined && asksWorkspacePassword(e)) {
-          if (!sheetWords) setSheet(sheetOf(e));
+        if (wsPw === undefined && !sheetWords && asksWorkspacePassword(e)) {
+          setSheet(sheetOf(e));
           setWsPwNeeded(true);
           return;
         }
