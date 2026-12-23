@@ -2,6 +2,23 @@
 
 [Retour au sommaire](README.md)
 
+## Où sont mes données ?
+
+Vos données sont à trois endroits. Rien n’est envoyé ailleurs sans que vous l’ayez choisi.
+
+| Endroit | Ce qu’il contient | Sans Project OS |
+|---|---|---|
+| **Espace de travail**, un dossier de votre PC | tous vos projets, le Journal, le son et les transcriptions des réunions, et les documents des projets qui n’ont pas leur propre dossier | les documents, les pièces jointes et le son s’ouvrent avec leur logiciel habituel ; le reste est chiffré |
+| **Dossier du projet**, facultatif, là où vous le choisissez | les documents, les pièces jointes et les comptes rendus validés de ce projet | ces fichiers se lisent ; la copie du projet, dans `.project-os`, est chiffrée |
+| **Sauvegardes**, là où vous les rangez | tout l’Espace de travail, avec les documents et pièces jointes des Dossiers de projet | rien ne se lit : il faut Project OS et le mot de passe, ou la clé de secours imprimée |
+
+- **Pour partager les documents d’un projet**, donnez-lui son [propre dossier](08-documents-modeles.md#donner-son-propre-dossier-à-un-projet).
+  Toute personne qui a accès à ce dossier peut les lire.
+- **Pour remettre un projet complet à lire**, faites-en une [archive](#exporter-une-archive-du-projet-à-lire).
+- **Pour ne rien perdre**, sauvegardez : l’Espace de travail n’existe que sur votre PC.
+- **Si vous avez réglé un [dossier partagé de l’entreprise](08-documents-modeles.md#ranger-les-documents-dans-un-dossier-partagé-de-lentreprise)**, les
+  documents y sont, lisibles, et la sauvegarde ne les prend pas.
+
 ## L’Espace de travail
 
 Un **Espace de travail** est un dossier de votre PC qui contient tous vos projets, méthodes, documents et l’historique. Il
@@ -441,7 +458,7 @@ Les deux formes suivent la même règle sur les autres comptes :
   - **date**, pour un nombre de quatre chiffres : « 19/11/2026 », « 2026/11/19 » (aussi avec des points) ; mois en toutes
     lettres ou abrégé, avec ou sans point, devant l’année (« 19 novembre 2026 », « 19 nov. 2026 », « Sept. 2026 »,
     « févr. 2026 », « déc 2026 ») ; mois et année en chiffres (« 11/2026 », mois de 1 à 12) ; deux années (« 2025/2026 »,
-    années 19xx ou 20xx) ; trimestre « T1 » à « T4 » devant l’année (« T4 2026 ») ; une à trois Espaces de travail, insécables
+    années 19xx ou 20xx) ; trimestre « T1 » à « T4 » devant l’année (« T4 2026 ») ; une à trois espaces, insécables
     comprises, entre le mois ou le trimestre et l’année (« mars  2026 ») ; année puis mois (« 2026/11 », année 19xx ou
     20xx, mois de 1 à 12) ; deux années séparées par un tiret demi-cadratin sans espace (« 2026–2027 », années 19xx ou
     20xx) ; année, mois et jour séparés par « _ », dans cet ordre ou dans l’ordre inverse (« export_2026_11_19.json »,
@@ -506,8 +523,8 @@ Les deux formes suivent la même règle sur les autres comptes :
   ou votre propre nom n’est pas traité comme un nom (il reste, sauf s’il est par ailleurs le nom ou l’identifiant d’un
   autre compte).
   Écriture reconnue. Un nom, un titre ou un libellé de **plusieurs mots** est remplacé quelle que soit sa casse
-  (« OCTAVE LEMARCHAND », « octave lemarchand ») et quel que soit le blanc entre ses mots : Espace de travail, espace insécable,
-  plusieurs Espaces de travail, tabulation, retour à la ligne (quarante blancs au plus). Un nom d’**un seul mot** n’est remplacé
+  (« OCTAVE LEMARCHAND », « octave lemarchand ») et quel que soit le blanc entre ses mots : espace, espace insécable,
+  plusieurs espaces, tabulation, retour à la ligne (quarante blancs au plus). Un nom d’**un seul mot** n’est remplacé
   que dans son écriture exacte : le titre « Presse » ne remplace pas « presse » ni « PRESSE », sauf si cette autre
   écriture est elle-même connue de l’Espace de travail. Un nombre et un identifiant gardent aussi leur écriture exacte, blancs
   compris : un numéro de téléphone enregistré « 04 70 02 55 55 » reste en clair s’il est écrit ailleurs avec d’autres
@@ -550,42 +567,42 @@ Les deux formes suivent la même règle sur les autres comptes :
 
 L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
 
-### Exporter le dossier d’un projet
+### Exporter une archive du projet (à lire)
 
-Pour remettre à un auditeur ou à un tiers le dossier complet d’**un** projet : ses documents et **toutes leurs
+Pour remettre à un auditeur ou à un tiers tout ce que contient **un** projet : ses documents et **toutes leurs
 versions** avec leur pièce (y compris celles rangées dans le dossier partagé de l’entreprise), les **pièces jointes des
 cartes et des réunions**, les visas, le journal du projet et un index lisible sans Project OS. Menu **Sauvegarde et
-restauration**, carte **Exporter le dossier d’un projet**, sous « Exporter les données ». Raccourci : dans la fiche du
-projet, près de « Clôturer », **Exporter le dossier du projet…** ouvre la même fenêtre, projet déjà choisi.
+restauration**, carte **Exporter une archive du projet (à lire)**, sous « Exporter les données ». Raccourci : dans la fiche du
+projet, près de « Clôturer », **Exporter une archive du projet (à lire)…** ouvre la même fenêtre, projet déjà choisi.
 
 1. Choisissez le projet dans la liste (les projets à la corbeille n’y sont pas ; un projet prêté ou donné peut être
    exporté, l’index le dit).
-2. **Forme du dossier** :
-   - **Dossier chiffré par un mot de passe (recommandé, choisi au départ)** : saisissez le **mot de passe du dossier**
-     et confirmez-le (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés), puis **Exporter le dossier…**. Le fichier `.posdossier` est illisible sans
+2. **Forme de l’archive** :
+   - **Archive chiffrée par un mot de passe (recommandé, choisi au départ)** : saisissez le **mot de passe de l’archive**
+     et confirmez-le (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés), puis **Exporter l’archive…**. Le fichier `.posdossier` est illisible sans
      ce mot de passe : aucune récupération possible. Le mot de passe n’est jamais gardé.
-   - **Dossier en clair, lisible sans Project OS** : **Exporter le dossier en clair…**, puis lisez l’avertissement
-     « Toute personne qui obtient le fichier lit tout le dossier, documents compris. » et confirmez par **Exporter en
+   - **Archive en clair, lisible sans Project OS** : **Exporter l’archive en clair…**, puis lisez l’avertissement
+     « Toute personne qui obtient le fichier lit toute l’archive, documents compris. » et confirmez par **Exporter en
      clair** (**Annuler** n’écrit rien). Le fichier est une archive `.zip` ordinaire ; un nom en `.posdossier`,
-     `.posexport` ou `.posbackup` est refusé pour un dossier en clair.
+     `.posexport` ou `.posbackup` est refusé pour une archive en clair.
 3. Choisissez l’emplacement (nom proposé : `AAAAMMJJ-<projet>-dossier`). La barre de progression dit les étapes
    « Données du projet », « Pièces des documents », « Journal » et « Index » ; **Annuler** arrête l’écriture entre deux
    pièces et ne laisse aucun fichier partiel. Le résultat donne les nombres de documents, versions, pièces, visas et
    événements, et dit les pièces introuvables ou différentes.
 
-Le dossier est **nominatif** : il nomme les personnes du projet et contient les pièces. Le Journal de l’Espace de travail note
-« Export du dossier d’un projet » ; pour un dossier en clair, il ne dit pas où le fichier a été rangé. Rien n’est écrit
+L’archive est **nominative** : elle nomme les personnes du projet et contient les pièces. Le Journal de l’Espace de travail note
+« Export d’une archive de projet » ; pour une archive en clair, il ne dit pas où le fichier a été rangé. Rien n’est écrit
 dans l’historique du projet.
 
 **Lecture par un tiers.** Sous Windows, clic droit sur l’archive en clair, « Extraire tout », puis ouvrez
 `index.html` dans un navigateur, sans connexion : projet, documents, versions avec leur empreinte, état de
 chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
-vérifier une pièce, comparez son empreinte avec celle de l’index. Un dossier
-chiffré se lit dans Project OS, sur n’importe quel poste : voir « Ouvrir et vérifier un dossier » ci-dessous ; à une
+vérifier une pièce, comparez son empreinte avec celle de l’index. Une archive
+chiffrée se lit dans Project OS, sur n’importe quel poste : voir « Ouvrir et vérifier une archive de projet » ci-dessous ; à une
 personne qui n’a pas Project OS, remettez la forme en clair. Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un
 fichier ordinaire, hors de l’index, avec le logiciel du poste du tiers.
 
-**Ce qui n’est pas dans le dossier** (l’index le compte, section « Ce qui n’est pas dans ce dossier ») : le son des
+**Ce qui n’est pas dans l’archive** (l’index le compte, section « Ce qui n’est pas dans cette archive ») : le son des
 réunions, les transcriptions, les brouillons de compte rendu qui reprennent du texte parlé, la messagerie du projet, les
 modèles de documents (seul leur nom est cité), les liens vers d’autres projets, le **lien d’accès d’une réunion** (il
 peut porter un code) et toutes les données propres à ce PC. La liste des intervenants du texte parlé, gardée avec le
@@ -598,39 +615,39 @@ d’un autre contenu est copiée et marquée « autre contenu que la version enr
 Si une pièce change ou devient illisible pendant sa propre copie (dossier partagé coupé à cet instant), l’export
 s’arrête sans rien laisser et le message nomme la pièce : recommencez.
 
-Si l’application s’arrête brutalement pendant l’écriture d’un dossier en clair, un fichier temporaire en clair dont
+Si l’application s’arrête brutalement pendant l’écriture d’une archive en clair, un fichier temporaire en clair dont
 le nom finit par « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le. 
 
-### Ouvrir et vérifier un dossier
+### Ouvrir et vérifier une archive de projet
 
-Pour lire un dossier reçu (`.posdossier` chiffré ou `.zip` en clair) et vérifier qu’aucune pièce n’a changé depuis
-l’export. Menu **Sauvegarde et restauration**, carte **Ouvrir un dossier exporté**, bouton **Ouvrir un dossier
-exporté…**. La fenêtre ne lit ni n’écrit rien dans l’Espace de travail. Sur un poste sans espace ouvert, le même bouton est à
+Pour lire une archive reçue (`.posdossier` chiffré ou `.zip` en clair) et vérifier qu’aucune pièce n’a changé depuis
+l’export. Menu **Sauvegarde et restauration**, carte **Ouvrir une archive de projet**, bouton **Ouvrir une archive
+de projet…**. La fenêtre ne lit ni n’écrit rien dans l’Espace de travail. Sur un poste sans Espace de travail ouvert, le même bouton est à
 l’accueil, sous « Autres façons de commencer ».
 
-1. **Choisir le fichier du dossier…** ; pour un `.posdossier`, saisissez le **mot de passe du dossier**. Un mot de passe
+1. **Choisir le fichier de l’archive…** ; pour un `.posdossier`, saisissez le **mot de passe de l’archive**. Un mot de passe
    faux est refusé, un fichier abîmé est dit abîmé, et rien n’est écrit.
-2. **Que faire du dossier ?**
+2. **Que faire de l’archive ?**
    - **L’extraire dans un dossier (recommandé)** : donnez le nom d’un dossier nouveau (ou vide) ; vous y trouvez
      `index.html`, `LISEZMOI.txt`, `journal.csv`, `dossier.json` et les pièces. Ouvrez `index.html` dans un navigateur :
      la fenêtre en donne le chemin.
-   - **Enregistrer l’archive déchiffrée (.zip)** (dossier chiffré seulement) : la même archive qu’un dossier exporté en
+   - **Enregistrer l’archive déchiffrée (.zip)** (archive chiffrée seulement) : la même qu’une archive exportée en
      clair.
    - **Le vérifier seulement, sans copie.**
-   La copie est **en clair** : toute personne qui l’obtient lit le dossier. Elle est refusée dans le dossier d’un Espace de travail
+   La copie est **en clair** : toute personne qui l’obtient lit l’archive. Elle est refusée dans le dossier d’un Espace de travail
    Project OS (ouvert ou non), et un lien n’est jamais suivi.
-3. **Ouvrir et vérifier…** : chaque pièce est contrôlée contre l’empreinte enregistrée dans le dossier. Le résultat dit,
+3. **Ouvrir et vérifier…** : chaque pièce est contrôlée contre l’empreinte enregistrée dans l’archive. Le résultat dit,
    par exemple, « 12 pièces conformes, 1 altérée, 0 manquante » et nomme les pièces à vérifier : **altérée** (contenu
    différent de celui exporté) ou **manquante** (absente de l’archive). Les pièces déjà absentes à l’export sont
    rappelées (l’index les nomme) ; un fichier inattendu dans l’archive est compté, jamais extrait.
 
 **Annuler** (barre de progression) arrête la lecture sans rien laisser. Examiner ou restaurer un `.posdossier` comme
-une sauvegarde est refusé : le message dit que c’est le dossier d’un projet. Avant toute lecture, la taille est
-contrôlée : un dossier qui se déclare démesuré, ou qui ne tient pas dans la place libre, est refusé sans rien écrire ;
+une sauvegarde est refusé : le message dit que c’est l’archive d’un projet. Avant toute lecture, la taille est
+contrôlée : une archive qui se déclare démesurée, ou qui ne tient pas dans la place libre, est refusée sans rien écrire ;
 une pièce d’une autre taille que celle de l’export est dite altérée sans être extraite. Une pièce altérée de même taille
 est extraite à côté des autres, sans marque dans le dossier extrait : seul le résultat de la fenêtre la nomme. Limite :
 l’empreinte prouve qu’une pièce
-n’a pas changé depuis l’export, pas qui a exporté le dossier (`dossier.json` n’est pas signé) ; l’index et le journal
+n’a pas changé depuis l’export, pas qui a exporté l’archive (`dossier.json` n’est pas signé) ; l’index et le journal
 eux-mêmes ne sont pas couverts par une empreinte.
 
 ## Durées de conservation des projets clos
@@ -650,7 +667,7 @@ dépassé est alors annoncé par un bandeau **30 jours** à l’avance, puis rap
 **Devant un effacement annoncé**, trois gestes dans le tableau **Vos projets clos** :
 
 - **Ouvrir pour exporter** : la fiche du projet permet d’enregistrer son dossier complet
-  ([voir plus haut](#exporter-le-dossier-dun-projet)) ;
+  ([voir plus haut](#exporter-une-archive-du-projet-à-lire)) ;
 - **Geler…** : un motif est obligatoire (contentieux, versement aux archives) ; le projet n’est plus ni annoncé ni effacé tant
   que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main ;
 - **Effacer maintenant…** : proposé pour un projet dont la durée est dépassée ; il faut taper son nom.
