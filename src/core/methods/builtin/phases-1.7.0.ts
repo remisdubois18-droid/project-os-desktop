@@ -13,7 +13,7 @@
  * - recette complète : types « Cas de test », « Campagne de recette », « Exécution », « Anomalie », leurs suivis, champ
  *   « Campagne de recette » de la réserve, et bloc `modules.quality` à cinq rôles (le procès-verbal de recette se génère
  *   depuis une campagne).
- * Rien d'autre ne change. Aucune règle Montluçon.
+ * Rien d'autre ne change. Aucune règle propre à une organisation.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 

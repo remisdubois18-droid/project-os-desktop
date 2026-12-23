@@ -10,7 +10,7 @@
  *   emplacements du modèle ;
  * - FUN-01 : le type « Risque », son suivi et le bloc `modules.risks` (onglet « Risques ») ; échelles à quatre niveaux et
  *   seuils d'exemple, marqués comme tels (Q-STU-3), recopiés de `src/core/risks/recommended.ts`.
- * Rien d'autre ne change : phases, jalons, vues et règles sont ceux de la 1.4.0. Aucune règle Montluçon.
+ * Rien d'autre ne change : phases, jalons, vues et règles sont ceux de la 1.4.0. Aucune règle propre à une organisation.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 

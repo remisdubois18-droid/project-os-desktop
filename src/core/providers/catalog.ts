@@ -63,7 +63,7 @@ export interface ProviderDescriptor {
   evidence: string | null;
   /**
    * Constat FDP-07 (audit du 21/12/2026) : lieu du traitement avec le point d'accès proposé, et cadre contractuel connu.
-   * État connu de cette version, jamais vérifié sur un compte réel : à confirmer par la collectivité (délégué à la
+   * État connu de cette version, jamais vérifié sur un compte réel : à confirmer par l'organisation (délégué à la
    * protection des données). Une autre adresse que celle proposée rend le lieu « selon l'adresse » (`processingPlaceOf`).
    */
   processing: ProcessingInfo;
@@ -80,8 +80,8 @@ export type ProcessingZone = (typeof PROCESSING_ZONES)[number];
 
 /**
  * Cadre contractuel (RGPD, art. 28) : `business` offre professionnelle pour laquelle le fournisseur publie un accord de
- * traitement des données (à accepter par la collectivité) ; `personal` compte personnel sous conditions grand public, sans
- * contrat de sous-traitance avec la collectivité ; `unknown` aucun accord connu de cette version ; `none` rien ne part.
+ * traitement des données (à accepter par l'organisation) ; `personal` compte personnel sous conditions grand public, sans
+ * contrat de sous-traitance avec l'organisation ; `unknown` aucun accord connu de cette version ; `none` rien ne part.
  */
 export type ProcessingContract = 'business' | 'personal' | 'unknown' | 'none';
 
@@ -413,15 +413,15 @@ export const PROCESSING_ZONE_TEXTS: Readonly<Record<ProcessingZone, string>> = {
   station: 'Traitement sur ce poste : rien ne part.',
   eu: 'Hébergement annoncé dans l’Union européenne par le fournisseur (ses propres sous-traitants peuvent être ailleurs : à vérifier dans son accord de traitement).',
   us: 'Traitement aux États-Unis : transfert hors de l’Union européenne. Il n’est couvert par la décision d’adéquation du 10 juillet 2023 que si le fournisseur est inscrit au cadre UE–États-Unis (à vérifier sur la liste officielle) ; sinon, il faut des clauses contractuelles types.',
-  china: 'Traitement en Chine : transfert hors de l’Union européenne vers un pays sans décision d’adéquation. N’envoyez des données personnelles qu’avec l’accord écrit de votre collectivité (délégué à la protection des données).',
+  china: 'Traitement en Chine : transfert hors de l’Union européenne vers un pays sans décision d’adéquation. N’envoyez des données personnelles qu’avec l’accord écrit de votre organisation (délégué à la protection des données).',
   region: 'Lieu du traitement : selon la ressource et le type de déploiement choisis à sa création. Un déploiement « Global » peut traiter les données dans n’importe quelle région ; seul un déploiement régional ou « Data Zone EU » le limite à l’Union européenne. Fournisseur établi aux États-Unis.',
   depends: 'Lieu du traitement : selon l’adresse saisie, inconnu de ce poste. À vérifier avant d’envoyer des données personnelles.',
 };
 
 /** Phrase du cadre contractuel, en français simple. */
 export const PROCESSING_CONTRACT_TEXTS: Readonly<Record<ProcessingContract, string>> = {
-  business: 'Contrat de sous-traitance : le fournisseur publie un accord de traitement des données pour son offre payante ou professionnelle, à accepter par votre collectivité. Une clé d’une offre gratuite ou d’essai n’en relève pas, et les données peuvent alors servir à entraîner ses modèles.',
-  personal: 'Contrat de sous-traitance : aucun avec un abonnement individuel (Plus, Pro, Max…), qui relève des conditions grand public du fournisseur. Seul un compte d’entreprise souscrit par la collectivité (offres Business, Team ou Enterprise) peut en comporter un : à vérifier.',
+  business: 'Contrat de sous-traitance : le fournisseur publie un accord de traitement des données pour son offre payante ou professionnelle, à accepter par votre organisation. Une clé d’une offre gratuite ou d’essai n’en relève pas, et les données peuvent alors servir à entraîner ses modèles.',
+  personal: 'Contrat de sous-traitance : aucun avec un abonnement individuel (Plus, Pro, Max…), qui relève des conditions grand public du fournisseur. Seul un compte d’entreprise souscrit par votre organisation (offres Business, Team ou Enterprise) peut en comporter un : à vérifier.',
   unknown: 'Contrat de sous-traitance : aucun accord connu de cette version ; à vérifier auprès du fournisseur.',
   none: '',
 };
@@ -448,7 +448,7 @@ export const PROCESSING_ZONE_SHORT: Readonly<Record<ProcessingZone, string>> = {
 /** Libellé court du cadre contractuel (tableaux). */
 export const PROCESSING_CONTRACT_SHORT: Readonly<Record<ProcessingContract, string>> = {
   business: 'accord de traitement publié (offre payante)',
-  personal: 'abonnement individuel, sans contrat avec la collectivité',
+  personal: 'abonnement individuel, sans contrat avec votre organisation',
   unknown: 'aucun accord connu',
   none: '',
 };

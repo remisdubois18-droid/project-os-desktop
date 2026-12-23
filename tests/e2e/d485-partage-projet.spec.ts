@@ -68,7 +68,7 @@ test('deux profils : projet partagé avec un mot de passe, puis clé changée, l
   // 1. Le projet est partagé avec un mot de passe.
   let { app, page } = await launch(mine);
   try {
-    directory = await createWorkspace(page, mine, 'Mairie');
+    directory = await createWorkspace(page, mine, 'Maison');
     await ensureTestVault(page);
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'École', code: 'ECO', methodKey: 'test.documents' })).id;
@@ -108,7 +108,7 @@ test('deux profils : projet partagé avec un mot de passe, puis clé changée, l
   let colleague = '';
   ({ app, page } = await launch(theirs));
   try {
-    colleague = await createWorkspace(page, theirs, 'Mairie bis');
+    colleague = await createWorkspace(page, theirs, 'Maison bis');
     await ensureTestVault(page);
     await chooses(app, folder);
     const dialog = await opens(page, FIRST);

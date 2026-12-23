@@ -41,7 +41,7 @@
  * - le nom écrit devant une adresse (« Nom <adresse> » : expéditeur d'un message proposé, ou deux à quatre mots à majuscule
  *   devant une adresse entre chevrons) est relevé et prend le numéro de cette adresse ;
  * - chaque valeur relevée est aussi cherchée sous sa forme composée (NFC) et sous sa forme rangée dans un texte JSON
- *   (« MAIRIE\\jdupont », guillemets échappés) ;
+ *   (« MAISON\\jdupont », guillemets échappés) ;
  * - un libellé ou un identifiant fait d'un seul signe, d'un nombre, d'un mot réservé JSON ou d'un mot vide n'est remplacé
  *   que dans sa colonne (`columnOnlyWord`) : ailleurs il reste (titre et résumé d'un événement, chemin d'une adresse) ;
  * - une adresse enregistrée trouvée à l'intérieur d'une adresse plus longue désigne cette autre adresse, remplacée entière ;
@@ -75,7 +75,7 @@
  *   un événement de l'élément ;
  * - dates protégées quand un nombre de quatre chiffres est un libellé : voir `partOfDateOrAmount` (formes exactes) ;
  * - un JSON écrit dans un texte (après un préfixe, ou une ligne par objet) est lu comme un JSON : nombre nu gardé ;
- * - port d'un hôte écrit sans « :// » (« smtp.ville.fr:1430 », « localhost:1430 ») : jamais remplacé.
+ * - port d'un hôte écrit sans « :// » (« smtp.exemple-sa.fr:1430 », « localhost:1430 ») : jamais remplacé.
  * Quatrième passage (intégration D-260, relecture indépendante) :
  * - un nom relevé est aussi remplacé juste après une élision (`ELISIONS` : « l’ », « d’ », « qu' », « jusqu’ »… — toutes casses,
  *   les deux apostrophes ; l'élision reste écrite : « d’Personne 2 »), collé derrière « _ » ou « - » (« CR_Nom.docx ») et
@@ -120,7 +120,7 @@
  *   les seuls noms de ce premier mot (`foldedPlaces`, `loweredForNames`). Mêmes remplacements ; si un **nom** relevé porte
  *   un signe hors des signes sûrs (`CASE_UNSAFE` : grec, cyrillique), tous gardent l'ancienne lecture, donc l'ancien coût ;
  * - un identifiant de compte écrit tout en majuscules est remplacé ; en casse mêlée, il reste (limite) ;
- * - limite écrite : un nombre ou un identifiant relevé avec des blancs (téléphone « 04 70 02 55 55 ») n'est remplacé que sous
+ * - limite écrite : un nombre ou un identifiant relevé avec des blancs (téléphone « 04 65 71 55 55 ») n'est remplacé que sous
  *   ces mêmes blancs (« 04  70 02 55 55 » reste) — les blancs libres ne valent que pour les noms de plusieurs mots.
  * Limite : « 104233,12 » dans une liste de matricules est pris pour un montant (le matricule reste).
  * Limite : un nom entre guillemets doublement échappés (JSON rangé dans une chaîne d'un JSON) est relevé de l'intérieur, donc
@@ -704,7 +704,7 @@ export function buildExportAnonymizer(
   }
   // Autres écritures d'une même valeur, même pseudonyme (relance 1) : forme composée (NFC) — un texte qui porte « @ » est
   // lu en forme composée —, forme décomposée (NFD : un texte sans « @ » n'est pas recomposé, relecture de suivi) et forme
-  // rangée dans un texte JSON (guillemet et barre oblique échappés : « MAIRIE\\jdupont »).
+  // rangée dans un texte JSON (guillemet et barre oblique échappés : « MAISON\\jdupont »).
   for (const [value, pseudo] of [...replacements]) {
     for (const form of new Set([value, value.normalize('NFC'), value.normalize('NFD')])) {
       put(form, pseudo);
@@ -915,7 +915,7 @@ export function buildExportAnonymizer(
     return multiWord(name) ? both(longestFirst(forms.map(gapped)), 'giu', PROTECTED_BEFORE, PROTECTED_AFTER) : both(longestFirst(forms).map(escapeRegExp), 'gu', PROTECTED_BEFORE, PROTECTED_AFTER);
   })();
   // Une seule passe, sur le texte d'origine : adresses et noms relevés ensemble, puis un seul remplacement. Une adresse
-  // l'emporte sur le nom qu'elle contient (« Bernard.Martin@ville.fr » ne devient jamais « Personne N.Martin@ville.fr ») ;
+  // l'emporte sur le nom qu'elle contient (« Bernard.Martin@exemple-sa.fr » ne devient jamais « Personne N.Martin@exemple-sa.fr ») ;
   // un nom qui déborde d'une adresse est remplacé lui aussi. Un texte qui porte « @ » est lu en forme composée.
   /**
    * Un nombre relevé (matricule, année servant de libellé) est-il à remplacer à cette place ? Dans un JSON rangé en texte :

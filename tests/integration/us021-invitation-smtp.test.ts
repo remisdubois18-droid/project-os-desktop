@@ -66,7 +66,7 @@ const invite = (over: Record<string, unknown> = {}, inv: Record<string, unknown>
   subject: 'Comité de pilotage',
   body: 'Ordre du jour : budget, planning.',
   meetingId,
-  invitation: { start: '2026-11-17T14:00', end: '2026-11-17T15:30', timeZone: 'Europe/Paris', location: 'Salle 2, mairie', ...inv },
+  invitation: { start: '2026-11-17T14:00', end: '2026-11-17T15:30', timeZone: 'Europe/Paris', location: 'Salle 2, maison', ...inv },
   ...over,
 });
 const preview = (input: unknown) => loose()('connectors.mailPreviewSend', input) as Promise<{ message: string; size: number; fingerprint: string; to: string[] }>;
@@ -109,7 +109,7 @@ describe('US-021 — invitation par la messagerie du projet (SMTP)', () => {
     expect(ics).toContain('DTSTART;TZID=Europe/Paris:20261117T140000');
     expect(ics).toContain('DTEND;TZID=Europe/Paris:20261117T153000');
     expect(ics).toContain('SUMMARY:Comité de pilotage');
-    expect(ics).toContain('LOCATION:Salle 2\\, mairie');
+    expect(ics).toContain('LOCATION:Salle 2\\, maison');
     expect(ics).toContain('DESCRIPTION:Ordre du jour : budget\\, planning.');
     expect(ics).toContain('ORGANIZER:mailto:projet@exemple.test');
     expect(ics).toContain('ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:alice@exemple.test');

@@ -55,13 +55,13 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
 
   let { app, page } = await launch(s, { noKeyring: true });
   try {
-    await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
-    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Mairie'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Maison');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Maison'));
     await page.locator('#ws-password').fill(PASSWORD);
     await page.locator('#ws-password2').fill(PASSWORD);
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
     await ensureTestVault(page);
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     for (const [name, code] of [
@@ -125,7 +125,7 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
     await restore.getByLabel('Mot de passe de la sauvegarde').fill(PASSWORD);
     await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
-    await restore.getByLabel('Dossier du nouvel Espace de travail').fill(join(other.root, 'restaurations', 'Mairie'));
+    await restore.getByLabel('Dossier du nouvel Espace de travail').fill(join(other.root, 'restaurations', 'Maison'));
     await restore.getByRole('radio', { name: 'Comme copie' }).check();
     await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
     await page.getByRole('dialog', { name: 'Espace de travail restauré' }).getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
@@ -135,7 +135,7 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
       await password.fill(PASSWORD);
       await password.press('Enter');
     }
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie (copie)');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison (copie)');
     await openSheet(page, 'École');
     await expect(card(page)).toContainText('Rangé dans l’Espace de travail');
     await expect(card(page)).toContainText('Avant la restauration, ce projet avait son dossier, « École ».');

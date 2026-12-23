@@ -33,8 +33,8 @@ describe('Demandes, programmes et arbitrages du portefeuille', () => {
     const d = await app.call('portfolio.createRequest', {
       title: 'Prise de rendez-vous en ligne',
       requester: 'Service état civil',
-      direction: 'Population',
-      need: 'Les usagers attendent au guichet.',
+      direction: 'Support',
+      need: 'Les clients attendent au téléphone.',
       urgency: 'high',
       programId: prog.id,
     });
@@ -81,7 +81,7 @@ describe('Demandes, programmes et arbitrages du portefeuille', () => {
     await app.invoke('batch.commit', { id: lot2.data.id }, { batch: lot2.data.id });
     expect([conv.data.status, conv.data.projectId]).toEqual(['converted', p.data.id]);
     const programs = await app.call('portfolio.programs');
-    expect(programs.classifications).toContainEqual({ projectId: p.data.id, programId: prog.id, direction: 'Population' });
+    expect(programs.classifications).toContainEqual({ projectId: p.data.id, programId: prog.id, direction: 'Support' });
     expect(programs.programs[0]!.projectIds).toEqual([p.data.id]);
     const history = await app.call('history.list', { projectId: p.data.id });
     expect(history.map((h) => h.action)).toContain('portfolio.project_from_request');

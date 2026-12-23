@@ -23,7 +23,7 @@ test('pièce conservée abîmée : espace ouvert, pièce nommée, remplacée dep
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace B4');
 
-  const projet = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Rénovation de la mairie', methodKey: 'builtin.phases' });
+  const projet = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Rénovation du siège', methodKey: 'builtin.phases' });
   const sorties = join(s.root, 'sorties');
   mkdirSync(sorties, { recursive: true });
   const source = join(sorties, 'compte-rendu.txt');

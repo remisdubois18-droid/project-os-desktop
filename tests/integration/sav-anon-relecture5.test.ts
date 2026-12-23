@@ -18,7 +18,7 @@ function parties(titles: string[]) {
 }
 
 const FIRST = ['Octave', 'Jean', 'Marie', 'Paul', 'Anne', 'Luc', 'Zoé', 'Inès', 'Noé', 'Léa'];
-const PROSE = 'Le comité a validé le dossier avec Octave et Jean de la mairie, puis la séance est levée. ';
+const PROSE = 'Le comité a validé le dossier avec Octave et Jean de la maison, puis la séance est levée. ';
 
 describe('sixième passage — coût et identité de la lecture sans la casse', () => {
   let sp: Space;

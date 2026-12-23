@@ -81,10 +81,10 @@ const read = (file: string, format: 'docx' | 'odt') => (format === 'docx' ? read
 describe('parcours de Léa : importer le modèle, le publier, créer le Word, l’exporter', () => {
   it('Word avec le modèle : pièce rangée (nom avec code), une seule par version, modèle et contenu ; fichier choisi hors de l’espace', async () => {
     const { meetingId, ref } = await meetingPublished();
-    const t = await publishedTemplate('docx', 'CR Mairie');
+    const t = await publishedTemplate('docx', 'CR Maison');
     const r = await app.call('meetings.exportMinutes', { meetingId, version: 1, templateId: t.id, format: 'docx' });
     expect(r.written).toBeNull();
-    expect(r.fileName).toMatch(new RegExp(`^CR-${ref}-v1-CR Mairie-m1-[0-9a-f]{8}\\.docx$`));
+    expect(r.fileName).toMatch(new RegExp(`^CR-${ref}-v1-CR Maison-m1-[0-9a-f]{8}\\.docx$`));
     expect(r.attachment!.fileName).toBe(r.fileName);
     expect(r.attachment!.file.state).toBe('available');
     const xml = read(r.attachment!.absolutePath, 'docx');
@@ -129,7 +129,7 @@ describe('parcours de Léa : importer le modèle, le publier, créer le Word, l�
 
   it('PDF : avec LibreOffice, un vrai PDF rangé ; sans, UNSUPPORTED et rien rangé', async () => {
     const { meetingId } = await meetingPublished();
-    const t = await publishedTemplate('docx', 'CR Mairie');
+    const t = await publishedTemplate('docx', 'CR Maison');
     if (locateConverter().path) {
       const r = await app.call('meetings.exportMinutes', { meetingId, version: 1, templateId: t.id, format: 'pdf' });
       expect(r.fileName).toMatch(/\.pdf$/);
@@ -153,7 +153,7 @@ describe('parcours de Léa : importer le modèle, le publier, créer le Word, l�
 describe('R2 : la version publiée du modèle sert, jamais le brouillon', () => {
   it('version 1 publiée, version 2 en brouillon : rendu et nom de la version 1 ; une fois publiée, nouvelle pièce, l’ancienne intacte', async () => {
     const { meetingId } = await meetingPublished();
-    const t = await publishedTemplate('docx', 'CR Mairie', 'UNZQ');
+    const t = await publishedTemplate('docx', 'CR Maison', 'UNZQ');
     const dir = mkdtempSync(join(env.root, 'v2-'));
     const draft = await app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: writeDocx(join(dir, 'cr2.docx'), body('DEUXZQ'), 'Compte rendu') });
     const draftVersion = draft.versions.find((v) => v.version === 2)!;
@@ -174,8 +174,8 @@ describe('R2 : la version publiée du modèle sert, jamais le brouillon', () => 
 
   it('deux modèles de même nom : deux pièces, jamais confondues', async () => {
     const { meetingId } = await meetingPublished();
-    const a = await publishedTemplate('docx', 'CR Mairie', 'AZQ');
-    const b = await publishedTemplate('docx', 'CR Mairie', 'BZQ');
+    const a = await publishedTemplate('docx', 'CR Maison', 'AZQ');
+    const b = await publishedTemplate('docx', 'CR Maison', 'BZQ');
     const ra = await app.call('meetings.exportMinutes', { meetingId, version: 1, templateId: a.id, format: 'docx' });
     const rb = await app.call('meetings.exportMinutes', { meetingId, version: 1, templateId: b.id, format: 'docx' });
     expect(ra.fileName).not.toBe(rb.fileName);
@@ -186,7 +186,7 @@ describe('R2 : la version publiée du modèle sert, jamais le brouillon', () => 
 describe('R3 : la lecture de la réunion passe par ctx.app.call', () => {
   it('refus de `meetings.get` propagé tel quel, rien rangé ni écrit', async () => {
     const { meetingId } = await meetingPublished();
-    const t = await publishedTemplate('docx', 'CR Mairie');
+    const t = await publishedTemplate('docx', 'CR Maison');
     const session = (app as unknown as { session: WorkspaceSession }).session;
     const calls: string[] = [];
     const ctx = {
@@ -223,7 +223,7 @@ describe('R5 : libellé du type de réunion quand le type a changé après la pu
     await app.call('meetings.updateNotes', { meetingId, generalNotes: 'TYPEZQ' });
     await app.call('meetings.generateMinutes', { meetingId });
     await app.call('meetings.publishMinutes', { meetingId });
-    const t = await publishedTemplate('docx', 'CR Mairie');
+    const t = await publishedTemplate('docx', 'CR Maison');
     const same = await app.call('meetings.exportMinutes', { meetingId, version: 1, templateId: t.id, format: 'docx' });
     expect(read(same.attachment!.absolutePath, 'docx')).toContain('Comité de pilotage');
     await app.call('meetings.setMeetingType', { meetingId, meetingType: 'point' });

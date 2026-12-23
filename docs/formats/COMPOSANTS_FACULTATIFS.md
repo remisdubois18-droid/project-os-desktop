@@ -6,7 +6,7 @@ pas produire. Il ne qualifie aucun format sous Windows.
 
 ## D-341 (2026-12-15) : ce que l'installateur Windows livre désormais
 
-Constat INT-02 de l'audit du 2026-12-11 (US-040) : sur un poste Windows de collectivité, Access, OneNote et l'aperçu
+Constat INT-02 de l'audit du 2026-12-11 (US-040) : sur un poste Windows professionnel, Access, OneNote et l'aperçu
 fidèle des fichiers Office étaient souvent indisponibles faute de composant installé à part.
 
 | Format ou fonction | Avant | Depuis D-341 | Vérifié |

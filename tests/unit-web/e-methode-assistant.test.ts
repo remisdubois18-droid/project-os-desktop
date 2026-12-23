@@ -64,7 +64,7 @@ describe('navigation : pages, retour sans perte, fil d’étapes', () => {
     expect(back).toEqual(['vues', 'documents', 'infos:2', 'infos:1', 'infos:0', 'etapes', 'genres', 'nom']);
   });
   it('aller puis revenir ne perd aucune réponse (la navigation ne touche jamais aux réponses)', () => {
-    const a = answers({ genres: ['action', 'document'], documentNames: ['Rapport'], description: 'Pour la mairie', kinds: { action: { infos: ['description'] } } });
+    const a = answers({ genres: ['action', 'document'], documentNames: ['Rapport'], description: 'Pour la société', kinds: { action: { infos: ['description'] } } });
     const before = JSON.stringify(a);
     let pos = flow.startPosition();
     for (let i = 0; i < 4; i++) pos = flow.nextPosition(a, pos);

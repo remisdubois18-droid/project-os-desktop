@@ -45,7 +45,7 @@ beforeEach(async () => {
   const action = await app.call('items.create', {
     projectId,
     typeKey: 'action',
-    title: 'Téléphone 06 12 34 56 78 ; Adresse 12 rue Victor Hugo 03100 Montluçon ; Personne 12 500 €',
+    title: 'Téléphone 06 12 34 56 78 ; Adresse 12 rue Victor Hugo 01234 Exempleville ; Personne 12 500 €',
     fields: {},
   });
   ref = action.ref;
@@ -73,19 +73,19 @@ describe('B1 — étiquette écrite suivie d’une donnée (assistant « Projet 
     const result = await app.call('providers.ask', { ...input, fingerprint: preview.fingerprint });
     const body = chats().at(-1)!.body;
     expect(body).toBe(preview.request.body);
-    for (const secret of ['06 12', '34 56 78', 'Victor Hugo', '03100', 'Montluçon', '12 500', '500 €']) expect(body, secret).not.toContain(secret);
+    for (const secret of ['06 12', '34 56 78', 'Victor Hugo', '01234', 'Exempleville', '12 500', '500 €']) expect(body, secret).not.toContain(secret);
     expect(body).toContain('Téléphone Téléphone 1');
     expect(body).toContain('Adresse Adresse 1');
     expect(body).toContain('Personne Montant A');
     const answer = JSON.stringify(result);
     expect(answer).toContain('06 12 34 56 78');
-    expect(answer).toContain('12 rue Victor Hugo 03100 Montluçon');
+    expect(answer).toContain('12 rue Victor Hugo 01234 Exempleville');
     expect(answer).toContain('12 500 €');
   });
 });
 
 describe('I3 — assistant « Administration » : la question libre est masquée en ligne', () => {
-  const QUESTION = `Faut-il un champ pour ${PERSON} (mia@mairie.example, 06 12 34 56 78, 12 rue Victor Hugo 03100 Montluçon) et son budget de 12.500,00 € ?`;
+  const QUESTION = `Faut-il un champ pour ${PERSON} (mia@maison.example, 06 12 34 56 78, 12 rue Victor Hugo 01234 Exempleville) et son budget de 12.500,00 € ?`;
   const admin = (configId: string) => ({ configId, assistant: 'administration' as const, task: 'admin.question' as const, question: QUESTION });
 
   it('nom de la liste, courriel, téléphone, adresse et montant de la question ne partent pas ; l’aperçu le dit ; la question gardée est la vraie', async () => {
@@ -95,7 +95,7 @@ describe('I3 — assistant « Administration » : la question libre est masquée
     const result = await app.call('providers.ask', { ...admin(online.id), fingerprint: preview.fingerprint } as never);
     const body = chats().at(-1)!.body;
     expect(body).toBe(preview.request.body);
-    for (const secret of [PERSON, 'Durand', 'mia@', '06 12', 'Victor Hugo', '03100', '12.500']) expect(body, secret).not.toContain(secret);
+    for (const secret of [PERSON, 'Durand', 'mia@', '06 12', 'Victor Hugo', '01234', '12.500']) expect(body, secret).not.toContain(secret);
     expect(body).toContain('Personne 1');
     expect(preview.notices.join(' ')).toContain('étiquettes');
     expect(JSON.stringify(result)).toContain(PERSON);

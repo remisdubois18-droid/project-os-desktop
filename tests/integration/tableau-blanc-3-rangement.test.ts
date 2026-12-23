@@ -65,10 +65,10 @@ describe('TB-3 — créer, enregistrer, relire un tableau blanc', () => {
     const text = app.requireSession().db.get<{ content_text: string }>('SELECT content_text FROM document_versions WHERE id = ?', v.id)!.content_text;
     expect(text).toBe(diagramOutline(sampleWhiteboard()));
     expect(text).toContain('Note : À faire lundi');
-    expect(text).toContain('  appeler la mairie');
+    expect(text).toContain('  appeler la banque');
     expect(text).toContain('2 tracés à main levée, sans équivalent textuel');
     expect(text).not.toContain('tache-secrete-0001');
-    expect((await app.call('documents.search', { projectId, query: 'mairie' })).map((h) => h.document.item.id)).toEqual([d.item.id]);
+    expect((await app.call('documents.search', { projectId, query: 'banque' })).map((h) => h.document.item.id)).toEqual([d.item.id]);
     expect(await app.call('documents.search', { projectId, query: 'tache-secrete' })).toEqual([]);
     expect((await app.call('documents.listDiagrams', { projectId })).map((x) => x.item.id)).toEqual([d.item.id]);
   });

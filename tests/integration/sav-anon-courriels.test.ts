@@ -13,6 +13,7 @@ import { newId } from '../../src/core/domain/ids';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 import { FICTITIOUS, PSEUDONYM, anonymizerOver, dump, expectAbsent, linkM365, listOf, m365Invite, m365Mail, mailAccount, mailSend, openSpace, resetMail, type Space } from './sav-anon-commun';
+import { escapeRegExp } from '../helpers/texte-html';
 
 let sim: SimulatedM365;
 let mail: SimulatedMail;
@@ -176,12 +177,12 @@ describe('connector_mail_sends : destinataires de la messagerie (R2, R3, R3 ter)
     expectAbsent(raw, ODD);
   });
 
-  it('l’adresse l’emporte sur le nom qu’elle contient : « Bernard.Martin@ville.fr » ne devient jamais « Personne N.Martin@ville.fr » (R3 ter)', async () => {
+  it('l’adresse l’emporte sur le nom qu’elle contient : « Bernard.Martin@exemple-sa.fr » ne devient jamais « Personne N.Martin@exemple-sa.fr » (R3 ter)', async () => {
     // « Bernard » est une personne de la liste des personnes ; l'envoi est fait par le profil du poste (l'exportateur).
     await sp.app.call('people.add', { name: 'Bernard' });
     const a = await mailAccount(sp.app, mail, sp.projectId, 'Boîte du projet');
-    await mailSend(sp.app, { id: a.id, to: ['Bernard.Martin@ville.fr'], subject: 'Relance' });
-    await sp.app.call('items.create', { projectId: sp.projectId, typeKey: 'action', title: 'Voir avec Bernard', fields: { description: 'Bernard (bernard.martin@ville.fr) relance. Autre adresse : Bernard@ville.fr.' } });
+    await mailSend(sp.app, { id: a.id, to: ['Bernard.Martin@exemple-sa.fr'], subject: 'Relance' });
+    await sp.app.call('items.create', { projectId: sp.projectId, typeKey: 'action', title: 'Voir avec Bernard', fields: { description: 'Bernard (bernard.martin@exemple-sa.fr) relance. Autre adresse : Bernard@exemple-sa.fr.' } });
     const { table, doc, eventsOf, raw } = await sp.exported(true);
     const [address] = listOf(table('connector_mail_sends').rows[0]!.recipients);
     expect(address).toMatch(FICTITIOUS);
@@ -192,9 +193,9 @@ describe('connector_mail_sends : destinataires de la messagerie (R2, R3, R3 ter)
     const item = doc.items.find((i) => i.title.startsWith('Voir avec'))!;
     expect(item.title).toBe(`Voir avec ${bernard}`);
     // Le nom seul est remplacé par son pseudonyme ; l'adresse entière par son adresse fictive ; une autre adresse par la sienne.
-    expect(item.fields.description).toMatch(new RegExp(`^${bernard} \\(${address!.replace(/\./g, '\\.')}\\) relance\\. Autre adresse : personne-\\d+@anonyme\\.invalid\\.$`));
+    expect(item.fields.description).toMatch(new RegExp(`^${bernard} \\(${escapeRegExp(address!)}\\) relance\\. Autre adresse : personne-\\d+@anonyme\\.invalid\\.$`));
     expect(raw.match(/.{0,60}Personne \d+(?:\.Martin|@).{0,40}/g) ?? []).toEqual([]);
-    expectAbsent(raw, ['Martin@ville.fr', '@ville.fr', 'Bernard']);
+    expectAbsent(raw, ['Martin@exemple-sa.fr', '@exemple-sa.fr', 'Bernard']);
   });
 
   it('une adresse sans personne connue reçoit un numéro à elle, pris après ceux des personnes', async () => {
@@ -312,7 +313,7 @@ describe('formes que l’API ne produit pas (tables données à l’aide, sessio
   });
 
   it('adresse écrite en accents décomposés dans un texte : découverte et remplacée', async () => {
-    const decomposed = 'he\u0301le\u0300ne@mairie.exemple.test';
+    const decomposed = 'he\u0301le\u0300ne@maison.exemple.test';
     const a = anonymizerOver(sp.app, []);
     const out = a.text(`Écrire à ${decomposed} demain.`);
     expect(out).toMatch(/^Écrire à personne-\d+@anonyme\.invalid demain\.$/);
@@ -324,11 +325,11 @@ describe('formes que l’API ne produit pas (tables données à l’aide, sessio
     const a = anonymizerOver(sp.app, []);
     expect(a.text('[écrire](mailto:paul.roux@exemple.test?subject=Point) ou <paul.roux@exemple.test>.')).toMatch(/^\[écrire\]\(mailto:(personne-\d+@anonyme\.invalid)\?subject=Point\) ou <\1>\.$/);
     // Un texte sans adresse et sans valeur connue est rendu tel quel.
-    expect(a.text('Réunion à 14 h @ la mairie.')).toBe('Réunion à 14 h @ la mairie.');
+    expect(a.text('Réunion à 14 h @ la maison.')).toBe('Réunion à 14 h @ la maison.');
   });
 
   it('coût mesuré : une longue transcription qui cite des adresses est lue en un temps borné', async () => {
-    const line = 'Bernard explique que le prestataire répondra avant vendredi 12 décembre, pour un montant de 12 500 € ; contact : support@prestataire.exemple.test ou 04 70 02 55 00.\n';
+    const line = 'Bernard explique que le prestataire répondra avant vendredi 12 décembre, pour un montant de 12 500 € ; contact : support@prestataire.exemple.test ou 04 65 71 55 00.\n';
     const long = line.repeat(4000);
     await sp.app.call('people.add', { name: 'Bernard' });
     const a = anonymizerOver(sp.app, []);

@@ -71,8 +71,8 @@ describe('rappel d’essai : rattaché à la définition essayée, jamais à la 
 describe('confirmation d’abandon : une seule constante, reprise partout', () => {
   it('texte exact, une seule confirmation, un seul libellé', () => {
     expect(words.ABANDON_LABEL).toBe('Archiver ce brouillon…');
-    expect(words.abandonConfirm('Mairie', '1.0.0')).toBe('Archiver le brouillon « Mairie » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons archivés ». Les versions publiées ne sont pas touchées.');
-    expect(words.abandonCatalogName('Mairie', '1.0.0')).toBe('Archiver le brouillon « Mairie » v1.0.0');
+    expect(words.abandonConfirm('Maison', '1.0.0')).toBe('Archiver le brouillon « Maison » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons archivés ». Les versions publiées ne sont pas touchées.');
+    expect(words.abandonCatalogName('Maison', '1.0.0')).toBe('Archiver le brouillon « Maison » v1.0.0');
   });
   it('le catalogue, l’éditeur et l’essai l’appellent (lecture du source) ; l’ancienne phrase et l’ancien libellé ont disparu', () => {
     // Le catalogue et l'essai gardent la confirmation simple ; l'éditeur ouvre la fenêtre d'archivage (motif facultatif, SM-11).

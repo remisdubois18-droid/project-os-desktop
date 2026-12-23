@@ -230,20 +230,20 @@ describe('2, 3 — nombre servant de libellé ou d’identifiant : dates, montan
   });
 
   it('3 — chaîne d’un JSON faite d’un nombre : remplacée seulement si elle est exactement l’identifiant relevé (valeur ou clé)', () => {
-    const a = anonymizerOver(sp.app, [dump('connector_connections', [connection('3100', '2026')])]);
+    const a = anonymizerOver(sp.app, [dump('connector_connections', [connection('1234', '2026')])]);
     const p = a.text('2026');
-    const q = a.text('3100');
+    const q = a.text('1234');
     // Limite écrite au guide : une chaîne exactement égale à l'identifiant est remplacée, même si elle dit une année.
-    expect(JSON.parse(a.text('{"annee":"2026","an":2026,"cp":"03100","code":"12026","ville":"3100"}'))).toEqual({ annee: p, an: 2026, cp: '03100', code: '12026', ville: q });
-    expect(JSON.parse(a.text('{"2026":1,"12026":2,"03100":3}'))).toEqual({ [p]: 1, '12026': 2, '03100': 3 });
+    expect(JSON.parse(a.text('{"annee":"2026","an":2026,"cp":"01234","code":"12026","ville":"1234"}'))).toEqual({ annee: p, an: 2026, cp: '01234', code: '12026', ville: q });
+    expect(JSON.parse(a.text('{"2026":1,"12026":2,"01234":3}'))).toEqual({ [p]: 1, '12026': 2, '01234': 3 });
     expect(JSON.parse(a.text('{"date":"19 nov. 2026","prix":"2026 € HT"}'))).toEqual({ date: '19 nov. 2026', prix: '2026 € HT' });
   });
 
-  it('3 — port d’un hôte écrit sans « :// » (« smtp.ville.fr:1430 », « localhost:1430 ») : jamais remplacé', () => {
+  it('3 — port d’un hôte écrit sans « :// » (« smtp.exemple-sa.fr:1430 », « localhost:1430 ») : jamais remplacé', () => {
     const a = anonymizerOver(sp.app, [dump('connector_connections', [connection('1430')])]);
     const p = a.text('1430');
     expect(p).toMatch(PSEUDONYM);
-    for (const kept of ['smtp.ville.fr:1430', 'Serveur smtp.ville.fr:1430 ouvert.', 'localhost:1430', 'sur 192.168.1.10:1430/', '{"host":"smtp.ville.fr:1430"}']) expect(a.text(kept), kept).toBe(kept);
+    for (const kept of ['smtp.exemple-sa.fr:1430', 'Serveur smtp.exemple-sa.fr:1430 ouvert.', 'localhost:1430', 'sur 192.168.1.10:1430/', '{"host":"smtp.exemple-sa.fr:1430"}']) expect(a.text(kept), kept).toBe(kept);
     expect(a.text('Compte : 1430')).toBe(`Compte : ${p}`);
     expect(a.text('Compte:1430')).toBe(`Compte:${p}`);
     expect(a.text('jean.dupont:1430@nuage.exemple.test')).not.toContain('1430');

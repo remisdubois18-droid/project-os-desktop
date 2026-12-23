@@ -52,7 +52,7 @@ test('Microsoft 365 : connexion sans copier d’adresse, OneDrive et SharePoint,
     await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'document', sourcePath: join(sources, 'cadrage.txt'), title: 'Note de cadrage' });
 
     sim.drives.push({ id: 'onedrive-camille', name: 'OneDrive', items: [{ id: 'perso', name: 'Personnel', parent: null, folder: true }] });
-    sim.sites.push({ id: 'site-dsi', displayName: 'DSI Mairie' });
+    sim.sites.push({ id: 'site-dsi', displayName: 'DSI Exemple' });
     sim.drives.push({
       id: 'bib-dsi',
       name: 'Documents partagés',
@@ -99,7 +99,7 @@ test('Microsoft 365 : connexion sans copier d’adresse, OneDrive et SharePoint,
     await expect(files.locator('[data-m365-places]')).toContainText('Ouvrir OneDrive');
     await files.getByLabel('Chercher un site SharePoint').fill('DSI');
     await files.getByRole('button', { name: 'Chercher' }).click();
-    await files.getByRole('button', { name: 'Ouvrir DSI Mairie — Documents partagés' }).click();
+    await files.getByRole('button', { name: 'Ouvrir DSI Exemple — Documents partagés' }).click();
     await expect(files.locator('[data-m365-folder="racine"]')).toContainText('Projets (dossier)');
     await files.getByRole('row', { name: /Projets \(dossier\)/ }).getByRole('button', { name: 'Ouvrir' }).click();
     const folder = files.locator('[data-m365-folder="Projets"]');

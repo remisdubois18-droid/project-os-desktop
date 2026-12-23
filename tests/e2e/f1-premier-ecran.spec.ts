@@ -126,8 +126,8 @@ test('premier écran : contenu des rubriques en haut, outils sur une ligne, aide
   // Accueil : « Créer l'espace » visible sans défiler à 1366×768.
   await fenetre(app, 1366, 768, 1);
   await expect(page.getByLabel('Nom de l’Espace de travail')).toBeVisible();
-  await page.getByLabel('Nom de l’Espace de travail').fill('DSI Ville');
-  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'DSI Ville'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Bureau Projets');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Bureau Projets'));
   await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
@@ -138,7 +138,7 @@ test('premier écran : contenu des rubriques en haut, outils sur une ligne, aide
   await expect(page.getByTestId('ws-password-more')).toContainText('Ce que protège ce mot de passe');
   await page.screenshot({ path: join(SORTIE, 'accueil-1366x768-clair.png') });
   await creerEspace.click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('DSI Ville');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Bureau Projets');
   const copie = page.getByRole('button', { name: 'Plus tard' });
   if (await copie.count()) await copie.first().click();
 

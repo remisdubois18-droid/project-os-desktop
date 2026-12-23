@@ -5,7 +5,7 @@
  * 1.10.0 = 1.9.0 + budget générique (audit du 2026-12-16, chantier C7, FUN-N17 ; choix du propriétaire du 2026-12-17) : type
  * « Ligne budgétaire » (catégorie, montants prévu, commandé et payé), cycle d'achat d'exemple et bloc `modules.finance` (enveloppe =
  * « Budget envisagé » de la fiche, aucun seuil d'alerte imposé) ; commandes et factures se relient à une ligne (`budgetLineField`) et
- * leurs montants y sont comptés. Passage de la 1.9.0 : ajout seul, rien n'est perdu. Aucune règle Montluçon.
+ * leurs montants y sont comptés. Passage de la 1.9.0 : ajout seul, rien n'est perdu. Aucune règle propre à une organisation.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 

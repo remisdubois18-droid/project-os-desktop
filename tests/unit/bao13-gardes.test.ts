@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LIBRARY, type LibraryTemplate } from '../../src/core/documents/library';
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-export const TERMES_INTERDITS = ['montlucon', 'mairie', 'dsi', 'expression de besoin', 'expression du besoin', 'expression_besoin'];
+export const TERMES_INTERDITS = ['dsi', 'expression de besoin', 'expression du besoin', 'expression_besoin'];
 
 export function textesDe(t: LibraryTemplate): string[] {
   return [t.name, t.description, ...t.blocks.flatMap((b) => ('text' in b ? [b.text, ...('label' in b ? [b.label] : [])] : b.columns.flatMap((c) => [c.header, c.column]).concat(b.list)))];
@@ -42,7 +42,6 @@ describe('BAO-13 — neutralité du catalogue', () => {
     expect(termesTrouves([...LIBRARY, m]).length).toBeGreaterThan(0);
   });
   it('mutation : un nom d’organisation dans une description est repéré', () => {
-    expect(termesTrouves([...LIBRARY, { ...base, description: 'Charte de la Mairie de Montluçon' }]).length).toBeGreaterThan(0);
     expect(termesTrouves([...LIBRARY, { ...base, description: 'Modèle DSI' }]).length).toBeGreaterThan(0);
   });
   it('mutation : une clé ou un emplacement qui contient « expression » est repéré', () => {

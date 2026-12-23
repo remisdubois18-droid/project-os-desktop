@@ -1164,7 +1164,7 @@ describe('E. Windows simulé (NO_FOLLOW_OPEN.flag = 0 et COPY_PLACE.platform = �
   it('cas sain, relevé de macOS (chemin réel en forme décomposée, NFD) : importé, jamais un faux refus', async () => {
     COPY_PLACE.platform = 'darwin';
     const depot = depotDocuments();
-    const file = make(join(mk(join(depot, 'Été à Montluçon'.normalize('NFC'))), 'piece.docx'), 'motsain');
+    const file = make(join(mk(join(depot, 'Été à Exempleville'.normalize('NFC'))), 'piece.docx'), 'motsain');
     COPY_PLACE.realpath = (path) => REAL_PLACE.realpath(path).normalize('NFD');
     const d = await add(file);
     expect(d.versions[0]!.sha256).toBe(fileSha(file));

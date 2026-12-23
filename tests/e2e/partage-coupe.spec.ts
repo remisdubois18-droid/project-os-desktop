@@ -49,7 +49,7 @@ test('serveur muet : le dossier le dit, le reste de l’application répond, ell
   let { app, page } = await launch(s);
   let muet: ReturnType<typeof serveurMuet> | null = null;
   try {
-    await api(page, 'workspace.create', { directory: join(s.workspaces, 'Mairie'), name: 'Mairie', password: 'essai-coupure', rememberOnStation: true });
+    await api(page, 'workspace.create', { directory: join(s.workspaces, 'Maison'), name: 'Maison', password: 'essai-coupure', rememberOnStation: true });
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const ecole = await api<{ id: string }>(page, 'projects.create', { name: 'École', methodKey: 'test.documents' });
     await api(page, 'projects.create', { name: 'Piscine', methodKey: 'test.documents' });
@@ -93,7 +93,7 @@ test('le serveur revient sans relancer l’application', async () => {
   const { app, page } = await launch(s);
   let muet: ReturnType<typeof serveurMuet> | null = null;
   try {
-    await api(page, 'workspace.create', { directory: join(s.workspaces, 'Mairie'), name: 'Mairie', password: 'essai-coupure', rememberOnStation: true });
+    await api(page, 'workspace.create', { directory: join(s.workspaces, 'Maison'), name: 'Maison', password: 'essai-coupure', rememberOnStation: true });
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const ecole = await api<{ id: string }>(page, 'projects.create', { name: 'École', methodKey: 'test.documents' });
     await api(page, 'projectfolder.move', { projectId: ecole.id, folderPath: folder });
