@@ -128,6 +128,12 @@ export function sonEnClair(app: Application, recordingId: string): string {
 export const octetsImportes = (app: Application, batchId: string): Buffer | null =>
   octetsGardes(app, (app.requireSession().db as Db).get<{ rel: string; sha256: string }>('SELECT stored_path AS rel, file_sha256 AS sha256 FROM import_batches WHERE id = ?', batchId)!);
 
+/** Noms des contenus rangés dans le magasin, pour vérifier qu'un geste refusé n'y laisse rien. */
+export function contenusGardes(app: Application): string[] {
+  const contents = join(app.requireSession().info.directory, 'files', '.contents');
+  return existsSync(contents) ? readdirSync(contents).sort() : [];
+}
+
 /** Vrai pendant qu'un contenu s'écrit dans le magasin. */
 const depotEnCours = (directory: string): boolean => {
   const contents = join(directory, 'files', '.contents');

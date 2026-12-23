@@ -22,6 +22,7 @@ import { knownContents } from '../../src/backend/workspace/stored-contents';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lire, magasin, octetsDuSon, octetsImportes, sonEnClair, sonSurDisque } from '../helpers/magasin';
+import { overwriteFile } from '../helpers/remplacer-fichier';
 
 /** Disque plein : la prochaine écriture en flux s'arrête à mi-morceau, puis est refusée. */
 const disque = vi.hoisted(() => ({ plein: false }));
@@ -372,7 +373,7 @@ describe('Espace de travail d’une version d’avant, sauvegardes', () => {
     const rec = await importerSon(meetingId);
     const path = sonSurDisque(app, rec.id), bytes = readFileSync(path);
     bytes[bytes.length - 1]! ^= 1;
-    writeFileSync(path, bytes);
+    overwriteFile(path, bytes);
     await expect(app.call('recordings.audioData', { recordingId: rec.id })).rejects.toBeInstanceOf(PosError);
     await rouvrir();
     await app.call('backup.verifyFiles');
