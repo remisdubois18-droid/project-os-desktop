@@ -41,6 +41,16 @@ Une première ligne en JSON, en clair, puis des blocs de 1 Mio chiffrés en AES-
 
 Ce qui se voit sans la clé : le nombre de fichiers, leur taille et leur date.
 
+## Lire, prêter, sauvegarder
+
+- Un contenu d'avant D-500, ou posé par une restauration, porte son empreinte pour nom et reste en clair. Il se lit encore ; l'application n'en
+  écrit plus.
+- Les modules lisent par `keptContentsOf(db)` (`workspace/kept-contents.ts`), bloc par bloc, chaque bloc contrôlé avant d'être rendu. Un
+  programme extérieur reçoit une copie en clair par `FilesPort.lend`, dans un dossier privé du poste, retirée à la fin du geste. Après un
+  arrêt brutal, elle part au lancement suivant.
+- Dans une sauvegarde, qui est elle-même chiffrée, un contenu cité est écrit sous `files/.contents/<empreinte>`, comme avant. Il est relu en
+  entier d'abord : abîmé, il reste à sa place et n'empêche pas de sauvegarder le reste.
+
 ## À qui sert un contenu
 
 `stored_contents` : empreinte, usage, propriétaire, taille. Des déclencheurs des tables `card_files` et `meeting_attachments` la tiennent.
