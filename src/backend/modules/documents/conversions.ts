@@ -5,8 +5,7 @@
  *   conversion vers le format OOXML de la même famille ; le fichier converti suit ensuite le chemin ordinaire (adaptateur,
  *   budget de nœuds, contenu actif, métadonnées), comme un fichier importé : le résultat du convertisseur n'est jamais cru.
  */
-import { closeSync, lstatSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from '../../util/fs';
-import { tmpdir } from 'node:os';
+import { closeSync, lstatSync, openSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from '../../util/fs';
 import { basename, extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { ConverterFamily } from '../../../core/contracts/api/documents';
@@ -25,7 +24,7 @@ import type { DocumentService } from './service';
 import { slideNotes } from './pptx';
 import { withOutboundSource } from './pptx-outbound';
 import { LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
-import { PREVIEW_PREFIX, PrivateDir } from '../../util/private-dir';
+import { PREVIEW_PREFIX, PrivateDir, temporaryFolder } from '../../util/private-dir';
 
 const WHAT = 'Export PDF';
 
@@ -244,7 +243,7 @@ export async function withImportableSource<T>(sourcePath: string, fn: (path: str
   const what = `Import de « ${from} » (format binaire ancien, par conversion)`;
   const converter = await requireConverter(converterFamilyOf(sourcePath)!, what);
   const data = await convertFile(converter.path, sourcePath, legacy.filter, what);
-  const dir = mkdtempSync(join(tmpdir(), 'project-os-converti-'));
+  const dir = temporaryFolder('project-os-converti-');
   try {
     const converted = join(dir, `${basename(from, extname(from))}.${legacy.ext}`);
     writeFileSync(converted, data);
@@ -318,7 +317,7 @@ async function convertedPieceText(sourcePath: string, what: string, preview?: st
     // Produit plus gros que la capacité du convertisseur : même issue pour un aperçu.
     throw capacity(e);
   }
-  const dir = mkdtempSync(join(tmpdir(), 'project-os-piece-'));
+  const dir = temporaryFolder('project-os-piece-');
   try {
     const converted = join(dir, `piece.${target}`);
     writeFileSync(converted, data, { mode: 0o600 });
@@ -350,7 +349,7 @@ export async function withPublisherText<T>(sourcePath: string, fn: (path: string
   // service depuis le fichier choisi ; le convertisseur n'est pas lancé.
   if ((regularFileSize(sourcePath) ?? 0) > READ_TOOL_MAX_BYTES) return fn(sourcePath, { text: '', note: textTooLargeNote() });
   const content = publicationBytes(sourcePath);
-  const dir = mkdtempSync(join(tmpdir(), 'project-os-publication-'));
+  const dir = temporaryFolder('project-os-publication-');
   try {
     const snapshot = join(dir, basename(sourcePath));
     writeFileSync(snapshot, content, { mode: 0o600 });
@@ -372,7 +371,7 @@ async function withPdfText<T>(sourcePath: string, fn: (path: string, read?: Conv
   if (size === null) return fn(sourcePath);
   if (size > READ_TOOL_MAX_BYTES) return fn(sourcePath, { text: '', note: textTooLargeNote() });
   const content = readFileSync(sourcePath);
-  const dir = mkdtempSync(join(tmpdir(), 'project-os-pdf-'));
+  const dir = temporaryFolder('project-os-pdf-');
   try {
     const snapshot = join(dir, basename(sourcePath));
     writeFileSync(snapshot, content, { mode: 0o600 });

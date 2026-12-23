@@ -16,6 +16,8 @@ import { folderPresence, isExpected, PROBE_HOOKS, projectFolderCause, writeRefus
 import { fetchChosen, lookAtTarget, whereAre } from './chosen';
 import { dropAppFile, listAppFiles, publishAppFile, readStart, setAsideAppFile, stageAppFile } from './app-files';
 import { depositNew, folderWritable, putBack } from './deposit';
+import { depositTree, depositWhole, lookAtCopies, rotateCopies, settleCopy } from './backup-files';
+import { lookAtPlace } from './place';
 import { copyDocuments } from './documents-copy';
 import { ensureDir, inspectDirs, isAbsent, lstatOrNull, readMarker, temporaryIn, writeMarker } from './marker';
 import { listReserved } from './project-list';
@@ -255,6 +257,14 @@ export const GESTURES = {
   publishAppFile,
   dropAppFile,
   setAsideAppFile,
+  /** Le programme est lancé et répond ; aucun disque n'est touché. */
+  ready: async (): Promise<null> => null,
+  lookAtPlace,
+  depositWhole,
+  depositTree,
+  lookAtCopies,
+  settleCopy,
+  rotateCopies,
 } satisfies Record<string, (args: never, tick: Tick) => Promise<unknown>>;
 
 export type Gestures = typeof GESTURES;

@@ -26,6 +26,7 @@ import type { Db } from '../db/sqlite';
 import { lstatOrNull } from '../util/ancestry';
 import { sha256File } from '../util/hash';
 import { fileStateOf } from '../util/managed-file';
+import { SharedPieces } from './shared-pieces';
 import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles, resolveDocumentPath } from './integrity';
 
 /** Nombre maximal de lignes de la liste rendue (le total est toujours donné). */
@@ -46,6 +47,8 @@ export interface DiagnosticControl {
   pause?: () => Promise<void>;
   /** Lecture de l'empreinte ; par défaut `sha256File` (remplaçable par les essais). */
   hashFile?: (path: string) => Promise<string>;
+  /** Arrêt demandé : la lecture d'un serveur en cours cesse aussitôt. */
+  signal?: AbortSignal | undefined;
 }
 
 /**
@@ -178,7 +181,10 @@ export async function diagnoseSharedDocuments(db: Db, workspaceDir: string, excl
   if (shared.length > 0) ctl.onProgress?.(0, totalBytes);
   // Racine du dossier partagé absente ou illisible (lecteur réseau déconnecté, accès refusé) : rien n'est prouvé absent, toutes
   // les pièces sont « non vérifiées » (jamais « introuvables » à tort).
-  const rootReadable = folder !== null && folderReadable(folder);
+  const away = shared.length > 0 ? SharedPieces.of(folder, workspaceDir, ctl.signal) : null;
+  const rootReadable = folder !== null && (away === null ? folderReadable(folder) : await away.readable());
+  const seen = rootReadable ? await away?.states(shared.map((f) => ({ path: f.path, size: Math.max(0, f.size ?? 0) })), ctl.checkAborted) : undefined;
+  if (away !== null) ctl.checkAborted?.();
   const dates = creationDates(db, new Set(shared.map((f) => f.table)));
   let requestFrom: string | null = null;
   let requestFromTime = Number.NEGATIVE_INFINITY;
@@ -196,6 +202,12 @@ export async function diagnoseSharedDocuments(db: Db, workspaceDir: string, excl
         state = 'missing';
       } else if (!rootReadable) {
         state = 'unverified';
+      } else if (away !== null) {
+        state = seen?.get(file.path) ?? null;
+        if (state === null && file.sha256 !== null) {
+          const read = await away.read(file.path, null);
+          state = typeof read === 'string' ? read : read.sha256 === file.sha256 ? null : 'altered';
+        }
       } else {
         const absolute = resolveDocumentPath(db, workspaceDir, file.path);
         state = stateBeforeHash(folder, file.path, absolute, Math.max(0, file.size ?? 0));
@@ -262,7 +274,8 @@ export async function replayDocumentsDiagnostic(
 ): Promise<{ folder: DocumentsReplayFolder; documents: RestoredDocumentsDiagnostic | null }> {
   const folder = documentsFolderOf(db);
   if (folder === null) return { folder: 'none', documents: await diagnoseSharedDocuments(db, workspaceDir, [], null, ctl) };
-  if (!folderReadable(folder)) return { folder: 'unreachable', documents: null };
+  const away = SharedPieces.of(folder, workspaceDir, ctl.signal);
+  if (!(away === null ? folderReadable(folder) : await away.readable())) return { folder: 'unreachable', documents: null };
   const documents = await diagnoseSharedDocuments(db, workspaceDir, sharedFolderPieces(db), folder, ctl);
   // Dossier changé pendant le calcul (réglage du poste) : le résultat mêlerait deux dossiers ; il n'est pas rendu.
   if (documentsFolderOf(db) !== folder) {

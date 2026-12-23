@@ -339,6 +339,9 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'projectcopy.changeKey',
   // D-485 : dossier montré et ouvert, sans rien écrire. `projectcopy.take` reprend le projet : il est refusé pour un projet prêté, donné,
   // rendu ou à la corbeille avant toute écriture (essai reprise-projet).
+  // D-506 : ce que la base sait des clés de dossier, et un avis lu ; rien d'un projet n'est écrit.
+  'projectcopy.keys',
+  'projectcopy.keysSeen',
   'projectcopy.look',
   'projectcopy.open',
   'projectcopy.take',

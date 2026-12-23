@@ -19,6 +19,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => unknown) => {
     if (String(fn).includes('backup.listAutomatic')) return { data: [AUTO], error: null, loading: false, reload: () => undefined };
+    if (String(fn).includes('backup.uncitedFiles')) return { data: null, error: null, loading: false, reload: () => undefined };
     return { data: { name: 'Équipe' }, error: null, loading: false, reload: () => undefined };
   },
 }));

@@ -25,7 +25,7 @@ export const KEY_LINES = [
   'Les copies déjà faites, et ce que cette personne a lu ou copié, restent lisibles pour elle. Rien ne peut le reprendre.',
   'Les documents du dossier restent lisibles par toute personne qui y a accès : retirez-lui aussi cet accès.',
   'Votre Espace de travail ouvre toujours le projet, comme sa feuille de secours s’il en a une.',
-  'Une personne qui garde une ancienne sauvegarde de cet espace, avec son mot de passe ou sa feuille de secours, ouvre encore ce projet. Pour elle, seul l’accès au dossier compte.',
+  'Une personne qui garde une ancienne sauvegarde de votre espace ouvre encore ce projet. Pour l’écarter aussi, renouvelez la clé des données : « Paramètres », « Coffre à mots de passe ».',
 ];
 export const KEY_PASSWORD = 'Si vous partagez encore ce projet, choisissez un mot de passe qui n’a jamais servi pour lui. Sinon, laissez vide.';
 
@@ -47,4 +47,7 @@ export function doneLines(gesture: ShareGesture, c: ProjectCopyState): string[] 
     ...(key && c.status !== 'upToDate' ? ['La copie fermée avec la nouvelle clé n’est pas encore dans le dossier. Elle s’y fera toute seule.'] : []),
   ];
 }
+/** Mot de passe parti avec un renouvellement de la clé des données. */
+export const DROPPED = 'Ce projet a reçu une clé neuve, et son mot de passe a disparu. L’ancien n’ouvre plus les nouvelles copies.';
+export const NOT_SHARED = 'Je ne le partage plus';
 export const WAITING = 'Le dernier changement du partage n’est pas encore dans le dossier. Il y sera mis dès que le dossier répondra.';

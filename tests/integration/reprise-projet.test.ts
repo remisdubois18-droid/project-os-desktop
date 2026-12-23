@@ -24,6 +24,7 @@ import { PROJECT_FOLDER_MARKER } from '../../src/core/contracts/project-folder';
 import { SPOKEN_SECTION_KEY } from '../../src/core/meetings/spoken';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
+import { SEAL_PACE } from '../../src/backend/workspace/seal-existing';
 import { fichierGarde, lire, lireVersion, remettreEnClair } from '../helpers/magasin';
 import { demenagementMethod, METHOD_KEY, seedDemenagement, seedExtras, spaceFingerprint, sql, testEnv, type TestEnv } from './f1a-montage';
 
@@ -31,6 +32,7 @@ type Station = { app: BackendApp; directory: string; secrets: MemorySecretStore;
 const SPACE_PW = 'essai-chiffrement';
 const PROJECT_PW = 'essai-du-projet-ouvert';
 const TIMES = { ...COPY_TIMES };
+const PACE = { ...SEAL_PACE };
 
 let env: TestEnv;
 let folder: string;
@@ -97,6 +99,8 @@ async function withPassword(x: Station, projectId: string): Promise<void> {
 
 beforeEach(() => {
   Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000 });
+  // Un fichier remis en clair pour l'essai le reste : le passage qui suit l'ouverture a ses propres essais.
+  Object.assign(SEAL_PACE, { startMs: 24 * 3600_000 });
   env = testEnv();
   folder = join(env.root, 'entreprise', 'École');
   mkdirSync(folder, { recursive: true });
@@ -104,6 +108,7 @@ beforeEach(() => {
 afterEach(() => {
   delete COPY_HOOKS.step;
   Object.assign(COPY_TIMES, TIMES);
+  Object.assign(SEAL_PACE, PACE);
   env.cleanup();
 });
 

@@ -1,6 +1,5 @@
 /** Small, explicit XLSX/XLTX data profile -> XLSB. Publication and authorization belong to office-export. */
-import { mkdtempSync, realpathSync, writeFileSync } from '../../util/fs';
-import { tmpdir } from 'node:os';
+import { realpathSync, writeFileSync } from '../../util/fs';
 import { basename, extname, join } from 'node:path';
 import { z } from 'zod';
 import { PosError } from '../../../core/contracts/errors';
@@ -14,6 +13,7 @@ import type { ExternalProcessResult } from '../../util/external-process';
 import { runNodeModule, type NodeRunOptions } from '../../util/node-process';
 import { runInWorkDirectory } from '../../util/files';
 import { sha256 } from '../../util/hash';
+import { temporaryFolder } from '../../util/private-dir';
 import { ZipReader } from '../../util/zip';
 import { checkMainType, invalidPackage, packageParts, partText, type Entry } from './package';
 
@@ -268,7 +268,7 @@ async function convertUnderNode(port: XlsbPort, input: XlsbPageInput, sourceSha2
   // Dossier de travail retiré AVANT de rendre la main, jamais par un `finally` qui lève (recette Windows du 2026-10-15 :
   // l'échec du retrait remplaçait le résultat vérifié et laissait `running` armé). Retrait impossible : résultat rendu
   // avec un avertissement, ou refus d'origine suivi de l'avertissement (`runInWorkDirectory`).
-  return runInWorkDirectory(mkdtempSync(join(port.tempRoot ?? tmpdir(), 'project-os-xlsb-')), async (created): Promise<Converted> => {
+  return runInWorkDirectory(temporaryFolder('project-os-xlsb-', port.tempRoot), async (created): Promise<Converted> => {
     try {
       // Chemin réel (noms longs sous Windows) : le modèle de permissions de Node compare les chemins tels quels.
       const directory = realpathSync.native(created);

@@ -9,13 +9,13 @@
  * - Lancé sans interpréteur, dans un dossier temporaire vide, sans outil ; la demande passe par l'entrée standard, la
  *   consigne par un fichier de ce dossier ; dossier effacé après la réponse. Délai et tailles bornés (`runExternal`).
  */
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, posix, win32 } from 'node:path';
 import { AssistantError } from '../../../core/providers';
 import { claudeCodeArgs, claudeCodePrompt, CLAUDE_CODE_STATUS_ARGS, parseClaudeCodeStatus, type ClaudeCodeAuth } from '../../../core/providers/claude-code';
 import { appIsPackaged } from '../../app/packaged';
 import { runExternal } from '../../util/external-process';
+import { temporaryFolder } from '../../util/private-dir';
 
 const MAX_STDOUT = 4 * 1024 * 1024;
 const MAX_STDERR = 64 * 1024;
@@ -80,7 +80,7 @@ export async function runClaudeCode(body: string, timeoutMs: number): Promise<{ 
   const system = typeof req.system === 'string' ? req.system : '';
   if (prompt.byteLength > MAX_STDIN || Buffer.byteLength(system, 'utf8') > MAX_STDIN) throw new AssistantError('too_large', 'Demande trop volumineuse pour Claude Code : rien n’a été envoyé. Réduisez le contexte.');
   const program = requireProgram();
-  const dir = mkdtempSync(join(tmpdir(), 'pos-claude-'));
+  const dir = temporaryFolder('pos-claude-');
   try {
     const systemFile = join(dir, 'consigne.txt');
     writeFileSync(systemFile, system, { encoding: 'utf8', mode: 0o600 });

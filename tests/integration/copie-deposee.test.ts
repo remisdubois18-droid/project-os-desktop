@@ -107,6 +107,8 @@ describe('quand', () => {
     }
     await vi.waitFor(async () => expect((await state()).status).toBe('upToDate'), 5_000);
     expect(copies()).toHaveLength(first.length + 1);
+    // La copie est à jour dès qu'elle est posée ; « dernier-passage.json » est réécrit juste après, par un fichier provisoire.
+    await vi.waitFor(() => expect(inside().filter((name) => name.startsWith('provisoire.'))).toEqual([]), 5_000);
     const after = inside();
     await new Promise((done) => setTimeout(done, 700));
     expect(inside()).toEqual(after);
