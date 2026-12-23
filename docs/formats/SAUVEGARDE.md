@@ -1,6 +1,6 @@
 # Sauvegarde de l'Espace de travail (`.posbackup`)
 
-Décisions D-315, D-485 (question 6), D-497. Code : `src/core/backup/format.ts`, `src/backend/modules/backup/`. L'enveloppe chiffrée est
+Décisions D-315, D-485 (question 6), D-497, D-501. Code : `src/core/backup/format.ts`, `src/backend/modules/backup/`. L'enveloppe chiffrée est
 décrite dans [POSENC](POSENC.md) ; ce document décrit ce qu'elle contient.
 
 ## Contenu
@@ -32,6 +32,19 @@ Règles d'un renvoi `sameAs`, contrôlées à la lecture (sinon le manifeste est
 - la version annoncée est 2 ou plus ;
 - les deux chemins sont sous `files/`, et l'élément visé est écrit dans l'archive, sans renvoi lui-même ;
 - la taille et l'empreinte des deux éléments sont égales.
+
+## Restaurer avec la clé de secours (D-501)
+
+`backup.inspect` et `backup.restore` acceptent les mots de la feuille (`passphrase`) à la place du mot de passe de la sauvegarde ; l'enveloppe
+est décrite dans [POSENC](POSENC.md). La clé de la base vient ensuite de `project-os-dbkey.json`. Une copie automatique n'a pas cette
+entrée : la clé vient alors de l'enveloppe du fichier de clé, que la même feuille ouvre. Une copie automatique d'avant D-501 s'ouvre par le
+coffre du poste, puis sa base par la feuille ; ailleurs, elle ne s'ouvre pas.
+
+Le mot de passe de l'espace étant oublié, la clé n'est pas tenue sur le poste après la restauration : l'espace restauré s'ouvre avec la
+feuille (`workspace.openWithRecovery`), qui fait choisir un nouveau mot de passe. Avant de publier le dossier, la restauration vérifie que la feuille
+l'ouvre ; si le fichier de clé avait été modifié avant la sauvegarde, sa clé de secours est remise d'après la base.
+
+« Remplacer par une sauvegarde » (une seule pièce) demande toujours le mot de passe de la sauvegarde.
 
 ## Compatibilité
 
