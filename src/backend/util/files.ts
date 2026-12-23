@@ -123,7 +123,8 @@ export function writeFileAtomic(target: string, content: Uint8Array | string, op
     }
     if (opts.replaceReadOnly && present) makeWritable(target);
     if (!opts.readOnly && present) keepMode(target, temp);
-    replacing = present;
+    // Un dossier à cette place n'est pas un fichier tenu par un logiciel, même si Windows rend le même code.
+    replacing = present && !statSync(target).isDirectory();
     renameWithRetrySync(temp, target);
     created = false;
     if (opts.readOnly) chmodSync(target, 0o444);

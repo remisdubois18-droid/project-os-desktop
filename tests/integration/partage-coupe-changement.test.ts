@@ -2,7 +2,7 @@
  * Changement du dossier des documents (chantier `partage-coupe`, ordre 4) : la copie est menée par le programme à part, jamais par la partie
  * locale. Un serveur qui se tait arrête le changement en le disant ; pendant la copie, les documents se lisent et rien ne s'y enregistre.
  */
-import { mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ vi.mock('node:fs', async (o) => (await import('../helpers/partage-coupe')).parta
 vi.mock('node:fs/promises', async (o) => (await import('../helpers/partage-coupe')).partagePromesses(await o()));
 
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { FOLDER_CHANGE } from '../../src/backend/shared/documents-copy';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import { launchHere } from '../../src/backend/shared/runner';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
@@ -53,6 +54,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   TEST_SERVERS.length = 0;
+  delete FOLDER_CHANGE.betweenFiles;
   Object.assign(SHARED_FOLDER_RULES, regles);
   retablirPartage();
   env.cleanup();
@@ -129,6 +131,57 @@ describe('changement du dossier des documents', () => {
     expect(passes).toBeGreaterThan(10);
     expect(await regle()).toBe(b);
     expect(fichiers(b)).toEqual(avant);
+  });
+
+  describe('dossier débranché avant le changement', () => {
+    beforeEach(async () => {
+      await regler(a);
+      renameSync(a, `${a}-ailleurs`);
+    });
+    const attendu = { code: 'CONFLICT', details: { refusedCount: 1, refused: [{ label: 'Le dossier actuel des documents', holdsRecorded: true, advice: expect.stringMatching(/introuvable ou vide.*Rétablissez l’accès/) }] } };
+
+    it.each([
+      ['absent', () => undefined],
+      ['vide', () => mkdirSync(a)],
+    ])('%s : le changement ne passe pas en silence', async (_, prendre) => {
+      prendre();
+      expect(await refus(regler(b))).toMatchObject(attendu);
+      expect(await regle()).toBe(a);
+      // Revenu : rien n'a été perdu.
+      rmSync(a, { recursive: true, force: true });
+      renameSync(`${a}-ailleurs`, a);
+      expect(await regler(b)).toMatchObject({ folder: b, missing: 0 });
+    });
+
+    it('perdu pour de bon : « Changer quand même » reste possible, et dit ce qui manque', async () => {
+      const r = await app.call('documents.setFolder', { folderPath: b, acceptRefused: true });
+      expect(r).toMatchObject({ folder: b, copied: 0, refusedCount: 1 });
+      expect(r.missing).toBeGreaterThan(0);
+    });
+
+    it('déplacé à la main : le montrer à sa nouvelle place suffit', async () => {
+      expect(await regler(`${a}-ailleurs`)).toMatchObject({ folder: `${a}-ailleurs`, copied: 0, missing: 0 });
+      await produire('Ensuite');
+    });
+  });
+
+  it.each([
+    ['le dossier en usage', () => a, false],
+    ['le dossier en usage', () => a, true],
+    ['le nouveau dossier', () => b, false],
+    ['le nouveau dossier', () => b, true],
+  ])('%s est remplacé par un autre pendant la copie (accord : %#) : arrêt, réglage gardé', async (_, qui, acceptRefused) => {
+    await regler(a);
+    let restants = 2;
+    FOLDER_CHANGE.betweenFiles = () => {
+      if (restants-- !== 0) return;
+      renameSync(qui(), `${qui()}-parti`);
+      mkdirSync(qui());
+    };
+    const e = await refus(app.call('documents.setFolder', { folderPath: b, acceptRefused }));
+    expect(e?.message).toContain(`« ${qui()} » est injoignable`);
+    expect(e?.message).toContain('Le réglage n’a pas été modifié.');
+    expect(await regle()).toBe(a);
   });
 
   it('deux changements demandés en même temps : le second est refusé, un seul copie', async () => {

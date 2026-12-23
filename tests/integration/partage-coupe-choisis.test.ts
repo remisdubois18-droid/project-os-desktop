@@ -73,9 +73,10 @@ describe('chaque chemin gardé, sur un serveur', () => {
       s.dialogs.confirm = true;
       await s.invoke('shell.confirmPath', { path, access });
       muet.muet = true;
-      const debut = Date.now();
+      const avant = muet.gestes.length;
       const { r, directs } = await mener(method, { [key]: path });
-      expect(Date.now() - debut, `${method}.${key}`).toBeLessThan(1_000);
+      // Le silence n'est attendu qu'une fois : cinq secondes au plus dans l'application.
+      expect(muet.gestes.length - avant, `${method}.${key}`).toBe(1);
       expect(r, `${method}.${key}`).toMatchObject({ ok: false, error: { details: { reason: 'notReachable' } } });
       expect(directs, `${method}.${key}`).toEqual([]);
       muet.retour();
@@ -156,14 +157,10 @@ describe('Espace de travail fermé ou changé pendant que le serveur se fait att
   };
   const refuse = { ok: false, error: { code: 'WORKSPACE_NOT_OPEN', message: expect.stringContaining('a été fermé ou changé pendant cette opération : rien n’a été enregistré.') } };
 
-  // Les choix faits dans un espace tombent avec lui : pendant le contrôle du chemin, c'est l'accord qui manque.
-  it.each([
-    ['whereAre', { ok: false, error: { code: 'FORBIDDEN' } }],
-    ['fetchChosen', refuse],
-  ] as const)('modèle importé, autre espace ouvert pendant « %s » : il n’y entre pas', async (geste, attendu) => {
+  it.each(['whereAre', 'fetchChosen'] as const)('modèle importé, autre espace ouvert pendant « %s » : il n’y entre pas', async (geste) => {
     const fichier = s.make('modele.odt', 'modèle');
     await choisir(fichier);
-    expect(await pendantLe(geste, 'documents.importTemplate', { sourcePath: fichier, name: 'Note', methodKey: 'builtin.simple', typeKey: 'document' }, changer)).toMatchObject(attendu);
+    expect(await pendantLe(geste, 'documents.importTemplate', { sourcePath: fichier, name: 'Note', methodKey: 'builtin.simple', typeKey: 'document' }, changer)).toMatchObject(refuse);
     expect(await s.app().call('documents.listTemplates', {})).toEqual([]);
   });
 
@@ -207,7 +204,17 @@ it('fichier d’échange d’une connexion sur un serveur coupé : une autre con
   // Chemin jamais choisi : cherché parmi les fichiers connus, sur leur texte.
   const refus = await mener('connectors.inspect', { kind: 'calendar', filePath: icone(join(s.root, 'jamais.ics')) });
   expect(refus.r).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
-  expect([...directs, ...regle.directs, ...refus.directs]).toEqual([]);
+  // Connexion du serveur coupé : son nom se change sans toucher à son fichier.
+  const { id: idLoin, rev: revLoin } = (await s.app().call('connectors.list', {})).find((c) => c.label === 'Loin')!;
+  const nom = await mener('connectors.update', { id: idLoin, rev: revLoin, label: 'Agenda du service' });
+  expect(nom.r).toMatchObject({ ok: true });
+  expect([...directs, ...regle.directs, ...refus.directs, ...nom.directs]).toEqual([]);
+  // Le même fichier sous un autre nom : il n'appartient qu'à une connexion.
+  const raccourci = join(s.root, 'raccourci');
+  symlinkSync(serveur, raccourci);
+  partage.directsRefuses = false;
+  await choisir(join(raccourci, 'loin.ics'));
+  expect((await mener('connectors.create', agenda('Double', join(raccourci, 'loin.ics')))).r).toMatchObject({ ok: false, error: { code: 'VALIDATION', details: [{ message: expect.stringContaining('déjà utilisé par la connexion « Agenda du service »') }] } });
 });
 
 describe('export vers un serveur', () => {
@@ -228,6 +235,15 @@ describe('export vers un serveur', () => {
     expect(readFileSync(path, 'utf8')).not.toBe('ancien');
     expect(statSync(path).mode & 0o777).toBe(0o640);
     expect(readdirSync(serveur)).toEqual(['journal.txt']);
+  });
+
+  it('export chiffré : le Journal donne le nom du fichier, jamais le dossier provisoire du poste', async () => {
+    const path = join(serveur, 'donnees.posexport');
+    await destination(path);
+    expect((await mener('backup.exportData', { destination: path, password: `essai-${randomUUID()}` })).r).toMatchObject({ ok: true, data: { path } });
+    const [e] = await s.app().call('history.list', { limit: 1 });
+    expect(e).toMatchObject({ action: 'data.exported', data: { fileName: 'donnees.posexport' } });
+    expect(JSON.stringify(e)).not.toContain('project-os-passage-');
   });
 
   it('extension ajoutée au nom choisi : un fichier déjà là sous ce nom n’est jamais remplacé', async () => {
