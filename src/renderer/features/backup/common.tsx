@@ -19,7 +19,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** Nom de fichier proposé : « <espace> <AAAA-MM-JJ HHhMM>.<ext> », sans caractère interdit. */
 export function defaultBackupName(workspaceName: string, ext = 'posbackup', label = 'sauvegarde'): string {
   const d = new Date();
-  const safe = workspaceName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Espace de travail';
+  const safe = workspaceName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Espace';
   return `${safe} - ${label} ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}h${pad(d.getMinutes())}.${ext}`;
 }
 

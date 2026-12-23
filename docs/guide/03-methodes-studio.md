@@ -229,7 +229,7 @@ mêmes noms et le même contenu qu’avant, rangées en trois familles : **Conte
 d’éléments, Statuts, Modules), **Règles et contrôles** (Règles de la méthode, Simulation) et **Affichage** (Vues, Tableau de bord).
 Chaque partie longue montre une liste à gauche et une seule fiche à droite : dans « Étapes », une étape à la fois, puis « Clôture
 du projet », « Rôles de projet » et « Durées des étapes » ; dans « Vues », une vue à la fois ; dans « Types d’éléments », un type
-à la fois, en quatre volets (Champs, Identité et usages, Formulaire, Contrôles de cohérence). Un champ ou un prérequis de jalon
+à la fois, en quatre parties (Champs, Identité et usages, Formulaire, Contrôles de cohérence). Un champ ou un prérequis de jalon
 tient sur une ligne ; **Modifier** l’ouvre, **Replier** le referme, et un seul est ouvert à la fois. Un problème de la liste en
 haut de l’éditeur ouvre de lui-même la bonne partie, la bonne fiche et le bon champ. L’onglet « Étapes » règle toujours
 les prérequis des jalons ; le bouton « Ouvrir les réglages de l’étape » y mène directement. Un seul mot par chose : une **étape**

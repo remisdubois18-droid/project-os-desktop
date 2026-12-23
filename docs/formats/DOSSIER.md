@@ -6,7 +6,7 @@ Mandat D-288, tranche s36a1 (ligne S36-a ; UC-03, UC-22, UC-27, UC-37). Décisio
 par défaut, en clair au choix après un avertissement ; aucun format de chiffrement nouveau) et **D-303** (tout le projet,
 partage compris ; sans le son, sans les transcriptions, sans les notes privées : aucune table propre au poste).
 
-Produit par `backup.exportProjectDossier` (écran **Sauvegarde et restauration**, carte **Exporter le dossier d'un
+Produit par `backup.exportProjectDossier` (écran **Sauvegarde et restauration**, carte **Exporter une archive du
 projet**). Code : `src/core/backup/dossier.ts` (pur : noms, index, LISEZMOI, journal) et
 `src/backend/modules/backup/project-dossier.ts` (collecte, pièces, écriture).
 

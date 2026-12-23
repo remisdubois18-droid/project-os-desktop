@@ -296,7 +296,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
   out.push(`<style>${STYLE}</style></head><body>`);
   out.push(`<h1>${e(`Archive du projet « ${p.name} »`)}</h1>`);
   out.push(
-    `<p>${e(`Exporté de Project OS (version ${input.appVersion}) le ${instantText(input.generatedAt)} par ${input.generatedBy}, ${input.encrypted ? 'sous forme chiffrée par un mot de passe' : 'en clair'}.`)}</p>`,
+    `<p>${e(`Exportée de Project OS (version ${input.appVersion}) le ${instantText(input.generatedAt)} par ${input.generatedBy}, ${input.encrypted ? 'sous forme chiffrée par un mot de passe' : 'en clair'}.`)}</p>`,
   );
   out.push(`<p>${e('Cette archive est nominative : elle nomme les personnes du projet et contient les pièces des documents. À remettre seulement à une personne qui a le droit de les lire.')}</p>`);
   out.push(`<p><a href="${DOSSIER_ENTRIES.readme}">${e('Lire LISEZMOI.txt')}</a> · <a href="${DOSSIER_ENTRIES.data}">${e('Données du projet (dossier.json)')}</a></p>`);
@@ -387,7 +387,7 @@ export function dossierReadme(input: DossierIndexInput): string {
   const lines = [
     `Archive du projet « ${input.project.name} » — Project OS`,
     '',
-    `Exporté le ${instantText(input.generatedAt)} par ${input.generatedBy} (Project OS version ${input.appVersion}).`,
+    `Exportée le ${instantText(input.generatedAt)} par ${input.generatedBy} (Project OS version ${input.appVersion}).`,
     '',
     'Contenu',
     '- index.html : index lisible dans un navigateur, sans connexion (projet, documents, toutes leurs versions avec leur empreinte, visas, journal).',

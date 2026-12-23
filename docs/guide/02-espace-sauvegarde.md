@@ -8,7 +8,7 @@ Vos données sont à trois endroits. Rien n’est envoyé ailleurs sans que vous
 
 | Endroit | Ce qu’il contient | Sans Project OS |
 |---|---|---|
-| **Espace de travail**, un dossier de votre PC | tous vos projets, le Journal, le son et les transcriptions des réunions, et les documents des projets qui n’ont pas leur propre dossier | les documents, les pièces jointes et le son s’ouvrent avec leur logiciel habituel ; le reste est chiffré |
+| **Espace de travail**, un dossier de votre PC | tous vos projets, le Journal, le son et les transcriptions des réunions, et les documents des projets qui n’ont pas leur propre dossier | les fichiers s’ouvrent avec leur logiciel habituel : documents, pièces jointes, modèles, son des réunions, fichiers importés ou échangés ; les données des projets et le Journal sont chiffrés |
 | **Dossier du projet**, facultatif, là où vous le choisissez | les documents, les pièces jointes et les comptes rendus validés de ce projet | ces fichiers se lisent ; la copie du projet, dans `.project-os`, est chiffrée |
 | **Sauvegardes**, là où vous les rangez | tout l’Espace de travail, avec les documents et pièces jointes des Dossiers de projet | rien ne se lit : il faut Project OS et le mot de passe, ou la clé de secours imprimée |
 
@@ -552,7 +552,7 @@ Les deux formes suivent la même règle sur les autres comptes :
     (« \nl’Association des riverains »), et quand les mots du nom sont séparés par un tel signe.
 
   Un nom remplacé qui commence à l’intérieur d’un autre (« Octave Lemarchand Vasseur », avec « Octave Lemarchand » et
-  « Lemarchand Vasseur ») l’est lui aussi : « Personne 2 Personne 3 », l’Espace de travail gardée.
+  « Lemarchand Vasseur ») l’est lui aussi : « Personne 2 Personne 3 », l’espace gardée.
   Toute valeur écrite dans le fichier est traitée, quelle que soit sa case : une valeur technique (nom d’une table ou
   d’une colonne, clé d’un type de la méthode, état) égale à un nom ou à un titre remplacé l’est elle aussi, de même
   qu’un **segment** d’un identifiant technique égal à ce nom : avec un titre comme « people » ou « action », la table
