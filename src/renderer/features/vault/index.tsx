@@ -42,7 +42,10 @@ export const vaultFeature: FeatureModule = {
           <h1>Coffre à mots de passe</h1>
           {/* Chiffrement de l'espace ouvert (SEC-01, D-315), au-dessus du coffre du poste. */}
           <EncryptionPanel />
-          <VaultPanel />
+          <section className="card" aria-labelledby="vault-station-title" data-vault-station>
+            <h2 id="vault-station-title">Coffre de ce poste</h2>
+            <VaultPanel />
+          </section>
         </div>
       ),
     },
