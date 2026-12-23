@@ -12,6 +12,7 @@ import { PersonDaysEditor } from './PersonDaysEditor';
 import {
   MY_DAYS_LEAD,
   MY_DAYS_TITLE,
+  NOTHING_TO_SAVE,
   ACCOUNT_NAME_PROBLEM,
   ALREADY_THERE_PROBLEM,
   BEFORE_ACCOUNT_NOTE,
@@ -26,12 +27,13 @@ import {
   draftOf,
   draftProblem,
   emptyDraft,
+  otherNamesNote,
   paramsOfDraft,
   spanText,
   withdrawnText,
   type PersonDraft,
 } from './people-workdays-messages';
-import { OTHER_VALUE, sharesNameWithIdLine, personOf, targetKey, targetOptions, targetValue, withdrawnOf, type Target } from './people-targets';
+import { OTHER_VALUE, daysUnderOtherNames, sharesNameWithIdLine, personOf, targetKey, targetOptions, targetValue, withdrawnOf, type Target } from './people-targets';
 
 export interface MyWorkDaysViewProps {
   view: WorkcalView;
@@ -60,6 +62,7 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
   const person = target ? personOf(view.state.people, target) : null;
   const withdrawn = target ? withdrawnOf(view.state.withdrawn, target) : [];
   const writable = target !== null;
+  const elsewhere = daysUnderOtherNames(self, view.state.people, target);
   return (
     <div className="page workdays-page" data-testid="workdays-page">
       <h1 tabIndex={-1}>{MY_DAYS_TITLE}</h1>
@@ -88,6 +91,11 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
         )}
       </div>
       {target !== null && sharesNameWithIdLine(target, view.state.people) && <p className="muted" data-testid="workdays-before-account">{BEFORE_ACCOUNT_NOTE}</p>}
+      {elsewhere.length > 0 && (
+        <p className="muted" data-testid="workdays-other-names">
+          {otherNamesNote(elsewhere)}
+        </p>
+      )}
       <PersonDaysEditor draft={p.draft} disabled={p.busy || !writable} onChange={p.onDraft} />
       <ErrorBanner error={p.error} />
       {p.problem !== null && (
@@ -183,7 +191,7 @@ export function MyWorkDaysPage() {
       setSaved(false);
       return;
     }
-    const bad = draftProblem(draft);
+    const bad = !other && person === null && !dirty ? NOTHING_TO_SAVE : draftProblem(draft);
     setProblem(bad);
     setSaved(false);
     if (bad) return;

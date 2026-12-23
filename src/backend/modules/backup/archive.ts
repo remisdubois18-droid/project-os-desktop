@@ -60,14 +60,13 @@ import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
 import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
-import { parseKeyFile, plainDatabase, readKeyFileBytes, type WorkspaceKeyFile } from '../../workspace/keys';
+import { parseKeyFile, plainDatabase, readKeyFileBytes, withRecovery, type WorkspaceKeyFile } from '../../workspace/keys';
 import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
 import { MARKER_FILE, cancelledError, cleanStaleTemps, finishTemp, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { copyShared, sharedContents } from './shared-contents';
 import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
-import { recoveryReference } from '../../workspace/recovery-file';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader, type PosencKeySource } from './crypto';
-import { ensureOpensWithSheet, type BackupSheet } from './sheet';
+import { ensureOpensWithSheet, sheetOfDatabase, type BackupSheet } from './sheet';
 
 /** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
 export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
@@ -437,8 +436,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       migrations = readMigrations(snap);
       summary = summarize(snap, files.length);
       // Clé de secours notée dans la base que l'on sauvegarde, jamais celle du fichier de clé (D-489).
-      const reference = recoveryReference(snap);
-      sheet = reference && meta.id ? { reference, workspaceId: meta.id } : null;
+      sheet = sheetOfDatabase(snap, meta.id);
     } finally {
       snap.close();
     }
@@ -701,7 +699,11 @@ export async function openArchiveSource(path: string, decrypt?: PosencKeySource)
     if (PosError.is(e)) throw e;
     throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
   }
-  if (posenc === null) return { reader: StreamZipReader.open(path), encrypted: false };
+  if (posenc === null) {
+    // Un fichier en clair ne prouve rien à qui a recopié sa feuille : n'importe qui peut le fabriquer.
+    if (decrypt?.recovery) throw new PosError('VALIDATION', 'Ce fichier n’est pas chiffré : la clé de secours ne sert pas à l’ouvrir. Vérifiez que c’est bien votre sauvegarde. Rien n’a été lu.', { sheetRefused: 'plain' });
+    return { reader: StreamZipReader.open(path), encrypted: false };
+  }
   // Seul le genre « sauvegarde » s'ouvre ici, refusé avant toute dérivation et quel que soit le mot de passe (revue
   // indépendante du 2026-10-15) : sinon `backup.inspect` sur un coffre `.posvault` distinguait mot de passe juste
   // (« fin d'archive introuvable ») et faux, sans la temporisation de `vault.unlock` (CH-95).
@@ -925,7 +927,8 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
         /* entrée illisible : ignorée, la clé est cherchée ailleurs */
       }
     }
-    dbKey = opts.dbKey(keyFile, archived);
+    // Archive en clair : la feuille n'y sert pas, le refus ne la propose donc pas.
+    dbKey = opts.dbKey(encrypted ? keyFile : withRecovery(keyFile, null), archived);
     checks.push('Base chiffrée, clé de l’espace reconnue.');
   }
   // Base : intégrité, identité, migrations, résumé.

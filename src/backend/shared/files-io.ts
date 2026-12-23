@@ -5,13 +5,14 @@
  */
 import { createHash } from 'node:crypto';
 import { constants, lstatSync, type BigIntStats } from 'node:fs';
-import { chmod, link, lstat, mkdir, open, rename, unlink, utimes, writeFile, type FileHandle } from 'node:fs/promises';
+import { chmod, lstat, mkdir, open, rename, unlink, utimes, writeFile, type FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { isTransientFsError } from '../../core/backup/errors';
 import { PROJECT_FOLDER_CAUSES } from '../../core/contracts/project-folder';
 import { PosError } from '../../core/contracts/errors';
 import { removeTemporary } from '../util/temp-files';
 import { PROTECTED_ZONE_MIN, zoneMarkIo } from '../util/zone-mark';
+import { placeNew } from './rename';
 import { codeOf, dirsTo, isAbsent, lstatOrNull } from './marker';
 import { NO_TICK, type Tick } from './tick';
 
@@ -138,13 +139,7 @@ export async function copyChecked(source: string, temp: string, target: string, 
     opts.beforePublish?.();
     await COPY_HOOKS.step?.('publish', target);
     tick.alive();
-    try {
-      await link(temp, target);
-    } catch (e) {
-      if (codeOf(e) === 'EEXIST' || PosError.is(e)) throw e;
-      // Pas de lien physique ici (FAT, certains serveurs) : copie exclusive, refusée aussi si le nom est pris.
-      await copyToNew(temp, target, tick);
-    }
+    await placeNew(temp, target);
   } finally {
     removeTemporary(temp);
   }

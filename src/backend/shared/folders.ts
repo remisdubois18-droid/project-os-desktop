@@ -10,6 +10,7 @@
  */
 import { PosError } from '../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES } from '../../core/contracts/project-folder';
+import { isSilent } from '../util/temp-files';
 import { awayFromQueue, currentPlace } from './call-place';
 import type { GestureArgs, GestureName, GestureResult } from './gestures';
 import { SHARED_FOLDER_RULES } from './rules';
@@ -25,6 +26,10 @@ export type Answer<T> = { value: T } | { silent: Silent };
 
 /** `location` : le serveur a répondu qu'il n'est plus joignable (coupure franche). */
 export const silence = (cause: Silent | 'location'): PosError => new PosError('NOT_FOUND', PROJECT_FOLDER_CAUSES[cause].message, { reason: 'notReachable', cause });
+/** Aucune réponse : le dossier se tait, ou le programme s'est arrêté. Un nouvel essai tout de suite attendrait encore. */
+export const unanswered = (e: unknown): boolean => PosError.is(e) && ['notReachable', 'programStopped'].includes(String((e.details as { reason?: unknown } | undefined)?.reason));
+/** Aucune réponse, ou le code d'un partage coupé : rien ne dit si ce qui était demandé a été fait. */
+export const wentSilent = (e: unknown): boolean => isSilent(e) || unanswered(e);
 
 /** Retard d'une minuterie au-delà duquel la partie locale était occupée ailleurs. */
 const DEAF_MS = 100;
@@ -120,6 +125,11 @@ export class SharedFolders {
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([Promise.allSettled(checks), new Promise((done) => (timer = setTimeout(done, SHARED_FOLDER_RULES.beforeBatchMs)))]);
     clearTimeout(timer);
+  }
+
+  /** Aucun programme arrêté n'y retient encore un dernier ordre : ce que l'on y voit ne changera plus de notre fait. */
+  settled(location: string): boolean {
+    return (this.locations.get(location)?.stuck ?? 0) === 0;
   }
 
   /** Application fermée, ou essai suivant : tous les programmes sont arrêtés, sans attendre leur fin. */

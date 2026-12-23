@@ -11,8 +11,8 @@ import { PosError } from '../../../core/contracts/errors';
 import type { RecoverySheet } from '../../../core/domain/recovery-key';
 import { KEY_FORMAT, readKeyFile, writeKeyFile, type WorkspaceKeyFile } from '../../workspace/keys';
 import { workspacePaths } from '../../workspace/layout';
-import { SqliteDb } from '../../db/sqlite';
-import { openWithRecoverySecret, reconcileRecovery, type RecoveryReference } from '../../workspace/recovery-file';
+import { SqliteDb, type Db } from '../../db/sqlite';
+import { openWithRecoverySecret, reconcileRecovery, recoveryReference, type RecoveryReference } from '../../workspace/recovery-file';
 import { PublicKeySchema, RecoveryEnvelopeSchema, recoveryMark, sealRecoveryEnvelope, type EnvelopeContext, type RecoverySecret } from '../../workspace/recovery-key';
 
 /** Format inscrit dans l'enveloppe : celle d'un fichier de clé ou d'un dossier de projet ne s'ouvre pas à sa place. */
@@ -33,6 +33,20 @@ export type SheetBlock = z.infer<typeof SheetBlockSchema>;
 export interface BackupSheet {
   reference: RecoveryReference;
   workspaceId: string;
+}
+
+/**
+ * Clé de secours notée dans la base sauvegardée ; `null` : aucune. Une note que cette version ne sait pas lire n'empêche jamais une
+ * sauvegarde : elle se fait sans enveloppe, et s'ouvre avec son mot de passe.
+ */
+export function sheetOfDatabase(db: Db, workspaceId: string | undefined): BackupSheet | null {
+  try {
+    const reference = recoveryReference(db);
+    return reference && workspaceId ? { reference, workspaceId } : null;
+  } catch (e) {
+    if (e instanceof z.ZodError || e instanceof SyntaxError) return null;
+    throw e;
+  }
 }
 
 /** L'enveloppe est liée au fichier par son sel, tiré au hasard pour chacun et dont dépend la clé qu'elle enferme. */
@@ -58,8 +72,8 @@ export function openFileKey(secret: RecoverySecret, block: SheetBlock | undefine
     throw new PosError(
       'VALIDATION',
       automatic
-        ? 'Cette copie automatique a été faite sans clé de secours : elle ne s’ouvre que sur le poste qui l’a faite.'
-        : 'Cette sauvegarde a été faite sans clé de secours : elle ne s’ouvre qu’avec son mot de passe.',
+        ? 'Aucune clé de secours n’ouvre cette copie automatique : elle ne s’ouvre que sur le poste qui l’a faite.'
+        : 'Aucune clé de secours n’ouvre cette sauvegarde : elle ne s’ouvre qu’avec son mot de passe.',
       { sheetRefused: 'none' },
     );
   }

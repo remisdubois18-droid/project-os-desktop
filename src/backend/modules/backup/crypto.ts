@@ -106,6 +106,10 @@ const isDamaged = (e: unknown): boolean => PosError.is(e) && (e.details as { dam
 /** Feuille de secours qui ouvre aussi le fichier, à dire à l'écran (`details.sheet`) ; rien pour un fichier qui n'en a pas. */
 const sheetDetail = (header: PosencHeader) => (header.recovery ? { sheet: sheetOfBlock(header.recovery) } : {});
 
+/** Refus du coffre du poste (verrouillé) : la feuille, si elle ouvre le fichier, reste proposée. */
+const withSheet = (e: unknown, header: PosencHeader): unknown =>
+  PosError.is(e) && header.recovery ? new PosError(e.code, e.message, { ...(e.details as object | undefined), ...sheetDetail(header) }) : e;
+
 /** Le fichier est chiffré et aucun mot de passe n'a été fourni (interface : demander puis réessayer). */
 const passwordRequired = (header: PosencHeader) =>
   new PosError('VALIDATION', 'Ce fichier est chiffré : indiquez son mot de passe.', { passwordRequired: true, ...sheetDetail(header) });
@@ -115,7 +119,7 @@ const keyMissing = (header: PosencHeader) =>
   new PosError(
     'VALIDATION',
     header.recovery
-      ? 'Cette copie automatique a été faite sur un autre poste. « Restaurer une sauvegarde… » l’ouvre ici avec la clé de secours imprimée.'
+      ? 'La clé de cette copie automatique n’est pas sur ce poste. « Restaurer une sauvegarde… » l’ouvre avec la clé de secours imprimée.'
       : 'Sauvegarde automatique chiffrée, clé absente du coffre de ce poste : elle ne peut pas être lue ici.',
     { keyMissing: true, ...sheetDetail(header) },
   );
@@ -413,7 +417,7 @@ export interface PosencKeySource {
   password?: string;
   /** Résout la matière d'une clé d'espace depuis le coffre ; `null` si absente. */
   resolveKey?: (keyId: string) => string | null | Promise<string | null>;
-  /** Feuille de secours recopiée : prioritaire sur tout le reste, et seule essayée. */
+  /** Feuille de secours recopiée : passe avant le mot de passe, qui n'est alors pas essayé. */
   recovery?: RecoverySecret;
 }
 
@@ -466,7 +470,9 @@ export class PosencReader {
       const found = readPosencHeader(fd);
       if (!found) throw new PosError('VALIDATION', 'Ce fichier n’est pas un fichier Project OS chiffré.', { path });
       const { header, line } = found;
-      if (opts.recovery) {
+      // Copie automatique faite avant que les sauvegardes portent l'enveloppe : le coffre de ce poste l'ouvre, et la feuille ouvrira sa base.
+      const fromVault = opts.recovery && !header.recovery && header.keyId !== undefined ? ((await opts.resolveKey?.(header.keyId)) ?? null) : null;
+      if (opts.recovery && fromVault === null) {
         const key = openFileKey(opts.recovery, header.recovery, header.kdf.salt, header.keyId !== undefined);
         const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
         const reader = new PosencReader(path, fd, header, line, key, blocks, plainSize);
@@ -474,15 +480,20 @@ export class PosencReader {
         if (reader.openBlock(0, blocks.length === 1) === null) throw damagedForSheet('premier bloc non authentifié, clé de secours juste');
         return reader;
       }
-      let material: string | null = opts.password ?? null;
+      const password = fromVault === null ? opts.password : undefined;
+      let material: string | null = fromVault ?? password ?? null;
       if (material === null && header.keyId !== undefined) {
-        material = opts.resolveKey ? ((await opts.resolveKey(header.keyId)) ?? null) : null;
+        try {
+          material = opts.resolveKey ? ((await opts.resolveKey(header.keyId)) ?? null) : null;
+        } catch (e) {
+          throw withSheet(e, header);
+        }
         if (material === null) throw keyMissing(header);
       } else if (material === null) {
         throw passwordRequired(header);
       }
       const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
-      const candidates = opts.password !== undefined ? typedCandidates(material) : [material];
+      const candidates = password !== undefined ? typedCandidates(material) : [material];
       for (let i = 0; ; i++) {
         const reader = new PosencReader(path, fd, header, line, await deriveKey(candidates[i]!, header), blocks, plainSize);
         if (i === candidates.length - 1) return reader;

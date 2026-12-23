@@ -18,6 +18,9 @@ import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './off
 import { documentsMergeHandlers } from './merge-list';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
+import { documentsOnShares, markForOpening, type Documents } from './on-shares';
+import { onShares, withShareScopes } from '../../workspace/share-run';
+import type { WorkspaceSession } from '../../workspace/session';
 import { validateLinkedDeliverables } from './deliverable-validation';
 import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
@@ -26,7 +29,7 @@ import { refuseInflatedPresentation } from './pptx-outbound';
 import { activeContentOf, openingZone, prepareReceivedFileOpen } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from '../../util/fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { printHtml } from '../../../core/documents/print-html';
 import { checkFileName } from './export-board';
@@ -52,12 +55,13 @@ import { deleteRowsWhere, owned } from '../../util/purge-rows';
  * propagé) ; rendu natif reproductible ; `pdf` = conversion de ce rendu par le convertisseur facultatif
  * (`derivePdf`, famille « texte ») ; absent → `UNSUPPORTED` (C-c). Rien n'est écrit dans l'espace.
  */
-function minutesRenderService(documents: DocumentService): MinutesRenderService {
+function minutesRenderService(session: WorkspaceSession): MinutesRenderService {
   return {
     async render(readMeeting, p) {
-      const checked = documents.minutesTemplateCheck(p.templateId, p.format);
+      const documents = documentsOnShares(session);
+      const checked = await documents.minutesTemplateCheck(p.templateId, p.format);
       const meeting = await readMeeting(p.meetingId);
-      const native = documents.renderMinutesNative(checked, meeting, p.version);
+      const native = await documents.renderMinutesNative(checked, meeting, p.version);
       if (p.format !== 'pdf') return native;
       const dir = mkdtempSync(join(tmpdir(), 'project-os-compte-rendu-pdf-'));
       try {
@@ -97,7 +101,7 @@ function afterOneRead(ctx: ModuleContext): () => void {
  * OneNote de plus de 16 Mio (taille relevée avant toute lecture) ne passe pas par le lecteur : le service la relève sans
  * texte, avec la note de la décision (T2c, D-SD-14 A).
  */
-async function syncWithOne(documents: DocumentService, params: ExternalSyncParams, recheck: () => void, ids = documents.externalSyncIds(params)) {
+async function syncWithOne(documents: Documents, params: ExternalSyncParams, recheck: () => void, ids: readonly string[]) {
   const recorded: ExternalChange[] = [];
   const refused: ExternalSyncRefusal[] = [];
   /** Refus propre au document : retenu ; toute autre erreur arrête le relevé, comme avant. */
@@ -106,10 +110,10 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
     refused.push({ documentId, error: e });
   };
   for (const documentId of ids) {
-    if (documents.isOneDocument(documentId) && !documents.oneCopyBeyondReader(documentId)) {
+    if ((await documents.isOneDocument(documentId)) && !(await documents.oneCopyBeyondReader(documentId))) {
       let candidate: ReturnType<DocumentService['oneExternalSnapshot']>;
       try {
-        candidate = documents.oneExternalSnapshot(documentId, params);
+        candidate = await documents.oneExternalSnapshot(documentId, params);
       } catch (e) {
         refuse(documentId, e);
         continue;
@@ -122,7 +126,7 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
         continue;
       }
       try {
-        recorded.push(documents.syncPreparedOne(candidate, outcome.value.content));
+        recorded.push(await documents.syncPreparedOne(candidate, outcome.value.content));
       } catch (e) {
         refuse(documentId, e);
       }
@@ -131,7 +135,7 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
       // plus de 16 Mio comprise : relevée sans lecteur par le service (`syncOne`).
       recheck();
       try {
-        const r = documents.syncExternalDocument(documentId, params);
+        const r = await documents.syncExternalDocument(documentId, params);
         if (r) recorded.push(r);
       } catch (e) {
         refuse(documentId, e);
@@ -148,14 +152,14 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
  * D-288 (Doc-C, ajout) : `original`, copie à l'identique d'une version de tout format (`exportVersionCopy`) ; la copie `docx` suit
  * la même règle de copie (`identicalVersionCopy`), une seule implémentation.
  */
-async function exportNative(ctx: ModuleContext, documents: DocumentService, p: ApiParsedParams<'documents.exportNative'>) {
+async function exportNative(ctx: ModuleContext, documents: Documents, p: ApiParsedParams<'documents.exportNative'>) {
   if (p.format === 'original') return exportVersionCopy(ctx, documents, p);
   const session = ctx.requireSession();
   const extension = `.${p.format}`;
   const what = p.format === 'pdf' ? 'Le PDF du document' : 'La copie DOCX du document';
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: `C:\\Users\\vous\\Documents\\document${extension}`, extension, refuseTypedDirectory: true });
   checkFileName(target.path);
-  const v = documents.nativeExport(p.documentId, p.versionId, p.format);
+  const v = await documents.nativeExport(p.documentId, p.versionId, p.format);
   let bytes: Buffer;
   if (v.print) {
     bytes = Buffer.from(await ctx.print.htmlToPdf(printHtml(v.print), { orientation: 'portrait', pageSize: 'A4' }));
@@ -173,12 +177,12 @@ async function exportNative(ctx: ModuleContext, documents: DocumentService, p: A
  * l'extension de l'original ; octets relus et comparés à l'empreinte gardée à l'import (`identicalVersionCopy`, une seule règle de
  * copie). Aucun programme tiers.
  */
-async function exportOriginal(ctx: ModuleContext, documents: DocumentService, p: ApiParsedParams<'documents.exportOriginal'>) {
+async function exportOriginal(ctx: ModuleContext, documents: Documents, p: ApiParsedParams<'documents.exportOriginal'>) {
   const session = ctx.requireSession();
   const what = 'Le fichier d’origine';
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: 'C:\\Users\\vous\\Documents\\document.doc', refuseTypedDirectory: true });
   checkFileName(target.path);
-  const v = documents.originalFile(p.documentId, p.versionId);
+  const v = await documents.originalFile(p.documentId, p.versionId);
   const extension = extname(v.fileName).toLowerCase();
   if (extname(target.path).toLowerCase() !== extension) {
     throw new PosError('VALIDATION', `Le fichier de destination doit porter l’extension ${extension || '(aucune)'}, celle du fichier d’origine « ${v.fileName} » : rien n’a été écrit.`);
@@ -196,7 +200,7 @@ const projectOfCall = (db: Db, { projectId, documentId }: Record<string, unknown
 };
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsApi | keyof DocumentsMergeApi) & string> {
-  const d = () => ctx.requireSession().service('documents', (s) => new DocumentService(s));
+  const d = () => documentsOnShares(ctx.requireSession());
   /**
    * Relevé d'une copie OneNote avant un import de version : une opération à part (« enregistrer une version », rejouée
    * sur les autres postes), puis l'import en est une autre — jamais deux écritures dans une même opération (C3).
@@ -212,9 +216,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.listTemplates': (p) => d().listTemplates(p ?? {}),
     'documents.getTemplate': (p) => d().getTemplate(p.templateId),
     // FMT-5 : un format binaire ancien est d'abord converti (convertisseur facultatif), puis suit le chemin ordinaire.
-    'documents.importTemplate': (p) => {
+    'documents.importTemplate': async (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
-      documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
+      await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
       refuseInflatedPresentation(p.sourcePath); // ATQ-01 : présentation piégée (contenu déclaré démesuré) refusée, rien décompressé.
       // ATQ-02 : zone de Windows relevée ici, sur le fichier choisi (jamais sur la copie contrôlée ni sur le fichier converti).
       const sourceZone = readZoneId(p.sourcePath);
@@ -231,10 +235,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     // refusés avant toute inspection, avec les textes de l'import. Ailleurs, le fichier choisi, comme avant. Limites : sous une racine,
     // une copie par inspection (l'écran inspecte puis importe : une copie par geste) ; un fichier trop gros ou d'un format inconnu est
     // copié en entier avant son refus, qui garde le même texte ; un reste du dossier de travail est dit « copie du fichier importé ».
-    'documents.inspectFile': (p) => {
+    'documents.inspectFile': async (p) => {
       const documents = d();
-      documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
-      return documents.withChosenSourceCopy(p.sourcePath, (path) => withImportableSource(path, (sourcePath, c) => (c ? { ...documents.inspectFile(sourcePath), convertedFrom: conversionNote(c) } : documents.inspectFile(sourcePath))));
+      await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
+      return documents.withChosenSourceCopy(p.sourcePath, (path) => withImportableSource(path, async (sourcePath, c) => (c ? { ...(await documents.inspectFile(sourcePath)), convertedFrom: conversionNote(c) } : documents.inspectFile(sourcePath))));
     },
     'documents.reviewTemplate': (p) => d().reviewTemplate(p),
     'documents.library': () => d().library(),
@@ -247,7 +251,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     // SCHEMAS (ajout) : créer, enregistrer une version, lire et exporter un schéma.
     'documents.createDiagram': (p) => d().createDiagram(p),
     'documents.saveDiagramVersion': (p) => d().saveDiagramVersion(p),
-    'documents.readDiagram': (p) => readDiagram(d(), p),
+    'documents.readDiagram': (p) => readDiagram(ctx.requireSession(), p),
     // D-288 (Doc-A, ajout) : édition en blocs d'un document Word, export sans programme tiers.
     'documents.readNative': (p) => d().readNative(p),
     // Relecture R1 : une copie de travail modifiée hors application est d'abord relevée (opération « Relire » à part, comme
@@ -257,7 +261,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       return (async () => {
         const recorded = await releveFirst(p.documentId);
         const last = recorded[recorded.length - 1];
-        if (last) throw documents.nativeExternalConflict(p.baseVersion, last.version);
+        if (last) throw await documents.nativeExternalConflict(p.baseVersion, last.version);
         return documents.saveNativeVersion(p);
       })();
     },
@@ -266,8 +270,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.versionChanges': (p) => d().versionChanges(p),
     'documents.exportOriginal': (p) => exportOriginal(ctx, d(), p),
     'documents.listDiagrams': (p) => listDiagrams(ctx, p),
-    'documents.exportDiagram': (p) => exportDiagram(ctx, d(), p),
-    'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, d(), p),
+    'documents.exportDiagram': (p) => exportDiagram(ctx, p),
+    'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, p),
     'documents.exportDashboard': (p) => exportDashboard(ctx, p),
     'documents.exportPortfolio': (p) => exportPortfolio(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
@@ -284,7 +288,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.setDeliverableTemplate': (p) => d().setDeliverableTemplate(p),
     'documents.importTemplateVersion': async (p) => {
       const documents = d();
-      documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
+      await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
       refuseInflatedPresentation(p.sourcePath); // ATQ-01, comme pour `documents.importTemplate`.
       const sourceZone = readZoneId(p.sourcePath); // ATQ-02, sur le fichier choisi, comme pour `documents.importTemplate`.
       const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, sourceZone, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
@@ -308,10 +312,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.generate': (p) => d().generate(p),
     // D-345 (US-052) : génération par lots depuis une liste, contrat propre (`documents-merge.ts`).
     ...documentsMergeHandlers(d),
-    'documents.importFile': (p) => {
+    'documents.importFile': async (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
-      documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
+      await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
       refuseInflatedPresentation(p.sourcePath); // ATQ-01 : présentation piégée (contenu déclaré démesuré) refusée, rien décompressé.
       // SEC-N17 (D-377) : marque « venu d'Internet » du fichier choisi, relevée sur l'original (jamais sur une copie).
       const sourceZone = readZoneId(p.sourcePath);
@@ -340,10 +344,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       // contrôlée. Les autres formats : contrôle au service.
       return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' || ext === '.pdf' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
-    'documents.importVersion': (p) => {
+    'documents.importVersion': async (p) => {
       const documents = d();
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
-      documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425), comme pour `documents.importFile`.
+      await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425), comme pour `documents.importFile`.
       refuseInflatedPresentation(p.sourcePath); // ATQ-01, comme pour `documents.importFile`.
       const sourceZone = readZoneId(p.sourcePath); // SEC-N17 (D-377), comme pour `documents.importFile`.
       const ext = extname(p.sourcePath).toLowerCase();
@@ -374,7 +378,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       // D234-IMPORT-DOCUMENT-SANS-LIEN : ancien format, publication ou PDF sous une racine, la chaîne part d'une copie contrôlée.
       return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' || ext === '.pdf' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
-    'documents.syncExternal': (p) => {
+    'documents.syncExternal': async (p) => {
       const documents = d();
       if ('projectId' in p) {
         // Relevé d'un projet : une opération « enregistrer une version » par document modifié (chacune rejouée sur les
@@ -385,9 +389,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
         return (async () => {
           const recorded: ExternalChange[] = [];
           const refused: ExternalSyncRefusal[] = [];
-          for (const documentId of documents.externalSyncIds(p).filter((id) => documents.needsRelease(id, mode))) {
+          for (const documentId of await documents.externalSyncIds(p)) {
+            if (!(await documents.needsRelease(documentId, mode))) continue;
             recheck();
-            documents.vouchForRelease(documentId, true);
+            await documents.vouchForRelease(documentId, true);
             try {
               recorded.push(...(await session.outsideOperation(() => ctx.app.call('documents.syncExternal', { documentId }))));
             } catch (e) {
@@ -395,20 +400,22 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
               // Projet prêté, rendu ou clos (`FORBIDDEN`) : document passé, comme un document inchangé (le relevé continue).
               if (e.code !== 'FORBIDDEN') refused.push({ documentId, error: e });
             } finally {
-              documents.vouchForRelease(documentId, false);
+              await documents.vouchForRelease(documentId, false);
             }
           }
           return documents.externalSyncResult(p, recorded, refused);
         })();
       }
-      if (!documents.isOneDocument(p.documentId)) return documents.syncExternal(p, [p.documentId]);
+      if (!(await documents.isOneDocument(p.documentId))) return documents.syncExternal(p, [p.documentId]);
       return syncWithOne(documents, p, afterOneRead(ctx), [p.documentId]);
     },
     // SEC-N17 (D-377) : marque « venu d'Internet » reposée sur le fichier confié au système (Windows), et contenu actif
     // (macros, liaisons) rendu pour que l'écran prévienne avant l'ouverture.
-    'documents.pathToOpen': (p) => {
-      const documents = d(), target = documents.pathToOpen(p.documentId, p.versionId);
-      return { ...target, protectedView: documents.markForOpening(p.documentId, target.path), activeContent: activeContentOf(target.path) };
+    'documents.pathToOpen': async (p) => {
+      const session = ctx.requireSession(), documents = d();
+      const target = await documents.pathToOpen(p.documentId, p.versionId);
+      const activeContent = await onShares(session, () => activeContentOf(target.path));
+      return { ...target, protectedView: await markForOpening(session, p.documentId, target.path), activeContent };
     },
     'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
     'documents.prepareFileOpen': async (p) => {
@@ -422,8 +429,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       if (refused) throw refused;
       return prepareReceivedFileOpen(own.folder, p.path);
     },
-    'documents.previewFile': (p) => {
-      const documents = d(), version = documents.versionFile(p.documentId, p.versionId);
+    'documents.previewFile': async (p) => {
+      const documents = d(), version = await documents.versionFile(p.documentId, p.versionId);
       if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p, version);
       // Version de plus de 16 Mio (empreinte déjà contrôlée par `versionFile`) : aperçu indisponible, lecteur non lancé.
       if (oneBeyondReader(version.path)) throw previewTooLarge(version.fileName, MAX_ONE_INPUT_BYTES);
@@ -452,7 +459,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
         workspaceDir: s.info.directory,
         folder: p.folderPath,
         acceptRefused: p.acceptRefused === true,
-        guard: d().folderChangeGuard(),
+        guard: await d().folderChangeGuard(),
         store: (folder) =>
           ctx.app.settings.update((draft) => {
             if (folder === null) delete draft.documentsFolders[s.info.id];
@@ -555,12 +562,12 @@ export const documentsModule: BackendModule = {
     { table: 'document_details', idColumn: 'document_id', dir: 'documents' },
     { table: 'document_templates', idColumn: 'id', dir: 'documents/modeles' },
   ],
-  createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createDocumentsHandlers(ctx)),
+  createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, withShareScopes(() => ctx.app.currentSession, createDocumentsHandlers(ctx))),
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
   onSessionOpen: (session) => {
     void checkFolderAtOpen(session.db);
     attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId) });
     // CR-MODELE (point 7) : service interne de rendu d'un compte rendu avec un modèle, retrouvé par sa clé (aucune méthode d'API).
-    session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s.service('documents', (x) => new DocumentService(x))));
+    session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s));
   },
 };

@@ -6,6 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { PosErrorData } from '../../core/contracts/errors';
 import { ApiError, call, joinPath, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
+import { neverChanges } from '../api/refresh';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
 import { RestoreBackupDialog } from '../features/backup';
 import { isCancelled } from '../features/backup/common';
@@ -94,7 +95,7 @@ function sanitize(name: string): string {
 }
 
 export function Welcome({ startupError, startupDirectory = null }: { startupError: PosErrorData | null; startupDirectory?: string | null }) {
-  const info = useQuery(() => call('app.info'), []);
+  const info = useQuery(() => call('app.info'), [], neverChanges);
   const recent = useQuery(() => call('workspace.recent'), []);
   // FSE-09 (audit du 21/12/2026) : réglages du poste trouvés abîmés au lancement ; dit ici, une seule lecture (aucun rafraîchissement).
   const settingsRepairedRead = useQuery(() => call('app.startup').then((s) => s.settingsRepaired ?? null), [], () => false).data ?? null;

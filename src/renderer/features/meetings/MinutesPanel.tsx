@@ -8,6 +8,7 @@ import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { changedSections, editableBody, SECTION_PLACEHOLDERS, storedBody } from '../../../core/meetings/minutes';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
 import { clearRecoveryCopy, dropStoredCopy, flushRecoveryCopy, readRecoveryCopy, writeRecoveryCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
@@ -454,7 +455,7 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
   const [format, setFormat] = useState<'html' | 'docx'>('html');
   const templates = useQuery(loadMinutesTemplates, []);
   const templateList = templates.data ?? [];
-  const converter = useQuery(() => call('documents.converterStatus').catch(() => null), []);
+  const converter = useQuery(() => call('documents.converterStatus').catch(() => null), [], exceptProjectContent);
   const [withTemplate, setWithTemplate] = useState(false);
   const [chosenTemplate, setChosenTemplate] = useState('');
   const [chosenFormat, setChosenFormat] = useState<TemplatedFormat>('docx');

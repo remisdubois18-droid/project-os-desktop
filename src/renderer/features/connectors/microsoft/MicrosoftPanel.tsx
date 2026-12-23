@@ -16,6 +16,7 @@ import { agendaWhen } from '../../../../core/connectors/microsoft/events';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { exceptProjectContent } from '../../../api/refresh';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
 import { MicrosoftDocuments } from './MicrosoftDocuments';
@@ -404,7 +405,7 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
  * « Compte Microsoft 365 ») ; la région ne s'affiche que s'il existe un compte ou pendant la création.
  */
 export function MicrosoftPanel({ creating, onCreatingChange }: { creating: boolean; onCreatingChange: (creating: boolean) => void }) {
-  const accounts = useQuery(() => call('connectors.m365Accounts'), []);
+  const accounts = useQuery(() => call('connectors.m365Accounts'), [], exceptProjectContent);
   if (!creating && !accounts.error && (accounts.data ?? []).length === 0) return null;
   return (
     <section aria-label="Outlook et Microsoft 365" data-m365-panel>

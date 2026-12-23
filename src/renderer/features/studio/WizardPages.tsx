@@ -17,6 +17,7 @@ import {
 } from '../../../core/studio/wizard-model';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { METHOD_APPLIES_TO_MAX } from '../../../core/contracts/api/core';
 import { sameNameWarning } from '../../../core/studio/gallery';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -77,7 +78,7 @@ type Change = (a: WizardAnswers) => void;
 
 function NamePage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
   // STU-06 : un nom déjà porté par une autre méthode est signalé (jamais refusé), avec un nom libre proposé.
-  const methods = useQuery(() => call('methods.list', { includeDrafts: true }), []);
+  const methods = useQuery(() => call('methods.list', { includeDrafts: true }), [], exceptProjectContent);
   const homonym = sameNameWarning(a.name, methods.data ?? []);
   return (
     <>

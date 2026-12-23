@@ -7,6 +7,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { WORKSPACE_PASSWORD_MIN, workspacePasswordProblem } from '../../core/domain/workspace-password';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
+import { exceptProjectContent } from '../api/refresh';
 import { Button, FormField } from './ui';
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from './protection-scope';
 import { MoreHelp } from './MoreHelp';
@@ -91,7 +92,7 @@ export function ProtectWorkspacePrompt({
  * avec l'explication.
  */
 export function RememberOnStation({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
-  const station = useQuery(() => call('workspace.stationProtection'), []);
+  const station = useQuery(() => call('workspace.stationProtection'), [], exceptProjectContent);
   const p = station.data;
   const refused = p !== undefined && !p.canRemember;
   useEffect(() => {

@@ -1,13 +1,13 @@
 /**
  * Documents — copie en flux des fichiers, sources choisies et refus de place, partagés par les couches du service (`service.ts`, US-053).
  */
-import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
-import { basename, extname, join, relative, sep } from 'node:path';
+import { createHash } from 'node:crypto';
+import { chmodSync, closeSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from '../../util/fs';
+import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { makeWritable, publishWithoutReplace, renameWithRetrySync, TEMP_SUFFIX } from '../../util/files';
-import { ensureFolderOf, presentSync, writeRefusal } from '../../util/temp-files';
+import { makeWritable, publishWithoutReplace, renameWithRetrySync } from '../../util/files';
+import { ensureFolderOf, freshTemporary, presentSync, writeRefusal } from '../../util/temp-files';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
 import { samePlace } from '../../util/place';
 import { MOUNT_ADVICE } from '../../workspace/mount-port';
@@ -89,7 +89,7 @@ export function removeTemp(path: string): void {
 }
 
 /** Nom d'un temporaire propre à un appel, à côté de `target` (ignoré par le réalignement : `TEMP_SUFFIX`). */
-export const tempBeside = (target: string): string => `${target}.${randomUUID()}${TEMP_SUFFIX}`;
+export const tempBeside = (target: string): string => freshTemporary(dirname(target), `${basename(target)}.`);
 
 /**
  * Copie **en flux** de `source` vers le fichier neuf `temp` (création exclusive), par blocs de `DOCUMENT_CHUNK_BYTES`,

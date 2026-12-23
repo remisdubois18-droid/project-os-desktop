@@ -8,6 +8,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useRef, useState } from 'react';
 import { call, toApiError } from '../../api/client';
 import { ErrorBanner } from '../../components/ui';
+import { notifyPeopleChanged } from '../../components/people-context';
 import { GivePanel } from './GivePanel';
 import { NameBlock } from './NameBlock';
 import { NameDialog, type NameDialogMode } from './NameDialog';
@@ -71,7 +72,10 @@ export function SharingPage() {
     setDialogError(null);
     try {
       if (dialog?.kind === 'confirm') await call('profile.confirmName', {});
-      else if (newName) await call('profile.update', { name: newName, acknowledged: true });
+      else if (newName) {
+        await call('profile.update', { name: newName, acknowledged: true });
+        notifyPeopleChanged();
+      }
       data.name.reload();
       close(true);
     } catch (e) {
