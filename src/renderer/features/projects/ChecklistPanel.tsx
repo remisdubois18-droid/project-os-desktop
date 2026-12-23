@@ -145,7 +145,7 @@ function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntr
       )}
       {/* En retard : en mots, jamais la couleur seule ; une case cochée garde son échéance sans « En retard ». */}
       {late && (
-        <span className="badge badge-danger" data-testid="checklist-case-late">
+        <span className="badge badge-late" data-testid="checklist-case-late">
           {CASE_LATE}
         </span>
       )}

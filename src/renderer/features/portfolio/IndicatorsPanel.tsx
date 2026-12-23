@@ -36,7 +36,7 @@ function CountLink({ row, k, one, many }: { row: PortfolioProjectRow; k: 'overdu
       ind={row[k]}
       render={(items) => (
         <SourceLink projectId={row.projectId} tab={row.tabs[k]} label={`${plural(items.length, one, many)} — ouvrir le projet ${row.name}`} title={items.length ? refsTitle(row, items) : undefined} testId={k}>
-          <span className={items.length ? 'portfolio-alert' : ''}>{items.length}</span>
+          <span className={!items.length ? '' : k === 'overdue' ? 'text-warning' : 'portfolio-alert'}>{items.length}</span>
         </SourceLink>
       )}
     />
@@ -145,7 +145,7 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
               <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ''}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
                 {m.label}
                 {m.date && <span className="muted small"> ({formatDateFr(m.date)})</span>}
-                {m.late && <span className="portfolio-flag portfolio-flag-danger">Date dépassée</span>}
+                {m.late && <span className="portfolio-flag portfolio-flag-warning">Date dépassée</span>}
               </SourceLink>
             ) : (
               <span className="muted">Aucun</span>
@@ -194,7 +194,7 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
               <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ''}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
                 {m.label}
                 {m.date && <span className="muted small"> ({formatDateFr(m.date)})</span>}
-                {m.late && <span className="portfolio-flag portfolio-flag-danger">Date dépassée</span>}
+                {m.late && <span className="portfolio-flag portfolio-flag-warning">Date dépassée</span>}
               </SourceLink>
             ) : (
               <span className="muted">Aucun</span>

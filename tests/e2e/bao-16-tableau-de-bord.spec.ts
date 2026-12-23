@@ -137,8 +137,8 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; aucun refus
   const after = text.text.slice(text.text.indexOf('Graphique du budget'));
   expect(after.match(/1\s500,00 €/g)?.length ?? 0).toBe(2);
   expect(after.match(/Montant prévu/g)?.length ?? 0).toBe(2);
-  // La barre « Montant prévu » est dessinée dans la couleur de la palette du noyau (`--chart-planned`, #4f46e5).
-  expect(await pdfFillColors(pdf)).toContain('#4f46e5');
+  // La barre « Montant prévu » est dessinée dans la couleur de la palette du noyau (`--chart-planned`, #3a4bd8).
+  expect(await pdfFillColors(pdf)).toContain('#3a4bd8');
   await dialog.locator('[data-export-close="dashboard"]').click();
   await expect(dialog).toBeHidden();
 
@@ -219,7 +219,7 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
   const customize = page.getByTestId('dashboard-customize');
   await customize.getByRole('checkbox', { name: 'Prochaine action' }).uncheck();
-  // Disposition par défaut (UX-N06, C5) : En retard, Blocages, Prochain jalon, Décisions attendues… : deux montées.
+  // Disposition par défaut (D-513) : Blocages, En retard, Décisions attendues… : deux montées.
   await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
   await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();

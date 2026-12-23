@@ -47,14 +47,14 @@ function item(typeKey: string, state: string, fields: Record<string, unknown> = 
 describe('composition du tableau de bord', () => {
   it('par défaut : encarts fixes, « À vérifier » et propositions, puis encarts des modules utiles, puis l’activité (ERG-11)', () => {
     expect(defaultDashboard(def).map((c) => dashboardCardLabel(def, c))).toEqual([
-      // UX-N06 (C5) puis ERG-11 (audit du 21/12) : la synthèse d'abord (retards, blocages, prochain jalon, décisions, prochaine
-      // action et réunion), puis l'avancement, puis ce qui attend une vérification ou une validation.
-      'En retard',
+      // UX-N06 (C5) puis ERG-11 (audit du 21/12) : la synthèse d'abord (D-513 : blocages, retards, décisions, réunion, jalon
+      // et prochaine action), puis l'avancement, puis ce qui attend une vérification ou une validation.
       'Blocages',
-      'Prochain jalon',
+      'En retard',
       'Décisions attendues',
-      'Prochaine action',
       'Prochaine réunion',
+      'Prochain jalon',
+      'Prochaine action',
       'Avancement',
       'À vérifier',
       'Propositions à valider',

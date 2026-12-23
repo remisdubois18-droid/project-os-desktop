@@ -93,7 +93,7 @@
   box-shadow: inset 2px 0 0 var(--primary);
 }
 /* Contenu des barres (`taskTemplate`) : texte lisible, élément critique marqué par un contour épais et « ! » ; le rouge
-   reste au retard et au blocage (DSA-13). */
+   reste au blocage (DSA-13). */
 .pos-gantt .pos-gantt-bar {
   display: block;
   overflow: hidden;

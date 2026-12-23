@@ -9,6 +9,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
+  blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
+- Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à
+  venir sont dessinées dans le temps, avec le nombre de jours de retard. Un retard est maintenant en jaune partout.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
   s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
