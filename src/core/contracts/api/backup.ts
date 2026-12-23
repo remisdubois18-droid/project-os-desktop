@@ -62,7 +62,16 @@ export const backupParams = {
    * une archive héritée en clair — une sauvegarde automatique chiffrée se lit par la clé du coffre.
    */
   /** `workspacePassword` : mot de passe de l'espace sauvegardé (D-315), quand sa clé n'est pas sur ce poste (`WORKSPACE_KEY_NEEDED`). */
-  'backup.inspect': z.strictObject({ path: filePath, password: z.string().min(1).max(1024).optional(), workspacePassword: z.string().min(1).max(1024).optional() }),
+  /**
+   * `passphrase` : les mots recopiés de la clé de secours, à la place de `password` (D-501). Ce nom les tient hors de tout journal
+   * (`SECRET_PARAM`). Une sauvegarde qu'une feuille ouvre le dit dans l'erreur « mot de passe requis » (`details.sheet`, `RecoverySheet`).
+   */
+  'backup.inspect': z.strictObject({
+    path: filePath,
+    password: z.string().min(1).max(1024).optional(),
+    workspacePassword: z.string().min(1).max(1024).optional(),
+    passphrase: z.string().min(1).max(1024).optional(),
+  }),
   /**
    * Restaure une archive dans un dossier vide ou inexistant ; n'ouvre pas l'espace restauré. Sans `copy` : à
    * l'identique (même identifiant d'espace). Avec `copy` : comme copie (R-14, écart EC-35) — nouvel identifiant,
@@ -75,6 +84,8 @@ export const backupParams = {
     password: z.string().min(1).max(1024).optional(),
     /** Mot de passe de l'espace sauvegardé (D-315), quand sa clé n'est pas sur ce poste (`WORKSPACE_KEY_NEEDED`). */
     workspacePassword: z.string().min(1).max(1024).optional(),
+    /** Mots de la clé de secours, comme pour `backup.inspect`. L'espace restauré s'ouvre ensuite par `workspace.openWithRecovery`. */
+    passphrase: z.string().min(1).max(1024).optional(),
     copy: z.strictObject({ name: z.string().trim().min(1).max(120).optional() }).optional(),
     /**
      * Poste neuf (P4C, D-33) : « Dossier des documents » partagé de l'entreprise pour ce poste, chemin absolu choisi par

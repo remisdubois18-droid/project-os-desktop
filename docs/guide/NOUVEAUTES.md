@@ -585,6 +585,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
 - Les sections OneNote reçues et les classeurs exportés en Excel binaire (XLSB) sont lus dans le même espace fermé que les PDF : ni réseau,
   ni accès aux autres fichiers de l’ordinateur. Un fichier piégé qui bloque la lecture est arrêté tout seul.
+- La clé de secours imprimée ouvre aussi les sauvegardes faites après sa création, même sur un ordinateur neuf. Gardez la feuille loin
+  des sauvegardes : qui trouve les deux peut tout lire.
 
 ## 0.9.0
 
