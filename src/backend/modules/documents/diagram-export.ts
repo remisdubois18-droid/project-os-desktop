@@ -30,7 +30,6 @@ import { prepareExportTarget, writeExportFile, type ExportTarget, type ExportWri
 import type { ModuleContext } from '../types';
 import { loadDiagram } from './diagram-store';
 import { packageBytes } from './package';
-import type { DocumentService } from './service';
 
 /** Partie qu'un lecteur de paquet OPC attend en tête de l'archive (comme `documents/vsdx.ts`). */
 const FIRST_PART = '[Content_Types].xml';
@@ -73,9 +72,9 @@ export function writeExport(target: ExportTarget, content: Uint8Array | string, 
   }
 }
 
-export async function exportDiagram(ctx: ModuleContext, documents: DocumentService, p: ApiParams<'documents.exportDiagram'>): Promise<ApiResult<'documents.exportDiagram'>> {
+export async function exportDiagram(ctx: ModuleContext, p: ApiParams<'documents.exportDiagram'>): Promise<ApiResult<'documents.exportDiagram'>> {
   const target = exportTargetOf(ctx, p.format, p.targetPath, p.overwrite);
-  const stored = loadDiagram(documents, p.documentId, p.versionId);
+  const stored = await loadDiagram(ctx.requireSession(), p.documentId, p.versionId);
   let content: Uint8Array | string;
   if (p.format === 'svg') content = diagramSvg(stored.model, { title: stored.title }).svg;
   else if (p.format === 'vsdx') {
@@ -100,10 +99,10 @@ export async function exportDiagram(ctx: ModuleContext, documents: DocumentServi
   return { path: written.path, format: p.format, version: stored.version, sha256: written.sha256, size: written.size, replaced: written.replaced };
 }
 
-export async function exportDiagramPng(ctx: ModuleContext, documents: DocumentService, p: ApiParams<'documents.exportDiagramPng'>): Promise<ApiResult<'documents.exportDiagramPng'>> {
+export async function exportDiagramPng(ctx: ModuleContext, p: ApiParams<'documents.exportDiagramPng'>): Promise<ApiResult<'documents.exportDiagramPng'>> {
   const target = exportTargetOf(ctx, 'png', p.targetPath, p.overwrite);
   // Le schéma est relu et validé : droit de lire le document, document qui est bien un schéma, version valide.
-  const stored = loadDiagram(documents, p.documentId, p.versionId);
+  const stored = await loadDiagram(ctx.requireSession(), p.documentId, p.versionId);
   const bytes = Buffer.from(p.png, 'base64');
   const image = checkPngBytes(bytes);
   const drawing = diagramSvg(stored.model, { title: stored.title });

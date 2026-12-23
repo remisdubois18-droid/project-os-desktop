@@ -11,7 +11,7 @@ import type { WorkcalProjectCalendar, WorkcalRhythm, WorkcalSpan } from '../../.
 import { lentCopySummary, type LentCopySummary } from '../../../core/domain/workcal-lent';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { displayText } from '../../../core/domain/project-file';
-import { RETURN_NOT_WRITTEN_TEXT, bannerText, formatRelayDay, handedBackBannerText } from '../../../core/domain/relay-text';
+import { RELAY_FILE_PENDING_TEXT, RETURN_NOT_WRITTEN_TEXT, bannerText, formatRelayDay, handedBackBannerText } from '../../../core/domain/relay-text';
 import { absenceLines } from '../../components/absence-lines';
 import { plural } from '../../components/text';
 import { FOCUS_IDS, countsLine } from './sharing-messages';
@@ -21,6 +21,8 @@ export const RELAYS_TITLE = 'Prêts en cours';
 export const GIVE_INTRO = 'Passez un projet à une personne : le projet est rangé dans le dossier partagé, avec la date jusqu’à laquelle vous le lui prêtez. Sans date, le don est définitif.';
 export const GIVE_NO_LOCK = 'Un prêt n’interdit pas d’ouvrir le projet ici : une confirmation vous sera demandée avant de le modifier ; elle vaut 2 minutes pour ce projet. Si vous le modifiez, le retour de l’autre personne peut ne plus pouvoir s’appliquer et vous devrez garder votre version.';
 export const RECLAIM_NOTE = 'Le fichier donné reste dans le dossier partagé : supprimez-le à la main si vous ne voulez plus qu’on puisse l’ouvrir.';
+/** Main reprise avant que le dossier ait répondu. */
+export const RECLAIM_PENDING_NOTE = 'Son fichier attendait le retour du dossier partagé : il ne sera pas déposé, ou sera retiré.';
 export const NO_RELAYS = 'Aucun prêt ni don en cours sur ce poste.';
 
 /* ------------------------------------------------------------------ Prêts en cours ---------------------------- */
@@ -32,12 +34,12 @@ const redoable = (r: ProjectRelayView): boolean => canRedoReturn({ role: r.role,
 
 /** Note du fichier de retour non écrit (C7) ; `null` pour toute autre ligne. */
 export function relayRedoNote(r: ProjectRelayView, latest: boolean): string | null {
-  return latest && redoable(r) ? RETURN_NOT_WRITTEN_TEXT : null;
+  return latest && redoable(r) ? (r.filePending ? RELAY_FILE_PENDING_TEXT : RETURN_NOT_WRITTEN_TEXT) : null;
 }
 
 /** Les gestes possibles sur une ligne ; une ligne fermée n'en a aucun, sauf (F3D, C7) la plus récente d'un projet rendu sans fichier : `latest` le dit. */
 export function relayActions(r: ProjectRelayView, latest = false): RelayAction[] {
-  if (r.state !== 'open') return latest && redoable(r) ? ['handBack'] : [];
+  if (r.state !== 'open') return latest && redoable(r) && !r.filePending ? ['handBack'] : [];
   const out: RelayAction[] = [];
   if (r.role === 'holds' && r.kind === 'lend') out.push('handBack');
   if (r.kind === 'lend' && r.until !== null) out.push('extend');
@@ -58,7 +60,7 @@ const CLOSED: Record<string, string> = {
 /** Le mot qui dit l'état d'une ligne (jamais la couleur seule). */
 export function relayWord(r: ProjectRelayView): string {
   if (r.state === 'closed') return CLOSED[r.closedReason ?? ''] ?? 'Terminé';
-  if (r.role === 'gave' && !r.fileWritten) return 'Fichier non écrit';
+  if (r.role === 'gave' && !r.fileWritten) return r.filePending ? 'Fichier en attente' : 'Fichier non écrit';
   if (r.role === 'gave') return r.kind === 'lend' ? `Chez ${who(r.counterpartName)}` : `Donné à ${who(r.counterpartName)}`;
   return r.kind === 'lend' ? `Prêté par ${who(r.counterpartName)}` : r.kind === 'takeover' ? 'Repris' : `Donné par ${who(r.counterpartName)}`;
 }
@@ -111,15 +113,15 @@ export function relayBannerHint(relays: readonly ProjectRelayView[], projectId: 
 }
 
 /** Résultat d'un geste sur une ligne. */
-export function actionResultView(action: RelayAction, projectName: string, extra: { until?: string | null; returnedTo?: string | null; warnings?: string[] }): { headline: string; lines: string[] } {
+export function actionResultView(action: RelayAction, projectName: string, extra: { until?: string | null; returnedTo?: string | null; warnings?: string[]; filePending?: boolean }): { headline: string; lines: string[] } {
   const lines = [...(extra.warnings ?? [])];
   switch (action) {
     case 'handBack':
-      return { headline: `Le projet « ${projectName} » est rendu${extra.returnedTo ? ` à ${extra.returnedTo}` : ''} : un fichier de retour est rangé dans le dossier partagé.`, lines };
+      return { headline: `Le projet « ${projectName} » est rendu${extra.returnedTo ? ` à ${extra.returnedTo}` : ''}${extra.filePending ? '.' : ' : un fichier de retour est rangé dans le dossier partagé.'}`, lines };
     case 'extend':
       return { headline: `Le prêt du projet « ${projectName} » est prolongé jusqu’au ${formatRelayDay(extra.until ?? '')} sur ce poste. L’autre personne garde la date qu’elle a lue.`, lines };
     case 'reclaim':
-      return { headline: `Vous reprenez la main sur le projet « ${projectName} ». ${RECLAIM_NOTE}`, lines };
+      return { headline: `Vous reprenez la main sur le projet « ${projectName} ». ${extra.filePending ? RECLAIM_PENDING_NOTE : RECLAIM_NOTE}`, lines };
   }
 }
 
@@ -240,9 +242,10 @@ export function relayWorkdaysLine(relays: readonly ProjectRelayView[], projectId
   return null;
 }
 
-export function giveResultView(r: { to: string | null; until: string | null; fileName: string; unchanged: boolean; warnings: string[] }, projectName: string): { headline: string; lines: string[] } {
+export function giveResultView(r: { to: string | null; until: string | null; fileName: string; unchanged: boolean; warnings: string[]; filePending?: boolean | undefined }, projectName: string): { headline: string; lines: string[] } {
   const to = r.to ? ` à ${r.to}` : '';
   const how = r.until ? `jusqu’au ${formatRelayDay(r.until)}` : 'définitivement';
+  if (r.filePending) return { headline: `Le projet « ${projectName} » est donné${to} ${how}.`, lines: r.warnings };
   return { headline: `Le projet « ${projectName} » est donné${to} ${how}. Fichier : ${r.fileName}`, lines: [...r.warnings, 'Pour retirer le fichier du dossier partagé, supprimez-le à la main.'] };
 }
 

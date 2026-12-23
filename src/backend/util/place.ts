@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, realpathSync, statSync, type BigIntStats } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, statSync, type BigIntStats } from './fs';
 import { isAbsolute, join, posix, relative, sep, win32 } from 'node:path';
 
 /**

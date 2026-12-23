@@ -18,6 +18,7 @@ import type {
 } from '../../../core/contracts/api/imports';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { useLockGuard } from '../../components/leave-guard';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -98,9 +99,9 @@ function StepIndicator({ step }: { step: Step }) {
 
 export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fixedProjectId?: string; onFinished?: () => void; onOpenProject?: (projectId: string) => void }) {
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
-  const accessReader = useQuery(() => call('imports.accessStatus', {}), []);
+  const accessReader = useQuery(() => call('imports.accessStatus', {}), [], exceptProjectContent);
   const odbReader = useQuery(() => call('imports.odbStatus', { refresh: true }), [], () => false);
-  const methods = useQuery(() => call('methods.list'), []);
+  const methods = useQuery(() => call('methods.list'), [], exceptProjectContent);
   const [step, setStep] = useState<Step>('source');
   const [mode, setMode] = useState<'existing' | 'new'>('existing');
   const [projectId, setProjectId] = useState<string>(fixedProjectId ?? '');

@@ -20,6 +20,7 @@ import { partialUntilLabel, type MeetingRecordingState, type RecordingSummary } 
 import { localClock } from '../../../core/recordings/collection-gaps';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
 import { meetingTranscriber } from '../registry';
@@ -402,8 +403,8 @@ export function useClosureData(detail: MeetingDetail) {
   const meetingId = detail.meeting.id;
   const recs = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId]);
   const src = useQuery(() => call('meetings.minutesSource', { meetingId }), [meetingId]);
-  const engine = useQuery(() => call('providers.localEngine', {}), []);
-  const configs = useQuery(() => call('providers.list', undefined), []);
+  const engine = useQuery(() => call('providers.localEngine', {}), [], exceptProjectContent);
+  const configs = useQuery(() => call('providers.list', undefined), [], exceptProjectContent);
   const online = (configs.data ?? []).some((c) => c.enabled && c.capability === 'transcription' && !c.embedded);
   const local = (engine.data && engine.data.state !== 'not_installed') || (configs.data ?? []).some((c) => c.enabled && c.capability === 'transcription' && c.embedded);
   const kind: 'local' | 'online_only' | 'none' = local ? 'local' : online ? 'online_only' : 'none';
