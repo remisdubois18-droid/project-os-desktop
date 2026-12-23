@@ -4,6 +4,8 @@
  */
 import type { ProjectfolderApi } from '../../../core/contracts/api/projectfolder';
 import { attachProjectFolders } from '../../workspace/project-folders';
+import { pendingWritesOf } from '../../workspace/pending-writes';
+import { ATTACHMENT_LINE } from './access';
 import { inBackground } from '../../shared/call-place';
 import { sharedFolders } from '../../shared/folders';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -41,6 +43,7 @@ export const projectfolderModule: BackendModule = {
   onSessionOpen: (session) => {
     const service = projectFolderService(session);
     attachProjectFolders(session.db, service.access);
+    pendingWritesOf(session).handle(ATTACHMENT_LINE, (line, writes) => service.access.settleCopy(line, writes));
     inBackground(() => void service.atOpen().catch(() => undefined));
   },
   purgeItemData: (session, { projectId, itemIds }) => {

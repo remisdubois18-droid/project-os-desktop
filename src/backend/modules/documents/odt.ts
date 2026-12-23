@@ -17,7 +17,7 @@ import { attr, rootElement, serializeXml, type XmlDocument } from '../../../core
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { capSheetRows, odsListRowProblems, readOdsSheets, sheetPreviewLines } from '../../../core/spreadsheets/ods';
 import { PosError } from '../../../core/contracts/errors';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from '../../util/fs';
 import { basename } from 'node:path';
 import { writeFileAtomic } from '../../util/files';
 import type { DocumentFormatAdapter } from './adapters';
