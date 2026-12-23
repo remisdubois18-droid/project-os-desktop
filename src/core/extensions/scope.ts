@@ -30,10 +30,29 @@ export interface ItemLookup {
   item(id: string): { projectId: string; typeKey: string } | undefined;
 }
 
+/** Seul projet qu'une portée peut couvrir ; `null` si elle en couvre plusieurs (l'espace, un type sans projet) ou si son objet n'existe plus. */
+export function scopeProject(scope: ExtensionScope, lookup: ItemLookup): string | null {
+  if (scope.kind === 'workspace') return null;
+  return scope.projectId ?? (scope.kind === 'object' ? lookup.item(scope.objectId)?.projectId : undefined) ?? null;
+}
+
+/**
+ * Accords de lecture qui ouvrent quelque chose à une extension reliée au réseau (FDP-12, choix du propriétaire du 23/12/2026 :
+ * « Un seul projet à la fois »). Une portée qui couvre plusieurs projets n'ouvre rien ; des portées sur des projets différents
+ * n'ouvrent rien non plus, faute de savoir laquelle est voulue.
+ */
+export function oneProjectScopes(scopes: readonly ExtensionScope[], lookup: ItemLookup): ExtensionScope[] {
+  const placed = scopes.flatMap((scope) => {
+    const project = scopeProject(scope, lookup);
+    return project === null ? [] : [{ scope, project }];
+  });
+  return new Set(placed.map((p) => p.project)).size === 1 ? placed.map((p) => p.scope) : [];
+}
+
 /** Vrai si `inner` est contenue dans `outer` (plafond des accords). */
 export function scopeContains(outer: ExtensionScope, inner: ExtensionScope, lookup: ItemLookup): boolean {
   if (outer.kind === 'workspace') return true;
-  const innerProject = inner.kind === 'workspace' ? null : inner.kind === 'project' ? inner.projectId : inner.projectId ?? (inner.kind === 'object' ? lookup.item(inner.objectId)?.projectId : undefined) ?? null;
+  const innerProject = scopeProject(inner, lookup);
   switch (outer.kind) {
     case 'project':
       return innerProject === outer.projectId;

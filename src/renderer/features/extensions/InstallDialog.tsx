@@ -10,7 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { EMPTY_GRANT, GrantFields, toGrant, type GrantDraft } from './CodePanel';
+import { EMPTY_GRANT, GrantFields, isOneProjectRead, toGrant, type GrantDraft } from './CodePanel';
 import { grantText } from '../../../core/extensions/permissions';
 import { formatFingerprint } from '../../../core/extensions/signature';
 import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, signatureText } from './labels';
@@ -144,6 +144,7 @@ function PermissionConsent({
               <GrantFields
                 idPrefix={`consent-${r.permission}`}
                 permission={r.permission}
+                requested={inspection.manifest?.permissions ?? []}
                 projects={projects.data ?? []}
                 declaredHosts={inspection.manifest?.network?.hosts ?? []}
                 value={c.draft}
@@ -161,12 +162,15 @@ function PermissionConsent({
           </p>
           {inspection.existingGrants.map((g) => {
             // EC-53, LN4-2 : version qui déclare relayer une IA → « Appliquer sans confirmation » retiré quoi qu'il arrive.
-            const dropped = g.permission === 'data.apply' && inspection.manifest?.relaysAiOutput === true;
+            const ai = g.permission === 'data.apply' && inspection.manifest?.relaysAiOutput === true;
+            // FDP-12 : lecture de plusieurs projets, retirée d'une extension reliée au réseau.
+            const wide = isOneProjectRead(g.permission, inspection.manifest?.permissions ?? []) && (g.scope?.kind === 'workspace' || (g.scope?.kind === 'type' && !g.scope.projectId));
+            const dropped = ai || wide;
             return (
               <label key={g.id} className="extension-unsigned">
                 <input type="checkbox" checked={!dropped && keep.has(g.id)} disabled={dropped} onChange={(e) => onKeep(g.id, e.target.checked)} /> Reconduire « {g.permission} » —{' '}
                 {grantText(g)}
-                {dropped && <span className="text-warning"> — sera retiré (sortie d’IA relayée)</span>}
+                {dropped && <span className="text-warning"> — sera retiré ({ai ? 'sortie d’IA relayée' : 'un seul projet à la fois'})</span>}
               </label>
             );
           })}
@@ -224,7 +228,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
     try {
       const grants = Object.entries(choices)
         .filter(([, c]) => c.granted)
-        .map(([permission, c]) => toGrant(permission, c.draft)!);
+        .map(([permission, c]) => toGrant(permission, c.draft, inspection.manifest?.permissions ?? [])!);
       const r = await call('extensions.install', {
         path: inspection.path,
         checksum: inspection.checksum,
@@ -249,7 +253,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
         <>
           <Button disabled={busy} onClick={onClose}>Annuler</Button>
           {inspection ? (
-            <Button variant="primary" disabled={busy || !inspection.installable || (inspection.requiresUnsignedConsent && !acceptUnsigned) || (inspection.requiresKeyApproval && (!approveKey || !approveName.trim())) || Object.entries(choices).some(([permission, c]) => c.granted && !toGrant(permission, c.draft))} onClick={() => void install()}>
+            <Button variant="primary" disabled={busy || !inspection.installable || (inspection.requiresUnsignedConsent && !acceptUnsigned) || (inspection.requiresKeyApproval && (!approveKey || !approveName.trim())) || Object.entries(choices).some(([permission, c]) => c.granted && !toGrant(permission, c.draft, inspection.manifest?.permissions ?? []))} onClick={() => void install()}>
               Installer l’extension
             </Button>
           ) : (
