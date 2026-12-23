@@ -24,6 +24,11 @@ export interface KeptContents {
    */
   lend<T>(content: { sha256: string; fileName: string }, use: (path: string) => Promise<T>): Promise<T>;
   /**
+   * Copies en clair de plusieurs contenus, le temps de `use`, chacune à son chemin `rel` (séparateurs « / ») sous la racine donnée. `unread` :
+   * les `rel` dont le contenu est absent ou abîmé, sans copie.
+   */
+  lendTree<T>(contents: readonly { sha256: string; rel: string }[], use: (root: string, unread: readonly string[]) => Promise<T>): Promise<T>;
+  /**
    * Copie en clair, en lecture seule, à ouvrir avec le logiciel du poste. Nul ne sait quand il a fini : elle reste dans le dossier privé du
    * poste jusqu'à la fermeture ou au verrouillage de l'Espace de travail. La même copie sert tant qu'elle est intacte.
    */

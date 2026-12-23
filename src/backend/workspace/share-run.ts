@@ -166,6 +166,7 @@ class ShareRun<T> {
   /** Ce que le geste inscrit au Journal : les projets et les éléments qu'il touche. */
   private about: Owners = { projects: [], items: [] };
   private readonly at: string;
+  private readonly documents: string | null;
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -176,6 +177,7 @@ class ShareRun<T> {
   ) {
     const workspace = s.info.directory;
     this.at = s.now();
+    this.documents = documentsFolderOf(s.db);
     this.traffic = shareTrafficOf(s);
     this.view = new ShareView(roots, workspace, [PASSAGE_DIR, PENDING_WRITES_DIR].map((d) => join(workspace, d)), dir, new Date(this.at), bring !== undefined);
   }
@@ -196,7 +198,12 @@ class ShareRun<T> {
       const tried = await this.rehearse();
       if ('done' in tried) {
         // Le reste d'un enregistrement coupé peut occuper la place : c'est lui que la personne doit libérer.
-        if ('error' in tried.done && PosError.is(tried.done.error) && tried.done.error.code === 'CONFLICT') this.requireSettled(writes, (path) => this.view.saw(path));
+        if ('error' in tried.done && PosError.is(tried.done.error) && tried.done.error.code === 'CONFLICT') {
+          this.requireSettled(writes, (path) => this.view.saw(path));
+          // Le reste de cet enregistrement occupe la place, et rien ne dit qu'il est à nous.
+          const strange = writes.strangeOn((path) => this.view.saw(path));
+          if (strange !== null) throw new PosError('CONFLICT', notRecognized(strange));
+        }
         return this.give(tried.done);
       }
       const done = await this.traffic.write(tried.planned.shared.map((e) => this.view.shareOf(e.path)!.location), this.s.inBatch, async () => {
@@ -265,6 +272,8 @@ class ShareRun<T> {
   /** L'Espace de travail a pu se fermer pendant une attente. Ce qui est déjà posé se règle à l'ouverture suivante. */
   private requireOpen(): void {
     if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail a été fermé pendant cette opération : rien n’a été enregistré.');
+    // Le dossier des documents vient d'être changé : la vue tient l'ancien.
+    if (documentsFolderOf(this.s.db) !== this.documents) throw new PosError('CONFLICT', MOVED);
   }
 
   private lastEvent(): number {
@@ -450,6 +459,9 @@ class ShareRun<T> {
     }
   }
 }
+
+const notRecognized = (path: string): string =>
+  `L’enregistrement coupé de « ${basename(path)} » n’est pas remis en ordre : ce dossier n’est pas reconnu comme celui d’avant la coupure. En attendant, vous pouvez lire et exporter ce document.`;
 
 const isSystem = (e: unknown): e is NodeJS.ErrnoException => e instanceof Error && typeof (e as NodeJS.ErrnoException).code === 'string';
 

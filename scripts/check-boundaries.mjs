@@ -117,6 +117,42 @@ const DECLARED_EXCEPTIONS = [
     names: ['OAuthError', 'refreshTokens', 'startAuthorization', 'OAuthProvider', 'OAuthTokens', 'PendingAuthorization'],
   },
   { from: 'backend/modules/providers/chatgpt-account.ts', to: 'backend/modules/connectors/oauth-browser.ts', names: ['openAuthorization', 'OAuthBrowser'] },
+  // D-490 : accès directs au disque dans un fichier qui connaît le chemin d'un dossier partagé (règle `HOLDS_SHARED_PATH`). Tous ceux-ci ne
+  // touchent que le poste, sauf les sauvegardes, dites plus bas.
+  // Ouverture de l'Espace de travail, carnet des écritures et vue : fichiers de l'Espace de travail et dossiers provisoires du poste.
+  { from: 'backend/app/backend-app.ts', to: 'node:fs', names: ['existsSync'] },
+  { from: 'backend/workspace/manager.ts', to: 'node:fs', names: ['chmodSync', 'existsSync', 'mkdirSync', 'readdirSync', 'rmSync', 'statSync'] },
+  { from: 'backend/workspace/pending-writes.ts', to: 'node:fs', names: ['createReadStream', 'createWriteStream', 'existsSync', 'mkdirSync', 'readdirSync', 'readFileSync', 'renameSync', 'rmSync', 'writeFileSync'] },
+  { from: 'backend/workspace/pending-writes.ts', to: 'node:fs/promises', names: ['open'] },
+  { from: 'backend/workspace/share-run.ts', to: 'node:fs', names: ['chmodSync', 'copyFileSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'renameSync', 'rmSync'] },
+  // Fichier de projet choisi, déjà apporté sur le poste ; fichiers de l'Espace de travail.
+  { from: 'backend/modules/projectfile/read.ts', to: 'node:fs', names: ['constants', 'Stats'] },
+  { from: 'backend/modules/projectfile/read.ts', to: 'node:fs/promises', names: ['FileHandle', 'lstat', 'open'] },
+  { from: 'backend/modules/projectfile/file-states.ts', to: 'node:fs/promises', names: ['stat'] },
+  // Originaux gardés dans l'Espace de travail, et dossiers provisoires du poste.
+  { from: 'backend/modules/projectfolder/originals.ts', to: 'node:fs/promises', names: ['mkdir', 'readdir', 'unlink'] },
+  { from: 'backend/modules/projectfolder/service.ts', to: 'node:fs/promises', names: ['mkdir', 'mkdtemp', 'rm', 'writeFile'] },
+  // Texte du programme écrit dans un dossier provisoire du poste, qui n'y lit et n'y pose que ses propres fichiers (sources et essais).
+  { from: 'backend/modules/documents/xlsb.ts', to: 'node:fs', names: ['readFileSync', 'writeFileSync'] },
+  // Sauvegardes : elles lisent encore elles-mêmes le dossier des documents, après l'avoir essayé (docs/conception/DOSSIER_PARTAGE_ACCES.md).
+  {
+    from: 'backend/modules/backup/archive.ts',
+    to: 'node:fs',
+    names: ['closeSync', 'existsSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'openSync', 'readdirSync', 'readFileSync', 'rmdirSync', 'rmSync', 'statfsSync', 'statSync', 'writeFileSync'],
+  },
+  { from: 'backend/modules/backup/archive.ts', to: 'node:fs/promises', names: ['open', 'rename'] },
+  {
+    from: 'backend/modules/backup/damaged-files.ts',
+    to: 'node:fs',
+    names: ['chmodSync', 'closeSync', 'fstatSync', 'fsyncSync', 'lstatSync', 'mkdirSync', 'openSync', 'readSync', 'realpathSync', 'renameSync', 'unlinkSync', 'writeSync'],
+  },
+  { from: 'backend/modules/backup/index.ts', to: 'node:fs', names: ['existsSync', 'mkdirSync', 'readdirSync', 'rmSync', 'statSync'] },
+  {
+    from: 'backend/modules/backup/project-dossier.ts',
+    to: 'node:fs',
+    names: ['closeSync', 'constants', 'existsSync', 'fstatSync', 'fsyncSync', 'mkdirSync', 'openSync', 'readdirSync', 'renameSync', 'rmdirSync', 'rmSync', 'writeSync'],
+  },
+  { from: 'backend/workspace/shared-documents-diagnostic.ts', to: 'node:fs', names: ['statSync'] },
 ];
 // `--exceptions <fichier.json>` remplace la liste (essais du script seulement, sur un arbre témoin).
 const exceptionsArg = process.argv.indexOf('--exceptions');
@@ -146,6 +182,13 @@ function exceptionAllows(statement, fromFile, toFile) {
   }
   return allowed;
 }
+
+// D-490 : un serveur coupé fige tout appel direct au disque. Un fichier de la partie locale qui sait où est un dossier partagé (il se sert
+// d'une de ces fonctions, ou il est d'un module qui range des fichiers là) passe par `backend/shared/`, ou par `backend/util/fs.ts`, qui lit
+// et écrit sur la vue d'un geste ; jamais par `node:fs`, sauf exception nominative, contrôlée comme les autres.
+const SHARED_PATH_SOURCES = /\b(?:documentsFolderOf|resolveDocumentPath|sharedDocumentPath|attachmentReadPath|projectFoldersOf|shareRootsOf|shareRootOf)\b/;
+const SHARED_PATH_MODULES = /^backend\/modules\/(?:documents|projectfile|projectfolder)\//;
+const holdsSharedPath = (file, code) => file.startsWith('backend/') && !file.startsWith('backend/shared/') && (SHARED_PATH_MODULES.test(file) || SHARED_PATH_SOURCES.test(code));
 
 function walk(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -189,6 +232,9 @@ for (const file of walk(ROOT)) {
     const spec = m[1] ?? m[2] ?? m[3] ?? m[4];
     const statement = m[0].replace(/^[;{}]/, '');
     const where = relative('.', file);
+    if (/^(?:node:)?fs(?:\/promises)?$/.test(spec) && !typesOnly(statement) && holdsSharedPath(segments(file).join('/'), code) && !exceptionAllows(statement, segments(file).join('/'), spec)) {
+      errors.push(`${where} : accès direct au disque (« ${spec} ») dans un fichier qui connaît un dossier partagé ; passer par backend/shared ou backend/util/fs.ts (D-490)`);
+    }
     if (spec.startsWith('.')) {
       if (guideTextAllowed(layer, segments(file).join('/'), spec, file)) continue;
       const target = resolve(dirname(file), spec);
@@ -252,7 +298,7 @@ for (const path of paths) {
 // Exceptions mortes : fichier absent, passage plus emprunté, ou nom permis que plus aucun import ne lit.
 for (const rule of MODULE_IMPORT_EXCEPTIONS) {
   const label = `exception ${rule.from} → ${rule.to}`;
-  const absent = [rule.from, rule.to].filter((f) => !existsSync(join(ROOT, ...f.split('/'))));
+  const absent = [rule.from, rule.to].filter((f) => !f.startsWith('node:') && !existsSync(join(ROOT, ...f.split('/'))));
   if (absent.length > 0) {
     errors.push(`${label} : fichier absent (${absent.join(', ')}) ; retirer l'exception de scripts/check-boundaries.mjs`);
     continue;

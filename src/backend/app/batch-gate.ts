@@ -69,6 +69,16 @@ export class BatchGate {
     return this.open !== null || this.beginning || this.working > 0;
   }
 
+  /** Travail d'un appel hors de la file (fichier apporté d'un serveur, export posé là-bas) : l'espace ne se verrouille pas pendant ce temps. */
+  async busyWith<T>(work: () => Promise<T>): Promise<T> {
+    this.working += 1;
+    try {
+      return await work();
+    } finally {
+      this.working -= 1;
+    }
+  }
+
   /**
    * Fait passer un appel de l'écran par la porte : `batchId` marqué → dans le lot (refus s'il n'est plus ouvert) ; sinon
    * l'appel attend qu'aucun lot ne soit ouvert. `batch.commit` et `batch.abort` passent toujours (leur gestionnaire

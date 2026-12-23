@@ -8,7 +8,7 @@
 import type * as Fs from 'node:fs';
 import type * as Promesses from 'node:fs/promises';
 
-export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; /** Le serveur ne connaît pas les liens physiques. */ sansLien: boolean; appels: string[]; /** Appels venus d'ailleurs que du programme à part (`src/backend/shared`). */ directs: string[] } = {
+export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; /** Le serveur ne connaît pas les liens physiques. */ sansLien: boolean; appels: string[]; /** Appels du produit venus d'ailleurs que du programme à part (`src/backend/shared`). */ directs: string[]; /** Ces appels-là échouent. */ directsRefuses: boolean } = {
   racine: '',
   coupe: false,
   coupeAu: 0,
@@ -16,21 +16,33 @@ export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième app
   sansLien: false,
   appels: [],
   directs: [],
+  directsRefuses: false,
 };
 
 export function retablirPartage(): void {
-  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', sansLien: false, appels: [], directs: [] });
+  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', sansLien: false, appels: [], directs: [], directsRefuses: false });
 }
 
 const erreur = (code: string, syscall: string, path: string) => Object.assign(new Error(`${code}: ${syscall} '${path}'`), { code, syscall, path });
-const PAR_CHEMIN = ['accessSync', 'chmodSync', 'copyFileSync', 'linkSync', 'lstatSync', 'mkdirSync', 'openSync', 'readdirSync', 'readFileSync', 'realpathSync', 'renameSync', 'rmSync', 'rmdirSync', 'statSync', 'unlinkSync', 'writeFileSync'] as const;
+const PAR_CHEMIN = ['accessSync', 'chmodSync', 'copyFileSync', 'linkSync', 'lstatSync', 'mkdirSync', 'openSync', 'opendirSync', 'createReadStream', 'createWriteStream', 'readdirSync', 'readFileSync', 'realpathSync', 'renameSync', 'rmSync', 'rmdirSync', 'statSync', 'unlinkSync', 'utimesSync', 'writeFileSync'] as const;
 const PAR_DESCRIPTEUR = ['closeSync', 'fchmodSync', 'fstatSync', 'fsyncSync', 'readSync', 'writeSync', 'writeFileSync'] as const;
 
 const dessous = (v: unknown): v is string => partage.racine !== '' && typeof v === 'string' && (v === partage.racine || v.startsWith(`${partage.racine}/`) || v.startsWith(`${partage.racine}\\`));
 
+/** Un appel du produit hors du programme à part ; ceux de l'essai lui-même ne comptent pas. */
+const direct = (nom: string, sur: string): void => {
+  const avant = Error.stackTraceLimit;
+  Error.stackTraceLimit = 60;
+  const lignes = (new Error().stack ?? '').split('\n').filter((l) => /[\\/]src[\\/]/.test(l) && !/node_modules/.test(l));
+  Error.stackTraceLimit = avant;
+  if (lignes.length === 0 || lignes.some((l) => /[\\/]src[\\/]backend[\\/]shared[\\/]/.test(l))) return;
+  partage.directs.push(partage.directsRefuses ? `${nom} ${sur} ${lignes.slice(0, 5).map((l) => l.trim().replace(/^at .*[\\/](src[\\/].*?)\)?$/, '$1')).join(' < ')}` : `${nom} ${sur}`);
+  if (partage.directsRefuses) throw erreur('EACCES', nom, sur);
+};
+
 const passe = (nom: string, sur: string): void => {
   partage.appels.push(nom);
-  if (!/[\\/]src[\\/]backend[\\/]shared[\\/]/.test(new Error().stack ?? '')) partage.directs.push(`${nom} ${sur}`);
+  direct(nom, sur);
   if (partage.coupeAu > 0 && partage.appels.length >= partage.coupeAu) partage.coupe = true;
   if (partage.coupe) throw erreur('UNKNOWN', nom, sur);
 };
@@ -91,7 +103,10 @@ export function partageFs(real: typeof Fs): typeof Fs {
   };
   Object.assign(faux.realpathSync as object, { native: natif });
   // `existsSync` ne lève jamais : il dit « absent » d'un partage coupé, comme le vrai.
-  faux.existsSync = (p: string) => !(dessous(p) && partage.coupe) && real.existsSync(p);
+  faux.existsSync = (p: string) => {
+    if (dessous(p)) direct('existsSync', p);
+    return !(dessous(p) && partage.coupe) && real.existsSync(p);
+  };
   faux.default = faux;
   return faux as unknown as typeof Fs;
 }

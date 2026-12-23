@@ -8,7 +8,8 @@ Format des fichiers de `files/.contents/` (D-500). Choix et mesures : [MAGASIN_C
 - 32 octets tirés au sort, et un identifiant, dans la ligne `cle_du_magasin` de `workspace_meta`. Tirés par la migration
   `core.0023_stored_contents`, donc avant le premier fichier chiffré.
 - Jamais dans un export, un fichier de projet ou la copie d'un projet (`isSecretRow`). Présente dans une sauvegarde complète.
-- Indépendante du mot de passe, de la clé de la base et de la clé de secours : les changer ne touche à aucun fichier.
+- Indépendante du mot de passe, de la clé de la base et de la clé de secours : les changer ne touche à aucun fichier. Une
+  sauvegarde d'avant ce changement porte donc la même clé, et ouvre encore les fichiers à qui a accès au dossier.
 - Absente, elle n'est jamais remplacée par une neuve : l'erreur est dite, et la sauvegarde est le recours.
 - Espace de travail sans mot de passe : la base est en clair, la clé s'y lit.
 

@@ -26,7 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding, DocumentDetail } from '../../src/core/contracts/api/documents';
 import { PosError } from '../../src/core/contracts/errors';
-import { COPY_PLACE } from '../../src/backend/modules/documents/service-support';
+import { COPY_PLACE } from '../../src/backend/util/place';
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import { READ_TOOL_MAX_BYTES } from '../../src/backend/modules/documents/package';
 import { ImportService } from '../../src/backend/modules/imports/service';

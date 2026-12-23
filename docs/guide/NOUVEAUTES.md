@@ -587,8 +587,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
 - Documents : chaque nouvelle version et chaque nouveau modèle sont maintenant chiffrés dans l’Espace de travail. Le document en cours s’ouvre
   toujours avec Word. Avec un dossier des documents commun, les versions rangées dans ce dossier restent lisibles par tous ceux qui y ont accès.
+- Les sections OneNote reçues et les classeurs exportés en Excel binaire (XLSB) sont traités à part, comme les PDF : ni réseau,
+  ni accès aux autres fichiers de l’ordinateur. Un fichier piégé qui bloque la lecture est arrêté tout seul.
 - La clé de secours imprimée ouvre aussi les sauvegardes faites après sa création, même sur un ordinateur neuf. Gardez la feuille loin
   des sauvegardes : qui trouve les deux peut tout lire.
+- Fichier choisi, export ou dossier des documents changé pendant qu’un serveur est muet : Project OS le dit et ne se fige plus.
+  Un dossier à moitié copié n’est jamais utilisé : l’ancien reste en place. S’il est introuvable, Project OS le demande avant d’en changer.
+- Enregistrement coupé sur un dossier partagé : il est aussi remis en ordre sur les serveurs qui changent la date de leurs dossiers.
+  En attendant, le document se lit et s’exporte toujours.
 
 ## 0.9.0
 
