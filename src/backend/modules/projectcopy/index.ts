@@ -7,7 +7,7 @@ import type { ProjectcopyApi } from '../../../core/contracts/api/projectcopy';
 import { PosError } from '../../../core/contracts/errors';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { stationIdIn } from '../../workspace/lock';
-import { ASIDE_TABLE, FILES_ASIDE_TABLE, purgeAside, ROWS_ASIDE_TABLE, settleAsideFiles } from '../../workspace/aside-events';
+import { ASIDE_TABLE, FILES_ASIDE_TABLE, purgeAside, ROWS_ASIDE_TABLE } from '../../workspace/aside-events';
 import { attachProjectKeys } from '../../workspace/project-keys';
 import type { WorkspaceSession } from '../../workspace/session';
 import { projectFolderService } from '../projectfolder/index';
@@ -88,10 +88,7 @@ export const projectcopyModule: BackendModule = {
     };
     inBackground(() => void keys.atOpen().catch(() => undefined));
   },
-  onWorkspaceReady: (session, ctx) => {
-    settleAsideFiles(session);
-    projectCopiesOf(session, ctx).start();
-  },
+  onWorkspaceReady: (session, ctx) => projectCopiesOf(session, ctx).start(),
   beforeClose: async (session, hurry) => live.get(session)?.settle(hurry ? COPY_TIMES.lockMs : COPY_TIMES.closeMs),
   purgeItemData: (session, { projectId, itemIds }) => purgeAside(session.db, projectId, itemIds),
   /**

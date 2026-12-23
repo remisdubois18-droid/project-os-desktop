@@ -88,7 +88,7 @@ describe('textes de « Ouvrir le projet d’un dossier »', () => {
     expect(new Set(said).size).toBe(said.length);
     expect(T.openedLines(states.split).join(' ')).toContain('des deux côtés');
     // Une suite qui retire quelque chose d'ici n'est pas annoncée sans perte.
-    expect(T.openedLines(states.nextChanging)[0]).not.toContain('Rien');
+    expect(T.openedLines(states.nextChanging)[0]).toContain('Lisez');
     // Une copie qui ne peut pas être reprise n'est pas annoncée comme telle.
     expect(T.openedLines(opened({ continuations: [{ ...copy, problems: ['Version'] }] }))[0]).toContain('Aucune copie');
     expect(T.openedLines(opened({ hereAt: 'HIER', continuations: [{ ...copy, relation: 'next', problems: ['Version'] }] }))[0]).toContain('ne peut pas être reprise');

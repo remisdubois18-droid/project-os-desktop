@@ -9,6 +9,7 @@
  *
  * Aucun fichier de la personne n'est copié ni déplacé : ceux du dossier sont rattachés au projet.
  */
+import { basename, dirname, join } from 'node:path';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import {
@@ -35,8 +36,11 @@ import { judgeMotive, summarizeAbsence, type AbsenceEvent, type AbsenceSummary }
 import { notCarriedText } from '../../../core/domain/sharing-text';
 import { plural } from '../../../core/domain/text';
 import type { SecretStore } from '../../app/secrets';
-import { asideEvents, comesBack, liveEvent, settleAsideFiles } from '../../workspace/aside-events';
-import { checkFileOnDisk, documentsFolderOf, writeDeclaredLost } from '../../workspace/integrity';
+import { awayFromQueue } from '../../shared/call-place';
+import { sharedFolders } from '../../shared/folders';
+import { locationOf } from '../../shared/location';
+import { asideEvents, comesBack, forgetFileAside, leavesPlace, liveEvent, returningVersions, settleAsideFiles } from '../../workspace/aside-events';
+import { checkFileOnDisk, documentsFolderOf, sharedDocumentPath, writeDeclaredLost } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { applyProjectFile } from '../projectfile/apply';
 import type { ReadFile } from '../projectfile/read';
@@ -48,6 +52,7 @@ import { verifyProjectFile, type Verified } from '../projectfile/verify';
 import type { BoundFile } from '../projectfolder/bind';
 import type { ProjectFolderService, ShownFolder } from '../projectfolder/service';
 import { trackedFiles, type TrackedFile } from '../projectfolder/tracked';
+import { removePendingFiles } from '../trash/pending-files';
 import type { BackendModule } from '../types';
 import { buildProjectCopy, copyJudge } from './copy';
 import type { ProjectCopies } from './deposit';
@@ -448,7 +453,11 @@ export class ProjectTakeOver {
       .all<Version>(VERSIONS, projectId)
       .filter((v) => !before.has(versionKey(v)))
       .map((v) => ({ table: 'document_versions', path: v.path, sha256: v.sha256, size: Number(v.size) }))
-      .filter((f) => ['missing', 'altered'].includes(checkFileOnDisk(info.directory, f) ?? '') && !comesBack(db, info.directory, f));
+      .filter((f) => {
+        // Un fichier abîmé, lui, reste signalé.
+        const found = checkFileOnDisk(info.directory, f);
+        return (found === 'missing' || (found === 'altered' && leavesPlace(db, info.directory, f.path))) && !comesBack(db, info.directory, f);
+      });
     writeDeclaredLost(this.s.db, ...missing.map((f) => ({ ...f, declaredAt: this.s.now() })));
     return missing.length;
   }
@@ -456,8 +465,9 @@ export class ProjectTakeOver {
   /** Après la transaction, le projet est repris. Ce qui suit se rattrape tout seul : un dossier parti entre-temps ne le défait pas. */
   private async settle(shown: ShownFolder, bound: readonly BoundFile[]): Promise<Pick<FolderTaken, 'projectId' | 'projectName' | 'missing' | 'unsettled'>> {
     const { projectId } = shown.marker;
-    settleAsideFiles(this.s);
-    let unsettled: string | null = null;
+    settleAsideFiles(this.s.db, this.s.info.directory, () => this.s.requireLockOwned());
+    removePendingFiles(this.s);
+    let unsettled = await this.returnToShared(projectId);
     try {
       await this.folders.settleIn(projectId);
     } catch (e) {
@@ -468,6 +478,24 @@ export class ProjectTakeOver {
     await this.copies.mark(this.target(shown));
     this.folders.access.requireOpen();
     return { projectId, projectName: this.s.projects.get(projectId).name, missing: bound.filter((f) => !f.found).map((f) => f.label), unsettled };
+  }
+
+  /** Dossier de documents commun réglé depuis la mise de côté (D-33) : une version qui revient y est déposée, sans rien y remplacer. */
+  private async returnToShared(projectId: string): Promise<string | null> {
+    const { db, info } = this.s;
+    const folder = documentsFolderOf(db);
+    if (folder === null) return null;
+    let left = 0;
+    for (const { path, origin } of returningVersions(db, projectId)) {
+      const target = sharedDocumentPath(db, info.directory, origin);
+      const args = { source: join(info.directory, ...path.split('/')), dir: dirname(target), name: basename(target), create: true };
+      const placed = await awayFromQueue(() => sharedFolders.ask(locationOf(folder), folder, 'depositNew', args)).catch(() => null);
+      this.folders.access.requireOpen();
+      if (placed === 'written') forgetFileAside(db, path);
+      // « taken » : un fichier y est déjà, peut-être celui d'un dépôt dont la réponse s'est perdue. La note reste, rien n'est remplacé.
+      else if (placed !== 'taken') left += 1;
+    }
+    return left === 0 ? null : `${plural(left, 'version de document n’a pas pu être remise', 'versions de documents n’ont pas pu être remises')} dans le dossier des documents. Rien n’est perdu : rebranchez ce dossier, puis reprenez de nouveau ce projet.`;
   }
 
   /* ------------------------------------------------------------------ Dossier, pour une reprise en cours */

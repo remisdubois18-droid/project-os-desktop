@@ -2,7 +2,7 @@
  * D-485, chantier `reprise-projet`, demande A : reprendre un projet depuis son dossier. Vrais Espaces de travail, chacun avec son
  * application, ses réglages et son coffre ; un vrai dossier temporaire tient lieu de partage. Aucun vrai serveur de fichiers ici.
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -12,7 +12,8 @@ import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
 import { keyFileWithPassword, parseKeyFile, serializeKeyFile } from '../../src/backend/modules/projectcopy/key-file';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
-import { ASIDE_TABLE } from '../../src/backend/workspace/aside-events';
+import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
+import { ASIDE_TABLE, settleAsideFiles } from '../../src/backend/workspace/aside-events';
 import { findOrphanFiles } from '../../src/backend/workspace/orphan-files';
 import { parseProjectCopyName, projectKeyFileName, type FolderChoice, type FolderOpened, type FolderProof, type FolderTaken } from '../../src/core/contracts/project-copy';
 import { PROJECT_FOLDER_MARKER } from '../../src/core/contracts/project-folder';
@@ -562,6 +563,14 @@ describe('ce que l’autre suite n’a pas', () => {
     const id = await sharedDocument();
     const { db } = a.app.requireSession();
     db.run("INSERT INTO meeting_private_notes (meeting_id, agenda_id, text, updated_at) VALUES (?, 'g', 'Note privée', '2026-12-22T10:00:00.000Z')", id);
+    const place = join(a.app.requireSession().info.directory, 'files', 'documents', id);
+    // Une version gardée à part du même document part avec lui.
+    mkdirSync(join(place, 'versions'), { recursive: true });
+    mkdirSync(join(place, 'a-part'), { recursive: true });
+    const old = sql<{ path: string }>(a.app, 'SELECT relative_path AS path FROM document_versions WHERE document_id = ?', id)[0]!.path;
+    const aside = `files/documents/${id}/a-part/essai`;
+    for (const path of [old, aside]) writeFileSync(join(a.app.requireSession().info.directory, path), 'Première version');
+    db.run("INSERT INTO project_files_aside (path, of_project, sha256, origin, set_aside_at) VALUES (?, ?, ?, NULL, '2026-12-22T10:00:00.000Z')", aside, projectId, '0'.repeat(64));
     await erase(b, id);
     await deposit(b, projectId);
     const { opened } = await openAll(a, null);
@@ -569,6 +578,8 @@ describe('ce que l’autre suite n’a pas', () => {
     await take(a, null);
     expect(titles(a, projectId)).toEqual(['Commun', 'Par Bob']);
     expect(versions(a, id)).toEqual([]);
+    for (const path of [old, aside]) expect(existsSync(join(a.app.requireSession().info.directory, path)), path).toBe(false);
+    expect(sql(a.app, 'SELECT 1 FROM trash_pending_files')).toEqual([]);
     intact(a);
     // Une donnée du poste n'est pas effacée par la reprise ; elle part avec le projet.
     expect(sql(a.app, 'SELECT 1 FROM meeting_private_notes')).toHaveLength(1);
@@ -643,6 +654,115 @@ describe('ce que l’autre suite n’a pas', () => {
     await call(a, 'workspace.open', { directory: a.directory, password: SPACE_PW });
     expect(existsSync(join(info.directory, kept!.origin))).toBe(false);
     expect(readFileSync(join(info.directory, kept!.path), 'utf8')).toBe('Deux d’Alice');
+  });
+
+  /** Alice a repris la suite de Bob : sa version 2 est rangée à part. */
+  const twoSecondVersions = async () => {
+    const id = await sharedDocument();
+    await call(a, 'projectfolder.recover', { projectId });
+    await newVersion(a, id, 'Deux d’Alice');
+    await work(b, projectId, 'Encore Bob');
+    await deposit(b, projectId);
+    await take(a, null);
+    const { info, db } = a.app.requireSession();
+    const [kept] = sql<{ path: string; origin: string }>(a.app, 'SELECT path, origin FROM project_files_aside');
+    return { id, db, info, kept: join(info.directory, kept!.path), origin: join(info.directory, kept!.origin) };
+  };
+  const mineAgain = async () => {
+    await deposit(a, projectId);
+    return take(a, null, (o) => o.continuations.findIndex((c) => c.setAside));
+  };
+
+  it('fichier retenu pendant le rangement : une nouvelle version attend, sans jamais prendre sa place', async () => {
+    const { id, kept, origin } = await twoSecondVersions();
+    renameSync(kept, origin);
+    expect(await refusal(newVersion(a, id, 'Deux, après Bob'))).toMatchObject({ code: 'CONFLICT' });
+    expect(readFileSync(origin, 'utf8')).toBe('Deux d’Alice');
+    const { db, info } = a.app.requireSession();
+    settleAsideFiles(db, info.directory);
+    await newVersion(a, id, 'Deux, après Bob');
+    expect(readFileSync(kept, 'utf8')).toBe('Deux d’Alice');
+    expect(readFileSync(origin, 'utf8')).toBe('Deux, après Bob');
+  });
+
+  it('dossier de documents commun réglé entre-temps : la version qui revient y est déposée', async () => {
+    const { origin, info } = await twoSecondVersions();
+    const shared = join(env.root, 'documents-communs');
+    mkdirSync(shared);
+    await call(a, 'documents.setFolder', { folderPath: shared });
+    expect(await mineAgain()).toMatchObject({ unsettled: null });
+    const path = join(shared, origin.slice(join(info.directory, 'files', 'documents').length));
+    expect(readFileSync(path, 'utf8')).toBe('Deux d’Alice');
+    expect(sql(a.app, 'SELECT 1 FROM project_files_aside WHERE origin IS NOT NULL')).toEqual([]);
+  });
+
+  it('rangement coupé au retour de sa suite : la réouverture remet le fichier avant de vérifier les autres', async () => {
+    const { db, kept, origin } = await twoSecondVersions();
+    const [note] = sql<Record<string, string>>(a.app, 'SELECT * FROM project_files_aside');
+    await mineAgain();
+    expect(existsSync(kept)).toBe(false);
+    renameSync(origin, kept);
+    db.run('INSERT INTO project_files_aside (path, of_project, sha256, origin, set_aside_at) VALUES (?, ?, ?, ?, ?)', note!.path!, projectId, note!.sha256!, note!.origin!, note!.set_aside_at!);
+    await call(a, 'workspace.close');
+    await call(a, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    expect(readFileSync(origin, 'utf8')).toBe('Deux d’Alice');
+    expect(await call(a, 'backup.filesToCheck')).toEqual([]);
+  });
+
+  it('version abîmée avant la mise de côté : elle reste signalée quand sa suite revient', async () => {
+    const id = await sharedDocument();
+    await call(a, 'projectfolder.recover', { projectId });
+    await newVersion(a, id, 'Deux d’Alice');
+    const { info } = a.app.requireSession();
+    const [v] = sql<{ path: string }>(a.app, 'SELECT relative_path AS path FROM document_versions WHERE document_id = ? AND version = 2', id);
+    const at = join(info.directory, v!.path);
+    chmodSync(at, 0o644);
+    writeFileSync(at, 'Abîmé');
+    await work(b, projectId, 'Encore Bob');
+    await deposit(b, projectId);
+    await take(a, null);
+    expect(await mineAgain()).toMatchObject({ versionsLeft: 0 });
+    expect(await refusal(backUp(a, 'abimee'))).not.toBeNull();
+  });
+
+  const BASELINE = '5a1d3b0e-1c52-4f3e-8a77-0d1f6b8a9c21';
+  const baseline = (x: Station, change: string | null, items: readonly { id: string; title: string }[]) =>
+    x.app.requireSession().db.run("INSERT INTO project_baselines (id, project_id, number, label, change_id, captured_at, captured_by, snapshot) VALUES (?, ?, 1, 'Référence signée', ?, '2026-12-22T10:00:00.000Z', 'essai', ?)", BASELINE, projectId, change, JSON.stringify({ items }));
+
+  it('référence du planning : la suppression pour de bon y retire l’élément ; aucune autre retouche n’est acceptée', async () => {
+    const other = await work(b, projectId, 'Autre');
+    await deposit(b, projectId);
+    await take(a, null);
+    for (const x of [a, b]) baseline(x, common, [{ id: common, title: 'Commun' }, { id: other, title: 'Autre' }]);
+    await deposit(a, projectId);
+    await take(b, null);
+    await erase(b, common);
+    await deposit(b, projectId);
+    expect((await openAll(a, null)).opened.continuations).toMatchObject([{ relation: 'next', problems: [] }]);
+    const { db } = b.app.requireSession();
+    const relabel = (label: string) => db.transaction(() => withProtectionsLifted(db, () => db.run('UPDATE project_baselines SET label = ?', label)));
+    relabel('Référence falsifiée');
+    await work(b, projectId, 'Pour une copie neuve');
+    await deposit(b, projectId);
+    expect((await openAll(a, null)).opened.continuations[0]!.problems).toHaveLength(1);
+    relabel('Référence signée');
+    await work(b, projectId, 'Pour une autre copie neuve');
+    await deposit(b, projectId);
+    await take(a, null);
+    expect(sql(a.app, 'SELECT label, change_id AS change, snapshot FROM project_baselines')).toEqual([{ label: 'Référence signée', change: null, snapshot: JSON.stringify({ items: [{ id: other, title: 'Autre' }] }) }]);
+  });
+
+  it('point d’avancement supprimé pour de bon par l’autre : nommé avant la reprise', async () => {
+    const { id } = await call(b, 'report.create', { projectId, reportDate: '2026-12-01', weather: 'watch', weatherNote: '' });
+    await deposit(b, projectId);
+    await take(a, null);
+    await deposit(a, projectId);
+    await take(b, null);
+    await call(b, 'report.remove', { id });
+    await call(b, 'trash.purge', { projectId, targets: [{ kind: 'report', id }] });
+    await deposit(b, projectId);
+    const { opened } = await openAll(a, null);
+    expect(opened.continuations[0]!.warnings).toEqual(['Supprimé pour de bon dans cette copie : « Point d’avancement du 01/12/2026 ». Il disparaîtra aussi d’ici.']);
   });
 
   it('brouillon mis de côté : il part avec sa réunion supprimée pour de bon', async () => {
