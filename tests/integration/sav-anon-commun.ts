@@ -15,6 +15,7 @@ import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import type { SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 import type { SimulatedMail } from '../helpers/simulated/mail-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { debutDeMinute } from '../helpers/minute';
 
 export const PW = 'mot-de-passe-de-test';
 /** Adresse fictive de l'export anonymisé, entière. */
@@ -59,7 +60,7 @@ export interface Space {
  */
 export async function openSpace(opts: { before?: (app: BackendApp, projectId: string) => Promise<void> } = {}): Promise<Space> {
   const env = testEnv();
-  const app = env.makeApp({ secrets: new MemorySecretStore() });
+  const app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   await app.call('methods.importDefinition', { definition: hybride_1_0_0 });
   const projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'pret.hybride' })).id;

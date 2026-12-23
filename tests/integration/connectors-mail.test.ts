@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { debutDeMinute } from '../helpers/minute';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { createServer, type AddressInfo } from 'node:net';
 import { IMAP_MAX_RESPONSE_BYTES, MAIL_MAX_BYTES, imapClientOptions, imapList, imapProbe } from '../../src/backend/modules/connectors/mail-wire';
@@ -20,7 +21,7 @@ let env: TestEnv;
 let app: BackendApp;
 let wsDir: string;
 let projectId: string;
-/** Horloge de l'application fixée par un essai (MC14-M-2) ; sinon l'heure réelle. */
+/** Horloge de l'application fixée par un essai (MC14-M-2) ; sinon l'heure réelle, ramenée au début de la minute. */
 let clockAt: string | undefined;
 
 const MESSAGES = [
@@ -56,7 +57,8 @@ beforeEach(async () => {
   mail.mode = {};
   env = testEnv();
   clockAt = undefined;
-  app = env.makeApp({ clock: () => new Date(clockAt ?? Date.now()) });
+  const heure = debutDeMinute();
+  app = env.makeApp({ clock: () => (clockAt ? new Date(clockAt) : heure()) });
   wsDir = join(env.workspacesDir, 'ws');
   await app.call('workspace.create', { directory: wsDir, name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
@@ -659,7 +661,7 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     const store = new MemorySecretStore();
     env.cleanup();
     env = testEnv();
-    app = env.makeApp({ secrets: store, clock: () => new Date(clockAt ?? Date.now()) });
+    app = env.makeApp({ secrets: store, clock: debutDeMinute() });
     wsDir = join(env.workspacesDir, 'ws');
     await app.call('workspace.create', { directory: wsDir, name: 'WS' });
     projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;

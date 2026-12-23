@@ -17,6 +17,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { setOAuthBrowser } from '../../src/backend/modules/connectors/oauth-browser';
 import type { M365Account } from '../../src/core/contracts/api/connectors';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { debutDeMinute } from '../helpers/minute';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 
 let sim: SimulatedM365;
@@ -38,7 +39,7 @@ beforeEach(async () => {
   opened = [];
   openAnswer = true;
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore() });
+  app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
   // Processus principal simulé : la confirmation « Ouvrir <hôte> ? » répond `openAnswer`.
   app.registerHandlers(
     {

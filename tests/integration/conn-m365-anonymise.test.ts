@@ -11,6 +11,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { debutDeMinute } from '../helpers/minute';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 
 const PW = 'mot-de-passe-de-test';
@@ -34,7 +35,7 @@ afterAll(() => sim.close());
 beforeEach(async () => {
   sim.reset();
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore() });
+  app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
   const a = await app.call('connectors.m365Create', { label: 'Boîte de Noémie Durand', clientId: sim.clientId, tenant: sim.tenant, uses: { invitation: true, mail: true }, authority: sim.authority, graph: sim.graph });
