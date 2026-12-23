@@ -295,4 +295,64 @@ describe('deux postes', () => {
     renameSync(`${folder}-parti`, folder);
     expect(await call(b, 'projectcopy.take', params)).toMatchObject({ mode: 'created' });
   });
+
+  it('écriture coupée après la fiche : le dossier et l’Espace de travail reviennent à leur état d’avant', async () => {
+    const before = spaceFingerprint(b.app.requireSession().db);
+    const marker = readFileSync(join(folder, PROJECT_FOLDER_MARKER), 'utf8');
+    const disk = copies();
+    // La clé du dossier est inscrite en dernier, dans la transaction : elle refuse.
+    const { db } = b.app.requireSession();
+    db.exec("CREATE TEMP TRIGGER essai_coupe BEFORE INSERT ON main.project_copy_keys BEGIN SELECT RAISE(ABORT, 'essai de coupure'); END");
+    expect(await refusal(take(b, proof))).not.toBeNull();
+    db.exec('DROP TRIGGER essai_coupe');
+    expect(spaceFingerprint(db)).toBe(before);
+    expect(JSON.parse(readFileSync(join(folder, PROJECT_FOLDER_MARKER), 'utf8'))).toMatchObject({ workspaceId: (JSON.parse(marker) as { workspaceId: string }).workspaceId });
+    expect(copies()).toEqual(disk);
+    // Alice n'a rien perdu : elle dépose toujours, et Bob peut recommencer.
+    await work(a, projectId, 'Toujours Alice');
+    await deposit(a, projectId);
+    expect(await take(b, proof)).toMatchObject({ mode: 'created' });
+    expect(titles(b, projectId)).toEqual(['Par Alice', 'Toujours Alice']);
+  });
+
+  it('projet prêté ou à la corbeille ici : la reprise est refusée sans rien changer', async () => {
+    await take(b, proof);
+    await work(b, projectId, 'Par Bob');
+    await deposit(b, projectId);
+    const { db } = a.app.requireSession();
+    db.run("INSERT INTO project_relays (id, project_id, role, kind, state, offer_id, opened_at) VALUES ('r', ?, 'gave', 'lend', 'open', 'o', '2026-12-22T10:00:00.000Z')", projectId);
+    expect(await refusal(take(a, null))).toMatchObject({ code: 'CONFLICT', details: { reason: 'held' } });
+    db.run("DELETE FROM project_relays WHERE id = 'r'");
+    await call(a, 'projects.delete', { id: projectId, rev: (await call(a, 'projects.get', { id: projectId })).project.rev });
+    expect(await call(a, 'projectcopy.look', { folderPath: folder })).toMatchObject({ here: 'trash' });
+    const params = { folderPath: folder, proof: null, accepted: [], choice: { kind: 'here' }, seen: [], motive: 'Essai' };
+    expect(await refusal(call(a, 'projectcopy.take', params))).toMatchObject({ code: 'CONFLICT', details: { reason: 'held' } });
+  });
+
+  it('versions différentes : dit quoi mettre à jour, et rien n’est commencé', async () => {
+    const { db } = b.app.requireSession();
+    const removed = db.get<{ id: string }>('SELECT id FROM _migrations ORDER BY rowid DESC LIMIT 1')!;
+    db.run("UPDATE _migrations SET id = 'essai.9999' WHERE id = ?", removed.id);
+    const before = spaceFingerprint(db);
+    const { opened } = await openAll(b, proof);
+    expect(opened.continuations[0]!.problems.join(' ')).toMatch(/version .* de Project OS/);
+    expect(await refusal(take(b, proof))).toMatchObject({ code: 'CONFLICT', details: { reason: 'blocked' } });
+    expect(spaceFingerprint(db)).toBe(before);
+    db.run("UPDATE _migrations SET id = ? WHERE id = 'essai.9999'", removed.id);
+    db.run("INSERT INTO _migrations SELECT 'essai.9999', " + db.all<{ name: string }>('PRAGMA table_info(_migrations)').map((c) => c.name).filter((n) => n !== 'id').join(', ') + ' FROM _migrations WHERE id = ?', removed.id);
+    expect((await openAll(b, proof)).opened.continuations[0]!.problems.join(' ')).toContain('Mettez à jour l’autre ordinateur');
+  });
+
+  it('projet rangé ici dans l’Espace de travail : la suite du dossier l’y met à jour, et il est rattaché', async () => {
+    await take(b, proof);
+    await work(b, projectId, 'Par Bob');
+    await deposit(b, projectId);
+    // Alice a renoncé au dossier entre-temps (« Reprendre sans le dossier »).
+    await call(a, 'projectfolder.recover', { projectId });
+    expect(await call(a, 'projectfolder.state', { projectId })).toMatchObject({ status: 'workspace', folder: null });
+    expect(await take(a, null)).toMatchObject({ mode: 'updated', missing: [], unsettled: null });
+    expect(titles(a, projectId)).toEqual(['Par Alice', 'Par Bob']);
+    expect(await call(a, 'projectfolder.state', { projectId })).toMatchObject({ status: 'reachable', folder, move: null });
+    await deposit(a, projectId);
+  });
 });

@@ -18,6 +18,7 @@ export const UPDATE_NOW = 'Mettre à jour la copie maintenant';
 
 /** Raison de l'attente. Dossier absent ou à confirmer : le haut de la carte l'explique déjà, avec le geste à faire. */
 function waitLine({ cause, message }: NonNullable<ProjectCopyState['waiting']>): string {
+  if (cause === 'otherFolder') return 'Ce dossier sert maintenant à un autre Espace de travail.';
   const folder = cause in PROJECT_FOLDER_CAUSES ? PROJECT_FOLDER_CAUSES[cause as keyof typeof PROJECT_FOLDER_CAUSES].status : null;
   return folder === null || folder === 'readOnly' ? message : 'La copie se fera quand le dossier sera de nouveau joignable.';
 }

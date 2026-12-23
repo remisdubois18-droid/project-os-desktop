@@ -574,19 +574,46 @@ en entier celle du dossier. Les trois dernières sont gardées.
 
 - **Elle ne se lit pas sans Project OS.** Il faut votre Espace de travail, ou la feuille de sa [clé de
   secours](02-espace-sauvegarde.md#clé-de-secours-à-imprimer). Sans l’un des deux, la copie est perdue.
-- **Elle ne remplace pas une sauvegarde.** Le geste pour reprendre un projet depuis cette copie viendra dans une prochaine version.
+- **Elle ne remplace pas une sauvegarde** : elle ne contient que ce projet, et pas tout (point suivant).
 - Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.
 - Dossier absent : vous travaillez comme d’habitude. La copie se fait au retour du dossier.
 
 | Ce que vous voyez | Ce que cela veut dire |
 | --- | --- |
 | **En attente** | La copie n’a pas pu se faire. La raison est à côté. Project OS réessaie tout seul. |
-| **Deux copies différentes** | Le projet a été changé sur deux ordinateurs, ou depuis une ancienne sauvegarde. Rien n’est mélangé ni retiré. Vérifiez où est votre dernier travail. |
+| **Deux copies différentes** | Le projet a été changé sur deux ordinateurs, ou depuis une ancienne sauvegarde. Rien n’est mélangé ni retiré. **Ouvrir ce dossier pour comparer…** montre les deux, et vous choisissez. |
 | **« … » a aussi écrit dans ce dossier** | Un autre compte Windows, ou un autre ordinateur, sert à ce projet. C’est un avis : il n’empêche personne d’ouvrir le projet, et chacun peut changer ce fichier. |
+| **Dossier repris ailleurs** | Un autre Espace de travail tient maintenant le projet dans ce dossier. Vos changements restent ici, mais n’y sont plus copiés. |
 | **Le fichier qui sert à rouvrir les copies…** | Ce fichier a été remplacé ou abîmé. **Remettre le bon fichier** garde l’autre à côté. |
 | **Fichiers d’anciennes copies** | Ils datent d’avant la dernière reprise du dossier. Ils restent tant que vous ne les retirez pas. |
 
 Ne rangez rien dans `.project-os` et n’en retirez rien : ce dossier est réservé à Project OS.
+
+### Ouvrir le projet d’un dossier
+
+Votre ordinateur est perdu, vous travaillez sur deux ordinateurs, ou un collègue prend la suite : le dossier du projet suffit, avec de quoi
+prouver que vous pouvez l’ouvrir.
+
+1. Choisissez **Ouvrir le projet d’un dossier…** : à l’accueil, sous la création de l’espace, ou dans **Projets**, **Autres façons de créer**.
+   Sur un ordinateur neuf, créez d’abord votre espace : le dossier vous est demandé juste après.
+2. Montrez le dossier du projet. Project OS dit de quel projet il s’agit et qui y est passé en dernier.
+3. Si votre espace ne peut pas l’ouvrir seul, recopiez la **feuille de secours** de l’espace qui tenait le projet, ou donnez le mot de passe
+   du projet s’il en a un.
+4. Une copie faite sur un ordinateur inconnu vous est signalée. Comparez son **repère** avec celui que la personne vous donne, puis cliquez
+   **C’est bien cette personne**.
+5. Lisez ce qui sera repris et ce qui ne le sera pas, puis cliquez **Reprendre ce projet**. Si le dossier sert à un autre espace, dites pourquoi
+   vous le reprenez : c’est écrit au Journal.
+
+Vos fichiers ne bougent pas : ils restent dans le dossier. **Ne reviennent pas** : le son, les transcriptions, les notes privées, les temps passés,
+les affectations, les taux, et les anciennes versions des documents.
+
+**Le projet a changé des deux côtés ?** Les deux suites sont montrées côte à côte, avec leurs dates et ce que chacune a de plus. Vous choisissez
+celle qui continue. L’autre reste dans le dossier, et se rouvre par ce même geste. Project OS ne mélange jamais deux suites.
+
+**Sur l’autre ordinateur**, rien n’est perdu : la carte **Dossier du projet** dit que le dossier a été repris, et n’y dépose plus de copie. Cette
+personne peut encore lire le dossier si elle y a accès.
+
+Les deux ordinateurs doivent avoir la même version de Project OS. Sinon, un message dit lequel mettre à jour, et rien n’est commencé.
 
 **Effacement définitif du projet.** Project OS efface les fichiers qu’il a posés dans le dossier, copies du projet comprises. Les vôtres y restent.
 Un ancien dossier quitté par **Reprendre sans le dossier…** garde ses fichiers : effacez-les vous-même.
