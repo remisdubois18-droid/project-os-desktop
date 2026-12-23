@@ -151,7 +151,7 @@ describe('dossier trop large choisi par « Parcourir… » (choix du propriétai
     const g = new PathGrants({ platform: 'win32' });
     g.noteChoice('shell.chooseDirectory', { purpose: 'importDocuments' }, 'C:\\Windows');
     expect(reasonOf(await g.check('imports.scanDocuments', { directory: 'C:\\Windows\\System32' }, NONE))).toBe('path_not_chosen');
-    const posix = new PathGrants();
+    const posix = new PathGrants({ platform: 'linux' });
     posix.noteChoice('shell.chooseDirectory', { purpose: 'importDocuments' }, '/');
     expect(reasonOf(await posix.check('imports.scanDocuments', { directory: dir }, NONE))).toBe('path_not_chosen');
     posix.noteChoice('shell.chooseDirectory', { purpose: 'importDocuments' }, '/etc');

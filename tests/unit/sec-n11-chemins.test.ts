@@ -118,10 +118,10 @@ describe('registre des accords (PathGrants)', () => {
     const first = { targetPath: out };
     expect(await judge(g, 'documents.exportPdf', first)).toBeNull();
     // Échec de l'écriture (ex. confirmation des pertes demandée) : l'accord est rendu.
-    g.settle('documents.exportPdf', first, false);
+    g.settle(first, false);
     const second = { targetPath: out };
     expect(await judge(g, 'documents.exportPdf', second)).toBeNull();
-    g.settle('documents.exportPdf', second, true);
+    g.settle(second, true);
     // Usage unique : une seconde écriture au même endroit demande un nouveau choix.
     expect(reasonOf(await judge(g, 'documents.exportPdf', { targetPath: out }))).toBe('path_not_chosen');
     // Le fichier écrit reste lisible (rangement d'un export comme document).
@@ -330,10 +330,10 @@ describe('registre des accords : suites de la revue', () => {
     // Second appel avant la fin du premier : refusé.
     expect(reasonOf(await judge(g, 'report.exportPdf', { targetPath: out }))).toBe('path_not_chosen');
     // Le premier échoue : l'accord est rendu, une nouvelle tentative passe.
-    g.settle('documents.exportPdf', first, false);
+    g.settle(first, false);
     const again = { targetPath: out };
     expect(g.check('documents.exportPdf', again, NONE)).toBeNull();
-    g.settle('documents.exportPdf', again, true);
+    g.settle(again, true);
     expect(reasonOf(await judge(g, 'documents.exportPdf', { targetPath: out }))).toBe('path_not_chosen');
     // Appel refusé pour un autre paramètre (après la recherche des chemins connus) : la réservation est rendue aussitôt.
     g.noteChoice('shell.chooseSaveFile', {}, out);

@@ -11,21 +11,33 @@ import type { Tick } from './tick';
 /** Champs d'un relevé, en texte : un message ne perd aucun chiffre. */
 export const STAT_FIELDS = ['dev', 'ino', 'mode', 'nlink', 'uid', 'gid', 'rdev', 'size', 'blksize', 'blocks', 'atimeNs', 'mtimeNs', 'ctimeNs', 'birthtimeNs'] as const;
 export type StatFields = Record<(typeof STAT_FIELDS)[number], string>;
+/** Partie du mode qui dit le genre d'un élément. */
+export const S_IFMT = 0o170000;
+export const kindOf = (s: Pick<StatFields, 'mode'>): 'file' | 'dir' | 'link' | 'other' =>
+  ({ [0o100000]: 'file', [0o040000]: 'dir', [0o120000]: 'link' } as const)[Number(s.mode) & S_IFMT] ?? 'other';
 export const fieldsOf = (st: BigIntStats): StatFields => Object.fromEntries(STAT_FIELDS.map((f) => [f, String(st[f] ?? 0)])) as StatFields;
 
 /** Ce qui fait reconnaître un dossier choisi : le même chemin peut mener ailleurs demain (lecteur relié à un autre partage). */
 export interface FolderId {
+  /** Numéro du dossier sur son disque. */
   ino: string;
+  /** Date de création. */
   born: string;
+  /** Numéro de série du disque, ou du partage ; absent ou `0` : le système n'en donne pas. */
+  volume?: string;
 }
-export const folderIdOf = (s: Pick<StatFields, 'ino' | 'birthtimeNs'>): FolderId => ({ ino: s.ino, born: s.birthtimeNs });
+/** Seul Windows rend un numéro de série : ailleurs, ce champ est un rang, qu'un autre disque branché plus tard peut reprendre. */
+export const FOLDER_ID = { hasSerial: process.platform === 'win32' };
+export const folderIdOf = (s: Pick<StatFields, 'dev' | 'ino' | 'birthtimeNs'>): FolderId => ({ ino: s.ino, born: s.birthtimeNs, volume: FOLDER_ID.hasSerial ? s.dev : '0' });
 /**
  * Tout ce qui est connu des deux côtés doit être égal : la racine de chaque disque porte souvent le même numéro. Dans le doute, ce n'est
- * pas le même, et rien n'est oublié.
+ * pas le même, et rien n'est oublié. Seule la date de création est laissée de côté quand le disque et le numéro suffisent : un serveur qui
+ * ne la garde pas (Samba sans « store dos attributes ») la tire des autres dates, et elle change à chaque écriture dans le dossier.
  */
 export function sameFolder(a: FolderId, b: FolderId): boolean {
-  const known = (['ino', 'born'] as const).filter((k) => a[k] !== '0' && b[k] !== '0');
-  return known.length > 0 && known.every((k) => a[k] === b[k]);
+  const known = (k: keyof FolderId) => (a[k] ?? '0') !== '0' && (b[k] ?? '0') !== '0';
+  const keys = known('volume') && known('ino') ? (['volume', 'ino'] as const) : (['volume', 'ino', 'born'] as const).filter(known);
+  return keys.some((k) => k !== 'volume') && keys.every((k) => a[k] === b[k]);
 }
 
 /** Un niveau d'un chemin : son relevé et son chemin réel (`null` : il ne se lit pas), ou le code du refus du système. */
@@ -60,7 +72,7 @@ export async function lookAtLevels({ root, names }: { root: string; names: reado
       tick.alive();
       const above = found[depth === 1 ? '' : rel.slice(0, rel.lastIndexOf('/'))]!;
       if ('code' in above) found[rel] = above;
-      else if (depth > 1 && (Number(above.stat.mode) & 0o170000) === 0o120000) found[rel] = { code: 'ELOOP' };
+      else if (depth > 1 && kindOf(above.stat) === 'link') found[rel] = { code: 'ELOOP' };
       else found[rel] = await levelOf(join(root, ...rel.split('/')), (p) => lstat(p, { bigint: true }));
     });
   }

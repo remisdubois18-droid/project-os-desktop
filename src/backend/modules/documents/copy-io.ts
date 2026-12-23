@@ -2,14 +2,14 @@
  * Documents — copie en flux des fichiers, sources choisies et refus de place, partagés par les couches du service (`service.ts`, US-053).
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from '../../util/fs';
+import { chmodSync, closeSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, statSync, unlinkSync, writeSync, type Stats } from '../../util/fs';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { makeWritable, publishWithoutReplace, renameWithRetrySync } from '../../util/files';
 import { ensureFolderOf, freshTemporary, presentSync, writeRefusal } from '../../util/temp-files';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
-import { samePlace } from '../../util/place';
+import { COPY_PLACE, samePlace } from '../../util/place';
 import { MOUNT_ADVICE } from '../../workspace/mount-port';
 import { ADAPTERS } from './adapters';
 import { CONVERTED_PIECES } from './conversions';
@@ -17,7 +17,7 @@ import { READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import { readerFor } from './readers';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { ZipReader, ZipWriter } from '../../util/zip';
-import { COPY_PLACE, type MountRefusal, WRITE_FAILURE, isAbsent } from './service-support';
+import { type MountRefusal, WRITE_FAILURE, isAbsent } from './service-support';
 
 /* ------------------------------------------------------------------ Copie en flux des documents (T2b, D-SD-5) */
 
@@ -421,57 +421,6 @@ export function templateOtherNameRefusal(path: string, gesture: 'publish' | 'imp
   return new PosError('CONFLICT', `Ce fichier a un autre nom ailleurs sur le disque (lien physique) : Project OS ${did}. Retirez l’autre nom, puis réessayez.`, { path });
 }
 
-/** Windows (ou Windows simulé par les essais, `COPY_PLACE.platform`) : un fichier en lecture seule n'y est retiré qu'en perdant l'attribut, commun à tous ses noms. */
-export function onWindows(): boolean {
-  return (COPY_PLACE.platform ?? process.platform) === 'win32';
-}
-
-/**
- * Relevé final de la source choisie (`readChosenSource`, D-232) : le chemin (`now`, `lstat` bigint) désigne-t-il encore le nœud ouvert
- * et lu (`held`, `fstat` bigint du descripteur), et en est-il le seul nom ? `names` : un second nom ; `changed` : absent, autre chose
- * qu'un fichier ordinaire, ou autre nœud ; `same` sinon. Même nœud : même numéro ; numéro 0 (système de fichiers qui n'en donne pas) :
- * même taille et même date de modification, le recoupement d'`openNoFollowSync` sous Windows. Volume comparé hors Windows seulement
- * (sous Windows, deux API de relevé : risque de faux refus non éprouvé). Limite écrite : sous une vraie course entre processus, le
- * nombre de noms peut se lire 1 pendant le retrait d'un second nom (constaté sous Linux, ext4) ; Node n'offre ni `openat` ni lecture
- * sûre par descripteur de dossier.
- */
-export function chosenNodeVerdict(held: BigIntStats, now: BigIntStats | undefined, windows: boolean): 'same' | 'names' | 'changed' {
-  if (now === undefined || !now.isFile()) return 'changed';
-  if (now.nlink > 1n) return 'names';
-  if (!windows && now.dev !== held.dev) return 'changed';
-  const sameNode = held.ino !== 0n ? now.ino === held.ino : now.size === held.size && now.mtimeNs === held.mtimeNs;
-  return sameNode ? 'same' : 'changed';
-}
-
-/**
- * Raison d'un refus de la lecture contrôlée d'une source choisie (`withChosenSource`) : `tookPlace`, un lien a pris la place du
- * fichier entre la marche et l'ouverture ; `link`, le fichier est un lien ou l'un de ses dossiers est un lien ou n'est pas à sa
- * place ; `names`, le fichier a plus d'un nom ; `changed`, le chemin ne désigne plus le nœud ouvert, ou sa taille ou sa date ont
- * changé pendant l'usage.
- */
-export type ChosenSourceRefusal = 'tookPlace' | 'link' | 'names' | 'changed';
-
-/**
- * Usage du descripteur contrôlé par `withChosenSource` : `fd` est ouvert en lecture sur la source, `held` est son relevé d'avant
- * l'usage (`fstat` en `bigint`). `verify()` fait les contrôles d'après (voir `withChosenSource`, étape 6) : un usage qui publie
- * lui-même ce qu'il a lu l'appelle juste avant de publier. Dès son premier appel, qu'elle réussisse ou lève un refus, ces contrôles
- * sont tenus pour faits et ne sont jamais refaits : un usage qui attrape son refus ne garde ni ne publie rien. L'usage ne ferme
- * jamais `fd`. Il peut rendre une promesse : la suite s'enchaîne sur elle.
- */
-export type ChosenSourceUse<R> = (fd: number, held: BigIntStats, verify: () => void) => R;
-
-/** Réglages de `withChosenSource`, tous facultatifs ; sans eux, le comportement de la lecture d'un modèle (D-232). */
-export interface ChosenSourceOptions<R> {
-  /** Erreur de l'ouverture (autre qu'un lien) ou du premier relevé : valeur rendue à la place ; absent, l'erreur est relancée. */
-  openFailure?: (e: unknown) => R;
-  /** Faux pour une valeur dont rien n'a été gardé (copie qui n'a pas abouti) : elle est rendue sans les contrôles d'après. */
-  afterUse?: (value: Awaited<R>) => boolean;
-  /** Marche à refaire : premier élément lié du chemin, ou `null`. Défaut : la marche de la source choisie (`chosenSourceLink`). */
-  walk?: (path: string) => string | null;
-  /** Erreur à lever pour un refus ; `path` est l'élément lié pour `link`, le chemin lu sinon. Défaut : les textes des modèles. */
-  refusal?: (why: ChosenSourceRefusal, path: string) => unknown;
-}
-
 /** Le chemin est un fichier ordinaire qui a plus d'un nom (`lstat` bigint ; ni lien symbolique ni dossier, dont `nlink` ne compte pas les noms). */
 export function hasOtherName(path: string): boolean {
   try {
@@ -504,15 +453,6 @@ export function chosenSourceLink(link: string, why: 'link' | 'names' = 'link'): 
     `Le fichier choisi est un lien, ou se trouve dans un dossier qui est un lien (« ${basename(link)} ») : Project OS ne le suit pas et n’a rien importé. Choisissez le fichier à son emplacement réel.`,
     { path: link },
   );
-}
-
-/** Ferme un descripteur sans erreur (la fermeture d'une précaution ne fait jamais échouer le geste). */
-export function closeQuietly(fd: number): void {
-  try {
-    closeSync(fd);
-  } catch {
-    /* déjà fermé */
-  }
 }
 
 /**
