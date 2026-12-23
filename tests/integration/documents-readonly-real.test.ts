@@ -16,7 +16,7 @@
  *   dossier de travail (sous Windows dans Electron, avant correction : EPERM, ou dossier resté).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding } from '../../src/core/contracts/api/documents';
@@ -29,6 +29,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { windowsLauncher } from '../fixtures/formats/fake-converter';
 import { redirectTmp } from '../fixtures/formats/private-tmp';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { copyFileSync, existsSync, readFileSync, statSync } from '../../src/backend/util/fs';
 
 /**
  * Convertisseur simulé qui relève, pour chaque entrée reçue, si elle est inscriptible (`FAKE_RECORD`, une ligne JSON par

@@ -2,6 +2,8 @@
  * Documents — modèles : catalogue, import, versions, publication, correspondances et rejeu des modèles déclarés (US-053).
  */
 import { fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from '../../util/fs';
+import { keptDocument } from '../../workspace/document-contents';
+import { dropIfUnused } from '../../workspace/keep-content';
 import { onShares } from '../../workspace/share-run';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -246,9 +248,11 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     const sourceSize = fileSize(chosenPath);
     const fileName = opts.fileName ?? safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
     const relativePath = `files/documents/modeles/${templateId}/v${version}-${fileName}`;
-    const target = this.absWrite(relativePath);
+    // Rangé dans le magasin (D-500), ou en clair dans le dossier commun des documents.
+    const kept = this.stores(null);
+    const target = kept ? null : this.absWrite(relativePath);
     // D231-MODELES-SANS-LIEN (1) : dossiers du chemin et fichier de la version vus par `lstat` et à leur place, avant toute écriture.
-    this.assertTemplatePathInPlace(relativePath);
+    if (target !== null) this.assertTemplatePathInPlace(relativePath);
     const limit = Math.max(MAX_DOCUMENT_BYTES, sourceSize * 2);
     // Lecture unique de la source.
     let source: Buffer;
@@ -284,13 +288,18 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       const inspected = adapter.inspect(temp);
       return { removed: out, inspection: inspected, content: this.readNoFollow(temp, limit, 'La copie anonymisée') };
     })();
+    const stored = { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content), removed, sourceZone, kept };
+    if (target === null) {
+      this.keep(content, { size: stored.size, sha256: stored.sha });
+      return stored;
+    }
     // L'inspection prend du temps : le dossier a pu être remplacé par un lien.
     this.assertTemplatePathInPlace(relativePath);
     // Une cible déjà présente qui a plus d'un nom (lien physique) serait remise en écriture par son chemin : le fichier visé, hors
     // de l'espace, changerait de mode. Refus avant toute écriture.
     if (hasOtherName(target)) throw templateOtherNameRefusal(target, 'import');
     writeFileAtomic(target, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
-    return { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content), removed, sourceZone };
+    return stored;
   }
 
   protected insertTemplate(p: {
@@ -536,7 +545,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
           noteTemplateOrigin(this.s.db, versionId, stored.sourceZone, this.s.now()); // ATQ-02, comme `importTemplate`.
         });
       } catch (e) {
-        this.removeTemplateFile(stored.relativePath);
+        if (!stored.kept) this.removeTemplateFile(stored.relativePath);
         throw e;
       }
       return this.getTemplate(t.id);
@@ -652,8 +661,11 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
         const minutes = !this.association(t) && this.minutesMarked(t);
         if (!minutes) this.requireAssociation(t, 'le publier');
         // D231-MODELES-SANS-LIEN (2) : lien (même sans cible) à la place du fichier ou d'un dossier : refus avant toute inscription.
-        this.assertTemplatePathInPlace(v.relative_path, 'publish');
-        held = this.holdTemplateVersionFile(v.relative_path);
+        // Un fichier gardé dans le magasin n'est jamais modifiable : rien à protéger.
+        if (!this.onlyKept(v)) {
+          this.assertTemplatePathInPlace(v.relative_path, 'publish');
+          held = this.holdTemplateVersionFile(v.relative_path);
+        }
         const validation = this.validateBindingsOf(v.id, methodVersion);
         const errors = validation.issues.filter((i) => i.severity === 'error');
         if (errors.length) {
@@ -754,6 +766,11 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     }
   }
 
+  /** Le fichier de cette version est dans le magasin, et rien n'est resté en clair à son ancienne place. */
+  private onlyKept(v: TemplateVersionRow): boolean {
+    return keptDocument(this.s.db, { rel: v.relative_path, sha256: v.sha256 }) !== null && lstatSync(this.abs(v.relative_path), { throwIfNoEntry: false }) === undefined;
+  }
+
   /**
    * Abandonne un brouillon. Geste local : un dossier du chemin remplacé par un lien ou une jonction refuse l'abandon, rien
    * n'est supprimé (le retirer rendrait inscriptible puis supprimerait le fichier visé, hors de l'espace) ; un lien à la place
@@ -761,13 +778,14 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
    */
   discardTemplateDraft(versionId: string): null {
     const v = this.versionRow(versionId);
+    const kept = this.onlyKept(v);
     this.inOneInstant(() => {
       if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut pas être supprimée.');
       const t = this.templateRow(v.template_id);
-      const linkedDir = this.copyLink(dirname(v.relative_path));
+      const linkedDir = kept ? null : this.copyLink(dirname(v.relative_path));
       if (linkedDir !== null) throw templateLinkRefusal(linkedDir, this.abs('files/documents'), 'remove', this.placeRefusalOf(linkedDir));
       // Sous Windows, retirer un fichier à plusieurs noms en retire l'attribut « lecture seule » commun : geste local refusé, rien retiré.
-      if (onWindows() && hasOtherName(this.abs(v.relative_path))) throw templateOtherNameRefusal(this.abs(v.relative_path), 'remove');
+      if (!kept && onWindows() && hasOtherName(this.abs(v.relative_path))) throw templateOtherNameRefusal(this.abs(v.relative_path), 'remove');
       this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
       this.s.db.run('DELETE FROM template_origin_marks WHERE template_version_id = ?', v.id); // ATQ-02 : la marque suit la version.
       const remaining = this.templateVersions(t.id).length;
@@ -780,6 +798,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       const said = remaining === 0 ? `Modèle « ${t.name} » abandonné avant publication` : `Modèle « ${t.name} » : brouillon v${v.version} abandonné`;
       this.record(null, TEMPLATE_ENTITY, t.id, 'template_draft_discarded', said, { version: Number(v.version) });
     });
+    dropIfUnused(this.s, v.sha256);
+    if (kept) return null;
     const removal = this.removeTemplateFile(v.relative_path);
     if (removal !== 'removed') {
       // Rien retiré, vu seulement au second relevé : un dossier remplacé par un lien depuis l'inscription, ou un fichier à plusieurs
@@ -880,7 +900,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
         alsoInTransaction?.();
       });
     } catch (e) {
-      this.removeTemplateFile(stored.relativePath);
+      // Dans le magasin, le contenu part de lui-même si le geste échoue (`keepContent`).
+      if (!stored.kept) this.removeTemplateFile(stored.relativePath);
       throw e;
     }
   }

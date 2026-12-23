@@ -5,7 +5,7 @@
  * en clair. Rien n'est recopié (CH-12) :
  * - tables du projet : `collectProject`, la règle unique du fichier du projet (aucune table propre au poste : ni son, ni
  *   transcriptions, ni brouillon à texte parlé ; citations d'enregistrement neutralisées jusque dans les événements) ;
- * - chemin d'une pièce : `resolveDocumentPath` (dossier partagé de l'entreprise compris) ; état sans suivre de lien :
+ * - chemin d'une pièce : `documentPath` (dossier partagé de l'entreprise compris) ; état sans suivre de lien :
  *   `lstatOrNull` et `fileStateOf` (règles de x-b1) ; empreinte calculée pendant la copie, jamais relue après coup ;
  * - destination : `prepareExportTarget` (appelant) et `streamExportFile` (temporaire exclusif puis renommage) ;
  * - libellés de l'écran : `documents.list`, `docReview.list`, `projectfile.relays` (appels imbriqués, lecture seule) ;
@@ -62,7 +62,8 @@ import { isWithinDirectory, realPathOf, requireAbsolute } from '../../util/paths
 import { isSafeArchivePath } from '../../../core/domain/archive-paths';
 import { MANIFEST_FILE } from '../../workspace/layout';
 import { parseJson } from '../../util/json';
-import { attachmentSource, DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
+import { attachmentSource, DOCUMENTS_FILES_PREFIX, documentPath, documentsFolderOf, insideWorkspace } from '../../workspace/integrity';
+import { keptDocument } from '../../workspace/document-contents';
 import { isWhole, keptContentsOf, type KeptContents } from '../../workspace/kept-contents';
 import { stateBeforeHash } from '../../workspace/shared-documents-diagnostic';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -140,11 +141,13 @@ function pieceStateBeforeCopy(root: string, rootPrefix: string, relativePath: st
   return null;
 }
 
-/** Même relevé pour un contenu gardé par l'application, relu en entier : abîmé, il n'est pas rendu, donc jamais copié. */
+/** Même relevé pour un contenu gardé par l'application, relu en entier : abîmé ou illisible, il n'est jamais copié. */
 async function keptStateBeforeCopy(contents: KeptContents, sha256: string, size: number): Promise<DossierPieceState | null> {
-  const found = contents.find(sha256);
-  if (found === null) return 'missing';
-  return found.size === size && (await isWhole(contents, sha256)) ? null : 'altered';
+  try {
+    return (await isWhole(contents, sha256)) && contents.find(sha256)?.size === size ? null : 'altered';
+  } catch (e) {
+    return PosError.is(e) && e.code === 'NOT_FOUND' ? 'missing' : 'unverified';
+  }
 }
 
 /** Racine lisible (dossier partagé ou dossier de l'espace) : sinon, rien n'est prouvé absent et tout y est « non vérifié ». */
@@ -239,13 +242,18 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     for (const v of versions) {
       const relativePath = String(v.relative_path);
       const size = Number(v.size);
-      const inShared = sharedFolder !== null && relativePath.startsWith(DOCUMENTS_FILES_PREFIX);
-      const root = inShared ? sharedFolder : workspaceDir;
-      if (!readable.has(root)) readable.set(root, rootReadable(root));
+      const content = { rel: relativePath, sha256: String(v.sha256) };
+      const kept = keptDocument(s.db, content) !== null;
+      let inShared = sharedFolder !== null && relativePath.startsWith(DOCUMENTS_FILES_PREFIX);
       let absolutePath: string | null = null;
       let before: DossierPieceState | null;
-      try {
-        absolutePath = resolveDocumentPath(s.db, workspaceDir, relativePath);
+      let root = inShared ? sharedFolder! : workspaceDir;
+      if (kept) before = null;
+      else try {
+        absolutePath = documentPath(s.db, workspaceDir, content);
+        // Espace de travail restauré : le fichier est revenu dans l'Espace de travail, pas dans le dossier commun.
+        if (inShared && absolutePath === insideWorkspace(workspaceDir, relativePath)) [inShared, root] = [false, workspaceDir];
+        if (!readable.has(root)) readable.set(root, rootReadable(root));
         before = readable.get(root) ? pieceStateBeforeCopy(root, inShared ? DOCUMENTS_FILES_PREFIX : '', relativePath, absolutePath, size) : 'unverified';
       } catch {
         // Chemin enregistré qui sort de son dossier (`confined`) : jamais lu.
@@ -258,6 +266,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         fileName: String(v.file_name),
         relativePath,
         absolutePath,
+        ...(kept ? { kept: String(v.sha256) } : {}),
         size,
         sha256: String(v.sha256),
         entry: pieceEntryName(folders.get(doc.id)!, Number(v.version), String(v.file_name)),

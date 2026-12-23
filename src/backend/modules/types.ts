@@ -183,7 +183,7 @@ export interface ManagedFilesDeclaration {
    * documents ») ; absent : `join(dossier de l'espace, chemin)`. Dérivé d'un chemin relatif déjà validé. `null` : présent, mais le
    * contenu est gardé par l'application, sans fichier à montrer (`workspace/kept-contents.ts`).
    */
-  locate?: (session: WorkspaceSession, relativePath: string) => string | null;
+  locate?: (session: WorkspaceSession, relativePath: string, sha256: string) => string | null;
 }
 
 /**

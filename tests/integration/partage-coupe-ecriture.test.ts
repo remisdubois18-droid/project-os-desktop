@@ -76,11 +76,12 @@ beforeEach(async () => {
   await app.call('workspace.create', { directory: ws, name: 'WS' });
   await app.call('methods.importDefinition', { definition: noteMethod() });
   projectId = (await app.call('projects.create', { name: 'P', code: 'P', methodKey: NOTE_METHOD_KEY })).id;
+  // Modèle rangé dans le dossier commun : il se relit à chaque document neuf.
+  await app.call('documents.setFolder', { folderPath: shared });
   const t = await app.call('documents.importTemplate', { sourcePath: NOTE, name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
   await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
   await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
   templateId = t.id;
-  await app.call('documents.setFolder', { folderPath: shared });
   partage = new PartageMuet(shared);
   sharedFolders.useProgram(partage.launch);
   partage.attenteCourte(150);

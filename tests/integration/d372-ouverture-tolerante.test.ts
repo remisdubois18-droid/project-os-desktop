@@ -15,6 +15,7 @@ import type { BackendModule } from '../../src/backend/modules/types';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { octetsDeVersion, versionSurDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 beforeEach(() => {
@@ -34,7 +35,7 @@ async function workspaceWithDocuments() {
   const intact = await app.call('documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'intact.docx'), undefined, 'Autre en-tête {{reference}}'), title: 'Compte rendu intact' });
   const db = app.requireSession().db;
   const pathOf = (id: string) => db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', id)!.relative_path;
-  return { app, directory, project, damaged, intact, damagedPath: pathOf(damaged.item.id), intactPath: pathOf(intact.item.id) };
+  return { app, directory, project, damaged, intact, damagedPath: pathOf(damaged.item.id), damagedFile: versionSurDisque(app, pathOf(damaged.item.id)), intactPath: pathOf(intact.item.id) };
 }
 
 /** Ajoute un octet à un fichier conservé (lecture seule sur le disque), comme dans la preuve p01 de l'audit. */
@@ -45,9 +46,9 @@ function appendByte(path: string): void {
 
 describe('D-372 : ouverture tolérante', () => {
   it('pièce modifiée d’un octet : l’espace s’ouvre, la pièce est nommée, le reste est lisible, sa lecture reste refusée', async () => {
-    const { app, directory, damaged, intact, damagedPath } = await workspaceWithDocuments();
+    const { app, directory, damaged, intact, damagedPath, damagedFile } = await workspaceWithDocuments();
     await app.call('workspace.close');
-    appendByte(join(directory, damagedPath));
+    appendByte(damagedFile);
 
     const info = await app.call('workspace.open', { directory });
     expect(info.directory).toBe(directory);
@@ -64,33 +65,33 @@ describe('D-372 : ouverture tolérante', () => {
   });
 
   it('pièce absente : l’espace s’ouvre et la pièce est signalée « absente »', async () => {
-    const { app, directory, damagedPath } = await workspaceWithDocuments();
+    const { app, directory, damagedPath, damagedFile } = await workspaceWithDocuments();
     await app.call('workspace.close');
-    rmSync(join(directory, damagedPath), { force: true });
+    rmSync(damagedFile, { force: true });
     await app.call('workspace.open', { directory });
     expect(await app.call('backup.filesToCheck')).toMatchObject([{ path: damagedPath, problem: 'missing', title: 'Compte rendu abîmé' }]);
   });
 
   it('pièce remplacée par un lien : signalée, jamais suivie', async () => {
-    const { app, directory, damagedPath } = await workspaceWithDocuments();
+    const { app, directory, damagedPath, damagedFile } = await workspaceWithDocuments();
     await app.call('workspace.close');
-    const target = join(directory, damagedPath);
+    const target = damagedFile;
     const elsewhere = join(env.root, 'ailleurs.docx');
     copyFileSync(target, elsewhere);
     chmodSync(target, 0o644);
     rmSync(target);
     symlinkSync(elsewhere, target);
     await app.call('workspace.open', { directory });
-    expect(await app.call('backup.filesToCheck')).toMatchObject([{ path: damagedPath, problem: 'link' }]);
+    expect(await app.call('backup.filesToCheck')).toMatchObject([{ path: damagedPath, problem: 'missing' }]);
   });
 
   it('« Remplacer depuis une sauvegarde » remet la pièce, le signalement disparaît et le Journal le trace', async () => {
-    const { app, directory, damagedPath } = await workspaceWithDocuments();
-    const original = readFileSync(join(directory, damagedPath));
+    const { app, directory, damagedPath, damagedFile } = await workspaceWithDocuments();
+    const original = octetsDeVersion(app, damagedPath);
     const archive = join(env.root, 'avant.posbackup');
     await app.call('backup.create', { destination: archive, password: PASSWORD });
     await app.call('workspace.close');
-    appendByte(join(directory, damagedPath));
+    appendByte(damagedFile);
     await app.call('workspace.open', { directory });
 
     // Mot de passe faux : refus, rien ne change.
@@ -101,9 +102,9 @@ describe('D-372 : ouverture tolérante', () => {
     expect(r.replaced).toMatchObject({ title: 'Compte rendu abîmé' });
     expect(r.remaining).toEqual([]);
     expect(await app.call('backup.filesToCheck')).toEqual([]);
-    expect(readFileSync(join(directory, damagedPath))).toEqual(original);
+    expect(octetsDeVersion(app, damagedPath)).toEqual(original);
     // Pièce conservée de nouveau en lecture seule.
-    expect(statSync(join(directory, damagedPath)).mode & 0o222).toBe(0);
+    expect(statSync(damagedFile).mode & 0o222).toBe(0);
     const journal = app.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'file_replaced'");
     expect(journal).toHaveLength(1);
     expect(JSON.parse(journal[0]!.data).summary).toMatch(/endommagée remplacée depuis une sauvegarde : « Compte rendu abîmé »/);
@@ -115,17 +116,17 @@ describe('D-372 : ouverture tolérante', () => {
   });
 
   it('remplacement par un fichier : empreinte différente refusée sans rien toucher, copie exacte acceptée', async () => {
-    const { app, directory, damagedPath } = await workspaceWithDocuments();
+    const { app, directory, damagedPath, damagedFile } = await workspaceWithDocuments();
     const copy = join(env.root, 'copie-exacte.docx');
-    copyFileSync(join(directory, damagedPath), copy);
+    writeFileSync(copy, octetsDeVersion(app, damagedPath));
     await app.call('workspace.close');
-    rmSync(join(directory, damagedPath), { force: true });
+    rmSync(damagedFile, { force: true });
     await app.call('workspace.open', { directory });
 
     const wrong = join(env.root, 'autre.docx');
     writeFileSync(wrong, 'un autre contenu');
     await expect(app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'file', source: wrong })).rejects.toMatchObject({ code: 'VALIDATION', details: { mismatch: true } });
-    expect(existsSync(join(directory, damagedPath))).toBe(false);
+    expect(existsSync(damagedFile)).toBe(false);
     expect(await app.call('backup.filesToCheck')).toHaveLength(1);
 
     // V-09 : espace repris par un autre poste : rien n'est posé dans son dossier ; verrou revenu, le remplacement passe.
@@ -134,27 +135,27 @@ describe('D-372 : ouverture tolérante', () => {
     const other = join(lock, '01234567-89ab-cdef-0123-456789abcdef.json');
     renameSync(token, other);
     await expect(app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'file', source: copy })).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED', details: { lockLost: true } });
-    expect(existsSync(join(directory, damagedPath))).toBe(false);
+    expect(existsSync(damagedFile)).toBe(false);
     renameSync(other, token);
 
     await app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'file', source: copy });
     expect(await app.call('backup.filesToCheck')).toEqual([]);
-    expect(readFileSync(join(directory, damagedPath))).toEqual(readFileSync(copy));
+    expect(octetsDeVersion(app, damagedPath)).toEqual(readFileSync(copy));
   });
 
   it('seules les pièces de la liste peuvent être écrites', async () => {
     // Deux documents de contenus différents : la copie de l'un n'a jamais l'empreinte de l'autre.
-    const { app, directory, damagedPath, intactPath } = await workspaceWithDocuments();
+    const { app, damagedPath, intactPath } = await workspaceWithDocuments();
     const copy = join(env.root, 'copie.docx');
-    copyFileSync(join(directory, intactPath), copy);
+    writeFileSync(copy, octetsDeVersion(app, intactPath));
     await expect(app.call('backup.replaceDamagedFile', { path: intactPath, from: 'file', source: copy })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'file', source: copy })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('une sauvegarde qui n’a pas la pièce est refusée', async () => {
-    const { app, directory, damagedPath } = await workspaceWithDocuments();
+    const { app, directory, damagedPath, damagedFile } = await workspaceWithDocuments();
     await app.call('workspace.close');
-    rmSync(join(directory, damagedPath), { force: true });
+    rmSync(damagedFile, { force: true });
     await app.call('workspace.open', { directory });
     // Sauvegarde faite pendant que la pièce manque : refusée (on ne garde jamais une pièce perdue comme bonne).
     await expect(app.call('backup.create', { destination: join(env.root, 'sans.posbackup'), password: PASSWORD })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
@@ -205,9 +206,9 @@ describe('D-372 : ouverture tolérante', () => {
   });
 
   it('relecture : mise à jour de l’espace en attente avec une pièce abîmée : refus net, pièce nommée, rien modifié', async () => {
-    const { app, directory, damagedPath } = await workspaceWithDocuments();
+    const { app, directory, damagedFile } = await workspaceWithDocuments();
     await app.call('workspace.close');
-    appendByte(join(directory, damagedPath));
+    appendByte(damagedFile);
     const demo: BackendModule = { id: 'demo', migrations: [{ id: 'demo.0001_table', description: 'table de démonstration', up: (db) => db.exec('CREATE TABLE demo_x (id TEXT)') }] };
     const updated = env.makeApp({ modules: [...BACKEND_MODULES, demo] });
     await expect(updated.call('workspace.open', { directory })).rejects.toMatchObject({
@@ -222,15 +223,14 @@ describe('D-372 : ouverture tolérante', () => {
   });
 
   it('relecture : fichier trop long refusé avant copie ; aucun fichier provisoire laissé', async () => {
-    const { app, directory, damagedPath } = await workspaceWithDocuments();
+    const { app, directory, damagedPath, damagedFile } = await workspaceWithDocuments();
     await app.call('workspace.close');
-    appendByte(join(directory, damagedPath));
+    appendByte(damagedFile);
     await app.call('workspace.open', { directory });
     const big = join(env.root, 'gros.bin');
     writeFileSync(big, Buffer.alloc(5 * 1024 * 1024, 1));
     await expect(app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'file', source: big })).rejects.toMatchObject({ code: 'VALIDATION', details: { mismatch: true } });
-    const folder = join(directory, ...damagedPath.split('/').slice(0, -1));
-    expect(readdirSync(folder).filter((n) => n.includes('remplacement'))).toEqual([]);
+    expect(readdirSync(join(directory, 'files'), { recursive: true }).filter((n) => /remplacement|\.tmp/.test(String(n)))).toEqual([]);
   });
 
   it('relecture : pièce de carte reposée modifiable (retrait possible sous Windows), version de document en lecture seule', async () => {

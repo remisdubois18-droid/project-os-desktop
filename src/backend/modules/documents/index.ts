@@ -3,13 +3,13 @@
  * Migrations : identifiants `documents.NNNN_nom`. Méthodes d'API : `documents.*` (contrat : src/core/contracts/api/documents.ts).
  */
 import type { ApiParsedParams, DocumentsApi } from '../../../core/contracts/api';
-import { extname } from 'node:path';
+import { dirname, extname } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import type { ModuleCell } from '../../../core/contracts/entities';
 import { DOCUMENT_REVIEW_COLUMN, documentReviewCell } from '../../../core/documents/columns';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { documentsMigrations } from './migrations';
-import { changeFolder, checkFolderAtOpen, folderState, resolveDocumentPath } from './folder';
+import { changeFolder, checkFolderAtOpen, folderState } from './folder';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
 import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
@@ -36,6 +36,9 @@ import { checkFileName } from './export-board';
 import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { keptDocument, originalContents } from '../../workspace/document-contents';
+import { documentPath } from '../../workspace/integrity';
+import { realFileToOpen } from '../../workspace/kept-contents';
 import { viewVersion } from './view';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { exportBoard } from './export-board';
@@ -415,11 +418,16 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const session = ctx.requireSession(), documents = d();
       const target = await documents.pathToOpen(p.documentId, p.versionId);
       const activeContent = await onShares(session, () => activeContentOf(target.path));
-      return { ...target, protectedView: await markForOpening(session, p.documentId, target.path), activeContent };
+      const path = await realFileToOpen(session.db, target.path);
+      return { ...target, path, protectedView: await markForOpening(session, p.documentId, path), activeContent };
     },
     'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
     'documents.prepareFileOpen': async (p) => {
       const s = ctx.requireSession();
+      const path = await realFileToOpen(s.db, p.path);
+      // Un modèle vient de la personne : ni marque ni avis. Le système ne l'ouvre que s'il est à sa place (`shell.openPath`).
+      if (p.received === false) return { path, protectedView: false, activeContent: [] };
+      if (path !== p.path) return prepareReceivedFileOpen(dirname(path), path);
       const folders = projectFoldersOf(s.db);
       const own = folders?.containing(p.path) ?? null;
       if (own === null) return prepareReceivedFileOpen(s.info.directory, p.path);
@@ -485,12 +493,19 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
   };
 }
 
+/** Fichier d'une version sur ce poste ; `null` : le magasin le garde (D-500), sans fichier à montrer. */
+const documentPlace = (session: WorkspaceSession, rel: string, sha256: string): string | null =>
+  keptDocument(session.db, { rel, sha256 }) === null ? documentPath(session.db, session.info.directory, { rel, sha256 }) : null;
+
 export const documentsModule: BackendModule = {
   id: 'documents',
   /** Suppression définitive (D-326) : fiche, versions (fichiers et contenus rangés) et copie de travail d'un document effacé. */
   purgeItemData: (session, { itemIds }) => {
     const db = session.db;
+    // Les fichiers d'origine ne sont cités que par la table des contenus : relevés avant que l'effacement des versions les en retire.
+    const originals = itemIds.flatMap((id) => db.all<{ id: string }>('SELECT id FROM document_versions WHERE document_id = ?', id)).flatMap((v) => originalContents(db, v.id));
     return owned(
+      { ids: [], files: originals.map((o) => o.rel), contents: originals.map((o) => o.sha256) },
       deleteRowsWhere(db, 'document_working_copies', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_origin_marks', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_versions', 'document_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
@@ -534,7 +549,7 @@ export const documentsModule: BackendModule = {
         sha256Column: 'sha256',
         sizeColumn: 'size',
         projectColumn: 'project_id',
-        locate: (session, relativePath) => resolveDocumentPath(session.db, session.info.directory, relativePath),
+        locate: documentPlace,
       },
       // DOC-2 : fichiers des versions de modèles — de portée **espace** (aucune colonne de projet : contenu d'espace au point,
       // clé = empreinte seule) ; même `locate` (le « Dossier des documents » range aussi `files/documents/modeles/`).
@@ -543,7 +558,7 @@ export const documentsModule: BackendModule = {
         pathColumn: 'relative_path',
         sha256Column: 'sha256',
         sizeColumn: 'size',
-        locate: (session, relativePath) => resolveDocumentPath(session.db, session.info.directory, relativePath),
+        locate: documentPlace,
       },
     ],
   },

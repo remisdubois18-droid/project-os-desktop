@@ -444,8 +444,12 @@ const INTEGRATED: Record<string, string> = {
   'core.0023_stored_contents': 'b3679478007da1e215d28736835caec973a789ac6dad37f286d8eeecc1570568',
   'cardfiles.0002_contents': '064e7a1ed8fde2535b90ec86f59b3ab7df3be5babfaf1753f1e83ce13f0189de',
   'meetings.0013_contents': 'efb50cdb15f95e3179fd043ff419628d7f563ee5fb3555b8d4637d92649abc80',
+  // D-500 : déclencheurs des versions, des modèles et des fichiers d'origine des documents.
+  'documents.0008_contents': '42546dd7a64336c0c7f32cf8568d59d298eba44d6b99222c7423d13fedcbbd3f',
   // D-485 : suite d'un projet gardée à part à sa reprise ; tables et colonne créées vides, aucune lecture.
   'projectcopy.0003_take_over': 'c17143492d6ed14e263c5fc6934c7baa4fbb1cf145282de18f58a1a0b67dc715',
+  // D-500 : déclencheurs des fichiers d'une suite mise de côté, qui citent encore leur contenu.
+  'projectcopy.0004_aside_contents': '36d3560ece7fa9d408b95d00e525a0d4d58661dd217b2120239aefcc6ab546cc',
 };
 
 /**

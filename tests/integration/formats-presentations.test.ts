@@ -5,7 +5,6 @@
  * relecture des valeurs : par les signets pour ODF, par les repères invisibles pour PowerPoint (FMT-PPTX) ; contenu actif refusé sans
  * confirmation. UC-23 à UC-28.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -16,6 +15,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip, readZipPart, writeZip } from '../fixtures/formats/odf-builder';
 import { pptxEntries } from '../fixtures/formats/pptx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;
