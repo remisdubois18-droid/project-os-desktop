@@ -1,7 +1,7 @@
 # Renouveler la clé des projets : le geste, l'ordre, les coupures
 
-Page de conception du chantier `cle-des-projets`, écrite le 23/12/2026, avant le code, à relire par la coordination. Elle part du code de la
-demande 217 (D-505). Format en place : [CLE_ET_COPIE_DU_PROJET.md](../formats/CLE_ET_COPIE_DU_PROJET.md).
+Page de conception du chantier `cle-des-projets`, écrite le 23/12/2026, avant le code, acceptée le même jour par la coordination avec les
+précisions reportées ici (D-506). Elle part du code de la demande 217 (D-505). Format en place : [CLE_ET_COPIE_DU_PROJET.md](../formats/CLE_ET_COPIE_DU_PROJET.md).
 
 Chaque point est marqué **[vérifié]** (lecture du code, rien n'a encore été essayé), **[hypothèse]** ou **[proposition]**.
 
@@ -59,12 +59,25 @@ inchangée. La personne croirait son geste fait, et rien ne le démentirait.
 **Toutes les lignes sont refaites**, même celles d'un ancien dossier ou d'un projet à la corbeille. Sinon, reprendre un jour cet ancien dossier
 remettrait en service une clé que l'ancien détenteur connaît.
 
-**Un dépôt en cours** au moment de la bascule est arrêté : il fermerait sa copie avec l'ancien P et l'inscrirait « à jour ». Cela demande deux
-petits changements dans `deposit.ts` : arrêter ce dépôt et prévoir un passage pour chaque projet ; refuser d'inscrire une copie dont la clé
-n'est plus celle de la base. **[vérifié]** Les autres gestes en attente d'un dossier relisent déjà la base avant d'écrire.
+**La feuille de secours** est lue dans cette copie de la base, au moment de fermer les P neufs. **[vérifié]** Une feuille refaite y est inscrite
+avant que le renouvellement commence (`recoveryConfirm`, puis `setPassword`) : les P neufs ne sont donc fermés que pour la **nouvelle** feuille,
+jamais pour l'ancienne puis corrigés. Un arrêt entre ces deux appels laisse une feuille refaite sans renouvellement : l'écran ne montre alors
+aucun renouvellement fait, et l'ancienne feuille ouvre encore ce qu'elle ouvrait.
 
-**Trop d'anciennes clés.** Un fichier de clé en garde 64 au plus. Si un projet est plein, le geste est refusé avant toute écriture, avec le nom
-du projet et quoi faire. Le mot de passe seul peut toujours être changé, sans la case.
+**Un dépôt en cours** au moment de la bascule est arrêté : il fermerait sa copie avec l'ancien P et la dirait « à jour ». Dans `deposit.ts` :
+arrêter ce dépôt, prévoir un passage pour chaque projet, et ne jamais dire « à jour » une copie dont la clé n'est plus celle de la base. Sa copie,
+si elle a eu le temps d'arriver, ne reste pas sans suivi : **[vérifié]** elle est inscrite avant d'être écrite, donc le passage suivant la
+retrouve, la relit et la met dans la rotation. **[vérifié]** Les autres gestes en attente d'un dossier relisent déjà la base avant d'écrire.
+
+**Frontières** : `workspace/` appelle le module par un raccord posé à l'ouverture, comme `attachProjectKeys` le fait pour la feuille.
+
+**Trop d'anciennes clés.** Un fichier de clé en garde 64 au plus.
+
+- Projet actif, avec son dossier : le geste est refusé avant toute écriture, avec le nom du projet et quoi faire (le ramener, puis le ranger). Le
+  mot de passe seul peut toujours être changé, sans la case.
+- Ancien dossier, ou projet à la corbeille : ce conseil ne peut pas être suivi, donc rien n'est bloqué. Le P neuf est tiré et les 64 clés les plus
+  récentes sont gardées. Est perdue la lecture des copies fermées avec les plus anciennes, s'il en reste dans ce dossier. **[vérifié]** Chaque changement
+  de clé fait une nouvelle copie, et trois seulement sont gardées : il n'en reste normalement aucune.
 
 **Durée** : **[hypothèse]** quelques millisecondes par projet, sans mot de passe à calculer. À mesurer avec 100 projets.
 
@@ -134,16 +147,29 @@ C'est le point que la piste de la consigne ne voyait pas. **[vérifié]** par le
 
 **[proposition]** Trois règles :
 
-1. **Une base restaurée par Project OS tire une C neuve à sa première ouverture.** On la reconnaît à ses traces de dossiers
-   (`project_folder_traces`), plus récentes que sa C. Les P et les mots de passe ne changent pas : rien n'est perdu, rien n'est demandé.
+1. **Une base restaurée par Project OS tire une C neuve à sa première ouverture.** Elle porte une marque, « C à tirer », et la perd dans la même
+   transaction. Aucune date n'est comparée (D-379). Les P et les mots de passe ne changent pas : rien n'est perdu, rien n'est demandé.
+   - La marque est écrite dans la base **de la sauvegarde**, quand ses dossiers en sont détachés (`detachProjectFolders`).
+   - Une sauvegarde d'avant cette version ne l'a pas. La migration la pose si la base a des traces de dossiers.
+   - Écarté : retenir dans C les traces déjà vues. Une sauvegarde faite avant d'avoir retrouvé ses dossiers porte des traces déjà connues :
+     restaurée après un renouvellement, elle garderait l'ancienne C.
 2. **À la reprise d'un dossier dont la clé suit une clé d'ici** (elle l'enferme parmi les anciennes), mais fermée par une C inconnue, la base tire
    d'abord une C neuve, de la même façon.
 3. **Un fichier de clé bien formé, de ce dossier, dont ni P ni C ne sont connus, arrête les copies**, et l'écran le dit. Gestes proposés : ouvrir ce
    dossier avec une preuve, ou « Remettre le bon fichier ». Qui peut écrire dans le dossier peut ainsi arrêter les copies ; il peut déjà
    les effacer toutes.
+4. **« Remettre le bon fichier » devant une clé inconnue** ne repose pas la clé de la base, qui est peut-être l'ancienne. Il tire un P et une C
+   neufs. L'écran le dit avant, avec le mot de passe perdu s'il y en avait un. L'autre fichier est mis de côté, comme aujourd'hui : avec une
+   preuve, il ouvre encore les copies qu'il fermait.
 
 **Ce qui reste** : un dossier absent pendant le renouvellement, puis une sauvegarde d'avant restaurée. Rien ne montre alors que la clé
 devait changer. L'écran du geste et le guide disent donc : après le retour à une sauvegarde d'avant, renouvelez de nouveau.
+
+**Fichier fabriqué, après une restauration.** L'ancienne C ouvre encore sans preuve, sinon les projets rangés depuis la sauvegarde demanderaient
+tous une preuve. L'ancien détenteur qui peut écrire dans le dossier peut donc y poser un fichier de clé fait avec elle et une clé à lui. Repris, ce
+fichier lui ouvrirait les copies suivantes. **Rien ne le montre à coup sûr** : il connaît aussi les vraies clés, et peut refermer une vraie copie avec
+la sienne. L'écran prévient donc chaque fois qu'un dossier s'ouvre ainsi : « Ce dossier s'ouvre avec une clé d'avant la restauration. Si une autre
+personne a pu garder une sauvegarde, renouvelez la clé. » Le renouvellement tire un P neuf partout et ferme ce passage.
 
 ## Les anciennes C
 
@@ -194,11 +220,14 @@ Chacun est d'abord joué correction retirée, et doit rougir.
 
 1. Sauvegarde d'avant, rouverte ailleurs avec son mot de passe, puis avec la feuille : C, P et chaque ligne de l'ancienne base n'ouvrent ni le fichier de
    clé neuf, ni la nouvelle copie ; les anciennes s'ouvrent encore.
-2. Même sauvegarde après réfection de la feuille avec la case : l'ancienne feuille n'ouvre plus rien de neuf.
+2. Même sauvegarde après réfection de la feuille avec la case, avec un arrêt juste après la bascule : l'ancienne feuille n'ouvre plus rien de neuf, la
+   nouvelle ouvre tout.
 3. Arrêt à chaque étape du tableau, puis après chacun des cinq dossiers. À chaque fois : tout ou rien dans la base, liste juste, aucune copie nouvelle sous une ancienne clé.
 4. Dossier absent au geste, puis revenu ; dossier repris par un second Espace de travail ; poste évincé juste avant la bascule.
-5. Dépôt en cours pendant le geste : sa copie n'est pas comptée, une autre suit.
-6. Retour à la sauvegarde d'avant : chaque ligne du tableau « Retrouver ses dossiers », puis contrôle que l'ancien détenteur n'ouvre pas la copie suivante. Base remise telle quelle : les copies s'arrêtent.
+5. Dépôt en cours pendant le geste : sa copie n'est pas dite « à jour », une autre suit, et elle quitte le dossier à son tour. Projet plein, avec puis sans
+   dossier.
+6. Retour à la sauvegarde d'avant : chaque ligne du tableau « Retrouver ses dossiers », puis contrôle que l'ancien détenteur n'ouvre pas la copie suivante. Base remise telle quelle : les copies s'arrêtent, et « Remettre le bon fichier »
+   tire des clés neuves. Sauvegarde faite avant d'avoir retrouvé ses dossiers : C est neuve quand même.
 7. Fichier de clé fabriqué avec l'ancienne C et une clé choisie : jamais suivi, ni proposé.
 8. Parcours dans l'application assemblée : deux projets, un partagé ; la case, les noms, le suivi, le nouveau mot de passe.
 
@@ -209,4 +238,5 @@ Chacun est d'abord joué correction retirée, et doit rougir.
 - `projectcopy/deposit.ts` : les deux changements dits plus haut, et l'arrêt des copies de la règle 3.
 - `src/backend/app/backend-app.ts` : le geste y appelle `key-renewal.ts`.
 - `src/core/contracts/api/projectcopy.ts` : un appel de lecture pour les noms et le suivi.
+- `src/backend/workspace/project-folders.ts` : la marque « C à tirer » dans la base d'une sauvegarde.
 - Peut-être une ligne dans `backup/anonymize-columns.ts`, si l'essai d'inventaire demande de classer la nouvelle colonne.
