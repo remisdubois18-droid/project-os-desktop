@@ -30,6 +30,7 @@ import { remoteKindSlot, type SourceValues } from './sources/registry';
 import { offeredSourceKinds, restDescriptorsOffered, sourceAddressHint, sourceCreateRequest } from './sources/source-choice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { loadGenerations } from '../../api/load-generations';
 import { neverChanges } from '../../api/refresh';
 import { ReadFailed } from '../../components/query-state';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
@@ -184,11 +185,16 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   }, [detail.data, typeKey, calendar.calendarName]);
 
   // Tableur : cibles du type, et correspondances existantes (modification) ou proposées.
+  const [inspections] = useState(loadGenerations);
   const inspect = async (path: string | null, sheetName?: string) => {
     if (!projectId || !typeKey) return;
+    const isLatest = inspections.start();
     setError(null);
+    // Autre type ou autre source : les champs du choix précédent ne valent plus, même si la lecture échoue.
+    if (!path) setFields(null);
     try {
       const i = await call('connectors.inspect', { projectId, typeKey, ...(incoming ? { sourceKind: 'calendar' } : {}), ...(path ? { filePath: path } : {}), ...(path && sheetName ? { sheet: sheetName } : {}) });
+      if (!isLatest()) return;
       setInspection(i);
       setUnread(null);
       // Classeur existant : la feuille lue est retenue explicitement (l'ordre des onglets peut changer ensuite).
@@ -198,6 +204,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       setFields(rowsFrom(i, keep, readable));
       if (!keep) setIdColumn(i.suggestion.idColumn);
     } catch (e) {
+      if (!isLatest()) return;
       if (path) setError(toApiError(e));
       else setUnread(toApiError(e));
     }

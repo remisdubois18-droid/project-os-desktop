@@ -4,6 +4,7 @@
  * refuse les deux façons de le faire taire :
  *  1. l'avaler dans la fonction de lecture (`.catch(() => [])`, `try … catch` sans relance) ;
  *  2. consulter `error` ou `status` sans rien montrer (`ready: q.error !== null`) : `failed` sert à cela.
+ * Hors de portée, à la relecture : un `throw` sous condition, une méthode d'objet, une phrase « Aucun… » écrite avec `!q.error`.
  * Les exceptions sont nommées, avec leur raison ; une exception devenue inutile rougit aussi.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -17,18 +18,22 @@ const ROOT = join(__dirname, '../../src/renderer');
 const SWALLOWED: Readonly<Record<string, string>> = {
   'features/communications/data.ts#loadChosenPoint': 'point disparu ou illisible : « introuvable » est dit, jamais un autre point à sa place',
   'features/complements/LevelingTab.tsx#loadLevelDays': 'jours non lus : aucun lissage proposé, la raison est dite',
+  'features/documents/TemplateView.tsx#useQuery': 'projets non lus comptés et dits sous la liste des réunions',
   'features/history/JournalPage.tsx#loadProjectMethods': 'méthode retirée de l’espace : libellés généraux, la liste des projets n’est pas avalée',
   'features/meetings/AllMeetingsPage.tsx#loadAllMeetings': 'projets non lus comptés et dits dans la page',
   'features/projects/ClosurePanel.tsx#expected': 'demande de décision : la méthode seule, comme le dit le texte à copier',
   'features/projects/DecisionRequestDialog.tsx#readDecisionDocuments': 'pièce illisible citée comme telle dans la demande',
   'features/projects/ExpectedDocuments.tsx#readEvidenceFacts': 'pièce sans fait : la preuve est dite « non vérifiable »',
+  'features/projects/views/automation-run.ts#dueDaysFrom': 'calcul, pas une lecture : jours refusés, l’échéance n’est pas posée et la phrase le dit',
   'features/projects/views/use-automations.ts#loadDueDays': 'jours non lus : l’échéance n’est pas posée, la phrase le dit',
   'features/projects/views/use-current-person.ts#loadScreenScope': 'liste des personnes non lue : le nom du profil, règle D-319',
+  'features/projects/views/use-current-person.ts#readScreenScope': 'même lecture que `useCurrentPerson`, qui dit l’échec sur le même écran',
   'features/projects/views/use-plan-days.ts#loadPlanDays': 'jours non lus : « les barres ne sont pas hachurées » est dit',
   'features/projects/views/use-plan-days.ts#loadTeamCalendar': 'jours non lus : les écarts restent en jours du calendrier, et c’est dit',
   'features/providers/FormulaByAssistant.tsx#readFormulaRuns': 'envois illisibles : dit à la place du tableau',
   'features/raid/raid-data.ts#loadReviewCalendar': 'jours non lus : dit par la note des revues',
   'features/reports/diffuse-steps.ts#readCarriers': 'porteur non relu : « non repris », et la fenêtre de diffusion le dit',
+  'features/my-work/data.ts#currentPerson': 'personne non lue : « Mon travail » reste affiché en entier, rien n’est caché',
   'features/my-work/data.ts#loadProject': 'données non lues comptées et dites en tête de « Mon travail »',
   'features/projects/ExpectedDocuments.tsx#readSectionsToWrite': 'nombre de sections, simple repère : un fichier Word que l’éditeur ne sait pas lire n’en a pas',
   'features/projects/ItemEditor.tsx#syncs': 'connexion d’un autre poste (`absentHere`) seulement ; toute autre erreur est levée',
@@ -148,9 +153,9 @@ export function audit(sources: readonly Source[]): Findings {
     if (hops === 0) return;
     const own = topFunctions(s);
     const from = imports(s, files);
-    walk(body, (n) => {
+    walk(body, (n, a) => {
       const name = nameOf(n);
-      if (!name || !/^(load|read|fetch)/.test(name)) return;
+      if (!name || a.at(-1)?.type === 'Property' || (a.at(-1)?.type === 'MemberExpression' && a.at(-1)!.property === n)) return;
       if (own.has(name)) follow(s, own.get(name)!, name, hops - 1);
       const [target, exported] = from.get(name) ?? [];
       const fn = target && topFunctions(target).get(exported!);
@@ -165,6 +170,8 @@ export function audit(sources: readonly Source[]): Findings {
       const variable = [...above].reverse().find((a) => !a.type.startsWith('TS'));
       const fn = above.findLast(isFunction);
       const name = variable?.type === 'VariableDeclarator' ? nameOf(variable.id) : null;
+      // `const { data, error } = useQuery(…)` : l'usage de l'erreur ne se suivrait plus ; garder la lecture entière.
+      if (variable?.type === 'VariableDeclarator' && isNode(variable.id) && variable.id.type === 'ObjectPattern') found.silent.add(`${s.file}#{…}`);
       follow(s, (n.arguments as Node[])[0]!, name ?? 'useQuery', 2);
       if (!name || !fn) return;
       let uses = 0;
@@ -216,6 +223,10 @@ describe('la garde rougit sur une lecture nouvelle qui se tait', () => {
     expect(check(screen(`const q = useQuery(() => call('a.b'), []); const ready = q.data || q.error !== null; return ready ? <p>{q.data}</p> : null;`))).toEqual([]);
     expect(check(screen(`const q = useQuery(() => call('a.b'), []); return { ready: q.error !== null };`))).toEqual(['features/x/X.tsx#q']);
     expect(check(screen(`const q = useQuery(() => call('a.b'), []); if (q.error) return null; return <p>{q.data}</p>;`))).toEqual(['features/x/X.tsx#q']);
+  });
+  it('lecture nommée autrement, et résultat éclaté en morceaux', () => {
+    expect(check(`import { getList } from './data';\nexport function X() { const q = useQuery(() => getList(), []); return <p>{q.data}</p>; }`, `export const getList = () => call('a.b').catch(() => []);`)).toEqual(['features/x/data.ts#getList']);
+    expect(check(screen(`const { data, error } = useQuery(() => call('a.b'), []); if (error) return null; return <p>{data}</p>;`))).toEqual(['features/x/X.tsx#{…}']);
   });
   it('échec montré par l’écran, laissé à l’encart, ou relancé : accepté', () => {
     expect(check(screen(`const q = useQuery(() => call('a.b'), []); return <><ErrorBanner error={q.error} />{q.data}</>;`))).toEqual([]);

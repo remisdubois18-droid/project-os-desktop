@@ -28,7 +28,8 @@ async function browse(): Promise<string | null> {
 }
 
 /** Situation des modèles référencés : trouvé (empreinte identique) ou absent, avec les modèles de même nom proposés. */
-export function TemplateRefs({ resolutions }: { resolutions: TemplateRefResolution[] | undefined }) {
+export function TemplateRefs({ resolutions, failed }: { resolutions: TemplateRefResolution[] | undefined; failed: boolean }) {
+  if (!resolutions && failed) return <p className="muted small">Les modèles référencés n’ont pas pu être lus.</p>;
   if (!resolutions) return <Spinner label="Recherche des modèles référencés…" />;
   if (resolutions.length === 0) return <p className="muted small">Aucun modèle documentaire référencé.</p>;
   return (
@@ -92,7 +93,8 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
   const [busy, setBusy] = useState(false);
   const [mKey = '', mVersion = ''] = method ? method.split('@') : [];
   const record = useQuery(() => (mKey ? call('methods.get', { key: mKey, version: mVersion! }) : Promise.resolve(null)), [mKey, mVersion], exceptProjectContent);
-  const def = record.data?.definition;
+  // `useQuery` garde la méthode précédente pendant la lecture ou après un échec : elle ne vaut pas pour le choix en cours.
+  const def = record.data?.key === mKey && record.data?.version === mVersion ? record.data.definition : undefined;
   const effectiveKey = keyTouched ? key : name.trim() ? uniqueKey(name, []) : '';
   const existing = packs.filter((p) => p.key === effectiveKey).map((p) => p.version);
   const toggle = (list: string[], set: (v: string[]) => void, k: string) => set(list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
@@ -433,7 +435,7 @@ function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: Pack
         </ul>
       )}
       <h3>Modèles référencés</h3>
-      <TemplateRefs resolutions={refs.data} />
+      <TemplateRefs resolutions={refs.data} failed={refs.failed} />
       {previous && (
         <>
           <h3>Par rapport à la version {previous.version}</h3>
