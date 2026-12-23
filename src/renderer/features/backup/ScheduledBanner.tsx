@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BackupProgress } from '../../../core/contracts/api/backup';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { OperationProgress, useBackupPageShown, useScheduledProgress } from './common';
 
 /** Nom du groupe pour les lecteurs d'écran : hors de l'écran de sauvegarde, « Opération en cours » ne dirait pas laquelle. */
@@ -122,6 +123,6 @@ export function ScheduledProgressBanner() {
   const pageShown = useBackupPageShown();
   const progress = useScheduledProgress(!pageShown);
   // Espace ouvert : l'emplacement est remonté à chaque ouverture d'espace (`WorkspaceLayout`), une lecture suffit.
-  const current = useQuery(() => call('workspace.current'), []);
+  const current = useQuery(() => call('workspace.current'), [], exceptProjectContent);
   return <ScheduledProgressBar progress={progress} workspaceId={current.data?.id ?? null} />;
 }

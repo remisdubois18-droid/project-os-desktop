@@ -18,6 +18,7 @@ import { useId, useState } from 'react';
 import type { ProviderConfig, ProvidersCatalog } from '../../../core/contracts/api/providers';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { assistantConsentKinds, consentAssistants, consentKinds, DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 
@@ -169,7 +170,7 @@ function AccordDialog({ config, mode, onClose, onDone }: { config: ProviderConfi
   const renewal = mode === 'renewal';
   const modify = mode === 'modify';
   const uid = useId();
-  const catalog = useQuery(() => call('providers.catalog'), []);
+  const catalog = useQuery(() => call('providers.catalog'), [], exceptProjectContent);
   const choices = catalog.data ? consentChoices(catalog.data) : [];
   const [checked, setChecked] = useState<Set<string>>(() => (renewal ? renewalDefault(config) : modify ? modifyDefault(config) : new Set()));
   const [refusal, setRefusal] = useState<string | null>(null);

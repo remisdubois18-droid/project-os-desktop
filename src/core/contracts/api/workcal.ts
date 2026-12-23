@@ -139,8 +139,10 @@ export interface WorkcalWithdrawn {
 
 /** Qui appelle : la personne du poste (V1 sans équipe ; elle écrit les jours de toute personne). */
 export interface WorkcalSelf {
-  /** Nom du profil du poste. */
+  /** Nom de sa fiche « moi », sinon celui du profil du poste. */
   name: string;
+  /** Ses autres écritures (profil, anciens noms) : des jours notés sous l'une d'elles y restent. Absent : aucune. */
+  otherNames?: string[];
 }
 
 export interface WorkcalState {

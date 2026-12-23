@@ -10,7 +10,7 @@
 import { createContext, createElement, useContext, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import type { PeopleState } from '../../core/contracts/api/people';
 import { sameName } from '../../core/domain/workcal-resolve';
-import { closeNames } from '../../core/people';
+import { closeNames, selfEntryOf } from '../../core/people';
 
 /**
  * Personne proposée : nom à enregistrer. RES-PERS : `aliases`, les autres écritures de la personne dans la liste des personnes
@@ -19,7 +19,7 @@ import { closeNames } from '../../core/people';
 export interface PersonChoice {
   name: string;
   aliases?: readonly string[];
-  /** La personne qui utilise l'application (nom du profil) : montrée « Moi (nom) » en tête de liste (NOV-10, audit du 21/12/2026). */
+  /** La personne qui utilise l'application (sa fiche « moi », sinon le nom du profil) : montrée « Moi (nom) » en tête de liste (NOV-10, audit du 21/12/2026). */
   self?: true;
 }
 
@@ -65,19 +65,22 @@ export function aliasChoice(value: string, choices: readonly PersonChoice[]): Pe
  * RES-PERS : la liste proposée dans tout champ « personne » — le nom du profil
  * **plus** les personnes de la liste des personnes. Une personne de la liste de même nom qu'une personne
  * proposée, ne fait pas de doublon : elle lui apporte ses autres écritures. `null` tant que la liste d'avant n'est pas lue ; une liste
- * des personnes non lue laisse la liste d'avant telle quelle.
+ * des personnes non lue laisse la liste d'avant telle quelle. « Moi » est la fiche (`selfEntryOf`) : le nom du profil n'est alors plus
+ * proposé à côté, il inscrirait une seconde fiche de la même personne.
  */
 export function withPeopleList(base: readonly PersonChoice[] | null, list: PeopleState | null | undefined): readonly PersonChoice[] | null {
   if (!base) return null;
   if (!list || list.people.length === 0) return base;
-  const out: PersonChoice[] = base.map((c) => ({ ...c }));
+  const me = selfEntryOf(list.people, base.find((c) => c.self)?.name);
+  const out: PersonChoice[] = base.filter((c) => !me || !c.self || sameName(c.name, me.name)).map((c) => ({ ...c }));
   for (const p of list.people) {
     const aliases = p.aliases.map((a) => a.name);
     const known = out.find((c) => sameName(c.name, p.name));
     if (known) {
       known.aliases = [...(known.aliases ?? []), ...aliases];
+      if (p === me) known.self = true;
     } else if (p.name.trim() !== '') {
-      out.push({ name: p.name, aliases });
+      out.push({ name: p.name, aliases, ...(p === me ? { self: true as const } : {}) });
     }
   }
   return out.sort((a, b) => Number(!!b.self) - Number(!!a.self) || a.name.localeCompare(b.name, 'fr'));

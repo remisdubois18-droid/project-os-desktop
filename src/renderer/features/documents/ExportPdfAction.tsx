@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { LibreOfficeSteps } from '../../components/viewer/LibreOfficeHelp';
 import type { Runner } from '../../components/use-runner';
@@ -64,7 +65,7 @@ export function ExportPdfAction({ documentId, versionId, version, fileName, titl
 /** État du convertisseur facultatif, affiché dans « Types de fichiers lus » ; « Détecter de nouveau » refait l'essai. */
 export function ConverterStatusBlock() {
   const [refresh, setRefresh] = useState(0);
-  const status = useQuery(() => call('documents.converterStatus', refresh ? { refresh: true } : {}), [refresh]);
+  const status = useQuery(() => call('documents.converterStatus', refresh ? { refresh: true } : {}), [refresh], exceptProjectContent);
   const s = status.data;
   return (
     <div className="documents-block" data-converter-state={s?.state ?? 'pending'}>

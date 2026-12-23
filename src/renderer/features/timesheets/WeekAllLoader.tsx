@@ -32,7 +32,7 @@ export function WeekAllLoader({ openItem }: { openItem: ModulePanelContext['open
   // Un chargement dépassé (autre semaine, relecture) ou un écran quitté n'appelle plus rien.
   const generations = useRef(loadGenerations()).current;
   useEffect(() => () => generations.cancel(), [generations]);
-  const q = useQuery(() => loadWeekAll(weekOf, generations.start()), [weekOf]);
+  const q = useQuery(() => loadWeekAll(weekOf, generations.start()), [weekOf], undefined, { everyMs: 500 });
   usePeopleChanged(q.reload);
 
   if (q.error) return touched ? <ErrorBanner error={q.error} title="Impossible de lire vos temps de la semaine." /> : null;

@@ -5,6 +5,7 @@
 import type { ProjectSignerSelf, ProjectSignerView } from '../../../core/contracts/api/projectfile';
 import { call } from '../../api/client';
 import { useQuery, type QueryState } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 
 export interface SignersData {
   signers: QueryState<ProjectSignerView[]>;
@@ -13,8 +14,8 @@ export interface SignersData {
 }
 
 export function useSigners(): SignersData {
-  const signers = useQuery(() => call('projectfile.signers', {}), []);
-  const self = useQuery(() => call('projectfile.signer', {}), []);
+  const signers = useQuery(() => call('projectfile.signers', {}), [], exceptProjectContent);
+  const self = useQuery(() => call('projectfile.signer', {}), [], exceptProjectContent);
   return {
     signers,
     self,

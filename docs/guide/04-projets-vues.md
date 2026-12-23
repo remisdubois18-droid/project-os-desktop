@@ -154,6 +154,9 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 
 - **Calendrier** : éléments à leur date, par mois ou par semaine ; « +N autres » ouvre la liste complète du jour. La **Liste** montre aussi les étiquettes.
 
+**Beaucoup d’éléments ?** Le Kanban et la Liste montrent d’abord 200 cartes par colonne ou 200 lignes. La suite s’affiche quand vous descendez, ou avec
+**« Afficher plus »**. Les comptes, le tri, le filtre et l’export portent toujours sur tous les éléments.
+
 ![Calendrier](images/06-calendrier.webp)
 
 Quand une transition est interdite par la méthode, l’application **explique pourquoi** (par exemple « Le champ
