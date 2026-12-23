@@ -21,7 +21,7 @@ import {
 const COMPLETE: ConnectorVerification = {
   date: '2026-11-02',
   run: '39000000000',
-  head: '913bed62',
+  head: 'cd65bb5d',
   e2e: ['tests/e2e/connectors.spec.ts'],
   platform: 'windows',
   basis: 'serveur simulé',
@@ -56,8 +56,8 @@ function loose(v: Record<string, unknown> | null): ConnectorVerification {
 // V-2
 const NETWORK_OK = testEntry({ verification: COMPLETE });
 // Relecture 2, défaut M2 (G1, G2) : bornes écrites de la tête, 7 (empreinte courte par défaut de git) et 40 (empreinte complète).
-const HEAD_7 = testEntry({ verification: { ...COMPLETE, head: '913bed6' } });
-const HEAD_40 = testEntry({ verification: { ...COMPLETE, head: '913bed62'.repeat(5) } });
+const HEAD_7 = testEntry({ verification: { ...COMPLETE, head: 'cd65bb5' } });
+const HEAD_40 = testEntry({ verification: { ...COMPLETE, head: 'cd65bb5d'.repeat(5) } });
 // V-3 : un sous-cas par contrôle ; chacun garde le reste complet.
 const V3: [string, ConnectorLabelInput][] = [
   ['(a) sans run', testEntry({ verification: loose({ ...COMPLETE, run: undefined }) })],

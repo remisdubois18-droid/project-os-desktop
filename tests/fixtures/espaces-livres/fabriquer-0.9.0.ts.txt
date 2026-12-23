@@ -1,6 +1,6 @@
 /**
  * RCD-08 — fabrication d'un espace RÉALISTE avec le code de la dernière version livrée 0.9.0
- * (commit bb119e7976f9915a2e3c1a5f3752e38a0c903986, parent du passage en 0.9.1).
+ * (commit 113a6efca6e13c059cd084bf5ca2cf01e297deb7, parent du passage en 0.9.1).
  *
  * Lancé dans une copie de travail détachée de ce commit (jamais dans le dépôt courant) :
  *   npx vitest run tests/integration/zz-fabrique-090.test.ts
@@ -20,7 +20,7 @@ import { openWorkspaceDbWithPassword, testEnv } from '../helpers/backend';
 import { teamsDocx } from '../helpers/teams-docx';
 
 const VERSION = '0.9.0';
-const COMMIT = 'bb119e7976f9915a2e3c1a5f3752e38a0c903986';
+const COMMIT = '113a6efca6e13c059cd084bf5ca2cf01e297deb7';
 const NOM_ESPACE = 'Espace livré 0.9.0';
 const COMPTE = 'Camille Martin';
 const MOT_DE_PASSE_ESPACE = 'essai-espace-090';

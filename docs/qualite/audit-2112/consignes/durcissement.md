@@ -1,9 +1,9 @@
 # Consigne de chantier — Durcissement de l'application
 
-Audit complet du 21/12/2026 (version 0.9.1, construction e1751fd). Chantier lancé par la coordination le 21/12/2026 (D-292 : un chantier = une conversation).
+Audit complet du 21/12/2026 (version 0.9.1, construction 6a4c7e5). Chantier lancé par la coordination le 21/12/2026 (D-292 : un chantier = une conversation).
 
 - Code du chantier : `durcissement` · vague 3
-- Branche : `claude/audit2112-durcissement`, partie de `main` à `e1751fd7b2b279fd21e278c6a09b4081e785f198`
+- Branche : `claude/audit2112-durcissement`, partie de `main` à `6a4c7e51267ead754fec465ac89bc702b09c5670`
 - Modèle et effort : Opus, effort élevé. Niveau 2, effort élevé. Sécurité : garde des chemins, accès aux dossiers, outils de débogage.
 - But : Réduire ce qu'un script injecté ou un fichier piégé pourrait atteindre, et fermer les portes laissées ouvertes (port de débogage, aperçus en clair).
 
@@ -34,7 +34,7 @@ Partagés avec un autre chantier (zone limitée) :
 ## Règles communes à tous les chantiers de l'audit du 21/12
 
 - Lis `CLAUDE.md` puis les documents qu'il cite avant de toucher au code. Ces consignes ne remplacent pas `CLAUDE.md`.
-- Base de travail : `main` à la révision `e1751fd7b2b279fd21e278c6a09b4081e785f198` (fusion de la demande 144). Travaille sur ta branche, intègre `main` régulièrement (`git fetch origin main && git merge origin/main`).
+- Base de travail : `main` à la révision `6a4c7e51267ead754fec465ac89bc702b09c5670` (fusion de la demande 144). Travaille sur ta branche, intègre `main` régulièrement (`git fetch origin main && git merge origin/main`).
 - Avant de corriger un constat, **vérifie qu'il est toujours vrai** dans le code de `main` (il a pu être corrigé depuis le 21/12). S'il ne l'est plus, dis-le dans ton compte rendu avec la preuve.
 - La « correction proposée » vient de l'expert de l'audit. C'est une piste, pas un ordre : garde-la si elle tient, adapte-la si le code montre mieux, et explique tout écart.
 - **Ne tranche aucune décision du propriétaire.** Quand une correction contredit une décision écrite (`docs/decisions/D-*.md`, `docs/DECISIONS.md`) ou en demande une nouvelle, arrête-toi sur ce point : écris une proposition courte (deux options au plus, avec avantages et risques, en français simple) dans la demande de modification et pose la question au propriétaire dans cette conversation. Continue les autres points en attendant.

@@ -1,6 +1,6 @@
 /**
  * Essais des fixtures ODB des essais réels (choix des polices, lanceur de l'installation fictive), sans produit, base,
- * Electron ni Bubblewrap. Portage vitest de `tests/odb-fonts/profile.node.mjs` (commit `f0567502d`, branche
+ * Electron ni Bubblewrap. Portage vitest de `tests/odb-fonts/profile.node.mjs` (commit `5c2947f97`, branche
  * `reprise/2026-10-14-odb-nonregression`) : le chargeur `node:vm` d'origine est remplacé par `vi.mock`. Les chemins de
  * l'hôte (`/usr/share/fonts`, `/etc/fonts`) sont redirigés vers une arborescence fictive : ces essais tournent aussi
  * sous Windows. Ils ne prouvent rien sur Debian 13 : la preuve réelle (tranche T-D d'ODB-FINALISATION) reste à faire.

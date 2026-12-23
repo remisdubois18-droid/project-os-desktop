@@ -2,7 +2,7 @@
  * Empreintes des fichiers de documents (UC-25 à UC-27) : une modification sur place, de même taille, dont la date de
  * modification ne bouge pas, ne passe jamais pour un fichier inchangé.
  *
- * Défaut reproduit (même classe que le coffre, 919f0ac9) : le service mémorisait l'empreinte de chaque fichier par
+ * Défaut reproduit (même classe que le coffre, 1ec7538c) : le service mémorisait l'empreinte de chaque fichier par
  * chemin, taille et date de modification, et la resservait sans relire les octets tant que ces deux valeurs étaient
  * égales. Sous NTFS, une écriture dans le même pas d'horloge garde la date ; sous Linux, les dates sont figées ici par
  * `utimesSync` pour obtenir la même situation. Conséquences constatées avant correctif (six essais rouges ci-dessous) :
