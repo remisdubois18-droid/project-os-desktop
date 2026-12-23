@@ -57,7 +57,7 @@ async function daccord(etape: string): Promise<void> {
     for (const v of detail.versions) connus.add(relative(shared, v.absolutePath));
     if (detail.workingPath) connus.add(relative(shared, detail.workingPath));
   }
-  expect(Object.keys(contenu()).filter((f) => !connus.has(f) && !f.startsWith('modeles/')), etape).toEqual([]);
+  expect(Object.keys(contenu()).filter((f) => !connus.has(f) && !/^modeles[\\/]/.test(f)), etape).toEqual([]);
 }
 const regler = () => pendingWritesOf(app.requireSession()).settle(true);
 const retour = async () => {

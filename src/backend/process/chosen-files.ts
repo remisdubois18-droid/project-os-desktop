@@ -230,7 +230,7 @@ export class ChosenFiles {
       const target = join(folder, name);
       const before = occupants.get(name);
       // Provisoire que le module n'a pas pu retirer : il n'est pas l'export.
-      if (before === undefined && name.endsWith(TEMP_SUFFIX)) continue;
+      if (before === undefined && name.endsWith(TEMP_SUFFIX) && name !== basename(path)) continue;
       if (before?.kind === 'dir' || (before !== undefined && stampSync(source) === stamps.get(name))) continue;
       let done: 'written' | 'replaced' | 'taken' | 'notAFolder' | 'edited';
       try {

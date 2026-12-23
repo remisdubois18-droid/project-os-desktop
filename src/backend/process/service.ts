@@ -231,7 +231,9 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
       const paths = Object.keys(guardedPathParams(r.method)).map((key) => (r.params as Record<string, unknown> | null | undefined)?.[key]);
       // Rien n'est attendu quand tout est sur le poste : l'ordre des appels de l'écran est gardé.
       const facts = chosen.factsOf(paths.some((p) => typeof p === 'string') ? [...paths, context.documentsDir] : [], inBatch);
-      const judged = grants.check(r.method, r.params, context, facts === null ? undefined : await facts);
+      const known = facts === null ? undefined : await facts;
+      if (a.currentSession !== session) return WORKSPACE_CHANGED;
+      const judged = grants.check(r.method, r.params, context, known);
       const refused = judged instanceof Promise ? await judged : judged;
       if (refused) return refused;
       // Pendant l'attente d'un serveur, la personne a pu fermer cet espace, ou en ouvrir un autre : l'appel n'était pas pour celui-là.

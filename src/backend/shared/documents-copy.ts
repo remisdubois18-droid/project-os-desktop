@@ -4,7 +4,7 @@
  * sur un partage qui peut se taire. Sans la base : ce qu'elle sait arrive en valeurs simples, et ce qui est rendu n'est que des faits ;
  * `modules/documents/folder.ts` en tire la décision et les textes.
  */
-import { lstatSync, readdirSync } from '../util/fs';
+import { lstatSync, readdirSync, statSync } from '../util/fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -193,8 +193,8 @@ class FolderCopy {
   /** Empreintes de fichiers de la nouvelle racine lues pendant ce changement (plan, copie vérifiée) : jamais relues pour rien. */
   private readonly contents = new Map<string, string>();
   readonly mounts = new Map<string, MountedAt & { side: Side }>();
-  /** Dossiers vus présents pendant ce changement. */
-  private readonly answered = new Set<Side>();
+  /** Dossiers vus présents pendant ce changement, et leur numéro : un autre disque peut prendre la même place. */
+  private readonly answered = new Map<Side, string>();
   private readonly from: string;
   private readonly to: string;
 
@@ -218,9 +218,10 @@ class FolderCopy {
    * « Changer quand même » laisserait derrière tout ce qui restait à copier.
    */
   private stillThere(side: Side): void {
-    if (!this.answered.has(side)) return;
+    const before = this.answered.get(side);
+    if (before === undefined) return;
     const folder = side === 'old' ? this.from : this.to;
-    if (!this.there(side, folder)) throw new Unreadable(side, null);
+    if (!this.there(side, folder) || this.answered.get(side) !== before) throw new Unreadable(side, null);
     try {
       // Un simple relevé peut venir de la mémoire du poste, serveur déjà coupé.
       readdirSync(folder);
@@ -397,6 +398,14 @@ class FolderCopy {
     };
     await visit(this.from, '');
     return out;
+  }
+
+  /**
+   * Lecteur débranché avant le changement : le dossier quitté est absent, ou vide, et rien ne serait refusé. S'il ne montre aucune des
+   * versions enregistrées, c'est lui l'élément refusé (`rel` vide) ; il ne retient rien si le nouveau dossier les a déjà toutes.
+   */
+  private answersForAll(files: readonly string[]): void {
+    if (this.refused.size === 0 && this.versions.size > 0 && !files.some((rel) => this.versions.has(rel))) this.refused.set('old:', { side: 'old', rel: '', cause: 'unreadable', directory: true });
   }
 
   /* ---------------------------------------------------------------- Plan, puis copie */
@@ -639,6 +648,10 @@ class FolderCopy {
    *   rien ne dit que c'est la même. Refus levable par « Changer quand même », au retour dans l'espace aussi.
    */
   private async holds(r: Refused): Promise<boolean> {
+    if (r.rel === '') {
+      for (const rel of this.versions.keys()) if (!(await this.versionThere(rel))) return true;
+      return this.asked.working.some((rel) => !this.present(rel));
+    }
     const under = (rel: string): boolean => rel === r.rel || rel.startsWith(`${r.rel}/`);
     for (const rel of this.asked.working) if (under(rel)) return true;
     for (const rel of this.versions.keys()) if (under(rel) && !(await this.versionThere(rel))) return true;
@@ -660,7 +673,8 @@ class FolderCopy {
   private there(side: Side, folder: string): boolean {
     try {
       if (!presentSync(folder)) return false;
-      this.answered.add(side);
+      const { dev, ino } = statSync(folder, { bigint: true });
+      this.answered.set(side, `${dev}:${ino}`);
       return true;
     } catch (e) {
       throw new Unreadable(side, e);
@@ -703,7 +717,9 @@ class FolderCopy {
     if (!same) {
       const foreign = home ? [] : this.foreign();
       if (foreign.length > 0) return { foreign };
-      const plan = await this.plan(await this.list());
+      const files = await this.list();
+      this.answersForAll(files);
+      const plan = await this.plan(files);
       if (plan.conflicts.length > 0) return { conflicts: plan.conflicts };
       alreadyThere = plan.alreadyThere;
       // Retour dans l'Espace : la racine seule est créée si elle manque, sans contrôle ; rien d'autre n'est créé en bloc.
