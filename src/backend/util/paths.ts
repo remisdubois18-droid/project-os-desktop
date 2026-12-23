@@ -4,7 +4,7 @@
  * encore (ancêtre existant le plus proche) ; casse ignorée sous Windows ; un dossier nommé « ..x » n'est pas un parent.
  * Règle unique pour la sauvegarde, l'ouverture de fichiers et les connecteurs.
  */
-import { realpathSync } from './fs';
+import { activeView, isMissingFact, realpathSync } from './fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 
@@ -49,9 +49,12 @@ export function realPathOf(path: string): string {
     try {
       const real = realpathSync.native(current);
       return missing.length ? join(real, ...missing.reverse()) : real;
-    } catch {
+    } catch (e) {
+      if (isMissingFact(e)) throw e;
       const parent = dirname(current);
-      if (parent === current) return absolute;
+      const view = activeView();
+      // Au-dessus d'un dossier partagé tenu par une vue, rien n'est touché : c'est le même serveur, et il ne répond peut-être plus.
+      if (parent === current || (view?.holds(current) && !view.holds(parent))) return absolute;
       missing.push(basename(current));
       current = parent;
     }

@@ -11,6 +11,10 @@ import type { Tick } from './tick';
 /** Champs d'un relevé, en texte : un message ne perd aucun chiffre. */
 export const STAT_FIELDS = ['dev', 'ino', 'mode', 'nlink', 'uid', 'gid', 'rdev', 'size', 'blksize', 'blocks', 'atimeNs', 'mtimeNs', 'ctimeNs', 'birthtimeNs'] as const;
 export type StatFields = Record<(typeof STAT_FIELDS)[number], string>;
+/** Partie du mode qui dit le genre d'un élément. */
+export const S_IFMT = 0o170000;
+export const kindOf = (s: Pick<StatFields, 'mode'>): 'file' | 'dir' | 'link' | 'other' =>
+  ({ [0o100000]: 'file', [0o040000]: 'dir', [0o120000]: 'link' } as const)[Number(s.mode) & S_IFMT] ?? 'other';
 export const fieldsOf = (st: BigIntStats): StatFields => Object.fromEntries(STAT_FIELDS.map((f) => [f, String(st[f] ?? 0)])) as StatFields;
 
 /** Ce qui fait reconnaître un dossier choisi : le même chemin peut mener ailleurs demain (lecteur relié à un autre partage). */
@@ -60,7 +64,7 @@ export async function lookAtLevels({ root, names }: { root: string; names: reado
       tick.alive();
       const above = found[depth === 1 ? '' : rel.slice(0, rel.lastIndexOf('/'))]!;
       if ('code' in above) found[rel] = above;
-      else if (depth > 1 && (Number(above.stat.mode) & 0o170000) === 0o120000) found[rel] = { code: 'ELOOP' };
+      else if (depth > 1 && kindOf(above.stat) === 'link') found[rel] = { code: 'ELOOP' };
       else found[rel] = await levelOf(join(root, ...rel.split('/')), (p) => lstat(p, { bigint: true }));
     });
   }

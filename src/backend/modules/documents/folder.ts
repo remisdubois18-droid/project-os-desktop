@@ -23,7 +23,7 @@ import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requi
 import { MOUNT_ADVICE, mountLabelOf, mountPermitted, mountsPermitted } from '../../workspace/mount-port';
 import { isSilent, removeTemporary, sweepLeftovers, temporaryFor } from '../../util/temp-files';
 import { relationOf } from '../../util/folder-relation';
-import { isWithinDirectory, realPathOf } from '../../util/paths';
+import { realPathOf } from '../../util/paths';
 import { copyDocuments, type CopiedDocuments, type CopyDocuments, type RefusedElement, type Side } from '../../shared/documents-copy';
 import { sharedFolders } from '../../shared/folders';
 import { locationOf } from '../../shared/location';
@@ -167,7 +167,7 @@ export function assertFolderWritable(db: Db): void {
  */
 export function noteUnread(db: Db, path: string, e: unknown): void {
   const folder = documentsFolderOf(db);
-  if (folder === null || isMissingFact(e) || !isWithinDirectory(folder, path)) return;
+  if (folder === null || isMissingFact(e) || relationOf(path, folder) !== 'inside') return;
   let reason: string | null = null;
   if (isSilent(e)) reason = unreachable(folder, SILENCE);
   else {
@@ -193,7 +193,7 @@ export function folderSilence(db: Db): string | null {
  */
 export function missingRefusal(db: Db, path: string, what: string, check: 'missing' | 'unreadable', then = ''): PosError {
   const silence = folderSilence(db);
-  if (silence !== null && isWithinDirectory(documentsFolderOf(db)!, path)) {
+  if (silence !== null && relationOf(path, documentsFolderOf(db)!) === 'inside') {
     return new PosError('NOT_FOUND', `${silence} ${what} ne peut pas être lu${then}. Rétablissez l’accès, puis réessayez.`, { folderUnreachable: true, folder: documentsFolderOf(db), path });
   }
   const where = documentsFolderOf(db) === null ? 'dans l’espace' : 'dans le dossier des documents';
@@ -378,7 +378,7 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
   const target = input.folder === null ? null : resolve(input.folder);
   if (target !== null) {
     if (!isAbsolute(input.folder!)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents ProjectOS).');
-    const real = await realPlaceOf(target);
+    const real = await realPlaceOf(target, UNCHANGED);
     // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; la racine d'un disque qui n'est pas le
     // disque système (disque USB dédié `E:\`) ou d'un partage reste acceptée, comme avant (même règle que `checkNewStationFolder`).
     refuseBroadFolder(target, 'le dossier des documents', UNCHANGED, { allowRoot: true, real });
@@ -400,11 +400,11 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
   }
 }
 
-/** Chemin réel d'un dossier que la personne montre ; absent : son texte, le contrôle suivant le dira. */
-async function realPlaceOf(folder: string): Promise<string> {
+/** Chemin réel d'un dossier que la personne montre ; absent : son texte, le contrôle suivant le dira. `after` : ce qui n'a pas été fait. */
+export async function realPlaceOf(folder: string, after: string): Promise<string> {
   try {
     const answer = await sharedFolders.run(locationOf(folder), folder, 'realPaths', { paths: [folder] }, { silenceMs: SHARED_FOLDER_RULES.probeMs });
-    if ('silent' in answer) throw new PosError('VALIDATION', `${unreachable(folder, SILENCE)} ${UNCHANGED}`, { folder });
+    if ('silent' in answer) throw new PosError('VALIDATION', `${unreachable(folder, SILENCE)} ${after}`, { folder });
     return answer.value[0]!;
   } catch (e) {
     if (PosError.is(e)) throw e;

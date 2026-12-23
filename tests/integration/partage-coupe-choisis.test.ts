@@ -12,7 +12,7 @@ vi.mock('node:fs/promises', async (o) => (await import('../helpers/partage-coupe
 
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { sharedFolders } from '../../src/backend/shared/folders';
-import { POSIX_MOUNTS } from '../../src/backend/shared/location';
+import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { launchHere } from '../../src/backend/shared/runner';
 import { wayOf } from '../../src/backend/process/chosen-files';
@@ -30,14 +30,14 @@ let muet: PartageMuet;
 beforeEach(async () => {
   s = await partieServie();
   serveur = s.outside;
-  POSIX_MOUNTS.unshift(new RegExp(`^${serveur}`));
+  TEST_SERVERS.push(serveur);
   sharedFolders.useProgram((muet = new PartageMuet(serveur)).launch);
   partage.racine = serveur;
 });
 afterEach(async () => {
   muet.retour();
   delete COPY_HOOKS.step;
-  POSIX_MOUNTS.shift();
+  TEST_SERVERS.length = 0;
   Object.assign(SHARED_FOLDER_RULES, rules);
   sharedFolders.useProgram(launchHere);
   retablirPartage();
