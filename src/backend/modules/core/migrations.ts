@@ -1,4 +1,5 @@
 /** Schéma du noyau. Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import { drawContentsKey } from '../../workspace/contents-key';
 import type { Migration } from '../../db/migrations';
 import { extendEventChain } from '../../workspace/event-chain';
 import { allJsonGuards, CORE_JSON_COLUMNS, invalidJsonCondition } from '../../workspace/json-guards';
@@ -568,6 +569,23 @@ export const coreMigrations: Migration[] = [
         }
       }
       for (const guard of allJsonGuards()) db.exec(guard.sql);
+    },
+  },
+  {
+    id: 'core.0023_stored_contents',
+    description: 'Magasin chiffré (D-500) : clé des contenus gardés par l’application, et table qui dit à qui sert chacun',
+    up(db) {
+      db.exec(`
+        -- Tenue par des déclencheurs des tables qui citent un contenu (workspace/stored-contents.ts).
+        CREATE TABLE stored_contents (
+          sha256 TEXT NOT NULL,
+          use TEXT NOT NULL,
+          owner_id TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          PRIMARY KEY (sha256, use, owner_id)
+        ) WITHOUT ROWID;
+      `);
+      drawContentsKey(db);
     },
   },
 ];
