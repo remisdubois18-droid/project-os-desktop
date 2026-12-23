@@ -544,6 +544,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Méthode par phases 1.12.0 : le procès-verbal de mise en production et le dossier d'exploitation se remplissent presque
   entièrement depuis la fiche du document. Vos projets restent dans leur version ; le changement est proposé, sans rien perdre.
   Un modèle déjà préparé est gardé : « Créer ce livrable » en prépare un second, au nom de la nouvelle version.
+- Méthode vierge 1.2.0 et nouvelle version des dix méthodes prêtes à l’emploi (2.4.0 ou 1.4.0) : les mêmes rubriques
+  pour ces deux documents. Si vous utilisez déjà une méthode prête à l’emploi, ajoutez sa nouvelle version par « Méthodes prêtes à
+  l’emploi… ». Le tableau des mises en production reste à remplir à la main, sauf dans « Services et changements ». Dans la méthode
+  vierge, celui des réserves aussi.
+- Page Méthodes : « Ajouter à l’espace », sur la carte d’une méthode, ajoute sa version la plus récente, et non plus la première.
+  Une méthode déjà ajoutée par « Nouveau projet » n’y est plus dite « Pas encore dans l’espace ».
 - Sécurité : Project OS vérifie son moteur de transcription et son Java avant de les utiliser. Si un fichier a été modifié ou
   manque, il le dit et ne le lance pas ; le reste de l’application fonctionne.
 - Sécurité : les fenêtres de Project OS n’ouvrent plus aucune connexion par elles-mêmes, même par les fonctions d’appel vidéo du
@@ -565,10 +571,18 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Temps passés : « moi » est votre fiche de la liste des personnes, comme dans Mon travail, même si elle ne porte pas le nom de votre profil.
   Les temps déjà saisis sur une autre fiche y restent : fusionnez les deux fiches si c’est vous.
 - Export anonymisé : quelques noms y restaient lisibles, ils sont remplacés comme les autres. Par exemple, la personne à qui un projet a été prêté.
+- « Ouvrir le projet d’un dossier… », à l’accueil et dans Projets : sur un nouvel ordinateur, un second poste ou chez un collègue, le dossier
+  du projet et la feuille de secours suffisent à le retrouver. S’il a changé des deux côtés, vous comparez et choisissez ; l’autre suite est gardée,
+  jusqu’à ce que vous supprimiez définitivement quelque chose dans ce projet (l’écran prévient).
 - Gros projets : le Kanban et la Liste s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez, ou avec « Afficher plus ».
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
 - Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.
   Les absences déjà notées sous un autre nom y restent : l’écran le dit, pour que vous les notiez aussi sur votre fiche.
+- Une extension qui lit vos données et peut les envoyer sur Internet ne lit plus qu’un seul projet à la fois, jamais tout l’espace. Pour un
+  autre projet, « Choisir le projet à lire… » demande un nouvel accord, qui remplace le précédent. Un accord déjà donné sur tout l’espace ou
+  sur plusieurs projets n’ouvre plus rien : choisissez un projet.
+- Pièces jointes : Project OS en garde l’original dans l’Espace de travail, pour pouvoir le remettre. Cet original est maintenant chiffré,
+  et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
 
 ## 0.9.0
 

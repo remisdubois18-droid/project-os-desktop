@@ -202,7 +202,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet minimal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTitle('Méthode du projet : Méthode vierge, version 1.1.0.')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode vierge, version 1.2.0.')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Projet minimal' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
   // Outils offerts à tout projet depuis D-259 (intégration D-260) : Points d'avancement, RAID, Sondages, Schémas ; « Analyses »
   // selon la méthode depuis D-264 (absent d'une méthode fournie sans le bloc, passage borné BAO-22 R-1).
@@ -263,7 +263,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet clavier');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTitle('Méthode du projet : Méthode vierge, version 1.1.0.')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode vierge, version 1.2.0.')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Projet clavier' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
   await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');

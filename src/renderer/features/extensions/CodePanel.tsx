@@ -9,7 +9,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { APPLY_NETWORK_WARNING, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
+import { APPLY_NETWORK_WARNING, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, grantHostsText, isUnscopedPermission, ONE_PROJECT_RULE, readsAndSends } from '../../../core/extensions/permissions';
 import { AppliedWritesNotice } from './AppliedWrites';
 import { useCodePlatformGate } from './code-platform';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
@@ -28,15 +28,18 @@ export interface ScopeDraft {
 
 export const EMPTY_SCOPE: ScopeDraft = { kind: '', projectId: '', typeKey: '', objectId: '' };
 
+/** Vrai si cette permission ne s'accorde que pour un seul projet : lecture d'une extension reliée au réseau (FDP-12). */
+export const isOneProjectRead = (permission: string, requested: readonly string[]): boolean => permission === 'data.read' && readsAndSends(requested);
+
 /** Portée d’accord (`ExtensionScope`) d'après la saisie, ou `null` tant qu'elle est incomplète. */
-export function toScope(d: ScopeDraft): ExtensionScope | null {
+export function toScope(d: ScopeDraft, oneProject = false): ExtensionScope | null {
   switch (d.kind) {
     case 'workspace':
-      return { kind: 'workspace' };
+      return oneProject ? null : { kind: 'workspace' };
     case 'project':
       return d.projectId ? { kind: 'project', projectId: d.projectId } : null;
     case 'type':
-      return d.typeKey.trim() ? { kind: 'type', typeKey: d.typeKey.trim(), ...(d.projectId ? { projectId: d.projectId } : {}) } : null;
+      return d.typeKey.trim() && (d.projectId || !oneProject) ? { kind: 'type', typeKey: d.typeKey.trim(), ...(d.projectId ? { projectId: d.projectId } : {}) } : null;
     case 'object':
       return d.objectId.trim() ? { kind: 'object', objectId: d.objectId.trim() } : null;
     default:
@@ -51,6 +54,7 @@ export function ScopeFields({
   value,
   onChange,
   allowObject = true,
+  oneProject = false,
 }: {
   idPrefix: string;
   projects: ProjectSummary[];
@@ -58,22 +62,25 @@ export function ScopeFields({
   onChange: (d: ScopeDraft) => void;
   /** Faux pour une proposition de création (elle ne vise pas un objet existant). */
   allowObject?: boolean;
+  /** Vrai pour la lecture d'une extension reliée au réseau : un seul projet, jamais tout l'espace (FDP-12). */
+  oneProject?: boolean;
 }) {
   return (
     <div className="extension-scope">
+      {oneProject && <p className="small">{ONE_PROJECT_RULE} Un accord sur un autre projet remplace le précédent.</p>}
       <FormField label="Portée" htmlFor={`${idPrefix}-kind`}>
         <select id={`${idPrefix}-kind`} value={value.kind} onChange={(e) => onChange({ ...value, kind: e.target.value as ScopeDraft['kind'] })}>
           <option value="">— Choisir la portée —</option>
           <option value="project">Un projet (fiche et objets)</option>
           <option value="type">Un type d’objet</option>
           {allowObject && <option value="object">Un objet</option>}
-          <option value="workspace">Tout l’espace</option>
+          {!oneProject && <option value="workspace">Tout l’espace</option>}
         </select>
       </FormField>
       {(value.kind === 'project' || value.kind === 'type') && (
         <FormField label="Projet" htmlFor={`${idPrefix}-project`}>
           <select id={`${idPrefix}-project`} value={value.projectId} onChange={(e) => onChange({ ...value, projectId: e.target.value })}>
-            <option value="">{value.kind === 'type' ? 'Tous les projets' : '— Choisir —'}</option>
+            <option value="">{value.kind === 'type' && !oneProject ? 'Tous les projets' : '— Choisir —'}</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -112,6 +119,7 @@ export const EMPTY_GRANT: GrantDraft = { scope: EMPTY_SCOPE, hosts: [], localHos
 export function toGrant(
   permission: string,
   d: GrantDraft,
+  requested: readonly string[],
 ): { permission: string; scope: ExtensionScope; hosts?: { origin: string; local: boolean }[]; schedule?: { everyMinutes: number } } | null {
   if (permission === 'schedule') {
     const every = Number(d.everyMinutes);
@@ -123,7 +131,7 @@ export function toGrant(
     return d.hosts.length ? { permission, scope: { kind: 'workspace' }, hosts: d.hosts.map((origin) => ({ origin, local: d.localHosts.includes(origin) })) } : null;
   }
   if (isUnscopedPermission(permission)) return { permission, scope: { kind: 'workspace' } };
-  const scope = toScope(d.scope);
+  const scope = toScope(d.scope, isOneProjectRead(permission, requested));
   if (!scope) return null;
   return { permission, scope };
 }
@@ -132,6 +140,7 @@ export function toGrant(
 export function GrantFields({
   idPrefix,
   permission,
+  requested,
   projects,
   declaredHosts,
   value,
@@ -139,6 +148,8 @@ export function GrantFields({
 }: {
   idPrefix: string;
   permission: string;
+  /** Permissions demandées par la version : la lecture se limite à un projet si elle joint aussi le réseau. */
+  requested: readonly string[];
   projects: ProjectSummary[];
   declaredHosts: { origin: string; local: boolean }[];
   value: GrantDraft;
@@ -206,7 +217,7 @@ export function GrantFields({
   if (isUnscopedPermission(permission)) {
     return <p className="small muted">Aucune donnée de l’espace n’est ouverte : chaque fichier est choisi par vous, dans le dialogue du système, au moment de l’exécution.</p>;
   }
-  return <ScopeFields idPrefix={idPrefix} projects={projects} value={value.scope} onChange={(scope) => onChange({ ...value, scope })} allowObject />;
+  return <ScopeFields idPrefix={idPrefix} projects={projects} value={value.scope} onChange={(scope) => onChange({ ...value, scope })} allowObject oneProject={isOneProjectRead(permission, requested)} />;
 }
 
 function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permission: string; onClose: () => void }) {
@@ -214,8 +225,9 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
   const projects = useQuery(() => call('projects.list'), []);
   const [draft, setDraft] = useState<GrantDraft>(EMPTY_GRANT);
   const [error, setError] = useState<ApiError | null>(null);
-  const grant = toGrant(permission, draft);
   const manifest = ext.versions.find((v) => v.version === ext.version)?.manifest;
+  const requested = manifest?.permissions ?? [];
+  const grant = toGrant(permission, draft, requested);
   const declared = manifest?.network?.hosts ?? [];
   return (
     <Modal
@@ -246,14 +258,14 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
     >
       <ErrorBanner error={error} />
       <p>L’accord est tracé et peut être retiré à tout moment ; le retrait arrête aussitôt une exécution en cours.</p>
-      {permission === 'data.apply' && (manifest?.permissions ?? []).includes('network.hosts') && (
+      {permission === 'data.apply' && requested.includes('network.hosts') && (
         // SEC-G-1 (CH-86) : réseau + application sans confirmation — combinaison refusée ; atteignable seulement pour
         // une version installée avant la règle qui déclare encore les deux permissions.
         <div className="banner banner-warning" role="note">
           {APPLY_NETWORK_WARNING}
         </div>
       )}
-      <GrantFields idPrefix="grant" permission={permission} projects={projects.data ?? []} declaredHosts={declared} value={draft} onChange={setDraft} />
+      <GrantFields idPrefix="grant" permission={permission} requested={requested} projects={projects.data ?? []} declaredHosts={declared} value={draft} onChange={setDraft} />
     </Modal>
   );
 }
@@ -392,6 +404,11 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
             Accorder « {p} »…
           </Button>
         ))}
+      {ext.state !== 'uninstalled' && !codeBlocked && !ungranted.includes('data.read') && readsAndSends(manifest?.permissions ?? []) && (
+        <Button size="sm" onClick={() => setGrantFor('data.read')}>
+          Choisir le projet à lire…
+        </Button>
+      )}
 
       <h4>Exécuter</h4>
       <div className="extension-actions">

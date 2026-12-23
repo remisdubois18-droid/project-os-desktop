@@ -169,7 +169,7 @@ async function updatePresent(a: UpdateArgs): Promise<ProjectFileTaken> {
       }
       const plan = planned.plan;
       counts = plan.counts;
-      lineId = plan.line.id;
+      lineId = plan.line!.id;
       absence = plan.absence;
       if (verified.inspection.method.status === 'to-add') {
         session.methods.importDefinition(body.method);
@@ -210,7 +210,7 @@ async function updatePresent(a: UpdateArgs): Promise<ProjectFileTaken> {
       session.db.run(
         `UPDATE ${RELAY_TABLE} SET state = 'closed', closed_at = ?, closed_reason = CASE WHEN id = ? THEN 'returned' ELSE 'superseded' END WHERE project_id = ? AND state = 'open'`,
         now,
-        replies !== null ? plan.line.id : '',
+        replies !== null ? plan.line!.id : '',
         P,
       );
       if (offer?.kind === 'give') {

@@ -87,7 +87,8 @@ function checkDestination(session: WorkspaceSession, filePath: string): string {
 
 /* ------------------------------------------------------------------ Inventaire des fichiers ---------------- */
 
-export async function probe(path: string, expectedSize: number, sharedRoot: string | null): Promise<ProjectFileInventoryEntry['presentAtOrigin']> {
+export async function probe(path: string | null, expectedSize: number, sharedRoot: string | null): Promise<ProjectFileInventoryEntry['presentAtOrigin']> {
+  if (path === null) return 'found';
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<'timeout'>((done) => {
     timer = setTimeout(() => done('timeout'), PROBE_TIMEOUT_MS);
@@ -116,7 +117,7 @@ const OWNER_COLUMNS = ['item_id', 'document_id', 'meeting_id'];
 type ManagedFiles = NonNullable<NonNullable<BackendModule['replication']>['managedFiles']>[number];
 
 /** Fichier désigné par une ligne reprise, où le trouver, et la ligne de l'élément qui le porte. Le disque n'est pas touché. */
-export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: readonly string[], row: readonly unknown[]): { entry: ProjectFileInventoryEntry; absolute: string; owner: string | null } {
+export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: readonly string[], row: readonly unknown[]): { entry: ProjectFileInventoryEntry; absolute: string | null; owner: string | null } {
   const at = (col: string): unknown => row[columns.indexOf(col)];
   const relative = String(at(d.pathColumn));
   const absolute = d.locate ? d.locate(session, relative) : join(session.info.directory, ...relative.split('/'));
@@ -130,7 +131,7 @@ export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: r
       name: String(at('file_name') ?? basename(relative)),
       size: Number(at(d.sizeColumn)),
       sha256: typeof sha256 === 'string' ? sha256 : null,
-      location: isWithinDirectory(session.info.directory, absolute) ? 'workspace' : 'shared',
+      location: absolute === null || isWithinDirectory(session.info.directory, absolute) ? 'workspace' : 'shared',
       presentAtOrigin: 'unreachable',
     },
     absolute,

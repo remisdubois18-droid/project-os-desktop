@@ -64,8 +64,8 @@ interface Record_ {
   zip64: boolean;
 }
 
-/** Source d'une entrée : un fichier du disque (lu par blocs) ou un contenu en mémoire (petit). */
-export type EntrySource = { kind: 'file'; path: string; size: number } | { kind: 'buffer'; data: Buffer };
+/** Source d'une entrée : un fichier du disque (lu par blocs), un contenu en mémoire (petit), ou un contenu gardé, déchiffré par blocs. */
+export type EntrySource = { kind: 'file'; path: string; size: number } | { kind: 'buffer'; data: Buffer } | { kind: 'blocks'; size: number; read: () => Iterable<Buffer> };
 
 /** Pas élémentaire de l'écriture, pour la progression et l'annulation. */
 export interface WriteStep {
@@ -140,7 +140,7 @@ export class StreamZipWriter {
    */
   *add(name: string, source: EntrySource, mtime: Date, onChunk?: (chunk: Buffer) => void): Generator<WriteStep, WrittenEntry> {
     const nameBuf = Buffer.from(name, 'utf8');
-    const expected = source.kind === 'file' ? source.size : source.data.length;
+    const expected = source.kind === 'buffer' ? source.data.length : source.size;
     const zip64 = !!this.opts.forceZip64 || expected >= Z64_ENTRY_THRESHOLD;
     const { time, date } = dosDateTime(mtime);
 
@@ -202,7 +202,7 @@ export class StreamZipWriter {
         current = next.value;
       }
     }
-    if (source.kind === 'file' && size !== source.size) {
+    if (source.kind !== 'buffer' && size !== source.size) {
       throw new PosError('CONFLICT', `Le fichier ${name} a été modifié pendant la sauvegarde. Recommencez la sauvegarde.`, { path: name });
     }
     if (!zip64 && (compressedSize >= U32 || size >= U32)) {
@@ -324,7 +324,12 @@ export function storedWithoutCompression(firstChunk: Buffer): boolean {
   return firstChunk.length > 0 && deflateRawSync(firstChunk).length >= firstChunk.length * 0.97;
 }
 
-function* readChunks(source: EntrySource): Generator<Buffer> {
+/** Contenu d'une source, bloc après bloc. */
+export function* readChunks(source: EntrySource): Generator<Buffer> {
+  if (source.kind === 'blocks') {
+    yield* source.read();
+    return;
+  }
   if (source.kind === 'buffer') {
     for (let i = 0; i < source.data.length; i += CHUNK) yield source.data.subarray(i, i + CHUNK);
     return;

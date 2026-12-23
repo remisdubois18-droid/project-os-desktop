@@ -2,8 +2,8 @@
  * STU-08 (audit du 21/12/2026) : les méthodes fournies remplissent les modèles de documents fournis.
  * - Chaque modèle que « Créer ce livrable » propose est rempli à 80 % au moins de ses rubriques par la Méthode simple et par la
  *   Méthode par phases courantes (règle unique de `deliverableGaps`, D-356 : rubrique « à rédiger » ou « à relier » = non
- *   remplie). Le niveau de toutes les autres méthodes proposées est relevé ici : il ne peut pas baisser sans rougir, et un
- *   progrès oblige à relever le chiffre.
+ *   remplie). Méthode vierge et dix méthodes de la bibliothèque (choix du propriétaire du 2026-12-23) : le procès-verbal de mise en
+ *   production et le dossier d'exploitation aussi ; leur niveau pour les quatre modèles est relevé ici et ne peut pas baisser.
  * - Méthode par phases : 1.12.0 = 1.11.0 + les mêmes seize champs du type Document que la Méthode simple 1.14.0.
  * - 1.14.0 = 1.13.0 + champs du type Document : un projet resté en 1.13.0 y passe sans perte ni blocage, ses documents gardés.
  * - Le procès-verbal de mise en production et le dossier d'exploitation, préparés par « Créer ce livrable » sur un projet en
@@ -16,6 +16,7 @@ import { deliverableGaps } from '../../src/core/documents/deliverable-gaps';
 import { PROJECT_DELIVERABLES } from '../../src/core/documents/library-deliverables';
 import { blankMethod, phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
 import { phasesMethod_1_11_0 } from '../../src/core/methods/builtin/phases-1.11.0';
+import { blankMethod_1_1_0 } from '../../src/core/methods/builtin/blank-1.1.0';
 import { simpleMethod_1_13_0 } from '../../src/core/methods/builtin/simple-1.13.0';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { createDeliverable } from '../../src/renderer/features/documents/create-deliverable-steps';
@@ -23,6 +24,15 @@ import type { StepCall } from '../../src/renderer/features/documents/example-mod
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const SEUIL = 0.8;
+
+/** Méthode vierge et bibliothèque : version d'avant et version courante (les deux dernières de chaque clé, ordre du catalogue). */
+const AUTRES = [
+  { avant: blankMethod_1_1_0, def: blankMethod },
+  ...[...new Set(METHOD_LIBRARY.map((e) => e.definition.key))].map((key) => {
+    const [avant, def] = METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.key === key).slice(-2);
+    return { avant: avant!, def: def! };
+  }),
+].map((x) => ({ ...x, nom: `${x.def.name} ${x.def.version}` }));
 
 function coverage(def: typeof simpleMethod): Record<string, { filled: number; total: number }> {
   const g = deliverableGaps(def);
@@ -60,29 +70,32 @@ describe('STU-08 — modèles fournis remplis par les méthodes fournies', () =>
   });
 
   it('les autres méthodes fournies : niveau relevé, qui ne peut pas baisser ; aucune oubliée', () => {
-    // Dernière version de chaque méthode : les anciennes sont figées. Ordre des chiffres : celui de PROJECT_DELIVERABLES.
-    const autres = [...new Map([blankMethod, ...METHOD_LIBRARY.map((e) => e.definition)].map((d) => [d.key, d])).values()];
+    // Ordre des chiffres : celui de PROJECT_DELIVERABLES. Une méthode sans type Document rougirait ici (coverage).
+    expect(AUTRES).toHaveLength(11);
     const niveau = Object.fromEntries(
-      autres
-        .filter((d) => deliverableGaps(d).documentType)
-        .map((d) => {
-          const c = coverage(d);
-          return [`${d.key} ${d.version}`, PROJECT_DELIVERABLES.map((x) => `${c[x.key]!.filled}/${c[x.key]!.total}`).join(' ')];
-        }),
+      AUTRES.map(({ def: d }) => {
+        const c = coverage(d);
+        for (const key of ['generique.pv_mep', 'generique.dossier_exploitation']) {
+          // Méthode vierge : ni mise en production ni réserve suivie (point de départ minimal) ; ces deux tableaux du procès-verbal restent à remplir.
+          const seuil = d.key === 'builtin.blank' && key === 'generique.pv_mep' ? 0.75 : SEUIL;
+          expect(c[key]!.filled / c[key]!.total, `${d.key} ${key}`).toBeGreaterThanOrEqual(seuil);
+        }
+        return [`${d.key} ${d.version}`, PROJECT_DELIVERABLES.map((x) => `${c[x.key]!.filled}/${c[x.key]!.total}`).join(' ')];
+      }),
     );
     expect(niveau).toMatchInlineSnapshot(`
       {
-        "builtin.blank 1.1.0": "3/18 3/5 1/8 3/16",
-        "pret.agile 1.3.0": "5/18 4/5 2/8 4/16",
-        "pret.agilepm 1.3.0": "6/18 5/5 2/8 5/16",
-        "pret.cinq_temps 2.3.0": "7/18 5/5 2/8 5/16",
-        "pret.cycle_v 2.3.0": "6/18 5/5 2/8 5/16",
-        "pret.etapes 2.3.0": "6/18 5/5 2/8 5/16",
-        "pret.flux 2.3.0": "5/18 4/5 2/8 5/16",
-        "pret.hybride 1.3.0": "7/18 5/5 2/8 5/16",
-        "pret.iterations_courtes 2.3.0": "5/18 4/5 2/8 4/16",
-        "pret.safe 1.3.0": "5/18 4/5 2/8 4/16",
-        "pret.services 2.3.0": "6/18 5/5 3/8 8/16",
+        "builtin.blank 1.2.0": "3/18 3/5 6/8 13/16",
+        "pret.agile 1.4.0": "5/18 4/5 7/8 14/16",
+        "pret.agilepm 1.4.0": "6/18 5/5 7/8 15/16",
+        "pret.cinq_temps 2.4.0": "7/18 5/5 7/8 15/16",
+        "pret.cycle_v 2.4.0": "6/18 5/5 7/8 15/16",
+        "pret.etapes 2.4.0": "6/18 5/5 7/8 15/16",
+        "pret.flux 2.4.0": "5/18 4/5 7/8 14/16",
+        "pret.hybride 1.4.0": "7/18 5/5 7/8 15/16",
+        "pret.iterations_courtes 2.4.0": "5/18 4/5 7/8 14/16",
+        "pret.safe 1.4.0": "5/18 4/5 7/8 14/16",
+        "pret.services 2.4.0": "6/18 5/5 8/8 15/16",
       }
     `);
   });
@@ -105,6 +118,21 @@ describe('STU-08 — modèles fournis remplis par les méthodes fournies', () =>
     expect(phases.map((f) => [f.key, f.type])).toEqual(ajoutes(simpleMethod, simpleMethod_1_13_0).map((f) => [f.key, f.type]));
     expect(phases.every((f) => !f.required && !f.formula)).toBe(true);
     expect(de(phasesMethod).fields.filter((f) => !phases.includes(f))).toEqual(de(phasesMethod_1_11_0).fields);
+  });
+
+  it.each(AUTRES)('$nom : seuls des champs facultatifs du type Document s’ajoutent, dans deux sections repliées ; rien d’autre ne change', ({ avant, def }) => {
+    const de = (d: typeof simpleMethod) => d.objectTypes.find((t) => t.key === 'document')!;
+    const ajoutes = de(def).fields.filter((f) => !de(avant).fields.some((b) => b.key === f.key));
+    // Un champ déjà porté par la fiche du projet n'est pas ajouté au document : deux données de même nom ne se relient plus seules.
+    const projet = new Set(def.projectFields.map((f) => f.key));
+    const attendus = de(simpleMethod).fields.filter((f) => !de(simpleMethod_1_13_0).fields.some((b) => b.key === f.key) && !projet.has(f.key));
+    expect(ajoutes.map((f) => [f.key, f.type])).toEqual(attendus.map((f) => [f.key, f.type]));
+    expect(ajoutes.every((f) => !f.required && !f.formula)).toBe(true);
+    const { form, ...doc } = de(def);
+    expect(form!.sections.filter((s) => s.collapsed).flatMap((s) => s.fields)).toEqual(ajoutes.map((f) => f.key));
+    expect(form!.sections.filter((s) => !s.collapsed).flatMap((s) => s.fields)).toEqual(de(avant).fields.map((f) => f.key));
+    const remis = { ...doc, fields: doc.fields.filter((f) => !ajoutes.includes(f)) };
+    expect({ ...def, version: avant.version, objectTypes: def.objectTypes.map((t) => (t.key === 'document' ? remis : t)) }).toEqual(avant);
   });
 });
 
@@ -211,5 +239,61 @@ describe.each([
     const before = def.key === simpleMethod.key ? simpleMethod_1_13_0 : phasesMethod_1_11_0;
     const old = await createDeliverable(call, { libraryKey: 'generique.note_cadrage', def: before, docTypeKey: 'document' });
     expect(await createDeliverable(call, { libraryKey: 'generique.note_cadrage', def, docTypeKey: 'document' })).toEqual({ ...old, reused: true });
+  });
+});
+
+/** Valeurs saisies sur le document, par modèle. */
+const SAISIES = {
+  'generique.pv_mep': { objet: 'Nouveau portail', version_livree: '2.0', fenetre: 'Samedi 8 h – 12 h', participants: 'Camille, Alex', retour_arriere: 'Restaurer la version 1.4', reserves: 'Lenteur à surveiller' },
+  'generique.dossier_exploitation': {
+    service: 'Portail des demandes',
+    date_mise_en_service: '2026-12-01',
+    responsable_service: 'Alex Exemple',
+    contacts: 'Support : poste 1234',
+    exploitation: 'Purge hebdomadaire',
+    supervision: 'Sonde toutes les 5 minutes',
+    sauvegardes: 'Chaque nuit',
+    reprise: 'Restauration de la veille',
+    remis_a: 'Équipe support',
+    date_remise: '2026-12-15',
+  },
+};
+
+describe.each(AUTRES)('STU-08, suite — $nom', ({ avant, def }) => {
+  let env: TestEnv;
+  let app: BackendApp;
+  beforeEach(async () => {
+    env = testEnv();
+    app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace fictif' });
+    // La bibliothèque n'est jamais installée d'office ; la méthode vierge l'est.
+    if (def.key.startsWith('pret.')) for (const definition of [avant, def]) await app.call('methods.importDefinition', { definition });
+  });
+  afterEach(() => env.cleanup());
+
+  it('passage de la version d’avant : aucune perte, aucun blocage ; document gardé', async () => {
+    const p = await app.call('projects.create', { name: 'Ancien', methodKey: def.key, methodVersion: avant.version });
+    const d = await app.call('items.create', { projectId: p.id, typeKey: 'document', title: 'Document gardé', fields: { description: 'Texte' } });
+    const plan = await app.call('projects.migrationPlan', { id: p.id, toVersion: def.version });
+    expect(plan.blocking).toEqual([]);
+    expect(plan.dataLoss).toEqual([]);
+    const fresh = (await app.call('projects.get', { id: p.id })).project;
+    expect((await app.call('projects.migrate', { id: p.id, rev: fresh.rev, toVersion: def.version })).project.methodVersion).toBe(def.version);
+    expect((await app.call('items.list', { projectId: p.id })).find((i) => i.id === d.id)).toMatchObject({ title: 'Document gardé', fields: { description: 'Texte' } });
+  });
+
+  it('procès-verbal et dossier d’exploitation : chaque valeur saisie est reprise dans le document', async () => {
+    const call: StepCall = (method, params) => app.call(method as never, params as never) as never;
+    const projet = new Set(def.projectFields.map((f) => f.key));
+    for (const [libraryKey, saisie] of Object.entries(SAISIES)) {
+      const surProjet = Object.fromEntries(Object.entries(saisie).filter(([k]) => projet.has(k)));
+      const fields = Object.fromEntries(Object.entries(saisie).filter(([k]) => !projet.has(k)));
+      const p = await app.call('projects.create', { name: `Portail ${libraryKey}`, methodKey: def.key, fields: surProjet });
+      const r = await createDeliverable(call, { libraryKey, def, docTypeKey: 'document' });
+      expect(r.ok, libraryKey).toBe(true);
+      const g = await app.call('documents.generate', { projectId: p.id, templateId: (r as { templateId: string }).templateId, title: 'Document', fields });
+      const missing = g.report.missing.map((m) => m.slot);
+      for (const slot of Object.keys(saisie)) expect(missing, slot).not.toContain(slot);
+    }
   });
 });

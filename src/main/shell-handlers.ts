@@ -8,7 +8,7 @@ import type { SaveTarget } from '../core/contracts/api/shell';
 import { DIRECTORY_PURPOSES, type DirectoryPurpose, type PathAccess } from '../core/contracts/path-access';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
-import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
+import { PREVIEW_PREFIX } from '../backend/util/private-dir';
 import { isNetworkPath, isWithinAnyRoot, realPathOf } from '../backend/util/paths';
 import { relationOf } from '../backend/util/folder-relation';
 import { broadFolderOf } from '../backend/util/system-folders';
