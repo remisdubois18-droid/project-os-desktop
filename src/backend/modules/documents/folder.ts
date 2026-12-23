@@ -37,13 +37,12 @@ import { refuseBroadFolder } from '../../util/system-folders';
 
 /** Délai maximal d'un contrôle asynchrone du dossier (partage coupé ou lent). */
 export const PROBE_TIMEOUT_MS = 5000;
-/** Un refus récent n'est pas recontrôlé tout de suite : un partage coupé ne bloque pas chaque écriture. */
-const REFUSAL_MEMORY_MS = 10_000;
 const DOCUMENTS_DIR = 'files/documents';
 
 /** Espaces dont les documents sont en cours de copie vers un autre dossier : rien ne s'y enregistre pendant ce temps. */
 const copying = new WeakSet<Db>();
-const lastProbe = new WeakMap<Db, { at: number; reason: string | null }>();
+/** Résultat du dernier contrôle, pour l'affichage : une écriture recontrôle toujours, le programme à part sait déjà qu'un serveur se tait. */
+const lastProbe = new WeakMap<Db, string | null>();
 
 /** Racine des fichiers de documents : le dossier réglé sur ce poste, sinon `files/documents` de l'espace. */
 export function documentsRoot(db: Db, workspaceDir: string): string {
@@ -112,9 +111,9 @@ function refusalText(folder: string, refusal: FolderRefusal | null): string | nu
   }
 }
 
-/** Mémorise le résultat d'un contrôle du dossier réglé (affichage et refus d'écriture). */
+/** Mémorise le résultat d'un contrôle du dossier réglé. */
 export function rememberProbe(db: Db, reason: string | null): void {
-  lastProbe.set(db, { at: Date.now(), reason });
+  lastProbe.set(db, reason);
 }
 
 /** Contrôle à l'ouverture de l'espace : jamais bloquant, jamais d'erreur ; le résultat sert à l'affichage. */
@@ -146,13 +145,8 @@ export function assertFolderWritable(db: Db): void {
   if (copying.has(db)) throw new PosError('CONFLICT', 'Les documents sont en cours de copie vers un autre dossier : rien n’a été enregistré. Réessayez dès que le changement est fini.');
   const folder = documentsFolderOf(db);
   if (folder === null) return;
-  const last = lastProbe.get(db);
-  let reason: string | null;
-  if (last && last.reason !== null && Date.now() - last.at < REFUSAL_MEMORY_MS) reason = last.reason;
-  else {
-    reason = inView() ? viewedRefusal(folder) : probeFolderSync(folder);
-    rememberProbe(db, reason);
-  }
+  const reason = inView() ? viewedRefusal(folder) : probeFolderSync(folder);
+  rememberProbe(db, reason);
   if (reason !== null) {
     throw new PosError('NOT_FOUND', `${reason} Rien n’a été écrit : les documents ne sont jamais rangés dans l’espace local à la place. Rétablissez l’accès au dossier, ou changez le dossier des documents.`, {
       folderUnreachable: true,
@@ -184,7 +178,7 @@ export function noteUnread(db: Db, path: string, e: unknown): void {
 
 /** Le dernier fichier non lu l'a été parce que le dossier réglé ne répond plus : la raison à dire, sinon `null`. */
 export function folderSilence(db: Db): string | null {
-  return documentsFolderOf(db) === null ? null : (lastProbe.get(db)?.reason ?? null);
+  return documentsFolderOf(db) === null ? null : (lastProbe.get(db) ?? null);
 }
 
 /**
