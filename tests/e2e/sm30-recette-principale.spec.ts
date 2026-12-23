@@ -15,6 +15,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur, ouvrirVueSimple } from './helpers/studio-reglages';
+import { escapeRegExp } from '../helpers/texte-html';
 
 type Json = Record<string, any>;
 
@@ -85,7 +86,7 @@ async function rouvrirBrouillon(page: Page, cle: string, version: string, nom: s
   await page.reload();
   await ouvrirMethodes(page);
   await page.locator(`tr[data-method="${cle}@${version}"]`).getByRole('button', { name: /Modifier/ }).click();
-  await expect(page.getByRole('heading', { name: new RegExp(`${nom} v${version.replace(/\./g, '\\.')}`) })).toBeVisible();
+  await expect(page.getByRole('heading', { name: new RegExp(`${nom} v${escapeRegExp(version)}`) })).toBeVisible();
 }
 
 /** Ce que l'on garde d'un projet : décisions, éléments, événements du Journal, réponses (étape 20 : rien de cela ne se perd). */

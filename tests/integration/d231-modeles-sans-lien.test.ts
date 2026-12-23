@@ -28,11 +28,11 @@ import { COPY_PLACE } from '../../src/backend/util/place';
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import { LINK_REFUSAL, NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
 import { removeTreeSync } from '../../src/backend/util/files';
-import { sha256 } from '../../src/backend/util/hash';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { methodeV2, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
+import { empreinteDe } from '../helpers/lire-fichier';
 import { replaceFile } from '../helpers/remplacer-fichier';
 
 /** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
@@ -367,14 +367,14 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     const target = writeDocx(join(outside, 'visé.docx'), undefined, 'Hors de l’espace');
     chmodSync(target, 0o644);
     const modeBefore = statSync(target).mode & 0o777; // portable : sous Windows, Node rend 0o666 (ou 0o444 en lecture seule)
-    const sha = sha256(readFileSync(target));
+    const sha = empreinteDe(target);
     unlinkSync(file);
     symlinkSync(target, file);
     const e = await rejected(app.call('documents.publishTemplateVersion', { versionId: t.versionId }));
     expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
     expect(statSync(target).mode & 0o777).toBe(modeBefore);
     expect(statSync(target).mode & 0o200).not.toBe(0);
-    expect(sha256(readFileSync(target))).toBe(sha);
+    expect(empreinteDe(target)).toBe(sha);
     expect(lstatSync(file).isSymbolicLink()).toBe(true);
     expect((await app.call('documents.getTemplate', { templateId: t.id })).versions[0]!.status).toBe('draft');
   });
@@ -403,12 +403,12 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     await app.call('documents.setBindings', { versionId: t.versionId, bindings: NOTE_BINDINGS as unknown as Binding[] });
     const target = writeDocx(join(outside, 'cible.docx'), undefined, 'Hors de l’espace');
     chmodSync(target, 0o644);
-    return { ...t, file: join(workspace, ...versionRel(t.id)[0]!.split('/')), target, modeBefore: statSync(target).mode & 0o777, sha: sha256(readFileSync(target)) };
+    return { ...t, file: join(workspace, ...versionRel(t.id)[0]!.split('/')), target, modeBefore: statSync(target).mode & 0o777, sha: empreinteDe(target) };
   }
   const intact = (target: string, modeBefore: number, sha: string): void => {
     expect(statSync(target).mode & 0o777).toBe(modeBefore);
     expect(statSync(target).mode & 0o200).not.toBe(0);
-    expect(sha256(readFileSync(target))).toBe(sha);
+    expect(empreinteDe(target)).toBe(sha);
   };
   const status = (versionId: string): string | undefined => app.requireSession().db.get<{ status: string }>('SELECT status FROM document_template_versions WHERE id = ?', versionId)?.status;
   const summaries = (templateId: string): string[] =>
@@ -420,7 +420,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     const vise = join(moved, basename(t.file));
     chmodSync(vise, 0o644);
     const mode = statSync(vise).mode & 0o777;
-    const sha = sha256(readFileSync(vise));
+    const sha = empreinteDe(vise);
     const e = await rejected(app.call('documents.publishTemplateVersion', { versionId: t.versionId }));
     expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
     intact(vise, mode, sha);
@@ -578,12 +578,12 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
   const versionShas = (): string[] => app.requireSession().db.all<{ sha256: string }>('SELECT sha256 FROM document_template_versions').map((r) => r.sha256);
   /** Aucune version qui porte ces octets : ni la ligne, ni un fichier sous « modeles ». */
   const carriesNothingOf = (secret: string): void => {
-    const sha = sha256(readFileSync(secret));
+    const sha = empreinteDe(secret);
     expect(versionShas()).not.toContain(sha);
     const modeles = join(workspace, 'files', 'documents', 'modeles');
     for (const f of files(modeles)) {
       const full = join(modeles, f);
-      if (lstatSync(full).isFile()) expect(sha256(readFileSync(full))).not.toBe(sha);
+      if (lstatSync(full).isFile()) expect(empreinteDe(full)).not.toBe(sha);
     }
   };
 
@@ -628,7 +628,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
 
   it.skipIf(linkRefusal !== null)(`fichier de la version remplacé par un lien juste après son écriture : la ligne ne porte ni l'empreinte, ni la taille, ni les emplacements du fichier visé${IGNORE}`, async () => {
     const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret hors de l’espace');
-    const secretSha = sha256(readFileSync(secret));
+    const secretSha = empreinteDe(secret);
     const source = writeDocx(join(env.root, 'Note.docx'));
     const sourceSize = readFileSync(source).length;
     const sourceSlots = JSON.stringify(adapterFor('x.docx').inspect(source).slots);
@@ -828,7 +828,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     const row = rowOf(t.versions[1]!.id);
     expect(row.slots).toBe(slotsOfFile(stored));
     expect(row.slots).not.toContain('champ_inconnu_sonde');
-    expect(row.sha256).toBe(sha256(readFileSync(stored)));
+    expect(row.sha256).toBe(empreinteDe(stored));
     expect(row.size).toBe(readFileSync(stored).length);
   });
 
@@ -864,14 +864,14 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(probe.swapped()).toBe(true);
     const stored = storedPathOf(copy.versions[0]!.id);
     expect(rowOf(copy.versions[0]!.id).slots).toBe(slotsOfFile(stored));
-    expect(rowOf(copy.versions[0]!.id).sha256).toBe(sha256(readFileSync(stored)));
+    expect(rowOf(copy.versions[0]!.id).sha256).toBe(empreinteDe(stored));
   });
 
   describe.each([[false], [true]])('copie d’un modèle, anonymisation : %s', (anonymize) => {
     it.skipIf(linkRefusal !== null)(`fichier de la version remplacé par un lien après le contrôle de templateFile : CONFLICT, aucune version ne porte l'empreinte du fichier visé (P5)${IGNORE}`, async () => {
       const id = await publishedTemplate();
       const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret {{reference}}');
-      const secretSha = sha256(readFileSync(secret));
+      const secretSha = empreinteDe(secret);
       const original = proto.templateFile;
       vi.spyOn(proto, 'templateFile').mockImplementation(function (this: unknown, v: unknown) {
         const path = original.call(this, v);
@@ -893,7 +893,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     it(`fichier de la version remplacé par un autre fichier après le contrôle de templateFile : CONFLICT (empreinte différente), rien écrit`, async () => {
       const id = await publishedTemplate();
       const autre = writeDocx(join(outside, 'autre.docx'), undefined, 'Autre {{champ_inconnu_sonde}}');
-      const autreSha = sha256(readFileSync(autre));
+      const autreSha = empreinteDe(autre);
       const original = proto.templateFile;
       vi.spyOn(proto, 'templateFile').mockImplementation(function (this: unknown, v: unknown) {
         const path = original.call(this, v);
@@ -922,7 +922,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'CONFLICT' } });
     const rows = app.requireSession().db.all<{ relative_path: string; sha256: string }>('SELECT relative_path, sha256 FROM document_template_versions WHERE template_id = ? ORDER BY version', id);
     expect(rows).toHaveLength(2);
-    expect(sha256(readFileSync(join(workspace, ...rows[1]!.relative_path.split('/'))))).toBe(rows[1]!.sha256);
+    expect(empreinteDe(join(workspace, ...rows[1]!.relative_path.split('/')))).toBe(rows[1]!.sha256);
     expect(leftovers()).toEqual([]);
   });
 
@@ -1034,13 +1034,13 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     const victime = writeDocx(join(outside, 'victime.docx'), undefined, 'Victime');
     chmodSync(victime, 0o444);
     const mode = statSync(victime).mode & 0o777;
-    const sha = sha256(readFileSync(victime));
+    const sha = empreinteDe(victime);
     linkSync(victime, join(modelDir(id), 'v2-v2.docx')); // nom prévisible de la version suivante
     const e = await rejected(app.call('documents.importTemplateVersion', { templateId: id, sourcePath: writeDocx(join(env.root, 'v2.docx'), undefined, 'Deuxième') }));
     expect(e).toMatchObject({ code: 'CONFLICT', message: OTHER_NAME_IMPORT });
     expect((e as PosError).message).not.toMatch(/remplacé par un lien|Remettez/);
     expect(statSync(victime).mode & 0o777).toBe(mode);
-    expect(sha256(readFileSync(victime))).toBe(sha);
+    expect(empreinteDe(victime)).toBe(sha);
     expect(versionRel(id)).toHaveLength(1);
     expect(leftovers()).toEqual([]);
   });
@@ -1074,7 +1074,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     }
     const victimIntact = (t: { target: string; mode: number; sha: string }): void => {
       expect(statSync(t.target).mode & 0o777).toBe(t.mode);
-      expect(sha256(readFileSync(t.target))).toBe(t.sha);
+      expect(empreinteDe(t.target)).toBe(t.sha);
     };
 
     // D-232 (ORCH, cinquième revue) : hors Windows, retirer un nom ne demande jamais le droit d'écriture sur le fichier ; le fichier
@@ -1117,7 +1117,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
       const victime = writeDocx(join(outside, `victime-${windows ? 'w' : 'p'}.docx`), undefined, 'Victime');
       chmodSync(victime, 0o444);
       const mode = statSync(victime).mode & 0o777;
-      const sha = sha256(readFileSync(victime));
+      const sha = empreinteDe(victime);
       const fichier = join(modelDir(id), `v${versionRel(id).length + 1}-v2.docx`);
       hook.afterWrite = (target) => {
         if (target === fichier) hardLinkTo(target, victime);
@@ -1132,7 +1132,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
       expect(e).toBeTruthy();
       expect(existsSync(victime)).toBe(true);
       expect(statSync(victime).mode & 0o777).toBe(mode);
-      expect(sha256(readFileSync(victime))).toBe(sha);
+      expect(empreinteDe(victime)).toBe(sha);
       expect(lstatSync(fichier, { throwIfNoEntry: false }) === undefined).toBe(!windows);
       // Nettoyage du second nom pour le tour suivant (le fichier d'un modèle abandonné n'a pas d'autre sort ici).
       if (windows) unlinkSync(fichier);
@@ -1165,7 +1165,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     return { dir, file: join(dir, name) };
   };
   const nothingCarried = (secret: string): void => {
-    expect(versionShas()).not.toContain(sha256(readFileSync(secret)));
+    expect(versionShas()).not.toContain(empreinteDe(secret));
     carriesNothingOf(secret);
     expect(leftovers()).toEqual([]);
   };
@@ -1479,7 +1479,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
       const sain = writeDocx(join(documentsRoot(), 'secret.docx'), undefined, 'Sain {{reference}}');
       const source = `${documentsRoot()}${sep}lie${sep}..${sep}secret.docx`;
       await run(id, source).then(() => null, () => null);
-      expect(versionShas()).toContain(sha256(readFileSync(sain)));
+      expect(versionShas()).toContain(empreinteDe(sain));
       nothingCarried(secret);
     });
 
@@ -1584,7 +1584,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(row.slots).toBe(slotsOfFile(stored));
     expect(row.slots).not.toContain('champ_inconnu_sonde');
     expect(slotsOfFile(stored)).not.toContain('champ_inconnu_sonde');
-    expect(row.sha256).toBe(sha256(readFileSync(stored)));
+    expect(row.sha256).toBe(empreinteDe(stored));
   });
 
   it('copie anonymisée d’un modèle, source de l’espace réécrite après sa première inspection : emplacements de la ligne égaux à ceux du fichier rangé, aucun champ de la source réécrite (P3)', async () => {
