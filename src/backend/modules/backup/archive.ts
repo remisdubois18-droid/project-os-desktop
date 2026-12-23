@@ -361,7 +361,7 @@ export interface CreateArchiveInput {
    * Sauvegarde préparée sur le poste pour un serveur (`away.ts`) : `destination` y est finie et relue, puis envoyée, avant que quoi que ce
    * soit ne la dise faite. Rend le chemin définitif. `requireRoom` : refuse, avant de l'écrire, ce que le poste n'a pas la place de préparer.
    */
-  deliver?: (() => Promise<string>) | undefined;
+  deliver?: ((info: BackupInfo) => Promise<string>) | undefined;
   requireRoom?: ((bytes: number) => void) | undefined;
   /** Attendu une fois la sauvegarde publiée, avant toute écriture dans la base : la fin de l'opération d'un autre écran. */
   settled?: () => Promise<void>;
@@ -621,7 +621,7 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
   let workDir: string | null = null;
   const discard = () => (workDir === null ? undefined : finishTemp(workDir));
   let collecting: Promise<FolderBackup> | null = null;
-  const delivered = async (info: BackupInfo): Promise<BackupInfo> => (input.deliver ? { ...info, path: await input.deliver() } : info);
+  const delivered = async (info: BackupInfo): Promise<BackupInfo> => (input.deliver ? { ...info, path: await input.deliver(info) } : info);
   try {
     attachBackupControl(input.db, {
       signal: ctl?.signal,
@@ -644,10 +644,10 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
     }
     // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
     const folders = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
-    const info = await delivered(await runAsync(createSteps(input, folders, ctl), ctl));
+    const info = await delivered({ ...(await runAsync(createSteps(input, folders, ctl), ctl)), projectFolders: folders.projects });
     await input.settled?.();
     access.backupDone(folders.projects);
-    return { ...info, projectFolders: folders.projects };
+    return info;
   } finally {
     if (collecting === null) discard();
     else void collecting.then((folders) => folders.dispose()).catch(() => undefined).finally(discard);
@@ -1197,6 +1197,7 @@ export async function restoreArchive(
         onProgress: (doneBytes, totalBytes) => ctl?.onProgress?.({ phase: DIAGNOSTIC_PHASE, doneBytes, totalBytes, currentEntry: null }),
         checkAborted: () => throwIfAborted(ctl),
         pause: yieldToLoop,
+        signal: ctl?.signal,
       });
     } finally {
       preparedDb.close();
