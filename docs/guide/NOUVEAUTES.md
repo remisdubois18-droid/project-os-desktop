@@ -22,6 +22,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   listes, le retard s’écrit en jours et chaque responsable a ses initiales.
 - Planning et Calendrier : ce qui est bloqué se voit en rouge, avec une main. Un retard se voit en jaune, avec son nombre de
   jours ; dans le Planning, un trait jaune va de l’échéance à aujourd’hui.
+- Écran d’accueil : le nom de l’application et un dessin à gauche, une seule chose à faire à droite, écrite en grand. Vos
+  Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits. Un écran
+  encore vide porte un petit dessin au lieu d’un cadre en pointillé.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
   s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
