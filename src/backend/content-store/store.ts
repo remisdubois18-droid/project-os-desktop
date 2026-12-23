@@ -151,8 +151,6 @@ export function fsError(e: unknown, what: string): PosError {
 
 /** Temporaire écrit : identité relevée **sur le descripteur** de l'écriture (revue MC49-K-1), en `bigint` (MC50-K-6). */
 interface WrittenTemp {
-  sha256: string;
-  size: number;
   dev: bigint;
   ino: bigint;
 }
@@ -173,18 +171,14 @@ async function measure(blocks: AsyncIterable<Buffer>, limit: number | null): Pro
 }
 
 /**
- * Écrit `blocks` dans `to` (création exclusive, jamais à travers un lien) en calculant empreinte
- * et taille, la main rendue entre deux blocs ; tout ce qui suit l'écriture passe par le **descripteur** (revue MC49-K-1) : `fsync` (MC48-K-11), mode final
+ * Écrit `blocks`, contrôlés par qui les rend, dans `to` (création exclusive, jamais à travers un lien), la main rendue entre
+ * deux blocs ; tout ce qui suit l'écriture passe par le **descripteur** (revue MC49-K-1) : `fsync` (MC48-K-11), mode final
  * (`fchmod`), identité (`fstat`) ; jamais un `chmod`, `stat` ni une réouverture par chemin.
  */
 async function writeBlocks(blocks: Iterable<Buffer>, to: string, finalMode: number): Promise<WrittenTemp> {
-  const hash = createHash('sha256');
-  let size = 0;
   const fd = openSync(to, 'wx', 0o600);
   try {
     for (const chunk of blocks) {
-      size += chunk.length;
-      hash.update(chunk);
       let off = 0;
       while (off < chunk.length) off += writeSync(fd, chunk, off, chunk.length - off);
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -192,12 +186,17 @@ async function writeBlocks(blocks: Iterable<Buffer>, to: string, finalMode: numb
     fsyncSync(fd);
     fchmodSync(fd, finalMode);
     const st = fstatSync(fd, { bigint: true });
-    return { sha256: hash.digest('hex'), size, dev: st.dev, ino: st.ino };
+    return { dev: st.dev, ino: st.ino };
   } finally {
     closeSync(fd);
   }
 }
 
+/** Copie prêtée impossible. Le disque plein est celui du dossier temporaire, pas celui de l'Espace de travail : dit tel quel. */
+function copyError(e: unknown): PosError {
+  if ((e as { code?: string } | null)?.code !== 'ENOSPC') return fsError(e, 'Lecture d’un fichier gardé');
+  return new PosError('STORAGE', 'Le disque du dossier temporaire de ce poste est plein : le fichier gardé n’a pas pu y être copié. Libérez de la place, puis recommencez.');
+}
 
 /** Notre fichier ordinaire (même `dev`/`ino` que l'écriture), jamais un lien ni un autre fichier. */
 function isOurs(st: BigIntStats | null, written: WrittenTemp): boolean {
@@ -319,6 +318,8 @@ interface Stored {
 }
 interface Located {
   there: Stored | null;
+  /** Le fichier chiffré est là, mais son en-tête ou sa taille le dément. */
+  refused: PosError | null;
   workspace: PosError | null;
   walk: Walk | null;
 }
@@ -347,17 +348,31 @@ function* clearBlocks(path: string): Generator<Buffer, void> {
   }
 }
 
+/** Taille d'un contenu chiffré, ou pourquoi son en-tête ou sa taille le dément. Écrit par une version plus récente : refus dit aussitôt. */
+function sealedSize(key: ContentsKey, path: string, sha256: string): number | PosError {
+  try {
+    const reader = StoredReader.open(key, path, sha256);
+    reader.close();
+    return reader.size;
+  } catch (e) {
+    if (PosError.is(e) && e.code !== 'UNSUPPORTED') return e;
+    throw e;
+  }
+}
+
 export class WorkspaceContentStore implements FilesPort, KeptContents {
   private readonly files: string;
   private readonly root: string;
   private readonly stationDirs: Set<string>;
   private readonly lent = new PrivateDir(LENT_PREFIX, 'Lecture d’un fichier gardé', 'des copies');
+  /** Clé lue une fois : une sauvegarde en cours finit sur ce magasin, même si la base est fermée entre-temps. */
+  private known: ContentsKey | null = null;
 
   /** Ne touche pas au disque (revue MC48-K-7, MC48-K-8) : le nettoyage est `cleanTemporaries()`, appelée à l'ouverture. */
   constructor(
     directory: string,
-    /** Clé du magasin ; `null` : base d'avant D-500, dont tous les contenus sont en clair. */
-    private readonly key: () => ContentsKey | null,
+    /** Lit la clé du magasin ; `null` : base d'avant D-500, dont tous les contenus sont en clair. */
+    private readonly readKey: () => ContentsKey | null,
     modules: readonly BackendModule[] = [],
   ) {
     const paths = workspacePaths(directory);
@@ -428,6 +443,10 @@ export class WorkspaceContentStore implements FilesPort, KeptContents {
     }
     requireRealDir(this.files, '« files/ »');
     requireRealDir(this.root, `« files/${CONTENTS_DIR_NAME} »`);
+  }
+
+  private key(): ContentsKey | null {
+    return (this.known ??= this.readKey());
   }
 
   /** Place d'un contenu d'avant D-500 : en clair, sous son empreinte. */
@@ -503,6 +522,9 @@ export class WorkspaceContentStore implements FilesPort, KeptContents {
         throw new PosError('VALIDATION', removed ? 'Magasin des contenus remplacé pendant le dépôt : contenu retiré, refusé.' : 'Magasin des contenus remplacé ou déplacé pendant le dépôt : contenu laissé dans le magasin déplacé, refusé.');
       }
       requireOurPlaced(target, got);
+      // Le même contenu d'avant D-500, en clair et peut-être abîmé, est remplacé lui aussi. Retenu, il part à l'effacement.
+      const clear = this.clearPath(content.sha256);
+      if (lstatOrNull(clear)?.isFile()) removeTemporary(clear);
       return { ...content, fileName: displayName(name) };
     } catch (e) {
       if (tmp) removeTemporary(tmp); // retenu : retiré au nettoyage suivant ; le refus d'origine prime
@@ -516,48 +538,36 @@ export class WorkspaceContentStore implements FilesPort, KeptContents {
   /**
    * Magasin et dossiers sûrs contrôlés (revue MC51-K-2), lectures comprises ; jamais une erreur Node brute (revues MC52-K-3, MC53-K-4).
    * Une marche **incomplète** n'admet jamais une lecture par le chemin donné (revue MC53-L-1) : contenu absent, ou dossier de l'espace
-   * introuvable. `there` : le contenu présent, chiffré ou d'avant D-500 ; un fichier chiffré que son en-tête ou sa taille dément est absent.
+   * introuvable. `there` : le contenu présent, chiffré ou d'avant D-500.
    */
   private located(sha256: string, purpose: Purpose): Located {
     const clear = this.clearPath(sha256);
     try {
       requireComponentLengths(this.root);
       const walk = requireTrustedAncestry(this.root, purpose);
-      if (workspaceMissing(walk)) return { there: null, workspace: workspaceError(walk), walk };
+      if (workspaceMissing(walk)) return { there: null, refused: null, workspace: workspaceError(walk), walk };
       // Sous Windows (marche éteinte), l'espace absent, ou un fichier à sa place, est dit tel (revues MC54-L-5, MC55-K-4).
       const off = walk ? null : workspaceOffError(dirname(this.files));
-      if (off) return { there: null, workspace: off, walk };
+      if (off) return { there: null, refused: null, workspace: off, walk };
       // `files/` ou le magasin : vrais dossiers (un lien sans cible y est refusé comme lien, par deux `lstat` sans suivi) ;
       // marche incomplète : absent, sans aucune lecture de contenu (revues MC53-L-1, MC54-K-4).
       this.requireRoot(false);
-      if (walk && walk.stoppedAt !== null) return { there: null, workspace: null, walk };
+      if (walk && walk.stoppedAt !== null) return { there: null, refused: null, workspace: null, walk };
       const key = this.key();
       const sealed = key === null ? null : this.sealedPath(key, sha256);
       const st = sealed === null ? null : lstatOrNull(sealed);
-      const size = st?.isFile() ? this.sealedSize(key!, sealed!, sha256) : null;
-      if (size !== null) return { there: { path: sealed!, key, size, mtime: st!.mtime }, workspace: null, walk };
+      const size = st?.isFile() ? sealedSize(key!, sealed!, sha256) : null;
+      if (typeof size === 'number') return { there: { path: sealed!, key, size, mtime: st!.mtime }, refused: null, workspace: null, walk };
       const old = lstatOrNull(clear);
-      return { there: old?.isFile() ? { path: clear, key: null, size: old.size, mtime: old.mtime } : null, workspace: null, walk };
+      return { there: old?.isFile() ? { path: clear, key: null, size: old.size, mtime: old.mtime } : null, refused: size, workspace: null, walk };
     } catch (e) {
       throw fsError(e, purpose === 'read' ? 'Lecture du magasin des contenus' : 'Écriture du fichier');
     }
   }
 
-  private sealedSize(key: ContentsKey, path: string, sha256: string): number | null {
-    try {
-      const reader = StoredReader.open(key, path, sha256);
-      reader.close();
-      return reader.size;
-    } catch (e) {
-      // Écrit par une version plus récente : dit, jamais pris pour un absent.
-      if (PosError.is(e) && e.code !== 'UNSUPPORTED') return null;
-      throw e;
-    }
-  }
-
-  /** Erreur d'un contenu introuvable : l'espace entier (absent ou fichier), ou le contenu (revues MC53-L-4, MC54-L-5). */
+  /** Erreur d'un contenu introuvable : l'espace entier (absent ou fichier), ou le contenu, abîmé ou absent (revues MC53-L-4, MC54-L-5). */
   private static absent(found: Located, fileName: string | null = null): PosError {
-    return found.workspace ?? new PosError('NOT_FOUND', `Contenu absent du magasin de l’espace${fileName === null ? '' : ` (${shown(fileName)})`}.`);
+    return found.workspace ?? found.refused ?? new PosError('NOT_FOUND', `Contenu absent du magasin de l’espace${fileName === null ? '' : ` (${shown(fileName)})`}.`);
   }
 
   has(ref: FileRef): boolean {
@@ -589,20 +599,21 @@ export class WorkspaceContentStore implements FilesPort, KeptContents {
   async lend<T>(content: { sha256: string; fileName: string }, use: (path: string) => Promise<T>): Promise<T> {
     const found = this.located(content.sha256, 'read');
     if (found.there === null) throw WorkspaceContentStore.absent(found, content.fileName);
-    let own: string;
+    let own: string | null = null;
     try {
-      own = fs.mkdtempSync(join(this.lent.path(), 'copie-'));
-    } catch (e) {
-      throw fsError(e, 'Lecture d’un fichier gardé');
-    }
-    try {
-      const copy = join(own, displayName(content.fileName));
-      await writeBlocks(this.read(found.there, content.sha256), copy, LENT_MODE);
+      let copy: string;
+      try {
+        own = fs.mkdtempSync(join(this.lent.path(), 'copie-'));
+        copy = join(own, displayName(content.fileName));
+        await writeBlocks(this.read(found.there, content.sha256), copy, LENT_MODE);
+      } catch (e) {
+        throw copyError(e);
+      }
       this.lent.assertOpen();
       return await use(copy);
     } finally {
       // Retenue par un autre programme : elle part avec le dossier privé, à la fermeture ou au lancement suivant.
-      removeTemporary(own);
+      if (own !== null) removeTemporary(own);
     }
   }
 

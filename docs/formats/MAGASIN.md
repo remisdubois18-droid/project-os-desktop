@@ -36,20 +36,20 @@ Une première ligne en JSON, en clair, puis des blocs de 1 Mio chiffrés en AES-
 |---|---|
 | Un bit changé, fichier coupé, allongé, blocs intervertis | refusé avant de rendre le bloc touché |
 | Autre contenu du même magasin posé sous ce nom | refusé à l'ouverture |
-| Fichier d'un autre Espace de travail | refusé à l'ouverture |
+| Fichier d'un autre Espace de travail | refusé à l'ouverture, sauf entre un Espace de travail et ses copies restaurées, qui ont la même clé |
 | Version de format plus récente | dite plus récente, jamais abîmée |
 
 Ce qui se voit sans la clé : le nombre de fichiers, leur taille et leur date.
 
 ## Lire, prêter, sauvegarder
 
-- Un contenu d'avant D-500, ou posé par une restauration, porte son empreinte pour nom et reste en clair. Il se lit encore ; l'application n'en
-  écrit plus.
+- Un contenu d'avant D-500, ou posé par une restauration, porte son empreinte pour nom et reste en clair. Il se lit encore. L'application n'en
+  écrit plus ; ajouté de nouveau, le même contenu est chiffré et l'ancien fichier est retiré.
 - Les modules lisent par `keptContentsOf(db)` (`workspace/kept-contents.ts`), bloc par bloc, chaque bloc contrôlé avant d'être rendu. Un
   programme extérieur reçoit une copie en clair par `FilesPort.lend`, dans un dossier privé du poste, retirée à la fin du geste. Après un
   arrêt brutal, elle part au lancement suivant.
 - Dans une sauvegarde, qui est elle-même chiffrée, un contenu cité est écrit sous `files/.contents/<empreinte>`, comme avant. Il est relu en
-  entier d'abord : abîmé, il reste à sa place et n'empêche pas de sauvegarder le reste.
+  entier d'abord : abîmé, il reste à sa place, la sauvegarde se fait sans lui, nomme la pièce à l'écran et en note le nombre au Journal.
 
 ## À qui sert un contenu
 

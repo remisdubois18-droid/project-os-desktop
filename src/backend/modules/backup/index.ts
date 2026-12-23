@@ -421,11 +421,12 @@ export const backupModule: BackendModule = {
             ctl,
           );
           // L'espace a pu être fermé ou repris ailleurs pendant la copie : la sauvegarde reste valable, sans inscription au journal.
-          recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted });
+          recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted, ...(watch.damagedCount() > 0 ? { damagedOriginals: watch.damagedCount() } : {}) });
           if (s.isClosed) return info;
           const { folders, others } = folderReport(s.db, watch.absent(info.projectFolders), info.createdAt);
           if (info.encrypted) noteSavedFolders(new ReminderStore(ctx.app.opts.settingsDir), s, folders);
-          return folders.length === 0 ? info : { ...info, projectFolders: folders, otherProjects: others };
+          const damaged = watch.damagedNames();
+          return { ...info, ...(folders.length === 0 ? {} : { projectFolders: folders, otherProjects: others }), ...(damaged.length === 0 ? {} : { damagedOriginals: damaged }) };
         }).catch((e: unknown) => {
           logBackupFailure(e, 'backup.create');
           // F2 (DATA-R01) : pièce absente, modifiée ou illisible nommée, avec la sortie (« Fichiers à vérifier »).

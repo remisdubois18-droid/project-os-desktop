@@ -38,13 +38,13 @@ export const keptContentsOf = (db: Db): KeptContents | null => stores.get(db) ??
  */
 export const removeUnusedContent = (db: Db, sha256: string): 'removed' | 'left' | 'none' => (SHA256_HEX.test(sha256) && contentUse(db, sha256) === 'free' ? (keptContentsOf(db)?.remove(sha256) ?? 'none') : 'none');
 
-/** `e` : le contenu lu est abîmé (et non absent, ou d'une version plus récente). */
-export const isAltered = (e: unknown): boolean => PosError.is(e) && (e.details as { reason?: string } | undefined)?.reason === 'altered';
+/** `e` : le contenu lu est abîmé, ou vient d'un autre Espace de travail (et non absent, ou d'une version plus récente). */
+export const isAltered = (e: unknown): boolean => PosError.is(e) && ['altered', 'otherKey'].includes((e.details as { reason?: string } | undefined)?.reason ?? '');
 
-/** Vrai si le contenu, présent, se lit en entier. */
-export function isWhole(contents: KeptContents, sha256: string): boolean {
+/** Vrai si le contenu, présent, se lit en entier. La main est rendue entre deux blocs. */
+export async function isWhole(contents: KeptContents, sha256: string): Promise<boolean> {
   try {
-    for (const _ of contents.blocks(sha256));
+    for (const _ of contents.blocks(sha256)) await new Promise<void>((resolve) => setImmediate(resolve));
     return true;
   } catch (e) {
     if (isAltered(e)) return false;

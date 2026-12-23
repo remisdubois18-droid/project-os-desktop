@@ -50,7 +50,7 @@ export class Originals {
   /** `rel` : un fichier, ou un contenu gardé par l'application (`keptName`). */
   content(rel: string): Promise<Content | null> {
     const kept = keptSha(rel);
-    if (kept !== null) return Promise.resolve(this.keptContent(kept));
+    if (kept !== null) return this.keptContent(kept);
     const path = this.path(rel);
     const folder = this.commonFolder(path);
     return folder === null ? contentOf(path) : this.ask(folder, 'content', this.under(folder, path));
@@ -67,16 +67,16 @@ export class Originals {
   }
 
   /** Relu en entier ; `null` : absent ou abîmé. */
-  private keptContent(sha256: string): Content | null {
+  private async keptContent(sha256: string): Promise<Content | null> {
     const contents = keptContentsOf(this.access.s.db);
     const found = contents?.find(sha256) ?? null;
-    return found !== null && isWhole(contents!, sha256) ? { sha256, ...found, stamp: '' } : null;
+    return found !== null && (await isWhole(contents!, sha256)) ? { sha256, ...found, stamp: '' } : null;
   }
 
   /** Rend le fichier lisible sur le disque du poste le temps de `use`. L'identité rendue est toujours celle de l'original. */
   async lend(rel: string, use: (source: string) => Promise<Content | null>): Promise<Content | null> {
     const kept = keptSha(rel);
-    if (kept !== null) return keptContentsOf(this.access.s.db)?.lend({ sha256: kept, fileName: basename(rel) }, use) ?? null;
+    if (kept !== null) return keptContentsOf(this.access.s.db)?.lend({ sha256: kept, fileName: 'original' }, use) ?? null;
     const path = this.path(rel);
     const folder = this.commonFolder(path);
     if (folder === null) return use(path);

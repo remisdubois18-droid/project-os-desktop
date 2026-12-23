@@ -20,7 +20,7 @@ import { COMPONENT_TOO_LONG_MESSAGE, componentTooLong, fsError, pathComponentToo
 import type { BackendModule } from '../../src/backend/modules/types';
 import { fileRefSchema } from '../../src/core/contracts/capture';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { lire, magasin, nomChiffre } from '../helpers/magasin';
+import { lire, magasin, nomChiffre, poserPiege } from '../helpers/magasin';
 
 let env: TestEnv;
 afterEach(() => env.cleanup());
@@ -1010,8 +1010,8 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const body = 'FAUX-contenu-substitue';
     const ref = { sha256: sha(body), size: body.length, fileName: 'a.txt' };
     mkdirSync(join(fake, 'files', '.contents'), { recursive: true, mode: 0o755 });
-    writeFileSync(join(fake, 'files', '.contents', nomChiffre(ref.sha256)), body);
-    for (const p of [fake, join(fake, 'files'), join(fake, 'files', '.contents'), join(fake, 'files', '.contents', nomChiffre(ref.sha256))]) chownSync(p, 4321, 4321);
+    const piege = poserPiege(join(fake, 'files', '.contents'), body);
+    for (const p of [fake, join(fake, 'files'), join(fake, 'files', '.contents'), ...piege]) chownSync(p, 4321, 4321);
     const mine = join(env.root, 'mes-liens');
     mkdirSync(mine);
     symlinkSync(join(sticky, 'projet'), join(mine, 'espace'), 'dir');
@@ -1344,8 +1344,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const body = 'FAUX-contenu-files';
     const ref = { sha256: sha(body), size: body.length, fileName: 'a.txt' };
     mkdirSync(join(fake, '.contents'), { recursive: true, mode: 0o755 });
-    writeFileSync(join(fake, '.contents', nomChiffre(ref.sha256)), body);
-    for (const p of [fake, join(fake, '.contents'), join(fake, '.contents', nomChiffre(ref.sha256))]) chownSync(p, 4321, 4321);
+    for (const p of [fake, join(fake, '.contents'), ...poserPiege(join(fake, '.contents'), body)]) chownSync(p, 4321, 4321);
     const flip = spawn(process.execPath, ['-e', `const fs=require('node:fs');const a=${JSON.stringify(fake)},b=${JSON.stringify(join(host, 'files'))};const end=Date.now()+20000;process.stdout.write('go');while(Date.now()<end){try{fs.renameSync(a,b);fs.renameSync(b,a);}catch{}}`], { stdio: ['ignore', 'pipe', 'ignore'] });
     let admitted = 0;
     let refused = 0;
