@@ -45,15 +45,15 @@ test('écrans principaux : aucune violation axe grave ou critique, en clair et e
   const { app, page } = await launch(s);
   const releve: Record<string, Mesure> = {};
 
-  await expect(page.getByLabel('Nom de l’espace')).toBeVisible();
+  await expect(page.getByLabel('Nom de l’Espace de travail')).toBeVisible();
   await mesurer(page, 'Accueil', releve);
-  await page.getByLabel('Nom de l’espace').fill('Espace accessible');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace accessible'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace accessible');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace accessible'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace accessible');
   await mesurer(page, 'Mon travail (espace neuf)', releve);
 
@@ -115,7 +115,7 @@ test('écrans principaux : aucune violation axe grave ou critique, en clair et e
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // D-348 : chaque partie de l'application, puis chaque rubrique de son menu (sauf les gestes qui ne sont pas des écrans).
-  const gestes = new Set(['Modifier mon nom', 'Changer d’espace', 'Rechercher', 'Changer de projet']);
+  const gestes = new Set(['Modifier mon nom', 'Changer d’Espace de travail', 'Rechercher', 'Changer de projet']);
   let vues = 0;
   for (const nomPartie of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
     await partie(page, nomPartie);

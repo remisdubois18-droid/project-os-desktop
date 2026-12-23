@@ -161,9 +161,9 @@ export function requireTrustedAncestry(dir: string, purpose: Purpose = 'write', 
     if (!l) return stop(at, inLink, false);
     if (!inLink) idents[at] = identOfStat(l);
     if (l.isSymbolicLink()) {
-      if (Number(l.uid) !== uid && Number(l.uid) !== 0) throw new PosError('VALIDATION', `Lien ${shownPath(next)} d’un autre compte dans le chemin de l’espace : ${REFUSED[purpose]}.`);
+      if (Number(l.uid) !== uid && Number(l.uid) !== 0) throw new PosError('VALIDATION', `Lien ${shownPath(next)} d’un autre compte dans le chemin de l’Espace de travail : ${REFUSED[purpose]}.`);
       links += 1;
-      if (links > MAX_LINKS) throw new PosError('VALIDATION', `Chemin de l’espace : plus de ${MAX_LINKS} liens enchaînés, refusé.`);
+      if (links > MAX_LINKS) throw new PosError('VALIDATION', `Chemin de l’Espace de travail : plus de ${MAX_LINKS} liens enchaînés, refusé.`);
       const raw = readlinkSync(next, { encoding: 'buffer' });
       const target = raw.toString('utf8');
       if (!Buffer.from(target, 'utf8').equals(raw)) throw new PosError('VALIDATION', `Lien ${shownPath(next)} : nom de lien illisible (cible hors UTF-8), ${REFUSED[purpose]}.`);

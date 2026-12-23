@@ -282,7 +282,7 @@ function fakeReader() {
 /** Les trois racines d'une source « sous la racine » : chaque fonction rend un dossier de dépôt sous la racine. */
 const ROOTS: [string, () => Promise<{ depot: string; extra: string[] }>][] = [
   ['sous le « Dossier des documents »', async () => ({ depot: mk(join(workspace, 'files', 'documents', 'depot')), extra: [] })],
-  ['sous le dossier de l’espace', async () => ({ depot: mk(join(workspace, 'depot')), extra: [] })],
+  ['sous le dossier de l’Espace de travail', async () => ({ depot: mk(join(workspace, 'depot')), extra: [] })],
   [
     'sous un « Dossier des documents » réglé hors de l’espace',
     async () => {

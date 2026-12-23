@@ -132,11 +132,11 @@ export function readManifest(directory: string): WorkspaceManifest {
   if (!existsSync(p.manifest)) {
     // Données présentes : c'est bien un espace, il lui manque un fichier ; le dire au lieu de nier l'espace.
     if (existsSync(p.db)) {
-      throw needsRestore(`Il manque un fichier dans le dossier de cet espace : « ${MANIFEST_FILE} ». Vos données y sont toujours, mais l’espace ne peut pas s’ouvrir sans lui. ${MISSING_FILE_NEXT_STEP}`, directory, MANIFEST_FILE);
+      throw needsRestore(`Il manque un fichier dans le dossier de cet Espace de travail : « ${MANIFEST_FILE} ». Vos données y sont toujours, mais l’Espace de travail ne peut pas s’ouvrir sans lui. ${MISSING_FILE_NEXT_STEP}`, directory, MANIFEST_FILE);
     }
-    throw new PosError('WORKSPACE_INVALID', 'Ce dossier ne contient pas d’espace de travail Project OS. Choisissez le dossier de l’espace lui-même, pas celui qui le contient.', { directory });
+    throw new PosError('WORKSPACE_INVALID', 'Ce dossier ne contient pas d’Espace de travail Project OS. Choisissez le dossier de l’Espace de travail lui-même, pas celui qui le contient.', { directory });
   }
-  const damaged = () => needsRestore(`Le fichier « ${MANIFEST_FILE} » de cet espace est abîmé : l’espace ne peut pas s’ouvrir. Utilisez « Restaurer une sauvegarde… ».`, directory, MANIFEST_FILE);
+  const damaged = () => needsRestore(`Le fichier « ${MANIFEST_FILE} » de cet Espace de travail est abîmé : l’Espace de travail ne peut pas s’ouvrir. Utilisez « Restaurer une sauvegarde… ».`, directory, MANIFEST_FILE);
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(p.manifest, 'utf8'));
@@ -150,12 +150,12 @@ export function readManifest(directory: string): WorkspaceManifest {
   if (parsed.data.formatVersion > WORKSPACE_FORMAT_VERSION) {
     throw new PosError(
       'WORKSPACE_TOO_NEW',
-      'Cet espace utilise un format plus récent que ce logiciel. Mettez le logiciel à jour pour l’ouvrir.',
+      'Cet Espace de travail utilise un format plus récent que ce logiciel. Mettez le logiciel à jour pour l’ouvrir.',
       { formatVersion: parsed.data.formatVersion },
     );
   }
   if (!existsSync(p.db)) {
-    throw needsRestore(`Il manque le fichier des données de cet espace : « ${DB_FILE} ». Sans lui, vos projets ne peuvent pas être lus. ${MISSING_FILE_NEXT_STEP}`, directory, DB_FILE);
+    throw needsRestore(`Il manque le fichier des données de cet Espace de travail : « ${DB_FILE} ». Sans lui, vos projets ne peuvent pas être lus. ${MISSING_FILE_NEXT_STEP}`, directory, DB_FILE);
   }
   return parsed.data;
 }

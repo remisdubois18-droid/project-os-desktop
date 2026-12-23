@@ -13,7 +13,7 @@ export const RESOURCES_INTRO =
   'Cet onglet sert à prévoir une charge et un coût : qui porte quelle part de la charge d’un élément, et ce que cette charge coûte au taux de chaque personne. Il ne note ni ne classe personne.';
 
 export const RESOURCES_STATION_NOTE =
-  'Les taux et les affectations restent dans cet espace : ils ne sont pas dans le fichier d’un projet. Un projet passé à quelqu’un par fichier arrive sans taux ni affectations.';
+  'Les taux et les affectations restent dans cet Espace de travail : ils ne sont pas dans le fichier d’un projet. Un projet passé à quelqu’un par fichier arrive sans taux ni affectations.';
 
 export const NOT_WRITABLE = 'Ce projet ne se modifie plus (clos, archivé, supprimé ou prêté) : les affectations se consultent seulement.';
 

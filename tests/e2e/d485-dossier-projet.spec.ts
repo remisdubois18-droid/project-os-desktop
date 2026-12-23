@@ -51,7 +51,7 @@ const backUp = async (app: ElectronApplication, page: Page, archive: string) => 
   await rubrique(page, 'Sauvegarde et restauration');
   await autresGestes(page);
   await stubDialogs(app, { save: archive });
-  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
   await section.getByLabel('Mot de passe de la sauvegarde').fill(PASSWORD);
   await section.getByLabel('Confirmation').fill(PASSWORD);
   await section.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
@@ -70,12 +70,12 @@ test('un projet dans son dossier : choisir, travailler, dossier absent, fichier 
 
   let { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Mairie');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Mairie'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Mairie'));
     await page.locator('#ws-password').fill(PASSWORD);
     await page.locator('#ws-password2').fill(PASSWORD);
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'École', code: 'ECO', methodKey: 'test.documents' });

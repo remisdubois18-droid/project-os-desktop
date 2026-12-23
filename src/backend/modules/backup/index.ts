@@ -51,7 +51,7 @@ import { BEFORE_UPDATE_KEEP, databaseFingerprint, deleteBeforeUpdateCopy, pruneB
 import { backupPort } from './port';
 import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/backup/port';
 
-const insideWorkspace = (what: string) => `${what} doit se trouver en dehors du dossier de l’espace ouvert.`;
+const insideWorkspace = (what: string) => `${what} doit se trouver en dehors du dossier de l’Espace de travail ouvert.`;
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
   refuseInsideDirectory(ctx.app.currentSession?.info.directory, target, what);
@@ -165,7 +165,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         throw vaultLockedError();
       }
       if (v?.usable === true) {
-        throw new PosError('INTERNAL', 'Le coffre des secrets du poste a refusé de garder la clé de sauvegarde alors qu’il est déclaré utilisable : ouverture annulée, l’espace n’a pas été modifié.', { pending: input.pending });
+        throw new PosError('INTERNAL', 'Le coffre des secrets du poste a refusé de garder la clé de sauvegarde alors qu’il est déclaré utilisable : ouverture annulée, l’Espace de travail n’a pas été modifié.', { pending: input.pending });
       }
       throw new PosError(
         'VALIDATION',
@@ -203,7 +203,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
     if (PosError.is(e) && e.code === 'CANCELLED') {
       throw new PosError(
         'CANCELLED',
-        'Ouverture annulée à votre demande : la sauvegarde de sécurité a été interrompue et supprimée ; l’espace n’a pas été modifié.',
+        'Ouverture annulée à votre demande : la sauvegarde de sécurité a été interrompue et supprimée ; l’Espace de travail n’a pas été modifié.',
         { cancelled: true, pending: input.pending },
       );
     }
@@ -221,11 +221,11 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
       const length = input.directory.length;
       const long =
         length > LONG_WORKSPACE_PATH && typeof code === 'string' && PATH_CAUSES.has(code)
-          ? `Le chemin du dossier de l’espace est long (${length} caractères) et la sauvegarde écrit plus loin encore, dans « ${AUTO_BACKUP_DIR} » : déplacez l’espace plus près de la racine du disque. `
+          ? `Le chemin du dossier de l’Espace de travail est long (${length} caractères) et la sauvegarde écrit plus loin encore, dans « ${AUTO_BACKUP_DIR} » : déplacez l’Espace de travail plus près de la racine du disque. `
           : '';
       const refused = new PosError(
         'VALIDATION',
-        `La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « ${AUTO_BACKUP_DIR} ») n’a pas pu être menée : ouverture annulée, l’espace n’a pas été modifié. ${long}${failure?.reason ?? archived?.message ?? ''}`,
+        `La sauvegarde automatique préalable à la mise à jour de l’Espace de travail (sous-dossier « ${AUTO_BACKUP_DIR} ») n’a pas pu être menée : ouverture annulée, l’Espace de travail n’a pas été modifié. ${long}${failure?.reason ?? archived?.message ?? ''}`,
         {
           ...details,
           ...(failure ? { code: failure.code, ...(failure.code !== failure.reported ? { systemCode: failure.reported } : {}), message: e instanceof Error ? e.message : String(e) } : {}),
@@ -238,7 +238,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
     }
     throw new PosError(
       'INTERNAL',
-      `La sauvegarde automatique préalable à la mise à jour de l’espace a échoué : ouverture annulée, l’espace n’a pas été modifié. ${e instanceof Error ? e.message : String(e)}`,
+      `La sauvegarde automatique préalable à la mise à jour de l’Espace de travail a échoué : ouverture annulée, l’Espace de travail n’a pas été modifié. ${e instanceof Error ? e.message : String(e)}`,
       { pending: input.pending },
     );
   }
@@ -469,7 +469,7 @@ export const backupModule: BackendModule = {
           const directory = resolve(p.directory);
           const sheet = p.passphrase === undefined ? undefined : readRecoveryKey(p.passphrase);
           // D-461 : jamais dans un dossier du système, la racine d'un disque ou un dossier qui contient le dossier personnel.
-          refuseBroadFolder(directory, 'l’espace restauré', 'Rien n’a été restauré.');
+          refuseBroadFolder(directory, 'l’Espace de travail restauré', 'Rien n’a été restauré.');
           refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
           // Comme copie (R-14, écart EC-35) : nouvel identifiant et nom distinct ; auteur = profil local du poste.
           const copy = p.copy ? { name: p.copy.name, actor: ctx.app.profile(), at: ctx.app.opts.clock?.() ?? new Date() } : undefined;
@@ -545,10 +545,10 @@ export const backupModule: BackendModule = {
           const s = ctx.requireSession();
           // Même règle que l'export des données : l'un des deux exactement, vérifié encore ici (aucun clair faute de mot de passe).
           if ((p.password !== undefined) === (p.plain === true)) {
-            throw new PosError('VALIDATION', 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.');
+            throw new PosError('VALIDATION', 'Choisissez une archive chiffrée (mot de passe) ou en clair, l’une des deux seulement.');
           }
-          const what = 'Le dossier du projet';
-          const r = await places.toFile(p.destination, { ctl, isClosed: () => s.isClosed, action: 'préparer le dossier du projet', inside: { open: insideWorkspace(what) } }, async (to) => {
+          const what = 'L’archive du projet';
+          const r = await places.toFile(p.destination, { ctl, isClosed: () => s.isClosed, action: 'préparer l’archive du projet', inside: { open: insideWorkspace(what) } }, async (to) => {
             const target = prepareExportTarget(to.path, {
               workspaceDir: s.info.directory,
               overwrite: p.overwrite,
@@ -557,11 +557,11 @@ export const backupModule: BackendModule = {
             });
             // Un dossier en clair ne porte jamais un nom réservé aux fichiers chiffrés : il paraîtrait protégé.
             if (p.plain === true && hasEncryptedExtension(basename(target.path))) {
-              throw new PosError('VALIDATION', 'Un dossier en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
+              throw new PosError('VALIDATION', 'Une archive en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
             }
             // Un dossier chiffré n'est pas une archive ZIP : un nom « .zip » ferait échouer « Extraire tout » chez le tiers.
             if (p.password !== undefined && basename(target.path).toLowerCase().endsWith('.zip')) {
-              throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
+              throw new PosError('VALIDATION', 'Une archive chiffrée ne peut pas porter l’extension « .zip » : elle ne s’ouvre pas comme un fichier zip. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
             }
             const written = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl, requireRoom: to.requireRoom });
             await to.deliver?.();
@@ -590,7 +590,7 @@ export const backupModule: BackendModule = {
           return places.fromFile(p.path, { ctl }, (path) => {
             const check = (output: DossierCheckRun['output']) => verifyProjectDossier({ path, password: p.password, output, workspaceDir: ctx.app.currentSession?.info.directory ?? null, ctl });
             if (p.output === 'zip') {
-              return places.toFile(destination!, { ctl, isClosed, action: 'préparer la copie du dossier', inside }, async (to) => {
+              return places.toFile(destination!, { ctl, isClosed, action: 'préparer la copie de l’archive', inside }, async (to) => {
                 const checked = await check({ kind: 'zip', destination: to.path, overwrite: p.overwrite });
                 await to.deliver?.();
                 return checked;
@@ -611,7 +611,7 @@ export const backupModule: BackendModule = {
           // Espace fermé ou autre espace ouvert pendant le rejeu : le diagnostic ne vaudrait plus pour l'espace ouvert.
           const stillOpen = () => {
             if (ctx.app.currentSession !== s || s.isClosed) {
-              throw new PosError('CONFLICT', 'L’espace a été fermé pendant le contrôle des pièces : ouvrez-le et rejouez le diagnostic.');
+              throw new PosError('CONFLICT', 'L’Espace de travail a été fermé pendant le contrôle des pièces : ouvrez-le et rejouez le diagnostic.');
             }
           };
           const r = await replayDocumentsDiagnostic(s.db, s.info.directory, {
@@ -660,7 +660,7 @@ export const backupModule: BackendModule = {
       'backup.cancel': () => {
         // Passage d'un espace resté en cours après l'ouverture d'un autre (D-253) : il s'annule depuis son espace.
         if (ops.scheduledRunning() && ctx.app.currentSession?.info.id !== ops.scheduledWorkspaceId()) {
-          throw new PosError('FORBIDDEN', 'La sauvegarde programmée en cours concerne un autre espace : ouvrez cet espace pour l’annuler, ou attendez sa fin.');
+          throw new PosError('FORBIDDEN', 'La sauvegarde programmée en cours concerne un autre Espace de travail : ouvrez cet Espace de travail pour l’annuler, ou attendez sa fin.');
         }
         return { cancelled: ops.cancel() };
       },

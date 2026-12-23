@@ -50,7 +50,7 @@ export const VIEW_KIND_LABELS: Record<ViewKind, string> = {
 
 export const ORIGIN_LABELS: Record<MethodOrigin, string> = {
   builtin: 'Fournie',
-  user: 'De l’espace',
+  user: 'De l’Espace de travail',
   imported: 'Importée',
 };
 

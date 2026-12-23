@@ -34,12 +34,12 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Jalons');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Jalons'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Jalons');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Jalons'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Jalons');
     await nouveauProjet(page);
     await page.getByRole('radio', { name: /Méthode par phases/ }).check();

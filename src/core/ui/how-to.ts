@@ -17,7 +17,7 @@ export interface HowTo {
 }
 
 export const PASSWORD_FORGOTTEN_TEXT =
-  'Personne ne peut retrouver ce mot de passe : ni l’application, ni le service informatique. Si vous avez imprimé la clé de secours de cet espace, elle le rouvre et vous choisissez un nouveau mot de passe. Vérifiez les majuscules et la langue du clavier. Vous pouvez aussi restaurer une sauvegarde, avec son mot de passe ou la clé de secours : vous retrouverez vos projets tels qu’ils étaient ce jour-là.';
+  'Personne ne peut retrouver ce mot de passe : ni l’application, ni le service informatique. Si vous avez imprimé la clé de secours de cet Espace de travail, elle le rouvre et vous choisissez un nouveau mot de passe. Vérifiez les majuscules et la langue du clavier. Vous pouvez aussi restaurer une sauvegarde, avec son mot de passe ou la clé de secours : vous retrouverez vos projets tels qu’ils étaient ce jour-là.';
 
 export const HOW_TO: readonly HowTo[] = [
   {
@@ -27,11 +27,11 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:projects',
     from: ['shell:projects', 'shell:my-work'],
     steps: [
-      'Dans la partie « Portefeuille », rubrique « Projets », cliquez « Nouveau projet ». Dans un espace tout neuf, « Créer mon premier projet » fait la même chose.',
+      'Dans la partie « Portefeuille », rubrique « Projets », cliquez « Nouveau projet ». Dans un Espace de travail tout neuf, « Créer mon premier projet » fait la même chose.',
       'Choisissez une méthode : « Méthode simple » convient pour commencer ; « Voir le détail » dit ce qu’elle contient. Cliquez « Continuer ».',
       'Donnez un nom au projet. Les autres champs sont facultatifs, sauf ceux que la méthode marque comme obligatoires.',
       'Cliquez « Créer le projet » : le projet s’ouvre.',
-      'Le reste du cadrage (objectifs, contexte…) se complète quand vous voulez, dans l’espace « Fiche projet » du projet.',
+      'Le reste du cadrage (objectifs, contexte…) se complète quand vous voulez, dans le volet « Fiche projet » du projet.',
     ],
   },
   {
@@ -40,7 +40,7 @@ export const HOW_TO: readonly HowTo[] = [
     words: 'tache action ajouter creer nouvelle faire travail todo',
     entry: 'shell:projects',
     steps: [
-      'Ouvrez le projet, puis l’espace « Tâches » dans le menu de gauche.',
+      'Ouvrez le projet, puis le volet « Tâches » dans le menu de gauche.',
       'Dans la rubrique « Actions », cliquez « + Action ».',
       'Écrivez un titre, choisissez le responsable (« Moi » est en tête de la liste) et l’échéance.',
       'Cliquez « Créer ». Tant que le titre est vide, « Créer » reste grisé.',
@@ -54,7 +54,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:meetings',
     from: ['shell:meetings'],
     steps: [
-      'Ouvrez le projet, espace « Réunions et communication », rubrique « Réunions », puis « Planifier une réunion ».',
+      'Ouvrez le projet, volet « Réunions et communication », rubrique « Réunions », puis « Planifier une réunion ».',
       'Donnez un objet (par exemple « Comité de suivi ») et une date ; les heures, la modalité et le lien d’accès sont facultatifs.',
       'Cliquez « Planifier » : la réunion s’ouvre.',
       'Ajoutez l’ordre du jour et les participants avant la séance.',
@@ -80,7 +80,7 @@ export const HOW_TO: readonly HowTo[] = [
     words: 'note cadrage livrable document rediger generer word contexte besoin objectif perimetre',
     entry: 'shell:projects',
     steps: [
-      'Ouvrez le projet, espace « Documents », rubrique « Documents ».',
+      'Ouvrez le projet, volet « Documents », rubrique « Documents ».',
       'Cliquez « Créer un livrable (note de cadrage…) » : les documents proposés s’affichent, « Note de cadrage » en fait partie.',
       'Cliquez « Créer ce livrable » : le document est préparé avec les informations déjà saisies dans le projet ; une information absente est signalée, jamais inventée.',
       'Complétez le document, puis rangez-le dans le projet.',
@@ -93,11 +93,11 @@ export const HOW_TO: readonly HowTo[] = [
     words: 'budget cout depense montant argent euro enveloppe ligne achat commande facture',
     entry: 'shell:projects',
     steps: [
-      'Ouvrez le projet, espace « Budget et achats », rubrique « Budget ».',
+      'Ouvrez le projet, volet « Budget et achats », rubrique « Budget ».',
       'Cliquez « + Ligne budgétaire » : ce qu’elle paie, sa catégorie, les montants prévu, commandé et payé.',
       'La rubrique fait les totaux, montre les écarts et prévient d’un dépassement.',
       'Les marchés, devis et commandes se suivent dans la rubrique voisine, quand la méthode la prévoit.',
-      'Si l’espace « Budget et achats » n’existe pas, la méthode du projet ne prévoit pas de budget.',
+      'Si le volet « Budget et achats » n’existe pas, la méthode du projet ne prévoit pas de budget.',
     ],
   },
   {
@@ -108,33 +108,33 @@ export const HOW_TO: readonly HowTo[] = [
     from: ['backup'],
     steps: [
       'Dans la partie « Paramètres », ouvrez « Sauvegarde et restauration ».',
-      'Dans la carte « Sauvegarder cet espace », choisissez un mot de passe pour la sauvegarde et saisissez-le deux fois.',
-      'Cliquez « Créer une sauvegarde… », puis choisissez où la ranger, hors du dossier de l’espace (clé USB, disque réseau…).',
+      'Dans la carte « Sauvegarder cet Espace de travail », choisissez un mot de passe pour la sauvegarde et saisissez-le deux fois.',
+      'Cliquez « Créer une sauvegarde… », puis choisissez où la ranger, hors du dossier de l’Espace de travail (clé USB, disque réseau…).',
       'L’application vérifie la copie aussitôt : « Sauvegarde créée et vérifiée ».',
       'Notez ce mot de passe en lieu sûr : sans lui ni clé de secours imprimée, la sauvegarde ne peut pas être relue. Une sauvegarde régulière se règle sous « Autres gestes ».',
     ],
   },
   {
     id: 'rouvrir',
-    title: 'Rouvrir son espace',
+    title: 'Rouvrir son Espace de travail',
     words: 'rouvrir ouvrir espace lancer demarrage retrouver poste changer',
     steps: [
-      'Au lancement, la liste « Mes espaces » montre les espaces déjà ouverts sur ce poste : cliquez sur le vôtre.',
-      'Saisissez le mot de passe de l’espace. Cochez « Se souvenir sur ce poste » pour ne plus le saisir sur ce PC (seulement sur un poste qui n’est qu’à vous).',
-      'Un espace qui n’est pas dans la liste s’ouvre par « Ouvrir un autre espace ou en créer un », puis « Choisir le dossier d’un espace… ».',
+      'Au lancement, la liste « Mes Espaces de travail » montre ceux déjà ouverts sur ce poste : cliquez sur le vôtre.',
+      'Saisissez le mot de passe de l’Espace de travail. Cochez « Se souvenir sur ce poste » pour ne plus le saisir sur ce PC (seulement sur un poste qui n’est qu’à vous).',
+      'Un Espace de travail qui n’est pas dans la liste s’ouvre par « Ouvrir un autre Espace de travail ou en créer un », puis « Choisir le dossier d’un Espace de travail… ».',
       'Sur un nouveau poste, avec votre fichier de sauvegarde : « Restaurer une sauvegarde… ».',
-      'Pour passer d’un espace à un autre, « Changer d’espace » est en bas du menu de gauche.',
+      'Pour passer d’un Espace de travail à un autre, « Changer d’Espace de travail » est en bas du menu de gauche.',
     ],
   },
   {
     id: 'mot-de-passe-oublie',
-    title: 'J’ai oublié le mot de passe de l’espace',
+    title: 'J’ai oublié le mot de passe de l’Espace de travail',
     words: 'mot passe oublie perdu oubli retrouver deverrouiller code cle secours feuille imprimer',
     steps: [
       PASSWORD_FORGOTTEN_TEXT,
-      'Avec la feuille : ouvrez l’espace, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours », et recopiez les mots dans l’ordre.',
+      'Avec la feuille : ouvrez l’Espace de travail, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours », et recopiez les mots dans l’ordre.',
       'Ordinateur perdu : « Restaurer une sauvegarde… », choisissez le fichier, puis « Mot de passe oublié ? » et « J’ai ma clé de secours ». La feuille ouvre les sauvegardes faites après sa création.',
-      'Si la case « Se souvenir sur ce poste » avait été cochée, l’espace s’ouvre sans mot de passe sur ce poste-là.',
+      'Si la case « Se souvenir sur ce poste » avait été cochée, l’Espace de travail s’ouvre sans mot de passe sur ce poste-là.',
       'Pour ne pas en arriver là : notez le mot de passe en lieu sûr, et créez une clé de secours dans Paramètres, « Coffre à mots de passe ».',
       'Faites aussi des sauvegardes régulières (voir « Faire une copie de sécurité ») : la clé de secours ne les remplace pas.',
     ],
@@ -145,7 +145,7 @@ export const HOW_TO: readonly HowTo[] = [
     words: 'corbeille supprime efface restaurer recuperer annuler perdu',
     entry: 'shell:projects',
     steps: [
-      'Un élément supprimé n’est pas effacé : il est rangé dans la rubrique « Éléments supprimés » du projet, espace « Fiche projet ».',
+      'Un élément supprimé n’est pas effacé : il est rangé dans la rubrique « Éléments supprimés » du projet, volet « Fiche projet ».',
       'Cliquez « Restaurer » sur sa ligne : il revient à sa place, avec ses valeurs et ses pièces jointes.',
       '« Ce projet » et « Tous les projets » choisissent la liste montrée.',
       'Rien ne s’efface tout seul. « Vider la corbeille » efface pour de bon : à n’utiliser qu’en connaissance de cause.',

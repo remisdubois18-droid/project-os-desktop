@@ -16,7 +16,7 @@ export function parseJson<T>(text: unknown, fallback: T): T {
         (value === null || typeof value !== 'object' || Array.isArray(value))) throw new Error('objet attendu');
   } catch {
     // Ne pas recopier le contenu potentiellement sensible dans les journaux d'erreur.
-    throw new PosError('WORKSPACE_INVALID', 'Une donnée JSON enregistrée est illisible ou de forme invalide. Elle a été conservée sans modification : faites une copie du dossier de l’espace pour sa récupération.');
+    throw new PosError('WORKSPACE_INVALID', 'Une donnée JSON enregistrée est illisible ou de forme invalide. Elle a été conservée sans modification : faites une copie du dossier de l’Espace de travail pour sa récupération.');
   }
   return value as T;
 }

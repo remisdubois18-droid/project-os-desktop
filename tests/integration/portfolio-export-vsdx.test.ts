@@ -102,7 +102,7 @@ describe('export du graphe des dépendances en .vsdx', () => {
     expect(readFileSync(out).subarray(0, 2).toString('latin1')).toBe('PK');
 
     const inside = join(wsDir, 'graphe.vsdx');
-    await expect(app.call('portfolio.exportDependenciesVsdx', { today: TODAY, targetPath: inside })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('en dehors du dossier de l’espace') });
+    await expect(app.call('portfolio.exportDependenciesVsdx', { today: TODAY, targetPath: inside })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('en dehors du dossier de l’Espace de travail') });
     expect(existsSync(inside)).toBe(false);
     await expect(app.call('portfolio.exportDependenciesVsdx', { today: TODAY, targetPath: 'graphe.vsdx' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('chemin complet') });
     await expect(app.call('portfolio.exportDependenciesVsdx', { today: TODAY, targetPath: join(outDir, 'absent', 'g.vsdx') })).rejects.toMatchObject({ code: 'NOT_FOUND' });

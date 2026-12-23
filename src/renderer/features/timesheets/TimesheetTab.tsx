@@ -676,7 +676,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
         <p className="timesheets-purpose" role="note" data-timesheets="usage">
           Les temps servent à suivre l’avancement et le reste à faire des éléments, pas à évaluer les personnes.{' '}
           Vous saisissez les temps de toute personne de la liste.{' '}
-          Les temps sont enregistrés dans cet espace, sur ce poste.
+          Les temps sont enregistrés dans cet Espace de travail, sur ce poste.
         </p>
         {data.calendars === null && <p className="timesheets-note" role="note" data-timesheets="jours-non-lus">{WORKDAYS_UNREAD}</p>}
         <div className="timesheets-toolbar">

@@ -111,7 +111,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
     findings.push({
       severity: 'blocking',
       code: 'disabled',
-      message: 'Cette extension est désactivée dans l’espace : réactivez-la avant d’en installer une autre version (rien n’est remis en service sans votre décision).',
+      message: 'Cette extension est désactivée dans l’Espace de travail : réactivez-la avant d’en installer une autre version (rien n’est remis en service sans votre décision).',
     });
   }
 
@@ -180,14 +180,14 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
         findings.push({
           severity: 'warning',
           code: 'method_key_used',
-          message: `Contribution « ${c.id} » : la clé « ${p.key} » est déjà utilisée dans l’espace par une méthode qui n’est pas issue de cette extension (${others.length > 1 ? 'versions' : 'version'} ${others
+          message: `Contribution « ${c.id} » : la clé « ${p.key} » est déjà utilisée dans l’Espace de travail par une méthode qui n’est pas issue de cette extension (${others.length > 1 ? 'versions' : 'version'} ${others
             .map((v) => v.version)
             .join(', ')}) : la version ${p.version} s’ajoutera à cette méthode et pourra être proposée comme version pour ses projets.`,
           contributionId: c.id,
         });
       }
       if (p.install === 'identical') return { ...base, method, action: 'unchanged', message: p.installMessage };
-      return { ...base, method, action: 'add', message: `Méthode « ${p.name} » ${p.version} ajoutée à l’espace, publiée et non modifiable.` };
+      return { ...base, method, action: 'add', message: `Méthode « ${p.name} » ${p.version} ajoutée à l’Espace de travail, publiée et non modifiable.` };
     }
     const f = templates.get(c.id);
     const base = { ...c, method: null };
@@ -242,14 +242,14 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       return { ...base, template, action: 'refused', message };
     }
     if (f.existingTemplateId) {
-      return { ...base, template, action: 'unchanged', message: `Le modèle « ${c.name} » est déjà dans la bibliothèque générique de l’espace à l’identique : aucun doublon.` };
+      return { ...base, template, action: 'unchanged', message: `Le modèle « ${c.name} » est déjà dans la bibliothèque générique de l’Espace de travail à l’identique : aucun doublon.` };
     }
     const stripped = f.inspection.identifying.length > 0 ? ` ; métadonnées identifiantes retirées de la copie (${f.inspection.identifying.join(', ')})` : '';
     return {
       ...base,
       template,
       action: 'add',
-      message: `Modèle « ${c.name} » ajouté à la bibliothèque générique de l’espace (sans association, ${plural(f.inspection.slots, 'emplacement', 'emplacements')})${stripped}. Relisez son contenu visible (texte, noms, logos, images) : il est copié tel quel.`,
+      message: `Modèle « ${c.name} » ajouté à la bibliothèque générique de l’Espace de travail (sans association, ${plural(f.inspection.slots, 'emplacement', 'emplacements')})${stripped}. Relisez son contenu visible (texte, noms, logos, images) : il est copié tel quel.`,
     };
   });
   return { mode, contributions, findings };

@@ -59,7 +59,7 @@ const PROBE = /project-os-access-probe-/, READ = /project-os-access-(?!probe-)/;
 const fixture = (name: string) => readFileSync(resolve('tests/fixtures/imports/access', name));
 const left = (pattern: RegExp) => readdirSync(tmpdir()).filter((name) => pattern.test(name));
 const READ_LEFTOVER = 'Le dossier de travail temporaire de la lecture Access n’a pas pu être supprimé : il contient une copie de la base.';
-const PROBE_LEFTOVER = 'Le dossier de travail temporaire du témoin Access n’a pas pu être supprimé (copies du composant et bases témoins fictives, aucune donnée de l’espace) : supprimez-le (';
+const PROBE_LEFTOVER = 'Le dossier de travail temporaire du témoin Access n’a pas pu être supprimé (copies du composant et bases témoins fictives, aucune donnée de l’Espace de travail) : supprimez-le (';
 const leftoverDiagnostic = { code: 'WORK_DIRECTORY_LEFT', severity: 'warning', message: expect.stringContaining(READ_LEFTOVER) };
 
 /** Dossier où le produit cherche le composant hors paquet, comme `requireAccessComponent` d'imports-access.test.ts. */

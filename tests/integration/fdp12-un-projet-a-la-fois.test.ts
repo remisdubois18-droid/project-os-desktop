@@ -149,7 +149,7 @@ describe('à la mise à jour', () => {
     await install([read(WS)], { permissions: ['data.read'], network: undefined as never, sign: { key } });
     const { inspection } = await prepare({ version: '1.1.0', sign: { key } });
     expect(inspection.grantsNeedReconfirmation).toBe(false);
-    expect(inspection.findings.find((f) => f.code === 'read_network_scope')).toMatchObject({ severity: 'warning', message: expect.stringContaining('tout l’espace') });
+    expect(inspection.findings.find((f) => f.code === 'read_network_scope')).toMatchObject({ severity: 'warning', message: expect.stringContaining('tout l’Espace de travail') });
     expect(inspection.permissionRequests.find((r) => r.permission === 'data.read')?.granted).toBe(false);
     await install([], { version: '1.1.0', sign: { key } });
     expect(await reads()).toEqual([]);
@@ -226,7 +226,7 @@ describe('accords d’avant la règle', () => {
     const { r, ok } = await reachable();
     expect(ok).toEqual([]);
     expect(r.a!.error).toMatchObject({ code: 'permission', message: expect.stringContaining('un seul projet à la fois') });
-    expect((await reads())[0]!.scopeText).toBe('tout l’espace (n’ouvre aucun accès : cette extension ne lit qu’un seul projet à la fois)');
+    expect((await reads())[0]!.scopeText).toBe('tout l’Espace de travail (n’ouvre aucun accès : cette extension ne lit qu’un seul projet à la fois)');
     await app.call('extensions.grant', { id: ID, grant: read(project(p1)) });
     expect((await reads()).map((g) => g.scopeText)).toEqual(['le projet « Projet A »']);
     expect((await reachable()).ok).toEqual(['a', 'ficheA', 'actionA']);

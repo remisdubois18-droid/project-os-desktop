@@ -255,7 +255,7 @@ export interface AttachmentRefCall {
 }
 
 /** Refus du contenu absent du magasin de l'espace — le seul message d'un refus par empreinte (présent ou non : même texte). */
-export const ATTACHMENT_CONTENT_ABSENT_MESSAGE = 'Contenu de la pièce jointe absent du magasin de l’espace : déposez-le d’abord (files.stage).';
+export const ATTACHMENT_CONTENT_ABSENT_MESSAGE = 'Contenu de la pièce jointe absent du magasin de l’Espace de travail : déposez-le d’abord (files.stage).';
 
 /** Mandat D-288, B-4 (L2bis-E1) : événement du journal de la réunion qui garde la version présentée d'une proposition. */
 export const PRESENTED_ACTION = 'meetings.proposal_presented';

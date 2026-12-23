@@ -35,12 +35,12 @@ const readClipboard = (app: ElectronApplication) => app.evaluate(({ clipboard })
 
 /** Espace, méthode « Go MEP strict » avec preuve exigée, projet, rôles nommés, PV visé en V1 puis V2 arrivée. */
 async function preparer(page: Page, dossier: string) {
-  await page.getByLabel('Nom de l’espace').fill('Go MEP');
-  await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Go MEP');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dossier);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Go MEP');
   const key = 'user.go_mep_demande';
   const definition = (await api(page, 'methods.get', { key: 'builtin.phases', version: '1.3.0' })).definition as Json;

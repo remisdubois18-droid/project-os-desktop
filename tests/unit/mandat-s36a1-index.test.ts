@@ -118,10 +118,10 @@ describe('index.html du dossier', () => {
     expect(none.slice(none.indexOf('id="pieces-problemes"'))).toContain('Aucune : chaque pièce a l’empreinte de sa version enregistrée.');
   });
 
-  it('« Ce qui n’est pas dans ce dossier » : lignes fixes même à zéro, autres données du poste comptées', () => {
+  it('« Ce qui n’est pas dans cette archive » : lignes fixes même à zéro, autres données du poste comptées', () => {
     const html = dossierIndexHtml(input());
     const section = html.slice(html.indexOf('id="hors-dossier"'), html.indexOf('id="pieces-problemes"'));
-    expect(section).toContain('Ce qui n’est pas dans ce dossier');
+    expect(section).toContain('Ce qui n’est pas dans cette archive');
     expect(section).toContain('<td>Enregistrements audio des réunions (propres au poste)</td><td>2</td>');
     expect(section).toContain('<td>Transcriptions et extraits parlés (propres au poste)</td><td>0</td>');
     expect(section).toContain('<td>Brouillons de compte rendu qui reprennent du texte parlé</td><td>1</td>');

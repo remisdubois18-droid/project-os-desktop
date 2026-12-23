@@ -213,7 +213,7 @@ describe('D-372 : ouverture tolérante', () => {
     const updated = env.makeApp({ modules: [...BACKEND_MODULES, demo] });
     await expect(updated.call('workspace.open', { directory })).rejects.toMatchObject({
       code: 'WORKSPACE_INVALID',
-      message: expect.stringMatching(/doit mettre à jour l’espace.*« N-1 Compte rendu abîmé\.docx ».*n’a pas été modifié/),
+      message: expect.stringMatching(/doit mettre à jour l’Espace de travail.*« N-1 Compte rendu abîmé\.docx ».*n’a pas été modifié/),
       details: { integrity: 'damaged_before_update', count: 1 },
     });
     // Aucune sauvegarde de sécurité commencée, aucune migration appliquée : l'ancienne version rouvre et répare.

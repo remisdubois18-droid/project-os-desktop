@@ -8,9 +8,9 @@ La création d’un projet est décrite au [chapitre 1](01-installer-demarrer.md
 
 Un projet s’ouvre dans la partie **Projet** de l’application (voir le [chapitre 1](01-installer-demarrer.md#les-cinq-parties-de-lapplication)).
 Il n’a plus de barre d’onglets : son **menu de gauche**, sous le nom du projet ouvert et le lien **Changer de projet**, montre
-**huit espaces** au plus, chacun réservé à un seul sujet (« des espaces bien distincts ») :
+**huit volets** au plus, chacun réservé à un seul sujet :
 
-| Espace | À quoi il sert | Rubriques possibles (selon la méthode et les modules du projet) |
+| Volet | À quoi il sert | Rubriques possibles (selon la méthode et les modules du projet) |
 |---|---|---|
 | **Tableau de bord** | Voir ce qui demande votre attention. | **Tableau de bord**, **Points d’avancement**, **Analyses**, **Propositions** (quand des propositions attendent) |
 | **Tâches** | Suivre le travail à faire. | Les vues de travail de la méthode (**Actions**, **Livrables**, **Kanban**, **Calendrier**…), **Suivi des sprints**, **Temps** |
@@ -21,13 +21,13 @@ Il n’a plus de barre d’onglets : son **menu de gauche**, sous le nom du proj
 | **Documents** | Ranger et produire les documents, recetter, mettre en production. | **Documents** et les vues de documents, **Schémas**, **Recette**, **Imports**, **Mises en production** |
 | **Fiche projet** | Décrire le projet et retrouver son historique. | **Fiche projet**, **Historique**, **Assistant IA**, **Connecteurs**, **Éléments supprimés** |
 
-**Seul l’espace ouvert montre ses rubriques**, juste sous son nom : dans **Planning**, on ne voit que ce qui touche au
-planning. Cliquer un autre espace l’ouvre sur la dernière rubrique qu’on y avait ouverte pendant la session (la première
-sinon). Un espace d’une seule rubrique (par exemple **Budget et achats** dans un projet de la **Méthode simple**) s’ouvre
-directement, sans sous-liste. Un espace vide n’est pas affiché, et une rubrique n’apparaît que si la méthode du projet la
+**Seul le volet ouvert montre ses rubriques**, juste sous son nom : dans **Planning**, on ne voit que ce qui touche au
+planning. Cliquer un autre volet l’ouvre sur la dernière rubrique qu’on y avait ouverte pendant la session (la première
+sinon). Un volet d’une seule rubrique (par exemple **Budget et achats** dans un projet de la **Méthode simple**) s’ouvre
+directement, sans sous-liste. Un volet vide n’est pas affiché, et une rubrique n’apparaît que si la méthode du projet la
 prévoit. Le nom des vues (**Actions**, **Kanban**…) vient de la méthode ; la rubrique **Actions** du texte ci-dessous est la
-vue qui liste les actions. Une rubrique ajoutée par une extension rejoint l’espace qui correspond à ce qu’elle déclare :
-jamais un neuvième espace. L’espace **Planning** n’a pas de bouton de création dans l’en-tête : on y ajuste les dates.
+vue qui liste les actions. Une rubrique ajoutée par une extension rejoint le volet qui correspond à ce qu’elle déclare :
+jamais un neuvième volet. Le volet **Planning** n’a pas de bouton de création dans l’en-tête : on y ajuste les dates.
 
 Cliquer une rubrique l’affiche à droite ; la rubrique affichée est marquée dans le menu (elle est annoncée comme « page
 actuelle » par les lecteurs d’écran). Si vous avez une saisie commencée et pas enregistrée, l’application demande avant de
@@ -64,7 +64,7 @@ long texte aussi pendant une pause de frappe. En bas de la fiche, une phrase dit
   Les modifications rapprochées y sont réunies sur une ligne ; ouvrez « … modifications, une par une » pour les lire toutes.
 - **Champ changé ailleurs pendant votre saisie** : la fiche nomme le champ et montre les deux valeurs. Choisissez **Garder
   ma saisie** ou **Prendre la version à jour** ; rien n’est remplacé sans votre accord.
-- **L’espace se verrouille pendant que vous écrivez** : le champ en cours est enregistré d’abord. Une valeur à corriger est mise
+- **L’Espace de travail se verrouille pendant que vous écrivez** : le champ en cours est enregistré d’abord. Une valeur à corriger est mise
   de côté : à la réouverture, l’encadré **« Saisie retrouvée »** la montre. Une date à moitié tapée y est signalée, à retaper.
 
 Les champs calculés (par exemple une durée) s’affichent en lecture seule.
@@ -142,7 +142,7 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
   haut défile de lui-même près du bord (voir « Ordre des cartes et ajout rapide »). **Les colonnes sont à vous** : vous les
   créez, nommez, déplacez et archivez, quelle que soit la méthode du projet (voir « Les colonnes du tableau sont à vous »).
   **Le tableau est facultatif et ne fait jamais avancer le projet** : ranger une carte ne change ni son étape, ni
-  l’avancement, ni le tableau de bord, ni les rappels. Pour changer le statut d’une carte, ouvrez-la (volet « Statut ») ;
+  l’avancement, ni le tableau de bord, ni les rappels. Pour changer le statut d’une carte, ouvrez-la (cadre « Statut ») ;
 
 ![Kanban](images/04-kanban.webp)
 
@@ -160,7 +160,7 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 ![Calendrier](images/06-calendrier.webp)
 
 Quand une transition est interdite par la méthode, l’application **explique pourquoi** (par exemple « Le champ
-« Décideur » doit être renseigné. ») au lieu de l’appliquer. Ces règles se jouent dans la fiche de la carte, volet « Statut ».
+« Décideur » doit être renseigné. ») au lieu de l’appliquer. Ces règles se jouent dans la fiche de la carte, cadre « Statut ».
 
 ![Transition bloquée expliquée](images/07-transition-bloquee.webp)
 
@@ -187,9 +187,9 @@ règle de la méthode n’est contournée), puis rangée dans la colonne où vou
 
 **Le tableau ne refuse rien.** Ranger une carte ne passe par aucune règle de la méthode : ni passage à vérifier, ni
 commentaire obligatoire, ni justification. Les règles de passage jouent quand vous **changez le statut** dans la fiche
-(volet « Statut ») : un passage que la méthode ne prévoit pas est refusé avec « Le passage de « … » à « … » n’est pas prévu par les statuts du type. » ; un passage bloqué par une condition garde ses explications (« Le champ
+(cadre « Statut ») : un passage que la méthode ne prévoit pas est refusé avec « Le passage de « … » à « … » n’est pas prévu par les statuts du type. » ; un passage bloqué par une condition garde ses explications (« Le champ
 « Responsable » doit être renseigné. ») ; quand la méthode permet de passer outre, **Exception justifiée…** demande un motif,
-tracée dans l’historique ; un passage qui demande un commentaire ouvre, dans le volet « Statut », un champ « Commentaire pour « … » » à remplir puis à valider par **Confirmer**.
+tracée dans l’historique ; un passage qui demande un commentaire ouvre, dans le cadre « Statut », un champ « Commentaire pour « … » » à remplir puis à valider par **Confirmer**.
 
 Un projet clôturé, archivé ou une copie reçue est en lecture seule (aucune carte glissable, aucun ajout).
 
@@ -210,7 +210,7 @@ reviendraient dans la colonne où elles sont rangées.
 
 Avec **Oui**, les **colonnes de départ** (celles qui portent le nom d’un statut de la méthode, créées avec le projet ou à la
 mise à jour) suivent ce statut : une carte s’y affiche dans la colonne de son statut, et la **déposer** (ou **Alt + ←/→**) dans
-la colonne d’un autre statut **change son statut**, exactement comme le volet **Statut** de la fiche — mêmes
+la colonne d’un autre statut **change son statut**, exactement comme le cadre **Statut** de la fiche — mêmes
 conditions, commentaire demandé si la méthode l’exige, **Exception justifiée…** avec un motif quand la méthode la permet. Un
 passage que la méthode ne prévoit pas, ou refusé, laisse la carte à sa place et dit pourquoi. Le statut changé se voit
 partout : fiche, liste, tableau de bord (dont la répartition des cartes par colonne), Planning regroupé par colonne, chiffres du
@@ -229,10 +229,10 @@ et la case « Terminé » des cartes sans statuts reste un simple repère. Le ch
 **Limites du choix.** Aucune colonne ne suit un statut quand les colonnes ont été créées par **Commencer avec les
 statuts de la méthode**, quand le tableau avait déjà ses propres colonnes avant que les colonnes deviennent libres, ou
 pour un statut ajouté par une nouvelle version de la méthode : le « Pourquoi ? » le dit, et aucune question n’est
-posée. Un espace mis à jour ne se rouvre plus avec une version plus ancienne, et une version plus ancienne refuse tout
+posée. Un Espace de travail mis à jour ne se rouvre plus avec une version plus ancienne, et une version plus ancienne refuse tout
 fichier de projet fabriqué par cette version, que le projet porte ce choix ou non.
 
-**Changer le statut d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par statut
+**Changer le statut d’une carte.** Ouvrez la carte (clic ou Entrée), puis le cadre **Statut** de la fiche : un bouton par statut
 permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. En « Non » ou sans réponse, la carte garde sa colonne et sa place (en « Oui », elle rejoint la colonne de son nouveau statut) ; son statut
 est écrit en texte sur la carte (« Statut « En cours » »), pour que la colonne ne soit pas prise pour le statut.
 
@@ -258,8 +258,8 @@ mise à jour ; les limites de cartes ont suivi. **Aucune carte n’est perdue, a
 touchée. **Masquer, Regrouper et Revenir aux colonnes de la méthode n’existent plus** : archivez ou déplacez la colonne. Les
 anciens réglages restent enregistrés, sans effet. **Personne n’est prévenu à l’ouverture** : ce paragraphe est le seul
 avertissement. **Avant la mise à jour, l’application fait une sauvegarde automatique** (fichier « avant-migration-… »
-dans le dossier `files/backup/auto/` de l’espace, dont les 3 plus récentes sont gardées) ; pour revenir en arrière, restaurez-la (voir « Restaurer » dans le
-chapitre sur l’espace et la sauvegarde). Un espace mis à jour ne se rouvre plus avec une version plus ancienne.
+dans le dossier `files/backup/auto/` de l’Espace de travail, dont les 3 plus récentes sont gardées) ; pour revenir en arrière, restaurez-la (voir « Restaurer » dans le
+chapitre sur l’Espace de travail et la sauvegarde). Un Espace de travail mis à jour ne se rouvre plus avec une version plus ancienne.
 
 Un projet clôturé ou archivé est en lecture seule : aucun réglage, aucune carte déplaçable.
 
@@ -461,17 +461,17 @@ supprime son commentaire (« Modifier », « Supprimer ») ; il n’y a pas de m
 laisse la ligne « Commentaire supprimé par … le … ». **Le texte d’avant et celui d’après se lisent à la page Journal**
 (« Texte avant », « Texte après »). **Ce que la suppression n’efface pas** : le texte reste dans le Journal et dans les sauvegardes et exports faits avant. Écrire un commentaire ne change pas la
 carte : sa date de dernière modification et sa version restent celles d’avant, et un commentaire publié ne fait pas
-échouer l’enregistrement de la fiche ouverte. **Limite de l’espace d’une personne seule** : l’auteur est le
+échouer l’enregistrement de la fiche ouverte. **Limite de l’Espace de travail d’une personne seule** : l’auteur est le
 profil de cette installation ; après une réinstallation, sur un nouveau PC ou avec une sauvegarde restaurée ailleurs,
 vous ne pouvez plus modifier ni supprimer vos anciens commentaires (ils restent lisibles). Un commentaire tapé mais
 pas publié est perdu quand on ferme la fiche. L’ordre du fil suit l’horloge de l’ordinateur de chaque auteur, pas
 l’ordre d’arrivée.
 
-**Pièces jointes.** **Ajouter un fichier…** copie le fichier choisi dans le dossier de l’espace (l’original n’est pas touché) :
+**Pièces jointes.** **Ajouter un fichier…** copie le fichier choisi dans le dossier de l’Espace de travail (l’original n’est pas touché) :
 **128 Mo au plus** par fichier, **20 fichiers au plus** par carte. **Ouvrir** lance le fichier dans le programme de votre poste ;
 **Retirer** (avec confirmation sur place) l’enlève de la carte, avec une trace dans l’historique, mais **ne
-supprime pas l’octet** : le contenu reste dans le stockage de l’espace, **sans nettoyage automatique**. Une personne seule qui
-retire un fichier sensible doit donc savoir que son contenu reste dans le dossier de l’espace de ce poste. **Un programme n’est jamais ajouté ni ouvert** (fichiers .exe, .bat, scripts,
+supprime pas l’octet** : le contenu reste dans le stockage de l’Espace de travail, **sans nettoyage automatique**. Une personne seule qui
+retire un fichier sensible doit donc savoir que son contenu reste dans le dossier de l’Espace de travail de ce poste. **Un programme n’est jamais ajouté ni ouvert** (fichiers .exe, .bat, scripts,
 raccourcis…). Mais un fichier **à macros** (.docm, .xlsm, .pptm) joint à une carte **s’ouvre sans l’avertissement** que
 l’application donne pour une version de document : « jamais un programme ouvert » ne dit pas « pièce inoffensive ». Une réunion et
 un document n’ont pas de pièces jointes de carte : la réunion garde les siennes dans l’onglet « Tenue », le document ses versions
@@ -479,7 +479,7 @@ dans la rubrique « Documents ». Un fichier modifié sur votre poste depuis son
 
 **Ce que ces deux blocs ne font pas.** Les compteurs ne se voient **que sur le tableau** (ni la Liste, ni le Planning, ni le
 Calendrier, ni l’export des vues) ; le texte des commentaires n’est pas dans la recherche du tableau ; pas de réponse à un
-commentaire, pas de « @nom », pas de rappel ni de notification. Les deux fonctions s’ajoutent par une **mise à jour des données à sens unique** : un espace mis à jour ne se rouvre pas avec une version plus ancienne.
+commentaire, pas de « @nom », pas de rappel ni de notification. Les deux fonctions s’ajoutent par une **mise à jour des données à sens unique** : un Espace de travail mis à jour ne se rouvre pas avec une version plus ancienne.
 
 **Mentionner une personne.** Dans « Votre commentaire » (et en modifiant un commentaire), tapez **@** : une liste propose les
 personnes de l’écran (votre nom, complété par la liste des personnes). Elle se
@@ -602,7 +602,7 @@ cochez la case (voir « Un tableau avec dates et responsable »). Le tableau est
 **Ce que la case ne fait pas.** Ni la **Liste**, ni le **Planning**, ni le **Calendrier** ne la montrent : elle ne se
 voit que sur le tableau et dans la fiche. Un **import** ou un **connecteur** ne coche jamais une carte. Une carte
 supprimée puis restaurée garde sa case. Cette fonction s’ajoute par une **migration de données à sens unique** : un
-espace migré ne se rouvre pas avec une version plus ancienne.
+Espace de travail migré ne se rouvre pas avec une version plus ancienne.
 
 ### Archiver une carte
 
@@ -642,7 +642,7 @@ retirer du projet, utilisez Supprimer. »
   masque rien (rien ne s’y archive : aucun chemin de restauration n’existerait).
 - **Les rappels des cartes du tableau.** Une carte archivée ne rappelle plus ; restaurée, elle rappelle de nouveau.
 - Une copie reçue, un projet clôturé, archivé ou supprimé est en lecture seule.
-- L’archive s’ajoute par une migration de l’espace (comme pour les colonnes libres) : elle est à sens unique, un espace
+- L’archive s’ajoute par une migration de l’Espace de travail (comme pour les colonnes libres) : elle est à sens unique, un Espace de travail
   migré ne se rouvre plus avec une version plus ancienne.
 - Archiver une carte déjà archivée, ou restaurer une carte non archivée, ne fait rien.
 
@@ -686,7 +686,7 @@ les cartes de cette colonne » ; **Supprimer** reste la corbeille des cartes.
   reçoit déjà ; la fenêtre **Colonnes…** nomme la colonne qui reçoit. Cette colonne ne s’archive pas, mais l’ancienne peut l’être. Au plus 500
   cartes sans colonne à ranger ; au-delà, l’écran dit de ranger d’abord une partie des cartes.
 - Une copie reçue, un projet clôturé, archivé ou supprimé n’ont aucune de ces entrées. Ces gestes s’ajoutent par deux
-  migrations de l’espace, à sens unique : un espace migré ne se rouvre plus avec une version plus ancienne.
+  migrations de l’Espace de travail, à sens unique : un Espace de travail migré ne se rouvre plus avec une version plus ancienne.
 
 **Limites.** Une carte rangée dans une colonne archivée est masquée dans la Liste, le Calendrier et le Planning dès
 qu’**un** tableau Kanban du projet a archivé cette colonne.
@@ -742,7 +742,7 @@ du menu de la colonne (dans le mode seulement) coche les cartes **affichées** d
 - Les lignes du Journal (« A-12 déplacée dans « Fini » », « A-12 posée… ») sont rattachées à la carte et ne citent
   jamais un titre.
 - Une copie reçue, un projet clôturé, archivé ou supprimé n’ont pas le mode. Ces actions ne
-  demandent aucune migration de l’espace (les modèles de carte, eux, en demandent une : voir la section suivante).
+  demandent aucune migration de l’Espace de travail (les modèles de carte, eux, en demandent une : voir la section suivante).
 
 **Limites.** La copie ne reprend pas les commentaires ni les pièces jointes et ne garde aucun lien avec l’original ;
 elle n’offre ni destination, ni titre modifiable, ni choix de ce qui est repris. Une seule étiquette à la fois. Pas de choix par plage ni de « Supprimer »,
@@ -815,7 +815,7 @@ pouvez ouvrir ce projet pour le compléter ou le supprimer (corbeille des projet
 
 **Garder comme modèle de tableau.** Le modèle garde les colonnes et leurs limites, les étiquettes, les modèles de
 carte et, si vous le demandez, jusqu’à 50 cartes d’exemple. Il ne part pas avec le fichier du projet. Il est dans la
-sauvegarde de l’espace et revient avec sa restauration. Garder un modèle n’écrit rien dans le projet ni dans son Journal.
+sauvegarde de l’Espace de travail et revient avec sa restauration. Garder un modèle n’écrit rien dans le projet ni dans son Journal.
 
 **Créer à partir d’un modèle ou d’un tableau.** Sur la page « Projets », sous « Autres façons de créer », « Créer à partir d’un modèle ou d’un tableau… » ouvre une
 fenêtre : « Mes modèles » (les vôtres, avec « Archiver » ; « Archivés » replié, avec « Restaurer » — un modèle ne se supprime jamais),
@@ -854,7 +854,7 @@ Une carte dont l'échéance **revient** (une réunion mensuelle, un rapport hebd
 
 La section précédente dit que la carte doit être sans étapes ; **une action qui suit des statuts** (« À faire », « Fait »…) a désormais, elle aussi, une section « Échéance qui se répète » dans sa **fiche**, à condition que son type soit dans un tableau et ait au moins un statut **terminé**. Le réglage est le même que pour une carte : « Répéter l'échéance », tous les N jours, jours de travail, semaines ou mois, pause, « Changer la façon de compter… ». Un type sans statut terminé est refusé : « Ce type n'a pas de statut terminé : son échéance ne se répète pas. »
 
-- **Ce qui se passe quand vous passez l'action à un statut terminé** depuis sa fiche (volet « Statut », sur ce poste, application ouverte) : **l'action suivante est créée** par votre écran. Elle a le même titre, les mêmes informations, les mêmes étiquettes et la même liste à cocher (cases décochées), **l'échéance suivante** (calculée comme pour une carte, à partir de l'ancienne échéance), **aucun commentaire**, et le **statut de départ** de la méthode. Elle se range juste sous l'action terminée dans le tableau. Un message dit « Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. L’action terminée reste telle quelle. » avec **« Annuler »**.
+- **Ce qui se passe quand vous passez l'action à un statut terminé** depuis sa fiche (cadre « Statut », sur ce poste, application ouverte) : **l'action suivante est créée** par votre écran. Elle a le même titre, les mêmes informations, les mêmes étiquettes et la même liste à cocher (cases décochées), **l'échéance suivante** (calculée comme pour une carte, à partir de l'ancienne échéance), **aucun commentaire**, et le **statut de départ** de la méthode. Elle se range juste sous l'action terminée dans le tableau. Un message dit « Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. L’action terminée reste telle quelle. » avec **« Annuler »**.
 - **Une sous-tâche garde son élément parent** : l'action suivante a le même parent que l'action terminée (vue Arbre). Si ce parent a été supprimé entre-temps, l'action suivante est créée sans parent, à la racine, et le message le dit.
 - **Ce que l'action suivante ne reprend pas** : l'**étape** (elle prend l'étape courante du projet, comme toute action créée), les **pièces jointes**, les **dépendances** et les **commentaires**. Ajoutez-les à la main si vous en avez besoin.
 - **L'action terminée reste telle quelle** : son statut, ses commentaires, ses cases cochées, son historique. Elle n'est **ni archivée ni changée**, et compte comme terminée dans l'avancement. **L'action suivante compte comme une action du projet** : avancement, retards, rappels, tableau de bord, portefeuille. Le logiciel ne change le statut d'aucune action.
@@ -921,7 +921,7 @@ l'ouverture suivante, une règle « est dépassée » traite une seule fois les 
 alors qu'une règle « est aujourd'hui » ne voit que les cartes dont l'échéance tombe ce jour-là (une journée où
 l'application n'a pas été ouverte est donc manquée).
 
-**Règles d'échéance : « dans N jours de travail ».** Cette règle compte les **jours de travail** qui restent, du jour de la carte au jour d'échéance, **les deux compris**, selon les jours de la **personne nommée responsable de la carte** (rubrique « Mes jours de travail »), sinon ceux de l'équipe. Exemple : semaine du lundi au vendredi, échéance un lundi : « dans 3 jours » agit le **jeudi**. La règle agit dès que ce nombre vaut N **ou moins**, y compris 0 (échéance un jour non travaillé) : une règle n'est donc jamais manquée un jour où l'application est fermée. « Dans 1 jour » n'agit ainsi que le jour d'échéance, s'il est travaillé, comme « aujourd'hui ». La règle agit aussi **après l'échéance**, une seule fois, si elle existait déjà avant l'échéance (une règle créée après n'agit pas sur les cartes déjà en retard) : elle peut donc agir au même tour qu'une règle « est dépassée ». « Est aujourd'hui » et « est dépassée » restent des comparaisons de dates. C'est le **serveur** qui refait le compte, avec les jours qu'il lit lui-même : un calendrier venu de l'écran n'est jamais cru. Si les jours de travail ne se lisent pas depuis ce poste, la règle « dans N jours » n'agit pas et la phrase « Les règles « dans N jours » n'ont pas agi » le dit. **Limites actuelles** : chaque jour compté prend le rythme en vigueur ce jour-là (celui d'une personne comme celui de l'équipe, tous deux datés) ; les rappels, les messages, les boutons d’échéance, l'échéance d'un prêt (jamais avec les jours d'une personne : voir le chapitre 16), la charge, le planning et les écarts des références comptent aussi ces jours ; les répétitions réglées « tous les N jours de travail » comptent aussi ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent en jours du calendrier. **Projet emprunté** : un projet que l'on vous a prêté compte avec les jours de travail portés par le prêt (ceux de l'équipe qui prête et des personnes nommées dans le projet), et avec eux seuls : aucun jour noté sur votre poste n'y sert, pas même les vôtres (un prêt fait avant cette mise à jour n'en porte aucun : voir le chapitre 16). Cela vaut pour les règles d'échéance, les rappels, les messages, les boutons, l'échéance qui se répète, l'échéance des cartes qui se répètent, la charge du projet, le planning (en-tête, colonnes et barres) et les écarts des références ; la charge partagée du portefeuille compte un projet emprunté avec les jours portés par le prêt, comme sa rubrique « Charge » (la capacité de chaque personne et les jours dits sous chaque nom restent ceux de votre espace ; voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt »).
+**Règles d'échéance : « dans N jours de travail ».** Cette règle compte les **jours de travail** qui restent, du jour de la carte au jour d'échéance, **les deux compris**, selon les jours de la **personne nommée responsable de la carte** (rubrique « Mes jours de travail »), sinon ceux de l'équipe. Exemple : semaine du lundi au vendredi, échéance un lundi : « dans 3 jours » agit le **jeudi**. La règle agit dès que ce nombre vaut N **ou moins**, y compris 0 (échéance un jour non travaillé) : une règle n'est donc jamais manquée un jour où l'application est fermée. « Dans 1 jour » n'agit ainsi que le jour d'échéance, s'il est travaillé, comme « aujourd'hui ». La règle agit aussi **après l'échéance**, une seule fois, si elle existait déjà avant l'échéance (une règle créée après n'agit pas sur les cartes déjà en retard) : elle peut donc agir au même tour qu'une règle « est dépassée ». « Est aujourd'hui » et « est dépassée » restent des comparaisons de dates. C'est le **serveur** qui refait le compte, avec les jours qu'il lit lui-même : un calendrier venu de l'écran n'est jamais cru. Si les jours de travail ne se lisent pas depuis ce poste, la règle « dans N jours » n'agit pas et la phrase « Les règles « dans N jours » n'ont pas agi » le dit. **Limites actuelles** : chaque jour compté prend le rythme en vigueur ce jour-là (celui d'une personne comme celui de l'équipe, tous deux datés) ; les rappels, les messages, les boutons d’échéance, l'échéance d'un prêt (jamais avec les jours d'une personne : voir le chapitre 16), la charge, le planning et les écarts des références comptent aussi ces jours ; les répétitions réglées « tous les N jours de travail » comptent aussi ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent en jours du calendrier. **Projet emprunté** : un projet que l'on vous a prêté compte avec les jours de travail portés par le prêt (ceux de l'équipe qui prête et des personnes nommées dans le projet), et avec eux seuls : aucun jour noté sur votre poste n'y sert, pas même les vôtres (un prêt fait avant cette mise à jour n'en porte aucun : voir le chapitre 16). Cela vaut pour les règles d'échéance, les rappels, les messages, les boutons, l'échéance qui se répète, l'échéance des cartes qui se répètent, la charge du projet, le planning (en-tête, colonnes et barres) et les écarts des références ; la charge partagée du portefeuille compte un projet emprunté avec les jours portés par le prêt, comme sa rubrique « Charge » (la capacité de chaque personne et les jours dits sous chaque nom restent ceux de votre Espace de travail ; voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt »).
 
 **Au Journal.** Chaque exécution laisse deux lignes : sur la carte, « Une règle automatique a agi sur cette carte » (sans nom ni nombre) ; sur la règle, « Une règle automatique a été appliquée » avec **le nom de la règle**. Les écritures ordinaires que la règle fait (déplacer, étiqueter, cocher) restent vos écritures. Écrire, changer, désactiver, mettre de côté ou remettre une règle laisse aussi une ligne.
 
@@ -993,7 +993,7 @@ lancement de l’application ou au passage de minuit si elle reste ouverte. Elle
 « Elle est indépendante de la notification de bureau des rappels : le même jour, vous pouvez recevoir les deux. »
 
 **La notification.** « Project OS · Cartes du tableau » : par exemple « 2 cartes en retard, 1 carte à échéance proche ». Elle part **une
-fois par jour et par espace**, au premier moment de la journée où l’application est ouverte (au lancement, ou au passage de minuit si
+fois par jour et par Espace de travail**, au premier moment de la journée où l’application est ouverte (au lancement, ou au passage de minuit si
 elle reste ouverte), **seulement s’il y a quelque chose à signaler**. Elle ne contient que des nombres. **Rien n’est envoyé application
 fermée** : aucun service, aucun démarrage automatique. Elle est **séparée** de la notification des rappels du projet : le même jour, vous
 pouvez recevoir les deux. Si le poste ne sait pas afficher de notification, une phrase le dit à l’écran.
@@ -1152,7 +1152,7 @@ Le Gantt fonctionne sans réseau : il n'appelle aucun serveur et n'emploie que l
 
 ### Les sprints
 
-La rubrique **« Suivi des sprints »** (espace « Tâches » du menu du projet) apparaît seulement si la méthode du projet déclare son **suivi agile**. Aucune méthode n'est agile « par défaut » : c'est la méthode qui dit quel type d'élément est le sprint, quel type porte des points, par quel champ, et quel champ range un élément dans un sprint. Les méthodes fournies ne le déclarent pas d'office : pour l'ajouter, créez un brouillon de la méthode dans **Méthodes**, ouvrez l'onglet « Types d'éléments », dépliez **« Suivi agile (sprints et points) »**, choisissez le type du sprint (il doit avoir une date de début, une date de fin et des statuts), le type qui porte les points, son champ de points (un nombre) et son champ « Sprint » (une référence vers le type du sprint). L'unité affichée (« points », « jours »…) et le nombre de sprints terminés pris dans la vélocité moyenne sont des **valeurs d'exemple, modifiables**. « Écrire le suivi agile dans le brouillon » ne fait que modifier le brouillon : rien n'est enregistré avant « Enregistrer le brouillon », et une méthode dont le suivi agile est incohérent ne se publie pas (« Vérifier » dit pourquoi). Si une méthode reçue d'ailleurs porte un suivi agile incohérent, la rubrique reste masquée, sans erreur.
+La rubrique **« Suivi des sprints »** (volet « Tâches » du menu du projet) apparaît seulement si la méthode du projet déclare son **suivi agile**. Aucune méthode n'est agile « par défaut » : c'est la méthode qui dit quel type d'élément est le sprint, quel type porte des points, par quel champ, et quel champ range un élément dans un sprint. Les méthodes fournies ne le déclarent pas d'office : pour l'ajouter, créez un brouillon de la méthode dans **Méthodes**, ouvrez l'onglet « Types d'éléments », dépliez **« Suivi agile (sprints et points) »**, choisissez le type du sprint (il doit avoir une date de début, une date de fin et des statuts), le type qui porte les points, son champ de points (un nombre) et son champ « Sprint » (une référence vers le type du sprint). L'unité affichée (« points », « jours »…) et le nombre de sprints terminés pris dans la vélocité moyenne sont des **valeurs d'exemple, modifiables**. « Écrire le suivi agile dans le brouillon » ne fait que modifier le brouillon : rien n'est enregistré avant « Enregistrer le brouillon », et une méthode dont le suivi agile est incohérent ne se publie pas (« Vérifier » dit pourquoi). Si une méthode reçue d'ailleurs porte un suivi agile incohérent, la rubrique reste masquée, sans erreur.
 
 **Totaux.** Pour chaque sprint : ses dates, son avancement, les points **engagés** (éléments rangés dans le sprint), **faits** (statut de catégorie « terminé ») et **restants**, et le nombre d'éléments sans points. Un élément **annulé** sort des totaux, et une phrase le dit. Sous le tableau, la liste des éléments de chaque sprint ; un clic sur un sprint ou un élément ouvre sa fiche. Pour ranger un élément dans un sprint, remplissez son champ « Sprint » dans sa fiche : la rubrique ne modifie rien. **Carnet hors sprint** : les points des éléments ni faits ni annulés qui ne sont rangés dans aucun sprint.
 
@@ -1165,7 +1165,7 @@ La rubrique fonctionne sans réseau et suit le thème clair ou sombre ; à l'imp
 ## Exporter une vue
 
 Le bouton d’export d’une vue (**Exporter…**) enregistre la vue (voir plus bas le paragraphe sur l’ordre du fichier)
-en `.xlsx`, `.ods`, `.csv` ou `.pdf`, hors du dossier de l’espace. Les valeurs sont écrites en texte, sans formule ; un
+en `.xlsx`, `.ods`, `.csv` ou `.pdf`, hors du dossier de l’Espace de travail. Les valeurs sont écrites en texte, sans formule ; un
 fichier existant n’est remplacé qu’après votre confirmation.
 
 **Dans les quatre vues, vous choisissez ce que vous exportez.** Quand ce que la vue affiche diffère de tout — un **filtre** est actif, ou des **cartes archivées** sont masquées —, la fenêtre pose la question « Que voulez-vous exporter ? » avec deux réponses et leur nombre de lignes (le nom de la vue change : « du tableau » pour le Kanban, « de la liste », « du calendrier », « du planning ») :
@@ -1216,7 +1216,7 @@ dit.
 L’encart **Météo du projet** montre la météo du dernier **point d’avancement** : un symbole et un mot — « ☀ Bon »,
 « ⛅ À surveiller » ou « ⛈ En difficulté » —, la date du point, la dernière personne qui l’a modifié (à défaut, celle qui
 l’a fait) et son commentaire. Sans point, il affiche
-« Aucun point d’avancement. ». Le bouton **Points d’avancement** ouvre la rubrique du même nom (espace « Tableau de bord » du menu du projet).
+« Aucun point d’avancement. ». Le bouton **Points d’avancement** ouvre la rubrique du même nom (volet « Tableau de bord » du menu du projet).
 
 La météo est **choisie par la personne** qui fait le point : le logiciel ne la calcule jamais et n’en propose aucune
 d’avance ; les retards et l’avancement restent à côté, dans les autres encarts. Pour faire un point : **Nouveau point**,
@@ -1248,7 +1248,7 @@ dans l’export anonymisé, comme il le reste déjà dans l’historique de l’
 logiciel, avec les mêmes données que le rapport, une diapositive par partie : titre et météo, fait depuis le dernier point,
 avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
 n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste
-disponible (rubrique « Documents »). Le fichier est enregistré à l’endroit choisi, hors du dossier de l’espace ; il ne contient
+disponible (rubrique « Documents »). Le fichier est enregistré à l’endroit choisi, hors du dossier de l’Espace de travail ; il ne contient
 ni lien ni macro, et des images seulement si vous en ajoutez (ci-dessous). L’avancement y est une tuile datée : « Arrêté au » jour du point (valeur de ce jour-là), avec sa
 source.
 
@@ -1319,7 +1319,7 @@ terminés, part de la charge prévue portée par les éléments terminés, charg
 valeur, son unité, sa date d’arrêté (jour de l’export), sa règle, ses exclusions et ses sources, puis des remarques de
 l’encart ; si les temps saisis ne se lisent pas, la charge réalisée et le reste à faire sont dits non lus, jamais 0.
 Limite : la section « Répartition des cartes du tableau », sous les encarts, n’est pas dans le fichier. Le fichier est
-enregistré hors du dossier de l’espace ; un fichier existant n’est remplacé que si vous l’avez confirmé.
+enregistré hors du dossier de l’Espace de travail ; un fichier existant n’est remplacé que si vous l’avez confirmé.
 
 **Imprimer**, à côté, imprime l’écran du tableau de bord par la fenêtre d’impression de votre système (choix de
 l’imprimante, ou « Enregistrer au format PDF ») : seule la partie du tableau de bord est imprimée, sous un titre avec le
@@ -1341,7 +1341,7 @@ est conservé après redémarrage. Dans l’Historique, la case **Commentaires u
 ## Éléments supprimés
 
 Quand vous supprimez un élément depuis sa fiche, rien n’est effacé : il quitte les vues et le tableau de bord, et se
-retrouve dans la rubrique **Éléments supprimés** du projet (espace « Fiche projet » du menu du projet). Le message de
+retrouve dans la rubrique **Éléments supprimés** du projet (volet « Fiche projet » du menu du projet). Le message de
 confirmation de la suppression le rappelle : « Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du
 projet. »
 
@@ -1415,7 +1415,7 @@ supprimé pendant que vous le regardez, n’affiche qu’un avis avec **Restaure
 **L’effacer définitivement.** Dans la rubrique **Supprimés**, **Effacer définitivement…** (nommé avec le projet)
 ouvre une fenêtre qui dit ce qui part ; le bouton **Effacer définitivement** n’agit qu’une fois le **nom du projet tapé**
 exactement. Le projet, ses éléments, documents, pièces jointes, réunions, enregistrements et le contenu de son historique
-sont effacés de l’espace et du disque, en un seul geste (tout ou rien, même en cas de panne au milieu) ; les liens d’autres
+sont effacés de l’Espace de travail et du disque, en un seul geste (tout ou rien, même en cas de panne au milieu) ; les liens d’autres
 projets vers lui partent aussi, comme le fichier d’origine de ses imports ; son **code redevient libre**. Le
 portefeuille garde ses demandes et arbitrages, sans le projet : la demande devenue ce projet redevient « acceptée », et
 l’arbitrage perd la ligne du projet et ses entrées de priorité (le texte de la décision, écrit par vous, n’est pas
@@ -1423,7 +1423,7 @@ réécrit). Le Journal garde la suite de ses lignes sans leur contenu,
 et une ligne « Projet effacé définitivement » avec la date, la personne et le nombre d’éléments, **sans le nom**. Les
 sauvegardes déjà faites gardent leur copie jusqu’à leur remplacement : après l’effacement, l’encadré **Et les
 sauvegardes ?** dit lesquelles et quand les sauvegardes programmées seront remplacées. Les documents rangés dans un
-dossier partagé hors de l’espace ne sont pas touchés. Un projet clôturé ou archivé se restaure et se rouvre avant de pouvoir être effacé.
+dossier partagé hors de l’Espace de travail ne sont pas touchés. Un projet clôturé ou archivé se restaure et se rouvre avant de pouvoir être effacé.
 
 **Ce qui n’est pas fait.** Un projet supprimé reste supprimé jusqu’à ce que vous le restauriez ou l’effaciez. Seul un projet
 clôturé ou archivé peut être effacé à l’échéance, si vous l’avez demandé
@@ -1443,7 +1443,7 @@ La page « Projets » garde pour vous trois raccourcis. Ils ne changent rien aux
 
 **Ce qui ne change pas.** Ni le projet, ni son avancement, ni le tableau de bord, ni les rappels, ni les nombres, ni le Journal : un favori ou un récent n'écrit rien dans un projet.
 
-**À qui sont-ils ?** À vous seul, dans cet espace. Ils ne partent
+**À qui sont-ils ?** À vous seul, dans cet Espace de travail. Ils ne partent
 pas avec le fichier d'un projet. Un projet supprimé disparaît de vos blocs et y revient quand vous le restaurez.
 
 ## Imprimer un tableau en colonnes
@@ -1457,7 +1457,7 @@ Dans le menu du tableau, **« Imprimer en colonnes… »** écrit un fichier PDF
 
 On imprime 30 colonnes, 500 cartes par colonne et 2 000 cartes au plus à la fois ; au-delà, la fenêtre le dit et propose de filtrer. S'il n'y a aucune carte à imprimer, elle le dit aussi.
 
-**Où est le fichier.** Vous choisissez l'emplacement dans la fenêtre d'enregistrement du système. L'impression ne remplace un fichier existant que si vous l'avez confirmé dans cette fenêtre ; elle n'écrit jamais dans le dossier de l'espace.
+**Où est le fichier.** Vous choisissez l'emplacement dans la fenêtre d'enregistrement du système. L'impression ne remplace un fichier existant que si vous l'avez confirmé dans cette fenêtre ; elle n'écrit jamais dans le dossier de l'Espace de travail.
 
 **Ce qui ne change pas.** L'impression est une lecture : aucune carte, aucun nombre, aucun événement du Journal ne
 change. Elle est offerte aussi sur un projet clos ou archivé, pas sur une copie reçue en lecture seule.
@@ -1684,7 +1684,7 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
 
 ## Rappels et notifications
 
-Le bouton **Rappels**, en haut de l’écran de l’espace, affiche le nombre de rappels du jour. Il ouvre le panneau
+Le bouton **Rappels**, en haut de l’écran de l’Espace de travail, affiche le nombre de rappels du jour. Il ouvre le panneau
 « Rappels du jour », qui donne la date en toutes lettres puis les éléments à regarder, en cinq groupes (un groupe vide
 n’est pas affiché) :
 
@@ -1713,7 +1713,7 @@ calendrier. La préparation de réunion et les durées d’étape restent en jou
 
 Dans le même panneau, **Réglages des rappels** : la case **Notification de bureau** (l’interrupteur), deux choix,
 **Une fois par jour à 9 h** (par défaut ; l’heure se règle dans la liste, de 0 h à 23 h : une notification par jour et
-par espace, dès que l’heure est atteinte ; si l’application est lancée plus tard, aussitôt) et **Au lancement de
+par Espace de travail, dès que l’heure est atteinte ; si l’application est lancée plus tard, aussitôt) et **Au lancement de
 l’application** (une notification à chaque lancement), puis la case **Garder Project OS dans la zone de notification et le
 lancer à l’ouverture de session Windows** (cochée par défaut). « Ce réglage vaut pour ce poste. » Hors de l’application de
 bureau, ces réglages sont grisés.
@@ -1724,13 +1724,13 @@ bureau, ces réglages sont grisés.
   range dans la zone de notification (près de l’horloge) au lieu de quitter : rien n’est perdu, et un message le dit la
   première fois. Un clic sur l’icône rouvre la fenêtre ; clic droit, puis **Quitter Project OS**, ou **Fichier > Quitter**,
   ferme vraiment l’application. À l’ouverture de votre session Windows, Project OS démarre sans fenêtre et rouvre votre
-  dernier espace : la notification du jour arrive à l’heure réglée. Décochez la case pour revenir à l’ancien comportement
+  dernier Espace de travail : la notification du jour arrive à l’heure réglée. Décochez la case pour revenir à l’ancien comportement
   (la croix quitte, rien ne démarre avec Windows, rien n’est rappelé application fermée). Aucun service ni tâche planifiée
   n’est installé, et rien n’est envoyé hors de ce poste.
-- Quand l’espace demande son mot de passe, Project OS montre sa fenêtre à l’ouverture de session pour que vous le saisissiez ;
+- Quand l’Espace de travail demande son mot de passe, Project OS montre sa fenêtre à l’ouverture de session pour que vous le saisissiez ;
   il reste ensuite ouvert dans la zone de notification, jusqu’à ce qu’il se verrouille (voir « Verrouillage automatique », page
   Espace de travail et sauvegarde). Si le mot de passe n’est pas saisi à l’heure du rappel, une seule
-  notification vous y invite, sans aucun nombre : « Ouvrez Project OS et saisissez le mot de passe de l’espace pour voir vos
+  notification vous y invite, sans aucun nombre : « Ouvrez Project OS et saisissez le mot de passe de l’Espace de travail pour voir vos
   rappels du jour. »
 - La notification de bureau ne contient que des nombres (par exemple « 1 élément en retard, 1 échéance proche »), jamais
   un titre : les titres ne se lisent que dans l’application. Elle ne compte jamais les cartes d’un tableau, qui ont la leur.

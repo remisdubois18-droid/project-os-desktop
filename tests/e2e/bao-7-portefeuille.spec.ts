@@ -28,12 +28,12 @@ test('portefeuille : colonne « Météo » lue, « — » sans point, lien vers 
   const { app, page } = await launch(s);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Portefeuille');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Portefeuille'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Portefeuille');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Portefeuille'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const alpha = (await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', code: 'ALP', methodKey: 'builtin.simple' })).id;
   await api(page, 'projects.create', { name: 'Bêta', code: 'BET', methodKey: 'builtin.simple' });

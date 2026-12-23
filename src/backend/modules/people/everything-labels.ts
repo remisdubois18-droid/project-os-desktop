@@ -99,7 +99,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   method_versions: ['autres', 'Méthode'],
   method_draft_archive: ['autres', 'Brouillon de méthode'],
   packs_versions: ['autres', 'Pack'],
-  workspace_meta: ['autres', 'Espace'],
+  workspace_meta: ['autres', 'Espace de travail'],
   automation_rules: ['autres', 'Règle automatique'],
   automation_buttons: ['autres', 'Bouton de carte'],
   board_models: ['autres', 'Modèle de tableau'],

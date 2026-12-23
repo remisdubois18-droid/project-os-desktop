@@ -57,12 +57,12 @@ async function openAnalyses(page: Page): Promise<void> {
 test('analyses : une SWOT créée, modifiée, archivée, restaurée, relue après relance ; projet clos en lecture seule', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Analyses');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Analyses');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Analyses'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Relance D-264 (R-1) : méthode de l'espace avec le bloc « modules.analyses » (règle 1 a). La méthode de la bibliothèque
   // (règle 1 b) est essayée par le dernier essai : sa clôture demande des prérequis que cet essai n'a pas à remplir.
@@ -146,12 +146,12 @@ test('analyses : une SWOT créée, modifiée, archivée, restaurée, relue aprè
 test('analyses : une Pareto comptée depuis les éléments (corbeille et archivées écartées), une Ishikawa saisie, relues après relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Analyses 2');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 2'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Analyses 2');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Analyses 2'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Relance D-264 (R-1) : méthode de l'espace copiée de la méthode simple, avec le bloc « modules.analyses » (règle 1 a).
   await publishWithAnalyses(page);
@@ -234,12 +234,12 @@ test('analyses : une Pareto comptée depuis les éléments (corbeille et archiv�
 test('analyses : une matrice de décision saisie, score de l’aide de BAO-17 et phrase « il ne décide pas », relue après relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Analyses 3');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 3'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Analyses 3');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Analyses 3'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Relance D-264 (R-1) : méthode de l'espace copiée de la méthode simple, avec le bloc « modules.analyses » (règle 1 a).
   await publishWithAnalyses(page);
@@ -315,14 +315,14 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   const s = sandbox();
   let { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Analyses 4');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 4'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Analyses 4');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Analyses 4'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   // Méthode simple : pas d'onglet « Analyses ».
   await nouveauProjet(page);

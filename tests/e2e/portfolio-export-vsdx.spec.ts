@@ -36,12 +36,12 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   const s = sandbox();
   const today = isoToday();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Graphe');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Graphe'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Graphe');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Graphe'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   for (const definition of [pilotageSimpleMethod(), pilotagePhasesMethod()]) await api(page, 'methods.importDefinition', { definition });
@@ -84,7 +84,7 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   await answerSaveDialog(app, inside);
   await page.locator('[data-portfolio="export-vsdx"]').click();
   await expect(page.getByText('Graphe non exporté.')).toBeVisible();
-  await expect(page.getByText('en dehors du dossier de l’espace ouvert')).toBeVisible();
+  await expect(page.getByText('en dehors du dossier de l’Espace de travail ouvert')).toBeVisible();
   expect(existsSync(inside)).toBe(false);
   await shot(page, 'l13-export-vsdx-portefeuille-refus');
   await app.close();

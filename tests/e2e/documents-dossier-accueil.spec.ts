@@ -41,12 +41,12 @@ test('accueil : l’espace dont les documents sont dans un dossier partagé non 
   {
     const { app, page } = await launch(a);
     try {
-      await page.getByLabel('Nom de l’espace').fill('Espace partage');
-      await page.getByLabel('Dossier de l’espace').fill(wsDir);
+      await page.getByLabel('Nom de l’Espace de travail').fill('Espace partage');
+      await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
       await page.locator('#ws-password').fill('essai-chiffrement');
       await page.locator('#ws-password2').fill('essai-chiffrement');
       await page.locator('#ws-remember').check();
-      await page.getByRole('button', { name: 'Créer l’espace' }).click();
+      await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
       await api(page, 'methods.importDefinition', { definition: noteMethod() });
       const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet', methodKey: 'test.documents' });
@@ -69,15 +69,15 @@ test('accueil : l’espace dont les documents sont dans un dossier partagé non 
   mkdirSync(elsewhere, { recursive: true });
   const { app, page } = await launch(b);
   try {
-    await page.getByLabel('Chemin d’un espace existant').fill(wsDir);
+    await page.getByLabel('Chemin d’un Espace de travail existant').fill(wsDir);
     await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
     // Espace chiffré venu d'un autre poste (D-315) : mot de passe de l'espace d'abord, puis l'invite du dossier.
     const keyPrompt = page.locator('[data-workspace-key-prompt]');
-    await keyPrompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
-    await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await keyPrompt.getByLabel('Mot de passe de l’Espace de travail').fill('essai-chiffrement');
+    await keyPrompt.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
 
     // 1. Plus d'impasse : l'invite remplace le message d'erreur, qui reste lisible à part.
-    const prompt = page.getByRole('region', { name: 'Les documents de cet espace sont-ils dans un dossier partagé de l’entreprise ?' });
+    const prompt = page.getByRole('region', { name: 'Les documents de cet Espace de travail sont-ils dans un dossier partagé de l’entreprise ?' });
     await expect(prompt).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await prompt.getByText('Message d’origine').click();
@@ -86,15 +86,15 @@ test('accueil : l’espace dont les documents sont dans un dossier partagé non 
 
     // 2. Dossier qui ne contient pas les documents de l'espace : refus en français, rien n'est réglé, l'invite reste.
     await folder.fill(elsewhere);
-    await prompt.getByRole('button', { name: 'Ouvrir l’espace avec ce dossier' }).click();
-    await expect(page.getByRole('alert').first()).toContainText('ne contient pas les documents de cet espace');
+    await prompt.getByRole('button', { name: 'Ouvrir l’Espace de travail avec ce dossier' }).click();
+    await expect(page.getByRole('alert').first()).toContainText('ne contient pas les documents de cet Espace de travail');
     await expect(prompt).toBeVisible();
 
     // 3. Dossier partagé choisi (dialogue simulé) : l'espace s'ouvre.
     await stubChoose(app, share);
     await prompt.getByRole('button', { name: 'Parcourir…' }).click();
     await expect(folder).toHaveValue(share);
-    await prompt.getByRole('button', { name: 'Ouvrir l’espace avec ce dossier' }).click();
+    await prompt.getByRole('button', { name: 'Ouvrir l’Espace de travail avec ce dossier' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
 
     // 4. Les documents sont relus dans le partage, qui est réglé pour ce poste.

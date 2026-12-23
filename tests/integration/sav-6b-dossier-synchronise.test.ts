@@ -31,10 +31,10 @@ afterEach(() => {
 describe('backup.checkDirectory (SAV-6b)', () => {
   it('sans espace ouvert : dossier sous ~/Dropbox signalé, dossier du PC proposé avec le nom donné', async () => {
     const app = env.makeApp();
-    const path = join(home, 'Dropbox', 'Projets', 'Mon espace');
-    const r = await app.call('backup.checkDirectory', { path, name: 'Mon espace' });
+    const path = join(home, 'Dropbox', 'Projets', 'Mon Espace de travail');
+    const r = await app.call('backup.checkDirectory', { path, name: 'Mon Espace de travail' });
     // Dossier temporaire des essais : profond sous Windows (D-420), l'avertissement s'y ajoute alors (recette du 17/12).
-    expect(r).toEqual({ synced: { service: 'Dropbox', root: join(home, 'Dropbox') }, alternative: join(home, 'Project OS', 'Mon espace'), deepFolder: deepFolderWarning(path, process.platform) });
+    expect(r).toEqual({ synced: { service: 'Dropbox', root: join(home, 'Dropbox') }, alternative: join(home, 'Project OS', 'Mon Espace de travail'), deepFolder: deepFolderWarning(path, process.platform) });
     // La vérification n'écrit rien : le dossier proposé n'est pas créé (relecture C de T-B).
     expect(existsSync(join(home, 'Project OS'))).toBe(false);
   });
@@ -48,7 +48,7 @@ describe('backup.checkDirectory (SAV-6b)', () => {
 
   it('hors d’un dossier synchronisé : rien n’est dit, aucune proposition', async () => {
     const app = env.makeApp();
-    for (const path of [join(env.workspacesDir, 'Mon espace'), join(home, 'Documents', 'Project OS', 'X'), join(home, 'DropboxX', 'Y')]) {
+    for (const path of [join(env.workspacesDir, 'Mon Espace de travail'), join(home, 'Documents', 'Project OS', 'X'), join(home, 'DropboxX', 'Y')]) {
       expect(await app.call('backup.checkDirectory', { path, name: 'X' })).toEqual({ synced: null, alternative: null, deepFolder: deepFolderWarning(path, process.platform) });
     }
   });

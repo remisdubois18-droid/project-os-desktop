@@ -13,12 +13,12 @@ import { rubrique, nouveauProjet } from './helpers/espaces';
 import { enregistrerEtFermer } from './helpers/fiche';
 
 async function createWorkspace(page: Page, dir: string, name: string) {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
 }
 
@@ -226,7 +226,7 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await expect(page.getByText(`Fichier de méthode exporté : ${packFile}`)).toBeVisible();
 
   // Autre espace : aperçu, import, réimport identique sans effet.
-  await page.getByRole('button', { name: 'Changer d’espace' }).click();
+  await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
   await createWorkspace(page, join(s.workspaces, 'Cible'), 'Cible');
   await openMethods(page);
   await page.getByRole('button', { name: 'Importer un fichier' }).click();

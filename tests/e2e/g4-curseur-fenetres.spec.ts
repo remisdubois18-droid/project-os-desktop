@@ -26,13 +26,13 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
   try {
     // Accueil, premier lancement : aucun espace récent, curseur sur le nom de l'espace à créer.
     await expect(page.locator('#ws-name')).toBeFocused();
-    await page.getByLabel('Nom de l’espace').fill('Espace curseur');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace curseur'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace curseur');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace curseur'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace curseur');
     const plusTard = page.getByRole('button', { name: 'Plus tard' });
     if (await plusTard.count()) await plusTard.first().click();

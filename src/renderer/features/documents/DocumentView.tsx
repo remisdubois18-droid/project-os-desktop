@@ -65,7 +65,7 @@ function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: (
     >
       <ErrorBanner error={error} />
       <form id="documents-import-version" onSubmit={submit}>
-        <FormField label="Fichier" htmlFor="documents-version-path" required hint="Le fichier est copié dans l’espace ; les versions existantes sont conservées.">
+        <FormField label="Fichier" htmlFor="documents-version-path" required hint="Le fichier est copié dans l’Espace de travail ; les versions existantes sont conservées.">
           <div className="input-row">
             <input id="documents-version-path" value={path} onChange={(e) => setPath(e.target.value)} />
             <Button

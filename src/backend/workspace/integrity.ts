@@ -96,7 +96,7 @@ const isSkipped = (db: Db, file: RequiredFile, skip: SkippedDocuments | undefine
 const keptFile = (db: Db, file: RequiredFile): string | null =>
   STORED_TABLES.includes(file.table) && file.sha256 !== null ? keptDocument(db, { rel: file.path, sha256: file.sha256 }) : null;
 const invalid = (message: string, details: unknown) => new PosError('WORKSPACE_INVALID',
-  `${message} Les données originales ont été conservées. Faites une copie du dossier de l’espace pour sa récupération ; cette copie ne constitue pas une sauvegarde validée.`, details);
+  `${message} Les données originales ont été conservées. Faites une copie du dossier de l’Espace de travail pour sa récupération ; cette copie ne constitue pas une sauvegarde validée.`, details);
 const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((r) => r.name));
 
 /**
@@ -178,7 +178,7 @@ export function sharedDocumentPath(db: Db, workspaceDir: string, relative: strin
 function confined(directory: string, target: string, relativeText: string): string {
   const rel = pathRelative(directory, target);
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-    throw new PosError('WORKSPACE_INVALID', 'Le chemin d’un fichier de l’espace sort de son dossier : il n’est pas lu.', { path: relativeText });
+    throw new PosError('WORKSPACE_INVALID', 'Le chemin d’un fichier de l’Espace de travail sort de son dossier : il n’est pas lu.', { path: relativeText });
   }
   return target;
 }
@@ -191,7 +191,7 @@ function confined(directory: string, target: string, relativeText: string): stri
  */
 export function requireDataIntegrity(db: Db, opts: { fullJson?: boolean } = {}): void {
   const foreign = db.all('PRAGMA foreign_key_check');
-  if (foreign.length) throw invalid('Des données de l’espace ont perdu leur référence (contrôle des clés étrangères).', { integrity: 'foreign_keys', violations: foreign.slice(0, 20), count: foreign.length });
+  if (foreign.length) throw invalid('Des données de l’Espace de travail ont perdu leur référence (contrôle des clés étrangères).', { integrity: 'foreign_keys', violations: foreign.slice(0, 20), count: foreign.length });
   // Colonnes du noyau : les anciennes bases sans une table/colonne sont contrôlées
   // sur ce qu'elles possèdent avant leur migration. SQL NULL optionnel reste permis.
   for (const table of opts.fullJson ? Object.keys(CORE_JSON_COLUMNS) : jsonColumnsToScan(db)) {

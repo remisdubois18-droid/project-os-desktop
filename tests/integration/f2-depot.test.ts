@@ -222,13 +222,13 @@ describe('F2 — refus : rien n’est écrit', () => {
   it('projet inconnu, identifiant d’un autre espace', async () => {
     kit = await depositKit();
     const other = await call(kit.marie.app, 'projects.create', { name: 'Chez Marie', code: 'MAR', methodKey: 'builtin.simple' });
-    await refusedWithoutWriting(kit.deposit(kit.paul.app, '01a00000-0000-7000-8000-000000000000'), { code: 'NOT_FOUND', message: /n’existe pas dans cet espace/ });
-    await refusedWithoutWriting(kit.deposit(kit.paul.app, other.id), { code: 'NOT_FOUND', message: /n’existe pas dans cet espace/ });
+    await refusedWithoutWriting(kit.deposit(kit.paul.app, '01a00000-0000-7000-8000-000000000000'), { code: 'NOT_FOUND', message: /n’existe pas dans cet Espace de travail/ });
+    await refusedWithoutWriting(kit.deposit(kit.paul.app, other.id), { code: 'NOT_FOUND', message: /n’existe pas dans cet Espace de travail/ });
   });
   it('identifiants forgés : chemin, vide, majuscules, 36 signes non conformes, trop long', async () => {
     kit = await depositKit();
     for (const id of ['../x', '..\\x', '../../etc/passwd', 'zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz', kit.seed.projectId.toUpperCase(), `${kit.seed.projectId} `, 'projets-partages']) {
-      await refusedWithoutWriting(kit.deposit(kit.paul.app, id), { message: /n’existe pas dans cet espace/ });
+      await refusedWithoutWriting(kit.deposit(kit.paul.app, id), { message: /n’existe pas dans cet Espace de travail/ });
     }
     // Vide ou trop long : refusé dès le contrat des paramètres.
     for (const id of ['', 'x'.repeat(65)]) await refusedWithoutWriting(kit.deposit(kit.paul.app, id), { code: 'VALIDATION' });
@@ -349,7 +349,7 @@ describe('F2 — avertissements corrigés : documents et pièces', () => {
     const seed = await (await import('./f1a-montage')).seedDemenagement(lea.app, kit.env);
     const built = await call(lea.app, 'projectfile.build', { projectId: seed.projectId, filePath: join(kit.env.root, 'lea.posprojet'), plain: true });
     const text = built.warnings.join(' | ');
-    expect(text).toMatch(/2 documents ne sont que sur ce poste \(dans l’espace : [^)]*Plan du camion[^)]*\) : la personne qui reprendra le projet ne les retrouvera pas ; rangez-les dans le Dossier des documents partagé/);
+    expect(text).toMatch(/2 documents ne sont que sur ce poste \(dans l’Espace de travail : [^)]*Plan du camion[^)]*\) : la personne qui reprendra le projet ne les retrouvera pas ; rangez-les dans le Dossier des documents partagé/);
     expect(text).toMatch(/pièces? jointes? (reste|restent) sur ce poste/);
     // Les deux phrases sont distinctes.
     expect(built.warnings.filter((w: string) => /document/.test(w) && /rangez/.test(w))).toHaveLength(1);

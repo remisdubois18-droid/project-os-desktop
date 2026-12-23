@@ -50,13 +50,13 @@ type People = { people: { id: string; name: string }[] };
 
 async function createSpace(page: Page, dir: string, space: string, profile: string) {
   await page.setViewportSize({ width: 1280, height: 813 });
-  await page.getByLabel('Nom de l’espace').fill(space);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(space);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.getByLabel('Votre nom').fill(profile);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const chantier = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -125,7 +125,7 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(marieRow).toContainText(/6\s*450 € par j\s*2\s700,00 €/);
   await expect(paulRow).toContainText(/4\s*300 € par j\s*1\s200,00 €/);
   await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Coût total : 3\s900,00 € pour 10 j de charge/);
-  await expect(tab.locator('[data-resources="propre-au-poste"]')).toContainText('restent dans cet espace');
+  await expect(tab.locator('[data-resources="propre-au-poste"]')).toContainText('restent dans cet Espace de travail');
   // Étape 2 (R-a3) : le coût restant est dit à part ; aucun élément n'est terminé ici, il égale le coût total.
   await expect(tab.locator('[data-resources="cout-restant"]')).toContainText(/Coût restant : 3\s900,00 € pour 10 j de charge des éléments non terminés/);
   await shot(page, 'bao5-02-onglet-ressources');

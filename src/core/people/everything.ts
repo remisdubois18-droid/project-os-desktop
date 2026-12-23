@@ -88,7 +88,7 @@ export const PERSON_TRACE_GROUPS = [
   ['suivi', 'Suivi : temps passés, affectations, visas, décisions, rapports'],
   ['echanges', 'Échanges, imports et assistants'],
   ['portefeuille', 'Portefeuille et organisation'],
-  ['autres', 'Autres données de l’espace'],
+  ['autres', 'Autres données de l’Espace de travail'],
   ['auteur', 'Ce que la personne a écrit (auteur)'],
   ['journal', 'Journal'],
 ] as const;
@@ -185,7 +185,7 @@ ${g.entries
 <style>body{font-family:system-ui,sans-serif;margin:2rem;color:#1a1a1a}table{border-collapse:collapse;width:100%;margin-bottom:1.5rem}th,td{border:1px solid #bbb;padding:.35rem .5rem;text-align:left;vertical-align:top;font-size:.9rem}th{background:#eee}.note{border:1px solid #b58900;padding:.5rem 1rem;margin-bottom:1rem}</style>
 </head><body>
 <h1>${e(`Données concernant ${r.name}`)}</h1>
-<p>${e(`Espace « ${workspaceName} », recherche faite le ${traceDay(r.at)}. Écritures cherchées : ${r.names.join(' ; ')}. ${plural(r.total, 'donnée trouvée', 'données trouvées', 'Aucune donnée trouvée')}.`)}</p>
+<p>${e(`Espace de travail « ${workspaceName} », recherche faite le ${traceDay(r.at)}. Écritures cherchées : ${r.names.join(' ; ')}. ${plural(r.total, 'donnée trouvée', 'données trouvées', 'Aucune donnée trouvée')}.`)}</p>
 <div class="note"><p><strong>${e(PERSON_TRACE_REVIEW)}</strong></p><ul>${[...PERSON_TRACE_LIMITS, ...(note === null ? [] : [note]), ...r.missing].map((l) => `<li>${e(l)}</li>`).join('')}</ul></div>
 ${r.groups.map(section).join('\n')}
 </body></html>

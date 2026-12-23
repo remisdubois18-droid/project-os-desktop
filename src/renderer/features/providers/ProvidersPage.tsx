@@ -85,7 +85,7 @@ export function EnableDialog({ config, onClose, onDone }: { config: ProviderConf
   const dataSent = config.embedded
     ? [
         'l’audio de l’enregistrement choisi, préparé et transcrit sur ce poste à chaque demande, seulement après votre accord pour cet envoi : aucune donnée ne quitte le poste',
-        'un contrôle du moteur lors du test de connexion (aucun réseau, aucun audio de l’espace)',
+        'un contrôle du moteur lors du test de connexion (aucun réseau, aucun audio de l’Espace de travail)',
       ]
     : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)'];
   return (
@@ -175,9 +175,9 @@ export function ProvidersPage() {
       {/* Audit de simplicité (S5) : sans connexion, pas de bloc vide ; la page s'ouvre sur « Assistants ». */}
       {!(configs.data && configs.data.length === 0) && (
       <section className="card" aria-labelledby="providers-configs">
-        <h2 id="providers-configs">Connexions de l’espace</h2>
+        <h2 id="providers-configs">Connexions de l’Espace de travail</h2>
         {(
-          <table aria-label="Connexions de l’espace" className="table providers-table">
+          <table aria-label="Connexions de l’Espace de travail" className="table providers-table">
             <thead>
               <tr>
                 <th>Connexion</th>

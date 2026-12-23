@@ -159,7 +159,7 @@ export function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: ()
       )}
       {ext.state === 'uninstalled' && (
         <div className="banner banner-info">
-          Extension désinstallée : ses méthodes et modèles restent disponibles dans l’espace et dans les projets qui les utilisent, avec leur origine.
+          Extension désinstallée : ses méthodes et modèles restent disponibles dans l’Espace de travail et dans les projets qui les utilisent, avec leur origine.
         </div>
       )}
       {ext.kind === 'code' && <CodePanel ext={ext} />}
@@ -171,7 +171,7 @@ export function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: ()
             <tr>
               <th>Contribution</th>
               <th>Nature</th>
-              <th>État dans l’espace</th>
+              <th>État dans l’Espace de travail</th>
               <th>Origine</th>
             </tr>
           </thead>
@@ -189,7 +189,7 @@ export function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: ()
                 <td>{KIND_LABELS[c.kind]}</td>
                 <td>
                   {c.method && METHOD_STATUS_LABELS[c.method.status]}
-                  {c.template && (!c.template.exists ? 'Absent de l’espace' : c.template.archived ? 'Archivé' : 'Dans la bibliothèque générique')}
+                  {c.template && (!c.template.exists ? 'Absent de l’Espace de travail' : c.template.archived ? 'Archivé' : 'Dans la bibliothèque générique')}
                   {c.pack && (c.pack.exists ? 'Dans la bibliothèque des éléments réutilisables (reste si l’extension est désactivée ou désinstallée)' : 'Absent de la bibliothèque des éléments réutilisables')}
                   {c.disabledByExtension && <div className="small muted">mis hors service par la désactivation</div>}
                 </td>
@@ -270,7 +270,7 @@ export function ExtensionsPage() {
       {list.data && list.data.length > 0 && (
         <div className="table-wrap">
           <table className="table">
-            <caption className="sr-only">Extensions de l’espace</caption>
+            <caption className="sr-only">Extensions de l’Espace de travail</caption>
             <thead>
               <tr>
                 <th>Extension</th>

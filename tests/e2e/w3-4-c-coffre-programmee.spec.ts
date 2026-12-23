@@ -37,14 +37,14 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
 
   // ---------------------------------------------------------------- 1. Coffre, programmation, premier fichier
   let { app, page } = await launch(s, { noKeyring: true });
-  await page.getByLabel('Nom de l’espace').fill('Espace C');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace C'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace de travail C');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace de travail C'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace C');
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de travail C');
   // US-045 (D-340) : aucune bannière « aucun coffre » d'avance ; le coffre est proposé quand la programmation doit garder
   // son mot de passe, puis l'enregistrement reprend de lui-même.
   await expect(page.locator('.vault-banner')).toHaveCount(0);
@@ -80,7 +80,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await expect(verrouille).toContainText('Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.');
   await expect(verrouille.getByRole('button', { name: 'Sauvegarder maintenant' })).toBeDisabled();
   // La rubrique citée existe bien dans le menu, sous ce nom.
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Coffre à mots de passe', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).getByRole('button', { name: 'Coffre à mots de passe', exact: true })).toBeVisible();
   // Les copies déjà écrites ne sont pas dites illisibles parce que le coffre est verrouillé.
   // Seules les phrases d’avertissement sur le mot de passe (« sans ce mot de passe … illisible ») disent « illisible ».
   const texte = await page.evaluate<string>('document.body.innerText');
@@ -92,7 +92,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await app.evaluate(({ dialog }, f) => {
     (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: f });
   }, manuelle);
-  const carteManuelle = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  const carteManuelle = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
   await carteManuelle.getByLabel('Mot de passe de la sauvegarde').fill(PWM);
   await carteManuelle.getByLabel('Confirmation').fill(PWM);
   await carteManuelle.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
@@ -102,7 +102,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
 
   // ---------------------------------------------------------------- 3. Relance coffre verrouillé, puis déverrouillage
   ({ app, page } = await launch(s, { noKeyring: true }));
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace C');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de travail C');
   const bandeau = page.locator('.vault-banner');
   await expect(bandeau).toContainText('Coffre applicatif verrouillé');
   await bandeau.getByRole('button', { name: 'Déverrouiller…' }).click();

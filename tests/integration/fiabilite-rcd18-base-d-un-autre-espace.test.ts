@@ -24,7 +24,7 @@ describe('RCD-18 — base d’un autre espace', () => {
     const app = env.makeApp();
     const a = join(env.workspacesDir, 'a');
     const b = join(env.workspacesDir, 'b');
-    await app.call('workspace.create', { directory: a, name: 'Espace A' });
+    await app.call('workspace.create', { directory: a, name: 'Espace de travail A' });
     await app.call('workspace.close');
     await app.call('workspace.create', { directory: b, name: 'Espace B' });
     await app.call('projects.create', { name: 'Projet de B', methodKey: 'builtin.simple' });
@@ -32,7 +32,7 @@ describe('RCD-18 — base d’un autre espace', () => {
     for (const f of [DB_FILE, KEY_FILE, KEY_COPY_FILE]) copyFileSync(join(b, f), join(a, f));
     const before = digest(join(a, DB_FILE));
     const files = readdirSync(a).sort();
-    await expect(app.call('workspace.open', { directory: a })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: 'Le manifeste et la base de données ne correspondent pas au même espace.' });
+    await expect(app.call('workspace.open', { directory: a })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: 'Le manifeste et la base de données ne correspondent pas au même Espace de travail.' });
     expect(digest(join(a, DB_FILE))).toBe(before);
     expect(readdirSync(a).sort()).toEqual(files);
   });
@@ -42,14 +42,14 @@ describe('RCD-18 — base d’un autre espace', () => {
     env = testEnv();
     const app = env.makeApp();
     const [a, b] = [join(env.workspacesDir, 'a'), join(env.workspacesDir, 'b')];
-    for (const [directory, name] of [[a, 'Espace A'], [b, 'Espace B']] as const) {
+    for (const [directory, name] of [[a, 'Espace de travail A'], [b, 'Espace B']] as const) {
       await app.call('workspace.create', { directory, name });
       await app.call('workspace.close');
     }
     return { a, b };
   }
   const tree = (dir: string) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).sort();
-  const refused = { code: 'WORKSPACE_INVALID', message: 'Le manifeste et la base de données ne correspondent pas au même espace.' };
+  const refused = { code: 'WORKSPACE_INVALID', message: 'Le manifeste et la base de données ne correspondent pas au même Espace de travail.' };
 
   it('V-22 : une mise à jour attend : la base de l’autre espace n’est ni mise à jour, ni copiée', async () => {
     const { a, b } = await two();

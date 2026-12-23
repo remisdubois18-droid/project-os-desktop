@@ -197,7 +197,7 @@ export function CreateDialog({
         )}
         {request.kind === 'copy' && from && (from.origin === 'builtin' || isLibraryKey(from.key)) && (
           <p className="muted">
-            La méthode {from.origin === 'builtin' ? 'fournie' : 'prête à l’emploi'} reste intacte : la copie est une nouvelle méthode de l’espace, modifiable librement.
+            La méthode {from.origin === 'builtin' ? 'fournie' : 'prête à l’emploi'} reste intacte : la copie est une nouvelle méthode de l’Espace de travail, modifiable librement.
           </p>
         )}
         <FormField label="Nom de la méthode" htmlFor="studio-create-name" required>

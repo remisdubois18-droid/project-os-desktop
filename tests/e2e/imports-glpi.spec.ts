@@ -50,13 +50,13 @@ const counts = (page: Page) => page.getByRole('list', { name: 'Synthèse de l’
 test('profil GLPI (D-284) : ID en clé externe, statuts, personnes non importées, second export sans doublon', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Tickets GLPI');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Tickets GLPI'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Tickets GLPI');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Tickets GLPI'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Tickets GLPI');
   const project = (await api<{ id: string }>(page, 'projects.create', { name: 'Support GLPI', methodKey: 'builtin.simple' })).id;
   type Row = { ref: string; title: string; state: string; fields: Record<string, unknown>; origin: { kind: string; externalKey?: string; externalSource?: string } };

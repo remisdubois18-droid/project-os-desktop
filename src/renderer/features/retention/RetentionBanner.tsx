@@ -23,8 +23,8 @@ const dismissed = new Set<string>();
 
 export function reportSentence(r: RetentionReport): string {
   const parts = [plural(r.items, 'élément', 'éléments'), plural(r.files, 'fichier', 'fichiers'), ...(r.people > 0 ? [plural(r.people, 'fiche de personne', 'fiches de personnes')] : [])];
-  const left = r.filesLeft > 0 ? ` ${plural(r.filesLeft, 'fichier retenu par un autre logiciel sera retiré', 'fichiers retenus par un autre logiciel seront retirés')} à la prochaine ouverture de l’espace.` : '';
-  return `${plural(r.projects, 'projet clos effacé', 'projets clos effacés')} ${r.automatic ? 'à l’échéance' : 'à votre demande'} (${parts.join(', ')}).${left} Une copie de sécurité chiffrée reste dans le dossier de l’espace jusqu’au ${formatDateFr(r.copyUntil)}.`;
+  const left = r.filesLeft > 0 ? ` ${plural(r.filesLeft, 'fichier retenu par un autre logiciel sera retiré', 'fichiers retenus par un autre logiciel seront retirés')} à la prochaine ouverture de l’Espace de travail.` : '';
+  return `${plural(r.projects, 'projet clos effacé', 'projets clos effacés')} ${r.automatic ? 'à l’échéance' : 'à votre demande'} (${parts.join(', ')}).${left} Une copie de sécurité chiffrée reste dans le dossier de l’Espace de travail jusqu’au ${formatDateFr(r.copyUntil)}.`;
 }
 
 export function RetentionBanner() {

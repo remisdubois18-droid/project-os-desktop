@@ -10,7 +10,7 @@ import { WORKSPACE_PASSWORD_MIN, newPasswordBlocker, secretPasswordProblem } fro
 export const passwordOk = (pw: string, pw2: string): boolean => secretPasswordProblem(pw, 'fichier') === null && pw === pw2;
 
 /** Rappel de la règle, sous les champs. */
-export const FILE_PASSWORD_RULE = `${WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’espace ; les mots de passe courants sont refusés (une phrase de quatre mots convient bien).`;
+export const FILE_PASSWORD_RULE = `${WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’Espace de travail. Les mots de passe courants sont refusés (une phrase de quatre mots convient bien).`;
 
 /**
  * Pourquoi le bouton qui écrit le fichier est grisé (ERG-17 : un bouton grisé dit pourquoi), en français simple ; `null`

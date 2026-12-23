@@ -270,7 +270,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
           permissions que vous lui accordez. Le fichier est d’abord inspecté sans rien modifier ; rien n’est installé avant votre confirmation, et aucune
           méthode ni aucun modèle existant n’est remplacé.
         </p>
-        <FormField label="Fichier de l’extension" htmlFor="extension-path" hint="Fichier .posext (archive) reçu ou créé depuis un autre espace.">
+        <FormField label="Fichier de l’extension" htmlFor="extension-path" hint="Fichier .posext (archive) reçu ou créé depuis un autre Espace de travail.">
           <div className="input-row">
             <input
               id="extension-path"
@@ -304,15 +304,14 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
       {inspection?.installable && inspection.requiresKeyApproval && (
         <section className="extension-consent" aria-label="Approbation de la clé de l’éditeur">
           <p>
-            Éditeur non reconnu : cette clé n’a jamais été approuvée dans cet espace. Le nom « <bdi>{inspection.signature.publisher}</bdi> » est celui que le paquet
+            Éditeur non reconnu : cette clé n’a jamais été approuvée dans cet Espace de travail. Le nom « <bdi>{inspection.signature.publisher}</bdi> » est celui que le paquet
             déclare ; rien ne le prouve. Demandez à l’éditeur l’empreinte de sa clé par un autre moyen (courrier, site officiel, téléphone) et comparez-la :
           </p>
           <p>
             <code className="extension-fingerprint">{formatFingerprint(inspection.signature.fingerprint!)}</code>
           </p>
           <label className="extension-unsigned">
-            <input type="checkbox" checked={approveKey} onChange={(e) => setApproveKey(e.target.checked)} /> L’empreinte est identique à celle que l’éditeur m’a
-            communiquée : j’approuve cette clé pour cet espace (elle rejoint les éditeurs approuvés de la politique de signature).
+            <input type="checkbox" checked={approveKey} onChange={(e) => setApproveKey(e.target.checked)} /> L’empreinte est identique à celle que l’éditeur m’a communiquée. J’approuve cette clé pour cet Espace de travail (elle rejoint les éditeurs approuvés de la politique de signature).
           </label>
           <FormField label="Nom sous lequel approuver cette clé" htmlFor="extension-approve-name" hint="Proposé : le nom que déclare le paquet. Mettez celui de l’éditeur à qui vous avez demandé l’empreinte ; c’est lui qui s’affichera après « Éditeur vérifié ».">
             <input id="extension-approve-name" value={approveName} maxLength={200} onChange={(e) => setApproveName(e.target.value)} />

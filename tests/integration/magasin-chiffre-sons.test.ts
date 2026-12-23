@@ -248,7 +248,7 @@ describe('son en cours d’enregistrement', () => {
     const captureId = await capturer(meetingId, parts);
     const full = fsError(Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }), 'Lecture du son');
     vi.spyOn(keptContentsOf(db())!, 'takeCapture').mockRejectedValueOnce(full);
-    await expect(app.call('recordings.stopCapture', { captureId })).rejects.toMatchObject({ code: 'STORAGE', message: expect.stringMatching(/disque de l’espace est plein.*n’est pas perdu/) });
+    await expect(app.call('recordings.stopCapture', { captureId })).rejects.toMatchObject({ code: 'STORAGE', message: expect.stringMatching(/disque de l’Espace de travail est plein.*n’est pas perdu/) });
     const kept = await app.call('recordings.recoverCapture', { captureId, keep: true });
     expect(octetsDuSon(app, kept.recordingId!)).toEqual(Buffer.concat(parts));
     expect(kept.note).toBeNull();

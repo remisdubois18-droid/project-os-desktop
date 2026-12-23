@@ -32,12 +32,12 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 async function setup(s: Sandbox, projectName: string, method: RegExp = /Méthode simple/, prepare?: (page: Page) => Promise<void>) {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Colonnes libres');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Colonnes libres'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Colonnes libres');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Colonnes libres'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
@@ -314,10 +314,10 @@ test('deux tableaux d’un même projet : un menu, un titre à moitié saisi ou 
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet hybride', /Hybride : jalons et itérations/, async (pg) => {
-    const nav = pg.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = pg.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Méthodes');
     await pg.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-    await pg.getByRole('dialog').getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations » v1.0.0', exact: true }).click();
+    await pg.getByRole('dialog').getByRole('button', { name: 'Ajouter à l’Espace de travail « Hybride : jalons et itérations » v1.0.0', exact: true }).click();
     await expect(pg.getByRole('dialog')).toBeHidden();
     await rubrique(nav, 'Projets');
   });

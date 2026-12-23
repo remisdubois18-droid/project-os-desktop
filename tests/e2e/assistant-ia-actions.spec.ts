@@ -40,13 +40,13 @@ test('assistant IA : changements proposés dans la conversation, validés un par
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace IA');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace IA'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace IA');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace IA'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace IA');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     const action = await api<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Relancer le prestataire' });
@@ -54,7 +54,7 @@ test('assistant IA : changements proposés dans la conversation, validés un par
     const r = await api<{ config: { id: string; rev: number } }>(page, 'providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic });
     await api(page, 'providers.enable', { id: r.config.id, rev: r.config.rev, consent: true, assistants: ['project', 'administration', 'meeting-actions', 'meeting-summary'] });
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });

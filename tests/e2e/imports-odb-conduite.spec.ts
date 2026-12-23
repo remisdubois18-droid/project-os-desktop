@@ -29,13 +29,13 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 test('hors Debian 13 : conduite XLSX ou CSV, pas de bouton Réessayer, refus sans écriture', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace ODB conduite');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'odb-conduite'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace ODB conduite');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'odb-conduite'));
   await page.getByLabel('Votre nom').fill('Recette fictive');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await rubrique(page, 'Import');
   const conduite = page.getByText(/Les bases LibreOffice \(\.odb\) ne sont pas lues sur ce poste/);

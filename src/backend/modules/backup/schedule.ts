@@ -139,7 +139,7 @@ const STATUS_MESSAGES: Record<Exclude<ScheduleStatus, 'off' | 'ready'>, string> 
   'vault-unusable':
     'Le mot de passe de la sauvegarde programmée ne peut pas être gardé ni relu : aucun coffre chiffré n’est utilisable sur ce poste (ou le stockage en clair a été accepté). Ouvrez « Coffre à mots de passe », créez ou déclarez un coffre chiffré, puis refaites le réglage.',
   'other-host': 'Ce réglage a été fait sur un autre poste : il ne sauvegarde pas ici. Refaites le réglage sur ce PC.',
-  moved: 'L’espace n’est plus dans le dossier où la sauvegarde avait été réglée (déplacé ou copié) : refaites le réglage.',
+  moved: 'L’Espace de travail n’est plus dans le dossier où la sauvegarde avait été réglée (déplacé ou copié) : refaites le réglage.',
   unreadable: 'Le réglage de la sauvegarde programmée est illisible (une copie est gardée à côté) : refaites-le.',
   newer: 'Le réglage a été écrit par une version plus récente de Project OS : mettez le logiciel à jour.',
 };
@@ -559,7 +559,7 @@ export class ScheduleRunner {
   /** « Sauvegarder maintenant » : hors échéance ; refus expliqué si le passage ne peut pas se faire. */
   async runNow(): Promise<ScheduleView> {
     const ev = await this.evaluate();
-    if (ev.status === 'off' || !ev.entry) throw new PosError('VALIDATION', 'Aucune sauvegarde programmée n’est réglée pour cet espace.');
+    if (ev.status === 'off' || !ev.entry) throw new PosError('VALIDATION', 'Aucune sauvegarde programmée n’est réglée pour cet Espace de travail.');
     if (ev.status === 'vault-locked') throw vaultLockedError();
     if (ev.status !== 'ready') throw new PosError('VALIDATION', STATUS_MESSAGES[ev.status as Exclude<ScheduleStatus, 'off' | 'ready'>]);
     ev.session.requireLockOwned();
@@ -695,7 +695,7 @@ export class ScheduleRunner {
       } catch (e) {
         if (isVaultLockedError(e)) return vaultLockedError();
         // Espace fermé ou repris ailleurs pendant le passage, ou arrêt : rien n'est écrit, la sauvegarde reste due.
-        if (this.ctx.app.currentSession !== s || s.isClosed || s.lockLost) return new PosError('CONFLICT', 'L’espace a été fermé pendant la sauvegarde : aucun fichier n’a été gardé.');
+        if (this.ctx.app.currentSession !== s || s.isClosed || s.lockLost) return new PosError('CONFLICT', 'L’Espace de travail a été fermé pendant la sauvegarde : aucun fichier n’a été gardé.');
         if (PosError.is(e) && e.code === 'CANCELLED') {
           // Annulation demandée par la personne : tentative terminée sans erreur, rien avant l'échéance suivante.
           const end = this.now().toISOString();
@@ -797,7 +797,7 @@ export class ScheduleRunner {
 /** Passages qui attendent de pouvoir lire une copie arrivée sans réponse ; ensuite, une nouvelle est faite. */
 const SETTLE_DOUBTS = 3;
 const SCHEDULED_FOLDER = 'Le dossier des sauvegardes programmées';
-const INSIDE_WORKSPACE = `${SCHEDULED_FOLDER} doit se trouver en dehors du dossier de l’espace ouvert.`;
+const INSIDE_WORKSPACE = `${SCHEDULED_FOLDER} doit se trouver en dehors du dossier de l’Espace de travail ouvert.`;
 
 /** Attend la fin d'une opération en plusieurs étapes menée par un écran. */
 async function outsideBatch(s: WorkspaceSession): Promise<void> {
@@ -806,7 +806,7 @@ async function outsideBatch(s: WorkspaceSession): Promise<void> {
 
 /** Bandeau de sauvegarde en retard sur un poste évincé (V-09). Texte vérifié par les essais. */
 export const TAKEN_OVER_MESSAGE =
-  'Cet espace a été repris depuis un autre poste ou une autre fenêtre du logiciel : il n’est plus sauvegardé d’ici. Fermez-le, puis rouvrez-le quand l’autre poste l’aura fermé.';
+  'Cet Espace de travail a été repris depuis un autre poste ou une autre fenêtre du logiciel : il n’est plus sauvegardé d’ici. Fermez-le, puis rouvrez-le quand l’autre poste l’aura fermé.';
 
 function unsavedKey(s: WorkspaceSession, entry: ScheduleEntry): string {
   return `${s.info.id}|${entry.configuredAt}`;

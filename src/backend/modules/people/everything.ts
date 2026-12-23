@@ -34,7 +34,7 @@ export interface FileSearch {
   find(query: string): Promise<{ hits: SearchHit[]; cut: boolean }>;
 }
 
-const CLOSED_MESSAGE = 'L’espace a été fermé pendant la recherche : ouvrez-le et recommencez.';
+const CLOSED_MESSAGE = 'L’Espace de travail a été fermé pendant la recherche : ouvrez-le et recommencez.';
 /** Pièces illisibles nommées au plus dans la phrase ; au-delà, leur nombre. */
 const UNREAD_NAMED = 10;
 
@@ -226,7 +226,7 @@ class Gatherer {
 /** Rassemble tout ce qui concerne une personne. `max` : lignes rendues par famille (les totaux restent entiers). */
 export async function gatherPerson(s: WorkspaceSession, people: readonly PersonRecord[], id: string, searchFiles: FileSearch, max: number, exported: boolean): Promise<PersonTraces> {
   const p = people.find((x) => x.id === id);
-  if (!p) throw new PosError('NOT_FOUND', 'Personne introuvable dans la liste de cet espace.', { id });
+  if (!p) throw new PosError('NOT_FOUND', 'Personne introuvable dans la liste de cet Espace de travail.', { id });
   const names = [p.name, ...p.aliases.map((a) => a.name)];
   const matcher = nameMatcher(names);
   const g = new Gatherer(s, p, matcher);

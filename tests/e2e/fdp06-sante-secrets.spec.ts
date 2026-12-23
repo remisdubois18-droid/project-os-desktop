@@ -69,13 +69,13 @@ test('assistant Projet en ligne : mention de santé et mot de passe sous étique
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace santé');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace santé'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace santé');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace santé'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace santé');
     await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Remplacements', methodKey: 'pret.hybride' });
@@ -94,7 +94,7 @@ test('assistant Projet en ligne : mention de santé et mot de passe sous étique
     config = await api(page, 'providers.get', { id: config.id });
     await api(page, 'providers.enable', { id: config.id, rev: config.rev, consent: true, assistants: ['project'] });
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Remplacements');
     await ongletProjet(page, 'Assistant IA', { exact: true });
