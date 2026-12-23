@@ -201,11 +201,11 @@ export function chartTable(model: ChartModel): { columns: string[]; rows: string
 
 /** Palette fixe (valeurs claires des jetons `--chart-*` de l'écran, `jetons.css`) : le document imprimé est sur fond blanc. */
 export const CHART_PALETTE: Readonly<Record<ChartTone, string>> = {
-  planned: '#4f46e5',
+  planned: '#3a4bd8',
   committed: '#c2620a',
   actual: '#7a4fc4',
   envelope: '#4a5465',
-  progress: '#4f46e5',
+  progress: '#3a4bd8',
 };
 const INK = '#111111';
 const TEXT = '#4a5465';
