@@ -18,6 +18,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   tableau, un clic sur une personne ne montre que ses cartes.
 - Fiche d’une tâche : tout est sous les yeux. Le titre en grand, le statut et ce qui bloque, puis le responsable,
   l’échéance, la priorité, l’étape et les étiquettes, à changer d’un clic. Les commentaires et l’historique sont à droite.
+- Haut des écrans plus léger : le nom de la rubrique est en grand, les boutons d’outils sont plus discrets. Dans les
+  listes, le retard s’écrit en jours et chaque responsable a ses initiales.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
   s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

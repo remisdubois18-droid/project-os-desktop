@@ -29,6 +29,7 @@ import { MilestoneOffWord } from '../milestones/MilestoneWord';
 import { isPointMilestone, milestoneOffDay, milestoneTimelineName, milestoneTimelineTitle } from '../milestones/milestone-marks';
 import { COLUMNS_COPY, COLUMNS_UNREAD, DAYS_UNREAD, NOTHING_DATED, LABELS_COPY, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
 import './timeline-days.css';
+import { MoreHelp } from '../../../components/MoreHelp';
 import { TimelinePrintDialog } from './TimelinePrintDialog';
 import { TIMELINE_PRINT_ENTRY, TIMELINE_PRINT_ENTRY_HINT, TIMELINE_PRINT_WAIT, type TimelinePrintSnapshot } from './timeline-print-messages';
 import { usePlanDays } from './use-plan-days';
@@ -260,9 +261,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </p>
       ) : (
         <>
-          <p className="muted small" data-testid="timeline-days-sentence">
-            {daysSentence(planDays.team.origin)}
-          </p>
+          <MoreHelp label="Que montrent les jours grisés ?" testId="timeline-days-sentence">
+            <p>{daysSentence(planDays.team.origin)}</p>
+          </MoreHelp>
           {planDays.persons === 'failed' && (
             <p className="muted small" role="status" data-testid="timeline-persons-note">
               {PERSONS_FAILED}
