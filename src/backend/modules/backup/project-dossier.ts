@@ -141,10 +141,10 @@ function pieceStateBeforeCopy(root: string, rootPrefix: string, relativePath: st
 }
 
 /** Même relevé pour un contenu gardé par l'application, relu en entier : abîmé, il n'est pas rendu, donc jamais copié. */
-function keptStateBeforeCopy(contents: KeptContents, sha256: string, size: number): DossierPieceState | null {
+async function keptStateBeforeCopy(contents: KeptContents, sha256: string, size: number): Promise<DossierPieceState | null> {
   const found = contents.find(sha256);
   if (found === null) return 'missing';
-  return found.size === size && isWhole(contents, sha256) ? null : 'altered';
+  return found.size === size && (await isWhole(contents, sha256)) ? null : 'altered';
 }
 
 /** Racine lisible (dossier partagé ou dossier de l'espace) : sinon, rien n'est prouvé absent et tout y est « non vérifié ». */
@@ -418,7 +418,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         if (p.before !== null || (p.absolutePath === null && p.kept === undefined)) continue;
         // Relevé de nouveau juste avant la copie : une pièce retirée, changée ou devenue un lien depuis le premier relevé est dite,
         // sans refus de l'export et sans entrée écrite.
-        const again = p.kept === undefined ? pieceStateBeforeCopy(p.root, p.rootPrefix, p.relativePath, p.absolutePath!, p.size) : keptStateBeforeCopy(contents!, p.kept, p.size);
+        const again = p.kept === undefined ? pieceStateBeforeCopy(p.root, p.rootPrefix, p.relativePath, p.absolutePath!, p.size) : await keptStateBeforeCopy(contents!, p.kept, p.size);
         if (again !== null) {
           p.state = again;
           doneBytes += p.size;

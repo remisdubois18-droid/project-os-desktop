@@ -65,10 +65,11 @@ const WHY_MISSING: Record<TrackedProject['place'], string> = {
   workspace: 'Introuvable dans l’Espace de travail.',
 };
 
-/** Ce qu'une sauvegarde publiée contient : tous ses chemins, et ceux qu'elle a pris dans un dossier de projet. */
+/** Ce qu'une sauvegarde publiée contient : tous ses chemins, et ceux qu'elle a pris dans un dossier de projet. `damaged` : originaux abîmés, laissés. */
 export interface WrittenPaths {
   all: ReadonlySet<string>;
   fromFolders: ReadonlySet<string>;
+  damaged?: readonly string[];
 }
 
 /**
@@ -95,6 +96,13 @@ export function watchBackup(db: Db) {
   return {
     hooks: { onSnapshot: () => void (tracked = trackedProjects(db)), onWritten: (paths: WrittenPaths) => void (written = paths) },
     absent: (reports: readonly ProjectFolderBackupReport[] | undefined) => absentFrom(tracked, reports ?? [], written),
+    /** Nombre d'originaux abîmés, laissés hors de la sauvegarde. Le Journal n'en garde que le nombre : un nom y survivrait à l'effacement. */
+    damagedCount: () => written.damaged?.length ?? 0,
+    /** Noms des pièces jointes dont l'original est abîmé. */
+    damagedNames: () =>
+      (written.damaged ?? []).flatMap((sha256) =>
+        db.all<{ name: string }>('SELECT file_name AS name FROM card_files WHERE sha256 = ? UNION SELECT file_name FROM meeting_attachments WHERE sha256 = ?', sha256, sha256).map((r) => r.name),
+      ),
   };
 }
 
