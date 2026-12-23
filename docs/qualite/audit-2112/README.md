@@ -377,6 +377,8 @@ n'est pas déplacée : le son reçu (MP3, M4A…) est décodé par la fenêtre d
 (`decodeAudio.ts`) ; le moteur ne reçoit qu'un son brut 16 bits produit par elle, contrôlé avant d'être écrit
 (`localWavProblem`), avec un modèle vérifié par empreinte. Limite restante, proposée en l'état : ce moteur est un module
 natif, qui ne se charge pas dans une page ; son processus garde les droits du compte.
+Autre limite : la fenêtre qui décode le son est celle de l'application, qui a accès à l'Espace de travail ouvert ; un décodage dans
+une page isolée n'a pas été essayé.
 
 Défauts nouveaux relevés par les chantiers, inscrits dans `docs/STATUS.md` (« Limites connues ») par la vague 5 : Points d'avancement,
 « Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la

@@ -61,6 +61,17 @@ class SealedPageStopped extends Error {
   }
 }
 
+/** Pages créées, pour la fermeture de l'application. */
+const pages = new Set<SealedPage>();
+
+/**
+ * Arrête les lectures en cours et en attente (fenêtre principale fermée, fin de l'application) : une page cachée est une fenêtre
+ * pour Electron, et retiendrait la fermeture jusqu'à son délai. Une lecture demandée ensuite marche de nouveau.
+ */
+export function stopSealedPages(): void {
+  for (const page of pages) page.stop();
+}
+
 /** Une sorte de lecture : à créer une seule fois par processus (le protocole d'une session ne s'enregistre qu'une fois). */
 export class SealedPage {
   private sessionReady: Promise<Session> | null = null;
@@ -70,7 +81,18 @@ export class SealedPage {
   private blocked = 0;
   private script: Buffer | null = null;
 
-  constructor(private readonly config: SealedPageConfig) {}
+  /** Change à chaque arrêt : une lecture demandée avant ne commence pas. */
+  private generation = 0;
+  private abort: (() => void) | null = null;
+
+  constructor(private readonly config: SealedPageConfig) {
+    pages.add(this);
+  }
+
+  stop(): void {
+    this.generation++;
+    this.abort?.();
+  }
 
   /** Requêtes annulées par la session dédiée (essais : preuve que rien n'est sorti). */
   blockedTotal(): number {
@@ -79,7 +101,8 @@ export class SealedPage {
 
   /** Une lecture, après celles déjà demandées ; ne rejette jamais. `modules` : fichiers servis à côté du script de la page. */
   run(input: unknown, modules: Readonly<Record<string, Uint8Array>> = {}, limits: SealedPageLimits = {}): Promise<SealedOutcome> {
-    const run = this.queue.then(() => this.runOne(input, modules, limits)).catch((e: unknown): SealedOutcome => {
+    const generation = this.generation;
+    const run = this.queue.then(() => this.runOne(input, modules, limits, generation)).catch((e: unknown): SealedOutcome => {
       console.warn(`[${this.config.label}] lecture arrêtée : ${e instanceof Error ? e.message : String(e)}`);
       return { ok: false, reason: e instanceof SealedPageStopped ? e.reason : 'stopped' };
     });
@@ -122,8 +145,9 @@ export class SealedPage {
     return this.script;
   }
 
-  private async runOne(input: unknown, modules: Readonly<Record<string, Uint8Array>>, limits: SealedPageLimits): Promise<SealedOutcome> {
+  private async runOne(input: unknown, modules: Readonly<Record<string, Uint8Array>>, limits: SealedPageLimits, generation: number): Promise<SealedOutcome> {
     const ses = await this.isolatedSession();
+    if (generation !== this.generation) throw new SealedPageStopped('stopped', 'application en cours de fermeture');
     const base = `${this.config.scheme}://lecteur/${randomUUID()}/`;
     const page = `${base}index.html`;
     let win: BrowserWindow | undefined;
@@ -169,6 +193,8 @@ export class SealedPage {
       });
       const stopped = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new SealedPageStopped('timeout', 'délai dépassé')), limits.timeoutMs ?? this.config.timeoutMs);
+        this.abort = () => reject(new SealedPageStopped('stopped', 'application en cours de fermeture'));
+        win!.once('closed', () => reject(new SealedPageStopped('stopped', 'fenêtre fermée')));
         wc.once('render-process-gone', (_e, details) => reject(new SealedPageStopped('stopped', `processus de rendu arrêté (${details.reason})`)));
         wc.once('did-fail-load', (_e, code, description) => reject(new SealedPageStopped('stopped', `page non chargée (${code} ${description})`)));
       });
@@ -183,6 +209,7 @@ export class SealedPage {
       wc.send(SEALED_INPUT_CHANNEL, input);
       return { ok: true, value: await Promise.race([result, stopped, memory]) };
     } finally {
+      this.abort = null;
       stopWatch();
       if (timer) clearTimeout(timer);
       for (const url of [...this.served.keys()]) if (url.startsWith(base)) this.served.delete(url);
