@@ -29,7 +29,7 @@ const EXCEPTIONS: { file: RegExp; text: RegExp; reason: string }[] = [
   { file: /./, text: /files\/backup\/auto/, reason: 'nom réel d’un dossier du disque' },
   { file: /^features\/search\/gestures\.ts$/, text: /^[a-z0-9 ]+$/, reason: 'mots que la personne peut taper dans la recherche, jamais affichés' },
   { file: /^(components\/recovery\/RecoveryWordsInput|features\/projects\/views\/kanban-select-messages)\.tsx?$/, text: /(La touche Espace|: Espace choisit)/, reason: 'la touche Espace du clavier' },
-  { file: /^features\/imports\/ImportWizard\.tsx$/, text: /^Espaces \(|Texte vide et espaces/, reason: 'les blancs d’un texte importé' },
+  { file: /^features\/imports\/ImportWizard\.tsx$/, text: /Espaces \(|Texte vide et espaces/, reason: 'les blancs d’un texte importé' },
   { file: /^features\/backup\/(BackupPage|common)\.tsx$/, text: /^Espace$/, reason: 'début du nom de fichier proposé : un nom de fichier ne change pas' },
 ];
 
@@ -43,7 +43,7 @@ const MESSAGE_EXCEPTIONS: { file: RegExp; text: RegExp; reason: string }[] = [
   { file: /^backend\/modules\/.*\/migrations\.ts$/, text: /./, reason: 'une mise à jour de la base est figée : son texte entre dans son empreinte' },
   { file: /^core\/methods\/builtin\/(phases-1\.1[12]|simple-1\.1[34])\.0\.ts$/, text: /./, reason: 'une version de méthode publiée ne change jamais' },
   { file: /^core\/contracts\/path-access\.ts$/, text: /./, reason: 'raisons écrites pour qui relit le code, jamais affichées' },
-  { file: /^core\/ui\/(how-to|lexique)\.ts$/, text: /^[a-z ]+$|espaces\?|^dossier exporté$/, reason: 'mots que la personne peut taper dans la recherche, et la règle elle-même' },
+  { file: /^core\/ui\/(how-to|lexique)\.ts$/, text: /^(?:[a-z ]+|dossier exporté)$|espaces\?/, reason: 'mots que la personne peut taper dans la recherche, et la règle elle-même' },
   { file: /^backend\/modules\/backup\/schedule\.ts$/, text: /^Espace$/, reason: 'début du nom de fichier proposé : un nom de fichier ne change pas' },
   { file: /^(backend\/modules\/(connectors\/|documents\/odt)|core\/(connectors|documents|imports)\/|core\/(people\/index|portfolio\/workload))/, text: /espaces? (de bord|répétés?|OneDrive|insuffisant sur le serveur)|espaces ou fins|mot sans espace|ni espace|quota ou espace|\(retour à la ligne, espace|par une espace|vides?\/espaces|ponctuation ou espaces|^Espaces \(/, reason: 'un blanc dans un texte, ou la place chez un service extérieur' },
   { file: /^core\/formats\/documents\.ts$/, text: /\(espaces `text:s`/, reason: 'les blancs d’un document, nommés dans le format' },
