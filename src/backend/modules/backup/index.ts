@@ -17,6 +17,7 @@ import type { SecretStore } from '../../app/secrets';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
 import { workspacePaths } from '../../workspace/layout';
 import { keepWorkspaceKey, plainDatabase, readKeyFile, resolveWorkspaceKey, stationKeyOf, type WorkspaceKeyFile } from '../../workspace/keys';
+import { readRecoveryKey, type RecoverySecret } from '../../workspace/recovery-key';
 import { checkNewStationFolder, rangesDocumentsInSharedFolder, storeStationFolder } from '../../workspace/station-folder';
 import { prepareExportTarget } from '../../util/export-target';
 import { refuseInsideDirectory } from '../../util/paths';
@@ -25,7 +26,8 @@ import { LONG_WORKSPACE_PATH, systemFailure } from '../../workspace/fs-failure';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
 import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readMeta, restoreArchive, toInfo } from './archive';
-import { peekPosencHeader } from './crypto';
+import { peekPosencHeader, type PosencKeySource } from './crypto';
+import { databaseKeyBySheet } from './sheet';
 import { OperationTracker, cleanStaleTemps, throwIfAborted, yieldToLoop } from './operation';
 import { AuditService } from './audit';
 import { exportData, writePosencExport } from './export';
@@ -371,13 +373,14 @@ export const backupModule: BackendModule = {
     ctx.app.onWorkspaceChanged(() => {
       ctx.app.currentSession?.service<BackupPort>(BACKUP_PORT, (s) => backupPort(ctx, s, ops, (id) => workspaceAutoKey(ctx.secrets, id)));
     });
-    const decrypt = (password: string | undefined) => ({
+    const decrypt = (password: string | undefined, sheet: RecoverySecret | undefined): PosencKeySource => ({
       ...(password !== undefined ? { password } : {}),
+      ...(sheet ? { recovery: sheet } : {}),
       resolveKey: resolveAutoKey(ctx),
     });
     // Clé de la base d'une sauvegarde d'espace chiffré (D-315) : gardée sur ce poste, sinon ouverte par le mot de passe de l'espace saisi.
-    const dbKey = (workspacePassword: string | undefined) => (file: WorkspaceKeyFile, archived: Uint8Array | undefined) =>
-      resolveWorkspaceKey(file, ctx.app.keys, 'sauvegarde', workspacePassword, archived).key;
+    const dbKey = (workspacePassword: string | undefined, sheet: RecoverySecret | undefined) => (file: WorkspaceKeyFile, archived: Uint8Array | undefined) =>
+      sheet && !archived ? databaseKeyBySheet(sheet, file) : resolveWorkspaceKey(file, ctx.app.keys, 'sauvegarde', workspacePassword, archived).key;
     return {
       'backup.create': (p) => {
         // Session qui lance la sauvegarde : le refus n'est expliqué que si c'est encore elle (espace changé entre-temps).
@@ -389,7 +392,7 @@ export const backupModule: BackendModule = {
           // le pont) sans mot de passe est refusé, quel que soit le nom, avant toute écriture. Restent permis : l'appel
           // imbriqué d'un module (archive d'état initial d'un point, `hosting`) et le processus du serveur commun (hors bureau).
           if (p.password === undefined && ctx.app.opts.desktop && s.callInfo().depth === 0) {
-            throw new PosError('VALIDATION', 'Une sauvegarde est toujours chiffrée : choisissez un mot de passe (sans lui le fichier sera illisible, aucune récupération possible).', { destination });
+            throw new PosError('VALIDATION', 'Une sauvegarde est toujours chiffrée : choisissez un mot de passe (sans lui ni clé de secours imprimée, le fichier sera illisible).', { destination });
           }
           refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
           // V-09 : espace repris ailleurs : c'est à l'autre poste de le sauvegarder ; refus avant toute écriture.
@@ -398,7 +401,7 @@ export const backupModule: BackendModule = {
           // instantanés internes (état servi par un point, archive initiale d'un point) sont produits,
           // et jamais sous ce nom — transport interne hors périmètre SEC-01, convention « .zip ».
           if (p.password === undefined && basename(destination).toLowerCase().endsWith(`.${BACKUP_EXTENSION}`)) {
-            throw new PosError('VALIDATION', 'Une sauvegarde « .posbackup » est toujours chiffrée : choisissez un mot de passe (sans lui le fichier sera illisible, aucune récupération possible).', { destination });
+            throw new PosError('VALIDATION', 'Une sauvegarde « .posbackup » est toujours chiffrée : choisissez un mot de passe (sans lui ni clé de secours imprimée, le fichier sera illisible).', { destination });
           }
           // Mot de passe fourni (sauvegarde manuelle, toujours par l'interface) : POSENC ; absent :
           // archive héritée en clair pour les instantanés internes (point de synchronisation, archive
@@ -437,12 +440,14 @@ export const backupModule: BackendModule = {
       'backup.inspect': (p) =>
         ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
           const path = resolve(p.path);
-          const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl, decrypt(p.password), dbKey(p.workspacePassword));
+          const sheet = p.passphrase === undefined ? undefined : readRecoveryKey(p.passphrase);
+          const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl, decrypt(p.password, sheet), dbKey(p.workspacePassword, sheet));
           return { ...toInfo(path, v.manifest, v.encrypted), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks, ...(v.sharedDocuments > 0 ? { sharedDocuments: v.sharedDocuments } : {}) };
         }),
       'backup.restore': (p) =>
         ops.run('restore', 'Restauration', async (ctl) => {
           const directory = resolve(p.directory);
+          const sheet = p.passphrase === undefined ? undefined : readRecoveryKey(p.passphrase);
           // D-461 : jamais dans un dossier du système, la racine d'un disque ou un dossier qui contient le dossier personnel.
           refuseBroadFolder(directory, 'l’espace restauré', 'Rien n’a été restauré.');
           refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
@@ -452,7 +457,7 @@ export const backupModule: BackendModule = {
           // Poste neuf (P4C, D-33) : le dossier peut être donné ici ; contrôlé avant toute restauration, réglé après sa réussite
           // (et seulement si la sauvegarde range bien ses documents dans un dossier partagé).
           const offered = p.documentsFolderPath === undefined ? null : await checkNewStationFolder(p.documentsFolderPath, directory);
-          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null, dbKey(p.workspacePassword));
+          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password, sheet), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null, dbKey(p.workspacePassword, sheet));
           // Clé de la base restaurée (jointe à la sauvegarde ou ouverte par le mot de passe de l'espace) : gardée seulement
           // maintenant que la base restaurée a été ouverte et contrôlée avec elle (D-315, revue I2) ; écrite sur ce poste si
           // l'espace n'a pas de mot de passe, sinon tenue en mémoire pour l'ouverture qui suit (case « Se souvenir sur ce
@@ -462,7 +467,10 @@ export const backupModule: BackendModule = {
           // ce poste ne la prend pas pour une base remplacée (SEC-N02) ; l'ouverture qui suit demande un mot de passe pour la
           // protéger (`WORKSPACE_NOT_PROTECTED`).
           if (!restoredKey && plainDatabase(workspacePaths(r.directory).db)) ctx.app.keys.forgetProtected(r.workspace.id, r.directory);
-          if (restoredKey && r.dbKey && !ctx.app.keys.get(restoredKey.keyId)) {
+          // Sauvegarde ouverte par la clé de secours : le mot de passe de l'espace est oublié. La clé n'est pas tenue ici ; l'espace
+          // restauré s'ouvre avec la même feuille, et un nouveau mot de passe y est demandé.
+          const forgotten = sheet !== undefined && restoredKey !== null && restoredKey.password !== null;
+          if (restoredKey && r.dbKey && !forgotten && !ctx.app.keys.get(restoredKey.keyId)) {
             keepWorkspaceKey(ctx.app.keys, restoredKey, r.dbKey, false);
             if (!ctx.app.keys.remembered(restoredKey.keyId)) ctx.app.holdRestoredKey(restoredKey.keyId);
           }
