@@ -190,7 +190,11 @@ export function RecoverySheetDialog({ replacing, onClose }: { replacing: boolean
             Mot de passe oublié : ouvrez l’espace dans Project OS, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours ». Recopiez les mots dans
             l’ordre et choisissez un nouveau mot de passe.
           </p>
-          <p>Cette feuille ouvre tout l’espace : rangez-la comme la clé d’un coffre.</p>
+          <p>
+            Ordinateur perdu : dans Project OS, choisissez « Restaurer une sauvegarde », puis « Mot de passe oublié ? ». Cette feuille ouvre les sauvegardes
+            faites après sa création.
+          </p>
+          <p>Cette feuille ouvre tout l’espace et ses sauvegardes : rangez-la comme la clé d’un coffre, loin d’elles.</p>
         </section>
       </Modal>
     );
