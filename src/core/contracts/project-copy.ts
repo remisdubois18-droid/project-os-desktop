@@ -309,7 +309,7 @@ export const PROJECT_COPY_PHRASES = {
   altered: 'Ce fichier est abîmé, ou il a été modifié hors de Project OS. Il n’a pas été ouvert.',
   keyDamaged: 'Le fichier de clé de ce dossier est illisible.',
   keyAltered: 'Le fichier de clé de ce dossier a été modifié hors de Project OS. Il n’a pas été utilisé.',
-  keyCrowded: 'Le fichier de clé de ce dossier contient trop d’anciennes clés. Il n’a pas été repris.',
+  keyCrowded: 'Le fichier de clé de ce dossier contient trop d’anciennes clés. Il n’a pas été repris. Ramenez le projet dans l’Espace de travail, puis rangez-le de nouveau : il aura une clé neuve.',
   keyRefused: 'Le fichier de clé de ce dossier n’est pas celui de cet Espace de travail. Il n’a pas été utilisé.',
 } as const;
 export type ProjectCopyReason = keyof typeof PROJECT_COPY_PHRASES;

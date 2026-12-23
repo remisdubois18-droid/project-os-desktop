@@ -217,7 +217,7 @@ export async function keyFileWithPassword(file: ProjectKeyFile, ring: ProjectKey
 }
 
 const closePrevious = (h: Head, key: Buffer, keys: readonly [string, Buffer][]): ProjectKeyFile['previous'] => {
-  if (keys.length > PROJECT_KEY_MAX_PREVIOUS) throw new PosError('VALIDATION', `La clé de ce projet a déjà été changée ${PROJECT_KEY_MAX_PREVIOUS} fois. Elle ne peut plus l’être ici. Ramenez le projet dans l’Espace de travail, puis rangez-le de nouveau : il aura une clé neuve.`);
+  if (keys.length > PROJECT_KEY_MAX_PREVIOUS) throw new PosError('VALIDATION', `Le fichier de clé de ce projet garde déjà ${PROJECT_KEY_MAX_PREVIOUS} anciennes clés. Il ne peut plus en recevoir. Ramenez le projet dans l’Espace de travail, puis rangez-le de nouveau : il aura une clé neuve.`);
   return keys.map(([keyId, previous]) => ({ keyId, ...closeKey(previousKek(h, key, keyId), previous, previousAad(h, keyId)) }));
 };
 

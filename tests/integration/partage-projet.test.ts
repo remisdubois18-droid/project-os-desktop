@@ -2,7 +2,7 @@
  * D-485, chantier `reprise-projet`, demande B : mot de passe d'un projet et « Changer la clé du projet ». Vrais Espaces de travail, vrai
  * dossier temporaire. Les mots de passe sont des valeurs d'essai.
  */
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -232,6 +232,20 @@ describe('changer la clé du projet', () => {
     await projectKeysOf(alice.requireSession()).renew(projectId, null);
     expect(await state()).toMatchObject({ status: 'behind', late: false });
     expect(await update()).toMatchObject({ status: 'upToDate' });
+  });
+
+  it('copie faite avec la nouvelle clé disparue, et la suivante coupée : toujours pas « à jour »', async () => {
+    await changeKey(null);
+    const fresh = copies().find((n) => closedWith([n])[0] === keyInFolder())!;
+    rmSync(join(folder, '.project-os', fresh));
+    COPY_HOOKS.step = (_step, path) => {
+      if (path.includes('copie-')) throw Object.assign(new Error('essai de coupure'), { code: 'EIO' });
+    };
+    await update();
+    expect(sql(alice, 'SELECT head_event FROM project_copy_folders')).toEqual([{ head_event: null }]);
+    delete COPY_HOOKS.step;
+    expect(await update()).toMatchObject({ status: 'upToDate' });
+    expect(closedWith()).toContain(keyInFolder());
   });
 
   it('plus de 32 changements : le projet se reprend encore ailleurs', async () => {

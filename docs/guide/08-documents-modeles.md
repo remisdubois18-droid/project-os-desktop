@@ -616,8 +616,7 @@ Les copies faites ensuite ne s’ouvrent plus avec l’ancien mot de passe. Les 
 elle. Votre espace et sa feuille de secours ouvrent toujours le projet. Une personne qui garde une ancienne sauvegarde de votre espace, et son mot
 de passe, peut encore ouvrir ce projet : pour elle, seul l’accès au dossier compte.
 
-**« La clé du projet a changé », à l’ouverture d’un dossier.** Des copies ne s’ouvrent pas : l’ancienne clé est encore dans le dossier, ou y a été
-remise. Il peut manquer des changements récents. Demandez à la personne qui tenait le projet. Si vous le reprenez, changez ensuite sa clé.
+**Des copies « faites avec une autre clé », à l’ouverture d’un dossier.** L’ancienne clé du projet a pu être remise dans le dossier. Il peut manquer des changements récents. Demandez à la personne qui tenait le projet. Si vous le reprenez, changez ensuite sa clé.
 
 **Les documents, comptes rendus et pièces jointes du dossier se lisent sans mot de passe** : seuls les droits d’accès au dossier les protègent.
 

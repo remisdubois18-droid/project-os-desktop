@@ -390,7 +390,11 @@ export class ProjectCopies {
       staying = await this.sweepAside(dir, folder, ring, check);
       let last = await this.look(dir, folder, ring, check);
       // Clé du projet changée depuis : cette copie se lit encore, mais une autre est faite, que la nouvelle ferme.
-      if (last !== null && (await this.closedBefore(dir, last, ring))) last = null;
+      if (last !== null && (await this.closedBefore(dir, last, ring))) {
+        last = null;
+        // Noté avant de la faire : interrompue, l'écran ne dira pas « à jour ».
+        if (this.folderRow(folderId)?.head_event != null) await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET head_event = NULL WHERE folder_id = ?', folderId));
+      }
       check();
       if (last !== null && last.head_event === this.headOf(projectId)) {
         if (!asked || (await this.stillWhole(dir, last, ring, check))) {
