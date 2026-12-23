@@ -4,7 +4,7 @@ import { PROJECT_COPY_WAITS, type ProjectCopyState } from '../../src/core/contra
 import * as texts from '../../src/renderer/features/projectfolder/copy-texts';
 import * as share from '../../src/renderer/features/projectfolder/share-texts';
 
-const base: ProjectCopyState = { projectId: 'p', status: 'upToDate', copyAt: 'HIER', waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, sharing: { password: false, waiting: false, dropped: false }, running: false, aside: { leaves: false, stays: [] } };
+const base: ProjectCopyState = { projectId: 'p', status: 'upToDate', copyAt: 'HIER', waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, versions: { total: 0, left: 0, unfit: 0, absent: 0 }, sharing: { password: false, waiting: false, dropped: false }, running: false, aside: { leaves: false, stays: [] } };
 const date = (iso: string) => iso;
 const other = { fileId: 'f', at: 'HIER', by: 'Bruno' };
 const waits = Object.entries(PROJECT_COPY_WAITS).map(([cause, message]) => ({ ...base, status: 'waiting', waiting: { cause, message, since: 'HIER' } }) as unknown as ProjectCopyState);
@@ -18,6 +18,7 @@ const all = [
   ...lines,
   texts.copyLine({ ...base, running: true }, date),
   texts.LATE,
+  ...[1, 3].flatMap((total) => [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]].map(([left, unfit, absent]) => texts.versionsLine({ ...base, versions: { total, left: left!, unfit: unfit!, absent: absent! } })!)),
   ...texts.othersLines({ ...base, others: [other as never] }, date),
   texts.lostLine('HIER', true),
   texts.lostLine('HIER', false),

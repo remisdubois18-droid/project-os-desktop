@@ -130,9 +130,20 @@ export class ProjectKeys {
   /* ------------------------------------------------------------------ Dossier montré, pas encore à ce projet ici */
 
   /** Trousseau de la base pour ce dossier, qu'elle le tienne encore ou l'ait tenu. */
-  private knownRing(folderId: string): ProjectKeyring | null {
+  knownRing(folderId: string): ProjectKeyring | null {
     const row = this.row(folderId);
     return row && this.opened(row).ring;
+  }
+
+  /** Trousseaux des autres dossiers que ce projet a eus, ou du même sous un ancien rattachement. Celui qui est illisible n'arrête rien. */
+  otherRings(projectId: string, folderId: string): ProjectKeyring[] {
+    return this.s.db.all<{ id: string }>('SELECT folder_id AS id FROM project_copy_keys WHERE project_id = ? AND folder_id <> ? AND key_file IS NOT NULL ORDER BY folder_id', projectId, folderId).flatMap(({ id }) => {
+      try {
+        return this.knownRing(id) ?? [];
+      } catch {
+        return [];
+      }
+    });
   }
 
   /**

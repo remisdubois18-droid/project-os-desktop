@@ -547,7 +547,8 @@ donner un dossier, où vous voulez : sur le PC, sur un serveur ou dans un dossie
 - Un compte rendu modifié ou effacé dans le dossier ne change rien dans Project OS, et n’est pas récrit.
 - Si le dossier est absent quand vous validez un compte rendu, la validation se fait. Le fichier est écrit au retour du dossier.
 - Vos fichiers déjà présents ne sont ni remplacés, ni déplacés, ni effacés.
-- Les anciennes versions des documents restent dans l’Espace de travail pour l’instant, chiffrées.
+- Les anciennes versions des documents restent dans l’Espace de travail, chiffrées. Le dossier en reçoit une copie, qui ne se lit pas sans
+  Project OS.
 - Fermez Word avant de déplacer un projet : un document ouvert est nommé, et rien ne commence.
 
 | Ce que vous voyez | Que faire |
@@ -582,6 +583,9 @@ en entier celle du dossier. Les trois dernières sont gardées.
 - **Elle ne remplace pas une sauvegarde** : elle ne contient que ce projet, et pas tout (point suivant).
 - Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.
 - Dossier absent : vous travaillez comme d’habitude. La copie se fait au retour du dossier.
+
+**Anciennes versions des documents.** Elles suivent la copie, peu à peu, chacune dans un fichier chiffré à part. La carte dit combien y sont
+déjà. Un document supprimé définitivement les emporte. Celles qui étaient dans le dossier des documents commun y restent, sans être copiées ici. Le dossier grossit donc avec le temps : il garde tout l’historique des documents.
 
 | Ce que vous voyez | Ce que cela veut dire |
 | --- | --- |
@@ -638,7 +642,8 @@ prouver que vous pouvez l’ouvrir.
    vous le reprenez : c’est écrit au Journal.
 
 Vos fichiers ne bougent pas : ils restent dans le dossier. **Ne reviennent pas** : le son, les transcriptions, les notes privées, les temps passés,
-les affectations, les taux, et les anciennes versions des documents. Les fiches de personnes, les jours de travail, les modèles, les connexions et
+les affectations et les taux. Les anciennes versions des documents reviennent du dossier dans les minutes qui suivent ; celles que l’autre
+ordinateur n’avait pas encore copiées y restent, et l’écran dit combien. Les fiches de personnes, les jours de travail, les modèles, les connexions et
 les extensions se règlent sur chaque ordinateur.
 
 **Le projet a changé des deux côtés ?** Les deux suites sont montrées côte à côte, avec leurs dates et ce que chacune a de plus. Vous choisissez

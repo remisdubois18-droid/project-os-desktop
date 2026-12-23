@@ -7,7 +7,7 @@ export const CARD_TITLE = 'Dossier du projet';
 export const TAKEN_ELSEWHERE = 'Dossier repris ailleurs';
 export const IN_WORKSPACE = 'Ce projet est rangé dans l’Espace de travail.';
 export const CHOOSE_HINT = 'Vous pouvez lui donner son propre dossier, où vous voulez. Ses documents, comptes rendus et pièces jointes s’y ouvriront même sans Project OS.';
-export const OLD_VERSIONS = 'Les anciennes versions des documents restent dans l’Espace de travail.';
+export const OLD_VERSIONS = 'Les anciennes versions des documents restent dans l’Espace de travail. Le dossier en reçoit une copie, qui ne se lit pas sans Project OS.';
 export const READABLE_BY_ALL = 'Toute personne qui a accès à ce dossier pourra lire les documents, les comptes rendus validés et les pièces jointes du projet.';
 export const BRING_BACK_LINES = [
   'Les documents et les pièces jointes seront copiés dans l’Espace de travail, contrôlés, puis retirés du dossier.',

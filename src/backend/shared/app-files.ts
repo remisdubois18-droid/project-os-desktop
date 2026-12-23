@@ -3,17 +3,17 @@
  * nom, jamais atteints à travers un lien mis à la place de ce sous-dossier. Une copie se pose en deux gestes, pour que la partie locale
  * contrôle encore, juste avant de la publier, que le dossier est à ce projet.
  */
-import { link, lstat, opendir, rename, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { link, lstat, mkdir, opendir, rename, rmdir, unlink } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
-import { mayBeAppFile } from '../../core/contracts/project-copy';
+import { mayBeAppFile, PROJECT_VERSIONS_DIR } from '../../core/contracts/project-copy';
 import { PROJECT_FOLDER_CAUSES } from '../../core/contracts/project-folder';
 import { removeTemporary, TEMP_SUFFIX } from '../util/temp-files';
 import { copyToNew, openFile } from './files-io';
 import { codeOf, ensureDir, isAbsent, lstatOrNull } from './marker';
 import type { Tick } from './tick';
 
-/** Fichier de `.project-os/` ; `dir` : ce sous-dossier. */
+/** Fichier de `.project-os/` ; `dir` : ce sous-dossier, ou celui des anciennes versions qu'il contient. */
 export interface AppFile {
   dir: string;
   name: string;
@@ -21,9 +21,12 @@ export interface AppFile {
 
 const notAFolder = (path: string): PosError => new PosError('VALIDATION', PROJECT_FOLDER_CAUSES.notAFolder.message, { cause: 'notAFolder', path });
 export async function requireDir(dir: string): Promise<void> {
-  const st = await lstatOrNull(dir);
-  if (st !== null && !st.isDirectory()) throw notAFolder(dir);
+  for (const path of isVersionsDir(dir) ? [dirname(dir), dir] : [dir]) {
+    const st = await lstatOrNull(path);
+    if (st !== null && !st.isDirectory()) throw notAFolder(path);
+  }
 }
+const isVersionsDir = (dir: string): boolean => basename(dir) === PROJECT_VERSIONS_DIR;
 
 export interface AppFiles {
   /** Noms que l'application emploie ; un double fait par une synchronisation n'en est pas un. */
@@ -40,8 +43,10 @@ export async function listAppFiles({ dir, forMs }: { dir: string; forMs: number 
   const found: AppFiles = { names: [], others: 0, more: false };
   const until = Date.now() + forMs;
   try {
-    for await (const { name } of await opendir(dir)) {
+    for await (const entry of await opendir(dir)) {
+      const { name } = entry;
       tick.alive();
+      if (name === PROJECT_VERSIONS_DIR && entry.isDirectory()) continue;
       if (Date.now() > until) return { ...found, more: true };
       if (mayBeAppFile(name) || name.endsWith(TEMP_SUFFIX)) found.names.push(name);
       else found.others += 1;
@@ -76,6 +81,10 @@ export async function readStart({ dir, name, max }: AppFile & { max: number }, t
 /** Écrit `source`, fichier du poste, sous le nom provisoire `temp`, vidé sur le disque. `.project-os/` est créé s'il manque. Rend son empreinte. */
 export async function stageAppFile({ source, folder, dir, temp }: { source: string; folder: string; dir: string; temp: string }, tick: Tick): Promise<string> {
   if (!(await ensureDir(folder, 'app'))) throw notAFolder(dir);
+  if (isVersionsDir(dir)) {
+    await mkdir(dir).catch((e: unknown) => (codeOf(e) === 'EEXIST' ? undefined : Promise.reject(e as Error)));
+    await requireDir(dir);
+  }
   tick.alive();
   const copied = await copyToNew(source, join(dir, temp), tick);
   if (copied === null) throw new PosError('INTERNAL', 'Le fichier à déposer n’est plus sur ce poste.');
@@ -116,6 +125,16 @@ export async function dropAppFile({ dir, name }: AppFile, tick: Tick): Promise<b
     if (isAbsent(e)) return false;
     throw e;
   }
+}
+
+/** Retire le sous-dossier des anciennes versions, s'il est vide. */
+export async function leaveVersionsDir({ dir }: { dir: string }, tick: Tick): Promise<null> {
+  if (!isVersionsDir(dir)) return null;
+  await requireDir(dir);
+  tick.alive();
+  // Un dossier qui garde un fichier n'est pas vide : le système refuse de le retirer.
+  await rmdir(dir).catch(() => undefined);
+  return null;
 }
 
 /** Change de nom ce qui occupe la place d'un fichier de l'application, quoi que ce soit : lien, dossier ou fichier trop gros. */

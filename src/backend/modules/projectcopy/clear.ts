@@ -15,6 +15,7 @@ import { parseKeyFile } from './key-file';
 import type { ProjectKeys } from './keys';
 import { isUnbelievable, sealedHeaderOf } from './reread';
 import { ProjectStore, type AppDir, type StoreTarget } from './store';
+import { withdrawFormerVersions, withdrawVersions } from './versions';
 
 export interface Withdrawn {
   /** À reprendre plus tard : fichier tenu par un autre logiciel, dossier coupé au milieu. */
@@ -69,6 +70,9 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
       }
       // Trop rempli pour être vu en entier : le reste est repris plus tard.
       if (found.more) left.push(PROJECT_FOLDER_DIRS.app);
+      const versions = await withdrawVersions(s, access, dir, target, { erased: true });
+      left.push(...versions.left);
+      others += versions.others;
       return;
     }
     // Ce dossier a pu être rattaché plusieurs fois à ce projet : toutes ses lignes comptent.
@@ -81,13 +85,16 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
         if (left.length === before) await access.write(() => s.db.run('DELETE FROM project_copies WHERE file_id = ?', c.file_id));
       }
     }
+    const versions = await withdrawVersions(s, access, dir, target, { erased: false, ids, ringOf: (id) => keys.knownRing(id) });
+    left.push(...versions.left);
     const present = await dir.list();
     if (present.more) {
       // Trop rempli pour être vu en entier : une copie inconnue peut y être, la clé reste.
       left.push(PROJECT_FOLDER_DIRS.app);
       return;
     }
-    const kept = new Set<string>();
+    // Une version laissée là ne s'ouvrirait plus sans la clé.
+    const kept = new Set<string>(versions.others > 0 ? ids : []);
     for (const name of present.names) if (parseProjectCopyName(name) && !left.includes(name)) kept.add((await sealedHeaderOf(dir, name).catch(() => null))?.folderId ?? target.folder_id);
     for (const id of ids) {
       if (left.length > 0 || kept.has(id)) continue;
@@ -100,7 +107,7 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
     if (holder !== null && rows.some((r) => r.id === holder.folderId && r.own_tag === holder.stationTag)) await drop(dir, PROJECT_HOLDER_FILE, sha256Hex(bytes as Buffer));
     if (left.length > 0) return;
     const now = await dir.list();
-    others = now.others + now.names.filter((name) => !name.endsWith(TEMP_SUFFIX)).length;
+    others = versions.others + now.others + now.names.filter((name) => !name.endsWith(TEMP_SUFFIX)).length;
     // Des fichiers de ce projet y restent : le dossier reste connu. Sans sa fiche, un effacement définitif n'y passera pas et le dira ; avec un
     // nouveau rattachement, si.
     if (kept.size === 0) await access.write(() => ids.forEach((id) => s.db.run('DELETE FROM project_copy_folders WHERE folder_id = ?', id)));
@@ -111,16 +118,19 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
 
 /**
  * « Retirer les anciennes copies » : fichiers laissés par d'anciens rattachements de ce dossier à ce projet, une fois la copie d'aujourd'hui
- * relue. La personne l'a demandé : ils partent, posés ici ou non.
+ * relue. La personne l'a demandé : ils partent, posés ici ou non. `false` : des versions de documents y restent, avec leur clé, faute d'être
+ * sûres dans l'Espace de travail.
  */
-export async function withdrawFormer(s: WorkspaceSession, dir: AppDir, target: StoreTarget): Promise<void> {
+export async function withdrawFormer(s: WorkspaceSession, access: FolderAccess, keys: ProjectKeys, dir: AppDir, target: StoreTarget): Promise<boolean> {
+  const kept = await withdrawFormerVersions(s, access, dir, target, (id) => keys.otherRings(target.project_id, target.folder_id).find((ring) => ring.folderId === id) ?? null);
   for (const name of (await dir.list()).names) {
     if (name === projectKeyFileName(target.folder_id) || !(folderIdOfKeyFile(name) !== null || parseProjectCopyName(name))) continue;
     if (parseProjectCopyName(name)) {
       const header = await sealedHeaderOf(dir, name).catch((e: unknown) => (isUnbelievable(e) ? null : Promise.reject(e as Error)));
       if (header === null || header.projectId !== target.project_id || header.folderId === target.folder_id) continue;
-    } else if (!(await ownedBy(dir, name, target))) continue;
-    if (s.isClosed) return;
+    } else if (kept === null || kept.has(folderIdOfKeyFile(name)!) || !(await ownedBy(dir, name, target))) continue;
+    if (s.isClosed) return true;
     await dir.remove(name, null);
   }
+  return kept?.size === 0;
 }

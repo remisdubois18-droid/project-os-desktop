@@ -455,6 +455,8 @@ const INTEGRATED: Record<string, string> = {
   'projectcopy.0004_aside_contents': '36d3560ece7fa9d408b95d00e525a0d4d58661dd217b2120239aefcc6ab546cc',
   // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
   'projectcopy.0005_renewal': 'cf7cbb244b2c8d22a225cfa5a8bce82ef82c7f79eec3eb911534138e48679c68',
+  // D-500, magasin-chiffre, troisième demande : anciennes versions des documents déposées dans le dossier.
+  'projectcopy.0006_versions': '8570cd3cd9bd8a4c05d9f6461cbc99768bb90169a24fc8f19efef9c1f9bb0f39',
 };
 
 /**
