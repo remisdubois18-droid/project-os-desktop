@@ -758,7 +758,7 @@ export class ScheduleRunner {
       if (seen === 'unreadable' && copy !== null && (copy.doubts ?? 0) < SETTLE_DOUBTS) {
         // Tenue par un antivirus, par exemple : ni comptée ni refaite tant qu'on peut encore le savoir.
         copy.doubts = (copy.doubts ?? 0) + 1;
-        throw new PosError('CONFLICT', `${failure} La précédente vient d’arriver dans le dossier, mais un autre programme la tient ouverte ou vos droits ne permettent pas de la lire. Nouvel essai automatique.`, { path: join(copy.directory, copy.name) });
+        throw new PosError('CONFLICT', `${failure} La précédente vient d’arriver dans le dossier, mais un autre programme la tient ouverte ou le dossier en refuse la lecture. Nouvel essai automatique.`, { path: join(copy.directory, copy.name) });
       }
       if (seen !== 'unreadable') arrived = seen;
     } else if (reserved !== null && !this.places.isAway(reserved)) {
