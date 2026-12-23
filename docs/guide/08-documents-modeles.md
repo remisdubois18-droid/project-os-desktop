@@ -176,7 +176,8 @@ statut ; reliée aux décisions avec le filtre « Tous », elle reprend aussi le
 arrière prévu, réserves, visas ; la décision « go » ou « no-go », sa date et les signataires sont saisis par une personne,
 jamais préremplis ni reliés par le nom). Chaque emplacement doit être relié avant de publier. Dans la version la plus récente de chaque méthode
 fournie ou prête à l’emploi (sauf « Tableau libre »), le type « Document » porte l’objet, la version, la fenêtre, les participants,
-le retour arrière et les réserves du procès-verbal, ainsi que les rubriques du dossier d’exploitation : tout est facultatif. La
+le retour arrière et les réserves du procès-verbal, ainsi que les rubriques du dossier d’exploitation : tout est facultatif. (Dans
+« Services et changements » et « Kanban », le service remis se remplit dans la Fiche projet.) La
 décision, sa date et les signataires n’ont pas de champ : reliez-les à **À rédiger dans le document** (voir plus bas) ou ajoutez
 ces champs dans **Studio** (sur une copie de la méthode). « Services et changements », la Méthode simple et la Méthode par phases
 ont aussi un type « Mise en production », repris dans le tableau du procès-verbal ; ailleurs, ce tableau se remplit à la main.
@@ -190,8 +191,8 @@ la rubrique, et la fenêtre **Générer un document** propose **Créer une note 
 la **Fiche projet** reprises par le document sont vides, la fenêtre les nomme : **Remplir la fiche projet** ouvre la fiche, la
 section concernée (par exemple « Cadrage ») dépliée ; **Générer quand même** les laisse signalées à compléter dans le document.
 La fenêtre **Générer un document** ne s’ouvre que si la génération vous demande une saisie (signataires d’un procès-verbal à
-vérifier, champ obligatoire du document, champs du document que le modèle reprend, comme ceux du dossier d’exploitation de la
-Méthode simple ou des méthodes prêtes à l’emploi). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
+vérifier, champ obligatoire du document, champs du document que le modèle reprend, comme ceux du procès-verbal de mise
+en production et du dossier d’exploitation). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
 la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écrire, et dit quoi faire dans **Modèles de documents**.
 
 **Le livrable et son jalon.** Quand la méthode du projet a un type « Livrable » (Méthode par phases, par exemple),
@@ -210,7 +211,7 @@ support comme relecteur, puis « Inscrire le visa reçu de … », avec la date 
 source.
 
 Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
-(les sections libres de la note de cadrage, la fenêtre ou le retour arrière du procès-verbal de mise en production, le
+(les sections libres de la note de cadrage, les pièces à remettre du dossier d’exploitation, le
 responsable d’une méthode sans champ « chef de projet »…) est relié à **À rédiger dans le document** : il reste toujours
 vide à la génération, marqué au nom de sa section (« À rédiger : contexte »), n’est jamais rempli par une
 donnée du projet et n’est jamais comparé aux données (aucun écart) ; le compte rendu de génération nomme les **sections à
