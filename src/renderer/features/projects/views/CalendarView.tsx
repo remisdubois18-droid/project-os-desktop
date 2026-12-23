@@ -9,7 +9,8 @@ import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { Button } from '../../../components/ui';
-import { overdueIds } from '../../../components/overdue';
+import { Sign } from '../../../components/icons';
+import { LateWords, blockedWords, overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { dateOf, typeColor } from './common';
@@ -51,6 +52,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   }, [ctx.project.id, view.key]);
   // Retard : règle du noyau (R1).
   const late = useMemo(() => overdueIds(def, ctx.items, today), [def, ctx.items, today]);
+  const blocked = useMemo(() => blockedWords(def, ctx.items, today), [def, ctx.items, today]);
   // Glisser une date (BAO-26, étape 3) : gestionnaires et message rendus par `calendar-move/`.
   const move = useCalendarMove(ctx);
 
@@ -110,16 +112,21 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
               <li key={i.id} data-item-ref={i.ref}>
                 <button
                   type="button"
-                  className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}`}
+                  className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}
                   style={{ borderLeftColor: typeColor(def, i.typeKey) }}
                   onClick={() => ctx.openItem(i.id)}
                   {...move.chipProps(i)}
-                  title={`${i.ref} — ${i.title}${late.has(i.id) ? ' (en retard)' : ''}`}
+                  title={`${i.ref} — ${i.title}${blocked.has(i.id) ? ` (${blocked.get(i.id)!.toLowerCase()})` : ''}${late.has(i.id) ? ' (en retard)' : ''}`}
                 >
                   {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
-                  {late.has(i.id) && <span className="overdue-word" data-overdue="true">En retard </span>}
+                  {blocked.has(i.id) && <span className="blocked-word" data-blocked="true"><Sign kind="blocked" />{blocked.get(i.id)} </span>}
+                  {late.has(i.id) && (
+                    <span className={blocked.has(i.id) ? 'sr-only' : 'overdue-word'} data-overdue="true">
+                      <LateWords due={iso} today={today} />{' '}
+                    </span>
+                  )}
                   <MilestoneWord def={def} typeKey={i.typeKey} />
-                  <span className="ref">{i.ref}</span> {i.title}
+                  <span className="ref">{i.ref}</span> <span className="calendar-chip-title">{i.title}</span>
                 </button>
               </li>
             );
@@ -218,6 +225,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           items={byDate.get(openDay) ?? []}
           def={def}
           late={late}
+          blocked={blocked}
           onClose={closeDialog}
           onOpenItem={(id) => {
             setPendingItem(id);

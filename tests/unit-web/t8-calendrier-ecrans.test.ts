@@ -21,7 +21,7 @@ afterEach(() => resetDisplayMemory());
 
 describe('fenêtre « +N autres »', () => {
   const render = (items: Item[], late: string[] = []) =>
-    renderToStaticMarkup(createElement(CalendarDayDialog, { iso: '2026-11-05', items, def, late: new Set(late), onClose: () => undefined, onOpenItem: () => undefined }));
+    renderToStaticMarkup(createElement(CalendarDayDialog, { iso: '2026-11-05', items, def, blocked: new Map<string, string>(), late: new Set(late), onClose: () => undefined, onOpenItem: () => undefined }));
   it('un titre « Jeudi 5 novembre : 3 éléments » et tous les éléments, chacun un bouton', () => {
     const html = render([item(1, 'Un'), item(2, 'Deux'), item(3, 'Trois')]);
     expect(html).toContain('Jeudi 5 novembre : 3 éléments');
@@ -50,7 +50,7 @@ describe('câblage du Calendrier (sources)', () => {
     expect(calendarSource).toContain('const offset = (first.getDay() + 6) % 7;');
     expect(calendarSource).toContain('Array.from({ length: 42 }');
     expect(calendarSource).toContain('data-date={iso}');
-    expect(calendarSource).toContain("En retard </span>");
+    expect(calendarSource).toContain("<LateWords due={iso} today={today} />");
   });
   it('« +N autres » est un bouton dont le nom accessible contient le texte visible', () => {
     expect(calendarSource).toMatch(/<button type="button" className="calendar-more" aria-label=\{moreName\(/);
