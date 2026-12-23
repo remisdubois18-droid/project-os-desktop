@@ -82,14 +82,14 @@ fonctionne sans réseau.
   le dossier temporaire de ce poste ; elle part à la fermeture de l’espace. Un original de pièce abîmé n’empêche
   pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Les fichiers d’avant
   cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’espace.
-  Vous pouvez travailler ou fermer pendant ce temps : le reste se fait à l’ouverture suivante, et le journal dit combien l’ont
-  été. Quatre limites :
+  Vous pouvez travailler ou fermer pendant ce temps : le reste se fait à l’ouverture suivante. Le journal le note à la fin, avec le
+  nombre de fichiers. Quatre limites :
   - un ancien fichier modifié ou abîmé reste tel quel, à sa place, et paraît dans « Fichiers à vérifier » ;
   - avec un dossier des documents commun, les versions qui y sont rangées restent lisibles par toute personne qui a accès à ce dossier ;
   - dans un espace **sans mot de passe**, la clé se lit dans l’espace : ces fichiers ne sont protégés que par les droits du dossier ;
   - effacer un ancien fichier ne nettoie pas le disque : seul le chiffrement du disque (BitLocker) couvre les traces qui restent.
 - **Fichiers gardés sans usage.** Un fichier gardé que plus rien ne cite n’est jamais supprimé tout seul. Cela arrive après un arrêt brutal,
-  ou quand vous revenez à une sauvegarde plus ancienne : le travail fait après elle est encore là. La page **Sauvegarde**,
+  ou quand le dossier de l’espace a été remis à un état plus ancien, par OneDrive par exemple : le travail fait depuis est encore là. La page **Sauvegarde**,
   sous **Autres gestes**, en montre le nombre et la taille après un jour. **Supprimer…** les efface **définitivement**, après une confirmation :
   ils ne sont dans aucune sauvegarde. Un fichier qu’une donnée de l’espace cite encore est gardé, et l’écran le dit.
 - **Ouverture rapide, quel que soit le volume.** À l’ouverture, l’application regarde seulement si chaque

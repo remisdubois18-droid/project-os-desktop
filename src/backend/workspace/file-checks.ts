@@ -52,7 +52,8 @@ export class VerifiedFiles {
   private loaded = false;
   constructor(private readonly file: string | null) {}
 
-  private load(): void {
+  /** Appelée à chaque ouverture : une mémoire d'avant les marques est retirée, même quand l'ouverture ne s'en sert pas. */
+  load(): void {
     if (this.loaded) return;
     this.loaded = true;
     if (!this.file) return;
@@ -197,6 +198,17 @@ export function pruneDamagedFiles(db: Db): void {
   const state = progress.get(db);
   if (state) state.generation++;
 }
+
+/** Le passage au chiffré vient de relire ce contenu en entier dans le magasin : une copie qu'il a refaite n'est plus à vérifier. */
+export function forgetRepaired(db: Db, directory: string, sha256: string): void {
+  const list = damagedFilesOf(db);
+  const kept = list.filter((p) => p.sha256 !== sha256 || !isInStore(lookAtFile(db, directory, p)));
+  if (kept.length === list.length) return;
+  setDamagedFiles(db, kept);
+  const state = progress.get(db);
+  if (state) state.generation++;
+}
+const isInStore = (looked: LookedFile): boolean => looked.kind === 'file' && keptAt(looked.path) !== null;
 
 /** Empreinte d'un fichier lue par blocs de 1 Mio, sans bloquer la partie locale (lecture asynchrone). */
 async function hashAsync(path: string, isStopped: () => boolean): Promise<string | null> {

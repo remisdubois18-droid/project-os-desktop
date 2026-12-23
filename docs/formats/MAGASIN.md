@@ -71,10 +71,13 @@ contenu cité et encore en clair dans l'Espace de travail :
    chiffrée est relue en entier, et refaite si elle est abîmée ;
 2. le provisoire est relu et comparé ;
 3. l'application au repos (aucun appel de l'écran, aucune sauvegarde, aucun lot), la citation est relue, puis le nom est donné ;
-4. les fichiers en clair sont retirés, s'ils n'ont pas changé, puis les dossiers restés vides.
+4. le nom est vidé sur le disque, au mieux de ce que le système permet, puis les fichiers en clair sont retirés, s'ils n'ont pas changé, avec les
+   dossiers restés vides.
 
-Aucun avancement n'est noté. Un fichier modifié, un lien, ou un fichier que rien ne cite reste à sa place. Le Journal reçoit une ligne avec le nombre
-(`files_sealed`) ; un échec, une ligne du journal technique (`FILES_NOT_SEALED`).
+Aucun avancement n'est noté. Un fichier modifié, un lien, ou un fichier que rien ne cite reste à sa place. Un fichier refusé (antivirus, secteur illisible) n'arrête pas
+les suivants : il est repris deux fois, puis à l'ouverture suivante. Un disque plein ou un Espace de travail repris ailleurs arrêtent le passage. À la
+fin, le Journal reçoit une ligne avec le nombre de fichiers (`files_sealed`), ceux de cette ouverture seulement ; ce qui reste va au journal technique
+(`FILES_NOT_SEALED`).
 
 ## Ce que rien ne cite
 

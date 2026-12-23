@@ -79,14 +79,14 @@ import {
   type Purpose,
   type Walk,
 } from '../util/ancestry';
-import { removeTreeSync, requireConfinedPath } from '../util/files';
+import { removeTreeSync, renameWithRetrySync, requireConfinedPath, syncDirectory } from '../util/files';
 import { closeSync as closeSource, fstatSync as statSource, openSync as openSource, readAsync as readSource } from '../util/fs';
 import { sha256File } from '../util/hash';
 import { attachKeptSource, keptPath, type KeptReader, type KeptSource } from '../util/kept-files';
 import { LENT_PREFIX, PrivateDir, removeWhatCan } from '../util/private-dir';
 import { releaseBlock } from '../util/sealed-blocks';
 import type { ContentsKey } from '../workspace/contents-key';
-import { isAltered, UNREADABLE, type KeptContents, type UncitedFile } from '../workspace/kept-contents';
+import { isAltered, UNREADABLE, type KeptContents, type SealedPlaces, type UncitedFile } from '../workspace/kept-contents';
 import type { KnownContents } from '../workspace/stored-contents';
 import { CONTENTS_DIR_NAME, isReservedFilesEntry, isShortNameAlias, isUnderContentsDir, resolvedFilesSegment, SEALED_CONTENT_SUFFIX, workspacePaths } from '../workspace/layout';
 import { bufferBytes, sealStored, sourceBytes, STORED_BLOCK_BYTES, storedError, storedName, StoredReader } from './sealed-content';
@@ -170,7 +170,7 @@ interface WrittenTemp extends FileIdentity {
 }
 
 /** Empreinte et taille du descripteur ouvert `fd`, lu depuis son début, sans rien écrire ; refus au-delà de `limit`. Il reste ouvert. */
-async function measure(fd: number, limit: number | null): Promise<{ sha256: string; size: number }> {
+async function measure(fd: number, limit: number | null, stillOn = () => {}): Promise<{ sha256: string; size: number }> {
   const hash = createHash('sha256');
   const block = Buffer.allocUnsafe(STORED_BLOCK_BYTES);
   let size = 0;
@@ -178,8 +178,17 @@ async function measure(fd: number, limit: number | null): Promise<{ sha256: stri
     size += n;
     if (limit !== null && size > limit) throw new PosError('VALIDATION', `Fichier trop volumineux (au-delà de ${limit} octets) : rien n’est copié.`);
     hash.update(block.subarray(0, n));
+    stillOn();
   }
   return { sha256: hash.digest('hex'), size };
+}
+/** Le travail demandé en arrière-plan n'a plus lieu d'être : l'Espace de travail se ferme. */
+class Stopped extends Error {}
+function* whileOn(blocks: Iterable<Buffer>, stillOn: () => void): Generator<Buffer> {
+  for (const block of blocks) {
+    stillOn();
+    yield block;
+  }
 }
 
 /**
@@ -577,7 +586,7 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     // Toujours remplacé par la copie vérifiée (revue MC48-K-6) ; sous Windows, un rangé en lecture seule ordinaire et à
     // lien unique est rendu inscriptible avant (le renommage y refuse sinon).
     if (existing && process.platform === 'win32' && existing.isFile() && existing.nlink === 1) chmodSync(target, 0o644);
-    fs.renameSync(tmp, target);
+    renameWithRetrySync(tmp, target, fs.renameSync);
     if (!sameIdents(this.storeChain(), storeIds)) {
       // « Retiré » seulement si notre fichier a été retiré (revue MC55-K-2) ; sinon il est resté dans le magasin déplacé.
       const removed = isOurs(lstatBig(target), got);
@@ -588,7 +597,35 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     if (!isOurs(lstatBig(target), got) && !this.isSealedWhole(key, sha256)) requireOurPlaced(target, got);
     // Le même contenu d'avant D-500, en clair et peut-être abîmé, est remplacé lui aussi. Retenu, il part à l'effacement.
     const clear = this.clearPath(sha256);
-    if (lstatOrNull(clear)?.isFile()) removeTemporary(clear);
+    if (lstatOrNull(clear)?.isFile()) {
+      this.settle(target);
+      removeTemporary(clear);
+    }
+  }
+
+  /**
+   * Avant de retirer l'autre copie d'un contenu : le nom que `target` vient de recevoir est vidé sur le disque. Sans cela, une coupure de
+   * courant pourrait garder le retrait et perdre le nom, sur un support sans journal (FAT32, exFAT). Au mieux : le système peut le refuser.
+   */
+  private settle(target: string): void {
+    if (process.platform !== 'win32') return syncDirectory(this.root);
+    // Windows ne vide un fichier que s'il est ouvert en écriture ; sur FAT32 et exFAT, ses dossiers suivent.
+    try {
+      chmodSync(target, 0o600);
+      const fd = openSync(target, 'r+');
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    } catch {
+      /* retenu : NTFS garde de lui-même l'ordre des deux gestes */
+    }
+    try {
+      chmodSync(target, STORED_MODE);
+    } catch {
+      /* au pire inscriptible */
+    }
   }
 
   async stage(absolutePath: string, opts: { maxBytes?: number } = {}): Promise<FileRef> {
@@ -650,41 +687,49 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     }
   }
 
-  async sealExisting(sha256: string, places: readonly string[], atCalm: (gesture: () => void) => Promise<boolean>): Promise<number> {
-    const same: { path: string; stamp: string; size: number }[] = [];
-    for (const path of places) {
-      const seen = await this.clearCopy(path, sha256);
-      if (seen !== null) same.push({ path, ...seen });
-    }
-    if (same.length === 0) return 0;
-    const ready = this.readyToWrite();
-    const content = { sha256, size: same[0]!.size };
+  async sealExisting(sha256: string, places: readonly string[], atCalm: (gesture: () => SealedPlaces) => Promise<boolean>, stopped: () => boolean): Promise<SealedPlaces> {
+    const stillOn = () => {
+      if (stopped()) throw new Stopped();
+    };
+    const done: SealedPlaces = { removed: [], held: [] };
     let tmp: string | null = null;
     let written: WrittenTemp | null = null;
     try {
-      if (!(await this.yieldsWhole(ready.key, this.sealedPath(ready.key, sha256), content))) {
+      const same: { path: string; stamp: string; size: number }[] = [];
+      for (const path of places) {
+        const seen = await this.clearCopy(path, sha256, stillOn);
+        if (seen !== null) same.push({ path, ...seen });
+      }
+      if (same.length === 0) return done;
+      const ready = this.readyToWrite();
+      const content = { sha256, size: same[0]!.size };
+      const target = this.sealedPath(ready.key, sha256);
+      if (!(await this.yieldsWhole(ready.key, target, content, stillOn))) {
         const src = openSync(same[0]!.path, READ_NOFOLLOW);
         try {
           tmp = this.tempPath();
-          written = await writeBlocks(sealStored(ready.key, content, sourceBytes(src)), tmp, STORED_MODE);
+          written = await writeBlocks(whileOn(sealStored(ready.key, content, sourceBytes(src)), stillOn), tmp, STORED_MODE);
         } finally {
           closeSync(src);
         }
         // Relue avant de retirer la seule autre copie.
-        if (!(await this.yieldsWhole(ready.key, tmp, content))) throw storedError('altered');
+        if (!(await this.yieldsWhole(ready.key, tmp, content, stillOn))) throw storedError('altered');
       }
-      let removed = 0;
       await atCalm(() => {
+        // `publish` retire lui-même la place d'avant, dans le magasin.
+        const inPlace = same.filter(({ path, stamp }) => stampOf(path) === stamp && this.isInside(path));
         if (written !== null) this.publish(tmp!, written, sha256, ready);
-        for (const { path, stamp } of same) {
-          if (stampOf(path) === stamp && this.isInside(path)) removeTemporary(path);
-          if (lstatOrNull(path) === null) removed += 1;
+        this.settle(target);
+        for (const { path } of inPlace) {
+          removeTemporary(path);
+          (lstatOrNull(path) === null ? done.removed : done.held).push(path);
         }
+        return done;
       });
-      return removed;
+      return done;
     } catch (e) {
-      // Changé pendant qu'il était chiffré : il reste.
-      if (isAltered(e)) return 0;
+      // Changé pendant qu'il était chiffré, ou Espace de travail qui se ferme : il reste.
+      if (isAltered(e) || e instanceof Stopped) return done;
       throw e;
     } finally {
       if (tmp !== null) removeTemporary(tmp);
@@ -702,18 +747,19 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
   }
 
   /** Le fichier en clair à cette place, s'il porte ce contenu et n'a pas changé pendant sa lecture ; sinon `null`. */
-  private async clearCopy(path: string, sha256: string): Promise<{ stamp: string; size: number } | null> {
+  private async clearCopy(path: string, sha256: string, stillOn: () => void): Promise<{ stamp: string; size: number } | null> {
     const stamp = stampOf(path);
     if (stamp === null || !this.isInside(path)) return null;
     let fd: number;
     try {
       fd = openSync(path, READ_NOFOLLOW);
-    } catch {
-      return null; // parti, ou retenu par un autre programme : au passage suivant
+    } catch (e) {
+      if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes((e as NodeJS.ErrnoException).code ?? '')) return null; // parti, ou devenu un lien
+      throw e;
     }
     try {
       if (!fstatSync(fd).isFile()) return null;
-      const got = await measure(fd, null);
+      const got = await measure(fd, null, stillOn);
       return got.sha256 === sha256 && stampOf(path) === stamp ? { stamp, size: got.size } : null;
     } finally {
       closeSync(fd);
@@ -721,7 +767,7 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
   }
 
   /** Le fichier chiffré `path` rend ce contenu, en entier. */
-  private async yieldsWhole(key: ContentsKey, path: string, { sha256, size }: { sha256: string; size: number }): Promise<boolean> {
+  private async yieldsWhole(key: ContentsKey, path: string, { sha256, size }: { sha256: string; size: number }, stillOn: () => void): Promise<boolean> {
     if (!lstatOrNull(path)?.isFile()) return false;
     let read = 0;
     try {
@@ -729,6 +775,7 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
         read += block.length;
         releaseBlock(block);
         await breath();
+        stillOn();
       }
     } catch (e) {
       if (isAltered(e)) return false;

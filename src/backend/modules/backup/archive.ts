@@ -62,7 +62,7 @@ import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMP
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { SHA256_HEX } from '../../../core/contracts/capture';
 import { isAltered, keptContentsOf, keptName, type KeptContents } from '../../workspace/kept-contents';
-import { STORED_CONTENTS_TABLE } from '../../workspace/stored-contents';
+import { contentUse, STORED_CONTENTS_TABLE } from '../../workspace/stored-contents';
 import { CONTENTS_DIR, FILES_DIR, isSealedContent, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, withRecovery, type WorkspaceKeyFile } from '../../workspace/keys';
 import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
@@ -478,6 +478,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Dossiers de projet (D-485) : leurs fichiers entrent sous le chemin qu'ils auraient dans l'Espace de travail.
     const inFolders = new Set(folders?.files.map((f) => f.rel));
     const contents = keptContentsOf(input.db);
+    // De même pour un contenu d'avant D-500 encore en clair dans le magasin, que plus rien ne cite.
+    if ((input.pendingMigrations?.length ?? 0) === 0) for (const sha256 of contents?.clearNames() ?? []) if (contentUse(input.db, sha256) === 'free') orphans.add(keptName(sha256));
     const cited = contents === null ? [] : citedContents(input.db);
     // Un contenu cité, chiffré ou en clair, est lu à travers le magasin : jamais une copie abîmée prise telle quelle.
     const documents = contents === null ? [] : storedDocuments(input.db);

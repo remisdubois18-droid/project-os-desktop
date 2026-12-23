@@ -13,14 +13,16 @@ import { logTech, systemCodeOf } from '../app/tech-log';
 import type { Db } from '../db/sqlite';
 import { asideContents } from './aside-events';
 import { documentContents } from './document-contents';
-import { fileChecksFinished } from './file-checks';
+import { fileChecksFinished, forgetRepaired } from './file-checks';
 import { DOCUMENTS_FILES_PREFIX, insideWorkspace } from './integrity';
 import { keptContentsOf, keptName } from './kept-contents';
 import type { WorkspaceSession } from './session';
 import { contentUse } from './stored-contents';
 
-/** Attente avant de commencer, entre deux contenus, et avant de redemander si l'application est au repos (ms). */
-export const SEAL_PACE = { startMs: 3_000, betweenMs: 15, busyMs: 200 };
+/** Attente avant de commencer, entre deux contenus, avant de redemander si l'application est au repos, et avant chaque nouvel essai (ms). */
+export const SEAL_PACE = { startMs: 3_000, betweenMs: 15, busyMs: 200, retryMs: [5_000, 60_000] };
+/** Refus qui vaut pour tous les fichiers : le passage s'arrête. Tout autre ne concerne que le sien (antivirus, secteur illisible). */
+const FOR_ALL = new Set(['ENOSPC', 'EDQUOT', 'EROFS', 'WORKSPACE_LOCKED', 'WORKSPACE_NOT_OPEN']);
 
 const pause = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -69,26 +71,52 @@ export class ExistingFilesSeal {
     // Le contrôle de fond lit les mêmes fichiers : retirés sous ses yeux, ils passeraient pour perdus.
     if (!this.over) await fileChecksFinished(this.s.db);
     if (this.over || keptContentsOf(this.s.db) === null) return;
+    let left = [...possiblePlaces(this.s.db)];
     let sealed = 0;
-    for (const [sha256, rels] of possiblePlaces(this.s.db)) {
-      const present: { rel: string; path: string }[] = [];
-      for (const rel of rels) {
-        const path = insideWorkspace(this.s.info.directory, rel);
-        if (await isFile(path)) present.push({ rel, path });
+    let refused: unknown = null;
+    for (const waitMs of [0, ...SEAL_PACE.retryMs]) {
+      if (left.length === 0) break;
+      await pause(waitMs);
+      const again: typeof left = [];
+      for (const [sha256, rels] of left) {
+        if (this.over) return;
+        try {
+          const { removed, held } = await this.seal(sha256, rels);
+          sealed += removed;
+          if (held > 0) again.push([sha256, rels]);
+        } catch (e) {
+          if (this.over || FOR_ALL.has(systemCodeOf(e) ?? '')) throw e;
+          refused = e;
+          again.push([sha256, rels]);
+        }
       }
-      if (this.over) return;
-      if (present.length === 0) continue;
-      const removed = await keptContentsOf(this.s.db)!.sealExisting(sha256, present.map((p) => p.path), (gesture) =>
-        this.atCalm(sha256, () => {
-          gesture();
-          for (const { rel } of present) this.tidy(rel);
-        }),
-      );
-      sealed += removed;
-      if (this.over) return;
-      await pause(SEAL_PACE.betweenMs);
+      left = again;
     }
-    if (sealed > 0) await this.note(sealed);
+    if (left.length > 0) logTech({ code: 'FILES_NOT_SEALED', count: left.length, systemCode: systemCodeOf(refused) });
+    if (sealed > 0) await this.note(sealed, left.length);
+  }
+
+  /** Chiffre un contenu ; rend le nombre de fichiers en clair retirés, et de ceux qu'un autre programme retient. */
+  private async seal(sha256: string, rels: ReadonlySet<string>): Promise<{ removed: number; held: number }> {
+    const { directory } = this.s.info;
+    const present = new Map<string, string>();
+    for (const rel of rels) {
+      const path = insideWorkspace(directory, rel);
+      if (await isFile(path)) present.set(path, rel);
+    }
+    if (present.size === 0 || this.over) return { removed: 0, held: 0 };
+    const { removed, held } = await keptContentsOf(this.s.db)!.sealExisting(
+      sha256,
+      [...present.keys()],
+      (gesture) =>
+        this.atCalm(sha256, () => {
+          for (const path of gesture().removed) this.tidy(present.get(path)!);
+          forgetRepaired(this.s.db, directory, sha256);
+        }),
+      () => this.over,
+    );
+    await pause(SEAL_PACE.betweenMs);
+    return { removed: removed.length, held: held.length };
   }
 
   /** Mène `gesture` d'un trait, une fois l'application au repos ; faux si l'Espace de travail se ferme ou si plus rien ne cite ce contenu. */
@@ -116,7 +144,9 @@ export class ExistingFilesSeal {
     }
   }
 
-  private async note(count: number): Promise<void> {
+  private async note(count: number, left: number): Promise<void> {
+    const many = count > 1 ? 's' : '';
+    const rest = left === 0 ? '' : ` ; ${left} le ${left > 1 ? 'seront' : 'sera'} à une ouverture suivante`;
     await this.atCalm(null, () =>
       this.s.tx(() =>
         this.s.record({
@@ -124,7 +154,7 @@ export class ExistingFilesSeal {
           entityKind: 'workspace',
           entityId: this.s.info.id,
           action: 'files_sealed',
-          data: { count, summary: count > 1 ? `${count} anciens fichiers gardés par l’application sont maintenant chiffrés` : 'Un ancien fichier gardé par l’application est maintenant chiffré' },
+          data: { count, left, summary: `${count} ancien${many} fichier${many} gardé${many} par l’application chiffré${many} depuis cette ouverture${rest}` },
         }),
       ),
     );
