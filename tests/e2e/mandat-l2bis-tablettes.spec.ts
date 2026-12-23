@@ -157,19 +157,12 @@ async function ajouterDocument(page: Page, projectId: string, path: string, titl
   return api<DocumentDetail>(page, 'documents.get', { documentId: found.item.id });
 }
 
-/** Un accord ne vaut que dans la minute de son aperçu (règle du produit) : pas d'aperçu dans les 15 dernières secondes. */
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 /** Envoi du compte rendu depuis le panneau de la réunion : destinataires (sauf `null` : déjà repris), version choisie, aperçu exact, accord, « Envoyer ». */
 async function envoyer(meeting: Locator, to: string | null, version: number): Promise<Locator> {
   const panel = meeting.locator('[data-mailsend-meeting]');
   if (to !== null) await panel.getByLabel('Destinataires').fill(to);
   await panel.getByLabel('Compte rendu à joindre').selectOption(String(version));
   await panel.getByLabel('Format de la pièce jointe').selectOption('html');
-  await awayFromMinuteEnd();
   await panel.getByRole('button', { name: 'Voir le message exact' }).click();
   const preview = panel.getByLabel('Message exact');
   await preview.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.').check();

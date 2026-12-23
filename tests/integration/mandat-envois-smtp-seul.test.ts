@@ -18,7 +18,6 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedRelay, type SimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
-import { debutDeMinute } from '../helpers/minute';
 
 let relay: SimulatedRelay;
 let env: TestEnv;
@@ -45,7 +44,7 @@ beforeEach(async () => {
   relay.authLines.length = 0;
   relay.received.length = 0;
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
+  app = env.makeApp({ secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
 });

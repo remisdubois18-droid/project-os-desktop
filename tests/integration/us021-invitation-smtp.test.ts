@@ -20,7 +20,6 @@ import { unfoldIcs } from '../../src/core/connectors/ics';
 import { readableCalendar, readableMessage } from '../../src/core/connectors/send-choice';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
-import { debutDeMinute } from '../helpers/minute';
 
 let sim: SimulatedMail;
 let env: TestEnv;
@@ -43,7 +42,7 @@ beforeEach(async () => {
   sim.fail = {};
   sim.mode = {};
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
+  app = env.makeApp({ secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
   meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité de pilotage', date: '2026-11-17' })).meeting.id;
