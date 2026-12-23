@@ -30,7 +30,7 @@ describe.skipIf(process.platform === 'win32')('D-461 : dossiers du système refu
     for (const directory of ['/', homedir()]) {
       await expect(app.call('workspace.create', { directory, name: 'Refusé' }), directory).rejects.toMatchObject({
         code: 'VALIDATION',
-        message: 'Ce dossier contient votre dossier personnel : un espace de travail ne peut pas s’y trouver. Choisissez ou créez un dossier à vous, par exemple dans vos Documents. Rien n’a été créé.',
+        message: 'Ce dossier contient votre dossier personnel : un Espace de travail ne peut pas s’y trouver. Choisissez ou créez un dossier à vous, par exemple dans vos Documents. Rien n’a été créé.',
       });
     }
     expect((await app.call('workspace.create', { directory: join(env.workspacesDir, 'mien'), name: 'Accepté' })).name).toBe('Accepté');

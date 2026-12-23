@@ -155,7 +155,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       const chiffre = join(sorties, 'intranet.posdossier');
       await stubSave(app, chiffre);
       await exporter.click();
-      await expect(card.getByTestId('backup-dossier-result')).toHaveText(/^Dossier exporté \(chiffré\) : 1 document, 2 versions, 2 pièces, 1 visa, \d+ événements\.$/);
+      await expect(card.getByTestId('backup-dossier-result')).toHaveText(/^Archive exportée \(chiffrée\) : 1 document, 2 versions, 2 pièces, 1 visa, \d+ événements\.$/);
       await expect(card.getByLabel('Mot de passe de l’archive', { exact: true })).toHaveValue('');
       const onDisk = readFileSync(chiffre);
       expect(JSON.parse(onDisk.subarray(0, onDisk.indexOf(10)).toString('utf8'))).toMatchObject({ format: 'project-os/encrypted', kind: 'dossier' });
@@ -195,7 +195,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       const names = await extract(clair, dir);
       const index = await readIndexOffline(app, join(dir, 'index.html'));
       expect(index.blocked).toEqual([]);
-      expect(index.text).toContain('Dossier du projet « Intranet »');
+      expect(index.text).toContain('Archive du projet « Intranet »');
       expect(index.text).toContain('Version 2');
       // Ligne du visa calculée par `visaLine` à partir de ce que rend `docReview.list` (jamais écrite en dur : D-298, J4-b).
       const list = await api<{ circuits: { reviewers: { name: string; verdict: 'favorable'; inscribed: boolean; source: string | null; givenByName: string | null; givenAt: string }[] }[] }>(page, 'docReview.list', { documentId: docId });

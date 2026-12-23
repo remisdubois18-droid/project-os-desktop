@@ -165,7 +165,7 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
       await dialog.getByLabel('Mot de passe de l’archive').fill(PASSWORD);
       await dialog.getByRole('button', { name: 'Ouvrir et vérifier…' }).click();
       const result = dialog.getByTestId('dossier-open-result');
-      await expect(result).toContainText('Dossier du projet « Intranet », exporté par Claire');
+      await expect(result).toContainText('Archive du projet « Intranet », exportée par Claire');
       await expect(result).toContainText('3 pièces conformes, 0 altérée, 0 manquante');
       await expect(result).toContainText(join(extrait, 'index.html'));
       const index = readFileSync(join(extrait, 'index.html'), 'utf8');

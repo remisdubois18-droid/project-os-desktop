@@ -128,7 +128,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     renameSync(share, coupe);
     await screen.getByRole('button', { name: 'Contrôler le dossier' }).click();
     await expect(screen.locator('.badge', { hasText: 'dossier injoignable' })).toBeVisible();
-    await expect(screen.getByRole('alert')).toContainText('rien n’est écrit dans l’Espace de travail à la place');
+    await expect(screen.getByRole('alert')).toContainText('Rien n’est écrit ailleurs à la place');
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });

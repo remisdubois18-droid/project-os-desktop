@@ -173,7 +173,7 @@ test('changer d’espace puis rouvrir depuis la liste des espaces récents ; ref
 
   await page.getByPlaceholder('Chemin d’un Espace de travail existant').fill(s.root);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('ne contient pas d’espace de travail');
+  await expect(page.getByRole('alert')).toContainText('ne contient pas d’Espace de travail');
 
   await page.getByRole('button', { name: /Premier/ }).first().click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Premier');
