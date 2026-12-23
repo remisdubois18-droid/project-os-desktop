@@ -116,7 +116,7 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await expect(page.getByText('Cet Espace de travail utilise un format plus récent que ce logiciel. Mettez le logiciel à jour pour l’ouvrir.')).toBeVisible();
   await controlerEcran(page, 'espace plus récent');
   // L’accueil reste utilisable, l’espace reste dans la liste, rien n’a été modifié dans le dossier de l’espace.
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer un Espace de travail' })).toBeVisible();
   await expect(page.locator('.recent-open', { hasText: 'Espace B' })).toBeVisible();
   expect(readFileSync(manifeste, 'utf8')).toBe(posee);
   // Le même refus, par le clic sur l’espace récent, est dit au même endroit — et c’est bien un second message, pas la bannière
@@ -167,7 +167,7 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await expect(page.getByText('dossier injoignable')).toBeVisible();
   const alerte = page.getByText(/est injoignable : il est introuvable/);
   await expect(alerte).toBeVisible();
-  await expect(alerte).toContainText('rien n’est écrit dans l’Espace de travail à la place');
+  await expect(alerte).toContainText('Rien n’est écrit ailleurs à la place');
   await controlerEcran(page, 'dossier des documents absent');
   // Une écriture de document est réellement tentée pendant que le dossier est absent : elle est refusée en français, et rien
   // n’est replié dans l’espace (revue g47 `essais-e2e-456-5`). Dit : l’import passe par l’API, le dialogue natif n’étant pas l’objet.
