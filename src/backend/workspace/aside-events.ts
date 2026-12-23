@@ -37,8 +37,12 @@ export function asideEvents(db: Db, projectId: string): ReadonlySet<string> {
 
 export const isAside = (db: Db, eventId: string): boolean => hasTable(db) && db.get(`SELECT 1 AS x FROM ${ASIDE_TABLE} WHERE event_id = ?`, eventId) !== undefined;
 
-/** Condition SQL : l'événement `alias` fait partie de la suite d'aujourd'hui. */
-export const liveEvent = (db: Db, alias: string): string => (hasTable(db) ? `NOT EXISTS (SELECT 1 FROM ${ASIDE_TABLE} aside WHERE aside.event_id = ${alias}.id)` : '1');
+/**
+ * Condition SQL : l'événement `alias` fait partie de la suite d'aujourd'hui. À demander juste avant la lecture, jamais gardée. Rien n'est à
+ * part, le cas de presque tous : la condition n'en est pas une, et la lecture garde son index.
+ */
+export const liveEvent = (db: Db, alias: string): string =>
+  hasTable(db) && db.get(`SELECT 1 AS x FROM ${ASIDE_TABLE} LIMIT 1`) !== undefined ? `NOT EXISTS (SELECT 1 FROM ${ASIDE_TABLE} aside WHERE aside.event_id = ${alias}.id)` : '1';
 
 /** Empreinte du contenu d'un événement tel qu'une copie du projet le porte : il y perd ses liens vers d'autres projets et ses citations. */
 export const eventContent = (changes: unknown, data: unknown): string => createHash('sha256').update(JSON.stringify([changes, data])).digest('hex');
@@ -107,7 +111,8 @@ export function returnFiles(db: Db, projectId: string): void {
   for (const table of FILE_TABLES) db.run(`DELETE FROM ${FILES_ASIDE_TABLE} AS f WHERE of_project = ? AND origin IS NULL AND EXISTS (SELECT 1 FROM ${table} t WHERE t.relative_path = f.path AND t.sha256 = f.sha256)`, projectId);
 }
 
-const isHere = (directory: string, path: string, sha256: string): boolean => checkFileOnDisk(directory, { table: 'document_versions', path, sha256, size: null }) === null;
+const lookAt = (directory: string, path: string, sha256: string) => checkFileOnDisk(directory, { table: 'document_versions', path, sha256, size: null });
+const isHere = (directory: string, path: string, sha256: string): boolean => lookAt(directory, path, sha256) === null;
 
 /** Cette version, absente de sa place, est ici parmi les fichiers mis de côté : elle y reviendra. */
 export function comesBack(db: Db, directory: string, version: { path: string; sha256: string }): boolean {
@@ -124,23 +129,33 @@ export const returningVersions = (db: Db, projectId: string): { path: string; or
   db.all(`SELECT f.path, f.origin, f.sha256 FROM ${FILES_ASIDE_TABLE} f JOIN document_versions v ON v.relative_path = f.origin AND v.sha256 = f.sha256 WHERE f.of_project = ?`, projectId);
 export const forgetFileAside = (db: Db, path: string): void => void db.run(`DELETE FROM ${FILES_ASIDE_TABLE} WHERE path = ?`, path);
 
+/** Bases où un fichier retenu par un autre programme attend encore son déplacement. */
+const held = new WeakSet<Db>();
+/** Un déplacement est à refaire. Un fichier perdu ou abîmé n'en est pas un : le relire sans fin ne le rendrait pas. */
+export const hasHeldFiles = (db: Db): boolean => held.has(db);
+
 /**
  * Après une reprise : chaque version mise de côté quitte sa place, puis celles qui sont revenues la retrouvent. Un fichier n'est déplacé que
  * reconnu à son contenu, et jamais par-dessus un autre. Un fichier retenu par un autre programme est repris peu après, ou à l'ouverture
  * suivante, avant le relevé des fichiers. Avec un dossier de documents commun, rien n'est à ranger ici.
  */
 export function settleAsideFiles(db: Db, directory: string, requireLockOwned: () => void = () => undefined): void {
+  held.delete(db);
   if (!hasTable(db) || documentsFolderOf(db) !== null) return;
   const abs = (path: string) => join(directory, ...path.split('/'));
   const move = (from: string, to: string, sha256: string): void => {
-    if (!existsSync(abs(from)) || existsSync(abs(to)) || !isHere(directory, from, sha256)) return;
+    if (!existsSync(abs(from)) || existsSync(abs(to))) return;
+    const problem = lookAt(directory, from, sha256);
+    if (problem === 'unreadable') held.add(db);
+    if (problem !== null) return;
     try {
       requireLockOwned();
       requireConfinedPath(abs(to), directory);
       ensureFolderOf(abs(to));
       renameWithRetrySync(abs(from), abs(to));
     } catch {
-      /* fichier retenu : la note reste, et le geste se refait */
+      // La note reste, et le geste se refait.
+      held.add(db);
     }
   };
   const cited = (f: AsideFile): boolean => db.get('SELECT 1 AS x FROM document_versions WHERE relative_path = ? AND sha256 = ?', f.origin, f.sha256) !== undefined;

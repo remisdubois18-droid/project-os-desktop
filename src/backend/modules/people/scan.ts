@@ -27,6 +27,8 @@ export const UNSCANNED_TABLES: ReadonlySet<string> = new Set([
   'activity_seen',
   'project_copy_keys',
   'project_copy_own_signatures',
+  'project_events_aside',
+  'project_takes_begun',
 ]);
 
 export function scanTables(db: Db): ScanTable[] {
