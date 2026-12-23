@@ -220,13 +220,23 @@ export const NETWORK_TIMEOUT_MS = 8_000;
 export const EXTENSION_CODE_MAX_BYTES = 1024 * 1024;
 
 /**
+ * FDP-12 : version qui demande à la fois « Lire des données » et « Réseau : hôtes déclarés ». Elle ne lit qu'un seul projet à
+ * la fois (choix du propriétaire du 23/12/2026) : règle décidée sur ce que la version DÉCLARE, que l'accord réseau soit déjà
+ * donné ou non, et appliquée à l'accord, à la mise à jour et à chaque appel (`oneProjectScopes`).
+ */
+export const readsAndSends = (permissions: readonly string[]): boolean => permissions.includes('data.read') && permissions.includes('network.hosts');
+export const ONE_PROJECT_RULE = 'Cette extension peut envoyer des données sur le réseau : elle ne lit qu’un seul projet à la fois.';
+/** Description de « Lire des données » pour une telle version : tout l'espace n'y est pas proposé. */
+export const ONE_PROJECT_READ_DESCRIPTION = 'Lire des données d’un seul projet à la fois : le projet (fiche et objets), un de ses types d’objet ou un objet. Aucune écriture.';
+
+/**
  * FDP-12 (audit du 21/12/2026) : « Lire des données » et « Réseau : hôtes déclarés » ensemble. Les envois d'une extension ne
  * passent ni par le masquage ni par un aperçu (contrairement à l'assistant IA) : la personne est avertie, adresses à l'appui,
  * avant d'accorder la lecture.
  */
 export const readNetworkWarning = (origins: readonly string[]): string =>
   `Cette extension peut lire vos données et les envoyer${origins.length > 0 ? ` à : ${origins.join(', ')}` : ' aux adresses qu’elle déclare'}. ` +
-  'Ses envois ne sont ni masqués ni montrés avant de partir, contrairement à l’assistant IA. N’accordez « Lire des données » que sur un projet précis, et seulement si vous faites confiance à ces adresses.';
+  'Ses envois ne sont ni masqués ni montrés avant de partir, contrairement à l’assistant IA. Elle ne peut lire qu’un seul projet à la fois : n’accordez « Lire des données » que si vous faites confiance à ces adresses.';
 
 /**
  * SEC-G-1 (CH-86, décision du propriétaire) : « Appliquer sans confirmation » est incompatible avec l’accès au

@@ -11,12 +11,12 @@ import type { PackFilePreview } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
 import { compareSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
-import { scopeText } from '../../../core/extensions/scope';
+import { oneProjectScopes, scopeProject, scopeText } from '../../../core/extensions/scope';
 import { originOf } from '../../../core/providers/endpoint';
-import { withinCeiling } from './ceiling';
+import { itemLookup, withinCeiling } from './ceiling';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
 import { plural } from '../../../core/domain/text';
-import { EXTENSION_FILE_SUFFIX, EXTENSION_MANIFEST_FILE, EXTENSION_MAX_BYTES, EXTENSION_MAX_ENTRIES, EXTENSION_MAX_ENTRY_BYTES, EXTENSION_MAX_TOTAL_BYTES, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, EXTENSION_SIGNATURE_FILE, EXTENSION_SIGNATURE_MAX_BYTES, formatFingerprint, grantHostsText, permissionDef, isUnscopedPermission, buildInstallPlan, type PackFacts, deprecationReason, checkArchive, checkCompatibility, parseManifest, type ArchiveEntryFact, type MethodFacts, type TemplateFacts } from '../../../core/extensions';
+import { EXTENSION_FILE_SUFFIX, EXTENSION_MANIFEST_FILE, EXTENSION_MAX_BYTES, EXTENSION_MAX_ENTRIES, EXTENSION_MAX_ENTRY_BYTES, EXTENSION_MAX_TOTAL_BYTES, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, EXTENSION_SIGNATURE_FILE, EXTENSION_SIGNATURE_MAX_BYTES, formatFingerprint, grantHostsText, permissionDef, isUnscopedPermission, buildInstallPlan, type PackFacts, deprecationReason, checkArchive, checkCompatibility, parseManifest, type ArchiveEntryFact, type MethodFacts, type TemplateFacts, ONE_PROJECT_READ_DESCRIPTION, ONE_PROJECT_RULE, readsAndSends } from '../../../core/extensions';
 import { writeFileAtomic } from '../../util/files';
 import { requireAbsolute } from '../../util/paths';
 import { sha256 } from '../../util/hash';
@@ -27,6 +27,9 @@ import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-ho
 import { verifyExtensionSignature } from './signature';
 import { type Analysis, type CheckedGrant, type ContributionRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantInput, type GrantRow, addMinutes, canonicalScope, message, storedForm, storedSignature } from './service-support';
 import { ExtensionServiceBase } from './service-base';
+
+/** Motif tracé d'un accord de lecture retiré (FDP-12). */
+const READ_REPLACED = 'une extension reliée au réseau ne lit qu’un seul projet à la fois';
 
 /** Couche de l'installation et des accords du service des extensions (voir `service.ts`). */
 export abstract class ExtensionInstall extends ExtensionServiceBase {
@@ -231,6 +234,20 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         });
         for (const r of permissionRequests.requests) if (r.permission === 'data.apply') r.granted = false;
       }
+      // FDP-12 : cette version lit les données et joint le réseau → les accords de lecture qui dépassent un seul projet seront retirés.
+      if (manifest.execution && readsAndSends(manifest.permissions)) {
+        const reads = existingGrants.filter((g) => g.permission === 'data.read');
+        const usable = this.oneProjectGrants(reads);
+        const wide = reads.filter((g) => !usable.has(g.id));
+        if (wide.length > 0) {
+          findings.push({
+            severity: 'warning',
+            code: 'read_network_scope',
+            message: `${ONE_PROJECT_RULE} ${wide.length > 1 ? 'Les accords de lecture en vigueur seront retirés' : 'L’accord de lecture en vigueur sera retiré'} à son installation (${wide.map((g) => (g.scope ? scopeText(g.scope, this.projectName) : g.scopeText)).join(' ; ')}) : ${grantsNeedReconfirmation && wide.some((g) => g.scope && scopeProject(g.scope, itemLookup(this.s)) !== null) ? 'ne reconduisez que l’accord du projet voulu, ou accordez de nouveau « Lire des données ».' : 'accordez de nouveau « Lire des données » pour le projet voulu.'}`,
+          });
+          if (usable.size === 0) for (const r of permissionRequests.requests) if (r.permission === 'data.read') r.granted = false;
+        }
+      }
       // REV-IA-5 (a), SEC-6 : sur une plateforme où le code est désactivé, tout paquet qui contient du code est refusé
       // en entier (contenu compris : rien n'est installé à moitié) ; un paquet de contenu seul reste installable.
       const codeRefusal = manifest.execution ? this.codePlatformRefusal() : null;
@@ -332,7 +349,8 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     const granted = new Set(installed && installed.state !== 'uninstalled' ? this.grantRows(installed.id).filter((g) => this.grantHere(g)).map((g) => g.permission) : []);
     const requests = manifest.permissions.flatMap((p) => {
       const def = permissionDef(p);
-      return def ? [{ permission: p, label: def.label, description: def.description, available: def.available, granted: granted.has(p) }] : [];
+      const description = p === 'data.read' && readsAndSends(manifest.permissions) ? ONE_PROJECT_READ_DESCRIPTION : def?.description;
+      return def ? [{ permission: p, label: def.label, description: description ?? def.description, available: def.available, granted: granted.has(p) }] : [];
     });
     const findings: ExtensionFinding[] = [
       {
@@ -466,6 +484,10 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       }
       const grants: CheckedGrant[] = [];
       for (const g of p.grants ?? []) grants.push(await this.checkGrant(manifest, g));
+      const newReads = readsAndSends(manifest.permissions) ? grants.filter((g) => g.permission === 'data.read').map((g) => canonicalScope(g.scope)) : [];
+      if (newReads.length > 0 && oneProjectScopes(newReads, itemLookup(this.s)).length === 0) {
+        throw new PosError('VALIDATION', `${ONE_PROJECT_RULE} Les accords demandés en couvrent plusieurs : rien n’est accordé.`);
+      }
       const keep = new Set(p.keepGrants ?? []);
       // Paquet sans code : aucun accord ne peut être reconduit (R4-N-2), ils sont tous retirés.
       if (!manifest.execution && keep.size > 0) {
@@ -481,6 +503,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       let dropped: ExtensionGrant[] = [];
       let widenedDropped: string[] = [];
       let aiDropped: string[] = [];
+      let readDropped: string[] = [];
       const storedPath = this.storeArchive(manifest, a.bytes, inspection.checksum);
       const inService = this.row(manifest.id) ? this.versionRows(manifest.id).find((v) => v.version === manifest.version) : undefined;
       const now = this.s.now();
@@ -600,6 +623,10 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
               .map((g) => g.id);
           }
         }
+        // FDP-12 : lecture et réseau ensemble → seul reste l'accord de lecture d'un seul projet (le nouveau, s'il y en a un).
+        if (manifest.execution && readsAndSends(manifest.permissions)) {
+          readDropped = this.readsToDrop(manifest.id, newReads[0] ?? null, new Set(dropped.map((d) => d.id)));
+        }
         const current = this.row(manifest.id)!;
         const newest = compareSemver(manifest.version, current.current_version) >= 0;
         this.s.db.run(
@@ -636,7 +663,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
               ? {
                   code: manifest.execution.entry,
                   acceptUnsigned: inspection.requiresUnsignedConsent,
-                  grantsKept: inspection.existingGrants.filter((g) => !dropped.some((d) => d.id === g.id) && !widenedDropped.includes(g.id) && !aiDropped.includes(g.id)).map((g) => ({ id: g.id, permission: g.permission, scope: g.scopeText })),
+                  grantsKept: inspection.existingGrants.filter((g) => !dropped.some((d) => d.id === g.id) && !widenedDropped.includes(g.id) && !aiDropped.includes(g.id) && !readDropped.includes(g.id)).map((g) => ({ id: g.id, permission: g.permission, scope: g.scopeText })),
                 }
               : {}),
           },
@@ -652,11 +679,13 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         );
         this.revokeGrantRows(manifest.id, widenedDropped, 'origine désormais déclarée « hôte local » : nouvel accord explicite requis');
         this.revokeGrantRows(manifest.id, aiDropped, 'version qui déclare relayer la sortie d’un assistant (IA) : « Appliquer sans confirmation » retiré (D-08, EC-53)');
+        this.revokeGrantRows(manifest.id, readDropped, READ_REPLACED);
         for (const g of grants) this.insertGrant(manifest.id, manifest.version, g);
       });
       // Accords retirés : les exécutions en cours sont arrêtées, comme pour tout retrait (R2-N-2).
       if (aiDropped.length > 0 && dropped.length === 0) this.stopRuns(manifest.id, 'accord « Appliquer sans confirmation » retiré (sortie d’IA relayée)');
       if (widenedDropped.length > 0 && dropped.length === 0 && aiDropped.length === 0) this.stopRuns(manifest.id, 'accord réseau non reconduit (hôte local)');
+      if (readDropped.length > 0) this.stopRuns(manifest.id, 'accord de lecture retiré (un seul projet à la fois)');
       if (dropped.length > 0) this.stopRuns(manifest.id, manifest.execution ? 'accords non reconduits à la mise à jour' : 'version sans code : accords retirés');
       // Mise à jour ou réinstallation : panneaux publiés retirés (ADRN8-3).
       this.clearPanels(manifest.id);
@@ -912,6 +941,10 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
 
   protected async grants(extensionId: string): Promise<ExtensionGrant[]> {
     const shown = (id: string): string => this.projectName(id);
+    const row = this.row(extensionId);
+    const usable = row && readsAndSends(this.installedManifest(row)?.permissions ?? [])
+      ? this.oneProjectGrants(this.grantRows(extensionId).filter((g) => this.grantHere(g) && g.permission === 'data.read').map((g) => ({ id: g.id, scope: parseGrantScope(g.scope) })))
+      : null;
     return this.grantRows(extensionId).filter((g) => g.node === null).map((g) => {
       // Accord illisible : affiché comme tel (il n'ouvre rien au courtier), jamais comme la portée la plus large.
       const scope = parseGrantScope(g.scope);
@@ -919,7 +952,10 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         id: g.id,
         permission: g.permission,
         scope,
-        scopeText: scope ? scopeText(scope, shown) : 'portée illisible (n’ouvre aucun accès)',
+        // Accord de lecture trop large pour une extension reliée au réseau (donné avant FDP-12) : montré comme sans effet.
+        scopeText: scope
+          ? `${scopeText(scope, shown)}${usable && g.permission === 'data.read' && g.revoked_at === null && !usable.has(g.id) ? ' (n’ouvre aucun accès : cette extension ne lit qu’un seul projet à la fois)' : ''}`
+          : 'portée illisible (n’ouvre aucun accès)',
         hosts: parseGrantHosts(g.hosts),
         schedule: this.grantSchedule(g),
         version: g.version,
@@ -930,6 +966,28 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         revokeReason: g.revoke_reason,
       };
     });
+  }
+
+  /** Accords de lecture qui ouvrent quelque chose à une extension reliée au réseau (FDP-12) : ceux d'un seul et même projet, dans le plafond, comme au courtier. */
+  protected oneProjectGrants(reads: readonly { id: string; scope: ExtensionScope | null }[]): Set<string> {
+    const ceiling = this.policy().ceiling;
+    const known = reads.flatMap((g) => (g.scope && withinCeiling(this.s, ceiling, 'data.read', g.scope) ? [{ id: g.id, scope: g.scope }] : []));
+    const usable = new Set(oneProjectScopes(known.map((g) => g.scope), itemLookup(this.s)));
+    return new Set(known.filter((g) => usable.has(g.scope)).map((g) => g.id));
+  }
+
+  /**
+   * Accords de lecture à retirer pour qu'une extension reliée au réseau ne lise qu'un projet (FDP-12) : tous ceux d'un autre
+   * projet que `wanted` (nouvel accord), ou, sans nouvel accord, ceux qui n'ouvrent rien. `ignored` : déjà retirés.
+   */
+  protected readsToDrop(extensionId: string, wanted: ExtensionScope | null, ignored: ReadonlySet<string> = new Set()): string[] {
+    const reads = this.grantRows(extensionId)
+      .filter((g) => this.grantHere(g) && g.permission === 'data.read' && !ignored.has(g.id))
+      .map((g) => ({ id: g.id, scope: parseGrantScope(g.scope) }));
+    const lookup = itemLookup(this.s);
+    const project = wanted ? scopeProject(wanted, lookup) : null;
+    const kept = wanted ? new Set(reads.filter((g) => project !== null && g.scope && scopeProject(g.scope, lookup) === project).map((g) => g.id)) : this.oneProjectGrants(reads);
+    return reads.filter((g) => !kept.has(g.id)).map((g) => g.id);
   }
 
   /** Contrôle d'un accord demandé ; aucune écriture. */
@@ -999,6 +1057,10 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     }
     if ((scope.kind === 'project' || scope.kind === 'type') && scope.projectId) await this.app.call('projects.get', { id: scope.projectId });
     if (scope.kind === 'object') await this.app.call('items.get', { id: scope.objectId });
+    // FDP-12 : une extension reliée au réseau ne lit qu'un seul projet à la fois.
+    if (g.permission === 'data.read' && readsAndSends(manifest.permissions) && scopeProject(canonicalScope(scope), itemLookup(this.s)) === null) {
+      throw new PosError('VALIDATION', `${ONE_PROJECT_RULE} Choisissez un projet, un type d’objet d’un projet ou un objet : rien n’est accordé.`);
+    }
     // Plafond (R-29) : l'accord reste contenu dans le plafond de l'espace, décidé par `scopeContains` de K.
     if (!withinCeiling(this.s, this.policy().ceiling, g.permission, scope)) {
       throw new PosError('VALIDATION', `Accord hors du plafond fixé pour cet espace (« ${def.label} », ${scopeText(scope, this.projectName)}) : rien n’est accordé.`);
@@ -1044,7 +1106,17 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     if (r.state === 'uninstalled') throw new PosError('VALIDATION', 'Cette extension est désinstallée.');
     const manifest = this.currentManifest(r);
     const checked = await this.checkGrant(manifest, g);
-    this.s.tx(() => this.insertGrant(id, r.current_version, checked));
+    let replaced: string[] = [];
+    this.s.tx(() => {
+      // FDP-12 : lecture et réseau ensemble → l'accord sur un autre projet remplace le précédent, dans la même transaction.
+      if (checked.permission === 'data.read' && readsAndSends(manifest.permissions)) {
+        replaced = this.readsToDrop(id, canonicalScope(checked.scope));
+        this.revokeGrantRows(id, replaced, READ_REPLACED);
+      }
+      this.insertGrant(id, r.current_version, checked);
+    });
+    // Une exécution en cours a pu lire le projet précédent : elle ne passe pas au suivant.
+    if (replaced.length > 0) this.stopRuns(id, 'lecture accordée pour un autre projet');
     return this.get(id);
   }
 

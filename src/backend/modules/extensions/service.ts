@@ -37,11 +37,11 @@ import type { ExtensionContributionDecl, ExtensionCallRecord, ExtensionAppliedWr
 import { PosError } from '../../../core/contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, METHOD_FORMAT_VERSION_MAX } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
-import { scopeCovers } from '../../../core/extensions/scope';
-import { withinCeiling } from './ceiling';
+import { oneProjectScopes, scopeCovers } from '../../../core/extensions/scope';
+import { itemLookup, withinCeiling } from './ceiling';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
 import { plural, slugify } from '../../../core/domain/text';
-import { EXTENSION_FORMAT, EXTENSION_FORMAT_VERSION, EXTENSION_MANIFEST_FILE, EXTENSION_MAX_BYTES, CONTRIBUTION_FILES, DEFAULT_RUN_LIMITS, panelDescriptionSchema, panelElementCount, panelLinkedItems, panelValuesProblem, type PanelDescription, EXTENSION_CODE_MAX_BYTES, checkPlannedEntries, uniqueContributionIds, checkNewManifestFields, normalizeAppVersion, parseManifest, serializeManifest, type PlannedEntry } from '../../../core/extensions';
+import { EXTENSION_FORMAT, EXTENSION_FORMAT_VERSION, EXTENSION_MANIFEST_FILE, EXTENSION_MAX_BYTES, CONTRIBUTION_FILES, DEFAULT_RUN_LIMITS, panelDescriptionSchema, panelElementCount, panelLinkedItems, panelValuesProblem, type PanelDescription, EXTENSION_CODE_MAX_BYTES, checkPlannedEntries, uniqueContributionIds, checkNewManifestFields, normalizeAppVersion, parseManifest, serializeManifest, type PlannedEntry, readsAndSends } from '../../../core/extensions';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_FORMAT_VERSION_MAX, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import { METHOD_WRITE_LIMITS } from '../../../core/domain/method-validation';
 import { jsonByteLength } from '../../../core/contracts/api/common';
@@ -356,11 +356,13 @@ export class ExtensionService extends ExtensionInstall {
     // Liens seulement si la version demande `data.read` (RX-3).
     const manifest = parseJson<ExtensionManifest | null>(this.versionRows(r.id).find((v) => v.version === r.current_version)?.manifest ?? 'null', null);
     if (panelLinkedItems(e.description).length > 0 && !manifest?.permissions.includes('data.read')) return false;
-    const reads = this.grantRows(r.id).flatMap((g) => {
+    const granted = this.grantRows(r.id).flatMap((g) => {
       if (!this.grantHere(g) || g.permission !== 'data.read') return [];
       const scope = parseGrantScope(g.scope);
       return scope && this.grantWithinCeiling(g, this.policy().ceiling) ? [scope] : [];
     });
+    // Même règle qu'au courtier : lecture et réseau ensemble, un seul projet à la fois (FDP-12).
+    const reads = readsAndSends(manifest?.permissions ?? []) ? oneProjectScopes(granted, itemLookup(this.s)) : granted;
     for (const itemId of panelLinkedItems(e.description)) {
       const row = this.s.db.get<{ project_id: string; type_key: string; deleted_at: string | null }>('SELECT project_id, type_key, deleted_at FROM items WHERE id = ?', itemId);
       if (!row || row.deleted_at !== null) return false;
