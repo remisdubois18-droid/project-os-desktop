@@ -1,0 +1,163 @@
+/*
+ * Paramètres et Studio dans l'apparence « Frise » (D-518). Couche « accessibilite », après outils.css (couches.css).
+ * `data-partie` (WorkspaceLayout) dit la partie ouverte : rien ici ne touche une autre partie.
+ *
+ * Paramètres : une page est une suite de réglages séparés par un trait, le nom à gauche, le réglage à droite, toujours aux mêmes
+ * places. Studio : des surfaces calmes, une frise d'étapes comme celle du tableau de bord, un seul bouton plein.
+ */
+
+/* ==================== Paramètres ==================== */
+[data-partie='parametres'] .page:not(.history-audit) { max-width: 1080px; }
+[data-partie='parametres'] :is(.page-header, .documents-header, .mounts-header) { margin-bottom: 20px; }
+[data-partie='parametres'] .page > h1 { margin-bottom: 20px; }
+
+/* Un réglage : plus de carte, un trait au-dessus ; le nom à gauche, le réglage à droite. Un tableau garde toute la largeur. */
+[data-partie='parametres'] :is(
+  .page > .card, .page > .documents-block, .page > .theme-choice, .mounts-page > section, .sharing-block, .workdays-block,
+  .other-actions-body > .card, .other-actions-body > .documents-block, .backup-grid > .card, .imports-card, .documents-folder > section + section,
+  [data-remember-station], [data-recovery-panel], [data-change-password]
+) {
+  margin: 0; padding: 20px 0; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; background: transparent; box-shadow: none;
+  & > :is(h2, h3, legend) { margin: 0 0 8px; padding: 0; font-size: var(--size-body); font-weight: var(--weight-strong); }
+  & > p + :not(p, h2, h3), & > .form-field + .btn { margin-top: 10px; }
+  & .btn + .form-field, & [data-lock-after] { margin-top: 20px; }
+  @media (min-width: 1100px) {
+    &:not(details, :has(table)) {
+      display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 32px; align-items: start;
+      & > * { grid-column: 2; min-width: 0; }
+      & > :is(.btn, .badge) { justify-self: start; }
+      & > :is(h2, h3, legend):first-child { grid-column: 1; grid-row: 1 / span 40; margin: 0; }
+      & > :is([data-remember-station], [data-recovery-panel], [data-change-password]) { grid-column: 1 / -1; }
+    }
+    & > legend { float: left; }
+  }
+}
+[data-partie='parametres'] :is([data-remember-station], [data-change-password]) { margin-top: 20px; }
+[data-partie='parametres'] [data-encryption-panel] { padding-bottom: 0; }
+[data-partie='parametres'] :is(.retention-page, .workdays-page) { gap: 0; }
+[data-partie='parametres'] :is(.workdays-pick, .workdays-actions) { margin: 4px 0 20px; }
+[data-partie='parametres'] .sharing-more > summary { padding: 14px 0; border-top: 1px solid var(--card-border); }
+[data-partie='parametres'] .workdays-block input[type='date'] { width: auto; }
+[data-partie='parametres'] [aria-labelledby='workdays-team-holidays-h'] > .workdays-rows { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+[data-partie='parametres'] .backup-grid { display: block; margin: 0; }
+[data-partie='parametres'] .other-actions { margin: 0; padding: 0; }
+[data-partie='parametres'] .other-actions-toggle { padding: 14px 0; }
+
+[data-partie='parametres'] .documents-folder > section:has(+ section) { padding-bottom: 20px; }
+[data-partie='parametres'] .imports-card { row-gap: 12px; }
+
+/* Groupes à l'intérieur d'un réglage : le trait du réglage suffit. */
+[data-partie='parametres'] :is(.providers-assistant-choices, .connectors-fieldset, .backup-restore-mode) { padding-inline: 0; border: 0; }
+[data-partie='parametres'] :is(.providers-assistant-choices, .connectors-fieldset, .backup-restore-mode) > legend { padding: 0; }
+
+/* Champs et textes à largeur lisible. */
+[data-partie='parametres'] .page .form-field { max-width: 440px; }
+[data-partie='parametres'] .page .form-field:has(.input-row, .actions) { max-width: 640px; }
+[data-partie='parametres'] .page :is(p, li) { max-width: 80ch; }
+
+/* Sauvegarde : la réponse d'abord. */
+[data-partie='parametres'] .backup-main { max-width: none; margin: 0 0 20px; }
+[data-partie='parametres'] .page > .backup-last { max-width: none; }
+.backup-last { display: grid; gap: 2px; margin: 0 0 20px; padding: 14px 18px; border-radius: var(--radius-lg); background: var(--surface-2); }
+.backup-last > strong { font-size: var(--size-lead); }
+.backup-last > span { color: var(--text-2); }
+.backup-last.is-due { background: var(--warning-soft); }
+
+/* Services d'IA : l'état se lit, il ne se répète pas douze fois en couleur. */
+[data-partie='parametres'] .providers-table .badge-info { padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: var(--weight-normal); }
+[data-partie='parametres'] .providers-table td { vertical-align: middle; }
+
+/* « Jours de travail de l'équipe » : aligné sur la page qui précède. */
+[data-partie='parametres'] .workdays-team { margin: 0; padding: 0 36px 40px; max-width: 1080px; }
+[data-partie='parametres'] .workdays-team > h2 { font-size: var(--size-title); }
+[data-partie='parametres'] .workdays-team > :has(+ .workdays-block) { margin-bottom: 20px; }
+@media (max-width: 720px) { [data-partie='parametres'] .workdays-team { padding: 0 14px 24px; } }
+
+/* ==================== Studio ==================== */
+
+/* ---------- Méthodes et modèles : le bouton de création en haut à droite, comme sur les autres pages ---------- */
+@media (min-width: 900px) {
+  [data-partie='studio'] .page:has(> .studio-gallery, > .templates-new) { position: relative; }
+  [data-partie='studio'] .page:has(> .studio-gallery, > .templates-new) > .page-header { padding-right: 220px; }
+  [data-partie='studio'] :is(.studio-gallery-new, .templates-new) > summary { position: absolute; top: 28px; right: 36px; }
+}
+[data-partie='studio'] :is(.studio-gallery-new, .templates-new) > summary { padding: 8px 14px; }
+
+/* ---------- Galerie : une carte se lit en trois temps (nom, étapes, gestes) ---------- */
+.studio-gallery-steps { display: flex; gap: 3px; margin: 2px 0 4px; }
+.studio-gallery-steps > i { flex: 1; height: 8px; background: var(--bar-planned); }
+.studio-gallery-steps > i:first-child { border-radius: 999px 0 0 999px; }
+.studio-gallery-steps > i:last-child { border-radius: 0 999px 999px 0; }
+.studio-gallery-steps > i:only-child { border-radius: 999px; }
+.studio-gallery-card .badge { padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: var(--weight-normal); white-space: normal; }
+.studio-gallery-actions { gap: 4px; }
+.studio-gallery-actions > .btn { gap: 4px; padding-inline: 6px; border-color: transparent; background: var(--surface-2); box-shadow: none; }
+.studio-gallery-actions > .btn:hover:not(:disabled) { background: var(--sidebar-active); }
+.studio-gallery-paths { border: 0; background: var(--surface-2); box-shadow: none; }
+
+/* ---------- Modèles : une liste, les gestes au bout de la ligne ---------- */
+.templates-new-body > .documents-block { margin: 0; padding: 20px 0; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; background: transparent; box-shadow: none; }
+.documents-library > .documents-rows { gap: 0; margin-top: 8px; }
+.documents-library-entry { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 10px 0; border-top: 1px solid var(--line); }
+.documents-library-entry > .documents-actions { flex: none; }
+.documents-library-entry .btn { border-color: transparent; background: var(--surface-2); box-shadow: none; }
+.documents-library-entry .btn:hover:not(:disabled) { background: var(--sidebar-active); }
+@media (max-width: 800px) { .documents-library-entry { flex-wrap: wrap; } }
+
+/* ---------- Éditeur : la barre du haut est sur la même feuille ; seul « Publier » est plein ---------- */
+.studio-editor > .page-header { background: var(--surface); border-bottom-color: var(--line); }
+.studio-editor > .page-header .create-group { gap: 4px; }
+.studio-editor > .page-header .create-group .btn:not(.btn-primary) { border-color: transparent; background: transparent; box-shadow: none; }
+.studio-editor > .page-header .create-group .btn:not(.btn-primary, :disabled):hover { background: var(--surface-2); }
+.studio-validation:not(.has-errors) { margin-bottom: 12px; padding: 0; border: 0; background: transparent; }
+
+/* Vue simple / réglages avancés : la piste des autres écrans (outils.css). */
+.studio-mode-button { min-height: 32px; padding: 4px 14px; border: 0; background: var(--surface-2); font-weight: var(--weight-normal); box-shadow: inset 0 0 0 2px var(--surface-2); }
+.studio-mode-button:first-of-type { border-radius: 9px 0 0 9px; }
+.studio-mode-button + .studio-mode-button { margin: 0; border-radius: 0 9px 9px 0; }
+.studio-mode-button:not(.active):hover { background: var(--border); }
+.studio-mode-button.active { border-radius: 9px; background: var(--surface); color: var(--text); font-weight: var(--weight-strong); box-shadow: inset 0 0 0 2px var(--surface-2), inset 0 0 0 3px var(--border-strong); }
+
+/* Frise des étapes : des barres bout à bout, l'étape ouverte à la couleur principale. */
+@media (min-width: 701px) {
+  .studio-frise-list { gap: 3px; margin-bottom: 10px; }
+  .studio-frise-step { flex: 1 1 130px; }
+  .studio-frise-step:not(:last-child)::after { content: none; }
+  .studio-frise-button { width: 100%; min-height: 38px; border: 0; border-radius: 4px; background: var(--bar-planned); font-weight: var(--weight-medium); }
+  .studio-frise-step:first-child > .studio-frise-button { border-radius: 12px 4px 4px 12px; }
+  .studio-frise-step:last-child > .studio-frise-button { border-radius: 4px 12px 12px 4px; }
+  .studio-frise-step:only-child > .studio-frise-button { border-radius: 12px; }
+  .studio-frise-button:hover { background: var(--bar-planned); text-decoration: underline; }
+  .studio-frise-button[aria-current='step'] { background: var(--primary); }
+}
+.studio-frise-actions .btn { border-color: transparent; background: transparent; box-shadow: none; }
+.studio-frise-actions .btn[data-add-step] { background: var(--surface-2); }
+.studio-frise-actions .btn:hover:not(:disabled) { background: var(--surface-2); }
+
+/* Panneau de l'étape et « Ce que vous pouvez adapter » : des rubriques, plus des cadres. */
+.studio-step-panel, .studio-adapt { padding: 16px 0; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; background: transparent; }
+.studio-step-panel h2 { font-size: var(--size-title); }
+.studio-step-panel h3 { margin-top: 18px; }
+.studio-adapt-list > li { padding: 10px 14px; border: 0; border-radius: var(--radius); background: var(--surface-2); }
+
+/* Réglages avancés : la liste de gauche comme le menu, une fiche sans cadre à droite. */
+.studio-side-item { border-color: transparent; background: transparent; }
+.studio-side-item.active { border-color: transparent; border-radius: 4px 8px 8px 4px; background: var(--sidebar-active); box-shadow: inset 3px 0 0 var(--primary); }
+.studio-editor .tab-panel .studio-card { border: 0; background: transparent; box-shadow: none; }
+.studio-editor .tab-panel fieldset.studio-card:not(.studio-field) > legend { padding: 0; font-weight: var(--weight-strong); }
+/* Une seule ligne d'onglets : un trait sépare les groupes, leur nom (déjà masqué aux lecteurs d'écran) prenait la place. */
+.studio-editor .tab-group-label { width: 1px; margin: 6px 4px; padding: 0 0 0 1px; overflow: hidden; background: var(--border); }
+.studio-editor .tab-group-label:first-child { display: none; }
+.studio-table .checkbox { white-space: nowrap; }
+.studio-table .checkbox > input { min-width: 0; width: auto; }
+.studio-module { padding: 16px 0; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; background: transparent; }
+.studio-field:not(.open) { margin: 0; padding: 8px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+.studio-add { padding: 12px 14px; }
+/* Retirer : le mot en rouge suffit, le cadre revient au survol. */
+.studio-editor .tab-panel .btn-danger { border-color: transparent; background: transparent; box-shadow: none; }
+.studio-editor .tab-panel .btn-danger:hover:not(:disabled) { border-color: var(--danger-border-strong); }
+/* Fenêtre étroite : le tableau des statuts défile dans sa fiche, la page ne déborde pas. */
+@media (max-width: 1099px) {
+  .studio-editor .studio-panel:has(> .studio-table) { overflow-x: auto; }
+}
+@media (max-width: 1100px) { .studio-editor .studio-split { grid-template-columns: minmax(0, 1fr); } }
