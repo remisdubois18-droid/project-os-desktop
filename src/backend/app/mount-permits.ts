@@ -51,7 +51,10 @@ export class MountPermits {
 
   /** Port rattaché à la base de l'espace `workspaceId` (`BackendApp.attach`) : lit les réglages à chaque appel. */
   portFor(workspaceId: string): MountPort {
-    return { permitted: (key, seenIn, label, options) => this.permitted(workspaceId, key, seenIn, label, options) };
+    return {
+      permitted: (key, seenIn, label, options) => this.permitted(workspaceId, key, seenIn, label, options),
+      allowed: (place) => (this.settings.get().mountPermits[workspaceId] ?? []).filter((p) => p.place === place),
+    };
   }
 
   private static same(permit: MountPermit, key: { place: MountPlace; path: string }): boolean {
