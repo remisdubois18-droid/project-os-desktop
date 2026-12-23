@@ -65,6 +65,11 @@ export function directoryOf(state: PeopleDirectoryInput): PeopleDirectory {
 
 export const EMPTY_PEOPLE: PeopleDirectory = { people: [] };
 
+/** La fiche « moi » (D-319) : celle marquée, sinon celle qui porte le nom exact du profil. `null` : aucune, rien n'est créé. */
+export function selfEntryOf<T extends { readonly name: string; readonly me?: boolean }>(people: readonly T[], profileName: string | null | undefined): T | null {
+  return people.find((p) => p.me === true) ?? people.find((p) => sameName(p.name, profileName)) ?? null;
+}
+
 /**
  * Lecteur de la liste pour les modules qui regroupent par personne (charge du projet, charge partagée) : le module `people` l'inscrit
  * à l'ouverture de l'espace sous cette clé (`session.service`) ; un consommateur le retrouve par la même clé, sans importer le module.
