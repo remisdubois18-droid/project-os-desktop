@@ -15,7 +15,7 @@
  */
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
@@ -51,6 +51,36 @@ async function preparer(page: Page, s: Sandbox): Promise<string> {
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   return meeting.id;
+}
+
+/** Ce que l'écran dit de la fin d'un enregistrement, même un instant : message de fin, bandeaux « restée ouverte » et « interrompue ». */
+const FIN_RELEVEE = `(() => {
+  window.finRelevee = [];
+  new MutationObserver(() => {
+    for (const e of document.querySelectorAll('[data-capture="fin"], [data-capture-orphan], [data-capture-interrupted]')) {
+      const dit = e.textContent.trim();
+      if (!window.finRelevee.includes(dit)) window.finRelevee.push(dit);
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+})()`;
+
+/** À l'arrêt, l'enregistreur livre un dernier morceau reconnaissable, que la partie locale refuse ; les autres passent. */
+async function refuserLeDernierMorceau(app: ElectronApplication, page: Page): Promise<void> {
+  await app.evaluate(({ ipcMain }, channel) => {
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers;
+    const original = handlers.get(channel)!;
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, payload: { method?: string; params?: { chunk?: Uint8Array } }) =>
+      payload?.method === 'recordings.appendCapture' && Buffer.from(payload.params?.chunk ?? []).toString() === 'DERNIER-MORCEAU' ? { ok: false, error: { code: 'INTERNAL', message: 'Panne simulée pour l’essai.' } } : original(event, payload),
+    );
+  }, IPC_INVOKE_CHANNEL);
+  await page.evaluate(`(() => {
+    const arret = MediaRecorder.prototype.stop;
+    MediaRecorder.prototype.stop = function () {
+      this.dispatchEvent(new BlobEvent('dataavailable', { data: new Blob(['DERNIER-MORCEAU']) }));
+      return arret.call(this);
+    };
+  })()`);
 }
 
 type Essai = { ok: boolean; name?: string | undefined; audio?: number; video?: number; surface?: string | null };
@@ -243,10 +273,14 @@ test('rd-0e (b) : « Micro et son du poste » choisi avant la séance ; mélange
     await shot(pub, 'mandat-rd-0e-salle-interrompu');
     // Tout est rendu : le son du poste simulé aussi.
     expect(await etatSimule(page)).toEqual([['video:ended', 'audio:ended']]);
+    await page.evaluate(FIN_RELEVEE);
     await panel.getByRole('button', { name: 'Arrêter et conserver' }).click();
+    // Le panneau ne se vide qu'une fois le son gardé (refus du passage Windows 51325032507 : la lecture qui suit le trouvait vide).
     await expect(panel.locator('[data-capture]')).toHaveCount(0);
     const st = await api<{ recordings: { id: string }[] }>(page, 'recordings.meeting', { meetingId });
     expect(st.recordings).toHaveLength(1);
+    await expect(panel.locator('[data-recording]')).toHaveCount(1);
+    expect(await page.evaluate('window.finRelevee')).toEqual(['Micro coupé. Le son est en train d’être gardé…']);
   } finally {
     await app.close();
   }
@@ -278,8 +312,14 @@ test('rd-0e (c) : son du poste refusé → message clair, rien n’est enregistr
     await expect(panel.locator('[data-capture-with-system]')).toHaveCount(0);
     await expect.poll(async () => (await caps()).at(-1)?.bytes ?? 0, { timeout: 20_000 }).toBeGreaterThan(0);
     expect((await caps()).at(-1)).toMatchObject({ audioSource: 'microphone' });
+    // Dernier morceau refusé pendant la fin (disque plein, durée atteinte) : le reste est gardé, et l'écran dit ce qui manque.
+    await refuserLeDernierMorceau(app, page);
+    await page.evaluate(FIN_RELEVEE);
     await panel.getByRole('button', { name: 'Arrêter et conserver' }).click();
     await expect(panel.locator('[data-capture]')).toHaveCount(0);
+    await expect(panel.locator('[data-recording]')).toHaveCount(1);
+    await expect(panel.getByRole('alert')).toContainText('La toute fin de l’enregistrement n’a pas pu être écrite : quelques secondes peuvent manquer.');
+    expect(await page.evaluate('window.finRelevee')).toEqual(['Micro coupé. Le son est en train d’être gardé…']);
   } finally {
     await app.close();
   }

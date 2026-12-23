@@ -577,7 +577,8 @@ transcription faite sur ce poste. Un fichier .txt sans horodatage donne un seul 
 
 Dans le panneau **Transcription**, l’étape **Source du son** propose **Démarrer l’enregistrement** seulement si l’accord est en
 vigueur ou prêt à être donné (notice enregistrée et case cochée). Pendant la capture, « Enregistrement en cours » s’affiche,
-avec **Pause**, **Reprendre** et **Arrêter et conserver**. Un retrait d’accord arrête la capture.
+avec **Pause**, **Reprendre** et **Arrêter et conserver**. Un retrait d’accord arrête la capture. Après **Arrêter et conserver**,
+« Le son est en train d’être gardé… » reste affiché jusqu’à la fin.
 
 **Tester le micro avant la séance.** Dans l'étape **Source du son**, **Tester le micro** ouvre le micro pour 30 secondes au plus,
 sans accord d'enregistrement : rien n'est enregistré ni gardé, seul le niveau du son est montré. Un voyant « Micro ouvert pour un

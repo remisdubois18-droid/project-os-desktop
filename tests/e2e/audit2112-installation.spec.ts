@@ -157,6 +157,23 @@ test('FSE-02 : sauvegarde programmée en retard dite en tête, puis rattrapée a
   }
 });
 
+/**
+ * Tape « 5 » à l'instant même où les champs s'ouvrent. Playwright n'y arrive qu'une fois sur vingt, sur une machine lente : le réglage
+ * enregistré, arrivé juste après, remettait alors « 10 » (passages Windows 51293589378 et 51325032507).
+ */
+const CINQ_DES_L_OUVERTURE = `(() => {
+  const guet = new MutationObserver(() => {
+    const champs = document.querySelector('.backup-schedule-form');
+    if (!champs || champs.disabled) return;
+    guet.disconnect();
+    const nombre = champs.querySelector('.backup-keep-n');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(nombre, '5');
+    nombre.dispatchEvent(new Event('input', { bubbles: true }));
+    document.body.dataset.cinqTape = 'oui';
+  });
+  guet.observe(document.body, { childList: true, subtree: true, attributes: true });
+})()`;
+
 test('V-04 : enregistrer un autre réglage pendant un retard fait la sauvegarde manquée', async () => {
   const s = sandbox();
   const cle = join(s.root, 'cle-usb');
@@ -171,10 +188,13 @@ test('V-04 : enregistrer un autre réglage pendant un retard fait la sauvegarde 
     await expect(carte.getByTestId('backup-schedule-state')).toContainText('chaque vendredi à 12:00');
     await mettreEnRetard(page, s, 'Espace réglé en retard');
     await expect(page.getByTestId('backup-missed-banner')).toBeVisible();
+    await rubrique(page, 'Projets');
+    await page.evaluate(CINQ_DES_L_OUVERTURE);
     await page.getByTestId('backup-missed-banner').getByRole('button', { name: 'Voir la sauvegarde programmée' }).click();
     expect(readdirSync(cle)).toEqual([]);
 
-    await carte.getByLabel('Nombre de sauvegardes programmées à garder').fill('5');
+    await expect(page.locator('body')).toHaveAttribute('data-cinq-tape', 'oui');
+    await expect(carte.getByLabel('Nombre de sauvegardes programmées à garder')).toHaveValue('5');
     await carte.getByRole('button', { name: 'Enregistrer la programmation' }).click();
     await expect(carte.getByTestId('backup-schedule-last')).toContainText('il y a moins d’un jour');
     await expect(carte.getByTestId('backup-schedule-state')).toContainText('les 5 dernières sont gardées');

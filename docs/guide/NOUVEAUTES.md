@@ -615,6 +615,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Les mêmes mots partout. « Espace de travail » s’écrit en entier : c’est le dossier de votre PC qui contient tous vos projets. Les huit
   parties du menu d’un projet s’appellent des volets. « Exporter le dossier d’un projet » devient « Exporter une archive du projet (à lire) ».
   Rien ne change dans vos données ni dans les fichiers déjà exportés. Le guide répond à « Où sont mes données ? ».
+- Fin d’un enregistrement de réunion : « Le son est en train d’être gardé… » reste affiché jusqu’à ce que ce soit fait, même pour une longue réunion.
 
 ## 0.9.0
 

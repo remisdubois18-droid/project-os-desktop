@@ -8,7 +8,7 @@
  * Les exceptions sont nommées, avec leur raison ; une exception devenue inutile rougit aussi.
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { parseSync } from 'vite';
 import { describe, expect, it } from 'vitest';
 
@@ -104,7 +104,7 @@ function imports(s: Source, files: ReadonlyMap<string, Source>): Map<string, [So
     if (st.type !== 'ImportDeclaration' || !isNode(st.source)) continue;
     const from = st.source.value as string;
     if (!from.startsWith('.')) continue;
-    const base = join('/', s.file, '..', from).slice(1);
+    const base = posix.join('/', s.file, '..', from).slice(1);
     const target = files.get(`${base}.ts`) ?? files.get(`${base}.tsx`);
     if (target) for (const sp of st.specifiers as Node[]) if (sp.type === 'ImportSpecifier') out.set(nameOf(sp.local)!, [target, nameOf(sp.imported)!]);
   }
