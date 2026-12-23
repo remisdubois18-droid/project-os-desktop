@@ -236,13 +236,15 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
   };
   const onRestoreOther = (entry: TrashEntry) =>
     void act(entry.id, () => call('trash.restore', { kind: entry.kind as 'report' | 'survey', id: entry.id }), `« ${entry.title} » restauré`);
+  /** Les copies mises de côté dans le dossier partiront avec l'objet : à dire avant. État illisible : c'est dit aussi. */
+  const keptAside = (projectId: string) => call('projectcopy.state', { projectId }).then((s) => s.keptAside, () => true);
   const onPurge = async (target: TrashTarget, label: string, project: Project) => {
-    const ok = await askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' });
+    const ok = await askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label, await keptAside(project.id)), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' });
     if (ok) await act(target.id, async () => (await call('trash.purge', { projectId: project.id, targets: [target] }), setErasedAt(new Date().toISOString())), `« ${label} » supprimé définitivement`);
   };
   const onEmpty = async (group: TrashGroup) => {
     const n = groupCount(group);
-    const ok = await askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' });
+    const ok = await askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name, await keptAside(group.project.id)), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' });
     if (ok) await act(`empty:${group.project.id}`, async () => (await call('trash.purge', { projectId: group.project.id, targets: groupTargets(group) }), setErasedAt(new Date().toISOString())), 'Corbeille vidée');
   };
   const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);

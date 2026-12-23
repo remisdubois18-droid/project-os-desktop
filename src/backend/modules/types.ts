@@ -271,6 +271,8 @@ export interface BackendModule {
    * Appelé dans la transaction de la purge, avant l'effacement des éléments eux-mêmes. Rend ce qu'il faut encore effacer.
    */
   purgeItemData?(session: WorkspaceSession, scope: { projectId: string; itemIds: readonly string[] }): PurgeOwned;
+  /** Une suppression définitive, quel qu'en soit le genre, a lieu dans ce projet qui reste : appelé une fois, dans sa transaction. */
+  onTrashPurged?(session: WorkspaceSession, projectId: string): void;
   /**
    * Effacement définitif d'un projet supprimé (D-379) : le module retire ce qui cite le projet dans **ses tables de l'espace**
    * (lignes gardées, référence au projet retirée), dans la transaction de l'effacement, protections levées. Les lignes du

@@ -201,8 +201,14 @@ l'autre ; seul le dernier écrit.
 
 **Deux suites.** Celle qui n'est pas choisie reste dans le dossier. Si c'est celle d'ici, sa copie y est d'abord écrite et relue. Ses événements
 restent au Journal chaîné, dont rien n'est jamais retiré, mais ne comptent plus dans le projet (`project_events_aside`). Le même geste rouvre
-cette copie, « mise de côté », et peut la faire continuer. Les copies mises de côté restent tant que la personne ne les retire pas, même après un
-effacement définitif **d'un élément** du projet ; l'effacement du projet entier les retire.
+cette copie, « mise de côté », et peut la faire continuer.
+
+**Suppression définitive et copies mises de côté.** Quand la personne supprime quelque chose pour de bon dans le projet, l'écran la prévient, puis
+toutes les copies mises de côté jusque-là quittent le dossier : elles le contiennent peut-être encore. Leur suite ne se reprend plus
+(`dropped`), même si le dossier est absent à ce moment-là ; ses copies partent alors à son retour. Leurs lignes restent au Journal, sauf le contenu
+supprimé, et leurs fichiers dans l'Espace de travail jusqu'à l'effacement du projet. Restent dans le dossier : la copie d'un autre poste que la
+personne a choisi de ne pas reprendre, car elle porte un travail que rien d'autre ne garde ici ; et les copies mises de côté quand la suppression
+vient de la suite reprise, car l'avertissement n'a été montré que sur l'autre poste.
 
 Ce qu'une copie ne porte jamais reste sur le poste, et l'écran le compte avant le choix : liens avec un autre projet, brouillons tirés d'un
 enregistrement et place du fichier d'un import (`project_rows_aside`, remis en place si la suite revient), temps, notes privées, affectations et

@@ -173,6 +173,8 @@ export interface ProjectCopyState {
   formerFiles: number;
   /** Une copie se fait en ce moment. */
   running: boolean;
+  /** Une autre suite de ce projet a été mise de côté, et peut encore être reprise. */
+  keptAside: boolean;
 }
 
 /* ------------------------------------------------------------------ Reprendre un projet depuis son dossier */

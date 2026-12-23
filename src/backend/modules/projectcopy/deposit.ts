@@ -29,7 +29,7 @@ import {
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import type { SecretStore } from '../../app/secrets';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
-import { hasHeldFiles, liveEvent, settleAsideFiles } from '../../workspace/aside-events';
+import { droppedEvents, hasHeldFiles, hasKeptAside, liveEvent, settleAsideFiles } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readOwnSigner } from '../projectfile/signature';
 import { isStationHistory, stationDataOf } from '../projectfile/station-data';
@@ -568,6 +568,7 @@ export class ProjectCopies {
     }
 
     const others: OtherProjectCopy[] = [];
+    const dropped = droppedEvents(this.s.db, folder.project_id);
     let peeks = 0;
     for (const [fileId, name] of present) {
       if (known.has(fileId)) continue;
@@ -575,6 +576,8 @@ export class ProjectCopies {
       if (++peeks > PEEKS_MAX) break;
       const seen = await this.peek(dir, fileId, name, folder, ring);
       if (seen === 'former') former += 1;
+      // Suite mise de côté avant une suppression définitive. Tenue par un autre programme, sa copie partira au prochain passage.
+      else if (seen !== null && dropped.has(seen.head)) await dir.remove(name, null).catch(() => check());
       else if (seen !== null && !this.knows(seen.head)) others.push({ fileId, at: seen.at, by: seen.by });
     }
     others.sort((a, b) => b.at.localeCompare(a.at));
@@ -743,7 +746,7 @@ export class ProjectCopies {
   state(projectId: string): ProjectCopyState {
     this.s.projects.get(projectId);
     const folder = this.access.row(projectId);
-    const none: ProjectCopyState = { projectId, status: 'none', copyAt: null, waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false };
+    const none: ProjectCopyState = { projectId, status: 'none', copyAt: null, waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false, keptAside: hasKeptAside(this.s.db, projectId) };
     if (!folder) return none;
     const running = this.running.has(projectId);
     const row = this.folderRow(folder.folder_id);
@@ -765,6 +768,7 @@ export class ProjectCopies {
       holder: holder && { account: holder.account, sameAccount: holder.account === this.host.account, at: holder.at },
       formerFiles: row.former_files,
       running,
+      keptAside: none.keptAside,
     };
   }
 

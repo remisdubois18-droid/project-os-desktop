@@ -39,7 +39,7 @@ import type { SecretStore } from '../../app/secrets';
 import { awayFromQueue } from '../../shared/call-place';
 import { sharedFolders } from '../../shared/folders';
 import { locationOf } from '../../shared/location';
-import { asideEvents, comesBack, forgetFileAside, leavesPlace, liveEvent, returningVersions, settleAsideFiles } from '../../workspace/aside-events';
+import { asideEvents, comesBack, droppedEvents, forgetFileAside, leavesPlace, liveEvent, returningVersions, settleAsideFiles } from '../../workspace/aside-events';
 import { checkFileOnDisk, documentsFolderOf, sharedDocumentPath, writeDeclaredLost } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { applyProjectFile } from '../projectfile/apply';
@@ -133,7 +133,7 @@ export class ProjectTakeOver {
       const { file, project } = await this.keyOrRefuse(dir, shown);
       const ring = await this.keys.unlock(file, proof);
       const here = this.here(project.projectId);
-      const survey = await this.survey(dir, ring, new Set(accepted), here, (read, copy) => this.weigh(read, copy, here));
+      const survey = await this.survey(dir, project.projectId, ring, new Set(accepted), here, (read, copy) => this.weigh(read, copy, here));
       const row = this.folders.access.row(project.projectId);
       const continuations = survey.found.map((f) => f.result);
       return {
@@ -248,8 +248,8 @@ export class ProjectTakeOver {
       .map(({ entity_kind: entityKind, changes, ...e }) => ({ ...e, entityKind, ...takeOverOf(e.action, changes) }));
   }
 
-  private survey<T>(dir: AppDir, ring: ProjectKeyring, accepted: ReadonlySet<string>, here: Here | null, use: (read: ReadFile, copy: SeenCopy) => Promise<T>): Promise<Survey<T>> {
-    return surveyCopies({ dir, ring, judge: copyJudge(this.s, this.host.secrets, this.keys, ring.folderId), accepted, local: here?.events ?? new Set(), head: here?.head ?? null, use });
+  private survey<T>(dir: AppDir, projectId: string, ring: ProjectKeyring, accepted: ReadonlySet<string>, here: Here | null, use: (read: ReadFile, copy: SeenCopy) => Promise<T>): Promise<Survey<T>> {
+    return surveyCopies({ dir, ring, judge: copyJudge(this.s, this.host.secrets, this.keys, ring.folderId), accepted, local: here?.events ?? new Set(), head: here?.head ?? null, dropped: droppedEvents(this.s.db, projectId), use });
   }
 
   /** Copie vérifiée comme un fichier reçu, et comparée à ce qui est ici. Un refus est rendu avec elle : les autres copies restent à voir. */
@@ -313,7 +313,7 @@ export class ProjectTakeOver {
     const { file, bytes, ring, survey, holder } = await this.reach(shown, async (dir) => {
       const key = await this.keyOrRefuse(dir, shown);
       const opened = await this.keys.unlock(key.file, proof);
-      const found = await this.survey(dir, opened, new Set(accepted), here, async (read, copy) => {
+      const found = await this.survey(dir, projectId, opened, new Set(accepted), here, async (read, copy) => {
         if (choice.kind === 'copy' && copy.fileId === choice.fileId) chosen = read;
         return this.weigh(read, copy, here);
       });
