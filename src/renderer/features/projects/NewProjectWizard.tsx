@@ -21,6 +21,7 @@ import { compareSemver } from '../../../core/domain/semver';
 import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError, withBatch, type CallFn } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
@@ -447,7 +448,7 @@ export function NewProjectWizard({
    */
   initialMethod?: { key: string; version: string } | undefined;
 }) {
-  const methods = useQuery(() => call('methods.list'), []);
+  const methods = useQuery(() => call('methods.list'), [], exceptProjectContent);
   const [step, setStep] = useState<1 | 2>(initialMethod ? 2 : 1);
   /** Projet créé dont la méthode propose des éléments de départ : l'étape 3 s'affiche avant `onCreated`. */
   const [startedProject, setStartedProject] = useState<{ id: string; definition: MethodDefinition } | null>(null);
@@ -485,7 +486,7 @@ export function NewProjectWizard({
    */
   const canAddLibrary = true;
   /** Catalogue avec brouillons : une méthode de la bibliothèque présente seulement en brouillon n'est pas reproposée. */
-  const allMethods = useQuery(() => (canAddLibrary ? call('methods.list', { includeDrafts: true }) : Promise.resolve([])), [canAddLibrary, methods.data]);
+  const allMethods = useQuery(() => (canAddLibrary ? call('methods.list', { includeDrafts: true }) : Promise.resolve([])), [canAddLibrary, methods.data], exceptProjectContent);
   const library = useMemo(() => (canAddLibrary && allMethods.data ? libraryChoices(allMethods.data) : []), [canAddLibrary, allMethods.data]);
   const [libraryPick, setLibraryPick] = useState<string | null>(null);
   const picked = library.find((e) => e.definition.key === libraryPick) ?? null;
@@ -502,6 +503,7 @@ export function NewProjectWizard({
   const record = useQuery(
     () => (selectedKey && selectedVersion ? call('methods.get', { key: selectedKey, version: selectedVersion }) : Promise.resolve(undefined)),
     [selectedKey, selectedVersion],
+    exceptProjectContent,
   );
   const fieldIssues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
   const projectFields = record.data?.definition.projectFields ?? [];
