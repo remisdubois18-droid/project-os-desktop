@@ -1,7 +1,7 @@
 /**
  * Réunions — contenu d'une réunion : planification, notes, accès, ordre du jour, participants, pièces jointes et propositions (US-053).
  */
-import { existsSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, statSync, unlinkSync } from '../../util/fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
 import { type AgendaPoint, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type MeetingRecoveryCopy, RECOVERY_KEY_PATTERN, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
@@ -592,7 +592,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       }
     }
     try {
-      return this.s.tx(() => {
+      this.s.tx(() => {
         this.ensureDetails(c);
         // Projet rangé dans son dossier pendant la copie : la pièce resterait à l'écart.
         if (own === null && folders?.hasFolder(c.project.id)) throw new PosError('CONFLICT', 'Le dossier de ce projet a changé pendant la copie. Recommencez.');
@@ -603,13 +603,13 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         );
         this.touch(c.meeting.id);
         this.record(c, 'attachment_added', `Pièce jointe ajoutée : ${fileName}`, { attachmentId: id, fileName });
-        return this.toAttachment(this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id)!);
       });
     } catch (e) {
       if (placed) removeQuietly(join(this.s.info.directory, ...relativePath.split('/')));
       await own?.undo();
       throw e;
     }
+    return this.seenAttachment(id);
   }
 
   removeAttachment(id: string): null {
@@ -646,7 +646,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   async restoreAttachmentFile(id: string): Promise<Attachment> {
     const row = this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
-    const current = this.toAttachment(row);
+    const current = await this.seenAttachment(id);
     if (current.file.state === 'available' || current.file.state === 'modified') {
       throw new PosError('CONFLICT', 'Le fichier de cette pièce jointe est présent : rien à rétablir.');
     }
@@ -665,12 +665,12 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     } catch (e) {
       // Le chemin s'est occupé entre le relevé et la pose : jamais d'écrasement (même refus qu'un chemin
       // déjà occupé), sinon cause lisible — la ligne n'est en aucun cas modifiée ni retirée.
-      if (this.fileStateOf(row, current.absolutePath).state !== 'missing') {
+      if ((await this.seenAttachment(id)).file.state !== 'missing') {
         throw new PosError('CONFLICT', 'Un élément occupe le chemin de cette pièce jointe : rétablissement impossible sans l’écraser.');
       }
       throw new PosError('INTERNAL', `Le rétablissement du fichier a échoué (${copyFailureReason(e)}) ; la pièce jointe n’a pas été modifiée.`, { cause: ioCode(e) });
     }
-    return this.toAttachment(row);
+    return this.seenAttachment(id);
   }
 
   /* ------------------------------------------------------------ Propositions (UC-33, UC-34, UC-35) */

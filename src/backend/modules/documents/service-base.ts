@@ -1,7 +1,7 @@
 /**
  * Documents — socle du service : chemins de l'espace, empreintes, place des dossiers, sources choisies, lignes et historique (US-053).
  */
-import { constants, copyFileSync, fstatSync, isMissingFact, linkSync, lstatSync, mkdtempSync, rmSync, statSync, unlinkSync, type BigIntStats, type Stats } from '../../util/fs';
+import { constants, copyFileSync, isMissingFact, linkSync, lstatSync, mkdtempSync, rmSync, statSync, unlinkSync, type BigIntStats, type Stats } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Binding, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
@@ -13,22 +13,23 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/co
 import { maxSemver } from '../../../core/domain/semver';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { runInWorkDirectory } from '../../util/files';
-import { openNoFollowSync, READ_NONBLOCK, readBoundedFd, readBoundedFile, refuseSymbolicLink } from '../../util/bounded-file';
-import { isPlacePart, samePlace, walkPlaceSync } from '../../util/place';
+import { readBoundedFd, readBoundedFile, refuseSymbolicLink } from '../../util/bounded-file';
+import { type ChosenSourceOptions, type ChosenSourceUse, onWindows, withCheckedSource } from '../../util/checked-source';
+import { COPY_PLACE, copyReads, isPlacePart, samePlace, walkPlaceSync } from '../../util/place';
 import { mountLabelOf, mountPermitted } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { onShares } from '../../workspace/share-run';
 import { adapterFor } from './adapters';
-import { assertFolderWritable, missingRefusal, noteUnread, resolveDocumentPath, type FolderChangeGuard } from './folder';
+import { assertFolderWritable, missingRefusal, noteUnread, resolveDocumentPath } from './folder';
 import { READ_TOOL_MAX_BYTES } from './package';
 import { readerFor } from './readers';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { projectFoldersOf, type ProjectFilePlace } from '../../workspace/project-folders';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
-import { COPY_PLACE, type DetailsRow, type MountRefusal, type PlaceRefusal, type TemplateRow, type TemplateVersionRow, type VersionRow, copyReads, fileSize, identityOf, isAbsent, readDigest } from './service-support';
-import { type ChosenSourceOptions, type ChosenSourceRefusal, type ChosenSourceUse, type CopyOutcome, type FileCheck, type StagedFile, type TemplateGesture, atItsPlace, chosenNodeVerdict, chosenSourceLink, closeQuietly, copyCheckedTo, copyFdToNewFile, folderLinkRefusal, hasOtherName, linkTookPlace, onWindows, removeQuietly, removeTemp, templateLinkRefusal } from './copy-io';
+import { type DetailsRow, type MountRefusal, type PlaceRefusal, type TemplateRow, type TemplateVersionRow, type VersionRow, fileSize, identityOf, isAbsent, readDigest } from './service-support';
+import { type CopyOutcome, type FileCheck, type StagedFile, type TemplateGesture, atItsPlace, chosenSourceLink, copyCheckedTo, copyFdToNewFile, folderLinkRefusal, hasOtherName, linkTookPlace, removeQuietly, removeTemp, templateLinkRefusal } from './copy-io';
 
 /** Socle commun des couches du service des documents (voir `service.ts`). */
 export abstract class DocumentServiceBase {
@@ -345,109 +346,17 @@ export abstract class DocumentServiceBase {
     });
   }
 
-  /**
-   * **La seule suite de lecture contrôlée d'une source choisie** sous la racine des documents ou le dossier de l'espace (CH-12, ligne
-   * `TECH.lecture-source-choisie` ; D-232, D234-IMPORT-DOCUMENT-SANS-LIEN) : un modèle (`readChosenSource`), un document
-   * (`stageChosenSource`), le changement du dossier des documents (`D234-CHANGEMENT-DOSSIER`, étape b). `chosenPath` est le chemin
-   * contrôlé (normalisé ; `chosenRootPlace`). La **première marche** reste chez l'appelant, avant toute ouverture. Dans cet ordre :
-   * 1. ouverture sans suivre de lien (`openNoFollowSync`) ; un lien posé à la place du fichier : refus `tookPlace` ; autre erreur à
-   *    l'ouverture ou au premier relevé : `opts.openFailure(e)` s'il est donné, sinon relancée ;
-   * 2. `held`, relevé du descripteur (`fstat` en `bigint`) ; fichier à plus d'un nom : refus `names` (un second nom peut viser un
-   *    fichier hors de l'espace, que ni la marche ni l'ouverture sans suivi ne voient) ;
-   * 3. **avant tout usage** : marche refaite (refus `link` : un dossier du chemin devenu un lien entre la première marche et
-   *    l'ouverture), puis relevé du chemin (`chosenNodeVerdict` : il désigne ce même nœud et en est le seul nom ; sinon refus `names`
-   *    ou `changed`). Aucun octet du nœud ouvert n'est lu ni écrit nulle part avant ce verdict ;
-   * 4. `use(fd, held, verify)` : l'usage lit **sur ce descripteur**, jamais par une seconde ouverture du chemin ; `verify()` fait les
-   *    contrôles de l'étape 6 (usage qui publie lui-même, juste avant de publier). Dès qu'elle a été appelée, **qu'elle ait réussi ou
-   *    levé un refus**, ces contrôles sont tenus pour faits : ils ne sont jamais refaits, ni par un second appel (sans effet), ni à
-   *    la sortie. Un usage qui attrape le refus de `verify()` ne doit donc rien garder ni publier : la valeur qu'il rend est rendue
-   *    telle quelle, sans second refus (décision d'ORCH, D-234 : « faits une fois, jamais refaits ») ;
-   * 5. si `opts.afterUse` rend faux pour la valeur rendue, elle est rendue sans les contrôles d'après (rien n'a été gardé) ;
-   * 6. sinon, si `verify()` n'a pas été appelée par l'usage : relevé du descripteur (plus d'un nom : refus `names` ; taille ou date de
-   *    modification autres que `held` : refus `changed`), marche refaite, relevé du chemin (`chosenNodeVerdict`), marche refaite
-   *    encore (un lien remis après la marche précédente). Seul le relevé du chemin dit que le nœud lu est celui du chemin choisi ;
-   * 7. fermeture du descripteur, dans tous les cas. Si `use` rend une promesse, les étapes 5 à 7 s'enchaînent sur elle : la même
-   *    suite, synchrone ou non.
-   * Contrat de l'appelant : les refus et les erreurs des étapes 1 à 3, et toute erreur levée par `use` avant de rendre sa promesse,
-   * sont **levés directement** par l'appel, même quand `use` rend une promesse ; seuls ceux des étapes 4 (après le premier `await`)
-   * à 6 arrivent par la promesse rendue. Un appelant asynchrone écrit donc `try { await this.withChosenSource(…) } catch …`, jamais
-   * `this.withChosenSource(…).catch(…)` seul. `walk` ne rend qu'un chemin (le premier élément lié) ou `null` : la cause précise d'un
-   * refus de marche (lien, dossier hors de sa place, autre règle de l'appelant) reste chez l'appelant, qui peut la garder dans sa
-   * propre fonction de marche ; `refusal` ne reçoit que `link` et ce chemin.
-   * Hors de la règle du disque sans lettre (décision du propriétaire, section D-226, point 17 (d)) : la marche par défaut est celle
-   * de la source choisie (`chosenSourceLink`, chemin réel illisible = « à sa place »), jamais `copyLink` ni `refusalOf`.
-   * Sous Windows, le volume n'est pas comparé entre le relevé du chemin et celui du descripteur (deux API, risque de faux refus non
-   * éprouvé) ; le numéro, si, ou à défaut (numéro 0) la taille et la date. Limites : sous une vraie course entre processus, le nombre
-   * de noms peut se lire 1 pendant le retrait d'un second nom (constaté sous Linux, ext4, D-232), et un autre programme du poste peut
-   * échanger très vite un dossier du chemin entre la marche d'avant l'usage et l'usage : Node n'offre ni `openat` ni lecture par
-   * descripteur de dossier, ces courses sont fermées par les relevés, pas supprimées ; un échange suivi d'un retour du nœud
-   * d'origine avant le relevé final ne change pas ce qui est lu (le nœud ouvert, sous la racine) ; au numéro 0, un relevé en retard
-   * (cache d'un volume réseau) peut donner un refus « Réessayez », hypothèse non éprouvée. Faux refus possibles d'un cas sain : un
-   * nom court 8.3 dans le chemin contrôlé (`atItsPlace` compare la forme longue à la forme courte) ; sous Windows, un fichier en
-   * cours d'enregistrement, où l'ouverture émulée lève le refus `tookPlace` après deux écarts de taille ou de date. Rien de cela
-   * n'est éprouvé sous Windows avant la troisième recette.
-   */
+  /** Lecture contrôlée d'une source choisie (`withCheckedSource`), avec la marche et les textes des modèles et des documents. */
   protected withChosenSource<R>(chosenPath: string, use: ChosenSourceUse<R>, opts: ChosenSourceOptions<R> = {}): R {
-    const walk = opts.walk ?? ((path: string): string | null => this.chosenSourceLink(path));
-    const refusal = (why: ChosenSourceRefusal, path = chosenPath): unknown => {
-      if (opts.refusal) return opts.refusal(why, path);
-      if (why === 'tookPlace') return linkTookPlace('Le fichier');
-      if (why === 'changed') return new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
-      return chosenSourceLink(path, why);
-    };
-    let fd: number;
-    try {
-      fd = openNoFollowSync(chosenPath, READ_NONBLOCK);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ELOOP') throw refusal('tookPlace');
-      if (opts.openFailure) return opts.openFailure(e);
-      throw e;
-    }
-    let pending = false;
-    try {
-      let held: BigIntStats;
-      try {
-        held = fstatSync(fd, { bigint: true });
-      } catch (e) {
-        if (opts.openFailure) return opts.openFailure(e);
-        throw e;
-      }
-      if (held.isFile() && held.nlink > 1n) throw refusal('names');
-      // Un seul nom sur le descripteur ne prouve pas que ce nom est le chemin choisi (second nom d'un fichier hors de l'espace dont le
-      // nom de l'espace est retiré juste après l'ouverture), ni que les dossiers du chemin sont restés à leur place (dossier remplacé
-      // par un lien entre la marche de l'appelant et l'ouverture) : marche refaite, puis relevé du chemin.
-      const placed = (): void => {
-        const moved = walk(chosenPath);
-        if (moved !== null) throw refusal('link', moved);
-        const verdict = chosenNodeVerdict(held, lstatSync(chosenPath, { bigint: true, throwIfNoEntry: false }), onWindows());
-        if (verdict !== 'same') throw refusal(verdict);
-      };
-      placed();
-      // Contrôles d'après : tenus pour faits dès leur premier appel, qu'ils passent ou qu'ils lèvent (jamais refaits).
-      let verified = false;
-      const verify = (): void => {
-        if (verified) return;
-        verified = true;
-        const now = fstatSync(fd, { bigint: true });
-        if (now.nlink > 1n) throw refusal('names');
-        if (now.size !== held.size || now.mtimeNs !== held.mtimeNs) throw refusal('changed');
-        placed();
-        const movedAfter = walk(chosenPath);
-        if (movedAfter !== null) throw refusal('link', movedAfter);
-      };
-      const finish = (value: Awaited<R>): Awaited<R> => {
-        if (!opts.afterUse || opts.afterUse(value)) verify();
-        return value;
-      };
-      const result = use(fd, held, verify);
-      if (typeof (result as { then?: unknown } | null | undefined)?.then === 'function') {
-        pending = true;
-        return Promise.resolve(result).then(finish).finally(() => closeQuietly(fd)) as R;
-      }
-      return finish(result as Awaited<R>) as R;
-    } finally {
-      if (!pending) closeQuietly(fd);
-    }
+    return withCheckedSource(chosenPath, use, {
+      walk: (path) => this.chosenSourceLink(path),
+      refusal: (why, path) => {
+        if (why === 'tookPlace') return linkTookPlace('Le fichier');
+        if (why === 'changed') return new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
+        return chosenSourceLink(path, why);
+      },
+      ...opts,
+    });
   }
 
   /**
@@ -759,24 +668,6 @@ export abstract class DocumentServiceBase {
     const refusal = this.refusalOf(path, path);
     if (!refusal || refusal.cause !== 'unletteredMount' || refusal.mount?.path !== path) return null;
     return { dev: refusal.dev, ino: refusal.ino, label: refusal.mount.label };
-  }
-
-  /**
-   * Pour `changeFolder` (`folder.ts`, D234-CHANGEMENT-DOSSIER) : ce que le changement du dossier des documents appelle ici, sans
-   * rien recopier. `placeInUse` : `refusalOf` réduit à la cause, au chemin et au libellé (sans volume ni numéro) ; elle juge la
-   * racine **en usage au moment de l'appel** (l'ancienne pendant le plan et la copie, la nouvelle juste après le changement) et
-   * note un disque monté sans lettre refusé. `withSource` : la suite commune `withChosenSource`, avec la marche de l'appelant.
-   */
-  folderChangeGuard(): FolderChangeGuard {
-    return {
-      placeInUse: (relativePath) => {
-        const refusal = this.refusalOf(relativePath);
-        if (refusal === null) return null;
-        const path = `files/documents/${relative(this.abs('files/documents'), refusal.path).split(sep).join('/')}`;
-        return { cause: refusal.cause, path: refusal.path, label: refusal.mount?.label ?? mountLabelOf(this.s.db, 'documents', path) };
-      },
-      withSource: (path, walk, use, options = {}) => this.withChosenSource(path, use, { ...options, walk }),
-    };
   }
 
   /**

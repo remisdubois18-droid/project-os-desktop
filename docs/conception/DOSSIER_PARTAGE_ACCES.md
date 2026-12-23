@@ -113,10 +113,16 @@ La base fait foi : au retour du partage, ou à l'ouverture suivante, chaque lign
   une annulation effacerait le carnet avec elle. Il est chiffré, avec une clé tirée au hasard et gardée dans la base (D-485).
 - **Un seul poste règle le carnet** : celui qui tient le verrou de l'Espace de travail (`requireLockOwned`).
 - **Plusieurs écritures du même fichier dans une opération annulée** sont défaites la dernière d'abord.
-- **Le dossier est reconnu avant d'être touché**, à son numéro et à sa date de création : le même chemin peut mener à un autre partage.
-  Absent ou remplacé, rien n'est oublié et la ligne attend. Remplacé depuis plus de 30 jours, elle est fermée. Un projet donné attend
-  toujours, et n'est jamais déposé ailleurs. Un serveur qui ne tient ni numéro ni date n'est pas reconnu : la ligne attend.
-  Une copie du dossier remise à sa place n'est pas reconnue non plus. À contrôler sur le vrai partage : que la date y reste stable.
+- **Le dossier est reconnu avant d'être touché** : le même chemin peut mener à un autre partage. Sous Windows, il l'est au numéro de série
+  du disque ou du partage et à son propre numéro ; à défaut de l'un des deux, à sa date de création. Absent ou remplacé, rien n'est oublié
+  et la ligne attend. Remplacé depuis plus de 30 jours, elle est fermée. Un projet donné attend toujours, et n'est jamais déposé ailleurs.
+  Une copie du dossier remise à sa place n'est pas reconnue.
+- **La date de création seule ne suffit pas. [vérifié]** Samba 4.19 sans « store dos attributes » la tire des autres dates du dossier : elle
+  a changé à chaque fichier ajouté (23/12/2026, lue par `smbclient`). Avec ce réglage, elle ne bouge pas. Le numéro de série du partage est
+  resté le même dans les deux cas, écritures et relance du serveur comprises. Aucun repère n'est donc écrit dans le dossier de la personne.
+- **Un document en attente reste utilisable** : il se lit, s'ouvre et s'exporte depuis la base et ses versions. Si le dossier n'est pas
+  reconnu, une nouvelle version est refusée, et le message dit pourquoi. Changer de dossier des documents ou déplacer le projet
+  reste possible ; les restes de l'enregistrement coupé ne suivent pas. Si un fichier est seulement tenu ouvert, ces deux gestes attendent.
 - **L'ancien contenu n'est jamais perdu** : s'il ne peut pas reprendre sa place (dossier effacé, fichier modifié depuis), il est mis de côté
   dans `fichiers-mis-de-cote`, sauf s'il est celui d'une version enregistrée. Le Journal dit où.
 - **Une seule écriture à la fois par emplacement**, règlement du carnet compris (`share-traffic.ts`) ; une lecture faite pendant ce temps
@@ -158,6 +164,21 @@ environ 0,1 s ; import : 10 ms).
 Dossier muet : la vue rend le code d'un serveur coupé, et le service dit ce qu'il a l'habitude de dire. Les listes et les fiches s'affichent
 depuis la base, sans dire qu'un fichier manque (règle 3).
 
+## Fichiers choisis, exports et changement de dossier
+
+- **Fichier choisi sur un serveur** : le programme à part l'apporte dans un dossier privé du poste, et le module travaille là. **Export** : il
+  est fini sur le poste, puis posé à sa place par le programme (`process/chosen-files.ts`). La réponse à l'écran porte le chemin choisi.
+  Pendant cette attente l'Espace de travail ne se verrouille pas. S'il est fermé ou changé, l'appel est refusé avant d'avoir commencé.
+- **Changement du dossier des documents** : la copie entière est menée par le programme à part, élément par élément. Un serveur muet
+  l'arrête, l'ancien dossier reste en usage, et rien n'est à moitié changé. Un serveur coupé net aussi : avant de dire un fichier
+  « illisible », le programme relit le dossier entier, et s'arrête s'il ne répond plus, ou si un autre
+  dossier a pris sa place. Un dossier déjà introuvable, ou vide, au moment d'en changer est dit à la personne : « Changer quand même »
+  reste possible, car il est peut-être perdu pour de bon.
+- **Restent directs, après un essai de 5 s au plus** (`WAYS`, `probe`) : sauvegardes et dossiers de projet exportés, qui prendraient deux fois
+  leur place sur le poste ; fichiers des connecteurs, quand on les choisit (leur lecture ensuite n'est précédée d'aucun
+  essai) ; dossiers parcourus par un import ; modèle d'IA locale. Un serveur qui se tait
+  **pendant** l'un de ces gestes peut encore figer l'application.
+
 ## Opérations en plusieurs étapes
 
 **[vérifié]** Aujourd'hui, `BatchGate` fait attendre toute l'application dans deux cas : un appel lent à l'intérieur d'une opération en
@@ -179,16 +200,20 @@ encore l'application par ce chemin, même avec le programme à part.
 |---|---|
 | L'Espace de travail lui-même, base comprise | SQLite est synchrone. Un Espace de travail posé sur un partage reste signalé et déconseillé. |
 | Le dossier de passage et le carnet | Disque du poste. |
-| Une exportation, une sauvegarde ou un import vers un endroit choisi une fois | Hors de ce chantier. Les sauvegardes suivent avec `sauvegarde-ensemble`. Limite écrite. |
-| La fenêtre « Enregistrer sous » (`shell-handlers.ts`, processus principal) | Regarde si le fichier existe déjà. Même limite. |
+| Une sauvegarde, un connecteur, un dossier parcouru | Hors de ce chantier (voir ci-dessus). Les sauvegardes lisent aussi elles-mêmes le dossier des documents : `sauvegarde-ensemble`. |
+| Le diagnostic du dossier des documents (`shared-documents-diagnostic.ts`) | Un relevé, à la demande de la personne. |
+| La fenêtre « Enregistrer sous », « Ouvrir » et « Montrer dans le dossier » (processus principal) | Windows ouvre lui-même le fichier. |
+| Un raccourci du poste qui mène à un serveur | Un chemin est jugé sur son seul texte : le suivre serait déjà un accès. |
 | Le texte des chemins (confinement, recoupement) | Ne touche à aucun disque. |
 
 ## Un seul passage obligé
 
-- Module neuf « shared » de `src/backend/`. Lui seul connaît le programme.
-- `lint:boundaries` refuse `node:fs` dans les fichiers qui servent un dossier partagé (`projectfolder/`, `projectfile/shared.ts`,
-  `write.ts`, `list.ts`, `documents/folder.ts`). Les exceptions sont nommées, comme aujourd'hui.
-- Un essai de garde complète ce contrôle : l'application entière tourne avec un dossier partagé dont tout accès direct échoue.
+- Module « shared » de `src/backend/`. Lui seul connaît le programme.
+- `lint:boundaries` refuse `node:fs` dans les modules `documents`, `projectfile` et `projectfolder`, et dans tout fichier de la partie locale
+  qui demande le chemin d'un dossier partagé (`holdsSharedPath`). Chaque exception nomme le fichier et les fonctions permises ; une exception
+  devenue inutile est refusée.
+- Un essai de garde complète ce contrôle : l'application entière tourne avec un dossier partagé dont tout accès direct échoue
+  (`partage-coupe-garde.test.ts`). Il a trouvé ce que la lecture du code n'avait pas vu : un chemin réel cherché au-dessus du partage.
 
 ## Sécurité
 
@@ -212,11 +237,8 @@ encore l'application par ce chemin, même avec le programme à part.
 | 1 | Le module, le programme, les délais, la sortie de file | écrit, première demande |
 | 2 | Contrôles, fiche, déplacement et retraits d'un dossier de projet ; `projets-partages` ; contrôle du dossier des documents | écrit, première demande |
 | 3 | Le carnet, puis les écritures : projets donnés et rendus, documents, modèles, pièces jointes | écrit, deuxième demande |
-| 4 | Les lectures : celles des documents sont écrites avec l'ordre 3 ; il reste les fichiers choisis par la personne, le changement de dossier et les exports | troisième demande |
-| 5 | Le contrôle qui interdit un accès direct, puis le second passage sur le vrai partage | troisième demande |
-
-Chaque étape laisse l'application en état de marche. **Avant l'ordre 4**, importer un fichier choisi sur un serveur qui se coupe, ou changer
-le dossier des documents pendant une coupure, peut encore figer l'application : ces accès sont toujours directs.
+| 4 | Les lectures : celles des documents avec l'ordre 3 ; fichiers choisis, changement de dossier, exports | écrit, troisième demande |
+| 5 | Le contrôle qui interdit un accès direct, puis le second passage sur le vrai partage | contrôle écrit, troisième demande |
 
 **Condition de livraison levée par l'ordre 3** : un projet donné ou rendu pendant une coupure ne peut plus être tenu par deux personnes.
 

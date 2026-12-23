@@ -246,10 +246,12 @@ describe('dossier absent, disque plein, coupure', () => {
   it('fermeture trop courte : abandonnée sans rien laisser, reprise ensuite', async () => {
     await work('Pressé');
     Object.assign(COPY_TIMES, { closeMs: 40 });
-    COPY_HOOKS.step = (name, path) => (name === 'publish' && path.includes('copie-') ? new Promise((done) => setTimeout(done, 400)) : undefined);
-    const t0 = Date.now();
+    // La pose ne finit qu'une fois l'espace fermé : une fermeture qui l'attendrait n'aboutirait jamais.
+    let finir = () => {};
+    const lente = new Promise<void>((done) => (finir = done));
+    COPY_HOOKS.step = (name, path) => (name === 'publish' && path.includes('copie-') ? lente : undefined);
     await call(a.app, 'workspace.close', {});
-    expect(Date.now() - t0).toBeLessThan(390);
+    finir();
     await vi.waitFor(() => expect(inside().filter((name) => name.startsWith('provisoire'))).toEqual([]), 3_000);
     delete COPY_HOOKS.step;
     expect(copies()).toEqual([]);
@@ -777,10 +779,11 @@ describe('cas trouvés à la relecture', () => {
 
   it('dossier lent : le bouton rend la main, l’écran suit la copie jusqu’au bout', async () => {
     Object.assign(COPY_TIMES, { answerMs: 50 });
-    COPY_HOOKS.step = (name, path) => (name === 'publish' && path.includes('copie-') ? new Promise((done) => setTimeout(done, 500)) : undefined);
-    const t0 = Date.now();
+    let finir = () => {};
+    const lente = new Promise<void>((done) => (finir = done));
+    COPY_HOOKS.step = (name, path) => (name === 'publish' && path.includes('copie-') ? lente : undefined);
     expect(await update()).toMatchObject({ running: true });
-    expect(Date.now() - t0).toBeLessThan(450);
+    finir();
     await vi.waitFor(async () => expect(await state()).toMatchObject({ running: false, status: 'upToDate' }), { timeout: 5_000 });
   });
 

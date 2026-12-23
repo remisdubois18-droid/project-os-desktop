@@ -7,9 +7,11 @@
  * — dans une transaction par les services du noyau, fichier écrit en dernier, trace de chaque synchronisation.
  */
 import type { ConnectorsApi } from '../../../core/contracts/api';
+import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
+import { twinOf } from './exchange-place';
 import { connectorsMigrations } from './migrations';
 import { MailService } from './mail-service';
 import { M365_STATION_EVENT_KINDS, microsoftHandlers, ports } from './microsoft/handlers';
@@ -46,12 +48,22 @@ export const connectorsModule: BackendModule = {
   },
   createHandlers: (ctx): Handlers<keyof ConnectorsApi & string> => {
     const svc = () => service(ctx.requireSession(), ctx.secrets);
+    /** Après avoir cherché, s'il le faut, une connexion d'un autre emplacement qui aurait déjà ce fichier. */
+    const withTwin = <T>(p: { filePath?: string | undefined }, selfId: string | null, then: (c: ConnectorService, twin: string | null) => T): T | Promise<T> => {
+      const s = ctx.requireSession();
+      const twin = twinOf(s, p.filePath, selfId);
+      if (twin === null) return then(service(s, ctx.secrets), null);
+      return twin.then((found) => {
+        if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail a été fermé pendant ce geste. Rouvrez-le, puis recommencez.');
+        return then(service(s, ctx.secrets), found);
+      });
+    };
     return {
       'connectors.list': (p) => svc().list(p ?? {}),
       'connectors.get': (p) => svc().get(p.id),
       'connectors.inspect': (p) => svc().inspect(p),
-      'connectors.create': (p) => svc().create(p),
-      'connectors.update': (p) => svc().update(p),
+      'connectors.create': (p) => withTwin(p, null, (c, twin) => c.create(p, twin)),
+      'connectors.update': (p) => withTwin(p, p.id, (c, twin) => c.update(p, twin)),
       'connectors.archive': (p) => svc().archive(p),
       'connectors.analyse': (p) => svc().analyseAny(p.id, p.choices ?? {}),
       'connectors.apply': (p) => svc().applyAny(p),

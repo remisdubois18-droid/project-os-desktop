@@ -3,8 +3,7 @@
  * déclarations des modules, inventaire des fichiers non repris, écriture atomique. Lecture seule sur l'espace : ni événement,
  * ni révision, ni fichier. Pas de trace de la fabrication (la sortie réelle d'un projet est son dépôt, tranche suivante).
  */
-import { lstatSync, statSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { lstatSync, statSync } from '../../util/fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { ProjectFileBuilt } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
@@ -25,12 +24,13 @@ import { parseProjectFileBody, projectFileName } from '../../../core/domain/proj
 import { RELAY_OFFER_VERSION, type RelayOffer } from '../../../core/contracts/project-relay';
 import { canonicalRows } from '../../../core/domain/project-relay';
 import { isProgramFile } from '../../../core/documents/program-files';
-import { documentsFolderOf } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
-import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
+import { relationOf } from '../../util/folder-relation';
+import { refuseInsideDirectory } from '../../util/paths';
 import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
 import { collectProject, commonStateTables, fileTables, tooBigText, type Collected } from './select';
+import { fileStatesOf } from './file-states';
 import { applySigning, signingFor, type Signing } from './signature';
 import type { SecretStore } from '../../app/secrets';
 import { writeNewFile } from './write';
@@ -54,7 +54,6 @@ export interface BuildInternals {
 }
 
 const FLUX = /:/;
-const PROBE_TIMEOUT_MS = 3000;
 
 export const refusal = (code: 'VALIDATION' | 'UNSUPPORTED' | 'CONFLICT' | 'NOT_FOUND', reason: keyof typeof PROJECT_FILE_PHRASES | null, message: string): PosError =>
   new PosError(code, message, reason ? { reason } : undefined);
@@ -87,31 +86,6 @@ function checkDestination(session: WorkspaceSession, filePath: string): string {
 
 /* ------------------------------------------------------------------ Inventaire des fichiers ---------------- */
 
-export async function probe(path: string | null, expectedSize: number, sharedRoot: string | null): Promise<ProjectFileInventoryEntry['presentAtOrigin']> {
-  if (path === null) return 'found';
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<'timeout'>((done) => {
-    timer = setTimeout(() => done('timeout'), PROBE_TIMEOUT_MS);
-    timer.unref();
-  });
-  try {
-    const r = await Promise.race([stat(path).then((s) => s, (e: NodeJS.ErrnoException) => e), timeout]);
-    if (r === 'timeout') return 'unreachable';
-    if (r instanceof Error) {
-      if (r.code !== 'ENOENT' && r.code !== 'ENOTDIR') return 'unreachable';
-      // Dossier partagé absent : le fichier n'est pas « manquant », on ne peut pas le dire.
-      if (sharedRoot !== null) {
-        const root = await stat(sharedRoot).then(() => true, () => false);
-        if (!root) return 'unreachable';
-      }
-      return 'missing';
-    }
-    return r.isFile() && r.size === expectedSize ? 'found' : 'size-differs';
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
 const OWNER_COLUMNS = ['item_id', 'document_id', 'meeting_id'];
 
 type ManagedFiles = NonNullable<NonNullable<BackendModule['replication']>['managedFiles']>[number];
@@ -131,7 +105,7 @@ export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: r
       name: String(at('file_name') ?? basename(relative)),
       size: Number(at(d.sizeColumn)),
       sha256: typeof sha256 === 'string' ? sha256 : null,
-      location: absolute === null || isWithinDirectory(session.info.directory, absolute) ? 'workspace' : 'shared',
+      location: absolute === null || relationOf(absolute, session.info.directory) === 'inside' ? 'workspace' : 'shared',
       presentAtOrigin: 'unreachable',
     },
     absolute,
@@ -141,7 +115,7 @@ export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: r
 
 /** Fichiers désignés par les lignes reprises (déclarations `managedFiles` des tables reprises), sans en lire le contenu. */
 async function inventoryOf(session: WorkspaceSession, modules: readonly BackendModule[], c: Collected): Promise<ProjectFileInventoryEntry[]> {
-  const out: ProjectFileInventoryEntry[] = [];
+  const out: { entry: ProjectFileInventoryEntry; absolute: string | null }[] = [];
   const items = c.tables.find((t) => t.name === 'items');
   const refOf = new Map<string, string>();
   if (items) {
@@ -149,7 +123,6 @@ async function inventoryOf(session: WorkspaceSession, modules: readonly BackendM
     const refi = items.columns.indexOf('ref');
     for (const r of items.rows) refOf.set(String(r[idi]), String(r[refi]));
   }
-  const sharedRoot = documentsFolderOf(session.db);
   for (const m of modules) {
     for (const d of m.replication?.managedFiles ?? []) {
       const t = c.tables.find((x) => x.name === d.table);
@@ -157,12 +130,12 @@ async function inventoryOf(session: WorkspaceSession, modules: readonly BackendM
       for (const r of t.rows) {
         const { entry, absolute, owner } = fileOfRow(session, d, t.columns, r);
         entry.itemRef = owner === null ? null : (refOf.get(owner) ?? null);
-        entry.presentAtOrigin = await probe(absolute, entry.size, entry.location === 'workspace' ? null : sharedRoot);
-        out.push(entry);
+        out.push({ entry, absolute });
       }
     }
   }
-  return out;
+  const states = await fileStatesOf(session, out.map(({ entry, absolute }) => ({ path: absolute, size: entry.size })));
+  return out.map(({ entry }, i) => ({ ...entry, presentAtOrigin: states[i]! }));
 }
 
 /** Tables dont les fichiers sont des **documents** : seuls ceux-là peuvent être rangés dans le Dossier des documents partagé (conseil réalisable). */
