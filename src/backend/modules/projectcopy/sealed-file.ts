@@ -6,7 +6,7 @@
  *
  * Écriture et lecture se font par morceaux : la partie locale ne travaille jamais sur plus d'un bloc à la fois.
  */
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { createGunzip, gzip } from 'node:zlib';
 import {
@@ -20,6 +20,7 @@ import {
   type ProjectSealedKind,
 } from '../../../core/contracts/project-copy';
 import { PosError } from '../../../core/contracts/errors';
+import { openBlock, sealBlock } from '../../util/sealed-blocks';
 import { copyError, derive, SALT_BYTES, TAG_BYTES } from './crypto';
 import type { ProjectKeyring } from './key-file';
 
@@ -33,19 +34,6 @@ export const sealedMaxBytes = (content: number): number => content + Math.ceil(c
 
 const fileKey = (ring: ProjectKeyring, h: ProjectSealedHeader): Buffer =>
   derive(ring.key(h.keyId), Buffer.from(h.salt, 'base64'), 'fichier', h.format, h.formatVersion, h.kind, h.id, h.folderId, h.projectId, h.keyId);
-
-function nonceOf(index: number): Buffer {
-  const nonce = Buffer.alloc(12);
-  nonce.writeUIntBE(index, 6, 6);
-  return nonce;
-}
-
-function chunkAad(line: Buffer, index: number, last: boolean): Buffer {
-  const place = Buffer.alloc(9);
-  place.writeUIntBE(index, 2, 6);
-  place[8] = last ? 1 : 0;
-  return Buffer.concat([line, place]);
-}
 
 /** Regroupe des morceaux de toute taille en blocs de `size` octets ; le dernier, plus court ou vide, est rendu avec `last`. */
 function* blocks(parts: Iterable<Uint8Array>, size: number): Generator<{ block: Buffer; last: boolean }> {
@@ -89,9 +77,7 @@ export function sealParts(ring: ProjectKeyring, kind: ProjectSealedKind, plain: 
     yield line;
     let i = 0;
     for (const { block, last } of blocks(plain, header.chunkBytes)) {
-      const c = createCipheriv('aes-256-gcm', key, nonceOf(i));
-      c.setAAD(chunkAad(line, i, last));
-      yield Buffer.concat([c.update(block), c.final(), c.getAuthTag()]);
+      yield sealBlock(key, line, i, last, block);
       i += 1;
     }
   }
@@ -191,16 +177,8 @@ export async function openSealed(source: Bytes, size: number, ring: ProjectKeyri
       await fill(step + 1);
       const last = held.length <= step;
       const chunk = held.subarray(0, step);
-      if (chunk.length < TAG_BYTES) throw copyError('altered');
-      let opened: Buffer;
-      try {
-        const d = createDecipheriv('aes-256-gcm', key, nonceOf(i), { authTagLength: TAG_BYTES });
-        d.setAAD(chunkAad(line, i, last));
-        d.setAuthTag(chunk.subarray(chunk.length - TAG_BYTES));
-        opened = Buffer.concat([d.update(chunk.subarray(0, chunk.length - TAG_BYTES)), d.final()]);
-      } catch {
-        throw copyError('altered');
-      }
+      const opened = openBlock(key, line, i, last, chunk);
+      if (opened === null) throw copyError('altered');
       total += opened.length;
       if (total > sealedMaxBytes(maxContent) || (header.compression === 'none' && total > maxContent)) throw copyError('tooBig');
       yield opened;
