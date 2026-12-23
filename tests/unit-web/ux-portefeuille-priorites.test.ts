@@ -89,7 +89,7 @@ describe('synthèse « Priorités par projet » en premier', () => {
   it('cinq colonnes de synthèse ; détails (méthode, phase, décisions, risques, budget, dépendances, activité) dans un repli', () => {
     const html = render(overview([row('Alpha'), row('Beta')]));
     const table = html.slice(html.indexOf('data-portfolio="priorites"'));
-    for (const h of ['Projet', 'Avancement', 'En retard', 'Blocages', 'Prochain jalon']) expect(table).toContain(`<th scope="col">${h}</th>`);
+    for (const h of ['Projet', 'Avancement', 'En retard', 'Blocages', 'Prochain jalon']) expect(table).toMatch(new RegExp(`<th scope="col"[^>]*>${h}</th>`));
     // Le tableau détaillé reste, replié à la demande (« ou » du cahier : second niveau dans un repli ouvert).
     expect(html).toContain('<summary>Détails par projet — météo et date du dernier point, méthode, étape, décisions, risques, budget, dépendances, activité</summary>');
     expect(html).toContain('data-portfolio="projets"');

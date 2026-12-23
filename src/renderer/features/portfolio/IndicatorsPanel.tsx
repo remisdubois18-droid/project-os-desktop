@@ -429,8 +429,8 @@ export function IndicatorsPanel({
                 <tr>
                   <th scope="col">Projet</th>
                   <th scope="col">Avancement</th>
-                  <th scope="col">En retard</th>
-                  <th scope="col">Blocages</th>
+                  <th scope="col" className="portfolio-num">En retard</th>
+                  <th scope="col" className="portfolio-num">Blocages</th>
                   <th scope="col">Prochain jalon</th>
                 </tr>
               </thead>
@@ -462,8 +462,8 @@ export function IndicatorsPanel({
                   <th scope="col">Étape</th>
                   <th scope="col">Prochain jalon</th>
                   <th scope="col">Avancement</th>
-                  <th scope="col">En retard</th>
-                  <th scope="col">Bloqués</th>
+                  <th scope="col" className="portfolio-num">En retard</th>
+                  <th scope="col" className="portfolio-num">Bloqués</th>
                   <th scope="col">Décisions attendues</th>
                   <th scope="col">Risques</th>
                   <th scope="col">Budget</th>

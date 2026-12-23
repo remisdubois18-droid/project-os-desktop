@@ -3,8 +3,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { HistoryEvent, Item } from '../../src/core/contracts/entities';
-import { simpleMethod } from '../../src/core/methods/builtin';
+import { BUILTIN_METHODS, simpleMethod } from '../../src/core/methods/builtin';
 import { initialsOf } from '../../src/renderer/components/Avatar';
+import { LateWords, blockedWords } from '../../src/renderer/components/overdue';
 import { blockedReason, ItemBlockedBox } from '../../src/renderer/features/projects/ItemSheetParts';
 import { KanbanCard } from '../../src/renderer/features/projects/views/KanbanCard';
 import { daysInState } from '../../src/renderer/features/projects/views/use-blocked-since';
@@ -37,6 +38,18 @@ describe('depuis quand une carte est bloquée', () => {
     expect(box('b', events)).not.toContain('Aucun motif');
     expect(box('z', [passage(9, 'z', 'bloquee', '2026-12-20T10:00:00.000Z')])).toContain('Aucun motif écrit');
     expect(box('a', events)).toContain('Attend la direction.');
+  });
+});
+
+describe('blocage et retard dans le Planning et le Calendrier', () => {
+  it('le mot du blocage vient du statut de la méthode ; un élément terminé ou à faire n’en a pas', () => {
+    const def = BUILTIN_METHODS.find((m) => m.key === 'builtin.phases')!;
+    const it1 = (id: string, state: string) => ({ id, ref: id, typeKey: 'action', title: id, state, fields: {} }) as unknown as Item;
+    expect([...blockedWords(def, [it1('A-1', 'bloquee'), it1('A-2', 'terminee'), it1('A-3', 'a_faire')])]).toEqual([['A-1', 'Bloquée']]);
+  });
+  it('le nombre de jours se voit, « En retard » reste lu ; sans retard compté, « En retard » se voit', () => {
+    expect(renderToStaticMarkup(createElement(LateWords, { due: '2026-12-10', today: '2026-12-23' }))).toBe('<span aria-hidden="true">13 j de retard</span><span class="sr-only">En retard</span>');
+    expect(renderToStaticMarkup(createElement(LateWords, {}))).toBe('<span>En retard</span>');
   });
 });
 

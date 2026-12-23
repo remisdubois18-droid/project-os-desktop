@@ -136,8 +136,9 @@ parent, marqué « parent supprimé ou hors de votre vue » ; restaurer le paren
 ## Les vues
 
 La même action apparaît, **sous la même référence**, dans toutes les vues. Un élément ouvert dont l’échéance est
-passée porte la pastille **En retard** dans la liste, le Kanban et le planning, et le mot « En retard » dans le
-calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
+passée est **En retard** : la liste, le Kanban, le planning et le calendrier écrivent son nombre de jours, par exemple
+« 5 j de retard », en jaune. Un élément **bloqué** porte une main et le mot de son statut, en rouge : dans le planning
+et le calendrier, ce mot remplace le nombre de jours. Le mot est toujours écrit, la couleur ne suffit pas.
 
 - **Kanban** : glissez une carte pour la **ranger où vous voulez**, dans sa colonne ou dans une autre (un trait montre
   où elle ira) ; au clavier, **Alt + flèches** ; **+ Ajouter une carte** au bas de chaque colonne ; un tableau large ou
@@ -1024,7 +1025,7 @@ Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le pr
 
 **Calendrier : mois ou semaine.** Deux boutons, « Mois » et « Semaine », choisissent l'affichage. La semaine va du lundi au dimanche. Les boutons ‹ et › avancent ou reculent d'un mois ou d'une semaine selon l'affichage ; « Aujourd'hui » revient au jour courant. Quand vous passez du mois à la semaine et retour, le jour que vous regardiez est gardé. Quand un jour compte plus d'éléments que la grille n'en montre, « +N autres » est un bouton : il ouvre une petite fenêtre « Jeudi 5 novembre : 7 éléments » qui liste tous les éléments de ce jour que le filtre retient ; un clic sur l'un d'eux ouvre sa fiche, Échap ferme la fenêtre et vous revenez où vous étiez. Le filtre commun agit en mois, en semaine et dans la fenêtre. Changer de mois, de semaine ou ouvrir la fenêtre ne change pas ce que l'export « seulement ce qui est affiché » contient.
 
-**Planning : échelle du temps et regroupement.** Deux séries de boutons radio sous le filtre. « Échelle du temps » : «
+**Planning : échelle du temps et regroupement.** Deux séries de choix sous le filtre. « Échelle du temps » : «
 Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par
 mois ». Quand la durée à montrer est très longue, les échelles trop fines sont inactives et le disent. La date qui se
 trouve au bord gauche y reste quand vous changez d'échelle. « Regrouper par » : « Aucun regroupement », « Responsable

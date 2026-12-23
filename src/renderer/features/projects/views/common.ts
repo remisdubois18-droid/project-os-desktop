@@ -16,7 +16,7 @@ export function dateOf(def: MethodDefinition, item: Item, ...roles: RoleKey[]): 
 /** Numéro d'une référence : règle unique du noyau (`src/core/domain/view-table.ts`). */
 export { refNumber } from '../../../../core/domain/view-table';
 
-const PALETTE = ['#2563eb', '#7c3aed', '#0d9488', '#c2410c', '#be185d', '#4d7c0f'];
+const PALETTE = ['#2563eb', '#7c3aed', '#0d9488', '#c2410c', '#be185d', '#4d7c0f', '#0369a1', '#a16207', '#86198f', '#475569', '#166534', '#9f1239'];
 export function typeColor(def: MethodDefinition, typeKey: string): string {
   const i = def.objectTypes.findIndex((t) => t.key === typeKey);
   return PALETTE[(i < 0 ? 0 : i) % PALETTE.length]!;

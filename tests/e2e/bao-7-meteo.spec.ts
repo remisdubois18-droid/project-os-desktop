@@ -58,6 +58,8 @@ test('météo du projet : point créé à l’écran, météo au tableau de bord
   const edit = page.getByRole('form', { name: 'Enregistrer la météo' });
   await edit.getByRole('radio', { name: 'En difficulté' }).check();
   await edit.getByRole('button', { name: 'Enregistrer la météo' }).click();
+  // Le formulaire est dans la ligne et contient déjà « En difficulté » : attendre sa fermeture, sinon on quitte l'écran avant l'enregistrement.
+  await expect(edit).toBeHidden();
   await expect(tab.locator('.report-entry')).toContainText('En difficulté');
 
   // Tableau de bord : symbole et mot, commentaire.
