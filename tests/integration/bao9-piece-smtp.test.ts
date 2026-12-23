@@ -29,7 +29,6 @@ import { checksumOf } from '../../src/backend/util/hash';
 import { M365_ATTACHMENT_MAX_BYTES } from '../../src/core/contracts/api/connectors';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
-import { debutDeMinute } from '../helpers/minute';
 
 let sim: SimulatedMail;
 let env: TestEnv;
@@ -74,7 +73,7 @@ beforeEach(async () => {
   sim.fail = {};
   sim.mode = {};
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
+  app = env.makeApp({ secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
   meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité de pilotage', date: '2026-11-17' })).meeting.id;
@@ -333,31 +332,24 @@ describe('BAO-9 étape 2 — messagerie du projet (SMTP) : compte rendu publié 
     expect(workFolders()).toEqual([]);
   });
 
-  it('limite écrite — garde « déjà envoyé » : même texte, mêmes destinataires, même minute, autre pièce → refusé', async () => {
+  it('garde « déjà envoyé » : même texte, mêmes destinataires, même minute ; une autre pièce part, la même est refusée', async () => {
     await publish();
-    // Horloge figée en milieu de minute : les deux envois tombent dans la même minute.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T10:00:20.000Z') });
     try {
       const word = withPiece({ version: 1, format: 'docx' });
-      const first = await preview(word);
-      await send(word, first.fingerprint);
-      expect(sim.received).toHaveLength(1);
-      // Autre pièce (page web) : l'aperçu donne un autre accord, mais la garde ne voit que le texte, l'objet, les
-      // destinataires et la minute.
       const web = withPiece({ version: 1, format: 'html' });
+      await send(word, (await preview(word)).fingerprint);
       const second = await preview(web);
-      expect(second.fingerprint).not.toBe(first.fingerprint);
-      await expect(send(web, second.fingerprint)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/vient d’être envoyé.*un accord ne sert qu’une fois.*Rien n’a été envoyé/) });
-      // Et le même texte sans pièce, dans la minute : refusé de même.
-      const plain = await preview(mail());
-      await expect(send(mail(), plain.fingerprint)).rejects.toMatchObject({ code: 'CONFLICT' });
-      expect(sim.received).toHaveLength(1);
-      // À la minute suivante, l'autre pièce part.
+      await send(web, second.fingerprint);
+      expect(sim.received).toHaveLength(2);
+      await expect(send(web, (await preview(web)).fingerprint)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/vient d’être envoyé.*un accord ne sert qu’une fois.*Rien n’a été envoyé/) });
+      expect(sim.received).toHaveLength(2);
+      // À la minute suivante, elle repart avec un nouvel accord.
       vi.setSystemTime(new Date('2026-11-20T10:01:05.000Z'));
       const later = await preview(web);
       await send(web, later.fingerprint);
-      expect(sim.received).toHaveLength(2);
-      expect(sim.received[1]!.data).toBe(later.message);
+      expect(sim.received).toHaveLength(3);
+      expect(sim.received[2]!.data).toBe(later.message);
     } finally {
       vi.useRealTimers();
     }

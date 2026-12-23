@@ -18,7 +18,6 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { M365_ATTACHMENT_MAX_BYTES, type M365Account } from '../../src/core/contracts/api/connectors';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { debutDeMinute } from '../helpers/minute';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 
 let sim: SimulatedM365;
@@ -60,7 +59,7 @@ async function publish(id = meetingId, text?: string, reason?: string) {
 beforeEach(async () => {
   sim.reset();
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
+  app = env.makeApp({ secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
   meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité de pilotage', date: '2026-11-17' })).meeting.id;

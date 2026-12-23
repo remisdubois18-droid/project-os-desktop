@@ -65,7 +65,7 @@ export function invitationIcs(p: InvitationIcsInput): string {
 
 /**
  * Numéro de révision d'un envoi : minutes écoulées depuis le 2026-01-01 (UTC) à l'heure de l'aperçu. Toujours croissant
- * d'un envoi au suivant sans rien garder, et stable dans la minute, comme le cachet de l'aperçu : l'aperçu et l'envoi
+ * d'un envoi au suivant sans rien garder, et tiré de la minute de l'aperçu, comme son cachet : l'aperçu et l'envoi
  * portent le même numéro.
  */
 export function invitationSequence(minuteIso: string): number {
