@@ -569,6 +569,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
 - Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.
   Les absences déjà notées sous un autre nom y restent : l’écran le dit, pour que vous les notiez aussi sur votre fiche.
+- Fichier choisi, export ou dossier des documents changé pendant qu’un serveur est muet : Project OS le dit et ne se fige plus.
+  Un dossier à moitié copié n’est jamais utilisé : l’ancien reste en place.
+- Enregistrement coupé sur un dossier partagé : il est aussi remis en ordre sur les serveurs qui changent la date de leurs dossiers.
+  En attendant, le document se lit et s’exporte toujours.
 
 ## 0.9.0
 
