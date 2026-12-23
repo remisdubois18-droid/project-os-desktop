@@ -576,7 +576,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     const files = this.deps?.files ?? null;
     const folders = projectFoldersOf(this.s.db);
     // Projet rangé dans son dossier (D-485) : la pièce y est copiée, sous un nom qui dit sa réunion.
-    const own = files?.has(ref) && folders?.hasFolder(c.project.id) ? await folders.place(c.project.id, { rel: relativePath, wanted: folderFileName(c.meeting, fileName), source: files.pathOf(ref), sha256: ref.sha256 }) : null;
+    const own = files?.has(ref) && folders?.hasFolder(c.project.id) ? await files.lend(ref, (source) => folders.place(c.project.id, { rel: relativePath, wanted: folderFileName(c.meeting, fileName), source, sha256: ref.sha256 })) : null;
     let placed = false;
     if (files && own === null) {
       if (files.has(ref)) {
@@ -660,7 +660,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     }
     try {
       const folders = projectFoldersOf(this.s.db);
-      if (folders?.placeOf(row.relative_path)) await folders.replace(row.relative_path, files.pathOf(this.attachmentRef(row)));
+      if (folders?.placeOf(row.relative_path)) await files.lend(this.attachmentRef(row), (source) => folders.replace(row.relative_path, source));
       else await files.materialize(this.attachmentRef(row), row.relative_path);
     } catch (e) {
       // Le chemin s'est occupé entre le relevé et la pose : jamais d'écrasement (même refus qu'un chemin

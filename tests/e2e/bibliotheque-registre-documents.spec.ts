@@ -1,6 +1,6 @@
 /**
  * METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-264, D-265) — parcours réel sur le produit construit : la fenêtre « Méthodes
- * prêtes à l'emploi » montre 46 entrées (vingt-six versions d'avant, dix nouvelles de D-271, dix de D-294) ; un projet en `pret.hybride@1.1.0` et un
+ * prêtes à l'emploi » montre 56 entrées (vingt-six versions d'avant, dix de D-271, dix de D-294, dix de la suite de STU-08) ; un projet en `pret.hybride@1.1.0` et un
  * projet en `pret.etapes@2.1.0` ont l'onglet « Registre des documents » (vue `documents`) et un seul onglet « Documents »
  * (le module), barre et menu « Plus » compris ; un projet resté en `pret.etapes@2.0.0` garde ses deux onglets « Documents »
  * tant que personne ne le migre ; une fois la version nouvelle importée (`methods.importDefinition`) puis le projet migré
@@ -62,7 +62,7 @@ async function verifierRegistre(page: Page, document: string) {
   await expect(page.getByRole('row', { name: new RegExp(document) })).toBeVisible();
 }
 
-test('Registre des documents : 46 entrées de bibliothèque, projets neufs et projet migré', async () => {
+test('Registre des documents : 56 entrées de bibliothèque, projets neufs et projet migré', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Registre');
@@ -79,9 +79,9 @@ test('Registre des documents : 46 entrées de bibliothèque, projets neufs et pr
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const dialog = page.getByRole('dialog');
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(46); // 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
-  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(4); // + 1.3.0 (D-294)
-  await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(5); // + 2.3.0 (D-294)
+  await expect(list.locator('[data-library]')).toHaveCount(56); // + dix de la suite de STU-08 ; 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
+  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(5); // + 1.3.0 (D-294), 1.4.0 (suite de STU-08)
+  await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(6); // + 2.3.0 (D-294), 2.4.0 (suite de STU-08)
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 

@@ -189,6 +189,9 @@ export async function openWithPassword(file: ProjectKeyFile, password: string): 
   return key && ringOf(file, key);
 }
 
+/** Avec une clé déjà tenue sous le même identifiant : ce dossier a servi à cet Espace de travail, et un autre l'a repris depuis. */
+export const openWithKnown = (file: ProjectKeyFile, known: ProjectKeyring): ProjectKeyring | null => (known.has(file.keyId) ? ringOf(file, known.key(file.keyId)) : null);
+
 /* ------------------------------------------------------------------ Fermer */
 
 /** Clé neuve pour un dossier de projet, ouverte par l'Espace de travail et par la feuille de secours s'il y en a une. */

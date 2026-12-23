@@ -12,7 +12,7 @@ import { VerifyFilesCard } from './FilesToCheck';
 import { SetAsideLine } from './SetAsideLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
-import { FolderReport, HeldCopies } from './FolderReport';
+import { DamagedOriginals, FolderReport, HeldCopies } from './FolderReport';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
 import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
 import { formatSize } from '../../../core/domain/text';
@@ -464,6 +464,7 @@ export function BackupResult({ result, onRestore }: { result: Result; onRestore:
             {result.info.encrypted ? ' · chiffrée' : ''}
           </p>
           <FolderReport folders={result.info.projectFolders ?? []} others={result.info.otherProjects ?? 0} />
+          <DamagedOriginals names={result.info.damagedOriginals ?? []} />
         </>
       )}
       {result.kind === 'inspected' && (

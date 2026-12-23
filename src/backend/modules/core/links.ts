@@ -6,6 +6,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { CROSS_PROJECT_LINK_KINDS, type DependencyType, type Link, type LinkEnd } from '../../../core/contracts/entities';
 import type { StateCategory } from '../../../core/contracts/method';
 import { effectiveTiming, isDependencyType, isValidLag, LAG_MAX, LAG_MIN } from '../../../core/domain/link-timing';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
 
@@ -214,7 +215,7 @@ export class LinkService {
   private pairMemory(pair: Pair): { lastDelete: string | null; reserves: ReserveRow[] } {
     const events = this.s.db.all<{ entity_id: string; action: string; at: string; data: string | null }>(
       `SELECT entity_id, action, at, data FROM events
-       WHERE project_id = ? AND entity_kind = 'link' AND json_extract(data, '$.fromId') = ? AND json_extract(data, '$.toId') = ? AND json_extract(data, '$.kind') = ?
+       WHERE project_id = ? AND entity_kind = 'link' AND json_extract(data, '$.fromId') = ? AND json_extract(data, '$.toId') = ? AND json_extract(data, '$.kind') = ? AND ${liveEvent(this.s.db, 'events')}
        ORDER BY seq`,
       pair.projectId,
       pair.fromId,
@@ -251,7 +252,7 @@ export class LinkService {
   lastDeletesOf(projectId: string): Map<string, string> {
     const out = new Map<string, string>();
     const events = this.s.db.all<{ at: string; data: string | null }>(
-      `SELECT at, data FROM events WHERE project_id = ? AND entity_kind = 'link' AND action = 'deleted' ORDER BY seq`,
+      `SELECT at, data FROM events WHERE project_id = ? AND entity_kind = 'link' AND action = 'deleted' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
       projectId,
     );
     for (const e of events) {
@@ -446,7 +447,7 @@ export class LinkService {
   /** Paire d'un identifiant dont le dernier événement le met « en réserve » ; `null` sinon. */
   private reservedPair(id: string): Pair | null {
     const e = this.s.db.get<{ project_id: string; action: string; data: string | null }>(
-      `SELECT project_id, action, data FROM events WHERE entity_kind = 'link' AND entity_id = ? ORDER BY seq DESC LIMIT 1`,
+      `SELECT project_id, action, data FROM events WHERE entity_kind = 'link' AND entity_id = ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 1`,
       id,
     );
     if (!e || e.action !== 'deleted' || !e.data) return null;

@@ -5,6 +5,7 @@
  */
 import { DECIDED_IN } from '../../../core/raid';
 import { itemDecisionEntries, milestoneDecisionEntries, reopeningDecisionEntry, type DecisionEntry } from '../../../core/decisions';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 
 export function readCoreDecisions(s: WorkspaceSession, scope: { projectIds: readonly string[] }): DecisionEntry[] {
@@ -20,7 +21,7 @@ export function readCoreDecisions(s: WorkspaceSession, scope: { projectIds: read
     out.push(...milestoneDecisionEntries(def, projectId, s.phases.listDecisions(projectId)));
     // FUN-N30 : réouvertures du projet (motif obligatoire, gardé dans l'historique), entre ses clôtures.
     for (const e of s.db.all<{ id: string; at: string; actor_name: string; data: string | null }>(
-      "SELECT id, at, actor_name, data FROM events WHERE project_id = ? AND entity_kind = 'project' AND entity_id = ? AND action = 'reopened' ORDER BY at",
+      `SELECT id, at, actor_name, data FROM events WHERE project_id = ? AND entity_kind = 'project' AND entity_id = ? AND action = 'reopened' AND ${liveEvent(s.db, 'events')} ORDER BY at`,
       projectId,
       projectId,
     )) {

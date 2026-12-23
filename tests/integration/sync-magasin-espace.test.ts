@@ -1,10 +1,10 @@
 /**
  * C5 : magasin des contenus de l'espace (`WorkspaceContentStore`, implémentation de K de `FilesPort`,
  * `docs/CONTRACTS.md` §9.1 points 3 et 9) sur un vrai dossier d'espace :
- * - `stage` : contenu rangé à plat sous `files/.contents/<sha256>`, en lecture seule, empreinte et taille exactes ;
+ * - `stage` : contenu rangé à plat et chiffré sous `files/.contents/`, en lecture seule, empreinte et taille exactes ;
  *   même référence la seconde fois, rangé remplacé par la copie vérifiée (MC48-K-6) ; chemin absolu exigé ; fichier
  *   absent → `NOT_FOUND` ; au-delà de `maxBytes` → `VALIDATION`, rien de copié ; nom affiché conforme à `fileRefSchema` ;
- * - `has`, `pathOf` : présence par empreinte et taille ; référence invalide refusée avant tout accès au disque ;
+ * - `has`, `find`, `blocks` : présence par empreinte et taille ; référence invalide refusée avant tout accès au disque ;
  * - `materialize` : copie sous `files/…`, empreinte vérifiée (contenu altéré dans le magasin : rien d'écrit),
  *   `readOnly`, remplacement d'un fichier en lecture seule ; refus de `CONTENTS_DIR` et de ses alias reconnus, d'un
  *   dossier propre au poste, d'un segment non portable, d'un chemin hors de `files/`, d'un lien en chemin ou en cible,
@@ -16,16 +16,25 @@ import { createHash } from 'node:crypto';
 import fs, { chmodSync, chownSync, existsSync, lchownSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COMPONENT_TOO_LONG_MESSAGE, componentTooLong, fsError, pathComponentTooLong, requireTrustedAncestry, WorkspaceContentStore } from '../../src/backend/content-store/store';
+import { COMPONENT_TOO_LONG_MESSAGE, componentTooLong, fsError, pathComponentTooLong, requireTrustedAncestry } from '../../src/backend/content-store/store';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { fileRefSchema } from '../../src/core/contracts/capture';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { lire, magasin, nomChiffre, poserPiege } from '../helpers/magasin';
 
 let env: TestEnv;
 afterEach(() => env.cleanup());
 
 const sha = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');
 const STATION: BackendModule = { id: 'poste-seul', migrations: [], replication: { stationFileDirs: ['recordings'] } };
+
+/** Change le dernier octet : même taille, même en-tête. */
+function alterer(path: string): void {
+  const bytes = readFileSync(path);
+  bytes[bytes.length - 1]! ^= 1;
+  chmodSync(path, 0o644);
+  writeFileSync(path, bytes);
+}
 
 /**
  * Mode attendu d'un fichier (recette Windows RW2-K-2) : exact sous POSIX. Sous Windows, NTFS ne garde pas les droits
@@ -67,7 +76,7 @@ function setup() {
   mkdirSync(join(ws, 'files'), { recursive: true });
   const src = join(env.root, 'source');
   mkdirSync(src, { recursive: true });
-  return { ws, src, store: new WorkspaceContentStore(ws, [STATION]) };
+  return { ws, src, store: magasin(ws, [STATION]) };
 }
 
 describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
@@ -77,24 +86,27 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     writeFileSync(file, 'contenu du fichier');
     const ref = await store.stage(file);
     expect(ref).toEqual({ sha256: sha('contenu du fichier'), size: 18, fileName: 'Compte rendu.docx' });
-    const stored = join(ws, 'files', '.contents', ref.sha256);
-    expect(readFileSync(stored, 'utf8')).toBe('contenu du fichier');
+    const stored = join(ws, 'files', '.contents', nomChiffre(ref.sha256));
+    // Chiffré (D-500) : ni le texte ni l'empreinte ne s'y lisent ; le magasin, lui, rend le contenu.
+    expect(readFileSync(stored, 'latin1')).not.toMatch(new RegExp(`contenu du fichier|${ref.sha256}`));
+    expect(lire(store, ref)).toBe('contenu du fichier');
     expect(statSync(stored).mode & 0o222).toBe(0);
     // Second dépôt : même référence ; le rangé est remplacé par la copie vérifiée (MC48-K-6), contenu identique.
     expect(await store.stage(file)).toEqual(ref);
-    expect(readFileSync(stored, 'utf8')).toBe('contenu du fichier');
-    expect(readdirSync(join(ws, 'files', '.contents'))).toEqual([ref.sha256]);
+    expect(lire(store, ref)).toBe('contenu du fichier');
+    expect(readdirSync(join(ws, 'files', '.contents'))).toEqual([nomChiffre(ref.sha256)]);
     expect(store.has(ref)).toBe(true);
-    expect(store.pathOf(ref)).toBe(stored);
     expect(store.has({ ...ref, size: 17 })).toBe(false);
-    expect(() => store.pathOf({ ...ref, size: 17 })).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }));
+    expect(store.find(ref.sha256)).toEqual({ size: 18, mtime: statSync(stored).mtime });
+    expect(store.find(sha('jamais'))).toBeNull();
+    expect(() => lire(store, { sha256: sha('jamais') })).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }));
 
     await expect(store.stage(join(src, 'absent.txt'))).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Fichier introuvable : "absent.txt".' });
     await expect(store.stage(src)).rejects.toMatchObject({ code: 'VALIDATION' });
     const big = join(src, 'gros.bin');
     writeFileSync(big, Buffer.alloc(1000, 1));
     await expect(store.stage(big, { maxBytes: 999 })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Fichier trop volumineux (1000 octets, 999 au plus) : rien n’est copié.' });
-    expect(readdirSync(join(ws, 'files', '.contents'))).toEqual([ref.sha256]);
+    expect(readdirSync(join(ws, 'files', '.contents'))).toEqual([nomChiffre(ref.sha256)]);
     // Nom affiché portable (fichier du poste au nom non portable sous Windows) : jamais un segment de chemin.
     const odd = join(src, 'con');
     writeFileSync(odd, 'x');
@@ -104,7 +116,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
   it('référence invalide refusée avant tout accès au disque', () => {
     const { store } = setup();
     expect(() => store.has({ sha256: '../../etc/passwd', size: 1, fileName: 'x' })).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
-    expect(() => store.pathOf({ sha256: 'A'.repeat(64), size: 1, fileName: 'x' })).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => lire(store, { sha256: 'A'.repeat(64) })).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     expect(() => store.has({ sha256: 'a'.repeat(64), size: 1, fileName: 'a/b' })).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
   });
 
@@ -125,10 +137,8 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     expect(readdirSync(join(ws, 'files', 'documents', 'Projet A'))).toEqual(['plan.pdf']);
 
     // Contenu altéré dans le magasin (même taille) : refus, fichier en place inchangé.
-    const stored = store.pathOf(ref);
-    chmodSync(stored, 0o644);
-    writeFileSync(stored, 'version X');
-    await expect(store.materialize(ref, 'files/documents/Projet A/plan.pdf')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Contenu altéré/) });
+    alterer(join(ws, 'files', '.contents', nomChiffre(ref.sha256)));
+    await expect(store.materialize(ref, 'files/documents/Projet A/plan.pdf')).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: 'Ce contenu est abîmé dans l’Espace de travail : il n’est pas rendu.' });
     expect(readFileSync(out, 'utf8')).toBe('version 2');
     expect(readdirSync(join(ws, 'files', 'documents', 'Projet A'))).toEqual(['plan.pdf']);
     // Contenu absent du magasin : `NOT_FOUND` (sync en fait un nouvel essai pendant un rejeu).
@@ -178,20 +188,20 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const dir = join(ws, 'files', '.contents');
     mkdirSync(join(dir, '.pos-tmp-dossier'), { recursive: true });
     writeFileSync(join(dir, '.pos-tmp-0123'), 'partiel');
-    const store = new WorkspaceContentStore(ws);
+    const store = magasin(ws);
     expect(existsSync(join(dir, '.pos-tmp-0123'))).toBe(true);
     const file = join(src, 'garde.txt');
     writeFileSync(file, 'contenu réel');
     const ref = await store.stage(file);
     expect(store.cleanTemporaries()).toBe(2);
-    expect(readdirSync(dir)).toEqual([ref.sha256]);
+    expect(readdirSync(dir)).toEqual([nomChiffre(ref.sha256)]);
     expect(store.has(ref)).toBe(true);
     // Constructeur sur un `.contents` qui est un fichier : aucune erreur à la construction (MC48-K-8).
     const other = join(env.root, 'autre');
     mkdirSync(join(other, 'files'), { recursive: true });
     writeFileSync(join(other, 'files', '.contents'), 'x');
-    expect(() => new WorkspaceContentStore(other)).not.toThrow();
-    await expect(new WorkspaceContentStore(other).stage(file)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(() => magasin(other)).not.toThrow();
+    await expect(magasin(other).stage(file)).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('MC48-K-5, K-6, K-9, K-11 : nom affiché conforme au contrat ; rangé altéré réparé ; chemin relatif refusé ; dépôts concurrents', async () => {
@@ -206,12 +216,11 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const f = join(src, 'origine.txt');
     writeFileSync(f, 'texte d’origine');
     const ref = await store.stage(f);
-    const stored = store.pathOf(ref);
-    chmodSync(stored, 0o644);
-    writeFileSync(stored, 'texte altéré !!');
-    expect(statSync(stored).size).toBe(ref.size);
+    alterer(join(ws, 'files', '.contents', nomChiffre(ref.sha256)));
+    expect(store.has(ref)).toBe(true);
+    expect(() => lire(store, ref)).toThrow(expect.objectContaining({ code: 'WORKSPACE_INVALID' }));
     await store.stage(f);
-    expect(readFileSync(stored, 'utf8')).toBe('texte d’origine');
+    expect(lire(store, ref)).toBe('texte d’origine');
     await store.materialize(ref, 'files/reparé.txt');
     await expect(store.stage('origine.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: 'Chemin absolu du fichier attendu.' });
     const refs = await Promise.all([store.stage(f), store.stage(f), store.stage(f)]);
@@ -298,7 +307,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const ws2 = join(env.root, 'espace-2');
     mkdirSync(join(ws2, 'files'), { recursive: true });
     symlinkSync(outside, join(ws2, 'files', '.contents'), 'dir');
-    await expect(new WorkspaceContentStore(ws2).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
+    await expect(magasin(ws2).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
     expect(readdirSync(outside).sort()).toEqual(['cle-privee']);
   });
 
@@ -404,10 +413,10 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const ws2 = join(env.root, 'espace-fichier');
     mkdirSync(ws2);
     writeFileSync(join(ws2, 'files'), 'x');
-    const s2 = new WorkspaceContentStore(ws2);
+    const s2 = magasin(ws2);
     // MC50-BR-1 : chaque opération, lectures comprises, refuse un magasin qui n'est pas un vrai dossier.
     expect(() => s2.has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
-    expect(() => s2.pathOf(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => lire(s2, ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     await expect(s2.materialize(ref, 'files/a.txt')).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(s2.stage(file)).rejects.toMatchObject({ code: 'VALIDATION' });
   });
@@ -423,11 +432,11 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const other = join(src, 'b.txt');
     writeFileSync(other, 'b');
     const shaB = createHash('sha256').update('b').digest('hex');
-    symlinkSync(join(outside, 'cible-b'), join(ws, 'files', '.contents', shaB));
+    symlinkSync(join(outside, 'cible-b'), join(ws, 'files', '.contents', nomChiffre(shaB)));
     expect(store.has({ sha256: shaB, size: 1, fileName: 'b.txt' })).toBe(false);
     // MC50-K-3 : le lien rangé est **remplacé** par le dépôt (jamais suivi) : contenu rangé, rien d'écrit dans sa cible.
     const refB = await store.stage(other);
-    expect(lstatSync(join(ws, 'files', '.contents', shaB)).isFile()).toBe(true);
+    expect(lstatSync(join(ws, 'files', '.contents', nomChiffre(shaB))).isFile()).toBe(true);
     expect(store.has(refB)).toBe(true);
     expect(readdirSync(outside)).toEqual([]);
     // Contrôle d'après le renommage : parent remplacé par un lien juste après le renommage → fichier retiré, refus.
@@ -451,13 +460,13 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     // l'écriture est refusée et rien n'est écrit dehors.
     const ws2 = join(env.root, 'espace-lien');
     mkdirSync(join(ws2, 'files'), { recursive: true });
-    const s2 = new WorkspaceContentStore(ws2);
+    const s2 = magasin(ws2);
     await s2.stage(file);
     renameSync(join(ws2, 'files'), join(outside, 'files-dehors'));
     symlinkSync(join(outside, 'files-dehors'), join(ws2, 'files'), 'dir');
     // MC50-BR-1 : lectures refusées aussi (jamais un chemin rendu hors de l'espace).
     expect(() => s2.has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/lien/) }));
-    expect(() => s2.pathOf(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => lire(s2, ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     await expect(s2.materialize(ref, 'files/a.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
     expect(readdirSync(join(outside, 'files-dehors'))).toEqual(['.contents']);
     const ws3 = join(env.root, 'espace-magasin-lien');
@@ -465,7 +474,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     mkdirSync(join(outside, 'magasin'));
     writeFileSync(join(outside, 'magasin', '.pos-tmp-x'), 'à garder');
     symlinkSync(join(outside, 'magasin'), join(ws3, 'files', '.contents'), 'dir');
-    expect(() => new WorkspaceContentStore(ws3).cleanTemporaries()).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => magasin(ws3).cleanTemporaries()).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     expect(existsSync(join(outside, 'magasin', '.pos-tmp-x'))).toBe(true);
   });
 
@@ -492,7 +501,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const previous = process.umask(0);
     try {
       await store.materialize(ref, 'files/u0/v0/a.txt');
-      await new WorkspaceContentStore(ws2).stage(file);
+      await magasin(ws2).stage(file);
       expectMode(join(ws2, 'files'), 0o755);
       expectMode(join(ws2, 'files', '.contents'), 0o700);
     } finally {
@@ -503,7 +512,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     // Espace ouvert par un chemin dont un parent est un lien (macOS `/tmp`, Fedora Atomic `/home`) : admis.
     const via = join(env.root, 'par-lien');
     symlinkSync(env.root, via, 'dir');
-    const store2 = new WorkspaceContentStore(join(via, 'espace'));
+    const store2 = magasin(join(via, 'espace'));
     await store2.materialize(ref, 'files/par-lien.txt');
     expect(readFileSync(join(ws, 'files', 'par-lien.txt'), 'utf8')).toBe('a');
   });
@@ -558,7 +567,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     // Même chose au dépôt : le magasin n'est pas bloqué, un nouveau dépôt range le contenu.
     hook = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
       real(from, to);
-      if (String(to).endsWith(ref.sha256)) {
+      if (String(to).endsWith(nomChiffre(ref.sha256))) {
         rmSync(String(to));
         symlinkSync(victim, String(to));
       }
@@ -594,7 +603,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     mkdirSync(ws3);
     mkdirSync(join(outside, 'files-3'));
     symlinkSync(join(outside, 'files-3'), join(ws3, 'files'), 'dir');
-    await expect(new WorkspaceContentStore(ws3).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
+    await expect(magasin(ws3).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
     expect(readdirSync(join(outside, 'files-3'))).toEqual([]);
   });
 
@@ -604,7 +613,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     writeFileSync(file, 'a', { mode: 0o600 });
     const ref = await store.stage(file);
     // K-6 : rangé en 400 ; sortie en 644, ou 444 en lecture seule.
-    expectMode(store.pathOf(ref), 0o400);
+    expectMode(join(ws, 'files', '.contents', nomChiffre(ref.sha256)), 0o400);
     await store.materialize(ref, 'files/sortie.txt');
     expectMode(join(ws, 'files', 'sortie.txt'), 0o644);
     await store.materialize(ref, 'files/sortie-ls.txt', { readOnly: true });
@@ -658,7 +667,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     mkdirSync(open777);
     chmodSync(open777, 0o777);
     symlinkSync(ws, join(open777, 'espace'), 'dir');
-    const viaOpen = new WorkspaceContentStore(join(open777, 'espace'));
+    const viaOpen = magasin(join(open777, 'espace'));
     await expect(viaOpen.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ouvert" inscriptible par tous les comptes/) });
     // M2 : chemin donné sûr, chemin réel sous un dossier inscriptible par tous : refus.
     const realUnder = join(open777, 'reel');
@@ -667,17 +676,17 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const safe = join(env.root, 'sur');
     mkdirSync(safe, { mode: 0o755 });
     symlinkSync(realUnder, join(safe, 'espace'), 'dir');
-    await expect(new WorkspaceContentStore(join(safe, 'espace')).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ouvert" inscriptible par tous les comptes/) });
+    await expect(magasin(join(safe, 'espace')).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ouvert" inscriptible par tous les comptes/) });
     // K-4 : espace 777 sans `files/` : refus **avant** toute création.
     const bare = join(env.root, 'nu');
     mkdirSync(bare);
     chmodSync(bare, 0o777);
-    await expect(new WorkspaceContentStore(bare).stage(file)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(magasin(bare).stage(file)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(readdirSync(bare)).toEqual([]);
-    // M3, K-2 : `has` et `pathOf` contrôlent magasin et dossiers sûrs ; M6 : `cleanTemporaries` aussi.
+    // M3, K-2 : `has` et la lecture contrôlent magasin et dossiers sûrs ; M6 : `cleanTemporaries` aussi.
     chmodSync(join(ws, 'files', '.contents'), 0o777);
     expect(() => store.has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/inscriptible par tous les comptes/) }));
-    expect(() => store.pathOf(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => lire(store, ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     expect(() => store.cleanTemporaries()).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     chmodSync(join(ws, 'files', '.contents'), 0o700);
     expect(store.has(ref)).toBe(true);
@@ -740,7 +749,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
   it('MC51-C-1 : déclaration en majuscules et forme décomposée', async () => {
     const { src } = setup();
     // C-1 : déclaration en majuscules et forme décomposée : le magasin refuse le dossier en minuscules composées.
-    const nfd = new WorkspaceContentStore(join(env.root, 'espace-nfd'), [{ id: 'nfd', migrations: [], replication: { stationFileDirs: ['ENREGISTRE\u0301S'] } }]);
+    const nfd = magasin(join(env.root, 'espace-nfd'), [{ id: 'nfd', migrations: [], replication: { stationFileDirs: ['ENREGISTRE\u0301S'] } }]);
     mkdirSync(join(env.root, 'espace-nfd', 'files'), { recursive: true, mode: 0o755 });
     const small = join(src, 'petit.txt');
     writeFileSync(small, 'p');
@@ -777,7 +786,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     symlinkSync(ws, other, 'dir');
     lchownSync(other, 4321, 4321);
     // MC51-K-1 : lien du chemin donné.
-    const direct = new WorkspaceContentStore(other);
+    const direct = magasin(other);
     await expect(direct.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Lien .*autre" d’un autre compte dans le chemin de l’espace : écriture refusée/) });
     // MC52-K-5 : une lecture refusée dit « accès refusé ».
     expect(() => direct.has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/autre" d’un autre compte dans le chemin de l’espace : accès refusé/) }));
@@ -788,17 +797,17 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     symlinkSync(join('..', 'collant', 'autre'), join(mine, 'relatif'), 'dir');
     symlinkSync('relatif', join(mine, 'chaine'), 'dir');
     for (const n of ['absolu', 'relatif', 'chaine']) {
-      const hidden = new WorkspaceContentStore(join(mine, n));
+      const hidden = magasin(join(mine, n));
       await expect(hidden.stage(file), n).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Lien .*collant\/autre" d’un autre compte dans le chemin de l’espace : écriture refusée/) });
       expect(() => hidden.has(ref), n).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/accès refusé/) }));
-      expect(() => hidden.pathOf(ref), n).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+      expect(() => lire(hidden, ref), n).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
       await expect(hidden.materialize(ref, 'files/x.txt'), n).rejects.toMatchObject({ code: 'VALIDATION' });
     }
     expect(existsSync(join(ws, 'files', 'x.txt'))).toBe(false);
     // Le même lien rendu à root : admis par chacun des chemins.
     lchownSync(other, 0, 0);
     expect((await direct.stage(file)).sha256).toBe(ref.sha256);
-    for (const n of ['absolu', 'relatif', 'chaine']) expect(new WorkspaceContentStore(join(mine, n)).has(ref), n).toBe(true);
+    for (const n of ['absolu', 'relatif', 'chaine']) expect(magasin(join(mine, n)).has(ref), n).toBe(true);
     // MC53-K-1 : « `..` » physique après un lien caché : `remonte` → `detour/../espace`, `detour` → `collant/haut/source`,
     // `haut` (lien de l'autre compte) → la racine de l'essai : `..` se résout sur le chemin réel, à travers son lien.
     const up = join(sticky, 'haut');
@@ -806,10 +815,10 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     lchownSync(up, 4321, 4321);
     symlinkSync(join(up, 'source'), join(mine, 'detour'), 'dir');
     symlinkSync('detour/../espace', join(mine, 'remonte'), 'dir');
-    const climb = new WorkspaceContentStore(join(mine, 'remonte'));
+    const climb = magasin(join(mine, 'remonte'));
     await expect(climb.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Lien .*collant\/haut" d’un autre compte/) });
     expect(() => climb.has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/collant\/haut" d’un autre compte/) }));
-    expect(() => climb.pathOf(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => lire(climb, ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     await expect(climb.materialize(ref, 'files/haut.txt')).rejects.toMatchObject({ code: 'VALIDATION' });
     lchownSync(up, 0, 0);
     expect(climb.has(ref)).toBe(true);
@@ -826,7 +835,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const uid = vi.spyOn(process, 'getuid').mockReturnValue(4321);
     try {
       for (const n of ['absolu', 'relatif']) {
-        const s = new WorkspaceContentStore(join(links, n));
+        const s = magasin(join(links, n));
         const ref = await s.stage(file);
         expect(s.has(ref), n).toBe(true);
         await s.materialize(ref, `files/${n}.txt`);
@@ -843,11 +852,11 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     writeFileSync(file, 'a');
     const dangling = join(env.root, 'espace-perdu');
     symlinkSync(join(env.root, 'absent'), dangling, 'dir');
-    const s = new WorkspaceContentStore(dangling);
+    const s = magasin(dangling);
     const ref = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
     expect(s.has(ref)).toBe(false);
     // MC53-L-4 : c'est l'espace entier qui manque, pas un contenu.
-    expect(() => s.pathOf(ref)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: 'Dossier de l’espace introuvable (déplacé, retiré, ou lien sans cible) : rien n’est lu ni écrit.' }));
+    expect(() => lire(s, ref)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: 'Dossier de l’espace introuvable (déplacé, retiré, ou lien sans cible) : rien n’est lu ni écrit.' }));
     await expect(s.materialize(ref, 'files/a.txt')).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Dossier de l’espace introuvable (déplacé, retiré, ou lien sans cible) : rien n’est lu ni écrit.' });
     await expect(s.stage(file)).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Dossier de l’espace introuvable (déplacé, retiré, ou lien sans cible) : rien n’est lu ni écrit.' });
     expect(s.cleanTemporaries()).toBe(0);
@@ -856,14 +865,14 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const ws2 = join(env.root, 'espace-files-perdu');
     mkdirSync(ws2);
     symlinkSync(join(env.root, 'absent'), join(ws2, 'files'), 'dir');
-    expect(() => new WorkspaceContentStore(ws2).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => magasin(ws2).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     // Boucle de liens : refus borné, jamais une boucle sans fin.
     const loop = join(env.root, 'boucle');
     symlinkSync('boucle', loop, 'dir');
-    await expect(new WorkspaceContentStore(loop).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Chemin de l’espace : plus de 40 liens enchaînés, refusé.' });
-    expect(() => new WorkspaceContentStore(loop).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    await expect(magasin(loop).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Chemin de l’espace : plus de 40 liens enchaînés, refusé.' });
+    expect(() => magasin(loop).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     // MC53-K-6 : le nettoyage aussi (`VALIDATION`, jamais `INTERNAL (ELOOP)`).
-    expect(() => new WorkspaceContentStore(loop).cleanTemporaries()).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/plus de 40 liens/) }));
+    expect(() => magasin(loop).cleanTemporaries()).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/plus de 40 liens/) }));
   });
 
   it.skipIf(process.platform === 'win32')('MC52-K-5, C-1 : lecture refusée « accès refusé » ; `files/.contents` lien vers un magasin extérieur : lectures refusées', async () => {
@@ -882,10 +891,10 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     })();
     expect(msg).toMatch(/\.contents" inscriptible par tous les comptes : accès refusé/);
     expect(msg).not.toMatch(/écriture/);
-    // MC53-K-3 : `pathOf` aussi.
+    // MC53-K-3 : la lecture aussi.
     const pathMsg = (() => {
       try {
-        store.pathOf(ref);
+        lire(store, ref);
         return '';
       } catch (e) {
         return (e as Error).message;
@@ -901,9 +910,9 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const ws2 = join(env.root, 'espace-c1');
     mkdirSync(join(ws2, 'files'), { recursive: true });
     symlinkSync(join(outside, 'magasin'), join(ws2, 'files', '.contents'), 'dir');
-    const s2 = new WorkspaceContentStore(ws2);
+    const s2 = magasin(ws2);
     expect(() => s2.has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/est un lien/) }));
-    expect(() => s2.pathOf(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/est un lien/) }));
+    expect(() => lire(s2, ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/est un lien/) }));
   });
 
   it('MC52-K-4 (M4) : magasin remplacé juste après le renommage du dépôt (crochet) : contenu retiré, refus', async () => {
@@ -918,7 +927,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const real = fs.renameSync.bind(fs);
     const hook = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
       real(from, to);
-      if (String(to).endsWith(sha('m4'))) {
+      if (String(to).endsWith(nomChiffre(sha('m4')))) {
         renameSync(dir, join(outside, 'magasin'));
         symlinkSync(join(outside, 'magasin'), dir, 'dir');
       }
@@ -928,8 +937,8 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     } finally {
       hook.mockRestore();
     }
-    expect(existsSync(join(outside, 'magasin', sha('m4')))).toBe(false);
-    expect(existsSync(join(outside, 'magasin', sha('a')))).toBe(true);
+    expect(existsSync(join(outside, 'magasin', nomChiffre(sha('m4'))))).toBe(false);
+    expect(existsSync(join(outside, 'magasin', nomChiffre(sha('a'))))).toBe(true);
   });
 
   it('MC52-K-4 (M5) : parent du magasin (`files/`) remplacé par un lien pendant la copie : chemin réel comparé, refus', async () => {
@@ -959,7 +968,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     expect(swapped).toBe(true);
     if (outcome === 'swapped') {
       await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé pendant le dépôt : refusé.' });
-      expect(readdirSync(join(outside, 'files-deplace', '.contents')).filter((n) => !n.startsWith('.pos-tmp-'))).toEqual([sha('a')]);
+      expect(readdirSync(join(outside, 'files-deplace', '.contents')).filter((n) => !n.startsWith('.pos-tmp-'))).toEqual([nomChiffre(sha('a'))]);
     } else {
       // Windows : renommage refusé par le système ; copie intacte, rien d'écrit dehors.
       const ref = await pending;
@@ -982,7 +991,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       return r;
     }) as typeof fs.mkdirSync);
     try {
-      await expect(new WorkspaceContentStore(ws2).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/files" inscriptible par tous les comptes : écriture refusée/) });
+      await expect(magasin(ws2).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/files" inscriptible par tous les comptes : écriture refusée/) });
     } finally {
       hook.mockRestore();
     }
@@ -1001,8 +1010,8 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const body = 'FAUX-contenu-substitue';
     const ref = { sha256: sha(body), size: body.length, fileName: 'a.txt' };
     mkdirSync(join(fake, 'files', '.contents'), { recursive: true, mode: 0o755 });
-    writeFileSync(join(fake, 'files', '.contents', ref.sha256), body);
-    for (const p of [fake, join(fake, 'files'), join(fake, 'files', '.contents'), join(fake, 'files', '.contents', ref.sha256)]) chownSync(p, 4321, 4321);
+    const piege = poserPiege(join(fake, 'files', '.contents'), body);
+    for (const p of [fake, join(fake, 'files'), join(fake, 'files', '.contents'), ...piege]) chownSync(p, 4321, 4321);
     const mine = join(env.root, 'mes-liens');
     mkdirSync(mine);
     symlinkSync(join(sticky, 'projet'), join(mine, 'espace'), 'dir');
@@ -1021,9 +1030,9 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     };
     try {
       await new Promise<void>((r) => flip.stdout!.once('data', () => r()));
-      for (const store of [new WorkspaceContentStore(join(sticky, 'projet')), new WorkspaceContentStore(join(mine, 'espace'))]) {
+      for (const store of [magasin(join(sticky, 'projet')), magasin(join(mine, 'espace'))]) {
         for (let i = 0; i < 1000; i += 1) {
-          count(() => store.pathOf(ref));
+          count(() => lire(store, ref));
           count(() => store.has(ref));
         }
       }
@@ -1041,18 +1050,18 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const file = join(src, 'a.txt');
     writeFileSync(file, 'a');
     const ref = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
-    const gone = new WorkspaceContentStore(join(env.root, 'deplace'));
+    const gone = magasin(join(env.root, 'deplace'));
     expect(gone.has(ref)).toBe(false);
-    expect(() => gone.pathOf(ref)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) }));
+    expect(() => lire(gone, ref)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) }));
     await expect(gone.stage(file)).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) });
     expect(existsSync(join(env.root, 'deplace'))).toBe(false);
     // Espace atteint par un lien, sans `files/` : `files/` et le magasin créés dans le vrai dossier, contenu lisible.
     const real = join(env.root, 'vrai-espace');
     mkdirSync(real, { mode: 0o755 });
     symlinkSync(real, join(env.root, 'par-lien'), 'dir');
-    const via = new WorkspaceContentStore(join(env.root, 'par-lien'));
+    const via = magasin(join(env.root, 'par-lien'));
     expect(via.has(ref)).toBe(false);
-    expect(() => via.pathOf(ref)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: 'Contenu absent du magasin de l’espace ("a.txt").' }));
+    expect(() => lire(via, ref)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: 'Contenu absent du magasin de l’espace.' }));
     const made: string[] = [];
     const realMkdir = fs.mkdirSync.bind(fs);
     const hook = vi.spyOn(fs, 'mkdirSync').mockImplementation(((path: fs.PathLike, opts?: fs.MakeDirectoryOptions) => {
@@ -1069,7 +1078,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     }
     // Créés par le chemin réel de la marche, jamais par une nouvelle résolution du chemin donné.
     expect(made).toEqual([join(fs.realpathSync.native(real), 'files'), join(fs.realpathSync.native(real), 'files', '.contents')]);
-    expect(lstatSync(join(real, 'files', '.contents', ref.sha256)).isFile()).toBe(true);
+    expect(lstatSync(join(real, 'files', '.contents', nomChiffre(ref.sha256))).isFile()).toBe(true);
     expectMode(join(real, 'files'), 0o755);
     expectMode(join(real, 'files', '.contents'), 0o700);
     expect(via.has(ref)).toBe(true);
@@ -1087,15 +1096,15 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       return; // système de fichiers qui impose l'UTF-8 (APFS) : sans objet
     }
     symlinkSync(latin1, join(env.root, 'lien-latin1'), 'dir');
-    const s = new WorkspaceContentStore(join(env.root, 'lien-latin1'));
+    const s = magasin(join(env.root, 'lien-latin1'));
     expect(() => s.has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/lien-latin1" : nom de lien illisible \(cible hors UTF-8\), accès refusé/) }));
-    expect(() => s.pathOf(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => lire(s, ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
     await expect(s.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/nom de lien illisible/) });
     await expect(s.materialize(ref, 'files/x.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/nom de lien illisible/) });
     expect(existsSync(join(ws, 'files', 'x.txt'))).toBe(false);
     // MC54-K-2 : cible hors UTF-8 au **deuxième** lien d'une chaîne.
     symlinkSync('lien-latin1', join(env.root, 'lien-chaine'), 'dir');
-    expect(() => new WorkspaceContentStore(join(env.root, 'lien-chaine')).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/lien-latin1" : nom de lien illisible/) }));
+    expect(() => magasin(join(env.root, 'lien-chaine')).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/lien-latin1" : nom de lien illisible/) }));
   });
 
   it.skipIf(process.platform === 'win32')('MC53-K-2, L-3 : marche exacte contre `realpathSync.native` (`..` physique après un lien) ; garde M5 effective ; 40 liens admis, 41 refusés', async () => {
@@ -1111,9 +1120,9 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     symlinkSync('detour/../espace', join(mine, 'remonte'), 'dir');
     const climbPath = join(mine, 'remonte');
     expect(fs.realpathSync.native(climbPath)).toBe(fs.realpathSync.native(ws));
-    const climb = new WorkspaceContentStore(climbPath);
+    const climb = magasin(climbPath);
     expect(climb.has(ref)).toBe(true);
-    expect(climb.pathOf(ref)).toBe(join(climbPath, 'files', '.contents', ref.sha256));
+    expect(lire(climb, ref)).toBe('a');
     const other = join(src, 'b.txt');
     writeFileSync(other, 'b');
     expect((await climb.stage(other)).sha256).toBe(sha('b'));
@@ -1149,8 +1158,8 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     for (let i = 1; i <= 40; i += 1) symlinkSync(`l${i - 1}`, join(chain, `l${i}`), 'dir');
     rmSync(join(ws, 'files'));
     renameSync(join(outside, 'files-deplace'), join(ws, 'files'));
-    expect(new WorkspaceContentStore(join(chain, 'l39')).has(ref)).toBe(true);
-    expect(() => new WorkspaceContentStore(join(chain, 'l40')).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Chemin de l’espace : plus de 40 liens enchaînés, refusé.' }));
+    expect(magasin(join(chain, 'l39')).has(ref)).toBe(true);
+    expect(() => magasin(join(chain, 'l40')).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Chemin de l’espace : plus de 40 liens enchaînés, refusé.' }));
   });
 
   // MC53-L-3, MC54-L-3 : hors root, le propriétaire de **chaque** lien est contrôlé : `/proc/self` (lien de root) admis,
@@ -1173,7 +1182,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const viaProc = `/proc/self/root${ws}/files/.contents`;
     const me = process.getuid!();
     expect(requireTrustedAncestry(viaProc, 'read', me)?.stoppedAt).toBe(null);
-    expect(new WorkspaceContentStore(`/proc/self/root${ws}`).has(ref)).toBe(true);
+    expect(magasin(`/proc/self/root${ws}`).has(ref)).toBe(true);
     expect(() => requireTrustedAncestry(viaProc, 'read', me + 1)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/\/root" d’un autre compte dans le chemin de l’espace : accès refusé/) }));
   });
 
@@ -1194,9 +1203,9 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const file = join(src, 'a.txt');
     writeFileSync(file, 'a');
     const ref = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
-    const s = new WorkspaceContentStore(join(env.root, 'x'.repeat(300)));
+    const s = magasin(join(env.root, 'x'.repeat(300)));
     const isPos = (e: unknown) => (e as { name?: string }).name === 'PosError';
-    for (const [n, op] of [['has', () => s.has(ref)], ['pathOf', () => s.pathOf(ref)], ['cleanTemporaries', () => s.cleanTemporaries()]] as const) {
+    for (const [n, op] of [['has', () => s.has(ref)], ['lecture', () => lire(s, ref)], ['cleanTemporaries', () => s.cleanTemporaries()]] as const) {
       let caught: unknown = null;
       try {
         op();
@@ -1248,14 +1257,14 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     writeFileSync(file, 'a');
     const ref = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
     const refused = (what: string) => ({ code: 'VALIDATION', message: `${what} : ${COMPONENT_TOO_LONG_MESSAGE}` });
-    const s = new WorkspaceContentStore(join(env.root, 'absent', 'x'.repeat(300)));
+    const s = magasin(join(env.root, 'absent', 'x'.repeat(300)));
     expect(() => s.has(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
-    expect(() => s.pathOf(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
+    expect(() => lire(s, ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
     expect(() => s.cleanTemporaries()).toThrow(expect.objectContaining(refused('Nettoyage du magasin des contenus')));
     await expect(s.stage(file)).rejects.toMatchObject(refused('Dépôt de "a.txt"'));
     await expect(s.materialize(ref, 'files/a.txt')).rejects.toMatchObject(refused('Écriture du fichier'));
     // Limite : 255 admis (espace absent : `has` faux, rien à nettoyer) ; 256 refusé ; 128 « é » selon le système.
-    const at = (name: string) => new WorkspaceContentStore(join(env.root, 'absent', name));
+    const at = (name: string) => magasin(join(env.root, 'absent', name));
     expect(at('x'.repeat(255)).has(ref)).toBe(false);
     expect(at('x'.repeat(255)).cleanTemporaries()).toBe(0);
     expect(() => at('x'.repeat(256)).has(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
@@ -1335,8 +1344,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const body = 'FAUX-contenu-files';
     const ref = { sha256: sha(body), size: body.length, fileName: 'a.txt' };
     mkdirSync(join(fake, '.contents'), { recursive: true, mode: 0o755 });
-    writeFileSync(join(fake, '.contents', ref.sha256), body);
-    for (const p of [fake, join(fake, '.contents'), join(fake, '.contents', ref.sha256)]) chownSync(p, 4321, 4321);
+    for (const p of [fake, join(fake, '.contents'), ...poserPiege(join(fake, '.contents'), body)]) chownSync(p, 4321, 4321);
     const flip = spawn(process.execPath, ['-e', `const fs=require('node:fs');const a=${JSON.stringify(fake)},b=${JSON.stringify(join(host, 'files'))};const end=Date.now()+20000;process.stdout.write('go');while(Date.now()<end){try{fs.renameSync(a,b);fs.renameSync(b,a);}catch{}}`], { stdio: ['ignore', 'pipe', 'ignore'] });
     let admitted = 0;
     let refused = 0;
@@ -1350,11 +1358,11 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
         else refused += 1;
       }
     };
-    const store = new WorkspaceContentStore(host);
+    const store = magasin(host);
     try {
       await new Promise<void>((r) => flip.stdout!.once('data', () => r()));
       for (let i = 0; i < 2000; i += 1) {
-        count(() => store.pathOf(ref));
+        count(() => lire(store, ref));
         count(() => store.has(ref));
       }
     } finally {
@@ -1372,10 +1380,10 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const ref = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
     const asFile = join(env.root, 'espace-fichier-ordinaire');
     writeFileSync(asFile, 'pas un dossier');
-    const s = new WorkspaceContentStore(asFile);
+    const s = magasin(asFile);
     const NOT_DIR = 'Le chemin de l’espace mène à un fichier, pas à un dossier : rien n’est lu ni écrit.';
     expect(s.has(ref)).toBe(false);
-    expect(() => s.pathOf(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: NOT_DIR }));
+    expect(() => lire(s, ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: NOT_DIR }));
     await expect(s.materialize(ref, 'files/a.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
     await expect(s.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
     expect(readFileSync(asFile, 'utf8')).toBe('pas un dossier');
@@ -1412,7 +1420,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const dir = join(ws, 'files', '.contents');
     hook = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
       real(from, to);
-      if (String(to).endsWith(sha('b'))) {
+      if (String(to).endsWith(nomChiffre(sha('b')))) {
         renameSync(dir, join(outside, 'magasin-deplace'));
         mkdirSync(dir, { mode: 0o700 });
       }
@@ -1422,7 +1430,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     } finally {
       hook.mockRestore();
     }
-    expect(readFileSync(join(outside, 'magasin-deplace', sha('b')), 'utf8')).toBe('b');
+    expect(readdirSync(join(outside, 'magasin-deplace'))).toContain(nomChiffre(sha('b')));
     expect(readdirSync(dir)).toEqual([]);
   });
 
@@ -1442,27 +1450,27 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       await store.materialize(ref, 'files/eteinte/a.txt');
       expect(store.has(ref)).toBe(true);
       const ref0 = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
-      const gone = new WorkspaceContentStore(join(env.root, 'absent'));
-      expect(() => gone.pathOf(ref0)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) }));
+      const gone = magasin(join(env.root, 'absent'));
+      expect(() => lire(gone, ref0)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) }));
       await expect(gone.materialize(ref0, 'files/a.txt')).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) });
       const NOT_DIR = 'Le chemin de l’espace mène à un fichier, pas à un dossier : rien n’est lu ni écrit.';
-      const f = new WorkspaceContentStore(asFile);
-      expect(() => f.pathOf(ref0)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: NOT_DIR }));
+      const f = magasin(asFile);
+      expect(() => lire(f, ref0)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: NOT_DIR }));
       expect(f.has(ref0)).toBe(false);
       // MC56-K-4 : `stage` aussi, et un lien vers un fichier à la place de l'espace (nature lue en suivant le lien).
       await expect(f.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
       const linkToFile = join(env.root, 'lien-vers-fichier');
       symlinkSync(asFile, linkToFile);
-      const lf = new WorkspaceContentStore(linkToFile);
-      expect(() => lf.pathOf(ref0)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: NOT_DIR }));
+      const lf = magasin(linkToFile);
+      expect(() => lire(lf, ref0)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: NOT_DIR }));
       await expect(lf.materialize(ref0, 'files/a.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
       await expect(lf.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
       await expect(gone.stage(file)).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) });
       // MC57-K-3 : boucle de liens à la place de l'espace : refus dit, jamais `INTERNAL (ELOOP)`.
       const loop = join(env.root, 'boucle-eteinte');
       symlinkSync('boucle-eteinte', loop, 'dir');
-      const looped = new WorkspaceContentStore(loop);
-      expect(() => looped.pathOf(ref0)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Chemin de l’espace : boucle de liens, refusé.' }));
+      const looped = magasin(loop);
+      expect(() => lire(looped, ref0)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Chemin de l’espace : boucle de liens, refusé.' }));
       await expect(looped.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Chemin de l’espace : boucle de liens, refusé.' });
       // MC58-K-2 : nettoyage aussi ; espace absent ou fichier à sa place : rien à nettoyer.
       expect(() => looped.cleanTemporaries()).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Chemin de l’espace : boucle de liens, refusé.' }));
@@ -1471,7 +1479,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       // Espace atteint par un lien vers un dossier : admis (la nature est lue en suivant le lien).
       const linkToWs = join(env.root, 'lien-vers-espace');
       symlinkSync(ws, linkToWs, 'dir');
-      const viaLink = new WorkspaceContentStore(linkToWs);
+      const viaLink = magasin(linkToWs);
       expect(viaLink.has(ref)).toBe(true);
       expect((await viaLink.stage(file)).sha256).toBe(ref.sha256);
       expect(readFileSync(asFile, 'utf8')).toBe('pas un dossier');

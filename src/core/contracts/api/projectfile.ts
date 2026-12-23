@@ -94,7 +94,7 @@ export interface ProjectFileRelayInspection {
 export interface ProjectFileAbsence {
   total: number;
   days: { day: string; people: { name: string; counts: Record<'created' | 'modified' | 'decision' | 'meeting' | 'comment' | 'other', number> }[] }[];
-  traces: { kind: 'received' | 'refreshed' | 'taken_over'; day: string; personName: string; motive: string | null }[];
+  traces: { kind: 'received' | 'refreshed' | 'taken_over'; day: string; personName: string; motive: string | null; fromFolder?: boolean }[];
   inconsistentDates: boolean;
 }
 

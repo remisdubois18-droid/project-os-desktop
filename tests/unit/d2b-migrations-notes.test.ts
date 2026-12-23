@@ -93,9 +93,9 @@ describe('D2B : migration comments.0001_init', () => {
 describe('D2B : migration cardfiles.0001_init', () => {
   const FILE_TABLES = ['card_files'];
   const without = (id: string): ModuleMigrations[] => BACKEND_MODULES.filter((m) => m.id !== id).map((m) => ({ module: m.id, migrations: m.migrations }));
-  it('le module existe et porte une seule migration additive', () => {
+  it('le module existe et porte sa migration additive, puis les déclencheurs de la table des contenus (D-500)', () => {
     expect(BACKEND_MODULES.map((m) => m.id)).toContain('cardfiles');
-    expect(cardfilesMigrations.map((m) => m.id)).toEqual(['cardfiles.0001_init']);
+    expect(cardfilesMigrations.map((m) => m.id)).toEqual(['cardfiles.0001_init', 'cardfiles.0002_contents']);
   });
   it('espace monté jusqu’avant : une table neuve vide, rien d’autre n’est touché', async () => {
     env = testEnv();
@@ -118,7 +118,7 @@ describe('D2B : migration cardfiles.0001_init', () => {
     const now = dump(db1, otherTables);
     const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'cardfiles.0001_init']);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'cardfiles.0001_init', 'cardfiles.0002_contents']);
     expect((await after.call('projects.list', {})).map((p) => p.name)).toEqual(['Alpha']);
   });
   it('colonnes du contrat, index ; rejeu refusé ; WORKSPACE_TOO_NEW', () => {

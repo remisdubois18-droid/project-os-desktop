@@ -90,7 +90,7 @@ appartiennent : « A-3 Choisir le lieu - plan.pdf ». Il ne suit pas un changeme
 
 - En réunion, seuls les gestes sur une pièce attendent le dossier. Notes, ordre du jour et journal s'enregistrent sans l'attendre, et
   une pièce garde alors son dernier état connu.
-- Le contenu d'origine reste aussi dans l'Espace de travail, rangé par empreinte. La recherche, la conversion des diapositives et « Le
+- Le contenu d'origine reste aussi dans l'Espace de travail, chiffré ([MAGASIN.md](MAGASIN.md)). La recherche, la conversion des diapositives et « Le
   recréer » s'en servent : dossier absent, le texte d'une pièce se cherche encore.
 - La marque « venu d'Internet » (D-377) est posée sur chaque pièce, au déplacement comme à l'ajout. Les types refusés sur une carte le
   restent. Une pièce de réunion garde ses règles : tout type s'ajoute, l'application n'ouvre que ceux de sa liste.
@@ -157,8 +157,10 @@ n'a lieu qu'à l'ouverture, avant un geste qui écrit, et sur « Réessayer ».
 - **« Retrouver le dossier… »**, même `folderId` et même Espace de travail : seul le chemin connu change, rien n'est écrit dans le dossier.
 - **Reprise** : quand l'Espace de travail ne connaît pas (ou plus) le dossier, par exemple après une restauration, la fiche est
   réécrite avec un **nouveau** `folderId`. Un dossier ne sert ainsi qu'à un Espace de travail à la fois : le précédent voit
-  « Dossier d'un autre projet ». Si la fiche nomme un autre Espace de travail, ou un autre dossier du même projet, la personne doit
-  d'abord l'accepter.
+  « Dossier repris ailleurs ». Si la fiche nomme un autre Espace de travail, ou un autre dossier du même projet, ses copies sont d'abord
+  ouvertes et comparées à ce qui est ici.
+- **« Ouvrir le projet d'un dossier… »** : reprise d'un projet, connu ici ou non, à partir de ses copies (`CLE_ET_COPIE_DU_PROJET.md`). La
+  fiche passe à cet Espace de travail avec le **même** `folderId` : la clé et les copies restent lisibles.
 - **« Reprendre sans le dossier… »** : le dossier ne reviendra pas. Le projet repart dans l'Espace de travail, avec la dernière version
   enregistrée de chaque document. Refusé tant que le dossier répond. S'il revient, « Retrouver le dossier… » le rattache.
 - **Projet clôturé ou rendu** : seuls « Retrouver le dossier… », « Remettre la fiche », « Utiliser ce dossier » et la fin d'un déplacement

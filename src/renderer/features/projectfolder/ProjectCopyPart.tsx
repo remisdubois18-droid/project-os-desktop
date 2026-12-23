@@ -9,12 +9,12 @@ import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { ADOPT_LINES, CLEAR_FORMER_LINES, COPY_HELP, COPY_LEAD, COPY_TITLE, copyLine, formerLine, holderLine, LATE, lostLine, OPENER_PROBLEMS, othersLines, SET_ASIDE, UPDATE_NOW } from './copy-texts';
+import { ADOPT_LINES, CLEAR_FORMER_LINES, COMPARE, COPY_HELP, COPY_LEAD, COPY_TITLE, copyLine, formerLine, holderLine, LATE, lostLine, OPENER_PROBLEMS, othersLines, SET_ASIDE, takenAwayLines, UPDATE_NOW } from './copy-texts';
 
 const REFRESH_MS = 5_000;
 const RUNNING_MS = 700;
 
-export function ProjectCopyPart({ projectId }: { projectId: string }) {
+export function ProjectCopyPart({ projectId, onCompare }: { projectId: string; onCompare: () => void }) {
   const q = useQuery<ProjectCopyState>(() => call('projectcopy.state', { projectId }), [projectId], (n) => n.some((x) => x.projectId === projectId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -89,6 +89,9 @@ export function ProjectCopyPart({ projectId }: { projectId: string }) {
           {othersLines(c, formatDateTime).map((line) => (
             <p key={line}>{line}</p>
           ))}
+          <Button size="sm" disabled={busy} onClick={onCompare}>
+            {COMPARE}
+          </Button>{' '}
           {acknowledge('others', 'J’ai compris : deux copies différentes')}
         </div>
       )}
@@ -98,7 +101,18 @@ export function ProjectCopyPart({ projectId }: { projectId: string }) {
           {acknowledge('lost', 'J’ai compris : dernière copie disparue')}
         </div>
       )}
-      {c.holder !== null && <p className="small muted">{holderLine(c.holder, formatDateTime(c.holder.at))}</p>}
+      {c.waiting?.cause === 'otherFolder' ? (
+        <div className="banner banner-warning" role="status" data-testid="project-copy-taken">
+          {takenAwayLines(c.holder, formatDateTime).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          <Button size="sm" disabled={busy} onClick={onCompare}>
+            {COMPARE}
+          </Button>
+        </div>
+      ) : (
+        c.holder !== null && <p className="small muted">{holderLine(c.holder, formatDateTime(c.holder.at))}</p>
+      )}
       <p>
         <Button disabled={fast} onClick={() => void run(() => call('projectcopy.update', { projectId }))}>
           {UPDATE_NOW}

@@ -15,6 +15,9 @@
  * Après la validation : fichiers du projet retirés (pièces, documents, réunions, enregistrements, imports), puis contenus rangés
  * qui ne sont plus cités. Le code du projet redevient libre. Les sauvegardes déjà faites gardent leur copie (limite écrite).
  */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { asideBelongings } from '../../workspace/aside-events';
 import { forgetChainCheck } from '../../workspace/event-chain';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -77,7 +80,16 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
   const contents = new Set<string>();
   const objectDirs: { dir: string; id: string }[] = [];
   const itemIds = s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ?', projectId).map((r) => r.id);
-  const purgedItems = new Set(itemIds);
+  // Suite du projet gardée à part (D-485) : ses éléments n'ont plus de ligne, mais encore des données du poste et des fichiers.
+  const aside = asideBelongings(s.db, projectId);
+  const known = [...itemIds, ...aside.itemIds];
+  const purgedItems = new Set(known);
+  for (const { path, sha256 } of aside.files) {
+    files.add(path);
+    contents.add(sha256);
+  }
+  for (const id of aside.itemIds) for (const dir of ['cards', 'meetings', 'documents', 'recordings']) if (existsSync(join(s.info.directory, 'files', dir, id))) objectDirs.push({ dir, id });
+  for (const id of aside.imports) objectDirs.push({ dir: 'imports', id });
   let rows = 0;
 
   const events = s.tx(() =>
@@ -97,9 +109,14 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
         }
       }
       const owned: PurgeOwned[] = [];
-      for (let i = 0; i < itemIds.length; i += CHUNK) {
-        const part = itemIds.slice(i, i + CHUNK);
+      for (let i = 0; i < known.length; i += CHUNK) {
+        const part = known.slice(i, i + CHUNK);
         for (const m of modules) if (m.purgeItemData) owned.push(m.purgeItemData(s, { projectId, itemIds: part }));
+      }
+      // Liens d'un autre projet vers un élément qui n'est plus dans celui-ci : aucune ligne du projet n'y mène.
+      for (const id of aside.itemIds) {
+        db.run('DELETE FROM link_ends WHERE link_id IN (SELECT id FROM links WHERE to_id = ?)', id);
+        rows += db.run('DELETE FROM links WHERE to_id = ?', id).changes;
       }
       for (const m of modules) if (m.purgeProjectData) rows += m.purgeProjectData(s, projectId);
       const entityIds = new Set<string>([projectId, ...itemIds]);
@@ -142,7 +159,7 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
           token,
         ).changes;
       }
-      for (const id of [projectId, ...itemIds]) {
+      for (const id of [projectId, ...known]) {
         n += db.run(
           `UPDATE events SET changes = '[]', data = ? WHERE (project_id IS NULL OR project_id <> ?) AND (instr(data, ?) > 0 OR instr(changes, ?) > 0) AND (data IS NULL OR data <> ?)`,
           token,

@@ -20,6 +20,7 @@ import type { ModuleContext } from '../../src/backend/modules/types';
 import type { Attachment } from '../../src/core/contracts/api/meetings';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { fichierGarde } from '../helpers/magasin';
 
 const AT = '2026-10-09T10:00:00.000Z';
 
@@ -104,7 +105,8 @@ describe('REP-20261009-2130 — état du fichier d’une pièce jointe, relevé 
     const restored = await a.call('meetings.restoreAttachmentFile', { id: att.id });
     expect(restored.file).toEqual({ state: 'available', restorable: true, detail: null });
     expect(readFileSync(path, 'utf8')).toBe('PIECE-INDISPONIBLE');
-    expect(readFileSync(path)).toEqual(readFileSync(join(wsDir, 'files', '.contents', sha)));
+    expect(createHash('sha256').update(readFileSync(path)).digest('hex')).toBe(sha);
+    expect(existsSync(fichierGarde(a.requireSession(), sha))).toBe(true);
     const lu3 = await a.call('meetings.get', { meetingId });
     expect(lu3.attachments[0]!.file.state).toBe('available');
   });
@@ -114,7 +116,7 @@ describe('REP-20261009-2130 — état du fichier d’une pièce jointe, relevé 
     const { a, wsDir, meetingId } = await meeting();
     const { att, sha } = await attach(a, meetingId, 'annexe.txt', 'PIECE-ABSENTE');
     unlinkSync(join(wsDir, ...att.relativePath.split('/')));
-    unlinkSync(join(wsDir, 'files', '.contents', sha));
+    unlinkSync(fichierGarde(a.requireSession(), sha));
 
     const lu = await a.call('meetings.get', { meetingId });
     expect(lu.attachments[0]!.file).toEqual({ state: 'missing', restorable: false, detail: null });
