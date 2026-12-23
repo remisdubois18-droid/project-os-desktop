@@ -312,6 +312,13 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
           {opened.continuations.map((c) => side(c.fileId, T.continuationTitle(c, formatDateTime), T.TAKE_COPY, <Continuation c={c} />, c.problems.length === 0))}
         </div>
       )}
+      {opened.otherKey > 0 && (
+        <div className="banner banner-warning" role="status" data-testid="open-folder-other-key">
+          {T.otherKeyLines(opened.otherKey, opened.settled).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
       {opened.unreadable > 0 && <p className="small muted">{T.unreadableLine(opened.unreadable)}</p>}
       {opened.more && <p className="small muted">{T.MORE}</p>}
       {picked !== null && picked !== HERE && (

@@ -167,7 +167,8 @@ Si le poste ouvre l’Espace de travail sans rien demander (**Se souvenir sur ce
 **La refaire ou la retirer.** Au même endroit : **Refaire la feuille…** ou **Retirer la clé de secours…**, mot de passe exigé.
 L’ancienne feuille ouvre encore les anciennes copies du fichier de clé, tant que la clé des données n’est pas renouvelée : cochez
 **Renouveler aussi la clé des données** si la feuille a pu être vue ou perdue. Les anciennes sauvegardes et les anciennes copies du
-dossier s’ouvrent toujours avec l’ancienne feuille, même après.
+dossier s’ouvrent toujours avec l’ancienne feuille, même après. Un projet rangé dans son propre dossier a sa clé à lui : si la feuille a été vue par
+quelqu’un qui a accès à ce dossier, changez aussi la clé du projet ([Partager un projet](08-documents-modeles.md#partager-un-projet)).
 
 **Bon à savoir.** Un Espace de travail qui a une clé de secours ne s’ouvre plus avec une version de Project OS antérieure à la 0.9.1 : elle
 demande de mettre le logiciel à jour et ne modifie rien. Si la clé de secours est modifiée hors de l’application, celle-ci refuse la
