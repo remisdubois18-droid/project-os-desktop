@@ -180,8 +180,12 @@ export class FolderAccess implements ProjectFolderAccess {
     this.back(projectId);
   }
 
-  /** Posés par le module « projectcopy » : le dossier est revenu ou vient de changer ; retrait de la clé et des copies d'un dossier rendu. */
+  /** Posés par le module « projectcopy » : le dossier est revenu ou vient de changer ; versions de documents qui vont être effacées ; retrait de la clé et des copies d'un dossier rendu. */
   onFolder: (projectId: string) => void = () => undefined;
+  onErase: (projectId: string, itemIds: readonly string[]) => void = () => undefined;
+  versionsLeaving(projectId: string, itemIds: readonly string[]): void {
+    this.onErase(projectId, itemIds);
+  }
   clearCopies: ((target: Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' | 'real_folder'>) => Promise<{ left: string[]; others: number }>) | null = null;
   private back(projectId: string): void {
     inBackground(() => setImmediate(() => this.onFolder(projectId)));
@@ -195,8 +199,8 @@ export class FolderAccess implements ProjectFolderAccess {
     const row = this.row(projectId);
     if (row === null) return null;
     const known = this.known.get(projectId);
-    const age = known === undefined ? Infinity : Date.now() - known.at;
-    if (age < (known!.cause === null ? SHARED_FOLDER_RULES.reachableForMs : SHARED_FOLDER_RULES.unreachableForMs)) return Promise.resolve();
+    if (known === undefined) return this.probe(row, false).then(() => undefined);
+    if (Date.now() - known.at < (known.cause === null ? SHARED_FOLDER_RULES.reachableForMs : SHARED_FOLDER_RULES.unreachableForMs)) return Promise.resolve();
     return this.probe(row, false).then(() => undefined);
   }
 

@@ -641,8 +641,7 @@ describe('retour à une sauvegarde d’avant', () => {
     const { db } = back.requireSession();
     await until(() => expect(sql(back, 'SELECT 1 FROM workspace_meta WHERE key = ?', PROJECTS_KEY_DUE_META)).toEqual([]));
     expect(sql(back, 'SELECT project_id FROM project_folder_traces')).toEqual([{ project_id: school.id }]);
-    const last = projectcopyMigrations.at(-1)!;
-    expect(last.id).toBe('projectcopy.0005_renewal');
+    const last = projectcopyMigrations.find((m) => m.id === 'projectcopy.0005_renewal')!;
     back.requireSession().tx(() => {
       db.exec('ALTER TABLE project_copy_keys DROP COLUMN password_dropped_at; ALTER TABLE project_copy_keys DROP COLUMN renewal; ALTER TABLE project_copies DROP COLUMN key_id');
       last.up(db);

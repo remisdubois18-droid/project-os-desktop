@@ -92,6 +92,11 @@ export const parseProjectCopyName = (name: string): { stationTag: string; fileId
   const [, stationTag, fileId] = /^copie-([0-9a-f]{12})-(.{36})\.project-os$/.exec(name) ?? [];
   return stationTag !== undefined && fileId !== undefined && UUID_PATTERN.test(fileId) ? { stationTag, fileId } : null;
 };
+/** Sous-dossier de `.project-os/` où sont les anciennes versions des documents (D-500). */
+export const PROJECT_VERSIONS_DIR = 'versions';
+export const PROJECT_VERSION_SUFFIX = '.project-os';
+/** Nom d'une ancienne version : une empreinte calculée avec la clé du projet, qui ne dit rien sans elle. */
+export const isProjectVersionName = (name: string): boolean => /^[0-9a-f]{64}\.project-os$/.test(name);
 /** Copies gardées dans le dossier. */
 export const PROJECT_COPIES_KEPT = 3;
 
@@ -101,7 +106,7 @@ export const PROJECT_COPIES_KEPT = 3;
 export const PROJECT_HOLDER_FILE = 'dernier-passage.json';
 
 /** Nom que l'application peut avoir donné à un fichier de « .project-os » ; chaque usage le juge ensuite exactement. */
-export const mayBeAppFile = (name: string): boolean => name === PROJECT_HOLDER_FILE || parseProjectCopyName(name) !== null || /^cle-(mise-de-cote-)?[0-9a-f-]+\.json$/i.test(name);
+export const mayBeAppFile = (name: string): boolean => name === PROJECT_HOLDER_FILE || parseProjectCopyName(name) !== null || isProjectVersionName(name) || /^cle-(mise-de-cote-)?[0-9a-f-]+\.json$/i.test(name);
 
 export const PROJECT_HOLDER_FORMAT = 'project-os/project-holder';
 export const PROJECT_HOLDER_MAX_BYTES = 4 * 1024;
@@ -177,6 +182,11 @@ export interface ProjectCopyState {
   holder: { account: string; sameAccount: boolean; at: string } | null;
   /** Fichiers de clé et copies laissés par d'anciens rattachements de ce dossier à ce projet. */
   formerFiles: number;
+  /**
+   * Anciennes versions des documents, chiffrées, à garder aussi dans le dossier ; `left` : pas encore déposées et relues ; `unfit` : illisibles là où elles sont ;
+   * `absent` : ni dans l'Espace de travail, ni dans le dossier.
+   */
+  versions: { total: number; left: number; unfit: number; absent: number };
   /** Une copie se fait en ce moment. */
   running: boolean;
   /**
@@ -294,8 +304,12 @@ export interface FolderTaken {
   mode: 'created' | 'updated' | 'here';
   /** Documents et pièces jointes introuvables dans le dossier. */
   missing: string[];
-  /** Anciennes versions de documents restées sur l'autre ordinateur. */
+  /** Anciennes versions de documents qui ne sont pas dans le dossier : restées sur l'autre ordinateur. */
   versionsLeft: number;
+  /** Celles que le dossier contient, et qui seront reprises en arrière-plan. */
+  versionsComing: number;
+  /** Celles dont on ne sait rien : le sous-dossier n'a pas pu être relevé. */
+  versionsUnseen: number;
   /** La suite d'ici a été gardée dans le dossier. */
   keptApart: boolean;
   /** Le rangement des fichiers n'est pas fini : il reprendra. */
