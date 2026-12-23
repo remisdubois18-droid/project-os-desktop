@@ -11,6 +11,7 @@ import { meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import { proposalAlerts } from '../../../core/meetings/similarity';
 import type { FilesPort } from '../types';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { fileStateOf } from '../../util/managed-file';
 import { projectFoldersOf } from '../../workspace/project-folders';
@@ -238,7 +239,7 @@ export abstract class MeetingServiceBase {
    */
   protected presentedByProposal(meetingId: string): Map<string, PresentedSource> {
     const out = new Map<string, PresentedSource>();
-    const rows = this.s.db.all<{ data: string | null }>("SELECT data FROM events WHERE entity_id = ? AND entity_kind = 'meeting' AND action = ? ORDER BY seq", meetingId, PRESENTED_ACTION);
+    const rows = this.s.db.all<{ data: string | null }>(`SELECT data FROM events WHERE entity_id = ? AND entity_kind = 'meeting' AND action = ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`, meetingId, PRESENTED_ACTION);
     for (const r of rows) {
       const parsed = parsePresentedEvent(r.data);
       if (parsed && !out.has(parsed.proposalId)) out.set(parsed.proposalId, parsed.presented);

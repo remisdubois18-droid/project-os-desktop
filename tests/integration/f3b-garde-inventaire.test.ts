@@ -335,6 +335,11 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'projectcopy.adoptKey',
   'projectcopy.restoreKey',
   'projectcopy.clearFormer',
+  // D-485 : dossier montré et ouvert, sans rien écrire. `projectcopy.take` reprend le projet : il est refusé pour un projet prêté, donné,
+  // rendu ou à la corbeille avant toute écriture (essai reprise-projet).
+  'projectcopy.look',
+  'projectcopy.open',
+  'projectcopy.take',
   // Même dossier : la copie de travail effacée y est recréée depuis la dernière version, sans changer le document.
   'documents.recreateWorkingCopy',
   'assistantSettings.setDataClasses',

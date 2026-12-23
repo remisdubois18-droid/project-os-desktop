@@ -27,7 +27,8 @@ describe('F1A — aucun schéma nouveau', () => {
     const ids = kit.a.requireSession().db.all<{ id: string }>('SELECT id FROM _migrations').map((x) => x.id);
     expect(ids.filter((id) => id.startsWith('projectfile.'))).toEqual(['projectfile.0001_project_relays', 'projectfile.0002_project_signers']);
     const tables = kit.a.requireSession().db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
-    expect(tables.filter((t) => /projectfile|project_file|relay|signer/i.test(t)).sort()).toEqual(['project_relays', 'project_signers']);
+    // `project_files_aside` est au module « projectcopy » (D-485).
+    expect(tables.filter((t) => /projectfile|project_file|relay|signer/i.test(t) && t !== 'project_files_aside').sort()).toEqual(['project_relays', 'project_signers']);
   });
   it('méthodes jamais captées (déclaration du module)', () => {
   });

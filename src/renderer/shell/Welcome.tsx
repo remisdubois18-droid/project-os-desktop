@@ -19,6 +19,8 @@ import './welcome-s1.css';
 import { notProtected, ProtectWorkspacePrompt, RememberOnStation } from '../components/protect-workspace';
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../components/protection-scope';
 import { MoreHelp } from '../components/MoreHelp';
+import { askOpenFolder, OPEN_FOLDER, useOpenFolderAsked } from '../components/open-folder-request';
+import { FROM_WELCOME_CREATE, FROM_WELCOME_OPEN } from '../features/projectfolder/open-texts';
 import { PasswordStrength } from '../components/password-strength';
 import { WORKSPACE_PASSWORD_MIN, workspacePasswordProblem } from '../../core/domain/workspace-password';
 import type { RecoverySheet } from '../../core/domain/recovery-key';
@@ -114,6 +116,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [cancelled, setCancelled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  /** « Ouvrir le projet d'un dossier… » (D-485) : la fenêtre du geste s'ouvre une fois l'espace créé ou rouvert. */
+  const folderAsked = useOpenFolderAsked();
   /** Dossier de la dernière tentative d'ouverture : sert à proposer la reprise d'un espace ouvert sur un autre poste. */
   const [attempted, setAttempted] = useState<string | null>(null);
   /** Espace dont les documents manquent (dossier partagé peut-être non réglé sur ce poste) : invite du dossier des documents. */
@@ -532,6 +536,9 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         <p>
           <Button onClick={() => setRestoring(true)} disabled={busy}>
             Restaurer une sauvegarde…
+          </Button>{' '}
+          <Button onClick={() => askOpenFolder(true)} disabled={busy}>
+            {OPEN_FOLDER}
           </Button>
         </p>
       )}
@@ -902,6 +909,14 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       )}
       {foreignLock && <LockTakeOverPanel key={`${foreignLock.directory}:${foreignLock.since}`} lock={foreignLock} busy={busy} onTakeOver={takeOver} />}
 
+      {folderAsked && (
+        <div className="banner banner-info welcome-folder" role="status" data-welcome-folder>
+          <p>{hasRecent || prompting ? FROM_WELCOME_OPEN : FROM_WELCOME_CREATE}</p>
+          <Button size="sm" onClick={() => askOpenFolder(false)}>
+            Annuler
+          </Button>
+        </div>
+      )}
       {/* Le chemin principal : la question en cours, sinon ses espaces, sinon la création du premier espace. */}
       {!prompting && recentDone && (hasRecent ? recentCard : createCard)}
       {/* FSE-15 (audit du 21/12/2026, choix du propriétaire) : sur un poste sans espace, la restauration d'une sauvegarde est un
@@ -911,6 +926,9 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           Vous changez de poste ?{' '}
           <Button variant="ghost" size="sm" onClick={() => setRestoring(true)} disabled={busy}>
             Restaurer une sauvegarde…
+          </Button>{' '}
+          <Button variant="ghost" size="sm" onClick={() => askOpenFolder(true)} disabled={busy}>
+            {OPEN_FOLDER}
           </Button>
         </p>
       )}
