@@ -51,7 +51,7 @@ export const CARD_FILES_ADD = 'Ajouter un fichier…';
 export const CARD_FILES_ADD_TITLE = 'Joindre un fichier à la carte';
 /** Rappel des bornes, lues des constantes du noyau. */
 export const cardFilesLimitsNote = (): string => `${formatSize(CARD_FILE_MAX_BYTES)} au plus par fichier, ${CARD_FILE_MAX_PER_ITEM} fichiers au plus par carte.`;
-export const CARD_FILES_COPY_NOTE = 'Le fichier est copié dans le dossier de l’espace : l’original n’est pas touché.';
+export const CARD_FILES_COPY_NOTE = 'Le fichier est copié dans le dossier de l’Espace de travail : l’original n’est pas touché.';
 
 export const FILE_OPEN = 'Ouvrir';
 export const FILE_REMOVE = 'Retirer';

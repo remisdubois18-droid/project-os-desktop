@@ -53,13 +53,13 @@ test('transcription locale : contrôle du moteur sans réseau, activation consen
   writeFileSync(audio, Buffer.from(encodeWavPcm16Mono(new Float32Array(LOCAL_STT_SAMPLE_RATE), LOCAL_STT_SAMPLE_RATE)));
   try {
     const { app, page } = await launch(s);
-    await page.getByLabel('Nom de l’espace').fill('Espace local');
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace local');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace local');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte', methodKey: 'builtin.simple' });
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-10-01' });
@@ -67,7 +67,7 @@ test('transcription locale : contrôle du moteur sans réseau, activation consen
     await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
 
     // 1. Fournisseurs : le moteur embarqué est configurable ; son réglage n'a ni adresse ni clé.
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Services d’IA');
     const row = page.locator('[data-provider="transcription-local"]');
     await expect(row.locator('.badge')).toHaveText('Testé (tests automatisés du dépôt)');

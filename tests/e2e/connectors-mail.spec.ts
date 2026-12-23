@@ -19,13 +19,13 @@ test('messagerie : compte créé depuis l’écran ; mot de passe gardé dans le
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace messagerie');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace messagerie'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace messagerie');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace messagerie'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace messagerie');
     // Disponibilité du coffre lue par l'application (même coffre du poste que la messagerie) : connexion d'essai créée
     // désactivée, adresse locale, jamais contactée.

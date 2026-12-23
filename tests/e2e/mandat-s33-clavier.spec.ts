@@ -70,15 +70,15 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   const { app, page } = await launch(s);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Reprise au clavier');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Reprise au clavier');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Clavier'));
   await page.getByLabel('Votre nom').fill('Léa Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Aide');
 
   // Dossier repris (données fictives) : une décision incomplète et une décision complète dont Léa est décideuse, une action en retard

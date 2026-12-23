@@ -526,7 +526,7 @@ describe('Microsoft 365 : agenda d’une période → réunions proposées', () 
     await expect(app.call('connectors.m365Agenda', { ...base, to: '2028-01-01', filePath: join(env.root, 'a.ics') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/366 jours/) });
     await expect(app.call('connectors.m365Agenda', { ...base, filePath: join(env.root, 'a.txt') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/\.ics/) });
     await expect(app.call('connectors.m365Agenda', { ...base, filePath: 'relatif.ics' })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(app.call('connectors.m365Agenda', { ...base, filePath: join(wsDir, 'a.ics') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/hors du dossier de l’espace/) });
+    await expect(app.call('connectors.m365Agenda', { ...base, filePath: join(wsDir, 'a.ics') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/hors du dossier de l’Espace de travail/) });
     const foreign = join(env.root, 'mon-agenda.ics');
     writeFileSync(foreign, 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Autre//FR\r\nEND:VCALENDAR\r\n');
     await expect(app.call('connectors.m365Agenda', { ...base, filePath: foreign })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/n’a pas été écrit par Project OS/) });

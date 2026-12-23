@@ -104,7 +104,7 @@ export class ProviderService {
       // bureau, l'adresse reste montrée, à ouvrir ou à copier.
       { open: async (url) => (await this.call('shell.openExternal', { url })).opened },
       // L'adresse du compte n'est jamais écrite dans l'espace (montrée à l'écran seulement).
-      (id) => this.s.tx(() => this.record(id, 'key_set', 'Compte ChatGPT connecté : jetons gardés dans le coffre du poste, jamais dans l’espace')),
+      (id) => this.s.tx(() => this.record(id, 'key_set', 'Compte ChatGPT connecté : jetons gardés dans le coffre du poste, jamais dans l’Espace de travail')),
     );
   }
 
@@ -393,7 +393,7 @@ export class ProviderService {
     // Refus explicite si le poste ne chiffre pas (`secrets.ts`) : la clé n'est jamais écrite en clair. Elle est liée à
     // l'origine de l'adresse (R1-M-1) : jamais envoyée à une autre.
     this.#secrets.set(secretKey(r.id), bindSecret(key, origin));
-    this.s.tx(() => this.record(r.id, 'key_set', `Clé de « ${r.label} » enregistrée dans le coffre du poste (jamais dans l’espace)`));
+    this.s.tx(() => this.record(r.id, 'key_set', `Clé de « ${r.label} » enregistrée dans le coffre du poste (jamais dans l’Espace de travail)`));
     return this.get(r.id);
   }
 
@@ -474,7 +474,7 @@ export class ProviderService {
         if (!st.ok) throw new AssistantError('invalid_response', st.detail);
         listed = [{ id: LOCAL_STT_MODEL_ID, label: LOCAL_STT_MODEL_LABEL, capabilities: {} }];
         measured = true;
-        steps.push({ label: 'Requête de test', ok: true, detail: 'Contrôle mené sans aucun envoi : aucune donnée de l’espace ni audio n’a quitté le poste.' });
+        steps.push({ label: 'Requête de test', ok: true, detail: 'Contrôle mené sans aucun envoi : aucune donnée de l’Espace de travail ni audio n’a quitté le poste.' });
       } else {
         // Transcription (API compatible OpenAI) : même liste des modèles ; le test n'envoie jamais d'audio.
         const listProtocol = d.protocol ?? (d.transcriptionProtocol === 'openai-audio' ? 'openai' : null);
@@ -541,7 +541,7 @@ export class ProviderService {
           const res = await this.#send(id, chat, d.protocol === 'claude-code' ? Math.max(timeoutMs, 120_000) : timeoutMs);
           const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
           measured = true;
-          steps.push({ label: 'Requête de test', ok: true, detail: `Réponse reçue du modèle « ${answer.model} » (message fixe, aucune donnée de l’espace).` });
+          steps.push({ label: 'Requête de test', ok: true, detail: `Réponse reçue du modèle « ${answer.model} » (message fixe, aucune donnée de l’Espace de travail).` });
         }
       }
     } catch (e) {
@@ -773,7 +773,7 @@ export class ProviderService {
       const dataSent =
         config.capability === 'transcription'
           ? config.embedded
-            ? ['l’audio de l’enregistrement choisi, préparé et transcrit sur ce poste à chaque demande, seulement après votre accord pour cet envoi : aucune donnée ne quitte le poste', 'un contrôle du moteur lors du test de connexion (aucun réseau, aucun audio de l’espace)']
+            ? ['l’audio de l’enregistrement choisi, préparé et transcrit sur ce poste à chaque demande, seulement après votre accord pour cet envoi : aucune donnée ne quitte le poste', 'un contrôle du moteur lors du test de connexion (aucun réseau, aucun audio de l’Espace de travail)']
             : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
           : [
               ...new Set([
@@ -1177,7 +1177,7 @@ export class ProviderService {
     const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
     const real = realpathSync(audio.audioPath);
     const rel = relative(root, real);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’espace : refusé.');
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’Espace de travail : refusé.');
     if (statSync(real).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`);
     const bytes = new Uint8Array(readFileSync(real));
     if (sha256(bytes) !== audio.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.');
@@ -1213,7 +1213,7 @@ export class ProviderService {
       const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
       const real = realpathSync(p.localWavPath);
       const rel = relative(root, real);
-      if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Le fichier de travail est hors du dossier des enregistrements de l’espace : refusé.');
+      if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Le fichier de travail est hors du dossier des enregistrements de l’Espace de travail : refusé.');
       const bytes = statSync(real).size;
       if (bytes > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `Le son préparé dépasse la borne du moteur (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
       // En-tête contrôlé ici ; le contenu complet est relu par le processus de travail (défense en profondeur).

@@ -121,7 +121,7 @@ describe('Trello de bout en bout (clé et jeton)', () => {
     const bytes = [...filesUnder(g.env.root), plain];
     // Témoin : la recherche lit bien le contenu de l'espace (un titre appliqué s'y trouve).
     expect(bytes.some((b) => b.toString('latin1').includes('Carte 121'))).toBe(true);
-    for (const b of bytes) expectNoSecret(b.toString('latin1'), 'fichiers de l’espace');
+    for (const b of bytes) expectNoSecret(b.toString('latin1'), 'fichiers de l’Espace de travail');
   }, 60_000);
 
   it('aperçu exact, cellule par cellule : description, étiquettes nommées, échéance, adresse ; carte sans échéance : cellule vide', async () => {

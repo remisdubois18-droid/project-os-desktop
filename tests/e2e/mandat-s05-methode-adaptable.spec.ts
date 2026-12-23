@@ -131,12 +131,12 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     page = l.page;
     page.on('pageerror', (e) => etat.erreurs.push(e.message));
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.getByLabel('Nom de l’espace').fill('Quartiers');
-    await page.getByLabel('Dossier de l’espace').fill(join(etat.s.workspaces, 'Quartiers'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Quartiers');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(etat.s.workspaces, 'Quartiers'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Quartiers');
   });
   test.afterAll(async () => {

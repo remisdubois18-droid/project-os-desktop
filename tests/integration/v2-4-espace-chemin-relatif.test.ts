@@ -25,7 +25,7 @@ describe('V2-4 : dossier d’espace sans chemin complet', () => {
   it('ouverture : même refus, pas « ne contient pas d’espace »', async () => {
     env = testEnv();
     const app = env.makeApp();
-    await expect(app.call('workspace.open', { directory: 'Mon espace' })).rejects.toMatchObject({ code: 'VALIDATION', message: PHRASE });
+    await expect(app.call('workspace.open', { directory: 'Mon Espace de travail' })).rejects.toMatchObject({ code: 'VALIDATION', message: PHRASE });
   });
 
   it('chemin complet : inchangé', async () => {

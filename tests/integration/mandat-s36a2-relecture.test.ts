@@ -164,7 +164,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const deep = join(aDir, 'files', 'sous-dossier');
     const r2 = await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'directory', destination: deep }));
     expect(r2.code).toBe('VALIDATION');
-    expect(r2.message).toMatch(/espace Project OS/);
+    expect(r2.message).toMatch(/Espace de travail Project OS/);
     expect(existsSync(deep)).toBe(false);
     const r3 = await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'zip', destination: join(aDir, 'd.zip') }));
     expect(r3.code).toBe('VALIDATION');
@@ -186,10 +186,10 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     // Autre genre : une sauvegarde chiffrée, un ZIP qui n'est pas un dossier.
     const backup = join(env.root, 'sauvegarde.posbackup');
     await callA('backup.create', { destination: backup, password: PASSWORD });
-    expect((await failure(callB('backup.verifyProjectDossier', { path: backup, password: PASSWORD }))).message).toMatch(/n’est pas le dossier d’un projet/);
+    expect((await failure(callB('backup.verifyProjectDossier', { path: backup, password: PASSWORD }))).message).toMatch(/n’est pas une archive de projet/);
     const other = join(desk, 'autre.zip');
     execFileSync('python3', ['-I', '-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1],"w");z.writestr("a.txt","x");z.close()', other]);
-    expect((await failure(callB('backup.verifyProjectDossier', { path: other }))).message).toMatch(/n’est pas le dossier d’un projet/);
+    expect((await failure(callB('backup.verifyProjectDossier', { path: other }))).message).toMatch(/n’est pas une archive de projet/);
     // Nom d'entrée hostile : jamais extrait, compté comme inattendu ; entrées de dossier d'un outil qui recompresse : ignorées.
     const hostile = join(desk, 'hostile.zip');
     execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr("../evade.txt","x");z.writestr("documents/","");z.close()', clear.path, hostile]);
@@ -283,7 +283,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     // Destination .zip égale au fichier lu (dossier chiffré nommé .zip) : refus.
     const renamed = join(desk, 'renomme.zip');
     writeFileSync(renamed, readFileSync(enc.path));
-    expect((await failure(callB('backup.verifyProjectDossier', { path: renamed, password: PASSWORD, output: 'zip', destination: renamed, overwrite: true }))).message).toMatch(/ne peut pas remplacer le dossier lu/);
+    expect((await failure(callB('backup.verifyProjectDossier', { path: renamed, password: PASSWORD, output: 'zip', destination: renamed, overwrite: true }))).message).toMatch(/ne peut pas remplacer l’archive lue/);
     expect(readFileSync(renamed).equals(readFileSync(enc.path))).toBe(true);
 
     // Messages justes : chemin relatif d'un dossier ; dossier parent qui est un lien.

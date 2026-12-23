@@ -301,7 +301,7 @@ export class MicrosoftSuiteService extends MicrosoftService {
     // Destination contrôlée avant tout réseau : chemin complet, hors de l'espace, jamais de remplacement sans accord.
     if (!isAbsolute(p.targetPath)) throw new PosError('VALIDATION', 'Choisissez où enregistrer le fichier (chemin complet).');
     const managed = [this.s.info.directory, documentsFolderOf(this.s.db)].filter((d): d is string => !!d);
-    if (managed.some((d) => isWithinDirectory(d, p.targetPath))) throw new PosError('VALIDATION', 'Le fichier doit être enregistré hors du dossier de l’espace et du dossier des documents (ils sont gérés par Project OS). Ajoutez-le ensuite au projet depuis « Documents ».');
+    if (managed.some((d) => isWithinDirectory(d, p.targetPath))) throw new PosError('VALIDATION', 'Le fichier doit être enregistré hors du dossier de l’Espace de travail et du dossier des documents (ils sont gérés par Project OS). Ajoutez-le ensuite au projet depuis « Documents ».');
     const exists = existsSync(p.targetPath);
     if (exists && !statSync(p.targetPath).isFile()) throw new PosError('VALIDATION', 'Cet emplacement est un dossier : choisissez un nom de fichier.');
     if (exists && !p.overwrite) throw new PosError('CONFLICT', 'Ce fichier existe déjà sur ce poste : confirmez son remplacement, ou choisissez un autre nom. Rien n’a été écrit.');

@@ -56,13 +56,13 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
   test.setTimeout(600_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace lot D');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace lot D'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace lot D');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace lot D'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace lot D');
   await fenetre(app, 1366, 768);
 

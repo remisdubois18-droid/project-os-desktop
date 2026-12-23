@@ -170,7 +170,7 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     garder('general:m7', 'reprise', '1');
     garder('general:annulee', 'réunion annulée', '5');
     garder('minutes:close', '{"faits":"un","suites":"deux"}', '4');
-    garder('notes:ailleurs', 'autre espace', '3');
+    garder('notes:ailleurs', 'autre Espace de travail', '3');
     store.set(`${LEGACY_LOCAL_PREFIX}notes:abimee`, '{"value":"coup');
     garder('general:ailleurs', 'réunion d’ailleurs', '6');
     garder('general:supprimee', 'réunion supprimée', '7');
@@ -187,10 +187,10 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     const left = await takeOldNotes();
     expect(left).toMatchObject([
       { key: 'notes:abimee', at: null, fields: [{ value: '{"value":"coup' }] },
-      { key: 'notes:ailleurs', at: '2026-12-03T08:00:00.000Z', fields: [{ value: 'autre espace' }], why: expect.stringContaining('Son point de l’ordre du jour') },
+      { key: 'notes:ailleurs', at: '2026-12-03T08:00:00.000Z', fields: [{ value: 'autre Espace de travail' }], why: expect.stringContaining('Son point de l’ordre du jour') },
       { key: 'minutes:close', fields: [{ value: 'un' }, { value: 'deux' }], why: expect.stringContaining('clôturé') },
       { key: 'general:annulee', fields: [{ value: 'réunion annulée' }], why: expect.stringContaining('annulée') },
-      { key: 'general:ailleurs', why: expect.stringContaining('Sa réunion n’est pas dans cet espace') },
+      { key: 'general:ailleurs', why: expect.stringContaining('Sa réunion n’est pas dans cet Espace de travail') },
       { key: 'general:supprimee', why: expect.stringContaining('supprimée') },
     ]);
     expect([...store.keys()].sort()).toEqual(left.map((n) => LEGACY_LOCAL_PREFIX + n.key).sort());

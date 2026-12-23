@@ -199,14 +199,14 @@ describe('F1A — fabrication : refus', () => {
   });
   it('destination dans le dossier de l’espace, aussi par un lien symbolique', async () => {
     const w = await world();
-    await refused(call(w.app, 'projectfile.build', { projectId: w.seed.projectId, filePath: join(w.directory, 'x.posprojet'), plain: true }), 'VALIDATION', /en dehors du dossier de l’espace/);
+    await refused(call(w.app, 'projectfile.build', { projectId: w.seed.projectId, filePath: join(w.directory, 'x.posprojet'), plain: true }), 'VALIDATION', /en dehors du dossier de l’Espace de travail/);
     const lien = join(w.out, 'lien');
     try {
       symlinkSync(w.directory, lien);
     } catch {
       return; // pas de lien symbolique sur ce système : essai sauté
     }
-    await refused(call(w.app, 'projectfile.build', { projectId: w.seed.projectId, filePath: join(lien, 'x.posprojet'), plain: true }), 'VALIDATION', /en dehors du dossier de l’espace/);
+    await refused(call(w.app, 'projectfile.build', { projectId: w.seed.projectId, filePath: join(lien, 'x.posprojet'), plain: true }), 'VALIDATION', /en dehors du dossier de l’Espace de travail/);
     expect(existsSync(join(w.directory, 'x.posprojet'))).toBe(false);
   });
   it('extension autre que .posprojet, nom réservé, flux de Windows, nom de programme', async () => {

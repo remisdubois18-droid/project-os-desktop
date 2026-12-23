@@ -29,7 +29,7 @@ export abstract class ExtensionServiceBase {
 
   protected requireRow(id: string): ExtensionRow {
     const r = this.row(id);
-    if (!r) throw new PosError('NOT_FOUND', `Extension introuvable dans cet espace : ${id}`);
+    if (!r) throw new PosError('NOT_FOUND', `Extension introuvable dans cet Espace de travail : ${id}`);
     return r;
   }
 
@@ -279,11 +279,11 @@ export abstract class ExtensionServiceBase {
     const policy = this.policy();
     const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
     if (policy.requireSignature && sig.status !== 'valid') {
-      return 'Exécution refusée : la politique de cet espace exige une extension signée, et cette version ne l’est pas (« non vérifiée »).';
+      return 'Exécution refusée : la politique de cet Espace de travail exige une extension signée, et cette version ne l’est pas (« non vérifiée »).';
     }
     // Signature valide d'une clé jamais approuvée (SEC-N16, D-378) : la clé n'atteste aucun éditeur connu.
     if (this.approvalRequired(policy) && (sig.status !== 'valid' || this.approvedName(sig.fingerprint, policy) === null)) {
-      return 'Exécution refusée : la clé qui signe cette extension ne figure pas (ou plus) parmi les éditeurs approuvés de cet espace. Comparez son empreinte (détail de l’extension) à celle que l’éditeur vous a communiquée, puis ajoutez-la aux éditeurs approuvés de la politique de signature.';
+      return 'Exécution refusée : la clé qui signe cette extension ne figure pas (ou plus) parmi les éditeurs approuvés de cet Espace de travail. Comparez son empreinte (détail de l’extension) à celle que l’éditeur vous a communiquée, puis ajoutez-la aux éditeurs approuvés de la politique de signature.';
     }
     return null;
   }

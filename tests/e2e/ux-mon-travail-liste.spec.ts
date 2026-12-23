@@ -30,12 +30,12 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 
 /** Espace neuf, panneau de premier lancement (UI-08) écarté sans rien graver, arrivée sur « Mon travail ». */
 async function freshWorkspace(page: Page, name: string, dir: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 }
@@ -160,12 +160,12 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
   const s = sandbox();
   const today = isoToday();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Captures');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Captures'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Captures');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Captures'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();

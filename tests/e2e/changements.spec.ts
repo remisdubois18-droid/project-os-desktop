@@ -27,16 +27,16 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Changements suivis');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Changements suivis'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Changements suivis');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Changements suivis'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Changements suivis');
 
     // Studio : copie de la méthode par phases, réglage du bloc par l'emplacement du module.
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Méthodes');
     await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();

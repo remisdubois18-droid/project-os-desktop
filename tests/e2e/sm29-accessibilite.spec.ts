@@ -77,7 +77,7 @@ async function rubriqueAuClavier(page: Page, partie: string, nom: string): Promi
   const bouton = page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: partie, exact: true });
   await clavier(page, bouton);
   await expect(bouton).toHaveAttribute('aria-current', 'true');
-  await clavier(page, page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: nom, exact: true }));
+  await clavier(page, page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).getByRole('button', { name: nom, exact: true }));
 }
 
 test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouvelle version, migration voulue', async () => {
@@ -88,13 +88,13 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
   // Espace créé comme d'habitude (le parcours du §60 commence au Studio).
-  await page.getByLabel('Nom de l’espace').fill('Clavier');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Clavier');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Clavier'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Clavier');
 
   // Studio → nouvelle méthode (assistant).
@@ -214,13 +214,13 @@ test('focus visible, contraste, états en mots, erreurs claires : écrans du Stu
   // Sans le dépliage automatique des zones repliables : l'écran est celui d'une personne.
   const { app, page } = await launch(s, { depliages: false });
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Relevé');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Relevé');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Releve'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Releve'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Relevé');
   await api(page, 'methods.importDefinition', { definition: atelier() });
   await api(page, 'methods.createDraft', { from: { key: 'user.atelier_sm22', version: '1.0.0' } });
@@ -245,7 +245,7 @@ test('focus visible, contraste, états en mots, erreurs claires : écrans du Stu
     expect(c.pires, `${ecran} : texte sous le contraste AA`).toEqual([]);
   };
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await verifier('galerie des méthodes');

@@ -27,7 +27,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
   {
     id: 'data.read',
     label: 'Lire des données',
-    description: 'Lire des données dans la portée choisie : tout l’espace, un projet (fiche et objets), un type d’objet ou un objet. Aucune écriture.',
+    description: 'Lire des données dans la portée choisie : tout l’Espace de travail, un projet (fiche et objets), un type d’objet ou un objet. Aucune écriture.',
     available: true,
     scoped: true,
   },
@@ -35,7 +35,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     id: 'data.write',
     label: 'Proposer des écritures',
     description:
-      'Proposer, dans la portée choisie, la création d’objets (espace, projet ou type d’objet) et la modification ou le changement d’état d’objets existants (aussi un objet précis) ; une modification ou un changement d’état n’est proposé que sur la révision de l’objet lue par l’extension pendant l’exécution (il faut donc aussi « Lire des données » sur cet objet). Chaque proposition attend la validation d’une personne. Aucune suppression.',
+      'Proposer, dans la portée choisie, la création d’objets (Espace de travail, projet ou type d’objet) et la modification ou le changement d’état d’objets existants (aussi un objet précis) ; une modification ou un changement d’état n’est proposé que sur la révision de l’objet lue par l’extension pendant l’exécution (il faut donc aussi « Lire des données » sur cet objet). Chaque proposition attend la validation d’une personne. Aucune suppression.',
     available: true,
     scoped: true,
   },
@@ -43,7 +43,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     id: 'data.apply',
     label: 'Appliquer sans confirmation',
     description:
-      'Appliquer, dans la portée choisie, les propositions de l’extension sans confirmation ligne à ligne (politique de l’espace) ; jamais une décision arrivant dans un état terminé ni une opération sensible, toujours confirmées par une personne. Sans effet tant que l’extension a l’accès au réseau (accord « Réseau : hôtes déclarés » en vigueur), et jamais accordée à une extension qui relaie la sortie d’un assistant (IA) : tout contenu qui en vient exige une acceptation humaine consignée. Exige aussi « Proposer des écritures ».',
+      'Appliquer, dans la portée choisie, les propositions de l’extension sans confirmation ligne à ligne (politique de l’Espace de travail) ; jamais une décision arrivant dans un état terminé ni une opération sensible, toujours confirmées par une personne. Sans effet tant que l’extension a l’accès au réseau (accord « Réseau : hôtes déclarés » en vigueur), et jamais accordée à une extension qui relaie la sortie d’un assistant (IA) : tout contenu qui en vient exige une acceptation humaine consignée. Exige aussi « Proposer des écritures ».',
     available: true,
     scoped: true,
   },
@@ -65,7 +65,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     id: 'ui.panel',
     label: 'Panneaux',
     description:
-      'Afficher un panneau dans l’accueil de l’espace ou dans l’écran d’un projet (selon la portée choisie : l’espace ou un projet), sur votre demande : texte, listes, tableaux et liens vers des objets que l’extension peut lire ; aucun autre élément d’interface.',
+      'Afficher un panneau dans l’accueil de l’Espace de travail ou dans l’écran d’un projet (selon la portée choisie : l’Espace de travail ou un projet), sur votre demande : texte, listes, tableaux et liens vers des objets que l’extension peut lire ; aucun autre élément d’interface.',
     available: true,
     scoped: true,
   },

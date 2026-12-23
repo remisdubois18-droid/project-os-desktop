@@ -87,7 +87,7 @@ export function requireSameRecovery(db: Db, file: WorkspaceKeyFile, workspaceId:
   if (compare(file, recoveryReference(db), workspaceId) !== 'different') return;
   throw new PosError(
     'CONFLICT',
-    'La clé de secours inscrite dans le fichier de clé n’est pas celle de cet espace : le fichier a été modifié hors de l’application. Rien n’a été changé. Fermez puis rouvrez l’espace : la bonne clé de secours sera remise.',
+    'La clé de secours inscrite dans le fichier de clé n’est pas celle de cet Espace de travail. Le fichier a été modifié hors de l’application. Rien n’a été changé. Fermez puis rouvrez l’Espace de travail : la bonne clé de secours sera remise.',
     { recoveryDiffers: true },
   );
 }
@@ -138,8 +138,8 @@ export const recoveryRefusedError = (directory: string, state: 'none' | 'wrong')
   new PosError(
     'WORKSPACE_KEY_NEEDED',
     state === 'none'
-      ? 'Cet espace n’a pas de clé de secours. Ouvrez-le avec son mot de passe, ou restaurez une sauvegarde.'
-      : 'Cette clé de secours n’ouvre pas cet espace. Vérifiez le nom et le repère écrits sur la feuille : elle vient peut-être d’un autre espace, ou une autre feuille l’a remplacée.',
+      ? 'Cet Espace de travail n’a pas de clé de secours. Ouvrez-le avec son mot de passe, ou restaurez une sauvegarde.'
+      : 'Cette clé de secours n’ouvre pas cet Espace de travail. Vérifiez le nom et le repère écrits sur la feuille : elle vient peut-être d’un autre Espace de travail, ou une autre feuille l’a remplacée.',
     { directory, passwordSet: true, wrongPassword: false, wrongRecovery: state === 'wrong', noRecovery: state === 'none' },
   );
 
@@ -147,7 +147,7 @@ export const recoveryRefusedError = (directory: string, state: 'none' | 'wrong')
 const heldDatabaseError = (directory: string) =>
   new PosError(
     'WORKSPACE_INVALID',
-    'La base de l’espace ne peut pas être lue pour l’instant (accès refusé ou fichier retenu par un antivirus) : rien n’a été modifié. Gardez votre feuille et réessayez dans un instant.',
+    'La base de l’Espace de travail ne peut pas être lue pour l’instant (accès refusé ou fichier retenu par un antivirus) : rien n’a été modifié. Gardez votre feuille et réessayez dans un instant.',
     { directory },
   );
 

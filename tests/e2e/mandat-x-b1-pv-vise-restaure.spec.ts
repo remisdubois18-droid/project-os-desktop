@@ -81,13 +81,13 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
   {
     const { app, page } = await launch(a);
     try {
-      await page.getByLabel('Nom de l’espace').fill('Interventions réseau');
-      await page.getByLabel('Dossier de l’espace').fill(join(a.workspaces, 'Interventions réseau'));
+      await page.getByLabel('Nom de l’Espace de travail').fill('Interventions réseau');
+      await page.getByLabel('Dossier de l’Espace de travail').fill(join(a.workspaces, 'Interventions réseau'));
       await page.getByLabel('Votre nom').fill('Claire');
       await page.locator('#ws-password').fill('essai-chiffrement');
       await page.locator('#ws-password2').fill('essai-chiffrement');
       await page.locator('#ws-remember').check();
-      await page.getByRole('button', { name: 'Créer l’espace' }).click();
+      await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
       await api(page, 'documents.setFolder', { folderPath: share });
       // PV **généré** depuis un modèle publié (chemin de documents-dossier-poste-neuf) ; la version 2 est une régénération après
@@ -161,7 +161,7 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       await dialog.getByRole('button', { name: 'Restaurer', exact: true }).click();
 
       // Écran « Espace restauré » : diagnostic des pièces.
-      await expect(dialog.getByRole('heading', { name: 'Espace restauré' })).toBeVisible();
+      await expect(dialog.getByRole('heading', { name: 'Espace de travail restauré' })).toBeVisible();
       const diag = dialog.getByTestId('restore-diagnostic');
       await expect(diag).toContainText('0 pièce restaurée depuis la sauvegarde');
       await expect(diag).toContainText('3 pièces présentes dans le dossier partagé');
@@ -188,8 +188,8 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       // D-315 : restauré sans cocher « Se souvenir sur ce poste » : relancé, l'espace demande son mot de passe.
       const keyPrompt = page.locator('[data-workspace-key-prompt]');
       await expect(keyPrompt).toBeVisible();
-      await keyPrompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
-      await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+      await keyPrompt.getByLabel('Mot de passe de l’Espace de travail').fill('essai-chiffrement');
+      await keyPrompt.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
       await expectPvVise(page, pvRef);
 

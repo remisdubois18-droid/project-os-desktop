@@ -63,7 +63,7 @@ export const DOSSIER_PHASES = {
 } as const;
 
 /** Phrase de l'avertissement de la forme en clair (écran, guide, LISEZMOI). */
-export const DOSSIER_PLAIN_WARNING = 'Toute personne qui obtient le fichier lit tout le dossier, documents compris.';
+export const DOSSIER_PLAIN_WARNING = 'Toute personne qui obtient le fichier lit toute l’archive, documents compris.';
 
 /* ------------------------------------------------------------------ noms */
 
@@ -292,13 +292,13 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
   out.push('<html lang="fr"><head><meta charset="utf-8">');
   out.push(`<meta http-equiv="Content-Security-Policy" content="${e(PRINT_CSP)}">`);
   out.push('<meta name="referrer" content="no-referrer">');
-  out.push(`<title>${e(`Dossier du projet « ${p.name} »`)}</title>`);
+  out.push(`<title>${e(`Archive du projet « ${p.name} »`)}</title>`);
   out.push(`<style>${STYLE}</style></head><body>`);
-  out.push(`<h1>${e(`Dossier du projet « ${p.name} »`)}</h1>`);
+  out.push(`<h1>${e(`Archive du projet « ${p.name} »`)}</h1>`);
   out.push(
     `<p>${e(`Exporté de Project OS (version ${input.appVersion}) le ${instantText(input.generatedAt)} par ${input.generatedBy}, ${input.encrypted ? 'sous forme chiffrée par un mot de passe' : 'en clair'}.`)}</p>`,
   );
-  out.push(`<p>${e('Ce dossier est nominatif : il nomme les personnes du projet et contient les pièces des documents. À remettre seulement à une personne qui a le droit de les lire.')}</p>`);
+  out.push(`<p>${e('Cette archive est nominative : elle nomme les personnes du projet et contient les pièces des documents. À remettre seulement à une personne qui a le droit de les lire.')}</p>`);
   out.push(`<p><a href="${DOSSIER_ENTRIES.readme}">${e('Lire LISEZMOI.txt')}</a> · <a href="${DOSSIER_ENTRIES.data}">${e('Données du projet (dossier.json)')}</a></p>`);
 
   out.push('<h2 id="projet">Projet</h2><dl>');
@@ -320,7 +320,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
       d.stateLabel ? `État : ${d.stateLabel}` : null,
       d.archived ? 'Archivé' : null,
       d.deleted ? 'Supprimé du projet' : null,
-      d.templateName ? `Modèle : ${d.templateName} (le modèle lui-même n’est pas dans ce dossier)` : null,
+      d.templateName ? `Modèle : ${d.templateName} (le modèle lui-même n’est pas dans cette archive)` : null,
     ].filter((x): x is string => x !== null);
     if (facts.length > 0) out.push(`<p>${e(facts.join(' · '))}</p>`);
     if (d.versions.length === 0) {
@@ -357,7 +357,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
   out.push('<h2 id="journal">Journal</h2>');
   out.push(`<p>${e(`${input.events} ${input.events > 1 ? 'événements' : 'événement'} du projet, dans l’ordre : `)}<a href="${DOSSIER_ENTRIES.journal}">${e('ouvrir journal.csv')}</a>${e(' (tableur).')}</p>`);
 
-  out.push('<h2 id="hors-dossier">Ce qui n’est pas dans ce dossier</h2>');
+  out.push('<h2 id="hors-dossier">Ce qui n’est pas dans cette archive</h2>');
   out.push('<table><thead><tr><th scope="col">Élément</th><th scope="col">Nombre</th></tr></thead><tbody>');
   for (const l of input.notCarried) out.push(`<tr><td>${e(l.label)}</td><td>${l.count ?? ''}</td></tr>`);
   out.push('</tbody></table>');
@@ -385,7 +385,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
 /** `LISEZMOI.txt` : ce qu'est le dossier, comment l'ouvrir et le vérifier, ce qu'il ne contient pas (fins de ligne Windows). */
 export function dossierReadme(input: DossierIndexInput): string {
   const lines = [
-    `Dossier du projet « ${input.project.name} » — Project OS`,
+    `Archive du projet « ${input.project.name} » — Project OS`,
     '',
     `Exporté le ${instantText(input.generatedAt)} par ${input.generatedBy} (Project OS version ${input.appVersion}).`,
     '',
@@ -401,14 +401,14 @@ export function dossierReadme(input: DossierIndexInput): string {
     '- Sous Windows : clic droit sur l’archive, « Extraire tout », puis ouvrir index.html.',
     '',
     'Vérifier une pièce',
-    '- Avec Project OS, sur un autre poste : « Ouvrir un dossier exporté… » déchiffre le dossier et contrôle toutes les pièces.',
+    '- Avec Project OS, sur un autre poste : « Ouvrir une archive de projet… » déchiffre l’archive et contrôle toutes les pièces.',
     '- certutil -hashfile <pièce> SHA256, puis comparer avec l’empreinte de l’index.',
     '- Une pièce marquée « autre contenu que la version enregistrée » ne vaut pas preuve.',
     '',
-    'Ce qui n’est pas dans ce dossier',
+    'Ce qui n’est pas dans cette archive',
     ...input.notCarried.map((l) => (l.count === null ? `- ${l.label}` : `- ${l.label} : ${l.count}`)),
     '',
-    'Ce dossier est nominatif : il nomme les personnes du projet et contient les pièces des documents.',
+    'Cette archive est nominative : elle nomme les personnes du projet et contient les pièces des documents.',
     ...(input.encrypted ? [] : [DOSSIER_PLAIN_WARNING]),
     '',
   ];
@@ -474,7 +474,7 @@ export function dossierNotCarriedLines(counts: Readonly<Record<string, number>>)
     { label: 'Messagerie du projet', count: take('connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends') },
     // s36a2 : les pièces jointes des cartes et des réunions sont copiées ; le lien d'accès d'une réunion ne l'est jamais.
     { label: 'Liens d’accès des réunions (ils peuvent porter un code)', count: take(WITHHELD_NOT_CARRIED_KEY) },
-    { label: 'Modèles de documents (portée de l’espace ; seul leur nom est cité)', count: take('document_templates') },
+    { label: 'Modèles de documents (portée de l’Espace de travail ; seul leur nom est cité)', count: take('document_templates') },
     { label: 'Liens vers d’autres projets', count: take('links') },
   ];
   // Anciennes clés de s36a1 (pièces jointes non copiées) : les fichiers sont désormais copiés, aucune phrase.
@@ -583,14 +583,14 @@ export function withholdColumns<T extends { name: string; columns: readonly stri
 
 /** Étapes de la relecture d'un dossier, dans l'ordre. */
 export const DOSSIER_CHECK_PHASES = {
-  open: 'Ouverture du dossier',
+  open: 'Ouverture de l’archive',
   pieces: 'Vérification des pièces',
   write: 'Écriture de la copie',
 } as const;
 
 /** Refus « ce n'est pas un dossier de projet » (fichier d'un autre genre). */
-export const NOT_A_DOSSIER = 'Ce fichier n’est pas le dossier d’un projet exporté par Project OS : rien n’a été lu.';
-const damaged = (detail: string) => new PosError('VALIDATION', 'Le dossier de ce projet est endommagé ou non conforme (données du dossier illisibles) : rien n’a été écrit.', { detail });
+export const NOT_A_DOSSIER = 'Ce fichier n’est pas une archive de projet exportée par Project OS : rien n’a été lu.';
+const damaged = (detail: string) => new PosError('VALIDATION', 'L’archive de ce projet est endommagée ou non conforme (données de l’archive illisibles) : rien n’a été écrit.', { detail });
 
 /** Pièce attendue dans l'archive, d'après `dossier.json`. */
 export interface DossierExpectedPiece {
@@ -627,7 +627,7 @@ export function readDossierManifest(data: unknown): DossierManifest {
   if (!isRecord(data) || data.format !== DOSSIER_FORMAT) throw new PosError('VALIDATION', NOT_A_DOSSIER);
   if (typeof data.formatVersion !== 'number' || !Number.isInteger(data.formatVersion) || data.formatVersion < 1) throw damaged('formatVersion');
   if (data.formatVersion > DOSSIER_FORMAT_VERSION) {
-    throw new PosError('VALIDATION', 'Ce dossier a été exporté par une version plus récente de Project OS : mettez le logiciel à jour pour le vérifier. Rien n’a été écrit.', { formatVersion: data.formatVersion });
+    throw new PosError('VALIDATION', 'Cette archive a été exportée par une version plus récente de Project OS : mettez le logiciel à jour pour la vérifier. Rien n’a été écrit.', { formatVersion: data.formatVersion });
   }
   const project = isRecord(data.project) ? data.project : {};
   const by = isRecord(data.generatedBy) ? data.generatedBy : {};
@@ -707,12 +707,12 @@ export function dossierCheckText(c: DossierCheckCounts): string {
  * est celle de la lecture des petites entrées (`readSmall`), traduite par l'appelant.
  */
 export function dossierSizeRefusal(s: { declared: number; max: number; free: number | null; needed: number; margin: number }): string | null {
-  if (s.declared > s.max) return `Ce dossier déclare ${formatSize(s.declared)}, au-delà de la taille maximale admise (${formatSize(s.max)}) : rien n’a été lu ni écrit.`;
+  if (s.declared > s.max) return `Cette archive déclare ${formatSize(s.declared)}, au-delà de la taille maximale admise (${formatSize(s.max)}) : rien n’a été lu ni écrit.`;
   if (s.needed > 0 && s.free !== null && s.free < s.needed + s.margin) {
-    return `Espace disque insuffisant pour la copie du dossier : ${formatSize(s.needed)} nécessaires, ${formatSize(s.free)} disponibles. Rien n’a été écrit.`;
+    return `Espace disque insuffisant pour la copie de l’archive : ${formatSize(s.needed)} nécessaires, ${formatSize(s.free)} disponibles. Rien n’a été écrit.`;
   }
   return null;
 }
 
 /** Refus d'un `dossier.json` au-delà de la borne de lecture (`readSmall`) : « trop volumineuses », pas « endommagé ». */
-export const DOSSIER_DATA_TOO_BIG = 'Les données de ce dossier sont trop volumineuses pour être lues : rien n’a été lu ni écrit.';
+export const DOSSIER_DATA_TOO_BIG = 'Les données de cette archive sont trop volumineuses pour être lues : rien n’a été lu ni écrit.';

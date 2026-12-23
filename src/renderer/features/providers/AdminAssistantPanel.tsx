@@ -26,7 +26,7 @@ export const ADMIN_ASSISTANT = 'administration' as const;
 export const ADMIN_TASK = 'admin.question' as const;
 export const ADMIN_DEVICE_LIMIT_TEXT =
   'Réglages et clés par poste : la connexion et sa clé ne sont enregistrées que sur ce poste, elles ne vous suivent pas sur un autre poste. Fournisseur testé sur serveur simulé, sans essai sur un compte réel.';
-export const ADMIN_SOURCES_NOTE = 'Ici, les sources citées sont des clés de méthode : chacune désigne une méthode publiée de l’espace.';
+export const ADMIN_SOURCES_NOTE = 'Ici, les sources citées sont des clés de méthode : chacune désigne une méthode publiée de l’Espace de travail.';
 /** Ajoutée à l'aperçu si le serveur ne l'a pas déjà dite (les textes de configuration partent tels quels). */
 export const ADMIN_RAW_TEXT_REMINDER = 'Les textes de configuration des méthodes partent tels que saisis : un texte peut nommer un projet.';
 
@@ -140,7 +140,7 @@ export function AdminAssistantPanel({ connections }: { connections: readonly Pro
     <section className="card" aria-labelledby={`${uid}-title`} data-admin-assistant>
       <h2 id={`${uid}-title`}>Assistant « Administration — configuration »</h2>
       <p className="muted small">
-        Facultatif : répond à une question sur la configuration des méthodes publiées de l’espace, à partir des seules versions listées à l’aperçu. Aucune donnée de vos projets ni du journal n’est envoyée. La réponse n’est pas officielle et ne modifie aucune méthode.
+        Facultatif : répond à une question sur la configuration des méthodes publiées de l’Espace de travail, à partir des seules versions listées à l’aperçu. Aucune donnée de vos projets ni du journal n’est envoyée. La réponse n’est pas officielle et ne modifie aucune méthode.
       </p>
       <p className="muted small" data-device-limit>
         {ADMIN_DEVICE_LIMIT_TEXT}

@@ -39,12 +39,12 @@ test('méthodes fournies : risques dans l’onglet RAID des deux méthodes, cham
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Audit');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Audit'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Audit');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Audit'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
     await nouveauProjet(page, /Méthode simple/, 'Projet simple');

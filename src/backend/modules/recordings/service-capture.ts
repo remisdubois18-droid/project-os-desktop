@@ -178,7 +178,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const ext = p.mimeType === 'audio/ogg' ? '.ogg' : '.webm';
     const stamp = this.s.now().slice(0, 19).replace(/[:T]/g, '-');
     const rel = join('files', 'recordings', m.id, `${id}-capture-${stamp}${ext}`);
-    const writer = await createAppendWriter(join(this.s.info.directory, rel), { failure: 'La capture ne peut pas être écrite dans l’espace : rien n’est enregistré.', maxBytes: RECORDING_MAX_BYTES });
+    const writer = await createAppendWriter(join(this.s.info.directory, rel), { failure: 'La capture ne peut pas être écrite dans l’Espace de travail : rien n’est enregistré.', maxBytes: RECORDING_MAX_BYTES });
     try {
       media.armMicrophone(id, CAPTURE_ARM_MS, { systemAudio: source === 'microphone+system' });
     } catch (e) {
@@ -593,7 +593,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const name = audioStoredName(p.sourcePath.split(/[\\/]/).pop() ?? 'audio', ext, 120);
     const rel = join('files', 'recordings', m.id, `${id}-${name}`);
     const target = join(this.s.info.directory, rel);
-    const copied = await copyFileAtomic(p.sourcePath, target, { failure: 'Le fichier audio n’a pas pu être copié dans l’espace : rien n’a été enregistré.', maxBytes: RECORDING_MAX_BYTES });
+    const copied = await copyFileAtomic(p.sourcePath, target, { failure: 'Le fichier audio n’a pas pu être copié dans l’Espace de travail : rien n’a été enregistré.', maxBytes: RECORDING_MAX_BYTES });
     try {
       this.s.tx(() => {
         // L'accord peut avoir été retiré pendant la copie (M2-M-2) : il est relu, le même, dans la transaction.

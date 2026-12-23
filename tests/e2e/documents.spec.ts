@@ -53,13 +53,13 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   const template = writeDocx(join(s.root, 'Note de lancement.docx'));
 
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace documents');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace documents'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace documents');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace documents'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace documents');
 
   // Méthode de test : type « Note » de trait document (workflow Brouillon → À valider → Validée), par l'API.
@@ -82,7 +82,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await expect(dialog).toBeHidden();
 
   // 1. UC-23 : importer le modèle (dialogue natif simulé).
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
   await expect(page.getByRole('heading', { name: 'Modèles de documents', exact: true })).toBeVisible();
   await stubOpenDialog(app, template);
@@ -217,16 +217,16 @@ test('document géré : modèle, génération, ouverture, modification externe, 
 test('bibliothèque générique : aperçu, ajout sans association, copie, association ultérieure, conservation après relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace bibliothèque');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace bibliotheque'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace bibliothèque');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace bibliotheque'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace bibliothèque');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
   const dialog = page.getByRole('dialog');
   const lib = page.locator('.documents-library');
@@ -291,12 +291,12 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
 test('tableau de bord : encart « Documents à examiner » pour une nouvelle version d’un document validé ; import : ce qui sera retiré', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace examen');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace examen'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace examen');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace examen'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace examen');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet examen', methodKey: 'test.documents' });
@@ -338,7 +338,7 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   await review.locator('summary').click();
   await expect(review.getByRole('region', { name: 'Corps du document' })).toContainText('Objectif : […]');
   await expect(review).toContainText('rien n’est détecté ni modifié');
-  await expect(dialog.getByRole('radio', { name: 'Bibliothèque générique de l’espace (sans méthode, métadonnées identifiantes retirées de la copie)' })).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'Bibliothèque générique de l’Espace de travail (sans méthode, métadonnées identifiantes retirées de la copie)' })).toBeVisible();
   await expect(dialog).not.toContainText('anonymisé');
   await dialog.getByRole('checkbox', { name: /Retirer les métadonnées identifiantes/ }).uncheck();
   await expect(dialog.locator('[data-import-inspection]')).toContainText('Seront conservées');

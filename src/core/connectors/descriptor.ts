@@ -122,7 +122,7 @@ export const DESCRIPTOR_AUTHS = WEBDAV_AUTHS.filter((a): a is Exclude<(typeof WE
 export interface DescriptorOrigin {
   origin?: string | undefined;
 }
-const PROVIDED_ONLY = 'réservé aux connecteurs fournis avec l’application (jamais un descripteur de l’espace).';
+const PROVIDED_ONLY = 'réservé aux connecteurs fournis avec l’application (jamais un descripteur de l’Espace de travail).';
 
 /**
  * Chemin d'accès relatif (blocs `session` et `oauth`) : segments de lettres, chiffres et « . _ ~ - », séparés par « / »,

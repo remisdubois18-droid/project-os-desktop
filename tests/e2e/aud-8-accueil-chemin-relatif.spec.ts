@@ -13,25 +13,25 @@ test('accueil : un dossier relatif est expliqué, rien n’est créé', async ()
   const s = sandbox();
   const { app, page } = await launch(s);
   const dedans = join(process.cwd(), 'aud8-relatif-essai');
-  await page.getByLabel('Nom de l’espace').fill('Relatif');
-  await page.getByLabel('Dossier de l’espace').fill('aud8-relatif-essai');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Relatif');
+  await page.getByLabel('Dossier de l’Espace de travail').fill('aud8-relatif-essai');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   // UX-N04 (C5) : l'erreur de la création est sous son champ, et le curseur y revient.
   await expect(page.locator('.field-error[role="alert"]').filter({ hasText: 'chemin complet' })).toBeVisible();
-  await expect(page.getByLabel('Dossier de l’espace')).toBeFocused();
+  await expect(page.getByLabel('Dossier de l’Espace de travail')).toBeFocused();
   expect(existsSync(dedans)).toBe(false);
-  await page.getByPlaceholder('Chemin d’un espace existant').fill('dossier/espace');
+  await page.getByPlaceholder('Chemin d’un Espace de travail existant').fill('dossier/espace');
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   await expect(page.locator('[role="alert"]:not(.field-error)').filter({ hasText: 'chemin complet' })).toBeVisible();
   // Chemin complet : la création réussit.
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Relatif'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Relatif'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Relatif');
   await app.close();
 });

@@ -16,7 +16,7 @@ type AsideCopies = ProjectCopyState['aside'];
 function asideText(aside: AsideCopies | undefined): string {
   if (!aside) return '';
   const leaves = aside.leaves ? ' Les copies du projet mises de côté dans son dossier partiront aussi : elles le contiennent peut-être encore. Vous ne pourrez plus les reprendre.' : '';
-  const stays = aside.stays.map((folder) => ` Une copie mise de côté restera dans « ${folder} », que cet espace ne tient plus : elle le contient peut-être encore.`);
+  const stays = aside.stays.map((folder) => ` Une copie mise de côté restera dans « ${folder} », que cet Espace de travail ne tient plus : elle le contient peut-être encore.`);
   return leaves + stays.join('');
 }
 

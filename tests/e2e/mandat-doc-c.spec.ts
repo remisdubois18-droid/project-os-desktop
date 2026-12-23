@@ -59,13 +59,13 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   const requests: string[] = [];
   page.on('request', (r) => requests.push(r.url()));
   await observerOuverture(app);
-  await page.getByLabel('Nom de l’espace').fill('Envois');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Envois'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Envois');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Envois'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Envois');
 
   await api(page, 'methods.importDefinition', { definition: noteMethod() });

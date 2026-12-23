@@ -270,7 +270,7 @@ export function ChatGptAccountSetup({ config, onChanged }: { config: ProviderCon
         <>
           <p className="small">
             La page de connexion d’OpenAI s’ouvre dans votre navigateur. L’usage de l’assistant compte dans les limites de votre abonnement ChatGPT (Plus ou Pro), sans clé API ni facture à part.
-            La connexion est gardée dans le coffre de ce poste, jamais dans l’espace ni ses sauvegardes.
+            La connexion est gardée dans le coffre de ce poste, jamais dans l’Espace de travail ni ses sauvegardes.
           </p>
           <div className="providers-actions">
             <Button variant="primary" disabled={busy} onClick={() => run(async () => void (await call('providers.connectChatGpt', undefined)))}>

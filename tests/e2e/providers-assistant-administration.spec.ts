@@ -43,15 +43,15 @@ test('assistant Administration : accord, Essentiel, question, aperçu, envoi, cl
   const s = sandbox();
   const { app, page } = await launch(s);
   const chats = () => server.requests.filter((r) => r.method === 'POST' && !r.body.includes('Test de connexion'));
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace administration');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace administration'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace administration');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace administration'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace administration');
 
     // 0. « Services d’IA » : dans la partie « Paramètres » (D-348).
@@ -108,7 +108,7 @@ test('assistant Administration : accord, Essentiel, question, aperçu, envoi, cl
     await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();
     const preview = panel.locator('[data-ask-preview]');
     await expect(preview).toBeVisible();
-    await expect(preview).toContainText('versions publiées des méthodes de l’espace');
+    await expect(preview).toContainText('versions publiées des méthodes de l’Espace de travail');
     await expect(preview).toContainText('Méthode simple (builtin.simple 1.0.0) : 1');
     await expect(preview).toContainText('builtin.simple');
     await expect(preview).toContainText('envoyés tels que saisis');

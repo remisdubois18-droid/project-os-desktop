@@ -17,7 +17,7 @@ export function WelcomeActionList({ actions }: { actions: readonly WelcomeAction
       <summary>
         <Sign kind="closed" />
         <h2 id="welcome-actions-title">Autres façons de commencer</h2>
-        <span className="welcome-more-hint muted small">Régler les accès enregistrés sur ce poste, ouvrir un dossier exporté.</span>
+        <span className="welcome-more-hint muted small">Régler les accès enregistrés sur ce poste, ouvrir une archive de projet.</span>
       </summary>
       {actions.map((a) => (
         <PanelBoundary key={a.key} panelKey={a.key}>

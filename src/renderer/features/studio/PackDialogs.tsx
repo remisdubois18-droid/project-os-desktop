@@ -104,7 +104,7 @@ export function ExportDialog({
         <ErrorBanner error={error} />
         <p className="muted">
           Le fichier contient la définition complète de cette version, sa date et son code de contrôle. Il porte le nom de la personne qui exporte, sauf si vous cochez « Exporter sans mon nom ». Il peut être
-          importé dans un autre espace sans remplacer aucune version existante.
+          importé dans un autre Espace de travail sans remplacer aucune version existante.
         </p>
         <label className="studio-check">
           <input type="checkbox" checked={anonymous} disabled={busy} aria-describedby="studio-export-anon-hint" onChange={(e) => setAnonymous(e.target.checked)} /> Exporter sans mon nom
@@ -358,7 +358,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       // V-17 : sous un autre nom, la définition lue est importée comme une méthode distincte ; le nom court est contrôlé ici, comme le
       // ferait `studio.importPack` (jamais une version de plus d'une autre méthode).
       if (renamed && needsOtherKey && (await GUIDED_API.listKeys()).includes(targetKey)) {
-        setError(new ApiError('CONFLICT', `Le nom court « ${targetKey} » est déjà utilisé dans cet espace : choisissez un nom court nouveau.`));
+        setError(new ApiError('CONFLICT', `Le nom court « ${targetKey} » est déjà utilisé dans cet Espace de travail : choisissez un nom court nouveau.`));
         return;
       }
       const r = renamed && preview.definition
@@ -424,7 +424,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
           {inUse && (
             <>
               <FormField
-                label="Nom de la méthode dans cet espace"
+                label="Nom de la méthode dans cet Espace de travail"
                 htmlFor="studio-import-name"
                 hint={renamed && (preview.note || preview.appliesTo || preview.carriesOrigin) ? 'Sous un autre nom, c’est une copie : la note de version, « À quels projets » et le lien avec la méthode d’origine ne sont pas repris.' : undefined}
                 error={nameMissing ? 'Donnez un nom à la méthode.' : undefined}
@@ -445,7 +445,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
             <div className="banner banner-warning" role="note" data-testid="pack-confirm-name">
               <p>
                 <strong>Personne de reconnu sur ce poste ne garantit ce fichier.</strong> Il ajoute la version {preview.version} à une méthode déjà dans
-                cet espace : les projets qui la suivent pourront passer à cette version. Importez-le seulement si vous savez qui l’a fait et d’où il
+                cet Espace de travail : les projets qui la suivent pourront passer à cette version. Importez-le seulement si vous savez qui l’a fait et d’où il
                 vient.
               </p>
               <FormField label={`Pour confirmer, écrivez le nom de la méthode : ${preview.name}`} htmlFor="studio-import-confirm-name">

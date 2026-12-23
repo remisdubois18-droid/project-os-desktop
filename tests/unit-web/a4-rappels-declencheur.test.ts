@@ -172,7 +172,7 @@ describe('déclencheur du rappel de bureau', () => {
 
   it('« chaque jour » : un tour abandonné (lecture impossible) est repris la minute suivante, puis le jour est réglé', async () => {
     let fail = true;
-    const h = harness({ load: async () => (fail ? Promise.reject(new Error('espace en cours d’ouverture')) : counts()) });
+    const h = harness({ load: async () => (fail ? Promise.reject(new Error('Espace de travail en cours d’ouverture')) : counts()) });
     h.setFrequency('daily');
     mod.startLaunchReminder(h.io);
     await flush();

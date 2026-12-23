@@ -68,7 +68,7 @@ it('fermeture de l’application : sans attendre le serveur', async () => {
   Object.assign(SHARED_FOLDER_RULES, { reachableForMs: 0 });
   partage.muet = true;
   const attend = app.call('projectfolder.state', { projectId: project, retry: true }).catch(() => null);
-  await rapide('fermer l’espace', () => app.call('workspace.close'));
+  await rapide('fermer l’Espace de travail', () => app.call('workspace.close'));
   await rapide('quitter', async () => app.dispose());
   sharedFolders.stopAll();
   await attend;

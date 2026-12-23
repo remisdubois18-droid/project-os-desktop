@@ -27,7 +27,7 @@ export function attemptDelayMs(failures: number): number {
  * chemin (lecteur réseau et chemin UNC, lien) garde le même compteur —, sinon son dossier (casse ignorée sous Windows).
  */
 export function attemptsKey(directory: string, workspaceId: string | null, platform: NodeJS.Platform = process.platform): string {
-  if (workspaceId) return `espace:${workspaceId}`;
+  if (workspaceId) return `Espace de travail:${workspaceId}`;
   const full = resolve(directory);
   return `dossier:${platform === 'win32' ? full.toLowerCase() : full}`;
 }

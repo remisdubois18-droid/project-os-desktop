@@ -143,7 +143,7 @@ describe('API Documents ONE : courses et pannes avec lecteur doublé', () => {
   it('changement d’espace pendant lecture : aucun document écrit dans l’ancien ou le nouvel espace', async () => {
     const previous = app.requireSession().info.directory;
     vi.spyOn(one, 'readOne').mockImplementation(async (source) => {
-      await app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre espace' });
+      await app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre Espace de travail' });
       return fakeRead(source);
     });
     await expect(app.call('documents.importFile', params())).rejects.toMatchObject({ code: 'CONFLICT' });

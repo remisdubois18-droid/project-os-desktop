@@ -25,13 +25,13 @@ for (const paused of [false, true]) for (const keep of [true, false]) {
     const ws = join(s.workspaces, 'micro-interrompu');
     const { app, page } = await launch(s, { fakeMedia: true });
     try {
-      await page.getByLabel('Nom de l’espace').fill('Micro interrompu');
-      await page.getByLabel('Dossier de l’espace').fill(ws);
+      await page.getByLabel('Nom de l’Espace de travail').fill('Micro interrompu');
+      await page.getByLabel('Dossier de l’Espace de travail').fill(ws);
       await page.getByLabel('Votre nom').fill('Test audio');
       await page.locator('#ws-password').fill('essai-chiffrement');
       await page.locator('#ws-password2').fill('essai-chiffrement');
       await page.locator('#ws-remember').check();
-      await page.getByRole('button', { name: 'Créer l’espace', exact: true }).click();
+      await page.getByRole('button', { name: 'Créer l’Espace de travail', exact: true }).click();
       await expect(page.locator('.sidebar-ws-name')).toBeVisible();
       if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
       const project = await api<{ id: string }>(page, 'projects.create', { name: 'Test interruption', methodKey: 'builtin.simple' });

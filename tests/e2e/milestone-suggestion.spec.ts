@@ -14,12 +14,12 @@ import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 test('durée indicative au Studio, date suggérée retenue sur action puis modifiée, historique', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Jalons');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Jalons'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Jalons');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Jalons'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Jalons');
 
   // Studio : copie de la méthode par phases, durée indicative de 20 jours pour le cadrage.

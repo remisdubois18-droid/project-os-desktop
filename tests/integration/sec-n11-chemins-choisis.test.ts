@@ -244,7 +244,7 @@ describe('SEC-N11 — chemins hors de l’espace, partie locale servie à part',
   it('fichier de l’espace ouvert : permis sans fenêtre (pièce d’une version jointe à une réunion)', async () => {
     const s = await setup();
     const inside = join(s.root, 'workspaces', 'Essai', 'piece.txt');
-    writeFileSync(inside, 'dans l’espace');
+    writeFileSync(inside, 'dans l’Espace de travail');
     const r = await s.invoke('documents.inspectFile', { sourcePath: inside });
     expect(notChosen(r)).toBe(false);
     await s.client.shutdown();

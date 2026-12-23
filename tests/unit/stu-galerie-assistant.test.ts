@@ -77,13 +77,13 @@ describe('STU-06 — méthodes de même nom', () => {
   const copie = summary({ key: 'user.methode_simple', name: 'Méthode simple' });
   it('« Partir de » : l’origine entre parenthèses pour les homonymes seulement', () => {
     const c = sourceChoices([...SIMPLE, copie, summary()], false).map((x) => x.label);
-    expect(c).toEqual(['Méthode simple (fournie)', 'Méthode Atelier', 'Méthode simple (de l’espace)']);
+    expect(c).toEqual(['Méthode simple (fournie)', 'Méthode Atelier', 'Méthode simple (de l’Espace de travail)']);
   });
   it('cartes : une ligne dit l’origine de chacune des deux « Méthode simple »', () => {
     const g = buildGallery({ methods: [...SIMPLE, copie, summary({ key: 'user.phases', name: 'Méthode par phases', origin: 'imported' }), ...PHASES] });
     const cards = g.sections.flatMap((s) => s.cards);
     expect(cards.find((c) => c.key === 'builtin.simple')!.lines.at(-1)).toBe('Même nom qu’une autre méthode : celle-ci est fournie avec Project OS.');
-    expect(cards.find((c) => c.key === 'user.methode_simple')!.lines.at(-1)).toBe('Même nom qu’une autre méthode : celle-ci a été créée dans l’espace.');
+    expect(cards.find((c) => c.key === 'user.methode_simple')!.lines.at(-1)).toBe('Même nom qu’une autre méthode : celle-ci a été créée dans l’Espace de travail.');
     // Une imitation importée d'une méthode fournie se signale aussi (constat : « Méthode par phases » importée, signée « Project OS »).
     expect(cards.find((c) => c.key === 'user.phases')!.lines.at(-1)).toBe('Même nom qu’une autre méthode : celle-ci a été importée d’un fichier.');
     expect(cards.find((c) => c.key === 'user.atelier')).toBeUndefined();
@@ -104,14 +104,14 @@ describe('STU-06 — méthodes de même nom', () => {
     expect(choiceOrigin(fournie, [fournie, importee])).toBe('fournie avec Project OS');
     expect(choiceOrigin(importee, [importee])).toBe('importée d’un fichier');
     expect(choiceOrigin(summary({ key: 'pret.agile', origin: 'imported' }), [])).toBe('prête à l’emploi');
-    expect(choiceOrigin(summary({}), [])).toBe('méthode de l’espace');
+    expect(choiceOrigin(summary({}), [])).toBe('méthode de l’Espace de travail');
   });
   it('mots d’origine', () => {
     expect([originWord({ origin: 'builtin', key: 'builtin.simple' }), originWord({ origin: 'imported', key: 'pret.agile' }), originWord({ origin: 'imported', key: 'user.a' }), originWord({ origin: 'user', key: 'user.b' })]).toEqual([
       'fournie',
       'prête à l’emploi',
       'importée',
-      'de l’espace',
+      'de l’Espace de travail',
     ]);
   });
 });

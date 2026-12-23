@@ -120,7 +120,7 @@ export function sanitizeFileName(name: string): string {
 
 /** V-02 : espace repris ailleurs entre la bascule du renouvellement de la clé et son inscription au Journal. */
 const RENEWED_THEN_LOST_MESSAGE =
-  'Le mot de passe de l’espace a bien été changé : seul le nouveau l’ouvre désormais. Mais un autre poste, ou une autre fenêtre du logiciel, vient de reprendre l’espace. Plus rien n’est enregistré ici, et ce changement n’est pas inscrit au Journal. Fermez l’espace (« Changer d’espace »), et donnez le nouveau mot de passe à la personne qui l’a repris.';
+  'Le mot de passe de l’Espace de travail a bien été changé : seul le nouveau l’ouvre désormais. Mais un autre poste, ou une autre fenêtre du logiciel, vient de le reprendre. Plus rien n’est enregistré ici, et ce changement n’est pas inscrit au Journal. Choisissez « Changer d’Espace de travail », et donnez le nouveau mot de passe à la personne qui l’a repris.';
 
 export class BackendApp {
   readonly settings: AppSettingsStore;
@@ -380,14 +380,14 @@ export class BackendApp {
   }
 
   requireSession(): WorkspaceSession {
-    if (!this.session) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.');
+    if (!this.session) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun Espace de travail n’est ouvert.');
     return this.session;
   }
 
   /** Magasin des contenus de l'espace ouvert (`ModuleContext.files`) ; `WORKSPACE_NOT_OPEN` sans espace ouvert. */
   private contentStore(): WorkspaceContentStore {
     const store = this.contentStores.get(this.requireSession().db);
-    if (!store) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.');
+    if (!store) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun Espace de travail n’est ouvert.');
     return store;
   }
 
@@ -409,7 +409,7 @@ export class BackendApp {
         ].slice(0, MAX_RECENT);
       });
     } catch (e) {
-      console.error('[app] liste des espaces récents non enregistrée', e instanceof Error ? e.message : e);
+      console.error('[app] liste des Espaces de travail récents non enregistrée', e instanceof Error ? e.message : e);
     }
   }
 
@@ -526,7 +526,7 @@ export class BackendApp {
 
   private refuseWhileOpening(): void {
     if (this.opening) {
-      throw new PosError('CONFLICT', 'Un espace est en cours d’ouverture. Attendez la fin de l’ouverture ou annulez-la.', { directory: this.opening.directory });
+      throw new PosError('CONFLICT', 'Un Espace de travail est en cours d’ouverture. Attendez la fin de l’ouverture ou annulez-la.', { directory: this.opening.directory });
     }
   }
 
@@ -547,7 +547,7 @@ export class BackendApp {
     if (this.stationProtection().canRemember) return;
     throw new PosError(
       'VALIDATION',
-      'Ce poste ne sait pas protéger la clé de l’espace (aucun trousseau du système) : elle n’y est pas gardée. Décochez « Se souvenir sur ce poste » : le mot de passe sera demandé à chaque ouverture.',
+      'Ce poste ne sait pas protéger la clé de l’Espace de travail (aucun trousseau du système) : elle n’y est pas gardée. Décochez « Se souvenir sur ce poste » : le mot de passe sera demandé à chaque ouverture.',
       { rememberRefused: true },
     );
   }
@@ -579,7 +579,7 @@ export class BackendApp {
     const session = this.requireSession();
     const file = readKeyFile(session.info.directory);
     const kept = file ? this.keys.get(file.keyId) : null;
-    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet Espace de travail n’est pas gardée sur ce poste.');
     return { passwordSet: file.password !== null, remembered: kept.remembered, protection: kept.protection };
   }
 
@@ -594,7 +594,7 @@ export class BackendApp {
     const session = this.requireSession();
     const file = readKeyFile(session.info.directory);
     const kept = file ? this.keys.get(file.keyId) : null;
-    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet Espace de travail n’est pas gardée sur ce poste.');
     if (remember === kept.remembered) return this.keyStatus();
     // V-02 : la clé du poste s'écrit avant la ligne du Journal ; repris ailleurs, rien ne change, comme le dit le refus.
     session.requireLockOwned();
@@ -602,7 +602,7 @@ export class BackendApp {
     const attempts = attemptsKey(session.info.directory, session.info.id);
     if (file.password && password !== undefined) this.requirePasswordAttemptAllowed(attempts, session.info.directory, 'VALIDATION');
     if (!remember && !file.password) {
-      throw new PosError('VALIDATION', 'Choisissez d’abord un mot de passe pour cet espace : sans lui, il ne pourrait plus être rouvert une fois ce poste oublié.');
+      throw new PosError('VALIDATION', 'Choisissez d’abord un mot de passe pour cet Espace de travail : sans lui, il ne pourrait plus être rouvert une fois ce poste oublié.');
     }
     // Mot de passe exigé dans les deux sens : pour se souvenir (quelqu'un devant un poste resté ouvert), et pour oublier
     // (revue indépendante : oublier un poste sans connaître le mot de passe rendrait l'espace impossible à rouvrir).
@@ -613,9 +613,9 @@ export class BackendApp {
         'VALIDATION',
         password === undefined
           ? remember
-            ? 'Saisissez le mot de passe de l’espace pour qu’il soit gardé sur ce poste.'
-            : 'Saisissez le mot de passe de l’espace pour que ce poste l’oublie : vérifiez que vous le connaissez, il sera demandé à la prochaine ouverture.'
-          : 'Ce mot de passe n’ouvre pas cet espace : rien n’a été changé.',
+            ? 'Saisissez le mot de passe de l’Espace de travail pour qu’il soit gardé sur ce poste.'
+            : 'Saisissez le mot de passe de l’Espace de travail pour que ce poste l’oublie. Vérifiez que vous le connaissez : il sera demandé à la prochaine ouverture.'
+          : 'Ce mot de passe n’ouvre pas cet Espace de travail : rien n’a été changé.',
         { wrongPassword: password !== undefined },
       );
     }
@@ -635,7 +635,7 @@ export class BackendApp {
         entityKind: 'workspace',
         entityId: session.info.id,
         action: remember ? 'key_remembered' : 'key_forgotten',
-        data: { summary: remember ? 'Clé de l’espace gardée sur ce poste' : 'Clé de l’espace oubliée par ce poste : mot de passe demandé à chaque ouverture' },
+        data: { summary: remember ? 'Clé de l’Espace de travail gardée sur ce poste' : 'Clé de l’Espace de travail oubliée par ce poste : mot de passe demandé à chaque ouverture' },
       }),
     );
     return this.keyStatus();
@@ -662,7 +662,7 @@ export class BackendApp {
     const directory = session.info.directory;
     const file = readKeyFile(directory);
     const kept = file ? this.keys.get(file.keyId) : null;
-    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet Espace de travail n’est pas gardée sur ce poste.');
     // D-485 : jamais une enveloppe fermée d'après un fichier de clé dont la clé de secours n'est pas celle de la base.
     requireSameRecovery(session.db, file, session.info.id);
     const attempts = attemptsKey(directory, session.info.id);
@@ -671,14 +671,14 @@ export class BackendApp {
       const opened = current === undefined ? null : openKeyFile(file, current);
       if (!opened || !Buffer.from(opened).equals(Buffer.from(kept.key))) {
         if (current !== undefined) this.passwordAttempts.failed(attempts);
-        throw new PosError('VALIDATION', current === undefined ? 'Saisissez le mot de passe actuel de l’espace pour le changer.' : 'Le mot de passe actuel de l’espace est inexact : rien n’a été changé.', { wrongPassword: current !== undefined });
+        throw new PosError('VALIDATION', current === undefined ? 'Saisissez le mot de passe actuel de l’Espace de travail pour le changer.' : 'Le mot de passe actuel de l’Espace de travail est inexact : rien n’a été changé.', { wrongPassword: current !== undefined });
       }
       this.passwordAttempts.succeeded(attempts);
     }
     let remembered = kept.remembered;
     let renewedFile: WorkspaceKeyFile | null = null;
     if (renewKey) {
-      if (!(session.db instanceof SqliteDb)) throw new PosError('UNSUPPORTED', 'Le renouvellement de la clé n’est pas possible pour cet espace.');
+      if (!(session.db instanceof SqliteDb)) throw new PosError('UNSUPPORTED', 'Le renouvellement de la clé n’est pas possible pour cet Espace de travail.');
       let renewed: ReturnType<typeof renewWorkspaceKey>;
       const sheet = recoveryReference(session.db);
       try {
@@ -711,12 +711,12 @@ export class BackendApp {
         action: renewKey ? 'key_renewed' : file.password || bySheet ? 'password_changed' : 'password_set',
         data: {
           summary: renewKey
-            ? 'Mot de passe de l’espace changé et clé des données renouvelée : une ancienne copie du fichier de clé n’ouvre plus la base'
+            ? 'Mot de passe de l’Espace de travail changé et clé des données renouvelée : une ancienne copie du fichier de clé n’ouvre plus la base'
             : bySheet
-              ? 'Nouveau mot de passe de l’espace choisi après son ouverture avec la clé de secours'
+              ? 'Nouveau mot de passe de l’Espace de travail choisi après son ouverture avec la clé de secours'
               : file.password
-                ? 'Mot de passe de l’espace changé'
-                : 'Mot de passe de l’espace choisi',
+                ? 'Mot de passe de l’Espace de travail changé'
+                : 'Mot de passe de l’Espace de travail choisi',
         },
       });
     };
@@ -756,7 +756,7 @@ export class BackendApp {
     const kept = this.keys.get(file.keyId);
     if (!opened || !kept || !Buffer.from(opened).equals(Buffer.from(kept.key))) {
       this.passwordAttempts.failed(attempts);
-      throw new PosError('VALIDATION', 'Ce mot de passe n’ouvre pas cet espace : rien n’a été changé.', { wrongPassword: true });
+      throw new PosError('VALIDATION', 'Ce mot de passe n’ouvre pas cet Espace de travail : rien n’a été changé.', { wrongPassword: true });
     }
     this.passwordAttempts.succeeded(attempts);
   }
@@ -776,7 +776,7 @@ export class BackendApp {
   async openWorkspaceWithRecovery(directory: string, words: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; withoutMissingDocuments?: boolean } = {}): Promise<WorkspaceInfo> {
     const recovery = readRecoveryKey(words);
     if (this.session && resolve(this.session.info.directory) === resolve(requireFullPath(directory))) {
-      throw new PosError('CONFLICT', 'Cet espace est déjà ouvert : la clé de secours ne sert qu’à le rouvrir.');
+      throw new PosError('CONFLICT', 'Cet Espace de travail est déjà ouvert : la clé de secours ne sert qu’à le rouvrir.');
     }
     return this.openWorkspace(directory, { ...opts, recovery });
   }
@@ -784,7 +784,7 @@ export class BackendApp {
   /** Nouveau mot de passe d'un espace que la feuille de secours vient d'ouvrir : l'ancien n'est pas demandé, une seule fois. */
   setPasswordAfterRecovery(password: string): { passwordSet: true; remembered: boolean; protection: 'os' | 'none' } {
     const session = this.requireSession();
-    if (!session.openedWithRecovery) throw new PosError('FORBIDDEN', 'Cet espace n’a pas été ouvert avec sa clé de secours : changez son mot de passe dans le Coffre à mots de passe.');
+    if (!session.openedWithRecovery) throw new PosError('FORBIDDEN', 'Cet Espace de travail n’a pas été ouvert avec sa clé de secours : changez son mot de passe dans le Coffre à mots de passe.');
     const changed = this.changePassword(undefined, password, false, true);
     session.openedWithRecovery = null;
     return changed;
@@ -1053,7 +1053,7 @@ export class BackendApp {
   }
 
   suggestDirectory(name: string): string {
-    const base = sanitizeFileName(name) || 'Mon espace';
+    const base = sanitizeFileName(name) || 'Mon Espace de travail';
     let candidate = join(this.opts.defaultWorkspacesDir, base);
     for (let i = 2; existsSync(candidate); i++) candidate = join(this.opts.defaultWorkspacesDir, `${base} (${i})`);
     return candidate;

@@ -52,13 +52,13 @@ async function laterChoice(page: Page): Promise<void> {
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 async function createSpace(page: Page, dir: string, name: string, user: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.getByLabel('Votre nom').fill(user);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
 }
 
@@ -66,7 +66,7 @@ async function createSpace(page: Page, dir: string, name: string, user: string):
 async function openFromWelcome(page: Page): Promise<void> {
   const more = page.locator('[data-welcome-actions]');
   if (!(await more.evaluate((el) => (el as unknown as { open: boolean }).open))) await more.locator('summary').click();
-  await more.getByRole('button', { name: 'Ouvrir un dossier exporté…' }).click();
+  await more.getByRole('button', { name: 'Ouvrir une archive de projet…' }).click();
 }
 
 /** Copie d'une archive ZIP dont l'entrée `entry` a un autre contenu (lecteur et écrivain ZIP du dépôt). */
@@ -115,14 +115,14 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
       await page.locator('.project-card', { hasText: 'Intranet' }).click();
       await ongletProjet(page, 'Fiche projet');
       const shortcut = page.getByTestId('project-dossier-shortcut');
-      await shortcut.getByRole('button', { name: 'Exporter le dossier du projet…' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Exporter le dossier du projet' });
+      await shortcut.getByRole('button', { name: 'Exporter une archive du projet (à lire)…' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Exporter une archive du projet (à lire)' });
       await expect(dialog.getByTestId('backup-dossier-fixed')).toHaveText('Projet : Intranet');
-      await dialog.getByLabel('Mot de passe du dossier', { exact: true }).fill(PASSWORD);
-      await dialog.getByLabel('Confirmer le mot de passe du dossier').fill(PASSWORD);
+      await dialog.getByLabel('Mot de passe de l’archive', { exact: true }).fill(PASSWORD);
+      await dialog.getByLabel('Confirmer le mot de passe de l’archive').fill(PASSWORD);
       await stubSave(app, dossier);
-      await dialog.getByRole('button', { name: 'Exporter le dossier…' }).click();
-      await expect(dialog.getByTestId('backup-dossier-result')).toContainText('Dossier exporté (chiffré) : 1 document, 2 versions, 2 pièces, 1 pièce jointe,');
+      await dialog.getByRole('button', { name: 'Exporter l’archive…' }).click();
+      await expect(dialog.getByTestId('backup-dossier-result')).toContainText('Archive exportée (chiffrée) : 1 document, 2 versions, 2 pièces, 1 pièce jointe,');
       expect(existsSync(dossier)).toBe(true);
     } finally {
       await app.close();
@@ -136,7 +136,7 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
   {
     const { app, page } = await launch(b);
     try {
-      await expect(page.getByRole('button', { name: 'Créer l’espace' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Créer l’Espace de travail' })).toBeVisible();
       expect(await api(page, 'workspace.current')).toBeNull();
       const wrongDir = join(bureau, 'mauvais');
       const wrong = await invoke(page, 'backup.verifyProjectDossier', { path: dossier, password: 'pas-le-bon-mot', output: 'directory', destination: wrongDir });
@@ -151,18 +151,18 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
 
       // Fenêtre « Ouvrir un dossier exporté » depuis l'accueil, toujours sans espace (« Autres façons de commencer »).
       await openFromWelcome(page);
-      const dialog = page.getByRole('dialog', { name: 'Ouvrir un dossier exporté' });
+      const dialog = page.getByRole('dialog', { name: 'Ouvrir une archive de projet' });
       await stubOpen(app, dossier);
-      await dialog.getByRole('button', { name: 'Choisir le fichier du dossier…' }).click();
+      await dialog.getByRole('button', { name: 'Choisir le fichier de l’archive…' }).click();
       await expect(dialog.getByTestId('dossier-open-file')).toHaveText('intranet.posdossier');
-      await dialog.getByLabel('Mot de passe du dossier').fill('pas-le-bon-mot');
+      await dialog.getByLabel('Mot de passe de l’archive').fill('pas-le-bon-mot');
       await expect(dialog.getByRole('radio', { name: /L’extraire dans un dossier/ })).toBeChecked();
       const extrait = join(bureau, 'Dossier Intranet');
       await stubSave(app, extrait);
       await dialog.getByRole('button', { name: 'Ouvrir et vérifier…' }).click();
       await expect(dialog.getByText(/Mot de passe incorrect/)).toBeVisible();
       expect(existsSync(extrait)).toBe(false);
-      await dialog.getByLabel('Mot de passe du dossier').fill(PASSWORD);
+      await dialog.getByLabel('Mot de passe de l’archive').fill(PASSWORD);
       await dialog.getByRole('button', { name: 'Ouvrir et vérifier…' }).click();
       const result = dialog.getByTestId('dossier-open-result');
       await expect(result).toContainText('Dossier du projet « Intranet », exporté par Claire');
@@ -197,12 +197,12 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
       // en unit-web (même fenêtre).
       expect(await api(page, 'workspace.current')).toBeNull();
       await openFromWelcome(page);
-      const dialog = page.getByRole('dialog', { name: 'Ouvrir un dossier exporté' });
+      const dialog = page.getByRole('dialog', { name: 'Ouvrir une archive de projet' });
       await stubOpen(app, altere);
-      await dialog.getByRole('button', { name: 'Choisir le fichier du dossier…' }).click();
-      await expect(dialog.getByLabel('Mot de passe du dossier')).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Choisir le fichier de l’archive…' }).click();
+      await expect(dialog.getByLabel('Mot de passe de l’archive')).toHaveCount(0);
       await expect(dialog.getByRole('radio', { name: /Enregistrer l’archive déchiffrée/ })).toHaveCount(0);
-      await dialog.getByRole('radio', { name: /Le vérifier seulement/ }).check();
+      await dialog.getByRole('radio', { name: /La vérifier seulement/ }).check();
       await dialog.getByRole('button', { name: 'Ouvrir et vérifier…' }).click();
       const result = dialog.getByTestId('dossier-open-result');
       await expect(result).toContainText('2 pièces conformes, 1 altérée, 0 manquante');

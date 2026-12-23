@@ -45,12 +45,12 @@ test('poste neuf : la restauration demande le dossier des documents, refuse un d
   {
     const { app, page } = await launch(a);
     try {
-      await page.getByLabel('Nom de l’espace').fill('Espace partage');
-      await page.getByLabel('Dossier de l’espace').fill(wsDir);
+      await page.getByLabel('Nom de l’Espace de travail').fill('Espace partage');
+      await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
       await page.locator('#ws-password').fill('essai-chiffrement');
       await page.locator('#ws-password2').fill('essai-chiffrement');
       await page.locator('#ws-remember').check();
-      await page.getByRole('button', { name: 'Créer l’espace' }).click();
+      await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
       await api(page, 'methods.importDefinition', { definition: noteMethod() });
       const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet', methodKey: 'test.documents' });
@@ -101,7 +101,7 @@ test('poste neuf : la restauration demande le dossier des documents, refuse un d
     await dialog.getByRole('button', { name: 'Parcourir…' }).last().click();
     await expect(folder).toHaveValue(share);
     await dialog.getByRole('button', { name: 'Restaurer', exact: true }).click();
-    await expect(dialog.getByRole('heading', { name: 'Espace restauré' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Espace de travail restauré' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
 

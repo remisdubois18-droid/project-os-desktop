@@ -30,13 +30,13 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 async function preparer(page: Page, s: Sandbox): Promise<string> {
-  await page.getByLabel('Nom de l’espace').fill('Espace visio');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace visio'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace visio');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace visio'));
   await page.getByLabel('Votre nom').fill('Claire Exemple');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace', exact: true }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail', exact: true }).click();
   await expect(page.locator('.sidebar-ws-name')).toBeVisible();
   if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'builtin.simple' });

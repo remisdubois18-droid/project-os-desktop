@@ -254,7 +254,7 @@ describe('relance 2 (R1-L-1, R1-L-3) : fichiers réels de LibreOffice et parties
     const t = await app.call('documents.importTemplate', { sourcePath: corpus('note.odt'), name: 'Export' });
     await expect(app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: join(wsDir, 'files', 'projets', 'copie.odt') })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('en dehors du dossier de l’espace'),
+      message: expect.stringContaining('en dehors du dossier de l’Espace de travail'),
     });
     expect(existsSync(join(wsDir, 'files', 'projets', 'copie.odt'))).toBe(false);
     expect((await app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: join(env.root, 'copie.odt') })).path).toBe(join(env.root, 'copie.odt'));

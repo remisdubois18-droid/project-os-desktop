@@ -133,7 +133,7 @@ export interface OpenOptions {
 export const replacedDatabaseError = (directory: string) =>
   new PosError(
     'WORKSPACE_INVALID',
-    'Cet espace est protégé par un mot de passe, mais sa base de données ne l’est pas : elle a pu être remplacée par quelqu’un qui a accès à son dossier. Par précaution, elle n’a pas été ouverte et rien n’a été modifié. Restaurez une sauvegarde de l’espace (« Restaurer une sauvegarde »).',
+    'Cet Espace de travail est protégé par un mot de passe, mais sa base de données ne l’est pas : elle a pu être remplacée par quelqu’un qui a accès à son dossier. Par précaution, elle n’a pas été ouverte et rien n’a été modifié. Restaurez une sauvegarde de l’Espace de travail (« Restaurer une sauvegarde »).',
     { directory, replacedDatabase: true },
   );
 
@@ -141,12 +141,12 @@ export const replacedDatabaseError = (directory: string) =>
 export const notProtectedError = (directory: string) =>
   new PosError(
     'WORKSPACE_NOT_PROTECTED',
-    'Cet espace n’est pas protégé par un mot de passe : ses données se lisent sans lui. Choisissez un mot de passe pour le protéger avant de l’ouvrir. Si vous l’aviez déjà protégé, ne l’ouvrez pas : sa base a pu être remplacée, restaurez plutôt une sauvegarde.',
+    'Cet Espace de travail n’est pas protégé par un mot de passe : ses données se lisent sans lui. Choisissez un mot de passe pour le protéger avant de l’ouvrir. Si vous l’aviez déjà protégé, ne l’ouvrez pas : sa base a pu être remplacée, restaurez plutôt une sauvegarde.',
     { directory },
   );
 
 export const openingCancelledError = () =>
-  new PosError('CANCELLED', 'Ouverture annulée à votre demande : l’espace n’a pas été modifié.', { cancelled: true });
+  new PosError('CANCELLED', 'Ouverture annulée à votre demande : l’Espace de travail n’a pas été modifié.', { cancelled: true });
 
 export interface ManagerOptions {
   appVersion: string;
@@ -300,7 +300,7 @@ export class WorkspaceManager {
     const directory = resolve(requireFullPath(directoryInput));
     // D-461 : jamais dans un dossier du système, la racine d'un disque ou un dossier qui contient le dossier personnel (règle de
     // la confirmation d'un chemin tapé, `util/system-folders.ts`).
-    refuseBroadFolder(directory, 'un espace de travail', 'Rien n’a été créé.');
+    refuseBroadFolder(directory, 'un Espace de travail', 'Rien n’a été créé.');
     try {
       return this.createIn(directory, name, actor, password, rememberOnStation);
     } catch (e) {
@@ -316,7 +316,7 @@ export class WorkspaceManager {
     let createdRoot: string | undefined;
     if (existsSync(directory)) {
       if (!statSync(directory).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom.', { directory });
-      if (existsSync(paths.manifest)) throw new PosError('WORKSPACE_EXISTS', 'Un espace de travail existe déjà dans ce dossier.', { directory });
+      if (existsSync(paths.manifest)) throw new PosError('WORKSPACE_EXISTS', 'Un Espace de travail existe déjà dans ce dossier.', { directory });
       // Le marqueur de durcissement (CH-102) n'est pas un contenu de l'utilisateur : un dossier qui n'en
       // contiendrait qu'un exemplaire restant d'une tentative antérieure reste utilisable.
       if (readdirSync(directory).filter((e) => e !== ACL_MARKER_FILE).length > 0) {
@@ -362,7 +362,7 @@ export class WorkspaceManager {
       });
       // Manifeste écrit en dernier (synchronisé sur le disque avant publication, privé sous POSIX — SEC-D-5/D-9) :
       // un dossier sans manifeste n'est jamais pris pour un espace.
-      writeFileAtomic(paths.manifest, JSON.stringify(manifest, null, 2), { failure: 'Le manifeste de l’espace n’a pas pu être écrit : l’espace n’a pas été créé.' });
+      writeFileAtomic(paths.manifest, JSON.stringify(manifest, null, 2), { failure: 'Le manifeste de l’Espace de travail n’a pas pu être écrit : rien n’a été créé.' });
       chmodSync(paths.manifest, 0o600);
       manifestWritten = true;
       this.markProtected(manifest.id, directory, now);
@@ -524,7 +524,7 @@ export class WorkspaceManager {
             throw unreadableKeyFile ??
               new PosError(
                 'WORKSPACE_INVALID',
-                'Le fichier de clé de l’espace (project-os-key.json) et sa copie de secours sont absents, et ce poste ne garde pas la clé de cet espace : sa base chiffrée ne peut pas être ouverte ici. Remettez le fichier d’origine dans le dossier de l’espace, ouvrez l’espace sur le poste qui garde sa clé, ou restaurez une sauvegarde de l’espace.',
+                'Le fichier de clé de l’Espace de travail (project-os-key.json) et sa copie de secours sont absents, et ce poste ne garde pas la clé. La base chiffrée ne peut pas être ouverte ici. Remettez le fichier d’origine dans le dossier de l’Espace de travail, ouvrez celui-ci sur le poste qui garde sa clé, ou restaurez une sauvegarde.',
                 { directory },
               );
           }
@@ -589,7 +589,7 @@ export class WorkspaceManager {
         // RCD-18 : base en clair d'un autre espace refusée avant d'être chiffrée (lecture seule).
         const plainId = plainDatabaseId(paths.db);
         if (plainId !== null && plainId !== manifest.id) {
-          throw new PosError('WORKSPACE_INVALID', 'Le manifeste et la base de données ne correspondent pas au même espace.', { directory });
+          throw new PosError('WORKSPACE_INVALID', 'Le manifeste et la base de données ne correspondent pas au même Espace de travail.', { directory });
         }
         databaseTouched = true;
         writeKeyFile(directory, keyFile, PENDING_KEY_FILE);
@@ -612,7 +612,7 @@ export class WorkspaceManager {
         // ancien ou incomplet) : laissée au contrôle d'après la mise à jour, gardé en second filet.
         const earlyId = metaIdIfReadable(db);
         if (earlyId !== null && earlyId !== manifest.id) {
-          throw new PosError('WORKSPACE_INVALID', 'Le manifeste et la base de données ne correspondent pas au même espace.', { directory });
+          throw new PosError('WORKSPACE_INVALID', 'Le manifeste et la base de données ne correspondent pas au même Espace de travail.', { directory });
         }
         // Clé ouverte par le mot de passe : gardée maintenant qu'elle ouvre la base, écrite sur ce poste seulement si la
         // case « Se souvenir sur ce poste » est cochée (sinon en mémoire jusqu'à la fermeture de l'espace).
@@ -726,7 +726,7 @@ export class WorkspaceManager {
       }
       if (pending.length > 0) {
         const report = (step: BeforeMigrateStep, cancellable = true) => opts.onProgress?.({ ...step, cancellable });
-        report({ phase: 'Préparation de la mise à jour de l’espace', detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
+        report({ phase: 'Préparation de la mise à jour de l’Espace de travail', detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
         for (const m of this.opts.modules) {
           if (!m.beforeMigrate) continue;
           if (opts.signal?.aborted) throw openingCancelledError();
@@ -745,7 +745,7 @@ export class WorkspaceManager {
         if (opts.signal?.aborted) throw openingCancelledError();
         report(
           {
-            phase: 'Mise à jour de l’espace',
+            phase: 'Mise à jour de l’Espace de travail',
             detail: pending.length > 1 ? `${pending.length} évolutions de la structure des données` : '1 évolution de la structure des données',
             doneBytes: 0,
             totalBytes: 0,
@@ -758,7 +758,7 @@ export class WorkspaceManager {
       migrate(db, this.migrations(), this.opts.appVersion, this.now());
       const meta = readMeta(db);
       if (meta.id !== manifest.id) {
-        throw new PosError('WORKSPACE_INVALID', 'Le manifeste et la base de données ne correspondent pas au même espace.', { directory });
+        throw new PosError('WORKSPACE_INVALID', 'Le manifeste et la base de données ne correspondent pas au même Espace de travail.', { directory });
       }
       const database = db;
       database.transaction(() => this.upsertActor(database, actor));
@@ -799,7 +799,7 @@ export class WorkspaceManager {
             entityKind: 'workspace',
             entityId: session.info.id,
             action: 'recovery_key_restored',
-            data: { summary: 'Clé de secours du fichier de clé différente de celle de l’espace (fichier modifié hors de l’application, ou enregistrement interrompu) : refusée, et remise d’après l’espace' },
+            data: { summary: 'Clé de secours du fichier de clé différente de celle de l’Espace de travail (fichier modifié hors de l’application, ou enregistrement interrompu) : refusée, et remise d’après l’Espace de travail' },
           });
         });
         session.recoveryRestored = recoveryDiffered;
@@ -813,7 +813,7 @@ export class WorkspaceManager {
             entityKind: 'workspace',
             entityId: session.info.id,
             action: 'recovery_key_used',
-            data: { summary: `Espace ouvert avec sa clé de secours (feuille ${used})` },
+            data: { summary: `Espace de travail ouvert avec sa clé de secours (feuille ${used})` },
           }),
         );
       }
@@ -824,7 +824,7 @@ export class WorkspaceManager {
             entityKind: 'workspace',
             entityId: session.info.id,
             action: 'key_renewal_completed',
-            data: { summary: 'Renouvellement de la clé de l’espace interrompu, terminé à l’ouverture : le fichier de clé neuf ouvre la base' },
+            data: { summary: 'Renouvellement de la clé de l’Espace de travail interrompu, terminé à l’ouverture : le fichier de clé neuf ouvre la base' },
           }),
         );
       } else if (recreatedKeyFile || (keyRewritten === 'main' && !rewritten)) {
@@ -836,8 +836,8 @@ export class WorkspaceManager {
             action: recreatedKeyFile ? 'key_file_recreated' : 'key_file_repaired',
             data: {
               summary: recreatedKeyFile
-                ? 'Fichier de clé de l’espace et sa copie de secours perdus : espace ouvert par la clé gardée sur ce poste, fichier de clé recréé sans mot de passe (à choisir de nouveau)'
-                : 'Fichier de clé de l’espace absent ou abîmé : remis d’après sa copie de secours',
+                ? 'Fichier de clé de l’Espace de travail et sa copie de secours perdus : Espace de travail ouvert par la clé gardée sur ce poste, fichier de clé recréé sans mot de passe (à choisir de nouveau)'
+                : 'Fichier de clé de l’Espace de travail absent ou abîmé : remis d’après sa copie de secours',
             },
           }),
         );
@@ -849,7 +849,7 @@ export class WorkspaceManager {
             entityKind: 'workspace',
             entityId: session.info.id,
             action: 'encrypted',
-            data: { summary: 'Espace protégé par un mot de passe à la demande de la personne : sa base, jusque-là en clair, est maintenant chiffrée' },
+            data: { summary: 'Espace de travail protégé par un mot de passe à la demande de la personne : sa base, jusque-là en clair, est maintenant chiffrée' },
           }),
         );
       }
@@ -895,8 +895,8 @@ export class WorkspaceManager {
               previousUser: previous.user ?? null,
               previousSince: previous.since,
               summary: lock.takenOverSameStation
-                ? `Espace repris après confirmation : il semblait encore ouvert sur ce poste${heldBy} (verrou resté après un arrêt brutal ou autre fenêtre du logiciel)`
-                : `Espace repris sur ce poste après confirmation : il était ouvert sur un autre poste${heldBy}`,
+                ? `Espace de travail repris après confirmation : il semblait encore ouvert sur ce poste${heldBy} (verrou resté après un arrêt brutal ou autre fenêtre du logiciel)`
+                : `Espace de travail repris sur ce poste après confirmation : il était ouvert sur un autre poste${heldBy}`,
             },
           }),
         );
@@ -946,7 +946,7 @@ function precheckWorkspaceKey(directory: string, dbPath: string, keys: StationKe
  * Base réellement endommagée (D-372, point 5) : refus maintenu, avec la marche à suivre. Texte vérifié par les essais.
  */
 export const DAMAGED_DATABASE_MESSAGE =
-  'La base de données de l’espace est endommagée ou illisible. Ne modifiez pas le dossier de l’espace : faites-en d’abord une copie complète, puis restaurez votre dernière sauvegarde (« Restaurer une sauvegarde » sur l’accueil). La copie garde les données d’origine si une récupération est tentée plus tard.';
+  'La base de données de l’Espace de travail est endommagée ou illisible. Ne modifiez pas le dossier de l’Espace de travail : faites-en d’abord une copie complète, puis restaurez votre dernière sauvegarde (« Restaurer une sauvegarde » sur l’accueil). La copie garde les données d’origine si une récupération est tentée plus tard.';
 
 /**
  * Espace à mettre à jour alors que des pièces conservées sont absentes ou abîmées : la sauvegarde de sécurité qui précède la
@@ -957,7 +957,7 @@ function damagedBeforeUpdateError(problems: readonly FileProblem[]): PosError {
   const shown = names.slice(0, 3).map((n) => `« ${n} »`).join(', ') + (names.length > 3 ? ` et ${names.length - 3} autre${names.length - 3 > 1 ? 's' : ''}` : '');
   return new PosError(
     'WORKSPACE_INVALID',
-    `Cette version du logiciel doit mettre à jour l’espace, après une sauvegarde de sécurité complète. Or ${names.length > 1 ? 'des fichiers conservés sont absents ou modifiés' : 'un fichier conservé est absent ou modifié'} : ${shown}. L’espace n’a pas été modifié. Remettez le fichier d’origine à sa place dans le dossier de l’espace (par exemple depuis la quarantaine de l’antivirus), ou rouvrez l’espace avec la version précédente du logiciel pour le remplacer par « Fichiers à vérifier », ou restaurez une sauvegarde.`,
+    `Cette version du logiciel doit mettre à jour l’Espace de travail, après une sauvegarde de sécurité complète. Or ${names.length > 1 ? 'des fichiers conservés sont absents ou modifiés' : 'un fichier conservé est absent ou modifié'} : ${shown}. L’Espace de travail n’a pas été modifié. Remettez le fichier d’origine à sa place dans le dossier de l’Espace de travail (par exemple depuis la quarantaine de l’antivirus), ou rouvrez-le avec la version précédente du logiciel pour le remplacer par « Fichiers à vérifier », ou restaurez une sauvegarde.`,
     { integrity: 'damaged_before_update', files: problems.slice(0, 20).map((p) => ({ path: p.path, problem: p.problem })), count: problems.length },
   );
 }
@@ -981,7 +981,7 @@ async function acceptProposedDocumentsFolder(db: Db, directory: string, proposed
   const missing = first.path;
   const folder = await checkNewStationFolder(proposed, directory);
   if (!folderHoldsDocument(folder, missing)) {
-    throw new PosError('VALIDATION', `Ce dossier ne contient pas les documents de cet espace (fichier attendu : ${expectedFileName(missing.slice(DOCUMENTS_FILES_PREFIX.length))}). Choisissez le dossier partagé où ils sont rangés. Rien n’a été réglé.`, { folder });
+    throw new PosError('VALIDATION', `Ce dossier ne contient pas les documents de cet Espace de travail (fichier attendu : ${expectedFileName(missing.slice(DOCUMENTS_FILES_PREFIX.length))}). Choisissez le dossier partagé où ils sont rangés. Rien n’a été réglé.`, { folder });
   }
   return folder;
 }

@@ -41,12 +41,12 @@ async function newPoint(page: Page, date: string, weather: string, note: string)
 
 /** Espace, projet « Projet COPIL », deux points (19/11 « À surveiller », 03/12 « En difficulté ») ; reste sur « Points d'avancement ». */
 async function start(page: Page, workspaces: string): Promise<string> {
-  await page.getByLabel('Nom de l’espace').fill('Comité');
-  await page.getByLabel('Dossier de l’espace').fill(join(workspaces, 'Comite'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Comité');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(workspaces, 'Comite'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

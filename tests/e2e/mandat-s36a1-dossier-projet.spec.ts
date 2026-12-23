@@ -110,13 +110,13 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
   {
     const { app, page } = await launch(poste);
     try {
-      await page.getByLabel('Nom de l’espace').fill('Services numériques');
-      await page.getByLabel('Dossier de l’espace').fill(join(poste.workspaces, 'Services numériques'));
+      await page.getByLabel('Nom de l’Espace de travail').fill('Services numériques');
+      await page.getByLabel('Dossier de l’Espace de travail').fill(join(poste.workspaces, 'Services numériques'));
       await page.getByLabel('Votre nom').fill('Claire');
       await page.locator('#ws-password').fill('essai-chiffrement');
       await page.locator('#ws-password2').fill('essai-chiffrement');
       await page.locator('#ws-remember').check();
-      await page.getByRole('button', { name: 'Créer l’espace' }).click();
+      await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Services numériques');
       await api(page, 'documents.setFolder', { folderPath: share });
       await api(page, 'methods.importDefinition', { definition: noteMethod() });
@@ -138,17 +138,17 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       await rubrique(page, 'Sauvegarde et restauration');
       await autresGestes(page);
       const card = page.getByTestId('backup-dossier');
-      await expect(card.getByRole('heading', { name: 'Exporter le dossier d’un projet' })).toBeVisible();
-      await expect(card.getByRole('radio', { name: /Dossier chiffré par un mot de passe/ })).toBeChecked();
-      const exporter = card.getByRole('button', { name: 'Exporter le dossier…' });
+      await expect(card.getByRole('heading', { name: 'Exporter une archive du projet (à lire)' })).toBeVisible();
+      await expect(card.getByRole('radio', { name: /Archive chiffrée par un mot de passe/ })).toBeChecked();
+      const exporter = card.getByRole('button', { name: 'Exporter l’archive…' });
       await expect(exporter).toBeDisabled();
       await expect(card.getByLabel('Projet')).toContainText('Refonte RH');
       await card.getByLabel('Projet').selectOption({ label: 'Intranet' });
-      await card.getByLabel('Mot de passe du dossier', { exact: true }).fill(PASSWORD);
-      await card.getByLabel('Confirmer le mot de passe du dossier').fill(`${PASSWORD}-faux`);
+      await card.getByLabel('Mot de passe de l’archive', { exact: true }).fill(PASSWORD);
+      await card.getByLabel('Confirmer le mot de passe de l’archive').fill(`${PASSWORD}-faux`);
       await expect(card.getByText('Les deux mots de passe ne correspondent pas.')).toBeVisible();
       await expect(exporter).toBeDisabled();
-      await card.getByLabel('Confirmer le mot de passe du dossier').fill(PASSWORD);
+      await card.getByLabel('Confirmer le mot de passe de l’archive').fill(PASSWORD);
       await expect(exporter).toBeEnabled();
 
       // 1. Chiffré.
@@ -156,7 +156,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       await stubSave(app, chiffre);
       await exporter.click();
       await expect(card.getByTestId('backup-dossier-result')).toHaveText(/^Dossier exporté \(chiffré\) : 1 document, 2 versions, 2 pièces, 1 visa, \d+ événements\.$/);
-      await expect(card.getByLabel('Mot de passe du dossier', { exact: true })).toHaveValue('');
+      await expect(card.getByLabel('Mot de passe de l’archive', { exact: true })).toHaveValue('');
       const onDisk = readFileSync(chiffre);
       expect(JSON.parse(onDisk.subarray(0, onDisk.indexOf(10)).toString('utf8'))).toMatchObject({ format: 'project-os/encrypted', kind: 'dossier' });
       expect(onDisk.includes(Buffer.from('index.html'))).toBe(false);
@@ -167,14 +167,14 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       expect(names1).toEqual(expect.arrayContaining(['index.html', 'LISEZMOI.txt', 'dossier.json', 'journal.csv']));
 
       // 2. En clair : avertissement ; « Annuler » n'écrit rien ; Échap le referme et rend le focus.
-      await card.getByRole('radio', { name: /Dossier en clair, lisible sans Project OS/ }).check();
-      await expect(card.getByLabel('Mot de passe du dossier', { exact: true })).toHaveCount(0);
+      await card.getByRole('radio', { name: /Archive en clair, lisible sans Project OS/ }).check();
+      await expect(card.getByLabel('Mot de passe de l’archive', { exact: true })).toHaveCount(0);
       const annule = join(sorties, 'annule.zip');
       await stubSave(app, annule);
-      const enClair = card.getByRole('button', { name: 'Exporter le dossier en clair…' });
+      const enClair = card.getByRole('button', { name: 'Exporter l’archive en clair…' });
       await enClair.click();
-      const warning = page.getByRole('dialog', { name: 'Exporter le dossier en clair ?' });
-      await expect(warning).toContainText('Toute personne qui obtient le fichier lit tout le dossier, documents compris.');
+      const warning = page.getByRole('dialog', { name: 'Exporter l’archive en clair ?' });
+      await expect(warning).toContainText('Toute personne qui obtient le fichier lit toute l’archive, documents compris.');
       await warning.getByRole('button', { name: 'Annuler' }).click();
       await expect(warning).toBeHidden();
       await enClair.click();
@@ -187,7 +187,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       await stubSave(app, clair);
       await enClair.click();
       await warning.getByRole('button', { name: 'Exporter en clair' }).click();
-      await expect(card.getByTestId('backup-dossier-result')).toContainText('Dossier exporté (en clair) : 1 document, 2 versions, 2 pièces, 1 visa,');
+      await expect(card.getByTestId('backup-dossier-result')).toContainText('Archive exportée (en clair) : 1 document, 2 versions, 2 pièces, 1 visa,');
       expect(existsSync(annule)).toBe(false);
 
       // 3. Archive extraite ; `index.html` lu dans une fenêtre sans réseau ; lien de la pièce résolu sur le dossier extrait.
@@ -201,7 +201,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       const list = await api<{ circuits: { reviewers: { name: string; verdict: 'favorable'; inscribed: boolean; source: string | null; givenByName: string | null; givenAt: string }[] }[] }>(page, 'docReview.list', { documentId: docId });
       const r = list.circuits[0]!.reviewers[0]!;
       expect(index.text).toContain(visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: `${formatDateFr(r.givenAt.slice(0, 10))} (UTC)` }));
-      expect(index.text).toContain('Ce qui n’est pas dans ce dossier');
+      expect(index.text).toContain('Ce qui n’est pas dans cette archive');
       expect(index.text).toContain('Aucune : chaque pièce a l’empreinte de sa version enregistrée.');
       const opens = index.links.filter((l) => l.text === 'Ouvrir la pièce');
       expect(opens).toHaveLength(2);
@@ -233,11 +233,11 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       await autresGestes(page);
       const card = page.getByTestId('backup-dossier');
       await card.getByLabel('Projet').selectOption({ label: 'Intranet' });
-      await card.getByRole('radio', { name: /Dossier en clair, lisible sans Project OS/ }).check();
+      await card.getByRole('radio', { name: /Archive en clair, lisible sans Project OS/ }).check();
       const panne = join(sorties, 'intranet-panne.zip');
       await stubSave(app, panne);
-      await card.getByRole('button', { name: 'Exporter le dossier en clair…' }).click();
-      await page.getByRole('dialog', { name: 'Exporter le dossier en clair ?' }).getByRole('button', { name: 'Exporter en clair' }).click();
+      await card.getByRole('button', { name: 'Exporter l’archive en clair…' }).click();
+      await page.getByRole('dialog', { name: 'Exporter l’archive en clair ?' }).getByRole('button', { name: 'Exporter en clair' }).click();
       await expect(card.getByTestId('backup-dossier-result')).toContainText('1 document, 2 versions, 1 pièce, 1 visa,');
       await expect(card.getByTestId('backup-dossier-result')).toContainText('1 pièce introuvable : voir l’index.');
       const dir = join(poste.root, 'extrait-panne');

@@ -51,12 +51,12 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
     return { envelope: b.envelope?.value ?? null, lines: b.lines.map((l) => [l.ref, l.planned]) };
   };
   try {
-    await page.getByLabel('Nom de l’espace').fill('Économies');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Économies'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Économies');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Économies'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Économies');
 
     // Méthode : copie de la méthode par phases, budget recommandé et impacts des changements.
@@ -82,7 +82,7 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
     await approve('Mobilier en plus', 1000);
     await approve('Marché renégocié', -500);
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Médiathèque');
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });

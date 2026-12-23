@@ -37,19 +37,19 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
   writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(2048, 7)]));
   const { app, page } = await launch(s, { env: { PROJECT_OS_E2E_BACKEND_REQUIRE: join(__dirname, 'helpers', 'horloge-decalee.cjs'), POS_E2E_CLOCK_FILE: clockFile } });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace conservation');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace conservation'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace conservation');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace conservation'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace conservation');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });
 
     // 1. Premier réglage : 12 mois cochés d'avance, rien n'est réglé tant que ce n'est pas validé.
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Enregistrements');
     const first = page.locator('[data-retention-first]');
     await expect(first).toBeVisible();
@@ -95,7 +95,7 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     const copies = rule.locator('[data-erased-copies]');
     await expect(copies).toContainText('Et les sauvegardes ?');
     await expect(copies).toContainText(/Les sauvegardes faites avant le \d\d\/\d\d\/\d{4} à \d\d:\d\d contiennent encore ce qui a été effacé : Project OS ne les modifie pas\./);
-    await expect(copies).toContainText('Aucune sauvegarde programmée n’est réglée pour cet espace sur ce poste.');
+    await expect(copies).toContainText('Aucune sauvegarde programmée n’est réglée pour cet Espace de travail sur ce poste.');
     await expect(copies).toContainText('Les copies faites à la main restent telles quelles');
     await shot(page, 'd421-03-sauvegardes');
     await copies.getByRole('button', { name: 'Fermer' }).click();

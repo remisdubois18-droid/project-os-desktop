@@ -23,15 +23,15 @@ test('mots et messages : mot de passe compté, espace nommé, fichier manquant d
   const dir = join(s.workspaces, 'Atelier');
   try {
     // 1) Mot de passe trop court : compté pendant la saisie.
-    await page.getByLabel('Nom de l’espace').fill('Atelier');
-    await page.getByLabel('Dossier de l’espace').fill(dir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Atelier');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
     await page.locator('#ws-password').fill('court');
     const indicateur = page.locator('[data-password-strength]');
     await expect(indicateur).toHaveText('5 caractères sur 12');
     await page.locator('#ws-password').fill(PHRASE);
     await expect(indicateur).toContainText('Robustesse');
     await page.locator('#ws-password2').fill(PHRASE);
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Atelier');
 
     // 4) « Publier » expliqué dans la fenêtre de publication d'une méthode.
@@ -65,7 +65,7 @@ test('mots et messages : mot de passe compté, espace nommé, fichier manquant d
     await expect(dialog).toHaveCount(0);
 
     // 2) Réouverture : l'espace est nommé, son chemin est replié.
-    await page.getByRole('button', { name: 'Changer d’espace' }).click();
+    await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
     const recent = page.locator('.recent-open', { hasText: 'Atelier' });
     await recent.click();
     const demande = page.locator('[data-workspace-key-prompt]');
@@ -74,17 +74,17 @@ test('mots et messages : mot de passe compté, espace nommé, fichier manquant d
     await demande.getByText('Détails', { exact: true }).click();
     await expect(demande.getByText(dir)).toBeVisible();
     await shot(page, 'mots-messages-espace-nomme', { hideNotifications: true });
-    await demande.getByLabel('Mot de passe de l’espace').fill(PHRASE);
-    await demande.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await demande.getByLabel('Mot de passe de l’Espace de travail').fill(PHRASE);
+    await demande.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Atelier');
-    await page.getByRole('button', { name: 'Changer d’espace' }).click();
+    await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
 
     // 3) Le fichier des données n'est plus là : il est nommé, et la sauvegarde est proposée sous le message.
     await expect(recent).toBeVisible();
     renameSync(join(dir, DB_FILE), join(s.workspaces, 'mis-de-cote'));
     await page.reload();
     await recent.click();
-    await expect(page.locator('.banner-error').first()).toContainText(`Il manque le fichier des données de cet espace : « ${DB_FILE} »`);
+    await expect(page.locator('.banner-error').first()).toContainText(`Il manque le fichier des données de cet Espace de travail : « ${DB_FILE} »`);
     await shot(page, 'mots-messages-fichier-manquant', { hideNotifications: true });
     await page.locator('[data-restore-advice]').getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
     await expect(page.getByRole('dialog')).toContainText('sauvegarde');

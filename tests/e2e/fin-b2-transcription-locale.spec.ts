@@ -31,13 +31,13 @@ test('UC-31 moteur local factice : accord retiré → aucun texte ; accord redon
   writeFileSync(audio, Buffer.from(encodeWavPcm16Mono(new Float32Array(LOCAL_STT_SAMPLE_RATE), LOCAL_STT_SAMPLE_RATE)));
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Local');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Local'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Local');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Local'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Local');
     const project = await ok<{ id: string }>(page, 'projects.create', { name: 'Refonte', methodKey: 'builtin.simple' });
     const { meeting } = await ok<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-10-01' });

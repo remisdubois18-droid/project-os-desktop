@@ -130,7 +130,7 @@ export class PacksService {
       const existing = this.row(p.key, p.version);
       if (existing) {
         if (existing.checksum === p.checksum) return;
-        throw new PosError('CONFLICT', `La version ${p.version} de l’ensemble « ${p.name} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou un autre nom court.`);
+        throw new PosError('CONFLICT', `La version ${p.version} de l’ensemble « ${p.name} » existe déjà dans l’Espace de travail : elle n’est jamais remplacée. Choisissez une autre version ou un autre nom court.`);
       }
       this.s.db.run(
         `INSERT INTO packs_versions (pack_key, version, name, description, author, created_at, software, checksum, content, origin, added_at, added_by, source)

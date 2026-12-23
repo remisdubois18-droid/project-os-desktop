@@ -72,13 +72,13 @@ test('agenda entrant : configuration, import réel, mises à jour, conflit et re
   writeFileSync(source, initial);
   let { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace agenda');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Agenda'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace agenda');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Agenda'));
     await page.getByLabel('Votre nom').fill('Recette fictive');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace agenda');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet agenda', methodKey: 'builtin.simple' });
     await rubrique(page, 'Connecteurs');
@@ -144,13 +144,13 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   const ics = join(s.root, 'agenda-projet.ics');
 
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace connecteurs');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace connecteurs'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace connecteurs');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace connecteurs'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace connecteurs');
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
   type It = { id: string; ref: string; rev: number };
@@ -159,7 +159,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await api(page, 'items.create', { projectId: project.id, typeKey: 'reunion', title: 'Comité de pilotage', fields: { date_reunion: '2026-10-20' } });
 
   // 1. Section « Connecteurs » : nouvelle connexion, fichier choisi par le dialogue natif, maître par champ.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Connecteurs');
   await expect(page.getByRole('heading', { name: 'Connecteurs', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
@@ -325,19 +325,19 @@ test('classeur XLSX : feuille choisie, seules les cellules synchronisées change
   rewriteXlsx(book, sheets('Dominique'));
 
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace classeur');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace classeur'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace classeur');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace classeur'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace classeur');
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
   const a1 = await api<{ id: string; ref: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Recenser les besoins', fields: { responsable: 'Camille' } });
 
   // Connexion au classeur existant : feuille choisie parmi celles du classeur, colonnes relues.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Connecteurs');
   await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
   await page.getByLabel('Nom de la connexion').fill('Classeur partagé');

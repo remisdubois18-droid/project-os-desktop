@@ -129,12 +129,12 @@ test('au lancement, dans un espace : bandeau « Nouvelle version »', async () =
   publish(source, k.privateKey, k.keyId, '99.0.0');
   await withEnv({ PROJECT_OS_UPDATE_TEST_KEY: k.pemFile, PROJECT_OS_UPDATE_TEST_INSTALL: join(s.root, 'installation.jsonl') }, async () => {
     const first = await launch(s);
-    await first.page.getByLabel('Nom de l’espace').fill('Mises à jour');
-    await first.page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'MAJ'));
+    await first.page.getByLabel('Nom de l’Espace de travail').fill('Mises à jour');
+    await first.page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'MAJ'));
     await first.page.locator('#ws-password').fill('essai-chiffrement');
     await first.page.locator('#ws-password2').fill('essai-chiffrement');
     await first.page.locator('#ws-remember').check();
-    await first.page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await first.page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(first.page.getByRole('button', { name: 'Créer mon premier projet' })).toBeVisible();
     // Pas de source au premier lancement : aucun bandeau.
     await expect(first.page.locator('[data-update-banner]')).toHaveCount(0);

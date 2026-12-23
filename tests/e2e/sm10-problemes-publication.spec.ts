@@ -59,12 +59,12 @@ async function openMethods(page: Page) {
 async function start(s: Sandbox) {
   const { app, page } = await launch(s);
   await reglerRappels(page, { background: false }); // EP-14 : la croix ferme (sinon elle cache la fenêtre)
-  await page.getByLabel('Nom de l’espace').fill('Problèmes');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Problèmes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Problèmes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Problèmes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Problèmes');
   return { app, page };
 }

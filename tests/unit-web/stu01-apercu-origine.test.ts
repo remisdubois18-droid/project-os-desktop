@@ -44,7 +44,7 @@ const forged = (over: Partial<PackPreview> = {}): PackPreview => ({
   issues: [],
   findings: [],
   install: 'absent',
-  installMessage: 'La version 2.0.0 s’ajoute à la méthode « Atelier », déjà dans cet espace avec la même origine.',
+  installMessage: 'La version 2.0.0 s’ajoute à la méthode « Atelier », déjà dans cet Espace de travail avec la même origine.',
   installedVersions: [{ version: '1.0.0', status: 'published', origin: 'user', checksum: 'b'.repeat(64) }],
   suggestedKey: null,
   envelope: 2,

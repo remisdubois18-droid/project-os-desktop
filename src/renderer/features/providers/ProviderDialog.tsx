@@ -290,7 +290,7 @@ export function ProviderDialog({
                 ) : (
                   <Badge tone="neutral">Aucune clé</Badge>
                 )}{' '}
-                {descriptor.auth === 'optional-api-key' ? 'Facultative pour ce fournisseur.' : ''} Gardée dans le coffre de ce poste, jamais dans l’espace ni ses sauvegardes.
+                {descriptor.auth === 'optional-api-key' ? 'Facultative pour ce fournisseur.' : ''} Gardée dans le coffre de ce poste, jamais dans l’Espace de travail ni ses sauvegardes.
               </p>
               <FormField label="Nouvelle clé" htmlFor={`${uid}-key`}>
                 <input id={`${uid}-key`} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
@@ -333,8 +333,8 @@ export function ProviderDialog({
           <legend>{embedded ? 'Contrôle du moteur' : 'Test de connexion'}</legend>
           <p className="muted small">
             {embedded
-              ? 'Chargement du moteur et du modèle livrés, puis essai sur un court silence — aucun appel réseau, aucune donnée de l’espace. Peut durer une minute.'
-              : 'Appel réseau explicite : liste des modèles si le protocole la fournit, puis un court message fixe au modèle choisi (aucune donnée de l’espace).'}
+              ? 'Chargement du moteur et du modèle livrés, puis essai sur un court silence — aucun appel réseau, aucune donnée de l’Espace de travail. Peut durer une minute.'
+              : 'Appel réseau explicite : liste des modèles si le protocole la fournit, puis un court message fixe au modèle choisi (aucune donnée de l’Espace de travail).'}
           </p>
           <Button
             disabled={busy}

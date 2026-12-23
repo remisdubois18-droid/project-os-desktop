@@ -38,12 +38,12 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel('Nom de l’espace').fill('Arbitrage');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Arbitrage'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Arbitrage');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Arbitrage'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const jaures = await api<{ id: string }>(page, 'projects.create', { name: 'École Jaurès', methodKey: 'exemple.simple_pilotage', fields: {} });

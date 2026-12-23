@@ -105,7 +105,7 @@ Limites : les adresses saisies **ne sont gardées nulle part par l’écran** (b
 fait depuis cette version, après les destinataires (« , pièce jointe CR-R-1-v1.docx ») ; la trace garde aussi sa
 taille et son empreinte, jamais son contenu. Les envois faits avant cette version restent affichés sans pièce, même
 s’ils en avaient une. Dans l’export anonymisé, ce nom de pièce suit la règle des textes : un nom de personne connu de
-l’espace et une adresse y sont remplacés, un nom inconnu reste (le produit nomme la pièce d’après la référence de la
+l’Espace de travail et une adresse y sont remplacés, un nom inconnu reste (le produit nomme la pièce d’après la référence de la
 réunion, « CR-R-1-v1.docx », jamais d’après son titre). Le Journal du projet garde le nom de la pièce, sa version, son
 format et son empreinte, jamais son contenu. Le même texte renvoyé dans la minute aux mêmes destinataires par la
 messagerie du projet est refusé, même avec une autre pièce : attendez la minute suivante.
@@ -123,9 +123,9 @@ par le serveur sont égaux octet pour octet, pièce comprise ; vous pouvez contr
 
 **Phrase d’envoi du compte rendu (réglage du projet).** En bas de la page, sous **Texte d’envoi des comptes rendus** (replié), la section **Phrase d’envoi du compte
 rendu (projet)** règle le texte prérempli des panneaux d’envoi du compte rendu d’une réunion (messagerie du projet et
-Outlook) pour ce projet ; elle l’emporte sur la phrase de l’espace (page Connecteurs), qui l’emporte sur celle du
+Outlook) pour ce projet ; elle l’emporte sur la phrase de l’Espace de travail (page Connecteurs), qui l’emporte sur celle du
 produit. Le champ part de la phrase employée aujourd’hui ; **Régler pour ce projet** l’enregistre, **Revenir à la
-phrase de l’espace** retire le réglage du projet. La phrase reste modifiable à chaque envoi ; sans pièce jointe, c’est
+phrase de l’Espace de travail** retire le réglage du projet. La phrase reste modifiable à chaque envoi ; sans pièce jointe, c’est
 la phrase du produit sans pièce jointe qui sert. Variables permises : `{{projet}}`, `{{reunion}}`,
 `{{version_compte_rendu}}`, `{{date}}` (toute autre est refusée, avec la liste) ; 1 000 caractères au plus ; un
 morceau entre crochets disparaît quand une de ses variables n’a pas de valeur, crochets compris ; hors crochets, une
@@ -134,7 +134,7 @@ modifiez le champ n’efface pas votre modification : l’écran le dit et propo
 
 ## Parties prenantes et plan de communication
 
-La rubrique **Parties prenantes** d’un projet (espace « Réunions et communication » du menu du projet) n’apparaît que si la **méthode du projet est configurée**
+La rubrique **Parties prenantes** d’un projet (volet « Réunions et communication » du menu du projet) n’apparaît que si la **méthode du projet est configurée**
 pour cela. Aucune méthode installée d’office ne l’est : c’est voulu. Pour la configurer : **Méthodes** → ouvrir un brouillon →
 **Réglages avancés** → **Types d’éléments** → bloc **Parties prenantes** → **Partir de l’exemple recommandé**. L’exemple
 ajoute seulement ce qui manque (le type « Partie prenante », ses statuts, le champ « Personne », la configuration) et ne
@@ -143,7 +143,7 @@ adapter, pas une règle.
 
 ### Registre et carte influence × intérêt
 
-- **Nouvel élément : Partie prenante** fait d’abord **choisir la personne** dans la liste des personnes de l’espace (la même
+- **Nouvel élément : Partie prenante** fait d’abord **choisir la personne** dans la liste des personnes de l’Espace de travail (la même
   que celle des champs « personne » ; aucune autre liste de noms n’existe), puis propose son nom comme titre. Pour un groupe
   (« Riverains »), laissez la personne vide et écrivez le titre.
 - Le **registre** liste chaque partie prenante : nom, personne, influence, intérêt, attentes, statut. Un clic ouvre la fiche.
@@ -266,7 +266,7 @@ introuvable, jamais remplacé par le dernier ; ouvert directement, l’onglet re
 personne responsable de chaque élément en retard, tel qu’il était écrit le jour du point : le texte « Relance d’éléments
 en retard » propose donc cette personne dans « Responsable à relancer », même si l’élément a été réaffecté depuis. Un point fait
 avant cette règle ne garde aucun nom : la liste des retards du responsable y reste « à compléter ». **Exporter en
-Word** écrit le rapport du point dans un fichier `.docx`, à l’endroit que vous choisissez hors du dossier de l’espace
+Word** écrit le rapport du point dans un fichier `.docx`, à l’endroit que vous choisissez hors du dossier de l’Espace de travail
 ; si votre projet a sa propre copie du modèle, c’est elle qui est utilisée. **Exporter en PDF** écrit le même rapport,
 mot pour mot, dans un fichier `.pdf` (A4 portrait), au même genre d’endroit ; il demande l’application de bureau
 (ailleurs, un message dit que l’impression est indisponible).

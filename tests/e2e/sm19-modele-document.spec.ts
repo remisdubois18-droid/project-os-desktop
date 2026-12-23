@@ -31,12 +31,12 @@ test('modèle d’origine à la génération après une copie ; modèle d’un d
   const s = sandbox();
   const { page } = await launch(s);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.getByLabel('Nom de l’espace').fill('Modèles');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Modèles'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Modèles');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Modèles'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Modèles');
 
   // Méthode au format 2, modèle publié, copie, projet passé à la copie (par l'API : ce n'est pas l'objet du parcours).

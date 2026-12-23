@@ -74,12 +74,12 @@ test('analyses dessinées : Ishikawa en dessin, matrice en barres puis en grille
   let { app, page } = await launch(s);
   let seen = await watch(page);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Dessins');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Dessins'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Dessins');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Dessins'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
   await nouveauProjet(page);

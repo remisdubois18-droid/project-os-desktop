@@ -73,13 +73,13 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
   {
     const { app, page } = await launch(a);
     try {
-      await page.getByLabel('Nom de l’espace').fill('Interventions réseau');
-      await page.getByLabel('Dossier de l’espace').fill(join(a.workspaces, 'Interventions réseau'));
+      await page.getByLabel('Nom de l’Espace de travail').fill('Interventions réseau');
+      await page.getByLabel('Dossier de l’Espace de travail').fill(join(a.workspaces, 'Interventions réseau'));
       await page.getByLabel('Votre nom').fill('Claire');
       await page.locator('#ws-password').fill('essai-chiffrement');
       await page.locator('#ws-password2').fill('essai-chiffrement');
       await page.locator('#ws-remember').check();
-      await page.getByRole('button', { name: 'Créer l’espace' }).click();
+      await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
       await api(page, 'documents.setFolder', { folderPath: share });
       await api(page, 'methods.importDefinition', { definition: noteMethod() });
@@ -118,7 +118,7 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
     await dialog.getByRole('button', { name: 'Parcourir…' }).last().click();
     await expect(folder).toHaveValue(share);
     await dialog.getByRole('button', { name: 'Restaurer', exact: true }).click();
-    await expect(dialog.getByRole('heading', { name: 'Espace restauré' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Espace de travail restauré' })).toBeVisible();
     await expect(dialog.getByTestId('restore-diagnostic')).toContainText('2 pièces présentes dans le dossier partagé');
     // Poste neuf : pas d'avis « même PC ».
     await expect(dialog.getByTestId('restore-diagnostic-station-folder')).toHaveCount(0);

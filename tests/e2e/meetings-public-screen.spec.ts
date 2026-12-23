@@ -13,13 +13,13 @@ import { nouveauProjet } from './helpers/espaces';
 
 /** Espace + projet + réunion R-1 avec deux points, étape « Tenue » ouverte. */
 async function tenue(page: Page, workspaces: string) {
-  await page.getByLabel('Nom de l’espace').fill('Espace public');
-  await page.getByLabel('Dossier de l’espace').fill(join(workspaces, 'Espace public'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace public');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(workspaces, 'Espace public'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

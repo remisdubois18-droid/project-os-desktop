@@ -21,13 +21,13 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
   mkdirSync(cle, { recursive: true });
   const { app, page } = await launch(poste, { noKeyring: true });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace programmé');
-    await page.getByLabel('Dossier de l’espace').fill(join(poste.workspaces, 'Espace programmé'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace programmé');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(poste.workspaces, 'Espace programmé'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace programmé');
     await ensureTestVault(page);
 

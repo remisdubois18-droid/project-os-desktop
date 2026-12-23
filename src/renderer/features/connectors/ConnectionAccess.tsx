@@ -71,7 +71,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
                 ) : (
                   <Badge tone="warning">Aucun secret enregistré</Badge>
                 )}{' '}
-                Jamais dans l’espace ni ses sauvegardes.
+                Jamais dans l’Espace de travail ni ses sauvegardes.
               </p>
               {keyToken && (
                 <FormField label="Clé d’API Trello" htmlFor={`${uid}-api-key`}>

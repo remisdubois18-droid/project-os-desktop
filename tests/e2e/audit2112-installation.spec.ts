@@ -17,12 +17,12 @@ const MIGRATION = 'resources.0002_capacities';
 const PW_ESPACE = 'essai-chiffrement';
 
 async function creerEspace(page: import('@playwright/test').Page, nom: string, dir: string) {
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill(PW_ESPACE);
   await page.locator('#ws-password2').fill(PW_ESPACE);
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
   await ensureTestVault(page);
 }

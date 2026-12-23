@@ -781,7 +781,7 @@ export function DraftEditor({
             {tab === 'projectFields' && (
               <div className="studio-panel">
                 <p className="muted">Champs supplémentaires de la fiche projet, en plus du nom, du code et de la description.</p>
-                <Tabs label="Volets des champs du projet" tabs={PROJECT_SECTIONS} active={place.projectSection} onChange={(projectSection) => setView({ place: { ...place, projectSection } })} />
+                <Tabs label="Parties des champs du projet" tabs={PROJECT_SECTIONS} active={place.projectSection} onChange={(projectSection) => setView({ place: { ...place, projectSection } })} />
                 {place.projectSection === 'fields' && (
                   <ProjectFieldsRules def={def} onChange={setDef} onGoToRule={navigate}>
                     {(onRemoveField, refusal) => (

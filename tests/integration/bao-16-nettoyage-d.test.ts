@@ -28,14 +28,14 @@ const ZWJ = '\u200D';
 
 describe('nom d’une sauvegarde programmée : règle des noms de fichiers (lot D)', () => {
   it.each([
-    ['tabulation', 'Mon\tEspace', 'Mon Espace'],
-    ['saut de ligne', 'Mon\nEspace', 'Mon Espace'],
-    ['retour chariot et saut de ligne', 'Mon\r\nEspace', 'Mon Espace'],
-    ['tabulation verticale et saut de page', 'Mon\u000B\u000CEspace', 'Mon Espace'],
-    ['U+2028', 'Mon\u2028Espace', 'Mon Espace'],
-    ['U+2029', 'Mon\u2029Espace', 'Mon Espace'],
-    ['U+FEFF', 'Mon\uFEFFEspace', 'Mon Espace'],
-    ['blancs mêlés, un seul espace', 'Mon \t\n\u2028 Espace', 'Mon Espace'],
+    ['tabulation', 'Mon\tEspace', 'Mon Espace de travail'],
+    ['saut de ligne', 'Mon\nEspace', 'Mon Espace de travail'],
+    ['retour chariot et saut de ligne', 'Mon\r\nEspace', 'Mon Espace de travail'],
+    ['tabulation verticale et saut de page', 'Mon\u000B\u000CEspace', 'Mon Espace de travail'],
+    ['U+2028', 'Mon\u2028Espace', 'Mon Espace de travail'],
+    ['U+2029', 'Mon\u2029Espace', 'Mon Espace de travail'],
+    ['U+FEFF', 'Mon\uFEFFEspace', 'Mon Espace de travail'],
+    ['blancs mêlés, un seul espace', 'Mon \t\n\u2028 Espace', 'Mon Espace de travail'],
   ])('un blanc devient une espace, deux mots ne sont jamais collés : %s', (_label, workspaceName, expected) => {
     expect(nameOf(workspaceName)).toBe(expected + SUFFIX);
   });
@@ -62,7 +62,7 @@ describe('nom d’une sauvegarde programmée : règle des noms de fichiers (lot 
     ['liant sans chasse hors emoji', 'Pro\u200Djet', 'Projet'],
     ['NFC avant tout', 'Cafe\u0301', 'Café'],
     ['cœur et son sélecteur gardés', 'J’aime \u2764\uFE0F', 'J’aime \u2764\uFE0F'],
-    ['espace insécable regroupée', 'Mon\u00A0\u00A0Espace', 'Mon Espace'],
+    ['espace insécable regroupée', 'Mon\u00A0\u00A0Espace', 'Mon Espace de travail'],
     ['caractères interdits sous Windows', 'a<b>:c', 'a_b__c'],
   ])('témoin, inchangé : %s', (_label, workspaceName, expected) => {
     expect(nameOf(workspaceName)).toBe(expected + SUFFIX);

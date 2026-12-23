@@ -176,12 +176,12 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     expect(inspection).toMatchObject({ valid: true, encrypted: true, workspace: { name: 'Espace à sauvegarder' }, migrationsToApply: [] });
     expect(inspection.checks.length).toBeGreaterThanOrEqual(4);
 
-    const target = join(r, 'restauration', 'espace restauré');
+    const target = join(r, 'restauration', 'Espace de travail restauré');
     const restored = await app2.call('backup.restore', { path: archive, directory: target, password: PW });
     expect(restored.directory).toBe(target);
     expect(restored.workspace.id).toBe(before.workspace.id);
     expect(existsSync(join(target, '.project-os.lock'))).toBe(false);
-    expect(readdirSync(join(r, 'restauration'))).toEqual(['espace restauré']);
+    expect(readdirSync(join(r, 'restauration'))).toEqual(['Espace de travail restauré']);
     expect(existsSync(join(target, 'project-os-backup.json'))).toBe(false);
 
     await app2.call('workspace.open', { directory: target });
@@ -603,7 +603,7 @@ describe('sauvegarde automatique avant migration (crochet beforeMigrate)', () =>
       expect.arrayContaining([
         'Sauvegarde de sécurité avant mise à jour · Copie et compression',
         'Sauvegarde de sécurité avant mise à jour · Relecture de contrôle',
-        'Mise à jour de l’espace · 1 évolution de la structure des données',
+        'Mise à jour de l’Espace de travail · 1 évolution de la structure des données',
       ]),
     );
     const autos = await v3.call('backup.listAutomatic');

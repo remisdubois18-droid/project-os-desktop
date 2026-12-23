@@ -119,12 +119,12 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     page = l.page;
     page.on('pageerror', (e) => etat.erreurs.push(e.message));
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.getByLabel('Nom de l’espace').fill('Recette l3-2');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Recette l3-2');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recette'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette l3-2');
     // Le pack d'exemple tel qu'il est versé au dépôt, et une copie abîmée (coupée en plein milieu).
     const texte = readFileSync(join(__dirname, '..', 'fixtures', 'methods', 'intervention-reseau-1.0.0.json'), 'utf8');

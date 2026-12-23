@@ -111,7 +111,7 @@ describe('modèles ODT, OTT et DOTX dans une extension (L-1)', () => {
     const inside = join(env.workspacesDir, 'source', 'partage.posext');
     await expect(
       app.call('extensions.create', { targetPath: inside, id: 'partage.dedans', name: 'Dedans', version: '1.0.0', methods: [], templates: [{ templateId: t.id, anonymize: true }] }),
-    ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('en dehors du dossier de l’espace') });
+    ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('en dehors du dossier de l’Espace de travail') });
     const { existsSync } = await import('node:fs');
     expect(existsSync(inside)).toBe(false);
   });

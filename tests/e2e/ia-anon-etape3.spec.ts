@@ -60,13 +60,13 @@ test('remplir un champ avec l’assistant puis annuler, depuis la fiche de l’�
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace remplissage');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace remplissage'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace remplissage');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace remplissage'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace remplissage');
     await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'pret.hybride' });
@@ -78,7 +78,7 @@ test('remplir un champ avec l’assistant puis annuler, depuis la fiche de l’�
     config = await api(page, 'providers.get', { id: config.id });
     await api(page, 'providers.enable', { id: config.id, rev: config.rev, consent: true, assistants: ['project'] });
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Actions', { exact: true });
@@ -154,13 +154,13 @@ test('relance 1 — remplir un champ « personne » : aucun nom ne part, le vrai
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace personne');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace personne'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace personne');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace personne'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace personne');
     await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'pret.hybride' });
@@ -172,7 +172,7 @@ test('relance 1 — remplir un champ « personne » : aucun nom ne part, le vrai
     config = await api(page, 'providers.get', { id: config.id });
     await api(page, 'providers.enable', { id: config.id, rev: config.rev, consent: true, assistants: ['project'] });
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Actions', { exact: true });

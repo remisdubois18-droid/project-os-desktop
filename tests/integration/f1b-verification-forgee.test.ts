@@ -32,7 +32,7 @@ beforeAll(async () => {
 }, 240_000);
 afterAll(() => kit?.env.cleanup());
 
-const NAMES = /Déménagement|Paul|Marie|Léa|Espace de/;
+const NAMES = /Déménagement|Paul|Marie|Léa|Espace de travail de/;
 let n = 0;
 const copyOf = (src: string): string => plant(kit, `20261030-copie-${++n}-aaaaaaaa.posprojet`, readFileSync(src));
 
@@ -79,7 +79,7 @@ describe('F1B — la signature est jugée avant tout', () => {
     ['createdBy.id', (h: any) => ({ ...h, createdBy: { ...h.createdBy, id: '00000000-0000-4000-8000-000000000000' } })],
     ['createdBy.name', (h: any) => ({ ...h, createdBy: { ...h.createdBy, name: 'Quelqu’un d’autre' } })],
     ['appVersion', (h: any) => ({ ...h, appVersion: '9.9.9' })],
-    ['origin', (h: any) => ({ ...h, origin: { ...h.origin, workspaceName: 'Un autre espace' } })],
+    ['origin', (h: any) => ({ ...h, origin: { ...h.origin, workspaceName: 'Un autre Espace de travail' } })],
     ['project', (h: any) => ({ ...h, project: { ...h.project, name: 'Autre nom' } })],
     ['schema', (h: any) => ({ ...h, schema: { migrations: [...h.schema.migrations, 'x.0001'] } })],
     ['history', (h: any) => ({ ...h, history: { ...h.history, events: h.history.events + 1 } })],

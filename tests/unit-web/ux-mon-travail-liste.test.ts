@@ -274,7 +274,7 @@ describe('sélections de la liste (data.ts réel)', () => {
 
   it('données relues : seules les lignes des données courantes sont rendues', () => {
     const first = work([pw('p-1', 'Chantier nord', { overdue: entries(25, 'a') })]);
-    const second = work([pw('p-9', 'Autre espace', { overdue: entries(2, 'z') })]);
+    const second = work([pw('p-9', 'Autre Espace de travail', { overdue: entries(2, 'z') })]);
     expect(fullList('overdue', first)).toContain('data-item-ref="A-25"');
     const next = fullList('overdue', second);
     expect(next).toContain('data-item-ref="Z-2"');

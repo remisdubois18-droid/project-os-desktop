@@ -15,14 +15,14 @@ import { fermerFiche } from './helpers/fiche';
 test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués à un projet', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Jalons Studio');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Jalons Studio'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Jalons Studio');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Jalons Studio'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Jalons Studio');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const dialog = page.getByRole('dialog');
 
   // Studio : copie de la Méthode simple, qui n'a ni phase ni prérequis.

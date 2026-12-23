@@ -144,8 +144,8 @@ function veil(): () => void {
   const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const box = document.createElement('dialog');
   box.className = 'typing-veil';
-  box.setAttribute('aria-label', 'Verrouillage de l’espace');
-  box.textContent = 'Votre saisie est mise à l’abri avant le verrouillage de l’espace…';
+  box.setAttribute('aria-label', 'Verrouillage de l’Espace de travail');
+  box.textContent = 'Votre saisie est mise à l’abri avant le verrouillage de l’Espace de travail…';
   // Échap ne le ferme pas : ni le geste prévenu, ni l'insistance (Chromium ferme d'office une fenêtre après plusieurs appuis).
   box.setAttribute('closedby', 'none');
   box.addEventListener('cancel', (e) => e.preventDefault());

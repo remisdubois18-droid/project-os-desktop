@@ -8,7 +8,7 @@
  * (b) projet resté en `pret.etapes` 2.2.0 (donnée manquante : la 2.3.0 n'est pas encore dans l'espace) : l'avis dit que
  *     l'administrateur peut ajouter la version depuis « Méthodes prêtes à l'emploi… » ; ajout de `pret.etapes` 2.3.0 par ce geste,
  *     projet neuf, même geste : la fenêtre s'ouvre ;
- * (c) projet existant en `builtin.phases` 1.3.0 : l'avis nomme la 1.12.0 et le geste exact ; « Examiner le passage à la version 1.12.0 »,
+ * (c) projet existant en `builtin.phases` 1.3.0 : l'avis nomme la 1.13.0 et le geste exact ; « Examiner le passage à la version 1.13.0 »,
  *     migration ; la décision suivante ouvre la fenêtre.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -33,13 +33,13 @@ type ItemLite = { id: string; ref: string; rev: number; state: string | null; ty
 type LinkLite = { fromId: string; toId: string; kind: string };
 
 async function espace(page: Page, s: ReturnType<typeof sandbox>, nom: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
   await page.getByLabel('Votre nom').fill('Claire Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 
@@ -75,7 +75,7 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   await espace(page, s, 'Reserves fournies');
   const dialog = page.getByRole('dialog');
 
-  // (a) Projet neuf par l'assistant : la méthode par phases la plus récente (1.12.0) est prise d'office.
+  // (a) Projet neuf par l'assistant : la méthode par phases la plus récente (1.13.0) est prise d'office.
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -84,7 +84,7 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
   const projects = await api<{ id: string; name: string; methodVersion: string }[]>(page, 'projects.list', {});
   const neuf = projects.find((p) => p.name === 'Messagerie fictive')!;
-  expect(neuf.methodVersion).toBe('1.12.0');
+  expect(neuf.methodVersion).toBe('1.13.0');
   await livrableValide(page, neuf.id);
 
   // « Réserve » est un type d'élément du projet (menu « Autre… » du tableau de bord : D-434, « Étapes et jalons » ne crée rien).
@@ -128,7 +128,7 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="blocages"]')).toContainText('RS-1');
 
-  // (c) Projet existant resté en 1.3.0 (sans type réserve) : l'avis nomme la 1.12.0 et le geste exact.
+  // (c) Projet existant resté en 1.3.0 (sans type réserve) : l'avis nomme la 1.13.0 et le geste exact.
   const ancien = await api<{ id: string; methodVersion: string }>(page, 'projects.create', { name: 'Paie fictive', methodKey: 'builtin.phases', methodVersion: '1.3.0' });
   expect(ancien.methodVersion).toBe('1.3.0');
   await livrableValide(page, ancien.id);
@@ -139,19 +139,19 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
   await expect(notice).toContainText(
-    'La version 1.12.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner le passage à la version 1.12.0 », pour suivre vos réserves.',
+    'La version 1.13.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner le passage à la version 1.13.0 », pour suivre vos réserves.',
   );
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-m-avis');
   expect((await api<ItemLite[]>(page, 'items.list', { projectId: ancien.id })).filter((i) => i.typeKey === 'reserve')).toEqual([]);
   await notice.getByRole('button', { name: 'Fermer l’avis' }).click();
 
-  // Le geste nommé : « Fiche projet », « Examiner le passage à la version 1.12.0 », migration.
+  // Le geste nommé : « Fiche projet », « Examiner le passage à la version 1.13.0 », migration.
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Examiner le passage à la version 1.12.0' }).click();
-  await dialog.getByRole('button', { name: 'Passer à la version 1.12.0' }).click();
+  await page.getByRole('button', { name: 'Examiner le passage à la version 1.13.0' }).click();
+  await dialog.getByRole('button', { name: 'Passer à la version 1.13.0' }).click();
   await expect(dialog).toBeHidden();
-  await expect.poll(async () => (await api<{ project: { methodVersion: string } }>(page, 'projects.get', { id: ancien.id })).project.methodVersion).toBe('1.12.0');
+  await expect.poll(async () => (await api<{ project: { methodVersion: string } }>(page, 'projects.get', { id: ancien.id })).project.methodVersion).toBe('1.13.0');
 
   // Après la migration : la décision suivante ouvre la fenêtre d'office.
   await ongletProjet(page, 'Étapes et jalons');
@@ -171,14 +171,14 @@ test('(b) méthode de la bibliothèque : avis « Méthodes prêtes à l’emploi
   const { app, page } = await launch(s);
   await espace(page, s, 'Reserves bibliotheque');
   const dialog = page.getByRole('dialog');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const NOM = 'Étapes contrôlées (inspirée de PRINCE2® 7)';
   const POINT = 'Décider le point « Adaptation de la méthode décidée »…';
 
   // Ajout de la 2.2.0 seulement : un projet y reste ; la 2.3.0 n'est pas dans l'espace (donnée manquante).
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await dialog.getByRole('button', { name: `Ajouter à l’espace « ${NOM} » v2.2.0`, exact: true }).click();
+  await dialog.getByRole('button', { name: `Ajouter à l’Espace de travail « ${NOM} » v2.2.0`, exact: true }).click();
   await expect(dialog).toBeHidden();
   const avant = await api<{ id: string }>(page, 'projects.create', { name: 'Recette fictive', methodKey: 'pret.etapes', methodVersion: '2.2.0', fields: { adaptation: 'Méthode adaptée (exemple)' } });
   await rubrique(nav, 'Projets');
@@ -192,7 +192,7 @@ test('(b) méthode de la bibliothèque : avis « Méthodes prêtes à l’emploi
   // L'administrateur ajoute la 2.3.0 par « Méthodes prêtes à l’emploi… ».
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await dialog.getByRole('button', { name: `Ajouter à l’espace « ${NOM} » v2.3.0`, exact: true }).click();
+  await dialog.getByRole('button', { name: `Ajouter à l’Espace de travail « ${NOM} » v2.3.0`, exact: true }).click();
   await expect(dialog).toBeHidden();
 
   // Projet neuf en 2.3.0 : même geste, la fenêtre s'ouvre d'office.

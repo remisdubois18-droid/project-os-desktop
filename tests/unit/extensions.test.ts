@@ -217,7 +217,7 @@ describe('plan d’installation', () => {
     expect(plan.mode).toBe('new');
     expect(plan.findings).toEqual([]);
     expect(plan.contributions.map((c) => c.action)).toEqual(['add', 'add']);
-    expect(plan.contributions[1]!.message).toMatch(/bibliothèque générique de l’espace.*Auteur/);
+    expect(plan.contributions[1]!.message).toMatch(/bibliothèque générique de l’Espace de travail.*Auteur/);
   });
 
   it('réinstallation : contributions identiques, aucun doublon', () => {
@@ -229,7 +229,7 @@ describe('plan d’installation', () => {
     });
     expect(plan.mode).toBe('reinstall');
     expect(plan.contributions.map((c) => c.action)).toEqual(['unchanged', 'unchanged']);
-    expect(plan.contributions[1]!.message).toContain('déjà dans la bibliothèque générique de l’espace à l’identique');
+    expect(plan.contributions[1]!.message).toContain('déjà dans la bibliothèque générique de l’Espace de travail à l’identique');
     expect(codes(plan.findings)).toEqual([]);
   });
 

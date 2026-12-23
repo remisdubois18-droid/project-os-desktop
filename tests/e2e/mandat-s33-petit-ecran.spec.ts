@@ -66,7 +66,7 @@ async function sansDebordement(page: Page, contexte: string): Promise<void> {
 
 /** Ouvre une rubrique du menu de l'espace ; fenêtre étroite : le menu est replié derrière « Menu ». */
 async function rubrique(page: Page, nom: string): Promise<void> {
-  const entree = page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: nom, exact: true });
+  const entree = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).getByRole('button', { name: nom, exact: true });
   if (!(await entree.isVisible())) await page.getByRole('button', { name: /^Menu/ }).first().click();
   await entree.click();
 }
@@ -115,13 +115,13 @@ test('S33-b — Mon travail, fiche, Rappels et recherche : trois tailles d’éc
   const { app, page } = await launch(s);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Petit écran');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'PetitEcran'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Petit écran');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'PetitEcran'));
   await page.getByLabel('Votre nom').fill('Bruno Morel');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
   // Données fictives aux libellés longs : décision, action en retard, jalons dépassé, proche et menacé.

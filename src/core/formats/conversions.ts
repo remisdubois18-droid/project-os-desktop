@@ -28,19 +28,19 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
         fidelity: 3,
         converter: true,
         proofs: [PDF_FLOW],
-        detail: 'aperçu fidèle d’une version de document : PDF produit par le convertisseur facultatif dans le dossier temporaire du système (jamais dans l’espace), montré dans son dossier pour être ouvert dans la visionneuse du poste',
+        detail: 'aperçu fidèle d’une version de document : PDF produit par le convertisseur facultatif dans le dossier temporaire du système (jamais dans l’Espace de travail), montré dans son dossier pour être ouvert dans la visionneuse du poste',
       },
       export: {
         state: 'covered',
         fidelity: 3,
         converter: true,
         proofs: [PDF_FLOW],
-        detail: 'export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’espace, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit',
+        detail: 'export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’Espace de travail, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit',
       },
       // Tranche Doc-E (D-288, L2.3-o) : un PDF reçu ou produit se diffuse en copie à l'identique, sans convertisseur.
       distribute: distributeCopy(' ; sans convertisseur'),
     },
-    limits: [...CONVERSION_LIMITS, 'Ce convertisseur ne sert qu’aux versions de documents : les vues de la méthode et les plannings importés comme pièce sont imprimés en PDF par Project OS, **sans convertisseur** (ligne « Export des vues » du PDF).', 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la fermeture de l’espace (L-12) et, au plus tard, à la sortie de l’application.'],
+    limits: [...CONVERSION_LIMITS, 'Ce convertisseur ne sert qu’aux versions de documents : les vues de la méthode et les plannings importés comme pièce sont imprimés en PDF par Project OS, **sans convertisseur** (ligne « Export des vues » du PDF).', 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’Espace de travail, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la fermeture de l’Espace de travail (L-12) et, au plus tard, à la sortie de l’application.'],
   },
   {
     // Mission 4 (FMT-6) : publication importée comme pièce (fichier conservé), aperçu fidèle et export en PDF par le
@@ -50,7 +50,7 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
     operations: {
       import: { state: 'covered', fidelity: 1, converter: true, proofs: ['tests/integration/formats-publisher.test.ts'], detail: 'publication importée par Documents comme pièce conservée à l’identique ; texte des pages et tableaux lu par LibreOffice Draw vers ODG puis par le lecteur ODG partagé, indexé pour la recherche ; même instantané pour la lecture et le fichier conservé' },
       preview: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'aperçu textuel F1 par conversion ODG avec limites annoncées ; aperçu fidèle par PDF produit par le convertisseur facultatif (module Draw), montré dans son dossier' },
-      export: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'export PDF d’une version de la publication par le convertisseur facultatif (module Draw), hors de l’espace' },
+      export: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'export PDF d’une version de la publication par le convertisseur facultatif (module Draw), hors de l’Espace de travail' },
     },
     limits: [
       ...CONVERSION_LIMITS,
@@ -77,7 +77,7 @@ function legacy(format: string, label: string, target: string, suite: string, ge
     operations: {
       import: { ...common, fidelity: 2, detail: `${label} importé comme modèle ou document par conversion en .${target} (copie isolée ; le fichier converti est contrôlé par l’adaptateur .${target} comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version` },
       preview: { ...common, fidelity: 1, detail: `aperçu du fichier converti (texte, comme pour .${target})` },
-      ...(format !== 'xlsb' ? { export: { ...common, proofs: ['tests/integration/formats-office-export.test.ts'], fidelity: 2 as const, detail: `version de document exportée en ${label} par le convertisseur facultatif, famille et structure du fichier produit contrôlées ; destination hors de l’espace, source et versions conservées` } } : {}),
+      ...(format !== 'xlsb' ? { export: { ...common, proofs: ['tests/integration/formats-office-export.test.ts'], fidelity: 2 as const, detail: `version de document exportée en ${label} par le convertisseur facultatif, famille et structure du fichier produit contrôlées ; destination hors de l’Espace de travail, source et versions conservées` } } : {}),
       ...(format === 'xlsb' ? { export: { state: 'covered' as const, fidelity: 2 as const, proofs: ['tests/unit/documents-xlsb.test.ts'],
         partial: 'Petits XLSX/XLTX sans formules : 8 feuilles, 10 000 cellules/positions et 1 million de caractères au plus ; fonctions complexes et structures non conservées refusées, présentation approchée.',
         detail: 'export dérivé XLSB par SheetJS CE 0.20.3 officiel local Apache-2.0, sans convertisseur Office : valeurs/types/positions, noms/ordre/visibilité des feuilles, fusions et formats numériques du profil conservés ; retour contrôlé, pertes de présentation confirmées avant écriture ; origine et versions conservées',
@@ -86,7 +86,7 @@ function legacy(format: string, label: string, target: string, suite: string, ge
     },
     limits: [
       ...(format === 'xlsb' ? CONVERSION_LIMITS.map(limit => `Import/aperçu XLSB uniquement : ${limit}`) : CONVERSION_LIMITS),
-      `À l’import, le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est). ${format === 'xlsb' ? 'L’export XLSB conserve sa source XLSX/XLTX et produit une copie dérivée avec le moteur local livré ; LibreOffice ne propose pas de filtre d’écriture XLSB.' : 'Export binaire dérivé par LibreOffice : mise en forme et fonctions avancées à relire dans le fichier produit ; ouverture dans Microsoft Office non vérifiée.'}`,
+      `À l’import, le fichier d’origine n’est pas conservé dans l’Espace de travail (seul le fichier converti l’est). ${format === 'xlsb' ? 'L’export XLSB conserve sa source XLSX/XLTX et produit une copie dérivée avec le moteur local livré ; LibreOffice ne propose pas de filtre d’écriture XLSB.' : 'Export binaire dérivé par LibreOffice : mise en forme et fonctions avancées à relire dans le fichier produit ; ouverture dans Microsoft Office non vérifiée.'}`,
       ...(format === 'xlsb' ? [
         'Export : source de 5 Mio / ZIP décompressé de 20 Mio au plus ; données bornées avant moteur, processus séparé, délai de 30 s et résultat de 10 Mio au plus. Tas V8 limité à 256 Mio, pas de quota RAM OS revendiqué. Composant absent ou altéré, formule même avec cache, plage nommée, protection, cellule hors borne, nombre altéré ou sortie incohérente : refus sans écriture.',
         'Présentation non fidèle : polices/couleurs, dimensions, mise en page, vues et hyperliens retirés ; métadonnées remplacées. Styles nommés, commentaires, dessins, connexions, contrôles, filtres et lignes/colonnes masquées ou groupées refusés. F2 s’applique uniquement à la structure du profil accepté, sans prétention Excel complète.',

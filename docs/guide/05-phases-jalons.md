@@ -147,10 +147,10 @@ ouvre son historique (**Étapes et jalons**, ou **Fiche projet** pour la clôtur
 **Méthodes fournies**. La **Méthode par phases** fournie avec Project OS porte un type **Réserve** depuis sa version
 1.4.0 : un projet neuf l’a d’office. Les méthodes prêtes à l’emploi le portent depuis leurs versions 2.3.0 (Étapes contrôlées,
 Management de projet, Scrum, Kanban, Cycle en V, Services et changements) et 1.3.0 (Agile itératif, Agile à échéance fixe,
-Équipes d’équipes agiles, Hybride) : vous les ajoutez à l’espace par **Méthodes prêtes à l’emploi…**, jamais
+Équipes d’équipes agiles, Hybride) : vous les ajoutez à l’Espace de travail par **Méthodes prêtes à l’emploi…**, jamais
 d’office. Un projet existant garde sa version : s’il est en cours, l’avis le dit, avec le geste, par exemple « La version 1.4.0 de cette méthode a
 un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton
-« Examiner le passage à la version 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’espace, l’avis dit que
+« Examiner le passage à la version 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’Espace de travail, l’avis dit que
 vous pouvez l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, la rubrique **Recette** apparaît (réserves
 et réserves des décisions de jalon ; ni campagnes ni matrice), **Réserve** s’ajoute à « Créer un autre type d’élément », et une
 réserve **Bloquante** compte dans les blocages du tableau de bord, des rapports et du portefeuille. Une réserve ne compte pas
@@ -160,7 +160,7 @@ tant que personne ne change de version. Une copie de la Méthode par phases fait
 « Réserve » et le rôle « réserves ». La personne et l’échéance se
 règlent sur l’action qui lève la réserve. Le PV de mise en production créé par **Créer ce livrable** reprend ces réserves dans sa liste « réserves
 suivies » (référence, intitulé, statut ; l’action qui lève chaque réserve, son responsable et son échéance n’y sont pas encore). Si
-ce modèle était déjà prêt dans l’espace, il est repris tel quel quand ses liens valent pour la version de la méthode du projet : un
+ce modèle était déjà prêt dans l’Espace de travail, il est repris tel quel quand ses liens valent pour la version de la méthode du projet : un
 modèle préparé avant cette version de Project OS, ou pour une version de la méthode sans type « Réserve », garde sa liste « à
 remplir ». Sinon **Créer ce livrable** s’arrête sans rien écrire et dit quoi faire dans **Modèles de documents**.
 

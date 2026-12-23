@@ -156,7 +156,7 @@ function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () =>
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-import-destination" checked={destination === 'library'} onChange={() => setDestination('library')} />{' '}
-            Bibliothèque générique de l’espace (sans méthode, métadonnées identifiantes retirées de la copie)
+            Bibliothèque générique de l’Espace de travail (sans méthode, métadonnées identifiantes retirées de la copie)
           </label>
         </fieldset>
         )}
@@ -402,7 +402,7 @@ export function TemplatesPage() {
       <header className="page-header">
         <div>
           <h1>Modèles de documents</h1>
-          <p className="muted">Les modèles de l’espace servent à générer les documents des projets.</p>
+          <p className="muted">Les modèles de l’Espace de travail servent à générer les documents des projets.</p>
           <MoreHelp>
             <p>
               Importés, ajoutés depuis la bibliothèque ou copiés, ils sont conservés même sans méthode, et ne sont jamais supprimés
@@ -440,7 +440,7 @@ export function TemplatesPage() {
               <option value="all">Tous les modèles</option>
               <option value="none">Sans méthode</option>
               <option value="associated">{MOTS.avecMethode}</option>
-              <option value="library">Bibliothèque générique de l’espace</option>
+              <option value="library">Bibliothèque générique de l’Espace de travail</option>
             </select>
           </FormField>
           <label className="checkbox small">

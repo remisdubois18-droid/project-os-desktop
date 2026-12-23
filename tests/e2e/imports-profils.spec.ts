@@ -32,7 +32,7 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
 
 /** Ouvre l'assistant sur `file`, pour le projet `project`, et applique le profil `profile`. */
 async function openWithProfile(app: ElectronApplication, page: Page, projectId: string, file: string, profile: string): Promise<void> {
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Import');
   await page.getByLabel('Projet', { exact: true }).selectOption(projectId);
   await stubOpenDialog(app, file);
@@ -53,13 +53,13 @@ const counts = (page: Page) => page.getByRole('list', { name: 'Synthèse de l’
 test('profils d’outils : Jira puis Asana, second export, mises à jour sans doublon, annulation du lot', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Profils d’outils');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Profils d’outils'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Profils d’outils');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Profils d’outils'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Profils d’outils');
   const projectJira = (await api<{ id: string }>(page, 'projects.create', { name: 'Suivi Jira', methodKey: 'builtin.simple' })).id;
   const projectAsana = (await api<{ id: string }>(page, 'projects.create', { name: 'Suivi Asana', methodKey: 'builtin.simple' })).id;
@@ -160,13 +160,13 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
 test('profils d’outils : numéro de ticket (clé externe), titre modifié retrouvé sans doublon, annulation du lot (CONN-S1b)', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Numéros de ticket');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Numéros de ticket'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Numéros de ticket');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Numéros de ticket'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Numéros de ticket');
   const project = (await api<{ id: string }>(page, 'projects.create', { name: 'Tickets Jira', methodKey: 'builtin.simple' })).id;
   const jiraProfile = 'Jira (Cloud ou Data Center : même export)';
@@ -218,13 +218,13 @@ test('profils d’outils : numéro de ticket (clé externe), titre modifié retr
 test('profil Redmine (CONN-S1a2) : numéro « # » en clé externe, second export modifié sans doublon, annulation du lot', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Demandes Redmine');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Demandes Redmine'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Demandes Redmine');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Demandes Redmine'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Demandes Redmine');
   const project = (await api<{ id: string }>(page, 'projects.create', { name: 'Portail Redmine', methodKey: 'builtin.simple' })).id;
   const redmine = 'Redmine (liste des demandes exportée en CSV, français ou anglais)';

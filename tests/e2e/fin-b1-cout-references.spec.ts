@@ -28,12 +28,12 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 test('coût dans les références d’un changement majeur : capture, écart, nouvelle référence, relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Coût');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Coût'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Coût');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Coût'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotagePhasesMethod() });
   await api(page, 'projects.create', { name: 'Sans budget', methodKey: 'builtin.phases', methodVersion: '1.9.0' }); // version sans budget (C7)

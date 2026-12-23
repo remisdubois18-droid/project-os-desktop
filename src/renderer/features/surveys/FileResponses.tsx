@@ -168,7 +168,7 @@ export function AnswerFileDialog({ onClose }: { onClose: () => void }) {
           <>
             <p>Ouvrez le fichier de questionnaire que vous avez reçu. Vous répondez ici, puis vous enregistrez un fichier de réponse à renvoyer à la personne qui vous a invité.</p>
             <p className="small muted" role="note">
-              Rien n’est enregistré dans cet espace : seul le fichier de réponse est écrit, à l’emplacement que vous choisissez. La réponse est nominative : elle porte votre nom.
+              Rien n’est enregistré dans cet Espace de travail : seul le fichier de réponse est écrit, à l’emplacement que vous choisissez. La réponse est nominative : elle porte votre nom.
             </p>
             <p className="survey-actions">
               <Button variant="primary" disabled={busy} onClick={() => void choose()} data-autofocus>

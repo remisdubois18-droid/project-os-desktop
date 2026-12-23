@@ -77,15 +77,15 @@ export const ACTION_LABELS: Record<string, string> = {
   'projectfolder.marker_restored': 'Fiche du dossier du projet remise',
   'data.exported': 'Export des données',
   // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
-  'dossier.exported': 'Export du dossier d’un projet',
-  lock_taken_over: 'Reprise de l’espace',
+  'dossier.exported': 'Export d’une archive de projet',
+  lock_taken_over: 'Reprise de l’Espace de travail',
   // D-372 : pièce absente ou endommagée remplacée (« Fichiers à vérifier »), empreinte conforme.
   file_replaced: 'Pièce conservée remplacée',
   // F2 (DATA-R01) : pièce sans aucune copie déclarée perdue ; fichier de clé de l'espace réparé ou recréé (DATA-N15).
   file_declared_lost: 'Pièce conservée déclarée perdue',
   file_recovered: 'Pièce déclarée perdue retrouvée',
-  key_file_repaired: 'Fichier de clé de l’espace réparé',
-  key_file_recreated: 'Fichier de clé de l’espace recréé',
+  key_file_repaired: 'Fichier de clé de l’Espace de travail réparé',
+  key_file_recreated: 'Fichier de clé de l’Espace de travail recréé',
   // D-420 (DATA-N04) : fichiers que plus rien ne cite, mis de côté hors des sauvegardes (nombre et dossier dans les données).
   orphan_files_set_aside: 'Fichiers sans propriétaire mis de côté',
   // D-499 : écriture coupée sur un dossier partagé, que Project OS n'a pas pu remettre en ordre seul (fichiers dans le résumé).
@@ -93,17 +93,17 @@ export const ACTION_LABELS: Record<string, string> = {
   // D-461 : dossier des fichiers mis de côté vidé à la demande de la personne (nombre et taille dans les données).
   set_aside_emptied: 'Fichiers mis de côté supprimés',
   // Chiffrement de l'espace (D-315).
-  encrypted: 'Chiffrement de l’espace',
-  password_set: 'Mot de passe de l’espace choisi',
-  password_changed: 'Mot de passe de l’espace changé',
+  encrypted: 'Chiffrement de l’Espace de travail',
+  password_set: 'Mot de passe de l’Espace de travail choisi',
+  password_changed: 'Mot de passe de l’Espace de travail changé',
   // D-396 (SEC-N09) : changement du mot de passe avec renouvellement de la clé des données ; reprise d'un renouvellement interrompu.
-  key_renewed: 'Mot de passe changé et clé de l’espace renouvelée',
-  key_renewal_completed: 'Renouvellement de la clé de l’espace terminé',
+  key_renewed: 'Mot de passe changé et clé de l’Espace de travail renouvelée',
+  key_renewal_completed: 'Renouvellement de la clé de l’Espace de travail terminé',
   // D-485 : clé de secours à imprimer (repère de la feuille dans le résumé, jamais ses mots).
   recovery_key_created: 'Clé de secours créée',
   recovery_key_replaced: 'Clé de secours refaite',
   recovery_key_removed: 'Clé de secours retirée',
-  recovery_key_used: 'Espace ouvert avec la clé de secours',
+  recovery_key_used: 'Espace de travail ouvert avec la clé de secours',
   recovery_key_restored: 'Clé de secours du fichier de clé refusée et remise',
   // Fournisseurs et connecteurs (demande M-1).
   tested: 'Test de connexion',

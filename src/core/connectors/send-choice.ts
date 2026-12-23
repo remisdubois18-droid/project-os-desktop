@@ -251,7 +251,7 @@ export type MinutesPhraseSource = 'project' | 'workspace' | 'product';
 /** Libellés des sources, pour l'écran des réglages. */
 export const MINUTES_PHRASE_SOURCE_LABELS: Record<MinutesPhraseSource, string> = {
   project: 'phrase du projet',
-  workspace: 'phrase de l’espace',
+  workspace: 'phrase de l’Espace de travail',
   product: 'phrase du produit',
 };
 

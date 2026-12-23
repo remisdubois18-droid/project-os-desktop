@@ -50,13 +50,13 @@ test('transcription en ligne : « la voix part telle quelle » est dit avant la 
   const s = sandbox();
   const { app, page } = await launch(s, { noKeyring: true });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace voix');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace voix'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace voix');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace voix'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace voix');
     const project = await ok<{ id: string }>(page, 'projects.create', { name: 'Projet voix', methodKey: 'builtin.simple' });
     const { meeting } = await ok<{ meeting: { id: string; ref: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });

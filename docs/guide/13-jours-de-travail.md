@@ -13,7 +13,7 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
 travaillés sont en tête ; le rythme et les jours travaillés quand même sont repliés sous **Rythme de la semaine et jours
 travaillés quand même**, qui s’ouvre de lui-même dès que la personne en a.
 
-- **Qui écrit.** L’application est réservée au chef de projet : vous écrivez les jours de toutes les personnes de l’espace,
+- **Qui écrit.** L’application est réservée au chef de projet : vous écrivez les jours de toutes les personnes de l’Espace de travail,
   qu’elles aient une fiche ou non.
 - **« Moi ».** La page s’ouvre sur votre fiche de la **Liste des personnes** (celle marquée « C’est moi », sinon celle qui porte le nom
   de votre profil). Les jours notés sous votre nom de profil ou un ancien nom y restent. L’écran le dit : notez-les aussi sur votre
@@ -38,7 +38,7 @@ jour-là. Le rythme de l’équipe est daté lui aussi : un nouveau rythme vaut 
 ### Jours de travail de l’équipe
 
 Dans la rubrique **Mes jours de travail**, sous les jours des personnes, la partie **Jours de travail de l’équipe** donne le
-calendrier commun à tous les projets de l’espace.
+calendrier commun à tous les projets de l’Espace de travail.
 
 - **Jours de la semaine** : cochez les jours travaillés par l’équipe. Sans réglage, l’application compte lundi à vendredi hors fériés, jours de départ. Changer
   le rythme demande la date **« à partir du »** (aujourd’hui, proposée d’office) : le nouveau rythme vaut à partir de ce jour et les jours

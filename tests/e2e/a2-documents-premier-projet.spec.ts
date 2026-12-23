@@ -62,13 +62,13 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
 }
 
 async function firstProject(page: Page, s: Sandbox): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill('Espace seul');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace seul'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace seul');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace seul'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace seul');
   // « Nouveau projet » par l'assistant réel : la méthode simple est présélectionnée, on continue sans la changer.
   await nouveauProjet(page);
@@ -109,7 +109,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   await page.getByRole('button', { name: 'Ajouter un document…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Ajouter un document' });
   await expect(dialog.getByRole('button', { name: 'Ajouter', exact: true })).toBeDisabled();
-  await expect(dialog.getByText('Le fichier est copié dans l’espace ; l’original n’est pas modifié.')).toBeVisible();
+  await expect(dialog.getByText('Le fichier est copié dans l’Espace de travail ; l’original n’est pas modifié.')).toBeVisible();
   await expect(dialog.getByLabel('Type de document')).toHaveCount(0);
   await dialog.getByLabel('Fichier').fill(f.pdf);
   await expect(dialog.getByLabel('Titre du document')).toHaveValue('Plan de projet');
@@ -232,13 +232,13 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
   const s = sandbox();
   const f = files(s);
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace vierge');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace vierge'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace vierge');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace vierge'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
@@ -377,12 +377,12 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   const s = sandbox();
   const { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Ancien projet');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Ancien projet'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Ancien projet');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Ancien projet'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

@@ -166,7 +166,7 @@ export const schedulePasswordKey = (workspaceId: string) => `backup/schedule-pw-
 
 function requireWorkspaceId(id: string): string {
   if (!WORKSPACE_ID.test(id) || RESERVED_KEYS.has(id)) {
-    throw new PosError('VALIDATION', 'Identifiant d’espace inutilisable pour la sauvegarde programmée.', { workspaceId: id.slice(0, 64) });
+    throw new PosError('VALIDATION', 'Identifiant d’Espace de travail inutilisable pour la sauvegarde programmée.', { workspaceId: id.slice(0, 64) });
   }
   return id;
 }

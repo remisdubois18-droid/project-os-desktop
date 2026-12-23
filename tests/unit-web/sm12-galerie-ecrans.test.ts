@@ -100,7 +100,7 @@ describe('page et rubriques (E01)', () => {
   const html = gallery([...BUILTINS, summary(), archived({ key: 'user.vieille', name: 'Vieille' })], undefined, TABLE);
   const text = plain(decode(html));
   it('titres des rubriques, dans l’ordre, avec leur nombre ; « Importées » masquée si vide', () => {
-    const order = ['Créer une méthode', 'Fournies avec Project OS (10)', 'Méthodes de l’espace (1)', 'Archivées (1)', 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez', 'Plus d’options'];
+    const order = ['Créer une méthode', 'Fournies avec Project OS (10)', 'Méthodes de l’Espace de travail (1)', 'Archivées (1)', 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez', 'Plus d’options'];
     const at = order.map((t) => text.indexOf(t));
     for (const [i, t] of order.entries()) expect(at[i], t).toBeGreaterThanOrEqual(0);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
@@ -181,10 +181,10 @@ describe('méthodes de référence : avertissement d’avant l’ajout', () => {
     const html = decode(gallery(BUILTINS));
     expect(count(plain(html), ADD_NOTE)).toBe(1);
     const id = /<p[^>]*id="([^"]+)"[^>]*>L’ajout est définitif/.exec(html)![1]!;
-    const adds = [...html.matchAll(/<button[^>]*aria-label="Ajouter à l’espace la méthode « [^"]+ »"[^>]*>/g)].map((m) => m[0]);
+    const adds = [...html.matchAll(/<button[^>]*aria-label="Ajouter à l’Espace de travail la méthode « [^"]+ »"[^>]*>/g)].map((m) => m[0]);
     expect(adds).toHaveLength(6);
     for (const b of adds) expect(b).toContain(`aria-describedby="${id}"`);
-    expect(count(plain(html), 'Pas encore dans l’espace')).toBe(6);
+    expect(count(plain(html), 'Pas encore dans l’Espace de travail')).toBe(6);
   });
 });
 

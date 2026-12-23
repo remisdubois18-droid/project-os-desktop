@@ -43,7 +43,7 @@ export function retryAudioPurges(s: WorkspaceSession): void {
       s.record({ projectId: row.project_id, entityKind: 'recording_retention', entityId: row.recording_id,
         action: failure ? 'purge_failed' : 'purged',
         data: { ref: 'Enregistrement', summary: failure
-          ? `Suppression physique audio en attente (${failure}) ; nouvel essai à l’ouverture de l’espace ou à l’application d’une règle`
+          ? `Suppression physique audio en attente (${failure}) ; nouvel essai à l’ouverture de l’Espace de travail ou à l’application d’une règle`
           : 'Fichier audio supprimé du poste (ou déjà absent) ; les sauvegardes déjà faites ne sont pas modifiées',
           recordingId: row.recording_id, runId: row.run_id, ...(failure ? { cause: failure } : {}) },
       });

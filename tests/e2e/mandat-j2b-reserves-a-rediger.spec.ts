@@ -43,12 +43,12 @@ test('visa avec réserves exclu par la méthode, sections « à rédiger » mont
   await page.setViewportSize({ width: 1366, height: 768 });
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Recettes');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recettes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Recettes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recettes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recettes');
 
   // Méthode 1.0.0 (par le pont) : PV de recette, visas du Sponsor sur la version courante, sans l'option (un visa avec réserves suffit).

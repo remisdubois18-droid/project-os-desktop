@@ -45,13 +45,13 @@ const NOTE = 'Référence {{reference}}';
 
 /** Espace + projet + réunion R-1 (deux points) avec une présentation jointe, étape « Tenue » ouverte. */
 async function tenue(page: Page, s: Sandbox): Promise<Locator> {
-  await page.getByLabel('Nom de l’espace').fill('Espace diapositives');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace diapositives'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace diapositives');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace diapositives'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

@@ -32,19 +32,19 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
   writeFileSync(join(directory, 'Section cassée.one'), original.subarray(0, 100));
   let { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace OneNote fictif');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace OneNote fictif'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace OneNote fictif');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace OneNote fictif'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Carnets du projet', methodKey: NOTE_METHOD_KEY });
     const status = await api<{ available: boolean; message: string }>(page, 'documents.oneStatus', { refresh: true });
     expect(status.available, status.message).toBe(true);
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Carnets du projet');
     await ongletProjet(page, 'Imports', { exact: true });
