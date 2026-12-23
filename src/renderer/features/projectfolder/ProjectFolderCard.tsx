@@ -27,6 +27,10 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
   /** Dossier à ouvrir avec ses copies : `found`, déjà montré ; sinon la fenêtre le demande. */
   const [opening, setOpening] = useState<{ found: FolderProject | null } | null>(null);
   const { reload } = q;
+  const reloadAll = () => {
+    reload();
+    issues.reload();
+  };
   useEffect(() => {
     if (!busy && !q.data?.move?.running) return;
     const timer = window.setInterval(reload, PROGRESS_MS);
@@ -47,8 +51,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
       return null;
     } finally {
       setBusy(false);
-      reload();
-      issues.reload();
+      reloadAll();
     }
   };
 
@@ -271,7 +274,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
               )}
             </p>
           )}
-          {s.folder !== null && s.status !== 'toConfirm' && <ProjectCopyPart projectId={projectId} onCompare={() => setOpening({ found: null })} />}
+          {s.folder !== null && s.status !== 'toConfirm' && <ProjectCopyPart projectId={projectId} onCompare={() => setOpening({ found: null })} onFolderChange={reloadAll} />}
         </>
       )}
       {opening && (
@@ -280,10 +283,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
           startAt={s?.folder ?? undefined}
           onClose={() => setOpening(null)}
           onOpenProject={() => setOpening(null)}
-          onTaken={() => {
-            reload();
-            issues.reload();
-          }}
+          onTaken={reloadAll}
         />
       )}
     </section>

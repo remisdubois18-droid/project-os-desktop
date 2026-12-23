@@ -169,4 +169,29 @@ export const projectcopyMigrations: Migration[] = [
       if (db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'project_folder_traces'") && db.get('SELECT 1 AS x FROM project_folder_traces LIMIT 1')) markProjectsKeyDue(db);
     },
   },
+  {
+    id: 'projectcopy.0006_versions',
+    description: 'Anciennes versions des documents déposées, chiffrées, dans le dossier du projet (D-500)',
+    up(db) {
+      db.exec(`
+        -- Une ligne par version, fichier d'origine ou fichier d'une suite mise de côté, et par dossier. Aucune empreinte : une colonne qui en
+        -- porterait une retiendrait le contenu dans l'Espace de travail après un effacement définitif.
+        CREATE TABLE project_copy_versions (
+          folder_id TEXT NOT NULL,
+          -- Identifiant de la version, « original:<version> », « aside:<place> », ou « gone:<nom> » : fichier à retirer, dit par son seul nom.
+          owner TEXT NOT NULL,
+          of_project TEXT NOT NULL,
+          -- Nom du fichier : le même pour deux lignes au contenu identique.
+          name TEXT NOT NULL,
+          key_id TEXT NOT NULL,
+          -- 0 : inscrite avant d'être écrite ou relue ; 1 : relue dans le dossier, déchiffrée et comparée à son empreinte.
+          checked INTEGER NOT NULL CHECK (checked IN (0, 1)),
+          -- Version effacée (« gone:<nom> ») : quand son fichier n'y était plus. Gardée un temps, une synchronisation peut l'y remettre.
+          gone_at TEXT,
+          PRIMARY KEY (folder_id, owner)
+        );
+        CREATE INDEX idx_project_copy_versions_project ON project_copy_versions (of_project);
+      `);
+    },
+  },
 ];

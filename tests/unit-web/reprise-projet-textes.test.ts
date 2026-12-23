@@ -11,7 +11,7 @@ const project: FolderProject = { folder: '/d', projectId: 'p', projectName: 'Éc
 const copy: FolderContinuation = { fileId: 'f', bodySha256: '', at: 'HIER', by: 'Bruno', relation: 'new', setAside: false, brings: null, lacks: null, problems: [], warnings: [], notCarried: [], staysHere: [] };
 const opened = (o: Partial<FolderOpened>): FolderOpened => ({ project, strangers: [], continuations: [], unreadable: 0, otherKey: 0, more: false, hereAt: null, settled: false, motiveRequired: true, ...o });
 const stranger = { fingerprint: 'e', short: '20BC AC24 484A', name: 'Bruno', at: 'HIER' };
-const taken = (mode: FolderTaken['mode']): FolderTaken => ({ projectId: 'p', projectName: 'École', mode, missing: ['Plan'], versionsLeft: 2, keptApart: true, unsettled: null, notCarried: [], staysHere: [] });
+const taken = (mode: FolderTaken['mode']): FolderTaken => ({ projectId: 'p', projectName: 'École', mode, missing: ['Plan'], versionsLeft: 2, versionsComing: 3, versionsUnseen: 1, keptApart: true, unsettled: null, notCarried: [], staysHere: [] });
 const states = {
   settled: opened({ settled: true, hereAt: 'HIER' }),
   split: opened({ hereAt: 'HIER', continuations: [{ ...copy, relation: 'split' }] }),

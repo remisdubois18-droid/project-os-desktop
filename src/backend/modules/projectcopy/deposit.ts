@@ -45,6 +45,7 @@ import type { ProjectKeyring } from './key-file';
 import type { ProjectKeys } from './keys';
 import { isUnbelievable, rereadCopy, sealedHeaderOf, type WholeReread } from './reread';
 import { isCopyTemp, ProjectStore, type AppDir, type StoreTarget } from './store';
+import { adoptErased, ProjectVersions, type VersionsPass, VERSION_TIMES } from './versions';
 
 /** Durées proposées (D-485) ; les essais les raccourcissent. */
 export const COPY_TIMES = {
@@ -133,14 +134,23 @@ class Waits extends Error {
   }
 }
 
+/** Ce qui retient la copie sans rien dire contre le dossier ni sa clé : les anciennes versions s'y déposent quand même. */
+const COPY_ALONE: ReadonlySet<ProjectFolderCause | ProjectCopyWait> = new Set(['asideStays', 'signature', 'noVault', 'tooBig'] as const);
+
 const NO_EVENT = '';
 /** Copies inconnues dont l'en-tête est lu à chaque passage : quelqu'un peut en avoir déposé des milliers. */
 const PEEKS_MAX = 40;
 
 export class ProjectCopies {
   private readonly due = new Map<string, Due>();
+  /** Anciennes versions des documents : quand y revenir. À part, pour que leur retard ne retienne jamais la copie. */
+  private readonly versionsAt = new Map<string, number>();
   private queue: Promise<unknown> = Promise.resolve();
   private readonly running = new Set<string>();
+  /** La copie est faite, les anciennes versions des documents suivent : l'écran ne dit plus « en cours ». */
+  private following = false;
+  /** Gestes qui attendent leur tour : les anciennes versions leur laissent la place. */
+  private queued = 0;
   /** Projets en train d'être repris depuis leur dossier : aucun dépôt. */
   private readonly held = new Set<string>();
   private current: AbortController | null = null;
@@ -151,6 +161,7 @@ export class ProjectCopies {
   private lastChange = 0;
   private readonly eventKinds: ReadonlySet<string>;
   private readonly files: ProjectStore;
+  private readonly versions: ProjectVersions;
   /** En-têtes déjà lus de copies qui ne sont pas d'ici : un fichier publié ne change plus sous le même nom. */
   private readonly peeked = new Map<string, { at: string; by: string; head: string } | null>();
   private readonly formerKeys = new Map<string, boolean>();
@@ -164,6 +175,7 @@ export class ProjectCopies {
     private readonly host: CopyHost,
   ) {
     this.files = new ProjectStore(access);
+    this.versions = new ProjectVersions(s, access, this.files, (projectId, folderId) => keys.otherRings(projectId, folderId));
     this.eventKinds = new Set(stationDataOf(host.modules).eventKinds);
   }
 
@@ -172,7 +184,10 @@ export class ProjectCopies {
   start(): void {
     const now = Date.now();
     for (const row of this.access.rows()) this.due.set(row.project_id, { first: now, last: now - COPY_TIMES.idleMs, notBefore: now + COPY_TIMES.openMs });
-    this.access.onFolder = (projectId) => this.soon(projectId);
+    this.access.onFolder = (projectId) => {
+      this.versions.recheck(projectId);
+      this.soon(projectId);
+    };
     this.s.onChange((notices) => this.changed(notices));
     this.timer = setInterval(() => this.tick(), COPY_TIMES.tickMs);
     this.timer.unref();
@@ -226,6 +241,12 @@ export class ProjectCopies {
       void this.run(projectId, false).catch(() => undefined);
       return;
     }
+    for (const [projectId, at] of this.versionsAt) {
+      // Une copie est attendue : les versions la suivront. Sauf si elle est retenue pour un moment.
+      if (now < at || (this.due.get(projectId)?.notBefore ?? Infinity) <= now) continue;
+      void this.run(projectId, false).catch(() => undefined);
+      return;
+    }
   }
 
   /**
@@ -239,11 +260,14 @@ export class ProjectCopies {
     const todo = this.access
       .rows()
       .map((row) => row.project_id)
-      .filter((id) => this.behind(id))
+      .filter((id) => this.behind(id) || this.owes(id))
       .sort((a, b) => waiting(a) - waiting(b));
+    // Les anciennes versions sont dans l'Espace de travail : rien ne presse, elles reprendront à la prochaine ouverture. Seuls partent du
+    // dossier les fichiers effacés pour de bon (`follow`).
+    this.closingUntil = until + 1_000;
+    if (this.following) this.current?.abort();
     const { at } = this;
     if (todo.length === 0 && at === null) return;
-    this.closingUntil = until + 1_000;
     // Un serveur muet ne retient pas la fermeture : seuls les dossiers qui répondent tout de suite ont droit à ce temps.
     const rows = todo.flatMap((id) => this.access.row(id) ?? []);
     const present = await this.answering(at === null ? rows : [at, ...rows]);
@@ -287,8 +311,11 @@ export class ProjectCopies {
    * l'écran, même demandé par lui : l'appel peut finir avant.
    */
   exclusive<T>(target: () => StoreTarget | null, work: () => Promise<T>): Promise<T> {
+    this.queued += 1;
+    if (this.following) this.current?.abort();
     const run = inBackground(() =>
       this.queue.then(async () => {
+        this.queued -= 1;
         this.at = target();
         try {
           return await work();
@@ -349,7 +376,8 @@ export class ProjectCopies {
     return this.exclusive(() => this.access.row(projectId), async () => {
       const folder = this.access.row(projectId);
       if (this.held.has(projectId)) return;
-      if (!folder || this.s.isClosed || this.s.lockLost || !this.isLive(projectId)) return void this.due.delete(projectId);
+      this.versionsAt.delete(projectId);
+      if (!folder || this.s.isClosed || this.s.lockLost) return void this.due.delete(projectId);
       this.running.add(projectId);
       const controller = (this.current = new AbortController());
       const check = () => {
@@ -357,9 +385,15 @@ export class ProjectCopies {
       };
       const before = this.due.get(projectId);
       try {
+        // À la corbeille : rien n'est copié, mais ce qui y est effacé pour de bon quitte aussi le dossier.
+        if (!this.isLive(projectId)) {
+          this.due.delete(projectId);
+          return void (await this.follow(folder, false, check, controller.signal));
+        }
         const wait = await this.pass(folder, asked, check, controller.signal);
         check();
         await this.note(folder, wait);
+        if (wait === null || COPY_ALONE.has(wait)) await this.follow(folder, asked, check, controller.signal);
         const now = Date.now();
         if (wait !== null) this.due.set(projectId, { first: now, last: now, notBefore: now + COPY_TIMES.retryMs });
         // Changé pendant le dépôt : la suite attend un nouveau moment calme.
@@ -373,12 +407,55 @@ export class ProjectCopies {
         else this.due.set(projectId, { first: now, last: now, notBefore: now + COPY_TIMES.retryMs });
         // Interrompue toute seule par le travail en cours : l'écran dit déjà que la suite sera copiée bientôt.
         await this.note(folder, wait === 'busy' && !asked ? null : wait).catch(() => undefined);
+        if (COPY_ALONE.has(wait)) await this.follow(folder, asked, check, controller.signal).catch(() => undefined);
         if (asked && (vaultFlag(e, 'vaultLocked') || vaultFlag(e, 'vaultMissing'))) throw e;
       } finally {
+        // Abandonné avant d'arriver aux versions, et rien d'autre ne ramènera ici.
+        if (!this.due.has(projectId) && !this.versionsAt.has(projectId)) this.versionsAt.set(projectId, Date.now() + COPY_TIMES.retryMs);
         this.running.delete(projectId);
         this.current = null;
       }
     });
+  }
+
+  private owes(projectId: string): boolean {
+    const folder = this.access.row(projectId);
+    return folder !== null && this.versions.owes(folder.folder_id);
+  }
+
+  /** Anciennes versions des documents, une fois la copie faite, et quand y revenir. Leur retard ne se dit pas comme celui de la copie. */
+  private async follow(folder: FolderRow, asked: boolean, check: () => void, signal: AbortSignal): Promise<void> {
+    const rest = await this.versionsPass(folder, asked, check, signal);
+    // `more` : dès que ce qui attend des autres projets est passé.
+    this.versionsAt.set(folder.project_id, Date.now() + { more: 0, waiting: COPY_TIMES.retryMs, done: VERSION_TIMES.listMs }[rest]);
+  }
+
+  /** Elles laissent la place à tout geste qui attend, et à la fermeture : là, seuls partent les fichiers effacés. */
+  private async versionsPass(folder: FolderRow, asked: boolean, check: () => void, signal: AbortSignal): Promise<VersionsPass> {
+    const ring = this.keys.ring(folder.project_id);
+    if (!ring) return 'done';
+    const closing = () => Date.now() < this.closingUntil;
+    const givesWay = () => this.queued > 0 || closing();
+    const live = this.isLive(folder.project_id);
+    const owes = () => this.versions.owes(folder.folder_id);
+    if (!live && !owes()) return 'done';
+    if (givesWay() && !(closing() && owes())) return 'more';
+    this.following = true;
+    try {
+      if (closing() || !live) {
+        await this.versions.clean(folder, ring, this.tag(folder.folder_id), check, signal);
+        return live ? 'more' : owes() ? 'waiting' : 'done';
+      }
+      return await this.versions.sync(folder, ring, this.tag(folder.folder_id), asked, () => {
+        check();
+        if (givesWay()) throw new Stopped();
+      }, signal);
+    } catch (e) {
+      if (this.s.isClosed) throw e;
+      return e instanceof Stopped || signal.aborted ? 'more' : 'waiting';
+    } finally {
+      this.following = false;
+    }
   }
 
   /* ------------------------------------------------------------------ Un passage dans le dossier */
@@ -759,6 +836,7 @@ export class ProjectCopies {
   }
 
   private know(folder: StoreTarget): void {
+    if (this.folderRow(folder.folder_id) === null) adoptErased(this.s.db, folder);
     this.s.db.run(
       `INSERT INTO project_copy_folders (folder_id, of_project, folder, real_folder, own_tag) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (folder_id) DO UPDATE SET folder = excluded.folder, real_folder = excluded.real_folder, own_tag = excluded.own_tag
@@ -825,11 +903,12 @@ export class ProjectCopies {
   state(projectId: string): ProjectCopyState {
     this.s.projects.get(projectId);
     const folder = this.access.row(projectId);
-    const none: ProjectCopyState = { projectId, status: 'none', copyAt: null, waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, sharing: { password: false, waiting: false, dropped: false }, running: false, aside: { leaves: false, stays: [] } };
+    const none: ProjectCopyState = { projectId, status: 'none', copyAt: null, waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, versions: { total: 0, left: 0, unfit: 0, absent: 0 }, sharing: { password: false, waiting: false, dropped: false }, running: false, aside: { leaves: false, stays: [] } };
     const row = folder && this.folderRow(folder.folder_id);
     none.aside = this.aside(projectId, folder !== null && row?.waiting !== 'otherFolder' ? folder.folder_id : null);
     if (!folder) return none;
-    const running = this.running.has(projectId);
+    const running = this.running.has(projectId) && !this.following;
+    const versions = this.versions.state(projectId, folder.folder_id);
     const behind = this.behind(projectId);
     const sharing = this.keys.sharing(folder.folder_id);
     // Clé changée depuis la dernière copie : le retard part de ce geste, pas du choix du dossier.
@@ -837,7 +916,7 @@ export class ProjectCopies {
     const renewedAt = () => row?.waiting_since ?? (sharing.waiting ? null : this.keys.placedAt(folder.folder_id)) ?? this.s.now();
     const since = !behind ? null : rekeyed ? renewedAt() : this.behindSince(projectId, row?.head_event ?? null, folder.chosen_at);
     const late = since !== null && Date.parse(this.s.now()) - Date.parse(since) >= COPY_TIMES.lateMs;
-    if (!row) return { ...none, status: 'never', late, sharing, running };
+    if (!row) return { ...none, status: 'never', late, versions, sharing, running };
     const seen = new Set(JSON.parse(row.seen) as string[]);
     const holder = row.holder === null ? null : (JSON.parse(row.holder) as { account: string; at: string });
     return {
@@ -852,6 +931,7 @@ export class ProjectCopies {
       sharing,
       holder: holder && { account: holder.account, sameAccount: holder.account === this.host.account, at: holder.at },
       formerFiles: row.former_files,
+      versions,
       running,
       aside: none.aside,
     };
@@ -963,12 +1043,16 @@ export class ProjectCopies {
     await this.exclusive(() => this.access.row(projectId), async () => {
       const folder = this.access.row(projectId);
       if (!folder) return;
-      const done = await this.files.enter(folder, true, (dir) => withdrawFormer(this.s, dir, folder));
+      const done = await this.files.enter(folder, true, (dir) => withdrawFormer(this.s, this.access, this.keys, dir, folder));
       if ('waiting' in done) throw new PosError('CONFLICT', `${messageOf(done.waiting)} Des anciennes copies sont encore dans le dossier.`);
+      if (!done.value) throw new PosError('CONFLICT', VERSIONS_STAY);
     });
     return this.update(projectId);
   }
 }
+
+const VERSIONS_STAY =
+  'Les anciennes copies ont été retirées. D’anciennes versions de documents y restent, avec leur clé : elles n’ont pas pu être relues dans l’Espace de travail, et ce dossier en a peut-être le seul bon exemplaire.';
 
 const vaultFlag = (e: unknown, flag: 'vaultLocked' | 'vaultMissing'): boolean => PosError.is(e) && (e.details as Record<string, unknown> | undefined)?.[flag] === true;
 
