@@ -79,7 +79,7 @@ retrouve, la relit et la met dans la rotation. **[vérifié]** Les autres gestes
   récentes sont gardées. Est perdue la lecture des copies fermées avec les plus anciennes, s'il en reste dans ce dossier. **[vérifié]** Chaque changement
   de clé fait une nouvelle copie, et trois seulement sont gardées : il n'en reste normalement aucune.
 
-**Durée** : **[hypothèse]** quelques millisecondes par projet, sans mot de passe à calculer. À mesurer avec 100 projets.
+**Durée** : **[mesuré]** 814 ms pour le geste entier avec 100 dossiers, base d'essai vide, sous Linux (`cle-des-projets.test.ts`).
 
 ## Arrêt après la base et avant le troisième dossier sur cinq
 
