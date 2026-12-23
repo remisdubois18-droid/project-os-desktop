@@ -19,6 +19,7 @@ import { documentServiceOf } from '../modules/documents/service';
 import { reservedMountCandidate } from '../modules/projectfile/shared';
 import type { MountConsultation, MountKey, MountPlace, MountPort, MountSeenIn } from '../workspace/mount-port';
 import type { WorkspaceSession } from '../workspace/session';
+import { onShares } from '../workspace/share-run';
 import { MOUNT_PERMITS_MAX, type AppSettingsStore, type MountPermit } from './settings';
 
 /** Refus récents gardés par espace (mémoire de la session). */
@@ -119,7 +120,7 @@ export class MountPermits {
     const candidate =
       input.place === 'partage'
         ? await reservedMountCandidate(session.db)
-        : documentServiceOf(session).mountCandidate(input.path);
+        : await onShares(session, () => documentServiceOf(session).mountCandidate(input.path));
     if (!candidate) throw new PosError('VALIDATION', NOT_A_MOUNT, { reason: 'not_a_mount' });
     const workspaceId = session.info.id;
     const previous = this.settings.get().mountPermits[workspaceId] ?? [];

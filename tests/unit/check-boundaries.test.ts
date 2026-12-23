@@ -228,3 +228,36 @@ describe('frontières : la base de données reste hors du processus principal (D
     expect(check({ ...DB, ...files }).status).toBe(0);
   });
 });
+
+describe('frontières : jamais d’accès direct au disque là où passe le chemin d’un dossier partagé (D-490)', () => {
+  const SERVICE = 'src/backend/modules/cardfiles/service.ts';
+  const direct = "import { statSync } from 'node:fs';\n";
+  const source = "import { documentsFolderOf } from '../../workspace/integrity';\nexport const f = documentsFolderOf;\n";
+  const integrity = { 'src/backend/workspace/integrity.ts': 'export const documentsFolderOf = () => null;\n' };
+
+  it.each([
+    ['un service qui connaît le dossier des documents', SERVICE, direct + source],
+    ['par les promesses', SERVICE, `import { stat } from 'node:fs/promises';\n${source}`],
+    ['par import dynamique', SERVICE, `${source}export const g = () => import('node:fs');\n`],
+    ['un module qui range des fichiers dans ces dossiers', 'src/backend/modules/projectfolder/x.ts', direct],
+  ])('%s : refusé', (_label, path, text) => {
+    const r = check({ ...integrity, [path]: text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/accès direct au disque .* passer par backend\/shared ou backend\/util\/fs\.ts/);
+  });
+
+  it.each([
+    ['un service qui n’en connaît aucun', SERVICE, direct],
+    ['les types seuls', SERVICE, `import type { Stats } from 'node:fs';\n${source}`],
+    ['le programme à part', 'src/backend/shared/x.ts', direct + source.replace('../../', '../')],
+  ])('%s : accepté', (_label, path, text) => {
+    expect(check({ ...integrity, [path]: text }).out).toContain('conformes');
+  });
+
+  it('exception nominative : ces seuls noms, et refusée dès qu’elle ne sert plus', () => {
+    const rule = { from: 'backend/modules/cardfiles/service.ts', to: 'node:fs', names: ['statSync'] };
+    expect(check({ ...integrity, [SERVICE]: direct + source }, [rule]).status).toBe(0);
+    expect(check({ ...integrity, [SERVICE]: direct.replace('statSync', 'statSync, rmSync') + source }, [rule]).status).toBe(1);
+    expect(check({ ...integrity, [SERVICE]: source }, [rule]).out).toMatch(/plus aucun import ne s'en sert/);
+  });
+});

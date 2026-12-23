@@ -10,6 +10,7 @@ import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../typ
 import { meetingsMigrations } from './migrations';
 import { exportMinutes, minutesFile } from './minutes-export';
 import { attachmentReadPath } from '../../workspace/integrity';
+import { onShares, shareRootOf, withShareScope } from '../../workspace/share-run';
 import { attachFolderSources, folderFileName, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
 import { type MinutesRow, toVersion } from './service-support';
@@ -18,7 +19,8 @@ import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
 import { slideEffects } from '../documents/pptx';
 import { verifiedPdfOrImage } from '../documents/view';
 import { viewKindOf } from '../../../core/documents/view-formats';
-import { copyFileSync, lstatSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdtempSync, rmSync } from '../../util/fs';
+import type { WorkspaceSession } from '../../workspace/session';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
@@ -74,8 +76,19 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
   const path = resolve(attachmentReadPath(session.db, root, row.relative_path));
   // La ligne peut venir d'un fichier de projet : un chemin qui sortirait du dossier de l'espace n'est jamais lu.
   if (!path.startsWith(root + sep) && path !== projectFoldersOf(session.db)?.placeOf(row.relative_path)?.path) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
-  const st = lstatSync(path, { throwIfNoEntry: false });
-  if (!st || !st.isFile() || st.isSymbolicLink()) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id });
+  if (shareRootOf(session, path) === null) return deckOf(session, row, path);
+  // Contenu absent de l'Espace de travail : le fichier du dossier du projet est apporté sur le poste, puis lu là.
+  return withShareScope(session, async () => {
+    const local = await onShares(session, () => (isPlain(path) ? path : null), (found, bring) => found && bring(found));
+    const deck = await deckOf(session, row, local ?? path, local !== null);
+    return deck.path === local ? { ...deck, path } : deck;
+  });
+}
+
+const isPlain = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+
+async function deckOf(session: WorkspaceSession, row: { id: string; file_name: string; sha256: string }, path: string, there = isPlain(path)): Promise<SlideDeckResult> {
+  if (!there) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id: row.id });
   const kind = viewKindOf(row.file_name);
   if (kind === 'pdf' || kind === 'image') return pdfOrImageDeck(row, path, kind);
   const derive = (source: string) => deriveSlideDeckPdf(session.service('documents.previews', () => new PreviewStore()), { path: source, fileName: row.file_name, key: row.id });
@@ -100,7 +113,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.validateConfig': (p) => ({ issues: validateMeetingsConfig(p.block).issues }),
     'meetings.examples': () => exampleMeetingsConfig(),
     'meetings.list': (p) => m().list(p.projectId),
-    'meetings.get': (p) => m().get(p.meetingId),
+    'meetings.get': (p) => onShares(ctx.requireSession(), () => m().get(p.meetingId)),
     'meetings.schedule': (p) => m().schedule(p),
     'meetings.setMeetingType': (p) => m().setMeetingType(p.meetingId, p.meetingType),
     'meetings.updateNotes': (p) => m().updateNotes(p.meetingId, p.generalNotes),

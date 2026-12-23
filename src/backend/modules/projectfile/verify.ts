@@ -29,7 +29,7 @@ import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, ty
 import { readSchema, type Schema } from './schema-info';
 import { relayInspection } from './relay';
 import { planUpdate, type UpdatePlan } from './update';
-import { probe } from './service';
+import { fileStatesOf } from './file-states';
 import { signatureView } from './judge';
 import { join } from 'node:path';
 import { logTech } from '../../app/tech-log';
@@ -422,7 +422,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   if (documentVersions > 0 && documentsFolder === null) blockers.push({ reason: 'documents_folder_required', message: PROJECT_FILE_PHRASES.documents_folder_required });
 
   // État des fichiers chez le receveur (existence et taille seulement).
-  const files: ProjectFileInspectedFile[] = [];
+  const expected: { file: Omit<ProjectFileInspectedFile, 'state'>; path: string }[] = [];
   for (const f of body.files) {
     const t = body.tables.find((x) => x.name === f.table);
     const decl = modules.flatMap((m) => m.replication?.managedFiles ?? []).find((d) => d.table === f.table);
@@ -430,9 +430,10 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
     if (!t || !decl || !row) throw hostile();
     const relative = String(row[t.columns.indexOf(decl.pathColumn)]);
     const absolute = decl.locate ? decl.locate(session, relative) : join(session.info.directory, ...relative.split('/'));
-    const shared = decl.table === 'document_versions' ? documentsFolder : null;
-    files.push({ table: f.table, name: f.name, itemRef: f.itemRef, location: f.location, presentAtOrigin: f.presentAtOrigin, state: await probe(absolute, f.size, shared) });
+    expected.push({ file: { table: f.table, name: f.name, itemRef: f.itemRef, location: f.location, presentAtOrigin: f.presentAtOrigin }, path: absolute });
   }
+  const states = await fileStatesOf(session, body.files.map((f, i) => ({ path: expected[i]!.path, size: f.size })));
+  const files: ProjectFileInspectedFile[] = expected.map(({ file }, i) => ({ ...file, state: states[i]! }));
 
   // Auteurs et homonymes.
   const authors = [...found.authors].map(([id, a]) => ({ id, name: a.name, events: a.events })).sort((a, b) => b.events - a.events || a.id.localeCompare(b.id));
