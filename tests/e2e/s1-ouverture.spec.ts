@@ -29,6 +29,13 @@ test('ouverture : un seul chemin par écran, le reste replié', async () => {
     await expect(page.getByText('J’ai déjà un Espace de travail', { exact: true })).toBeVisible();
     // Un seul bouton bleu à l'écran.
     await expect(page.locator('main.welcome .btn-primary:visible')).toHaveCount(1);
+    // D-519 : une fenêtre ouverte depuis l'accueil couvre toute la page, pas seulement la feuille blanche.
+    await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
+    const fond = (await page.locator('.modal-backdrop').boundingBox())!;
+    expect(fond.x).toBe(0);
+    expect(fond.width).toBe(await page.evaluate('document.documentElement.clientWidth'));
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.modal-backdrop')).toHaveCount(0);
     await page.getByLabel('Nom de l’Espace de travail').fill('Espace simple');
     await page.getByText('Changer l’emplacement', { exact: true }).click();
     await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace simple'));
