@@ -245,7 +245,7 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet minimal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTitle('Méthode du projet : Méthode vierge, version 1.1.0.')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode vierge, version 1.2.0.')).toBeVisible();
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('[data-example-model="unavailable"]')).toContainText('Pas de modèle d’exemple pour cette méthode');
   await expect(page.locator('[data-example-model="offer"]')).toHaveCount(0);
