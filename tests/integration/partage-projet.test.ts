@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { projectKeysOf } from '../../src/backend/modules/projectcopy';
 import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
@@ -25,11 +26,21 @@ let projectId: string;
 let keyPath: string;
 
 const call = (app: BackendApp, m: string, p?: unknown): Promise<any> => (app.call as (m: string, p?: unknown) => Promise<any>).call(app, m, p);
+const vaults = new Map<string, MemorySecretStore>();
+const appOf = (name: string): BackendApp =>
+  env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: vaults.get(name)! });
 const station = async (name: string): Promise<BackendApp> => {
-  const app = env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
+  vaults.set(name, new MemorySecretStore());
+  const app = appOf(name);
   await app.call('workspace.create', { directory: join(env.root, 'espaces', name), name: `Espace de ${name}`, password: SPACE_PW, rememberOnStation: true });
   return app;
 };
+/** Project OS fermé puis rouvert sur le même Espace de travail. */
+async function reopenAlice(): Promise<void> {
+  await alice.shutdown();
+  alice = appOf('Alice');
+  await call(alice, 'workspace.open', { directory: join(env.root, 'espaces', 'Alice') });
+}
 const refusal = (work: Promise<unknown>) => work.then(() => null, (e: unknown) => e as { code: string; message: string; details?: Record<string, unknown> });
 const work = (title: string) => call(alice, 'items.create', { projectId, typeKey: 'action', title });
 const setPassword = (password: string | null) => call(alice, 'projectcopy.setPassword', { projectId, password });
@@ -46,6 +57,24 @@ async function opened(proof: FolderProof, folderPath = folder): Promise<FolderOp
     accepted.push(...found.strangers.map((s) => s.fingerprint));
   }
 }
+/** Reprend le projet, ou le garde (`here`), comme le fait l'écran. */
+async function take(app: BackendApp, proof: FolderProof, here = false): Promise<void> {
+  const accepted: string[] = [];
+  for (;;) {
+    const found: FolderOpened = await call(app, 'projectcopy.open', { folderPath: folder, ...proof, accepted });
+    if (found.strangers.length > 0) {
+      accepted.push(...found.strangers.map((s) => s.fingerprint));
+      continue;
+    }
+    const c = found.continuations[0]!;
+    const choice = here ? { kind: 'here', without: [] } : { kind: 'copy', fileId: c.fileId, bodySha256: c.bodySha256, relation: c.relation };
+    await call(app, 'projectcopy.take', { folderPath: folder, ...proof, accepted, choice, seen: found.continuations.map((x) => x.fileId), motive: 'Essai' });
+    return;
+  }
+}
+/** Clé qui ferme chaque copie du dossier, lue dans son en-tête. */
+const closedWith = (names = copies()) => names.map((n) => (JSON.parse(readFileSync(join(folder, '.project-os', n)).toString('latin1').split('\n')[0]!) as { keyId: string }).keyId);
+const keyInFolder = () => (JSON.parse(readFileSync(keyPath, 'utf8')) as { keyId: string }).keyId;
 /** Dates des suites montrées à cet autre ordinateur. */
 const newest = async (proof: FolderProof, folderPath = folder) => (await opened(proof, folderPath)).continuations.map((c) => c.at);
 
@@ -140,7 +169,7 @@ describe('changer la clé du projet', () => {
     const seen = await opened({ password: FIRST }, elsewhere);
     const older = copies().filter((name) => old.includes(name)).length;
     expect(older).toBeGreaterThan(0);
-    expect(seen.unreadable).toBe(copies().length - older);
+    expect(seen).toMatchObject({ otherKey: copies().length - older, unreadable: 0 });
     expect(seen.continuations.every((c) => c.at < last)).toBe(true);
   });
 
@@ -170,6 +199,7 @@ describe('changer la clé du projet', () => {
     // Le dossier a encore l'ancien fichier de clé, et les copies qu'il ouvre.
     expect(await newest({ password: FIRST })).toEqual(before);
 
+    await reopenAlice();
     await update();
     expect(await state()).toMatchObject({ status: 'upToDate', sharing: { password: true, waiting: false } });
     expect(await newest({ password: SECOND })).toHaveLength(1);
@@ -186,7 +216,75 @@ describe('changer la clé du projet', () => {
     delete COPY_HOOKS.step;
     expect(copies()).toEqual(expect.arrayContaining(old));
     expect(await newest({ password: SECOND })).toHaveLength(1);
+    // Fermé là, sans dernier dépôt possible : à la réouverture, rien ne dit « à jour » tant que la copie n'est pas refaite.
+    COPY_HOOKS.step = (_step, path) => {
+      if (path.includes('copie-')) throw Object.assign(new Error('essai de coupure'), { code: 'EIO' });
+    };
+    await reopenAlice();
+    expect((await state()).status).not.toBe('upToDate');
+    delete COPY_HOOKS.step;
+    expect(await update()).toMatchObject({ status: 'upToDate', late: false });
+    expect(closedWith()).toContain(keyInFolder());
+  });
+
+  it('l’écran ne dit jamais « à jour » tant que la copie est fermée avec la clé d’avant', async () => {
+    expect(await state()).toMatchObject({ status: 'upToDate' });
+    await projectKeysOf(alice.requireSession()).renew(projectId, null);
+    expect(await state()).toMatchObject({ status: 'behind', late: false });
     expect(await update()).toMatchObject({ status: 'upToDate' });
-    expect(copies().length).toBeGreaterThan(old.length);
+  });
+
+  it('plus de 32 changements : le projet se reprend encore ailleurs', async () => {
+    const keys = projectKeysOf(alice.requireSession());
+    for (let i = 0; i < 33; i++) await keys.renew(projectId, null);
+    await setPassword(FIRST);
+    await update();
+    await take(bob, { password: FIRST });
+    expect(sql(bob, 'SELECT title FROM items WHERE project_id = ?', projectId)).toEqual([{ title: 'Avant' }]);
+    expect(await call(bob, 'projectcopy.changeKey', { projectId, password: SECOND })).toMatchObject({ status: 'upToDate' });
+  });
+});
+
+describe('ancienne clé remise en service', () => {
+  it('base revenue à un état d’avant : rien n’est fermé avec l’ancienne clé, et le geste proposé reprend la nouvelle', async () => {
+    await setPassword(FIRST);
+    await update();
+    const [older] = sql<{ key_file: string; known_sha256: string; placed_sha256: string }>(alice, 'SELECT key_file, known_sha256, placed_sha256 FROM project_copy_keys');
+    await changeKey(SECOND);
+    const present = copies();
+    const db = alice.requireSession().db;
+    db.run('UPDATE project_copy_keys SET key_file = ?, known_sha256 = ?, placed_sha256 = ?', older!.key_file, older!.known_sha256, older!.placed_sha256);
+    await work('Après le retour');
+    expect(await update()).toMatchObject({ status: 'waiting', waiting: { cause: 'key' }, keyRefusal: 'ahead' });
+    expect(copies()).toEqual(present);
+    expect(await call(alice, 'projectcopy.adoptKey', { projectId })).toMatchObject({ status: 'upToDate', keyRefusal: null });
+    expect(closedWith(copies().filter((n) => !present.includes(n)))).toEqual([keyInFolder()]);
+    expect(await refusal(opened({ password: FIRST }))).toMatchObject({ details: { proof: 'password' } });
+  });
+
+  it('ancien fichier remis, puis projet repris par un autre : c’est dit ; au retour, celui qui avait changé la clé garde la sienne', async () => {
+    await setPassword(FIRST);
+    await update();
+    const old = readFileSync(keyPath);
+    await changeKey(null);
+    const renewed = keyInFolder();
+    writeFileSync(keyPath, old);
+    expect((await opened({ password: FIRST })).otherKey).toBeGreaterThan(0);
+    await take(bob, { password: FIRST });
+    await call(bob, 'items.create', { projectId, typeKey: 'action', title: 'Chez Bob' });
+    await call(bob, 'projectcopy.update', { projectId });
+
+    await work('Chez Alice');
+    // Ses propres copies, fermées avec sa nouvelle clé, ne sont ni abîmées ni inconnues pour elle.
+    const back: FolderOpened = await call(alice, 'projectcopy.open', { folderPath: folder, accepted: [] });
+    expect(back).toMatchObject({ otherKey: 0, unreadable: 0 });
+    const before = copies();
+    await take(alice, {}, true);
+    expect(keyInFolder()).toBe(renewed);
+    await update();
+    const added = copies().filter((n) => !before.includes(n));
+    expect(added.length).toBeGreaterThan(0);
+    expect(new Set(closedWith(added))).toEqual(new Set([renewed]));
+    expect(await refusal(opened({ password: FIRST }))).toMatchObject({ code: 'VALIDATION' });
   });
 });
