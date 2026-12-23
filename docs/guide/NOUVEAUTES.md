@@ -583,6 +583,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.
 - Pièces jointes : Project OS en garde l’original dans l’Espace de travail, pour pouvoir le remettre. Cet original est maintenant chiffré,
   et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
+- La clé de secours imprimée ouvre aussi les sauvegardes faites après sa création, même sur un ordinateur neuf. Gardez la feuille loin
+  des sauvegardes : qui trouve les deux peut tout lire.
 
 ## 0.9.0
 
