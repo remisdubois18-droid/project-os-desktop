@@ -57,7 +57,7 @@ export function PolicyPanel() {
   };
   return (
     <details className="card extension-policy" open={open || !!policy.error} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Politique de signature de l’espace</summary>
+      <summary>Politique de signature de l’Espace de travail</summary>
       <ErrorBanner error={error} />
       {policy.error && <ReadFailed what="la politique des extensions" error={policy.error} onRetry={policy.reload} stale={!!policy.data} />}
       <p className="small muted">

@@ -41,12 +41,12 @@ const choose = (app: ElectronApplication, open: string, save: string) =>
   );
 
 async function createWorkspace(page: Page, dir: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill('Mairie');
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill(PASSWORD);
   await page.locator('#ws-password2').fill(PASSWORD);
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
 }
 

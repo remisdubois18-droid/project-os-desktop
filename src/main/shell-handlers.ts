@@ -305,7 +305,7 @@ export function createShellHandlers(
       const documentsDir = getDocumentsDir();
       // Un chemin réseau hors de ces dossiers est refusé sur son texte, sans contacter le serveur (SAP-02).
       if (!isWithinAnyRoot(p.path, [dir, documentsDir, projectFolderOf(p.path)]) && !isCopyToOpen(p.path)) {
-        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert, de son dossier des documents ou d’un dossier de projet, peuvent être ouverts ainsi.');
+        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’Espace de travail ouvert, de son dossier des documents ou d’un dossier de projet, peuvent être ouverts ainsi.');
       }
       // Un document voyage entre postes : un programme déposé comme « document » ne doit jamais être lancé par un clic. Refus
       // avant tout appel au système, y compris pour un document reçu avant ce refus ou un lien vers un programme (SEC-OUVERTURE-PROGRAMMES).

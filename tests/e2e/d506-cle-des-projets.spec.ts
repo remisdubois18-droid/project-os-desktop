@@ -40,11 +40,11 @@ test('clé renouvelée : projets nommés avant, dossier absent nommé puis mis �
   const away = `${folders.Mairie}-debranche`;
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Travaux');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'travaux'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Travaux');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'travaux'));
     await page.locator('#ws-password').fill(PASSWORD);
     await page.locator('#ws-password2').fill(PASSWORD);
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Travaux');
     await ensureTestVault(page);
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
@@ -78,7 +78,7 @@ test('clé renouvelée : projets nommés avant, dossier absent nommé puis mis �
     await notice.scrollIntoViewIfNeeded();
     await shot(page, 'd506-avant-de-renouveler');
     await panel.getByRole('button', { name: 'Changer le mot de passe' }).click();
-    await expect(page.getByText('Mot de passe de l’espace changé et clé renouvelée.')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Mot de passe de l’Espace de travail changé et clé renouvelée.')).toBeVisible({ timeout: 60_000 });
 
     // 2. Un dossier est fait ; l'absent est nommé, jamais annoncé fait.
     const follow = page.getByTestId('project-keys-follow-up');
