@@ -55,7 +55,7 @@ export const NEVER_BACK = [
   'le son des réunions et les transcriptions',
   'les notes privées',
   'les temps passés, les affectations et les taux',
-  'les anciennes versions des documents : elles restent sur l’autre ordinateur',
+  'les anciennes versions des documents que l’autre ordinateur n’a pas encore copiées dans ce dossier',
   'les fiches de personnes et leurs jours de travail',
   'les modèles, les connexions à d’autres outils et les extensions : ils se règlent sur chaque ordinateur',
 ];
@@ -126,6 +126,8 @@ export function takenLines(t: FolderTaken): string[] {
   ];
   if (t.keptApart) lines.push('Une copie de ce que vous aviez ici est gardée dans le dossier. Pour la revoir, ouvrez de nouveau le projet de ce dossier.');
   if (t.versionsLeft > 0) lines.push(`${plural(t.versionsLeft, 'ancienne version de document est restée', 'anciennes versions de documents sont restées')} sur l’autre ordinateur.`);
+  if (t.versionsComing > 0) lines.push(`${plural(t.versionsComing, 'ancienne version de document sera reprise', 'anciennes versions de documents seront reprises')} du dossier dans les minutes qui viennent.`);
+  if (t.versionsUnseen > 0) lines.push(`${plural(t.versionsUnseen, 'ancienne version de document n’a pas pu être cherchée', 'anciennes versions de documents n’ont pas pu être cherchées')} dans le dossier. Project OS essaiera de nouveau.`);
   if (t.missing.length > 0) lines.push(`${plural(t.missing.length, 'fichier est introuvable', 'fichiers sont introuvables')} dans le dossier. La Fiche projet vous aide à les retrouver.`);
   if (t.unsettled !== null) lines.push(t.unsettled);
   return lines;

@@ -606,6 +606,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Après une restauration, si l’ouverture de l’espace est d’abord refusée, la fenêtre demande ensuite son mot de passe et montre où le saisir.
 - Sauvegarder, contrôler ou restaurer sur un dossier partagé dont le serveur se tait : Project OS le dit et ne se fige plus. La sauvegarde
   précédente reste intacte.
+- Projet rangé dans un dossier : les anciennes versions de ses documents y sont aussi copiées, chiffrées. Repris sur un autre ordinateur,
+  le projet retrouve donc l’historique de ses documents.
 
 ## 0.9.0
 
