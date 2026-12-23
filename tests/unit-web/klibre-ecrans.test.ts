@@ -94,7 +94,7 @@ describe('étape d’une carte : du texte, jamais un bouton', () => {
     def: { objectTypes: [], workflows: [] } as unknown as MethodDefinition,
     stateLabels: labels,
     dragging: false,
-    overdue: false,
+    overdue: false, today: '2026-12-23',
     dropSpot: undefined,
     readOnly: false,
     computedKeys: [],

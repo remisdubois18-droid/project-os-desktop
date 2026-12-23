@@ -31,6 +31,8 @@ export interface MenuButtonProps {
   /** Identifiant d'essai du bouton. */
   testId?: string;
   size?: 'sm';
+  /** Bouton réduit à son contenu (une icône, des initiales) : pas de flèche ; `ariaLabel` porte le nom. */
+  bare?: boolean;
   /** Liste en position fixe, calée sur le bouton : jamais coupée par un conteneur qui défile. */
   floating?: boolean;
   /** Appelé à la fermeture du menu (choix, Échap, Tab, clic ailleurs). */
@@ -44,7 +46,7 @@ const useLayoutEffectSafe = typeof window === 'undefined' ? useEffect : useLayou
 const GAP = 4;
 const MARGIN = 8;
 
-export function MenuButton({ label, ariaLabel, entries, testId, size, floating = false, onClose, defaultOpen = false }: MenuButtonProps) {
+export function MenuButton({ label, ariaLabel, entries, testId, size, bare = false, floating = false, onClose, defaultOpen = false }: MenuButtonProps) {
   const [open, setOpen] = useState(defaultOpen);
   const anchor = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -155,8 +157,15 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, floating =
         aria-label={ariaLabel}
         {...(testId ? { 'data-testid': testId } : {})}
         {...(size ? { size } : {})}
+        {...(bare ? { className: 'btn-bare' } : {})}
       >
-        {label} <Sign kind="open" />
+        {label}
+        {!bare && (
+          <>
+            {' '}
+            <Sign kind="open" />
+          </>
+        )}
       </Button>
       {open && (
         <ul

@@ -563,7 +563,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
 
     // « Terminé », à l'écran, dans la fiche ouverte depuis la ligne.
     await ligne.getByRole('button', { name: /Délibération budgétaire/ }).first().click();
-    await fiche.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Terminé', exact: true }).click();
+    await fiche.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Terminé', exact: true }).click();
     await page.keyboard.press('Escape');
     await expect(fiche).toBeHidden();
 

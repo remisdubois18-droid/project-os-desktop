@@ -423,7 +423,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await ongletProjet(page, 'Étapes et jalons');
     await expect(documents).toContainText('Fiche de demande');
     await documents.getByRole('button', { name: 'Créer ce document' }).click();
-    await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Terminé', exact: true }).click();
+    await dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Terminé', exact: true }).click();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(documents.locator('[data-expected-document="provided"]')).toHaveCount(1);

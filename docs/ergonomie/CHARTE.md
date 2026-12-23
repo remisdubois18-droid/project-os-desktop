@@ -89,7 +89,8 @@ Exceptions : une feuille d'impression s'écrit en points (`print.css`) ; `font-s
 Une seule famille (`lucide-react`), déclarée dans `src/renderer/components/icons.tsx`.
 
 1. Une icône par entrée principale du menu ; aucune sur les projets ni dans les lignes de tableau.
-2. Dans une page : au plus une dans le titre ; ailleurs, seulement là où elle double un mot d'état.
+2. Dans une page : au plus une dans le titre ; ailleurs, seulement là où elle double un mot d'état. Exception, les cartes du
+   Kanban (D-514) : la date, les compteurs et les gestes au survol ont une icône ; le mot entier est lu et paraît au survol.
 3. Deux tailles (16 et 20 px), un trait, la couleur du texte.
 4. Toujours cachée aux lecteurs d'écran : le texte porte le nom.
 5. Un caractère (▸, ▾, ✓, ⌕, ✕) ne sert jamais d'icône : il change de dessin d'un poste à l'autre.

@@ -22,7 +22,6 @@
   overflow-wrap: anywhere;
 }
 
-.kanban-card-labels { display: grid; gap: 4px; justify-items: start; }
 .kanban-labels-open { min-height: 24px; min-width: 24px; }
 
 /* Fenêtre « Étiquettes » */
