@@ -493,8 +493,9 @@ const documentPlace = (session: WorkspaceSession, rel: string, sha256: string): 
 export const documentsModule: BackendModule = {
   id: 'documents',
   /** Suppression définitive (D-326) : fiche, versions (fichiers et contenus rangés) et copie de travail d'un document effacé. */
-  purgeItemData: (session, { itemIds }) => {
+  purgeItemData: (session, { projectId, itemIds }) => {
     const db = session.db;
+    projectFoldersOf(db)?.versionsLeaving(projectId, itemIds);
     // Les fichiers d'origine ne sont cités que par la table des contenus : relevés avant que l'effacement des versions les en retire.
     const originals = itemIds.flatMap((id) => db.all<{ id: string }>('SELECT id FROM document_versions WHERE document_id = ?', id)).flatMap((v) => originalContents(db, v.id));
     return owned(

@@ -14,7 +14,7 @@ import { isNetworkDirectory } from '../workspace/network';
 import { contentOf, copyChecked, copyToNew, markZone, requirePlain, stampOf, type Content } from './files-io';
 import { folderPresence, isExpected, PROBE_HOOKS, projectFolderCause, writeRefusal, type Expected } from './folder-probe';
 import { fetchChosen, lookAtTarget, whereAre } from './chosen';
-import { dropAppFile, listAppFiles, publishAppFile, readStart, setAsideAppFile, stageAppFile } from './app-files';
+import { dropAppFile, leaveVersionsDir, listAppFiles, publishAppFile, readStart, setAsideAppFile, stageAppFile } from './app-files';
 import { depositNew, folderWritable, putBack } from './deposit';
 import { depositTree, depositWhole, lookAtCopies, rotateCopies, settleCopy } from './backup-files';
 import { lookAtPlace } from './place';
@@ -257,6 +257,7 @@ export const GESTURES = {
   publishAppFile,
   dropAppFile,
   setAsideAppFile,
+  leaveVersionsDir,
   /** Le programme est lancé et répond ; aucun disque n'est touché. */
   ready: async (): Promise<null> => null,
   lookAtPlace,

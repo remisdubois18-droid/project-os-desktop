@@ -13,6 +13,7 @@ import { basename, dirname, join } from 'node:path';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import {
+  isProjectVersionName,
   parseProjectHolder,
   PROJECT_COPY_PHRASES,
   PROJECT_HOLDER_FILE,
@@ -62,6 +63,7 @@ import type { ProjectKeys } from './keys';
 import { isUnbelievable, rereadCopy } from './reread';
 import { ProjectStore, type AppDir, type Entered, type StoreTarget } from './store';
 import { eventsOf, publicKeyOf, readWhole, surveyCopies, type SeenCopy, type Survey } from './survey';
+import { isAmong, noteFound } from './versions';
 
 export interface TakeOverHost {
   modules: readonly BackendModule[];
@@ -316,14 +318,16 @@ export class ProjectTakeOver {
     const wanted = this.keys.keyIdOf(shown.marker.folderId);
 
     let chosen: ReadFile | null = null;
-    const { file, bytes, ring, survey, holder } = await this.reach(shown, async (dir) => {
+    const { file, bytes, ring, survey, holder, versions } = await this.reach(shown, async (dir) => {
       const key = await this.keyOrRefuse(dir, shown);
       const opened = await this.keys.unlock(key.file, proof);
       const found = await this.survey(dir, projectId, opened, new Set(accepted), here, async (read, copy) => {
         if (choice.kind === 'copy' && copy.fileId === choice.fileId) chosen = read;
         return this.weigh(read, copy, here);
       });
-      return { ...key, ring: opened, survey: found, holder: key.project.holder };
+      // Seul leur nombre est dit ici : elles sont relues et rangées en arrière-plan, après la reprise.
+      const kept = await dir.versions().list().catch(() => null);
+      return { ...key, ring: opened, survey: found, holder: key.project.holder, versions: kept === null || kept.more ? null : new Set(kept.names.filter(isProjectVersionName)) };
     });
     const picked = choice.kind === 'copy' ? survey.found.find((f) => f.copy.fileId === choice.fileId) : undefined;
     if (choice.kind === 'copy') {
@@ -338,7 +342,7 @@ export class ProjectTakeOver {
     // Un fichier de clé qui ne sert qu'à lire ne ferme rien, pas même la suite d'ici gardée à part.
     const held = reason === null;
     const next = this.keys.onlyReads(file, held) ? ring.successor() : null;
-    const act = new Taking(this, shown, next ?? ring, survey, new Set(seen));
+    const act = new Taking(this, shown, next ?? ring, survey, new Set(seen), versions);
     const inTx = (names: readonly BoundFile[], stored: boolean) => {
       // Clé renouvelée pendant la reprise : la suite d'ici a pu être fermée avec celle d'avant.
       if (this.keys.keyIdOf(shown.marker.folderId) !== wanted || this.keys.onlyReads(file, held) !== (next !== null)) throw changed();
@@ -347,6 +351,7 @@ export class ProjectTakeOver {
       this.noteTake(shown.marker.folderId, false);
       this.keys.inherit(file, ring, bytes, next);
       this.copies.taken(this.target(shown), survey.tags, [...act.seen]);
+      noteFound(this.s.db, this.target(shown), act.ring, versions);
       // Seule la personne dont la copie est reprise est reconnue pour la suite.
       const signed = picked?.copy;
       const publicKey = signed && publicKeyOf(signed);
@@ -360,7 +365,7 @@ export class ProjectTakeOver {
       return this.s.record({ projectId, entityKind: 'project_relay', entityId: newId(), action: 'relay_taken_over', data: { summary: TAKEN_SUMMARY }, changes }).seq;
     };
 
-    let done: Written = { versionsLeft: 0, cleared: 0 };
+    let done: Written = { ...NO_VERSIONS, cleared: 0 };
     try {
       if (choice.kind === 'here') {
         await act.prepare(trackedFiles(this.s, projectId), here!.name);
@@ -379,13 +384,13 @@ export class ProjectTakeOver {
       await act.undo();
       throw e;
     }
-    return { ...(await this.settle(shown, act.bound)), mode: choice.kind === 'here' ? 'here' : here === null ? 'created' : 'updated', versionsLeft: done.versionsLeft, keptApart: act.keep.length > 0, notCarried: [...(picked?.result.notCarried ?? []), ...clearedLines(done.cleared)], staysHere: picked?.result.staysHere ?? [] };
+    return { ...(await this.settle(shown, act.bound)), mode: choice.kind === 'here' ? 'here' : here === null ? 'created' : 'updated', versionsLeft: done.versionsLeft, versionsComing: done.versionsComing, versionsUnseen: done.versionsUnseen, keptApart: act.keep.length > 0, notCarried: [...(picked?.result.notCarried ?? []), ...clearedLines(done.cleared)], staysHere: picked?.result.staysHere ?? [] };
   }
 
   /** Projet inconnu ici : les règles d'un fichier reçu, dans la même transaction que le rattachement au dossier. */
   private async create(act: Taking, read: ReadFile, traceMotive: () => number | null, inTx: () => void): Promise<Written> {
     let files: TrackedFile[] = [];
-    let versionsLeft = 0;
+    let versions = NO_VERSIONS;
     const { projectId } = act.shown.marker;
     const { clearedTemplateLinks: cleared } = await applyProjectFile({
       session: this.s,
@@ -401,11 +406,11 @@ export class ProjectTakeOver {
         afterReceived: ({ receivedSeq }) => traceMotive() ?? receivedSeq,
         beforeIntegrity: () => {
           inTx();
-          versionsLeft = this.leaveVersions(projectId, new Set());
+          versions = this.leaveVersions(projectId, new Set(), act);
         },
       },
     });
-    return { versionsLeft, cleared };
+    return { ...versions, cleared };
   }
 
   /** Projet déjà ici : ce qui manque est ajouté. `replaced` : la personne préfère la suite du dossier, celle d'ici est d'abord gardée à part. */
@@ -418,7 +423,7 @@ export class ProjectTakeOver {
     if (inspection.blockers.length > 0) throw new PosError('CONFLICT', inspection.blockers[0]!.message, { reason: 'blocked' });
     await act.prepare(files, header.project.name);
     const kept = replaced === null ? null : await act.keepLocal(replaced);
-    let versionsLeft = 0;
+    let versions = NO_VERSIONS;
     let cleared = 0;
     s.tx(() => {
       // Un changement fait pendant la reprise n'est pas dans la copie gardée à part.
@@ -446,19 +451,20 @@ export class ProjectTakeOver {
         },
       }));
       inTx(act.bound, stored);
-      versionsLeft = this.leaveVersions(projectId, before);
+      versions = this.leaveVersions(projectId, before, act);
       checkAfterUpdate(s);
     });
-    return { versionsLeft, cleared };
+    return { ...versions, cleared };
   }
 
   /**
-   * Anciennes versions de documents restées sur l'autre poste : notées comme telles, pour que la sauvegarde ne les réclame pas. À leur place
-   * peut se trouver encore celle de l'autre suite, de même numéro. Avec un dossier de documents commun (D-33), c'est lui qui les porte.
+   * Anciennes versions de documents absentes d'ici : notées comme telles, pour que la sauvegarde ne les réclame pas. Celles que le dossier
+   * porte (`versions`) seront rangées ici peu après, et la note partira. À leur place peut se trouver encore celle de l'autre suite, de même
+   * numéro. Avec un dossier de documents commun (D-33), c'est lui qui les porte.
    */
-  private leaveVersions(projectId: string, before: ReadonlySet<string>): number {
+  private leaveVersions(projectId: string, before: ReadonlySet<string>, { ring, versions: names }: Pick<Taking, 'ring' | 'versions'>): typeof NO_VERSIONS {
     const { db, info } = this.s;
-    if (documentsFolderOf(db) !== null) return 0;
+    if (documentsFolderOf(db) !== null) return NO_VERSIONS;
     const missing = db
       .all<Version>(VERSIONS, projectId)
       .filter((v) => !before.has(versionKey(v)))
@@ -469,7 +475,9 @@ export class ProjectTakeOver {
         return (found === 'missing' || (found === 'altered' && leavesPlace(db, info.directory, f.path))) && !comesBack(db, info.directory, f);
       });
     writeDeclaredLost(this.s.db, ...missing.map((f) => ({ ...f, declaredAt: this.s.now() })));
-    return missing.length;
+    if (names === null) return { ...NO_VERSIONS, versionsUnseen: missing.length };
+    const coming = missing.filter((f) => isAmong(ring, names, f.sha256)).length;
+    return { versionsLeft: missing.length - coming, versionsComing: coming, versionsUnseen: 0 };
   }
 
   /** Après la transaction, le projet est repris. Ce qui suit se rattrape tout seul : un dossier parti entre-temps ne le défait pas. */
@@ -549,11 +557,14 @@ export class ProjectTakeOver {
   }
 }
 
-/** Ce qu'une écriture n'a pas pu reprendre : anciennes versions de documents, liens vers un modèle absent d'ici. */
+/** Ce qu'une écriture n'a pas pu reprendre, ou pas encore : anciennes versions de documents, liens vers un modèle absent d'ici. */
 interface Written {
   versionsLeft: number;
+  versionsComing: number;
+  versionsUnseen: number;
   cleared: number;
 }
+const NO_VERSIONS = { versionsLeft: 0, versionsComing: 0, versionsUnseen: 0 };
 
 interface Version {
   path: string;
@@ -573,10 +584,12 @@ class Taking {
   constructor(
     private readonly by: ProjectTakeOver,
     readonly shown: ShownFolder,
-    /** Trousseau qui ferme la suite d'ici gardée à part. */
-    private readonly ring: ProjectKeyring,
+    /** Trousseau du dossier : il ouvre ce qui s'y trouve, et ferme la suite d'ici gardée à part. */
+    readonly ring: ProjectKeyring,
     private readonly survey: Survey<FolderContinuation>,
     readonly seen: Set<string>,
+    /** Anciennes versions que le dossier contient, par leur nom ; `null` : leur sous-dossier n'a pas pu être relevé en entier. */
+    readonly versions: ReadonlySet<string> | null,
   ) {}
 
   /** Tout est vérifié : fichiers retrouvés dans le dossier, puis fiche au nom de cet Espace de travail. */
