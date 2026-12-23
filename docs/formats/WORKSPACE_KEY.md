@@ -10,12 +10,13 @@ Code : `src/backend/workspace/keys.ts`, `src/backend/db/sqlite.ts` ; clé de sec
   (`better-sqlite3-multiple-ciphers`, schéma SQLCipher 4 : AES-256-CBC et HMAC-SHA512 par page, clé brute de 32 octets).
   Sans la clé, le fichier n'est pas une base SQLite lisible (`SQLITE_NOTADB`).
 - Les copies faites par le logiciel (sauvegardes, `VACUUM INTO`) sont chiffrées avec la même clé.
-- **Ne sont pas chiffrés** : les documents du dossier `files/` (copie de travail et versions), les enregistrements, les
-  fichiers d'échange de projet (`.posprojet`) et les sorties produites pour d'autres logiciels. Ils doivent rester lisibles
+- **Ne sont pas chiffrés** : les documents en cours et les pièces jointes du dossier `files/`, les enregistrements, les
+  fichiers importés, les fichiers d'échange de projet (`.posprojet`) et les sorties produites pour d'autres logiciels. Ils doivent rester lisibles
   par Word et les autres outils. L'écran le dit à la création de l'espace, à la protection d'un espace antérieur et dans
   « Chiffrement de l'Espace de travail » (constat SEC-N03 de l'audit du 2026-12-16, `src/renderer/components/protection-scope.ts`) ;
-  il conseille le chiffrement du disque de Windows (BitLocker). Le chiffrement de ces fichiers reste une option à décider
-  par le propriétaire (option C9 du plan de l'audit).
+  il conseille le chiffrement du disque de Windows (BitLocker).
+- Les anciennes versions, les modèles et les originaux des pièces jointes sont chiffrés avec une autre clé, gardée dans la base
+  (D-500, [`MAGASIN.md`](MAGASIN.md)), sauf dans un dossier des documents partagé de l'entreprise.
 
 ## Les deux exemplaires de la clé
 
