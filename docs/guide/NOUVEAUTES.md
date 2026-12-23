@@ -493,6 +493,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Planning : quand un filtre cache tout, l’écran le dit et propose « Effacer le filtre ».
 - Types de fichiers lus : sans Office ni LibreOffice sur le poste, l’écran dit en phrases plus courtes ce qui reste à faire.
 - Éditeur de méthode au grand zoom : l’en-tête ne dépasse plus de la page, qui ne glisse plus de côté.
+- Sauvegarde programmée : ce que vous tapez juste après l’ouverture de la page n’est plus effacé quand le réglage enregistré
+  finit de se lire. Les champs attendent sa lecture, un instant de plus si le dossier de sauvegarde ne répond pas.
 - Sauvegarde programmée en retard : modifier le réglage (nombre de copies, jour, dossier) ne fait plus oublier le retard. La
   sauvegarde manquée se fait juste après l’enregistrement, avec le nouveau réglage.
 - Changer d’espace pendant la préparation d’un aperçu PDF ou de diapositives : aucun fichier lisible ne reste sur le poste.
