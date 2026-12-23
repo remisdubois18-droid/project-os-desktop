@@ -328,9 +328,10 @@ dossier et les mots de passe restent :
 
 Un dossier qui s'ouvre avec la clé des projets d'avant une restauration est signalé : une autre personne a pu la garder.
 
-**Un fichier inconnu sert à lire, jamais à fermer.** Une preuve l'ouvre, mais ni sa clé ni sa clé des projets ne sont d'ici, dans un dossier qui est ou a
-été à cet Espace de travail (ou bien sa clé des projets a été renouvelée ici). Il peut venir d'une personne écartée, qui le ferme pour la feuille avec une
-clé à elle. La reprise lit donc les copies avec lui, puis donne au dossier une clé neuve ; le mot de passe est à redonner.
+**Un fichier inconnu sert à lire, jamais à fermer** (`onlyReads`). Une preuve l'ouvre, mais aucune clé d'ici, alors que le dossier ou le projet est ou a
+été à cet Espace de travail, que l'enveloppe est faite pour sa feuille, ou que le fichier cite une de ses clés des projets. Il peut venir d'une personne
+écartée, qui le ferme avec une clé à elle. La reprise lit donc les copies avec lui, puis donne au dossier une clé neuve ; le mot de passe est à
+redonner. La suite d'ici gardée à part est déjà fermée avec cette clé neuve. Ni la fiche du dossier ni les numéros écrits dans le fichier ne sont crus.
 
 **Sauvegarde restaurée par Project OS** : elle ne rend jamais les dossiers. Le projet reprend le sien sous un nouvel identifiant, donc avec un
 nouveau fichier de clé. L'ancien reste à côté ; `former` rend les clés de ces anciens fichiers que l'on sait ouvrir. Ceux que la base connaît sont lus d'abord, puis 32 autres au plus ; s'il en reste, c'est dit.
@@ -352,6 +353,8 @@ puis posée. Un dossier absent est nommé et mis à jour à son retour.
   absent jusqu'à son retour.
 - **Ancienne sauvegarde de l'Espace de travail.** Qui en garde une, avec son mot de passe ou la feuille qui l'ouvre (D-501), a la clé des projets : il ouvre
   les dossiers auxquels il a accès jusqu'à « Renouveler aussi la clé des données ». Après, il garde ce qui est dit dans « Renouveler toutes les clés ».
+- **Projet inconnu de cette base, avec un faux fichier ouvert par un mot de passe seul.** Rien ne le distingue du dossier d'un autre Espace de travail :
+  l'écran dit qu'il est tenu par un autre et demande un motif.
 - **Retour à une sauvegarde d'avant un renouvellement**, alors qu'un dossier était absent pendant ce geste : rien ne montre que sa clé devait
   changer. Renouveler de nouveau.
 - **Ancien fichier de clé remis dans le dossier**, après un changement de clé. L'Espace de travail qui l'avait changée remet le sien, ou garde sa

@@ -15,7 +15,7 @@ import { activeView, MissingFact, type FsView } from '../util/fs';
 import { isViewTemporary } from '../util/temp-files';
 import type { FolderRefusal } from './deposit';
 import type { StatFields, Level } from './inspect';
-import { fieldsOf, folderIdOf, stampOfFields, type FolderId } from './inspect';
+import { fieldsOf, folderIdOf, kindOf, S_IFMT, stampOfFields, type FolderId } from './inspect';
 
 /** Dossier partagé visible d'un geste. `dead` : code du système rendu pour tout ce qu'il contient (muet, ou jamais accepté sur ce poste). */
 export interface ShareRoot {
@@ -69,9 +69,6 @@ export interface Remove {
   old: string;
 }
 export type Effect = Put | Remove;
-
-const S_IFMT = 0o170000;
-const kindOf = (s: StatFields): 'file' | 'dir' | 'link' | 'other' => ({ [0o100000]: 'file', [0o040000]: 'dir', [0o120000]: 'link' } as const)[Number(s.mode) & S_IFMT] ?? 'other';
 
 function failure(code: string, syscall: string, path: string): NodeJS.ErrnoException {
   return Object.assign(new Error(`${code}: ${syscall} '${path}'`), { code, syscall, path });

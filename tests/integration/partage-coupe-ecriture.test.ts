@@ -9,8 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import type { GestureName } from '../../src/backend/shared/gestures';
+import { FOLDER_ID } from '../../src/backend/shared/inspect';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
-import { PENDING_WRITES_DIR, PENDING_WRITES_RULES, pendingWritesOf } from '../../src/backend/workspace/pending-writes';
+import { PENDING_WRITES_DIR, PENDING_WRITES_RULES, pendingWritesOf, type PendingLine } from '../../src/backend/workspace/pending-writes';
 import { DIGEST_REUSE } from '../../src/backend/modules/documents/service-support';
 import { SET_ASIDE_DIR } from '../../src/backend/workspace/orphan-files';
 import { SHARE_RUN_HOOKS } from '../../src/backend/workspace/share-run';
@@ -56,7 +57,7 @@ async function daccord(etape: string): Promise<void> {
     for (const v of detail.versions) connus.add(relative(shared, v.absolutePath));
     if (detail.workingPath) connus.add(relative(shared, detail.workingPath));
   }
-  expect(Object.keys(contenu()).filter((f) => !connus.has(f) && !f.startsWith('modeles/')), etape).toEqual([]);
+  expect(Object.keys(contenu()).filter((f) => !connus.has(f) && !/^modeles[\\/]/.test(f)), etape).toEqual([]);
 }
 const regler = () => pendingWritesOf(app.requireSession()).settle(true);
 const retour = async () => {
@@ -64,7 +65,6 @@ const retour = async () => {
   partage.faitQuandMeme = false;
   partage.retour();
   await pendingWritesOf(app.requireSession()).settle(true);
-  await app.call('documents.getFolder', {}); // « Contrôler le dossier »
 };
 
 beforeEach(async () => {
@@ -295,7 +295,6 @@ describe('réglage du carnet', () => {
     if (vide) rmSync(shared, { recursive: true });
     renameSync(absent(), shared);
     await regler();
-    await app.call('documents.getFolder', {});
   }
 
   it.each([['absent', false], ['vide', true]] as const)('dossier %s à la réouverture : rien n’est oublié, tout est remis à son retour', async (_nom, vide) => {
@@ -330,6 +329,102 @@ describe('réglage du carnet', () => {
     expect(contenu()).toEqual(avant);
     expect(carnet()).toEqual([]);
     expect(misDeCote()).toEqual([]);
+  });
+
+
+  /** Version coupée après son arrivée ; au retour, la date de création du dossier n'est plus celle qui a été notée. */
+  async function dateQuiBouge(): Promise<string> {
+    const doc = (await produire()).document;
+    Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+    await refus(nouvelleVersion(doc.item.id));
+    Object.assign(partage, { muetA: null, faitQuandMeme: false });
+    partage.retour();
+    const { lines } = pendingWritesOf(app.requireSession()) as unknown as { lines: Map<string, PendingLine> };
+    for (const line of lines.values()) line.root = { ...line.root, born: '1' };
+    await regler();
+    return doc.item.id;
+  }
+
+  it('Samba sans « store dos attributes » : la date de création du dossier a bougé, tout est remis comme avant', async () => {
+    const avant = FOLDER_ID.hasSerial;
+    FOLDER_ID.hasSerial = true;
+    try {
+      const documentId = await dateQuiBouge();
+      expect(carnet()).toEqual([]);
+      await nouvelleVersion(documentId);
+      await daccord('retour');
+    } finally {
+      FOLDER_ID.hasSerial = avant;
+    }
+  });
+
+  it('dossier impossible à reconnaître : le document se lit, s’ouvre et s’exporte ; une nouvelle version dit pourquoi elle attend', async () => {
+    const avant = FOLDER_ID.hasSerial;
+    FOLDER_ID.hasSerial = false;
+    try {
+      const documentId = await dateQuiBouge();
+      expect(carnet()).toHaveLength(1);
+      const partagé = contenu();
+      expect((await app.call('documents.previewFile', { documentId })).paragraphs.join()).toContain('Note');
+      expect(existsSync((await app.call('documents.pathToOpen', { documentId })).path)).toBe(true);
+      await app.call('documents.exportNative', { documentId, format: 'original', targetPath: join(env.root, 'ailleurs.odt') });
+      expect(existsSync(join(env.root, 'ailleurs.odt'))).toBe(true);
+      expect((await refus(nouvelleVersion(documentId))).message).toMatch(/n’est pas reconnu.*lire et exporter/);
+      expect(contenu()).toEqual(partagé);
+      await produire('Un autre');
+      // Rien ne retient la personne dans ce dossier : le document part avec sa dernière version enregistrée ou sa copie de travail.
+      const neuf = join(env.root, 'neuf');
+      mkdirSync(neuf);
+      await app.call('documents.setFolder', { folderPath: neuf, acceptRefused: true });
+      expect((await app.call('documents.get', { documentId })).versions.every((v) => v.intact)).toBe(true);
+      await regler();
+      expect(carnet()).toEqual([]);
+      await nouvelleVersion(documentId);
+    } finally {
+      FOLDER_ID.hasSerial = avant;
+    }
+  });
+
+  it('dossier jamais reconnu, puis version enregistrée de nouveau sous le même nom : un changement de dossier l’emporte', async () => {
+    const id = (await produire()).document.item.id;
+    partage.muetA = 'publish';
+    await refus(nouvelleVersion(id));
+    // Un autre dossier est à la même place, avec les mêmes documents.
+    cpSync(shared, `${shared}-copie`, { recursive: true });
+    renameSync(shared, `${shared}-avant`);
+    renameSync(`${shared}-copie`, shared);
+    await retour();
+    expect(carnet()).toHaveLength(1);
+    await nouvelleVersion(id);
+    expect(carnet()).toHaveLength(1);
+    const versions = (await app.call('documents.get', { documentId: id })).versions;
+    expect(versions).toHaveLength(2);
+    const ailleurs = join(env.root, 'ailleurs');
+    mkdirSync(ailleurs);
+    expect(await app.call('documents.setFolder', { folderPath: ailleurs })).toMatchObject({ folder: ailleurs, missing: 0 });
+    const ensuite = (await app.call('documents.get', { documentId: id })).versions;
+    expect(ensuite.map((v) => [v.fileName, v.intact])).toEqual(versions.map((v) => [v.fileName, true]));
+  });
+
+  it('projet déplacé après une coupure : l’enregistrement coupé est réglé d’abord, sinon le déplacement attend', async () => {
+    const doc = (await produire()).document;
+    const redige = readFileSync(doc.workingPath!);
+    Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+    await refus(nouvelleVersion(doc.item.id));
+    Object.assign(partage, { muetA: null, faitQuandMeme: false });
+    partage.retour();
+    const dossier = join(env.root, 'projet');
+    mkdirSync(dossier);
+    const tenu = vi.spyOn(pendingWritesOf(app.requireSession()), 'reachable').mockReturnValue(false);
+    expect((await refus(app.call('projectfolder.move', { projectId, folderPath: dossier }))).message).toMatch(/enregistrement coupé attend encore/);
+    expect(readdirSync(dossier)).toEqual([]);
+    tenu.mockRestore();
+    await app.call('projectfolder.move', { projectId, folderPath: dossier });
+    expect(carnet()).toEqual([]);
+    const { workingPath, workingCopy } = await app.call('documents.get', { documentId: doc.item.id });
+    expect(workingPath!.startsWith(dossier)).toBe(true);
+    expect(workingCopy).toBe('unchanged');
+    expect(readFileSync(workingPath!).equals(redige)).toBe(true);
   });
 
   it('dossier du document effacé par quelqu’un : la ligne n’attend pas pour rien', async () => {

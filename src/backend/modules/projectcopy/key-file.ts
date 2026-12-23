@@ -115,6 +115,11 @@ export class ProjectKeyring {
   ids(): string[] {
     return [...this.#keys.keys()];
   }
+  /** Même trousseau, avec une clé neuve qui ferme désormais ; les autres lisent encore. */
+  successor(): ProjectKeyring {
+    const keyId = randomUUID();
+    return new ProjectKeyring(this.folderId, this.projectId, keyId, new Map([[keyId, randomBytes(KEY_BYTES)], ...this.#keys]));
+  }
   /** Lit aussi ce que ferment les clés de `other` ; une clé tenue des deux côtés garde la valeur d'ici. */
   reading(other: ProjectKeyring): ProjectKeyring {
     return new ProjectKeyring(this.folderId, this.projectId, this.keyId, new Map([...other.#keys, ...this.#keys]));
@@ -248,11 +253,11 @@ export const resealedForWorkspace = (file: ProjectKeyFile, ring: ProjectKeyring,
 
 /**
  * Clé neuve, sans mot de passe ; les anciennes, enfermées par elle, lisent encore ce qu'elles ont fermé. `keep` : n'en garder que les plus
- * récentes, au lieu de refuser quand la place manque.
+ * récentes, au lieu de refuser quand la place manque. `next` : trousseau dont la clé neuve a déjà servi.
  */
-export function renewedKeyFile(file: ProjectKeyFile, ring: ProjectKeyring, to: { projects: ProjectsKey; sheet: RecoveryRecipient | null }, keep?: number): { file: ProjectKeyFile; ring: ProjectKeyring } {
-  const key = randomBytes(KEY_BYTES);
-  const head = { folderId: file.folderId, projectId: file.projectId, keyId: randomUUID() };
+export function renewedKeyFile(file: ProjectKeyFile, ring: ProjectKeyring, to: { projects: ProjectsKey; sheet: RecoveryRecipient | null }, keep?: number, next = ring.successor()): { file: ProjectKeyFile; ring: ProjectKeyring } {
+  const key = next.key();
+  const head = { folderId: file.folderId, projectId: file.projectId, keyId: next.keyId };
   const envelopes = { workspace: workspaceEnvelope(head, key, to.projects), recovery: recoveryEnvelope(head, key, to.sheet), password: null };
   // Celle d'aujourd'hui d'abord, puis de la plus récente à la plus ancienne.
   const previous = closePrevious(head, key, ring.ids().slice(0, keep).map((id) => [id, ring.key(id)]));

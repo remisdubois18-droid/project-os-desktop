@@ -136,8 +136,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   en ligne ; sans passage vert des « Parcours d'écran » sur ce commit, il demande confirmation (`POS_REMISE_SANS_PARCOURS=1`
   pour passer outre). Il publie ensuite l'étiquette `v<version>`, qui lance la fabrication des deux installateurs sur
   GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
-  de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication pas encore
-  essayé sur GitHub : un essai (« Run workflow » sur main) avant la première remise.
+  de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication
+  essayé le 23/12/2026 sur `main` (85e76d5df, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
 - Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
