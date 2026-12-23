@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NameStatus } from '../../../core/contracts/api/core';
 import type { ProjectRelayView } from '../../../core/contracts/api/projectfile';
+import { RELAY_FILE_PENDING_TEXT } from '../../../core/domain/relay-text';
 import { call, toApiError } from '../../api/client';
 import { Badge, Button, Spinner } from '../../components/ui';
 import { MotiveDialog, type MotiveDialogMode } from './MotiveDialog';
@@ -40,7 +41,7 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
     }
   }, [pending, relays]);
 
-  const done = (action: RelayAction, relay: ProjectRelayView, extra: { until?: string | null; returnedTo?: string | null; warnings?: string[] }): void => {
+  const done = (action: RelayAction, relay: ProjectRelayView, extra: { until?: string | null; returnedTo?: string | null; warnings?: string[]; filePending?: boolean }): void => {
     setResult(actionResultView(action, relay.projectName, extra));
     setError(null);
     reload();
@@ -60,7 +61,7 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
     try {
       if (name && !name.confirmed && !(await confirmName())) return;
       const back = await call('projectfile.handBack', { projectId: r.projectId, plain: true });
-      done('handBack', r, { returnedTo: back.returnedTo, warnings: back.warnings });
+      done('handBack', r, { returnedTo: back.returnedTo, warnings: back.warnings, filePending: back.filePending === true });
     } catch (e) {
       refused(e);
     } finally {
@@ -75,7 +76,7 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
     try {
       if (pending.action === 'reclaim') {
         const r = await call('projectfile.reclaim', { projectId: pending.relay.projectId, motive: value });
-        done('reclaim', pending.relay, { warnings: r.warnings });
+        done('reclaim', pending.relay, { warnings: r.warnings, filePending: pending.relay.filePending === true });
       } else {
         const r = await call('projectfile.extend', { projectId: pending.relay.projectId, until: value });
         done('extend', pending.relay, { until: r.until, warnings: r.warnings });
@@ -111,7 +112,7 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
                 </div>
                 {relayDetailLine(v) !== '' && <div className="muted">{relayDetailLine(v)}</div>}
                 {relayRedoNote(r, isLatest(r)) !== null && <div className="muted">{relayRedoNote(r, isLatest(r))}</div>}
-                {r.role === 'gave' && r.state === 'open' && !r.fileWritten && <div className="muted">Le fichier de ce don n’a pas été écrit : choisissez « Reprendre la main » pour le refaire.</div>}
+                {r.role === 'gave' && r.state === 'open' && !r.fileWritten && <div className="muted">{r.filePending ? RELAY_FILE_PENDING_TEXT : 'Le fichier de ce don n’a pas été écrit : choisissez « Reprendre la main » pour le refaire.'}</div>}
                 <div className="sharing-actions">
                   {relayActions(r, isLatest(r)).map((a) => (
                     <Button

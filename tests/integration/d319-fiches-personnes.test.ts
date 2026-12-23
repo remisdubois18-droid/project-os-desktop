@@ -26,9 +26,13 @@ const bridge = {
 type Me = { name: string; accountId: string | null };
 let loadMyWork: (resolveMe?: () => Promise<Me | null>) => Promise<{ projects: { project: { name: string }; mine?: { itemIds: string[] } }[] }>;
 let currentPerson: () => Promise<Me | null>;
+/** Ici on écrit au serveur sans passer par l'écran, qui oublierait ses lectures communes (RCI-06). */
+let forgetSharedReads: () => void;
 const MY_WORK = '../../src/renderer/features/my-work/data';
+const SHARED_READS = '../../src/renderer/api/shared-reads';
 beforeAll(async () => {
   ({ loadMyWork, currentPerson } = (await import(MY_WORK)) as never);
+  ({ forgetSharedReads } = (await import(SHARED_READS)) as never);
 });
 
 let env: TestEnv | undefined;
@@ -147,12 +151,14 @@ describe('D-319 : un champ « personne » porte le nom exact d’une fiche', () 
     expect(await ids()).toEqual([mine1.id, mine2.id].sort());
     const fiche = (await a.call('people.list')).people.find((p) => p.me)!;
     await a.call('people.rename', { id: fiche.id, name: 'Rémi Nouveau Nom' });
+    forgetSharedReads();
     expect(await listed(a)).toEqual(expect.arrayContaining([['Rémi Nouveau Nom', true]]));
     expect(await currentPerson()).toEqual({ name: 'Rémi Nouveau Nom' });
     expect(await ids()).toEqual([mine1.id, mine2.id].sort());
     // Choisir une autre fiche « moi » : la marque la suit.
     const claire = (await a.call('people.list')).people.find((p) => p.name === 'Claire')!;
     expect((await a.call('people.setMe', { id: claire.id })).people.filter((p) => p.me).map((p) => p.name)).toEqual(['Claire']);
+    forgetSharedReads();
     expect((await ids()).length).toBe(1);
   });
 });

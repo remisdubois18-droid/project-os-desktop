@@ -11,12 +11,13 @@ import { CATEGORY_LABELS } from '../../../core/domain/conditions';
 import { compareWorkflow, completeWorkflow, insertForm, insertWorkflow, type InsertResult } from '../../../core/packs/insert';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 import { TemplateRefs } from './ElementPacksPage';
 
 function usePacks() {
-  return useQuery(() => call('packs.list'), []);
+  return useQuery(() => call('packs.list'), [], exceptProjectContent);
 }
 
 function PackPicker({ id, value, onChange, filter }: { id: string; value: string; onChange: (v: string) => void; filter: (p: { counts: PackDetail['counts'] }) => boolean }) {
@@ -40,8 +41,8 @@ function PackPicker({ id, value, onChange, filter }: { id: string; value: string
 
 function usePack(value: string) {
   const [key, version] = value ? value.split('@') : ['', ''];
-  const detail = useQuery(() => (key ? call('packs.get', { key, version: version! }) : Promise.resolve(null)), [key, version]);
-  const refs = useQuery(() => (key ? call('packs.resolveTemplates', { key, version: version! }) : Promise.resolve([])), [key, version]);
+  const detail = useQuery(() => (key ? call('packs.get', { key, version: version! }) : Promise.resolve(null)), [key, version], exceptProjectContent);
+  const refs = useQuery(() => (key ? call('packs.resolveTemplates', { key, version: version! }) : Promise.resolve([])), [key, version], exceptProjectContent);
   return { detail: detail.data ?? null, error: detail.error, refs: refs.data };
 }
 

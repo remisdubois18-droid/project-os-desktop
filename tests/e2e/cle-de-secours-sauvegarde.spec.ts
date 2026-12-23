@@ -7,7 +7,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 import { tabUntilFocused } from './helpers/keyboard';
@@ -33,6 +33,23 @@ async function browse(app: ElectronApplication, dialog: Locator, path: string): 
   }, path);
   await dialog.getByRole('button', { name: 'Parcourir…' }).first().click();
 }
+/**
+ * La vérification suivante répond comme pour une copie automatique du même poste : enveloppe ouverte par le coffre, clé de l'espace absente.
+ * Une vraie copie de ce genre demande une mise à jour de l'espace ; la réponse elle-même est essayée dans `cle-de-secours-sauvegarde.test.ts`.
+ */
+const nextAsksWorkspaceKey = (app: ElectronApplication, sheet: { mark: string; createdAt: string }) =>
+  app.evaluate(
+    ({ ipcMain }, [channel, recoverySheet]) => {
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (event: unknown, payload: unknown) => Promise<unknown>> })._invokeHandlers;
+      const original = handlers.get(channel)!;
+      handlers.set(channel, async (event, payload) => {
+        if ((payload as { method?: string }).method !== 'backup.inspect') return original(event, payload);
+        handlers.set(channel, original);
+        return { ok: false, error: { code: 'WORKSPACE_KEY_NEEDED', message: 'Clé absente (essai)', details: { wrongPassword: false, passwordSet: true, recoverySheet } } };
+      });
+    },
+    [IPC_INVOKE_CHANNEL, sheet] as const,
+  );
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const noOverflow = (page: Page) =>
   page.evaluate<number>(`Math.max(...[document.documentElement, ...document.querySelectorAll('.modal-body')].map((e) => e.scrollWidth - e.clientWidth))`);
@@ -93,6 +110,24 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
     await expect(forgotten).toContainText('elle ne s’ouvre qu’avec son mot de passe');
     await expect(dialog.getByRole('button', { name: 'J’ai ma clé de secours' })).toHaveCount(0);
     await shot(page, 'cle-secours-sauvegarde-02-avant-la-cle');
+
+    await browse(app, dialog, after);
+    // Revenir au mot de passe : le curseur y est, et la feuille reste proposée.
+    await forgotten.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+    await dialog.getByRole('button', { name: 'J’ai ma clé de secours' }).click();
+    await dialog.getByRole('button', { name: 'Revenir au mot de passe' }).click();
+    await expect(dialog.getByLabel('Mot de passe de la sauvegarde')).toBeFocused();
+
+    // Copie dont l'espace demande son mot de passe : la feuille est proposée là aussi, et l'on peut en revenir.
+    await nextAsksWorkspaceKey(app, { mark, createdAt: new Date().toISOString() });
+    await browse(app, dialog, after);
+    await expect(dialog.getByLabel('Mot de passe de l’espace sauvegardé')).toBeVisible();
+    await forgotten.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+    await expect(forgotten).toContainText(mark);
+    await dialog.getByRole('button', { name: 'J’ai ma clé de secours' }).click();
+    await expect(dialog.getByLabel('Mot de passe de l’espace sauvegardé')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Revenir au mot de passe' }).click();
+    await expect(dialog.getByLabel('Mot de passe de l’espace sauvegardé')).toBeFocused();
 
     await browse(app, dialog, after);
     if ((await forgotten.getByRole('button', { name: 'Mot de passe oublié ?' }).getAttribute('aria-expanded')) === 'false') {

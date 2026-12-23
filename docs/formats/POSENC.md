@@ -114,11 +114,13 @@ Le premier message n'aide pas à deviner un mot de passe : qui a le fichier peut
   - La feuille est lue dans l'instantané de la base, jamais dans le fichier de clé de l'espace, qui se modifie (D-489).
   - Contexte de l'enveloppe : format `project-os/encrypted:posbackup`, `workspaceId`, et le sel du fichier comme identifiant de clé. Une
     enveloppe d'un autre fichier, du fichier de clé ou d'un dossier de projet ne s'ouvre pas à sa place.
-  - La preuve de la feuille n'est pas dans l'en-tête. Sans elle, personne ne peut fabriquer une sauvegarde que la feuille ouvrirait.
+  - La preuve de la feuille n'est pas dans l'en-tête. Sans elle, personne ne peut fabriquer une enveloppe que la feuille ouvrirait. Un
+    fichier non chiffré, lui, est refusé dès que des mots sont donnés (`sheetRefused: 'plain'`).
   - L'enveloppe est liée à chaque bloc par l'AAD, comme toute l'en-tête : la retirer ou la changer rend le fichier illisible. Elle ne
     s'ajoute donc jamais à une sauvegarde déjà faite, et une feuille refaite n'ouvre pas les sauvegardes d'avant.
   - Refus (`VALIDATION`) : `details.sheetRefused` vaut `none` (pas d'enveloppe) ou `wrong` (autre feuille ; `details.sheet` dit laquelle) ;
     `details.damaged` si la feuille est la bonne et le fichier non. Sans mot de passe ni mots, `details.sheet` dit quelle feuille l'ouvre.
+  - Si la note de la base n'est pas lisible par cette version, la sauvegarde se fait quand même, sans enveloppe.
   - En clair dans l'en-tête : la clé publique, la date de la feuille et l'identifiant de l'espace. Deux sauvegardes se reconnaissent donc
     comme venant du même espace, sans rien dire de leur contenu.
 - **Instantanés internes** (état initial d'un point de synchronisation, transport hébergement) : produits en
@@ -132,4 +134,4 @@ passe (ou la clé référencée par `keyId` présente dans le coffre). La distin
 (JSON `{"format":"project-os/encrypted"`).
 
 Le bloc `recovery` ne change pas la version : une application qui ne le connaît pas l'ignore et ouvre le fichier avec son mot de passe
-(vérifié avec le code de la 0.9.0). Un bloc non reconnu, écrit par une version suivante, est ignoré de même.
+(vérifié avec le lecteur de la 0.9.0, qui refuse ensuite, comme toute sauvegarde plus récente que lui, les données de l'espace). Un bloc non reconnu, écrit par une version suivante, est ignoré de même.

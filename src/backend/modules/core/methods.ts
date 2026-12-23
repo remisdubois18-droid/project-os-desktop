@@ -3,7 +3,8 @@
  * publication versionnée et immuable (UC-04, UC-13 ; invariant « publication sans modification
  * silencieuse des projets existants »).
  */
-import { lstatSync, readFileSync } from 'node:fs';
+import { isMissingFact, lstatSync, readFileSync } from '../../util/fs';
+import { isSilent } from '../../util/temp-files';
 import { withAnalysesTabOnCopy } from '../../../core/analyses/config';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
@@ -803,7 +804,12 @@ export class MethodService {
       let bytes: Buffer | null = null;
       try {
         bytes = lstatSync(path).isFile() ? readFileSync(path) : null;
-      } catch {
+      } catch (e) {
+        if (isMissingFact(e)) throw e;
+        if (isSilent(e)) {
+          issues.push({ path: `deliverables[${index}]`, message: `${where} n’a pas pu être contrôlé : le dossier des documents ne répond pas. Rétablissez l’accès, puis réessayez.` });
+          continue;
+        }
         bytes = null;
       }
       if (bytes === null) {
