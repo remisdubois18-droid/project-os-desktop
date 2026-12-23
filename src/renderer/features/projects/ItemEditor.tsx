@@ -56,7 +56,11 @@ import { itemFieldMarks } from '../registry';
 import { heldMessages, issuePlace, messagesByPlace, missingLeadText } from './item-issues';
 import { MoreHelp } from '../../components/MoreHelp';
 import { NavigationContext } from '../../shell/navigation';
+import { Avatar } from '../../components/Avatar';
+import { overdueIds } from '../../components/overdue';
+import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
 import './item-editor-lead.css';
+import './item-sheet.css';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -225,6 +229,9 @@ export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, o
   return <RelatedItemsView entries={related.entries} decisions={related.decisions} failed={!!links.error} onOpen={onOpenItem} onShowDecisions={onShowDecisions} />;
 }
 
+/** Où la personne écrit dans la fiche : le titre, puis le formulaire. */
+const ITEM_FIELDS = '#item-title, #item-form';
+
 /** Événements lus pour la section « Historique » ; les séries de modifications y sont regroupées. */
 const ITEM_HISTORY_PAGE = 200;
 
@@ -377,7 +384,7 @@ export function ItemEditor({
     }
     // Échap depuis un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active.closest('#item-form')) active.blur();
+    if (active instanceof HTMLElement && active.closest(ITEM_FIELDS)) active.blur();
     const now = engine.snapshot();
     if (!now.dirty && !now.failure) {
       onClose();
@@ -394,6 +401,7 @@ export function ItemEditor({
 
   // Archiver (T4a) : la carte du tableau Kanban du projet, s'il y en a un.
   const kanbanView = method.definition.views.find((v) => v.kind === 'kanban');
+  const itemLabels = useItemLabels(projectId, !!item && kanbanView?.typeKeys.includes(item.typeKey) === true);
   // NOV-11 (audit du 21/12) : une seule erreur, sous le champ à corriger ; le cadre du haut ne sert plus qu'à ce qui n'a pas de champ.
   const issues = !type ? new Map<string, string>() : engine ? heldMessages(type, auto.held, ruleErrors) : messagesByPlace(type, error?.issues ?? [], ruleErrors);
   const looseRules = type ? ruleErrors.filter((e) => issuePlace(type, e.path) === null) : [];
@@ -452,6 +460,10 @@ export function ItemEditor({
     } finally {
       inFlight.current = false;
     }
+  };
+
+  const countStroke = () => {
+    strokes.current += 1;
   };
 
   /** Entrée dans un champ d'une ligne d'une fiche existante : la saisie s'enregistre, le curseur reste. Sans bouton d'envoi, le navigateur n'en fait rien. */
@@ -540,7 +552,7 @@ export function ItemEditor({
   const undo = async () => {
     const key = await engine?.undo();
     const at = document.activeElement;
-    if (key && (!at || at === document.body || !at.closest('#item-form'))) focusField(itemControlId(key));
+    if (key && (!at || at === document.body || !at.closest(ITEM_FIELDS))) focusField(itemControlId(key));
   };
 
   const remove = async () => {
@@ -588,11 +600,20 @@ export function ItemEditor({
   const leadKeys = [...new Set([type.roles?.assignee, type.roles?.due].filter((k): k is string => !!k))];
   const leadFields = leadKeys.map((k) => type.fields.find((f) => f.key === k)).filter((f): f is NonNullable<typeof f> => !!f);
   const leadSet = new Set(leadFields.map((f) => f.key));
-  const restSections = formSections(type)
-    .map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }))
+  // Frise (D-514) : une information courte est une case sous le statut ; un texte long vient après. Les sections nommées de la méthode
+  // restent telles quelles.
+  const isLong = (f: FieldDef) => f.type === 'longtext' || f.type === 'multienum';
+  const sections = formSections(type).map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }));
+  const tileFields = [...leadFields, ...sections.filter((section) => section.label === null).flatMap((section) => section.fields.filter((f) => !isLong(f)))];
+  const restSections = sections
+    .map((section) => (section.label === null ? { ...section, fields: section.fields.filter(isLong) } : section))
     .filter((section) => section.fields.length > 0);
-  const renderField = (f: FieldDef) => (
-    <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''} {...frame(`fields.${f.key}`)}>
+  const late = !!item && !item.deletedAt && overdueIds(method.definition, [item]).has(item.id);
+  const renderField = (f: FieldDef, _at?: number, all?: readonly FieldDef[]) => {
+    const tile = all === tileFields;
+    const person = tile && f.type === 'person' && f.key === type.roles?.assignee && typeof currentValues[f.key] === 'string' ? String(currentValues[f.key]) : '';
+    return (
+    <div key={f.key} className={tile ? `item-tile${person ? ' has-avatar' : ''}` : isLong(f) ? 'span-2' : ''} {...frame(`fields.${f.key}`)}>
       <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(f)} error={issues.get(`fields.${f.key}`)}>
         {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
           <DescriptionField
@@ -614,10 +635,13 @@ export function ItemEditor({
           />
         )}
       </FormField>
+      {person && <Avatar name={person} />}
+      {tile && late && f.key === type.roles?.due && typeof item.fields[f.key] === 'string' && <LateDays due={String(item.fields[f.key])} />}
       {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
       {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
     </div>
-  );
+    );
+  };
 
   /** Encarts des modules à un emplacement de la fiche. */
   const marks = (placement: 'status' | undefined) =>
@@ -626,7 +650,15 @@ export function ItemEditor({
       .filter((m) => m.placement === placement)
       .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, openItem: onOpenItem } } : {}) })}</div>);
 
-  const heading = target.mode === 'create' ? `${type.label} — création` : item ? `${item.ref} — ${item.title}` : type.label;
+  const heading = target.mode === 'create' ? `${type.label} — création` : item ? (
+      // Le titre est écrit en grand juste dessous : ici, la référence seule se voit ; le nom lu de la fenêtre reste entier.
+      <>
+        {item.ref}
+        <span className="sr-only"> — {item.title}</span>
+      </>
+    ) : (
+      type.label
+    );
 
   // Champs et gestes d'écriture inactifs : projet en lecture, ou élément supprimé (rien ne s'y enregistre).
   const writable = !readOnly && !item?.deletedAt;
@@ -711,83 +743,18 @@ export function ItemEditor({
       {item && <DeletedItemBanner item={item} project={deletedProject} busy={restoring.busyId === item.id} onRestore={() => void restoreHere()} />}
       {restoring.error && <ErrorBanner error={restoring.error} />}
       <div className="editor">
-        <form
-          id="item-form"
-          className="editor-main"
-          noValidate={engine !== null}
-          onSubmit={(e) => void submit(e)}
-          onKeyDown={saveOnEnter}
-          onInput={() => {
-            strokes.current += 1;
-          }}
-        >
-          {/* Aide au bon endroit (UI-05) : risques et lignes budgétaires — probabilité, impact, prévu, engagé,
-              réalisé. Le dialogue se superpose à la fiche ; la saisie en cours n'est ni perdue ni modifiée. */}
-          {fieldsHelpApplies(type) && (
-            <p className="fields-help-link">
-              <button type="button" className="link-button" onClick={() => setFieldsHelpOpen(true)}>
-                {FIELDS_HELP_TITLE}
-              </button>
-            </p>
-          )}
-          {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
-          <fieldset className="item-read-only-frame" disabled={!writable}>
-          {(looseRules.length > 0 || ruleCheck.warnings.length > 0) && (
-            <div className="rule-panel" role="status" aria-live="polite">
-              {looseRules.map((e) => (
-                <div key={e.path} className="rule rule-error">
-                  <strong>À corriger :</strong> {e.message}
-                </div>
-              ))}
-              {ruleCheck.warnings.map((w) => (
-                <div key={w.path} className="rule rule-warning">
-                  <strong>À vérifier :</strong> {w.message}
-                </div>
-              ))}
-            </div>
-          )}
-          {/* D-373 : focus initial dans le titre (data-autofocus), même quand le lien d'aide des champs (risques, budget) le précède. */}
-          <div {...frame('title')}>
-            <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>
-              <input id="item-title" value={currentTitle} onChange={(e) => change('title', e.target.value)} maxLength={500} required data-autofocus />
-            </FormField>
-          </div>
-          {method.definition.phases.length > 0 && (
-            <div {...frame('phase')}>
-              {/* F1 (UX-R01) : la règle du jalon est dépliée à la demande. */}
-              <FormField label="Étape" htmlFor="item-phase" error={issues.get('phase')} hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
-                <select
-                  id="item-phase"
-                  value={phaseEdit === undefined ? (item ? item.phase ?? '' : '') : phaseEdit ?? ''}
-                  onChange={(e) => change('phase', e.target.value || null)}
-                >
-                  <option value="">{target.mode === 'create' ? '(étape en cours)' : '—'}</option>
-                  {method.definition.phases.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+        <div className="editor-main">
+          {/* D-373 : focus initial dans le titre (data-autofocus). Hors du formulaire, qu'il précède avec le statut : `form` l'y rattache. */}
+          <div className={item ? 'item-title' : 'item-title is-new'} onInput={countStroke}>
+            <div {...frame('title')}>
+              <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>
+                <ItemTitleField id="item-title" value={currentTitle} onChange={(v) => change('title', v)} disabled={!writable} onEnter={() => (engine ? void engine.flush() : (document.getElementById('item-form') as HTMLFormElement | null)?.requestSubmit())} />
               </FormField>
-              <MoreHelp label="Quel jalon compte l’élément ?" testId="item-phase-more">
-                <p>{PHASE_FIELD_HINT}</p>
-              </MoreHelp>
             </div>
-          )}
-          {/* NOV-10 point 3, ERG-03 (audit du 21/12) : responsable et échéance juste sous le titre (rôles de la méthode). */}
-          {leadFields.length > 0 && (
-            <div className="form-grid item-lead-fields" data-testid="item-lead-fields">
-              {leadFields.map(renderField)}
-            </div>
-          )}
-          <FormSections sections={restSections} hasError={(f) => issues.has(`fields.${f.key}`)} renderField={renderField} />
-          </fieldset>
-        </form>
-        {item && (
-          <aside className="editor-side" aria-label="Statut et historique">
-            {workflow && (
-              <section>
-                <h3>Statut</h3>
+          </div>
+            {item && workflow && (
+              <section className="item-status" aria-label="Statut">
+                <div className="item-status-row">
                 <p className="state-now" tabIndex={-1} ref={stateNow} data-testid="item-state-now">
                   <span className="sr-only">Statut actuel : </span>
                   <StateBadge workflow={workflow} state={item.state} />
@@ -825,6 +792,7 @@ export function ItemEditor({
                     ))}
                   </div>
                 )}
+                </div>
                 {pendingTransition && (
                   <div className="comment-box">
                     <FormField
@@ -852,36 +820,117 @@ export function ItemEditor({
                     </Button>
                   </div>
                 )}
+                {findState(workflow, item.state)?.blocked && <ItemBlockedBox item={item} events={history.data} />}
               </section>
             )}
             {/* ERG-12 : encarts des modules juste après le statut (traitement d'un risque). */}
             {marks('status')}
-            {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
+            {item && type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
+        <form
+          id="item-form"
+          className="editor-form"
+          noValidate={engine !== null}
+          onSubmit={(e) => void submit(e)}
+          onKeyDown={saveOnEnter}
+          onInput={countStroke}
+        >
+          {/* Aide au bon endroit (UI-05) : risques et lignes budgétaires — probabilité, impact, prévu, engagé,
+              réalisé. Le dialogue se superpose à la fiche ; la saisie en cours n'est ni perdue ni modifiée. */}
+          {fieldsHelpApplies(type) && (
+            <p className="fields-help-link">
+              <button type="button" className="link-button" onClick={() => setFieldsHelpOpen(true)}>
+                {FIELDS_HELP_TITLE}
+              </button>
+            </p>
+          )}
+          {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
+          <fieldset className="item-read-only-frame" disabled={!writable}>
+          {(looseRules.length > 0 || ruleCheck.warnings.length > 0) && (
+            <div className="rule-panel" role="status" aria-live="polite">
+              {looseRules.map((e) => (
+                <div key={e.path} className="rule rule-error">
+                  <strong>À corriger :</strong> {e.message}
+                </div>
+              ))}
+              {ruleCheck.warnings.map((w) => (
+                <div key={w.path} className="rule rule-warning">
+                  <strong>À vérifier :</strong> {w.message}
+                </div>
+              ))}
+            </div>
+          )}
+          {/* NOV-10 point 3, ERG-03 (audit du 21/12) : responsable et échéance en tête (rôles de la méthode) ; puis les autres informations courtes. */}
+          <div className="item-tiles" data-testid="item-lead-fields">
+            {tileFields.map(renderField)}
+            {method.definition.phases.length > 0 && (
+              <div className="item-tile" {...frame('phase')}>
+                <FormField label="Étape" htmlFor="item-phase" error={issues.get('phase')} hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
+                <select
+                  id="item-phase"
+                  value={phaseEdit === undefined ? (item ? item.phase ?? '' : '') : phaseEdit ?? ''}
+                  onChange={(e) => change('phase', e.target.value || null)}
+                >
+                  <option value="">{target.mode === 'create' ? '(étape en cours)' : '—'}</option>
+                  {method.definition.phases.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                </FormField>
+              </div>
+            )}
+            {item && kanbanView?.typeKeys.includes(item.typeKey) && <ItemLabels item={item} state={itemLabels.state} onEdit={writable ? () => itemLabels.setOpen(true) : undefined} />}
+          </div>
+          {/* F1 (UX-R01) : la règle du jalon est dépliée à la demande. */}
+          {method.definition.phases.length > 0 && (
+            <MoreHelp label="Quel jalon compte l’élément ?" testId="item-phase-more">
+              <p>{PHASE_FIELD_HINT}</p>
+            </MoreHelp>
+          )}
+          <FormSections sections={restSections} hasError={(f) => issues.has(`fields.${f.key}`)} renderField={renderField} />
+          </fieldset>
+        </form>
+        {item && (
+          <div className="item-content">
             {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && (
               <fieldset className="item-read-only-frame" disabled={!!readOnly}>
                 <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />
               </fieldset>
             )}
-            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-              <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
-            </fieldset>
             {/* Relecture du 21/12 : parent et sous-éléments restent visibles (une information, pas un geste rare). */}
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
-            {/* NOV-17, ERG-03 (audit du 21/12) : gestes rares sous un seul « Plus d'options », replié — copier, garder comme modèle,
-                automatismes, répétition. Archiver suit plus bas, avec « Terminé ». */}
-            <details className="item-more" data-testid="item-more">
-              <summary>Plus d’options</summary>
-              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-                <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
-              </fieldset>
-              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-                <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-                <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-              </fieldset>
-            </details>
-            <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
+          </div>
+        )}
+        </div>
+        {item && (
+          <aside className="editor-side" aria-label="Commentaires et historique">
+            <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
+            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+              <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
+            </fieldset>
+            {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
+            {marks(undefined)}
+            <section>
+              <h3>Historique</h3>
+              {history.error && <ReadFailed what="l’historique de l’élément" error={history.error} onRetry={history.reload} stale={!!history.data} testId="historique-non-lu" />}
+              {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
+              <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key, itemsById)} />
+            </section>
+            <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
+            <ItemArchiveSection
+              item={item}
+              kanbanViewKey={kanbanView?.key ?? null}
+              inKanban={kanbanView?.typeKeys.includes(item.typeKey) === true}
+              projectId={projectId}
+              copy={false}
+              onArchived={() => {
+                requestClose();
+                focusBoardFallback();
+              }}
+            />
             <section>
               <h3>Provenance</h3>
               <p className="small">
@@ -918,31 +967,23 @@ export function ItemEditor({
               </p>
               <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
             </section>
-            {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
-            {marks(undefined)}
-            {/* UX-N08 (C5) : « Statut » en tête de la colonne ; « Terminé » et « Archiver » en bas, après l'historique. */}
-            <section>
-              <h3>Historique</h3>
-              {history.error && <ReadFailed what="l’historique de l’élément" error={history.error} onRetry={history.reload} stale={!!history.data} testId="historique-non-lu" />}
-              {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
-              <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key, itemsById)} />
-            </section>
-            <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
-            <ItemArchiveSection
-              item={item}
-              kanbanViewKey={kanbanView?.key ?? null}
-              inKanban={kanbanView?.typeKeys.includes(item.typeKey) === true}
-              projectId={projectId}
-              copy={false}
-              onArchived={() => {
-                requestClose();
-                focusBoardFallback();
-              }}
-            />
+            {/* NOV-17, ERG-03 (audit du 21/12) : gestes rares sous un seul « Plus d'options », replié — copier, garder comme modèle,
+                automatismes, répétition. En dernier dans la colonne. */}
+            <details className="item-more" data-testid="item-more">
+              <summary>Plus d’options</summary>
+              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+                <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
+              </fieldset>
+              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+                <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+                <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+              </fieldset>
+            </details>
           </aside>
         )}
       </div>
     </Modal>
+    {item && writable && <ItemLabelsDialog item={item} projectId={projectId} labels={itemLabels} />}
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
     {confirmExit && (
       <ConfirmClose

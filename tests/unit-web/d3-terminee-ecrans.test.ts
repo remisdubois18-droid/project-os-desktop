@@ -31,7 +31,7 @@ const def = {
 const item = { id: 'i1', ref: 'A-3', title: 'Peindre « le » mur', typeKey: 'carte', state: null, fields: {}, rev: 1 } as unknown as Item;
 
 const base: KanbanCardProps = {
-  item, def, stateLabels: {}, dragging: false, overdue: false, dropSpot: undefined, readOnly: false,
+  item, def, stateLabels: {}, dragging: false, overdue: false, today: '2026-12-23', dropSpot: undefined, readOnly: false,
   computedKeys: [], computed: undefined, onOpen: () => undefined, onDragStart: () => undefined, onDragEnd: () => undefined, onKeyDown: () => undefined,
 };
 const card = (o: Partial<KanbanCardProps> = {}) => renderToStaticMarkup(createElement('ul', null, createElement(KanbanCard, { ...base, ...o })));
@@ -212,7 +212,7 @@ describe('critère de filtre « Masquer les cartes terminées »', () => {
     expect(applyFilter(cardsOf, overdue, env([], ['a', 'b'])).map((c) => c.id)).toEqual(['a', 'b']);
   });
   it('le résumé du bandeau nomme le critère', () => {
-    const parts = { text: '', labels: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false };
+    const parts = { text: '', labels: [], noLabel: false, people: [], noPerson: false, overdue: false, today: '2026-12-23', thisWeek: false };
     expect(filterSummary({ ...parts, hideDone: true })).toBe('cartes terminées masquées');
     expect(filterSummary({ ...parts, text: 'toit', hideDone: true })).toBe('texte « toit » · cartes terminées masquées');
     expect(filterSummary(parts)).toBe('');

@@ -1,0 +1,94 @@
+/** Parties de la fiche d'un élément (Frise, D-514) : titre en grand, ce qui bloque, étiquettes. */
+import { useState, type KeyboardEvent } from 'react';
+import type { LabelState } from '../../../core/contracts/api/labels';
+import type { HistoryEvent, Item } from '../../../core/contracts/entities';
+import { dayNumber, toIsoDate } from '../../../core/domain/dates';
+import { labelsOfItem } from '../../../core/domain/labels';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { shortDay } from '../../components/dates';
+import { Sign } from '../../components/icons';
+import { plural } from '../../components/text';
+import { KanbanLabelChips } from './views/KanbanLabelChips';
+import { KanbanLabelsDialog } from './views/KanbanLabelsDialog';
+import { daysInState } from './views/use-blocked-since';
+
+/** Titre : un champ qui revient à la ligne quand le texte est long. Entrée enregistre (ou crée) ; un retour à la ligne collé devient une espace. */
+export function ItemTitleField({ value, onChange, onEnter, ...rest }: { id: string; value: string; onChange: (value: string) => void; onEnter: () => void; disabled: boolean; 'aria-labelledby'?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }) {
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    onEnter();
+  };
+  return <textarea {...rest} className="item-title-field" form="item-form" rows={1} value={value} onChange={(e) => onChange(e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))} onKeyDown={onKeyDown} maxLength={500} required data-autofocus />;
+}
+
+/** Motif écrit au passage dans le statut actuel, s'il y en a un, et depuis combien de jours. */
+export function blockedReason(item: Pick<Item, 'id' | 'state'>, events: readonly HistoryEvent[], today: string): { text: string | null; at: string | null; days: number | null } {
+  const last = events.filter((e) => e.action === 'transitioned' && e.entityId === item.id).sort((a, b) => b.seq - a.seq)[0];
+  if (!last || last.changes[0]?.after !== item.state) return { text: null, at: null, days: null };
+  const data = last.data as { comment?: string; derogation?: { reason: string } } | null;
+  return { text: data?.comment ?? data?.derogation?.reason ?? null, at: last.at, days: daysInState([item], events, today).get(item.id) ?? null };
+}
+
+/** `events` absent (historique non lu) ou passage introuvable : le motif n'est pas connu, rien n'est affirmé. */
+export function ItemBlockedBox({ item, events }: { item: Item; events: readonly HistoryEvent[] | undefined }) {
+  const { text, at, days } = blockedReason(item, events ?? [], toIsoDate(new Date()));
+  return (
+    <div className="item-blocked" data-testid="item-blocked">
+      <h3>
+        <Sign kind="blocked" /> Ce qui bloque
+        {at !== null && days !== null && <span className="item-blocked-since">{days === 0 ? 'depuis aujourd’hui' : `depuis ${plural(days, 'jour', 'jours')}, le ${shortDay(toIsoDate(new Date(at)))}`}</span>}
+      </h3>
+      {at !== null && <p>{text ?? 'Aucun motif écrit. Vous pouvez le noter dans un commentaire.'}</p>}
+    </div>
+  );
+}
+
+/** « 12 j de retard », sous l'échéance. */
+export function LateDays({ due }: { due: string }) {
+  return <p className="item-late">{`${dayNumber(toIsoDate(new Date())) - dayNumber(due)} j de retard`}</p>;
+}
+
+const LABELS = 'Étiquettes';
+
+/** Étiquettes du projet pour la fiche. La fenêtre qui les change se rend hors du formulaire de la fiche : Entrée y crée ou renomme une étiquette. */
+export function useItemLabels(projectId: string, active: boolean) {
+  const q = useQuery<LabelState | null>(
+    () => (active ? call('label.get', { projectId }) : Promise.resolve(null)),
+    [projectId, active],
+    (n) => active && n.some((x) => x.entityKind === 'label' && x.projectId === projectId),
+  );
+  const [fresh, setFresh] = useState<{ from: LabelState | null | undefined; state: LabelState } | null>(null);
+  const [open, setOpen] = useState(false);
+  const state = (fresh && fresh.from === q.data ? fresh.state : q.data) ?? null;
+  return { state, open, setOpen, apply: (next: LabelState) => setFresh({ from: q.data, state: next }) };
+}
+
+export function ItemLabelsDialog({ item, projectId, labels }: { item: Item; projectId: string; labels: ReturnType<typeof useItemLabels> }) {
+  if (!labels.open || !labels.state) return null;
+  return <KanbanLabelsDialog item={item} projectId={projectId} state={labels.state} canEdit onClose={() => labels.setOpen(false)} onState={labels.apply} />;
+}
+
+export function ItemLabels({ item, state, onEdit }: { item: Item; state: LabelState | null; onEdit?: (() => void) | undefined }) {
+  // Lecture en échec : la case ne s'affiche pas, plutôt que de laisser croire à un élément sans étiquette.
+  if (!state) return null;
+  const labels = labelsOfItem(state.labels, state.assignments, item.id);
+  return (
+    <div className="item-tile" data-testid="item-labels">
+      <div className="form-field">
+        <span className="item-tile-name">{LABELS}</span>
+        <div className="item-tile-labels">
+          <KanbanLabelChips labels={labels} />
+          {onEdit && (
+            <button type="button" className="link-button" onClick={onEdit}>
+              {labels.length > 0 ? 'Modifier' : 'Ajouter'}
+              <span className="sr-only"> les étiquettes de {item.ref}</span>
+            </button>
+          )}
+          {!onEdit && labels.length === 0 && '—'}
+        </div>
+      </div>
+    </div>
+  );
+}

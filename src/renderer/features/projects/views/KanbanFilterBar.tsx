@@ -7,12 +7,14 @@
 import { useState, type ReactNode } from 'react';
 import { boardDoneSentence } from '../../../../core/domain/board-done';
 import type { LabelRecord } from '../../../../core/domain/labels';
+import { Avatar } from '../../../components/Avatar';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-filter.css';
 import { KanbanLabelChip } from './KanbanLabelChips';
 import {
   BANNER_CLEAR,
   FILTER_BUTTON,
+  PEOPLE_ROW,
   FILTER_CLEAR_ALL,
   FILTER_CLOSE,
   FILTER_DONE,
@@ -152,6 +154,20 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
           </SmallWindowGroup>
         )}
       </div>
+      {/* Frise (D-514) : une personne se choisit d'un clic ; le filtre est celui de la fenêtre « Filtrer ». */}
+      {!otherView && shared && people.length > 1 && (
+        <div className="kanban-people" role="group" aria-label={PEOPLE_ROW}>
+          <span className="small muted" aria-hidden="true">
+            {PEOPLE_ROW}
+          </span>
+          {people.map((p) => (
+            <button key={p} type="button" className="kanban-people-one" title={p} aria-pressed={filter.people.includes(p)} onClick={() => set({ people: toggle(filter.people, p, !filter.people.includes(p)) })}>
+              <Avatar name={p} />
+              <span className="sr-only">{p}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {keys && (
         <p className={keys.notice ? 'small muted' : 'sr-only'} role="status" data-testid="kanban-filter-notice">
           {keys.notice}

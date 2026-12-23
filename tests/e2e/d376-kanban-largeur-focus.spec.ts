@@ -2,7 +2,9 @@
  * D-376 (remarques de rémis après l'installation de la 0.9.1, 17/12/2026) — application assemblée :
  * 1) sur un grand écran, le Kanban prend toute la largeur de la zone de contenu (il n'en occupait qu'environ 60 %, la
  *    colonne « Annulée » était coupée à côté d'un vide) ;
- * 2) un clic sur une carte, hors de son titre, lui donne le focus : Alt + → la passe ensuite dans la colonne voisine.
+ * 2) un clic n'importe où sur la carte ouvre sa fiche (D-514) ; en se fermant, la fiche rend le focus à la carte : Alt + → la passe
+ *    ensuite dans la colonne voisine ;
+ * 3) le responsable se change depuis la carte, sans ouvrir la fiche (D-514).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -23,7 +25,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   ) as Promise<T>;
 }
 
-test('Kanban : toute la largeur sur un grand écran ; un clic sur la carte lui donne le focus pour Alt + flèches', async () => {
+test('Kanban : toute la largeur sur un grand écran ; un clic sur la carte ouvre la fiche et lui rend le focus ; responsable changé depuis la carte', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
@@ -37,6 +39,7 @@ test('Kanban : toute la largeur sur un grand écran ; un clic sur la carte lui d
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Projet large', methodKey: 'builtin.simple' });
     await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Préparer la recette', fields: { responsable: 'Camille Test' } });
+    await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Relire le plan', fields: { responsable: 'Élodie Petit' } });
     await page.keyboard.press('Escape');
     await ouvrirProjet(page, 'Projet large');
     await ongletProjet(page, 'Kanban', { exact: true });
@@ -63,15 +66,41 @@ test('Kanban : toute la largeur sur un grand écran ; un clic sur la carte lui d
       )
       .toBeGreaterThanOrEqual(97);
 
-    // 2) Clic sur la carte hors du titre (responsable) : focus sur la carte, pas de fiche ouverte.
-    // C5 (UI-N04) : la ligne des pastilles n'a plus de cadre à elle (`display: contents`) : clic sur la pastille du responsable.
-    await carte.locator('.kanban-card-meta > span:not(.kanban-card-step)').first().click();
-    await expect(carte.locator('.kanban-card-open')).toBeFocused();
+    // 3) Responsable : la liste s'ouvre sur la carte, la fiche reste fermée.
+    await carte.getByTestId('kanban-card-person').click();
+    await page.getByRole('menuitem', { name: 'Sans responsable' }).click();
+    await expect(carte.getByRole('button', { name: /^Choisir le responsable/ })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // 2) Clic sur la carte hors du titre : la fiche s'ouvre, puis rend le focus à la carte.
+    await carte.click({ position: { x: 60, y: 6 } });
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(carte.locator('.kanban-card-open')).toBeFocused();
     const colonneDe = () => page.locator('.kanban-col', { has: page.locator('.kanban-card', { hasText: 'Préparer la recette' }) }).getAttribute('aria-label');
     const avant = await colonneDe();
     await page.keyboard.press('Alt+ArrowRight');
     await expect.poll(colonneDe).not.toBe(avant);
+
+    // 4) Étiquettes depuis la fiche : Entrée crée l'étiquette (la fenêtre est hors du formulaire de la fiche).
+    await carte.click({ position: { x: 60, y: 6 } });
+    await page.getByTestId('item-labels').getByRole('button', { name: /^Ajouter/ }).click();
+    await page.locator('#kanban-label-new-name').fill('Urgent');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('item-labels')).toContainText('Urgent');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // 5) Filtre sur une personne, puis carte retirée à cette personne : elle quitte l'écran, le focus va à « Filtrer ».
+    await carte.getByTestId('kanban-card-person').click();
+    await page.getByRole('menuitem', { name: 'Camille Test' }).click();
+    await page.getByRole('group', { name: 'Voir les cartes de' }).getByRole('button', { name: /Camille Test/ }).click();
+    await carte.getByTestId('kanban-card-person').click();
+    await page.getByRole('menuitem', { name: 'Sans responsable' }).click();
+    await expect(carte).toHaveCount(0);
+    await expect(page.locator('.kanban-filter-open')).toBeFocused();
   } finally {
     await app.close();
   }

@@ -190,9 +190,11 @@ test('étiquettes au clavier seul : Tab, Entrée, Espace, flèches des couleurs,
   await api(page, 'label.attach', { itemId: items.find((i) => i.ref === 'A-2')!.id, labelId: urgent });
   await expect.poll(() => chipTexts(page, 'A-2')).toEqual(['Urgent']);
 
-  // Tab jusqu'au bouton de la carte, Entrée ouvre la fenêtre, Espace coche, Échap ferme, le focus revient au bouton.
+  // Tab jusqu'au responsable (D-514), puis au bouton « Étiquettes » de la carte, Entrée ouvre la fenêtre, Espace coche, Échap ferme, le focus revient au bouton.
   const button = card(page, 'A-1').getByTestId('kanban-labels-open');
   await card(page, 'A-1').locator('.kanban-card-open').focus();
+  await page.keyboard.press('Tab');
+  await expect(card(page, 'A-1').getByTestId('kanban-card-person')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(button).toBeFocused();
   await page.keyboard.press('Enter');

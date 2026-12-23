@@ -35,7 +35,7 @@ test('le focus reste dans la fiche après un changement de statut, et dans la fe
     await ouvrirProjet(page, 'Projet clavier');
     await ongletProjet(page, 'Actions', { exact: true });
     await page.getByText('Rédiger la note', { exact: true }).first().click();
-    const statut = page.getByRole('complementary', { name: 'Statut et historique' });
+    const statut = page.getByRole('region', { name: 'Statut', exact: true });
     const avant = await page.getByTestId('item-state-now').innerText();
     const bouton = statut.locator('.transitions button:not([disabled])').first();
     const libelle = (await bouton.innerText()).trim();
@@ -46,7 +46,7 @@ test('le focus reste dans la fiche après un changement de statut, et dans la fe
     expect(await page.evaluate('document.activeElement === document.body'), `après « ${libelle} », le focus est sur le corps de la page`).toBe(false);
     // La tabulation suivante reste dans le bloc Statut (et non au début de la page).
     await page.keyboard.press('Tab');
-    expect(await page.evaluate(`!!document.activeElement && !!document.activeElement.closest('aside.editor-side')`)).toBe(true);
+    expect(await page.evaluate(`!!document.activeElement && !!document.activeElement.closest('[role=dialog]')`)).toBe(true);
     await page.keyboard.press('Escape');
 
     // 2. Restaurer une sauvegarde : « Vérifier la sauvegarde » au clavier.
