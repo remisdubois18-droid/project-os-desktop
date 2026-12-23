@@ -49,7 +49,7 @@ const PROBE = `(() => {
   window.print = () => {
     const cs = (el) => (el ? getComputedStyle(el) : null);
     const zone = document.querySelector('[data-print-active]');
-    const nav = document.querySelector('[aria-label="Navigation de l’espace"]');
+    const nav = document.querySelector('[aria-label="Navigation de l’Espace de travail"]');
     const heading = zone ? zone.querySelector('.print-heading h1') : null;
     const late = zone ? zone.querySelector('[data-cockpit="retards"] h2') || zone.querySelector('[data-portfolio="priorites"] th') : null;
     const ancestors = [];
