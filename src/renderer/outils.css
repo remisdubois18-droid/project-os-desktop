@@ -47,3 +47,36 @@
 .list-person { display: inline-flex; align-items: center; gap: 8px; }
 .timeline-label-col .link-button { color: var(--text); }
 .timeline-label-col .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+
+/* ---------- Planning et Calendrier (D-520) : un blocage en rouge avec la main, un retard en jaune, de l'échéance à aujourd'hui ---------- */
+.blocked-tag { flex: none; gap: 5px; }
+.timeline-row .timeline-label-col { gap: 8px; align-self: stretch; }
+/* Les titres s'alignent à gauche, les marques à droite ; la marque reste lue avant le titre et n'est jamais coupée. */
+.timeline-row .timeline-label-col > .badge { order: 1; margin-right: 0; }
+.timeline-row .timeline-label-col > .link-button { flex: 1 1 auto; }
+.timeline-row:hover .timeline-label-col { background: var(--surface-2); }
+.timeline-bar.is-overdue:not(.is-milestone) { outline: 0; background: var(--bar-planned); color: var(--text); }
+.timeline-bar.is-blocked:not(.is-milestone) { border-radius: 8px 0 0 8px; background: var(--danger); color: var(--on-accent); }
+.timeline-track .timeline-bar.is-milestone.is-blocked::before { background: var(--danger); }
+/* Terminé : en retrait. Un retard est un trait, un blocage garde toute la hauteur : c'est lui que l'œil trouve d'abord. */
+.timeline-bar.cat-done:not(.is-milestone) { background: var(--success-soft); box-shadow: inset 0 0 0 1px var(--success-border); color: var(--success); }
+.timeline-late-tail { position: absolute; top: 16px; height: 8px; border-radius: 0 4px 4px 0; background: var(--late-bg); pointer-events: none; }
+.timeline-late-tail.is-blocked { top: 8px; height: 24px; border-radius: 0 8px 8px 0; background: var(--bar-blocked-late); }
+
+.view.calendar > .view-toolbar > .btn-secondary { border-color: transparent; background: var(--surface-2); box-shadow: none; }
+.view.calendar > .view-toolbar > .btn-secondary:hover { background: var(--sidebar-active); }
+.calendar-mode { gap: 0; padding: 2px; border-radius: 9px; background: var(--surface-2); }
+.calendar-mode .btn { min-height: 28px; border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); font-weight: var(--weight-normal); }
+.calendar-mode .btn[aria-pressed='true'] { border-color: var(--border-strong); background: var(--surface); color: var(--text); font-weight: var(--weight-strong); }
+.calendar-chip { padding: 3px 7px; }
+.calendar-chip .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+.calendar-chip.is-blocked { background: var(--danger-soft); }
+/* La marque sur sa ligne : le titre garde toute la largeur de la case. */
+.calendar-chip > :is(.overdue-word, .blocked-word) { display: flex; align-items: center; gap: 4px; }
+.blocked-word { color: var(--danger); font-weight: var(--weight-strong); }
+.calendar-day-list .blocked-word { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
+.calendar-week-grid .calendar-chip { white-space: normal; overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .timeline-late-tail { border: 1px solid CanvasText; }
+  .calendar-mode .btn[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+}

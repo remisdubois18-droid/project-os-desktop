@@ -13,7 +13,7 @@ import { sortLabels } from '../../../../core/domain/labels';
 import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { barDays, nonWorkingSpans, planningSpan, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
 import { unitOf } from '../../../../core/documents/timeline-print';
-import { OverdueTag, overdueIds } from '../../../components/overdue';
+import { BlockedTag, OverdueTag, blockedWords, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
 import { refNumber } from './common';
@@ -47,6 +47,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const today = toIsoDate(new Date());
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items, today);
+  const blocked = blockedWords(def, ctx.items, today);
   const viewItems = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
   // Filtre commun des vues (TL3) : une ligne masquée n'est pas rendue ; « Non planifiés » ne liste que les éléments gardés.
   const filter = useViewFilter(ctx, view.typeKeys, viewItems);
@@ -174,22 +175,27 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     const origin = own ? barOrigin(own.origin, own.key.kind === 'person' ? own.key.name : null, own.assignee) : '';
     const offText = own ? offList(own.off) : '';
     const hatches = own ? spansToPixels(own.off, dayNumber(start), dayWidth, dayNumber(end) - dayNumber(start) + 1) : [];
+    const stop = blocked.get(item.id);
     const title = point ? milestoneTimelineTitle(item.ref, item.title, end, offDay) : `${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}${origin ? ` · ${origin}` : ''}${offText ? ` · ${offText}` : ''}`;
-    const label = point ? milestoneTimelineName(item.ref, item.title, end, late.has(item.id), offDay) : `${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}${origin ? `, ${origin}` : ''}${offText ? `, ${offText}` : ''}`;
+    const label = point ? milestoneTimelineName(item.ref, item.title, end, late.has(item.id), offDay) : `${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}${stop !== undefined ? `, ${stop.toLowerCase()}` : ''}${origin ? `, ${origin}` : ''}${offText ? `, ${offText}` : ''}`;
+    // Retard à l'œil (D-520) : de l'échéance à aujourd'hui, comme sur le tableau de bord. Décoratif : le nom de la barre dit « en retard ».
+    const tail = late.has(item.id) && !point ? Math.min(todayLeft, width) - (left + w) : 0;
     return (
       <div key={item.id} className="timeline-row" data-item-ref={item.ref}>
         <div className="timeline-label-col">
           {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
-          {late.has(item.id) && <OverdueTag compact />}
+          {stop !== undefined && <BlockedTag label={stop} />}
+          {late.has(item.id) && (stop === undefined ? <OverdueTag compact due={end} /> : <span className="sr-only" data-overdue="true">En retard</span>)}
           {offDay && <MilestoneOffWord />}
           <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
             <span className="ref">{item.ref}</span> {item.title}
           </button>
         </div>
         <div className="timeline-track" style={{ width }}>
+          {tail > 0 && <span className={`timeline-late-tail${stop !== undefined ? ' is-blocked' : ''}`} aria-hidden="true" style={{ left: left + w, width: tail }} />}
           <button
             type="button"
-            className={`timeline-bar cat-${cat}${late.has(item.id) ? ' is-overdue' : ''}${point ? ' is-milestone' : ''}`}
+            className={`timeline-bar cat-${cat}${late.has(item.id) ? ' is-overdue' : ''}${stop !== undefined ? ' is-blocked' : ''}${point ? ' is-milestone' : ''}`}
             style={{ left, width: Math.max(w, 8) }}
             title={title}
             aria-label={label}
