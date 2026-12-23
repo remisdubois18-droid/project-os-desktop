@@ -63,7 +63,7 @@ const regler = () => pendingWritesOf(app.requireSession()).settle(true);
 const retour = async () => {
   partage.muetA = null;
   partage.faitQuandMeme = false;
-  partage.retour();
+  await partage.revenu();
   await pendingWritesOf(app.requireSession()).settle(true);
 };
 
@@ -285,7 +285,7 @@ describe('réglage du carnet', () => {
     expect(await refus(geste())).not.toBeNull();
     partage.muetA = null;
     partage.faitQuandMeme = false;
-    partage.retour();
+    await partage.revenu();
     await app.call('workspace.close', {});
     renameSync(shared, absent());
     // Point de montage vide, ou lecteur relié à un autre partage.
@@ -316,7 +316,7 @@ describe('réglage du carnet', () => {
     Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
     await refus(nouvelleVersion(doc.item.id));
     Object.assign(partage, { muetA: null, faitQuandMeme: false });
-    partage.retour();
+    await partage.revenu();
     renameSync(shared, absent());
     cpSync(absent(), shared, { recursive: true, preserveTimestamps: true });
     writeFileSync(doc.workingPath!, 'copie ancienne');
@@ -339,7 +339,7 @@ describe('réglage du carnet', () => {
     Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
     await refus(nouvelleVersion(doc.item.id));
     Object.assign(partage, { muetA: null, faitQuandMeme: false });
-    partage.retour();
+    await partage.revenu();
     const { lines } = pendingWritesOf(app.requireSession()) as unknown as { lines: Map<string, PendingLine> };
     for (const line of lines.values()) line.root = { ...line.root, born: '1' };
     await regler();
@@ -413,7 +413,7 @@ describe('réglage du carnet', () => {
     Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
     await refus(nouvelleVersion(doc.item.id));
     Object.assign(partage, { muetA: null, faitQuandMeme: false });
-    partage.retour();
+    await partage.revenu();
     const dossier = join(env.root, 'projet');
     mkdirSync(dossier);
     const tenu = vi.spyOn(pendingWritesOf(app.requireSession()), 'reachable').mockReturnValue(false);
@@ -448,7 +448,7 @@ describe('réglage du carnet', () => {
     await refus(app.call('documents.importVersion', { documentId: doc.item.id, sourcePath: NOTE, note: 'V2' }));
     partage.muetA = null;
     partage.faitQuandMeme = false;
-    partage.retour();
+    await partage.revenu();
     return doc.workingPath!;
   }
   const journal = () => app.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'shared_write_left'").map((e) => (JSON.parse(e.data) as { summary: string }).summary);
