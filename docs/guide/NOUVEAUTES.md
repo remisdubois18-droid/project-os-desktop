@@ -620,6 +620,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   parties du menu d’un projet s’appellent des volets. « Exporter le dossier d’un projet » devient « Exporter une archive du projet (à lire) ».
   Rien ne change dans vos données ni dans les fichiers déjà exportés. Le guide répond à « Où sont mes données ? ».
 - Fin d’un enregistrement de réunion : « Le son est en train d’être gardé… » reste affiché jusqu’à ce que ce soit fait, même pour une longue réunion.
+- Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
+  dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
+- Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
 
 ## 0.9.0
 

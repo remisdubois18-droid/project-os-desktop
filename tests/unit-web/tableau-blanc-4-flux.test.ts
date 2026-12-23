@@ -47,7 +47,7 @@ describe('TABLEAU-BLANC TB-4 — nœuds et flèches de la brique', () => {
     const note = nodes.find((n) => n.id === 'e4')!;
     // TB-5 (écran comme l'export) : une note sans couleur est jaune, par la règle du noyau (`whiteboardNodeColor`). Attente
     // ancienne (TB-4) : `color: 'neutral'`.
-    expect(note.data).toMatchObject({ shape: 'note', color: 'yellow', lines: ['À faire lundi', 'appeler la mairie', 'relire le devis'], task: 'Tâche 18' });
+    expect(note.data).toMatchObject({ shape: 'note', color: 'yellow', lines: ['À faire lundi', 'appeler la banque', 'relire le devis'], task: 'Tâche 18' });
     expect(note.selected).toBe(true);
     expect(note.ariaLabel).toBe('Note : À faire lundi, reliée à la tâche Tâche 18');
     expect(nodes.find((n) => n.id === 'e2')!.ariaLabel).toBe('Ellipse : Instruction');
@@ -106,7 +106,7 @@ describe('TABLEAU-BLANC TB-4 — composant rendu en HTML', () => {
     const html = render(sampleWhiteboard());
     expect(html).toContain('aria-label="Dessin du tableau blanc « Atelier »"');
     expect(html).toContain('Instruction');
-    expect(html).toContain('appeler la mairie');
+    expect(html).toContain('appeler la banque');
   });
 
   it('textes hostiles : ni balise, ni image, ni lien, ni attribut d’événement venus du contenu', () => {

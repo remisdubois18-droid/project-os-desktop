@@ -12,7 +12,7 @@
  *   Version figée précédente : 1.0.0 (`phases-1.0.0.ts`). Numéros 1.1.0 et 1.2.0 : réservés (retirés avant toute diffusion).
  *   1.3.0 = 1.0.0 + le type « Document » (fichiers rangés et documents générés) avec un suivi à deux états, sans cycle imposé.
  *   Rien d'autre ne change : aucune phase, aucun jalon, aucune règle.
- *   Exemple générique de cycle de vie (Cadrage → Réalisation → Clôture) ; aucune règle Exempleville.
+ *   Exemple générique de cycle de vie (Cadrage → Réalisation → Clôture) ; aucune règle propre à une organisation.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 

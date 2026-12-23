@@ -14,6 +14,7 @@ import { whiteboardOutline, whiteboardOutlineEntries } from '../../src/core/diag
 import { WHITEBOARD_DEFAULT_SIZE, WHITEBOARD_STROKE_PX, whiteboardBounds, whiteboardNodeBox, whiteboardSvg } from '../../src/core/diagrams/whiteboard-svg';
 import { hostileMindmap, sampleMindmap, sampleProcedure } from '../fixtures/schemas/models';
 import { HOSTILE_TEXTS, hostileWhiteboard, sampleWhiteboard, strokePoints } from '../fixtures/tableau-blanc/models';
+import { withoutTags } from '../helpers/texte-html';
 
 const board = (nodes: unknown[] = [], edges: unknown[] = [], strokes: unknown[] = []): WhiteboardModel => checkWhiteboard({ schemaVersion: 2, kind: 'whiteboard', nodes, edges, strokes });
 const node = (extra: Record<string, unknown> = {}) => ({ id: 'e1', label: 'A', shape: 'rect', x: 0, y: 0, ...extra });
@@ -54,7 +55,7 @@ function assertStrictSvg(svg: string): void {
     }
   }
   // Hors des balises, plus aucun chevron : tout texte est échappé.
-  expect(svg.replace(/<[^>]*>/g, '')).not.toMatch(/[<>]/);
+  expect(withoutTags(svg)).not.toMatch(/[<>]/);
   expect(svg).not.toMatch(/<script|<foreignObject|<iframe|<image|<use|<style|<a[\s>]|<animate|<set[\s>]/i);
   // Dans les balises seulement : un libellé peut contenir ces mots, il reste du texte échappé.
   const markup = tagsOf(svg).join('');
@@ -87,7 +88,7 @@ describe('TB-2 — écrivain SVG du tableau blanc', () => {
     expect(count(svg, 'polyline')).toBe(2);
     expect(count(svg, 'circle')).toBe(1);
     expect(count(svg, 'text')).toBe(5 + 1);
-    for (const text of ['Accueil', 'Instruction', 'Complet ?', 'À faire lundi', 'appeler la mairie', 'relire le devis', 'Atelier du 12', 'ensuite']) expect(svg).toContain(`>${text}</tspan>`);
+    for (const text of ['Accueil', 'Instruction', 'Complet ?', 'À faire lundi', 'appeler la banque', 'relire le devis', 'Atelier du 12', 'ensuite']) expect(svg).toContain(`>${text}</tspan>`);
     expect(namesOf(svg)).toEqual(TAGS);
     // Ordre du dessin : flèches, puis éléments, puis tracés par-dessus.
     expect(svg.lastIndexOf('<line ')).toBeLessThan(svg.indexOf('<g>'));
@@ -285,7 +286,7 @@ describe('TB-2 — plan textuel du tableau blanc', () => {
       'Rectangle : Accueil',
       'Ellipse : Instruction',
       'Note : À faire lundi',
-      '  appeler la mairie',
+      '  appeler la banque',
       '  relire le devis',
       'Losange : Complet ?',
       'Flèches :',

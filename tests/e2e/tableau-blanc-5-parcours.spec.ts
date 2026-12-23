@@ -107,20 +107,20 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   await expect(announce).toHaveText('« Nouvelle note » ajouté.');
   const text = page.locator('#whiteboard-element-text');
   await expect(text).toBeFocused();
-  await page.keyboard.type('Appeler la mairie');
+  await page.keyboard.type('Appeler la banque');
   await page.keyboard.press('Enter');
   await page.keyboard.type('avant jeudi');
   await page.keyboard.press('Control+Enter');
-  await expect(announce).toHaveText('« Nouvelle note » renommé en « Appeler la mairie ».');
+  await expect(announce).toHaveText('« Nouvelle note » renommé en « Appeler la banque ».');
   const plan = page.getByTestId('diagram-plan');
   await expect(plan).toBeFocused();
   await expect(plan.getByRole('option')).toHaveCount(1);
-  await expect(plan.getByRole('option').first()).toContainText('Note : Appeler la mairie');
+  await expect(plan.getByRole('option').first()).toContainText('Note : Appeler la banque');
   await expect(plan.getByRole('option').first()).toContainText('avant jeudi');
   // À l'écran, la note est jaune (règle du noyau, comme l'export) et ses deux lignes sont là.
   const note = canvas.locator('[data-whiteboard-node="n1"]');
   await expect(note).toHaveClass(/diagram-color--yellow/);
-  await expect(note.locator('.whiteboard-node__line')).toHaveText(['Appeler la mairie', 'avant jeudi']);
+  await expect(note.locator('.whiteboard-node__line')).toHaveText(['Appeler la banque', 'avant jeudi']);
 
   // --- Tracé à la souris avec le crayon.
   await page.getByTestId('whiteboard-tool-pen').click();
@@ -153,7 +153,7 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   })()`);
   expect(pasted).toBe(true);
   await expect(announce).toHaveText('Collage refusé : seules les images PNG et JPEG sont reçues (type jugé par les octets du fichier).');
-  await expect(text).toHaveValue('Appeler la mairie\navant jeudi');
+  await expect(text).toHaveValue('Appeler la banque\navant jeudi');
   const dropped = await page.evaluate(`(() => {
     const dt = new DataTransfer();
     dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'capture.png', { type: 'image/png' }));
@@ -176,11 +176,11 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   expect(second.version).toBe(2);
   expect(second.content.schemaVersion).toBe(2);
   expect(second.content.kind).toBe('whiteboard');
-  expect(second.content.nodes).toEqual([expect.objectContaining({ id: 'n1', shape: 'note', label: 'Appeler la mairie\navant jeudi' })]);
+  expect(second.content.nodes).toEqual([expect.objectContaining({ id: 'n1', shape: 'note', label: 'Appeler la banque\navant jeudi' })]);
   expect(second.content.strokes).toHaveLength(1);
   expect(second.content.strokes[0]).toMatchObject({ id: 's1', color: 'neutral', width: 'medium' });
   expect(second.content.strokes[0]!.points.length).toBeGreaterThanOrEqual(4);
-  expect(second.outline).toContain('Note : Appeler la mairie');
+  expect(second.outline).toContain('Note : Appeler la banque');
 
   // --- Fermer, rouvrir : même contenu (plan, dessin), version 2.
   await page.getByTestId('diagram-close').click();
@@ -189,16 +189,16 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   await expect(editor).toBeVisible();
   await expect(page.getByTestId('diagram-version')).toContainText('Tableau blanc · version 2');
   await expect(plan.getByRole('option')).toHaveCount(1);
-  await expect(plan.getByRole('option').first()).toContainText('Note : Appeler la mairie');
+  await expect(plan.getByRole('option').first()).toContainText('Note : Appeler la banque');
   await expect(canvas.locator('[data-whiteboard-stroke]')).toHaveCount(1);
-  await expect(canvas.locator('[data-whiteboard-node="n1"] .whiteboard-node__line')).toHaveText(['Appeler la mairie', 'avant jeudi']);
+  await expect(canvas.locator('[data-whiteboard-node="n1"] .whiteboard-node__line')).toHaveText(['Appeler la banque', 'avant jeudi']);
 
   // --- Une modification au clavier (Alt + flèche droite sur la note choisie dans le plan), puis la version suivante.
   await plan.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(announce).toHaveText('Note : Appeler la mairie : élément 1 sur 1.');
+  await expect(announce).toHaveText('Note : Appeler la banque : élément 1 sur 1.');
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(announce).toHaveText('« Appeler la mairie » déplacé vers la droite.');
+  await expect(announce).toHaveText('« Appeler la banque » déplacé vers la droite.');
   await page.keyboard.press('Control+KeyS');
   await expect(announce).toHaveText('Version 3 du tableau blanc enregistrée.');
   const third = await api<Reading>(page, 'documents.readDiagram', { documentId });

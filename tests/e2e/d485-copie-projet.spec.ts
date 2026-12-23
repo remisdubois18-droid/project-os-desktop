@@ -39,7 +39,7 @@ test('copie du projet : travailler, fermer, rouvrir, dossier absent, dossier rev
   const s = sandbox();
   const folder = join(s.root, 'entreprise', 'École');
   mkdirSync(folder, { recursive: true });
-  const directory = join(s.workspaces, 'Mairie');
+  const directory = join(s.workspaces, 'Maison');
   const copies = () => readdirSync(join(folder, '.project-os')).filter((name) => /^copie-.*\.project-os$/.test(name));
 
   let { app, page } = await launch(s);
@@ -50,13 +50,13 @@ test('copie du projet : travailler, fermer, rouvrir, dossier absent, dossier rev
     await openSheet(page);
   };
   try {
-    await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
+    await page.getByLabel('Nom de l’Espace de travail').fill('Maison');
     await page.getByLabel('Dossier de l’Espace de travail').fill(directory);
     await page.locator('#ws-password').fill(PASSWORD);
     await page.locator('#ws-password2').fill(PASSWORD);
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
     await ensureTestVault(page);
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const { id: projectId } = await api<{ id: string }>(page, 'projects.create', { name: 'École', code: 'ECO', methodKey: 'test.documents' });

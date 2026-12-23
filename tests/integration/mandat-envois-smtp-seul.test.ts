@@ -18,7 +18,6 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedRelay, type SimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
-import { debutDeMinute } from '../helpers/minute';
 
 let relay: SimulatedRelay;
 let env: TestEnv;
@@ -45,7 +44,7 @@ beforeEach(async () => {
   relay.authLines.length = 0;
   relay.received.length = 0;
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
+  app = env.makeApp({ secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
 });
@@ -54,7 +53,7 @@ afterEach(() => env.cleanup());
 async function sendOnly(over: Record<string, unknown> = {}, secret: string | null = relay.password): Promise<{ id: string; imap: unknown; smtp: unknown; hasSecret: boolean }> {
   const box = (await loose()('connectors.mailCreate', {
     projectId,
-    label: 'Relais de la mairie',
+    label: 'Relais de la maison',
     smtp: { host: '127.0.0.1', port: relay.port, security: 'none', username: relay.user, from: 'projet@exemple.test', ...over },
   })) as { id: string; imap: unknown; smtp: unknown; hasSecret: boolean };
   if (secret !== null) await app.call('connectors.mailSetSecret', { id: box.id, secret });

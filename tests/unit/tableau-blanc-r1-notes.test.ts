@@ -92,7 +92,7 @@ describe('TB relance 1, B1 — sonde : signes passés à `wrapLabel` par le dess
   });
 
   it('un texte court n’est pas touché : `wrapLabel` reçoit la ligne entière', () => {
-    expect(probed(board([note('À faire lundi\nappeler la mairie', 200, 140)]))).toEqual([13, 17]);
+    expect(probed(board([note('À faire lundi\nappeler la banque', 200, 140)]))).toEqual([13, 17]);
   });
 });
 

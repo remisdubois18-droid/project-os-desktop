@@ -42,7 +42,7 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('DSI');
   await invoke(page, 'portfolio.saveCriterion', { name: 'Valeur', weight: 2, direction: 'higher_better', position: 0 });
-  await invoke(page, 'portfolio.saveProgram', { name: 'Relation usagers' });
+  await invoke(page, 'portfolio.saveProgram', { name: 'Relation clients' });
   await invoke(page, 'projects.create', { name: 'Projet existant', methodKey: 'builtin.simple' });
 
   // Saisie de la demande.
@@ -51,10 +51,10 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
   await page.getByRole('button', { name: 'Nouvelle demande' }).click();
   const form = page.getByRole('dialog', { name: 'Nouvelle demande' });
   await form.getByLabel('Intitulé').fill('Rendez-vous en ligne');
-  await form.getByLabel('Demandeur').fill('État civil');
-  await form.getByLabel('Direction ou service').fill('Population');
-  await form.getByLabel('Programme').selectOption({ label: 'Relation usagers' });
-  await form.getByLabel('Besoin exprimé').fill('Les usagers attendent au guichet.');
+  await form.getByLabel('Demandeur').fill('Accueil');
+  await form.getByLabel('Direction ou service').fill('Support');
+  await form.getByLabel('Programme').selectOption({ label: 'Relation clients' });
+  await form.getByLabel('Besoin exprimé').fill('Les clients attendent au téléphone.');
   await form.getByRole('button', { name: 'Enregistrer la demande' }).click();
 
   // Fiche : note, décision.
@@ -85,16 +85,16 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
   // Programmes : classement hérité, totaux, filtre de la synthèse.
   await openSection(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Programmes');
-  await expect(page.locator('[data-totaux="program"] [data-groupe="Relation usagers"]')).toContainText('1');
-  await expect(page.getByLabel('Direction de Rendez-vous en ligne')).toHaveValue('Population');
-  await page.getByLabel('Programme de Projet existant').selectOption({ label: 'Relation usagers' });
-  await expect(page.locator('[data-totaux="program"] [data-groupe="Relation usagers"] td').first()).toHaveText('2');
+  await expect(page.locator('[data-totaux="program"] [data-groupe="Relation clients"]')).toContainText('1');
+  await expect(page.getByLabel('Direction de Rendez-vous en ligne')).toHaveValue('Support');
+  await page.getByLabel('Programme de Projet existant').selectOption({ label: 'Relation clients' });
+  await expect(page.locator('[data-totaux="program"] [data-groupe="Relation clients"] td').first()).toHaveText('2');
   await page.getByRole('radio', { name: 'direction' }).check();
-  await expect(page.locator('[data-totaux="direction"] [data-groupe="Population"]')).toBeVisible();
+  await expect(page.locator('[data-totaux="direction"] [data-groupe="Support"]')).toBeVisible();
   await expect(page.locator('[data-totaux="direction"] [data-groupe="Sans direction"]')).toBeVisible();
   await shot(page, 'portefeuille-programmes');
   await vuePortefeuille(page, 'Projets à surveiller');
-  await page.locator('#portfolio-direction').selectOption({ label: 'Population (1)' });
+  await page.locator('#portfolio-direction').selectOption({ label: 'Support (1)' });
   await expect(page.locator('[data-portfolio="compteur"]')).toHaveText('1 projet affiché sur 2');
 
   // Arbitrage enregistré, consultable avec ses données d'entrée.

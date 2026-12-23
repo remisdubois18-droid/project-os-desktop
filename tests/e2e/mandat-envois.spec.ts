@@ -29,12 +29,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   );
 }
 
-/** Un accord ne vaut que dans la minute de son aperçu (règle du produit) : pas d'aperçu dans les 15 dernières secondes. */
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais refusé ; reprise des destinataires', async () => {
   const relay = await startSimulatedRelay();
   relay.mechanisms = ['LOGIN'];
@@ -59,7 +53,7 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     await rubrique(page, 'Connecteurs');
     const section = page.getByRole('region', { name: 'Messagerie' });
     await nouvelleConnexion(page, 'messagerie');
-    await section.getByLabel('Nom du compte').fill('Relais de la mairie');
+    await section.getByLabel('Nom du compte').fill('Relais de la maison');
     await section.getByLabel('Envoi seul (relais de l’organisation, sans boîte à lire)').check();
     await expect(section.getByLabel('Serveur IMAP')).toHaveCount(0);
     await expect(section.getByLabel('Boîte lue')).toHaveCount(0);
@@ -69,12 +63,12 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     await section.getByLabel('Sécurité SMTP').selectOption('none');
     await section.getByLabel('Adresse d’expéditeur').fill('projet@exemple.test');
     await section.getByRole('button', { name: 'Créer le compte' }).click();
-    const card = section.locator('[data-mail-account="Relais de la mairie"]');
+    const card = section.locator('[data-mail-account="Relais de la maison"]');
     await expect(card.locator('[data-mail-kind="envoi-seul"]')).toContainText(`envoi seul par 127.0.0.1:${relay.port} (none) depuis projet@exemple.test ; aucune boîte lue`);
     await expect(card.getByRole('button', { name: 'Lire les derniers messages' })).toHaveCount(0);
     await card.getByLabel('Mot de passe (d’application)').fill(relay.password);
     await card.getByRole('button', { name: 'Enregistrer dans le coffre' }).click();
-    const saved = section.locator('[data-mail-account="Relais de la mairie"]');
+    const saved = section.locator('[data-mail-account="Relais de la maison"]');
     await expect(saved).toContainText('Mot de passe enregistré');
     await saved.getByRole('button', { name: 'Tester' }).click();
     await expect(saved.locator('[data-mail-test="oui"]')).toContainText('SMTP : Serveur d’envoi joint et identification acceptée');
@@ -102,11 +96,10 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
     await expect(page.locator('[data-meeting-sends]')).toHaveCount(0);
     const panel = page.locator('[data-mailsend-meeting]');
-    await expect(panel).toContainText('Envoi par : Messagerie du projet — Relais de la mairie (projet@exemple.test)');
+    await expect(panel).toContainText('Envoi par : Messagerie du projet — Relais de la maison (projet@exemple.test)');
     const sendNow = async (to: string) => {
       await panel.getByLabel('Destinataires').fill(to);
       await panel.getByLabel('Format de la pièce jointe').selectOption('html');
-      await awayFromMinuteEnd();
       await panel.getByRole('button', { name: 'Voir le message exact' }).click();
       const preview = panel.getByLabel('Message exact');
       await preview.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.').check();
@@ -121,7 +114,7 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     const block = page.locator('[data-meeting-sends]');
     await expect(block.getByRole('heading', { name: 'Envois (1)' })).toBeVisible();
     const first = block.locator('[data-meeting-send="sent"]');
-    await expect(first).toContainText('Messagerie du projet — Relais de la mairie, courriel « Compte rendu — Comité de suivi »');
+    await expect(first).toContainText('Messagerie du projet — Relais de la maison, courriel « Compte rendu — Comité de suivi »');
     await expect(first.locator('[data-send-recipients]')).toHaveText('Destinataires : claire@exemple.test, marie.martin@exemple.test');
     await expect(first.locator('[data-send-minutes]')).toHaveText('Compte rendu envoyé : version 1 (CR-R-1-v1.html)');
 

@@ -1,6 +1,6 @@
 /**
  * stu-T4 — Changer la méthode d'un projet vers une copie (REV-ST-1, UC-14), dans l'application réelle : « Travaux » sur la
- * Méthode simple ; copie « Méthode Mairie » faite et publiée au Studio ; la fiche du projet propose « Changer pour une copie
+ * Méthode simple ; copie « Méthode Maison » faite et publiée au Studio ; la fiche du projet propose « Changer pour une copie
  * de cette méthode » ; examen (avertissement sur les modèles de documents), passage, historique qui nomme les deux méthodes,
  * annulation qui rend la méthode d'origine ; conservé après redémarrage. stu-T4-c : la disposition personnelle du tableau de
  * bord (« Dernières modifications » masqué) est annoncée à l'examen et reprise pour la copie, sans quitter la méthode d'origine ;
@@ -17,13 +17,13 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   const s = sandbox();
   let { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
-  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Mairie'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Maison');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Maison'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const dialog = page.getByRole('dialog');
 
@@ -48,7 +48,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   // Copie publiée au Studio.
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
-  await dialog.getByLabel('Nom de la méthode').fill('Méthode Mairie');
+  await dialog.getByLabel('Nom de la méthode').fill('Méthode Maison');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('button', { name: 'Publier…' }).click();
   await dialog.getByRole('button', { name: /^Publier définitivement la version/ }).click();
@@ -59,15 +59,15 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await page.getByRole('button', { name: /Travaux/ }).first().click();
   await ongletProjet(page, 'Fiche projet');
   const copies = page.getByRole('list', { name: 'Copies de la méthode du projet' });
-  await expect(copies).toContainText('Méthode Mairie');
-  await copies.getByRole('button', { name: 'Examiner le passage à « Méthode Mairie »' }).click();
-  await expect(dialog.getByRole('heading', { name: 'Changement de méthode vers « Méthode Mairie » v1.0.0' })).toBeVisible();
+  await expect(copies).toContainText('Méthode Maison');
+  await copies.getByRole('button', { name: 'Examiner le passage à « Méthode Maison »' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Changement de méthode vers « Méthode Maison » v1.0.0' })).toBeVisible();
   await expect(dialog.locator('[data-migration="modeles"]')).toContainText('ne pourront plus servir à ce projet');
-  await expect(dialog.locator('[data-migration="tableau-de-bord"]')).toContainText('sera reprise pour « Méthode Mairie »');
-  await dialog.getByRole('button', { name: 'Passer à « Méthode Mairie » v1.0.0' }).click();
+  await expect(dialog.locator('[data-migration="tableau-de-bord"]')).toContainText('sera reprise pour « Méthode Maison »');
+  await dialog.getByRole('button', { name: 'Passer à « Méthode Maison » v1.0.0' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByTitle('Méthode du projet : Méthode Mairie, version 1.0.0.')).toBeVisible();
-  await expect(page.locator('.migration-history')).toContainText('« Méthode simple » v1.15.0 → « Méthode Mairie » v1.0.0');
+  await expect(page.getByTitle('Méthode du projet : Méthode Maison, version 1.0.0.')).toBeVisible();
+  await expect(page.locator('.migration-history')).toContainText('« Méthode simple » v1.15.0 → « Méthode Maison » v1.0.0');
   await expect(page.getByRole('list', { name: 'Copies de la méthode du projet' })).toHaveCount(0);
   // Disposition reprise : l'encart masqué le reste sur la copie ; la mention invite à revoir le tableau de bord.
   await ongletProjet(page, 'Tableau de bord');
@@ -100,13 +100,13 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   const s = sandbox();
   const { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
-  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Mairie'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Maison');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Maison'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Maison');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const dialog = page.getByRole('dialog');
 
@@ -124,7 +124,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
 
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
-  await dialog.getByLabel('Nom de la méthode').fill('Méthode Mairie');
+  await dialog.getByLabel('Nom de la méthode').fill('Méthode Maison');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('button', { name: 'Publier…' }).click();
   await dialog.getByRole('button', { name: /^Publier définitivement la version/ }).click();
@@ -133,21 +133,21 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   // Un projet utilise déjà la copie, avec le tableau de bord de la méthode.
   await rubrique(nav, 'Projets');
   await nouveauProjet(page);
-  await page.getByRole('radio', { name: /Méthode Mairie/ }).check();
+  await page.getByRole('radio', { name: /Méthode Maison/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Voirie');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTitle('Méthode du projet : Méthode Mairie, version 1.0.0.')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode Maison, version 1.0.0.')).toBeVisible();
 
   await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: /Travaux/ }).first().click();
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('list', { name: 'Copies de la méthode du projet' }).getByRole('button', { name: 'Examiner le passage à « Méthode Mairie »' }).click();
+  await page.getByRole('list', { name: 'Copies de la méthode du projet' }).getByRole('button', { name: 'Examiner le passage à « Méthode Maison »' }).click();
   await expect(dialog.locator('[data-migration="modeles"]')).toBeVisible();
   await expect(dialog.locator('[data-migration="tableau-de-bord"]')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Passer à « Méthode Mairie » v1.0.0' }).click();
+  await dialog.getByRole('button', { name: 'Passer à « Méthode Maison » v1.0.0' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByTitle('Méthode du projet : Méthode Mairie, version 1.0.0.')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode Maison, version 1.0.0.')).toBeVisible();
 
   // Voirie garde le tableau de bord de la méthode : l'encart n'a pas été masqué par la disposition de Travaux.
   await rubrique(nav, 'Projets');

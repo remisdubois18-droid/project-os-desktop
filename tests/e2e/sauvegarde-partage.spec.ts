@@ -39,7 +39,7 @@ test('sauvegarder vers un serveur muet : dit, sans figer l’application ; au re
   const s = sandbox();
   const serveur = join(s.root, 'serveur');
   mkdirSync(serveur);
-  const cible = join(serveur, 'mairie.posbackup');
+  const cible = join(serveur, 'maison.posbackup');
   const { app, page } = await launch(s, { env: { PROJECT_OS_E2E_SERVEURS: serveur } });
   let muet: ReturnType<typeof serveurMuet> | null = null;
   const sauvegarder = async () => {
@@ -48,7 +48,7 @@ test('sauvegarder vers un serveur muet : dit, sans figer l’application ; au re
     await page.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
   };
   try {
-    await api(page, 'workspace.create', { directory: join(s.workspaces, 'Mairie'), name: 'Mairie', password: PASSWORD, rememberOnStation: true });
+    await api(page, 'workspace.create', { directory: join(s.workspaces, 'Maison'), name: 'Maison', password: PASSWORD, rememberOnStation: true });
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     await api(page, 'projects.create', { name: 'École', methodKey: 'test.documents' });
     await page.reload();
@@ -90,7 +90,7 @@ test('sauvegarder vers un serveur muet : dit, sans figer l’application ; au re
     }).toPass({ timeout: 60_000 });
     expect(readFileSync(cible).equals(precedente)).toBe(false);
     expect(await api(page, 'backup.inspect', { path: cible, password: PASSWORD })).toMatchObject({ valid: true });
-    await expect.poll(() => readdirSync(serveur), { timeout: 20_000 }).toEqual(['mairie.posbackup']);
+    await expect.poll(() => readdirSync(serveur), { timeout: 20_000 }).toEqual(['maison.posbackup']);
   } finally {
     await muet?.retour();
     await app.close().catch(() => undefined);

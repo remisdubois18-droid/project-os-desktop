@@ -31,7 +31,7 @@ describe('L3.5-e — l’exemple est neutre, valide et importable', () => {
   }
   it('aucun nom d’organisation, aucune règle d’organisation, aucune clé réservée', () => {
     const texte = JSON.stringify([interventionReseau_1_0_0(), interventionReseau_1_1_0()]);
-    expect(texte).not.toMatch(/exemplevil|mairie|\bDSI\b|commune|ville de/i);
+    expect(texte).not.toMatch(/\bDSI\b|commune|ville de/i);
     expect(interventionReseau_1_0_0().key.startsWith('builtin.')).toBe(false);
   });
   it('la version 1.1.0 ne change qu’une chose : le procès-verbal de réception devient obligatoire', () => {

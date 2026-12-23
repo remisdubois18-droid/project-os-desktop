@@ -25,17 +25,17 @@ const numberOf = (v: unknown): string => /(\d+)/.exec(String(v))![1]!;
 const sends = (recipients: string[]) => dump('connector_mail_sends', [{ id: newId(), account_id: newId(), by_name: 'Bernard', recipients: JSON.stringify(recipients), subject: 's', error: null }]);
 
 describe('1 — identifiant ou libellé à « \\ » ou « " » dans une colonne JSON', () => {
-  const DOMAIN_USER = 'MAIRIE\\jdupont';
+  const DOMAIN_USER = 'MAISON\\jdupont';
 
   it('`remote.username` = « DOMAINE\\utilisateur » : remplacé dans le JSON de `connector_connections.remote`, qui reste lisible', async () => {
-    const row = { id: newId(), label: 'Suivi', remote: JSON.stringify({ kind: 'webdav', url: 'https://nuage.exemple.test/dav/files/MAIRIE%5Cjdupont/suivi.csv', auth: 'basic', username: DOMAIN_USER }), config: '{}', file_path: 'https://nuage.exemple.test/dav/files/MAIRIE%5Cjdupont/suivi.csv', created_by: 'Bernard' };
+    const row = { id: newId(), label: 'Suivi', remote: JSON.stringify({ kind: 'webdav', url: 'https://nuage.exemple.test/dav/files/MAISON%5Cjdupont/suivi.csv', auth: 'basic', username: DOMAIN_USER }), config: '{}', file_path: 'https://nuage.exemple.test/dav/files/MAISON%5Cjdupont/suivi.csv', created_by: 'Bernard' };
     // Témoin : la colonne d'origine porte l'identifiant sous sa forme JSON (barre oblique doublée).
-    expect(row.remote).toContain('MAIRIE\\\\jdupont');
+    expect(row.remote).toContain('MAISON\\\\jdupont');
     const out = anonymizerOver(sp.app, [dump('connector_connections', [row])]).deep(row);
     const remote = JSON.parse(out.remote) as { username: string; url: string };
     expect(remote.username).toMatch(PSEUDONYM);
     expect(out.file_path).toBe(remote.url);
-    expectAbsent(JSON.stringify(out), ['jdupont', 'MAIRIE']);
+    expectAbsent(JSON.stringify(out), ['jdupont', 'MAISON']);
   });
 
   it('`imap.username` et `smtp.username` = « DOMAINE\\utilisateur » : remplacés dans `connector_mail_accounts.imap` et `smtp`', async () => {
@@ -43,7 +43,7 @@ describe('1 — identifiant ou libellé à « \\ » ou « " » dans une colonne 
       id: newId(),
       label: 'Boîte du service',
       imap: JSON.stringify({ host: 'imap.exemple.test', port: 993, security: 'tls', username: DOMAIN_USER, mailbox: 'INBOX' }),
-      smtp: JSON.stringify({ host: 'smtp.exemple.test', port: 465, security: 'tls', username: 'MAIRIE\\envoi.projet', from: 'service@exemple.test' }),
+      smtp: JSON.stringify({ host: 'smtp.exemple.test', port: 465, security: 'tls', username: 'MAISON\\envoi.projet', from: 'service@exemple.test' }),
       created_by: 'Bernard',
     };
     const out = anonymizerOver(sp.app, [dump('connector_mail_accounts', [row])]).deep(row);
@@ -54,7 +54,7 @@ describe('1 — identifiant ou libellé à « \\ » ou « " » dans une colonne 
     expect(smtp.username).not.toBe(imap.username);
     expect(smtp.from).toMatch(FICTITIOUS);
     expect(imap.host).toBe('imap.exemple.test');
-    expectAbsent(JSON.stringify(out), ['jdupont', 'envoi.projet', 'MAIRIE']);
+    expectAbsent(JSON.stringify(out), ['jdupont', 'envoi.projet', 'MAISON']);
   });
 
   it('libellé à guillemets : remplacé dans sa colonne et dans un JSON rangé en texte qui le cite (guillemets échappés)', async () => {
@@ -71,7 +71,7 @@ describe('1 — identifiant ou libellé à « \\ » ou « " » dans une colonne 
 
   it('par l’API réelle : une connexion WebDAV d’identifiant « DOMAINE\\utilisateur » ne laisse rien dans l’export anonymisé', async () => {
     const config = { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' as const }] };
-    await sp.app.call('connectors.create', { projectId: sp.projectId, kind: 'spreadsheet', label: 'Suivi du domaine', remote: { kind: 'webdav', url: 'https://nuage.exemple.test/dav/suivi.csv', auth: 'basic', username: 'MAIRIE\\kleroy' }, spreadsheet: config });
+    await sp.app.call('connectors.create', { projectId: sp.projectId, kind: 'spreadsheet', label: 'Suivi du domaine', remote: { kind: 'webdav', url: 'https://nuage.exemple.test/dav/suivi.csv', auth: 'basic', username: 'MAISON\\kleroy' }, spreadsheet: config });
     const clear = await sp.exported(false);
     expect(clear.raw).toContain('kleroy');
     const { table, raw } = await sp.exported(true);

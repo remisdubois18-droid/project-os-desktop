@@ -17,7 +17,6 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { setOAuthBrowser } from '../../src/backend/modules/connectors/oauth-browser';
 import type { M365Account } from '../../src/core/contracts/api/connectors';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { debutDeMinute } from '../helpers/minute';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 
 let sim: SimulatedM365;
@@ -39,7 +38,7 @@ beforeEach(async () => {
   opened = [];
   openAnswer = true;
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore(), clock: debutDeMinute() });
+  app = env.makeApp({ secrets: new MemorySecretStore() });
   // Processus principal simulé : la confirmation « Ouvrir <hôte> ? » répond `openAnswer`.
   app.registerHandlers(
     {
@@ -106,7 +105,7 @@ async function projectDocument(name: string, content: string) {
 
 function libraries() {
   sim.drives.push({ id: 'onedrive-camille', name: 'OneDrive', items: [{ id: 'dossier-a', name: 'Projets', parent: null, folder: true }, { id: 'f-1', name: 'notes.txt', parent: null, folder: false, content: Buffer.from('notes perso') }] });
-  sim.sites.push({ id: 'site-dsi', displayName: 'DSI Mairie' }, { id: 'site-rh', displayName: 'Ressources humaines' });
+  sim.sites.push({ id: 'site-dsi', displayName: 'DSI Exemple' }, { id: 'site-rh', displayName: 'Ressources humaines' });
   sim.drives.push({
     id: 'bib-dsi',
     name: 'Documents partagés',
@@ -211,7 +210,7 @@ describe('OneDrive et SharePoint', () => {
     const found = await app.call('connectors.m365Places', { id: a.id, siteSearch: 'dsi' });
     expect(found.places.map((p) => [p.label, p.kind])).toEqual([
       ['OneDrive', 'onedrive'],
-      ['DSI Mairie — Documents partagés', 'sharepoint'],
+      ['DSI Exemple — Documents partagés', 'sharepoint'],
     ]);
     expect((await app.call('connectors.m365Places', { id: a.id, siteSearch: 'inconnu' })).problems).toEqual([expect.stringMatching(/Aucun site SharePoint trouvé/)]);
     sim.options.pageSize = 2;

@@ -205,6 +205,7 @@ describe('TB-7 — `readPngChunks` (passage CH-287) : différentiel avec l’anc
 });
 
 // Empreintes SHA-256 des octets écrits par `encodeWhiteboard` sur la tête `49b297d88` (avant TB-7).
-const HEAD_SAMPLE = '73ce3d3064424794ca6444e4048ba15c80a04a1976d04dd274ee165fa2d608e8';
+// Le texte d’exemple a changé (D-512) : empreintes relevées de nouveau sur cette même tête, avec le nouveau texte.
+const HEAD_SAMPLE = '16efbb736b4bb83301b408e82a4dacbace8170346f2115f6012a74fc8633bfbf';
 const HEAD_EMPTY = '9b5f0c87d66ab57dc9956eee0a8ab307ffaa40cbb862273d90989828a4ef3659';
 const HEAD_HOSTILE = '12645bd95f4e86651c62161ec0274940785e883b2ffcb48d0f85740cf7382c0b';

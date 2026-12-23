@@ -74,7 +74,7 @@ function construire(): MethodDefinition & { modules: Record<string, unknown> } {
   def.description =
     `Pack facultatif proposé d’après la première version de Project OS (FPD V1.96.0). Tout son contenu est un brouillon ${AVALIDER} : ` +
     'types Réserve et Remarque, catégories d’acteur, état des réserves, type de réunion et conditions de clôture. ' +
-    'Il ne fait pas partie du noyau et n’est pas la méthode de la DSI de Exempleville.';
+    'Il ne fait pas partie du noyau et n’est la méthode d’aucune organisation.';
   def.objectTypes.push(
     {
       key: 'reserve',

@@ -81,7 +81,7 @@ const COMMON_WORDS: ReadonlySet<string> = new Set([
   'batman',
   'chocolat',
   'vacances',
-  'mairie',
+  'entreprise',
   'projet',
   'projets',
   'projectos',

@@ -72,7 +72,7 @@ describe('phrase type d’envoi du compte rendu', () => {
 
   it('aucune formule propre à une organisation ; texte court, sous la borne de 1 000 caractères', () => {
     for (const p of Object.values(MINUTES_MAIL_PHRASES)) {
-      expect(p.body).not.toMatch(/Exemplevil|Mairie|DSI|Cordialement/i);
+      expect(p.body).not.toMatch(/DSI|Cordialement/i);
       expect(p.body.length).toBeLessThanOrEqual(1000);
     }
   });

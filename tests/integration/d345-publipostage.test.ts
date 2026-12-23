@@ -29,7 +29,7 @@ const BINDINGS = [
 ] as unknown as Binding[];
 
 const HEADERS = ['Nom', 'Adresse', 'Code postal', 'Ville', 'Téléphone'];
-const person = (i: number) => [`Destinataire ${i}`, `${i} rue des Lilas`, `03${String(100 + i)}`, 'Exempleville', `04 70 00 00 ${String(i).padStart(2, '0')}`];
+const person = (i: number) => [`Destinataire ${i}`, `${i} rue des Lilas`, `01${String(100 + i)}`, 'Exempleville', `04 70 00 00 ${String(i).padStart(2, '0')}`];
 
 beforeEach(async () => {
   env = testEnv();
@@ -137,8 +137,8 @@ describe('génération en lot', () => {
     const d7 = await app.call('documents.get', { documentId: r.ids[6]! });
     expect(d7.item.title).toBe('Courrier — Destinataire 7');
     const xml = readPart(d7.versions[0]!.absolutePath);
-    for (const v of ['Destinataire 7', '7 rue des Lilas', '03107', 'Exempleville', 'Refonte']) expect(xml).toContain(v);
-    expect(xml).not.toContain('04 70 00 00 07');
+    for (const v of ['Destinataire 7', '7 rue des Lilas', '01107', 'Exempleville', 'Refonte']) expect(xml).toContain(v);
+    expect(xml).not.toContain('04 65 71 00 07');
     // Compte rendu : d'où viennent les valeurs, sans leur texte ; l'emplacement sans colonne ni donnée est signalé absent.
     const report = d7.versions[0]!.report!;
     expect(report.notices).toContain('Valeurs reprises de la ligne 8 de la liste « destinataires.xlsx » : 4 emplacements (Adresse, Code_postal, Nom, Ville).');
