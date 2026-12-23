@@ -4,10 +4,15 @@
  * Mode « comme copie » présélectionné (R-14, écart EC-35) : nouvel identifiant et nom distinct ; le mode
  * « à l'identique » reste au choix (reprise d'un espace perdu, nouveau poste). Sauf si les documents sont dans le
  * dossier partagé de l'entreprise (P4G) : « à l'identique » est alors présélectionné et la copie refusée avant coup.
+ * Mot de passe oublié (D-501) : la clé de secours imprimée ouvre la sauvegarde, puis l'espace restauré, où un nouveau mot de passe est choisi.
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { BackupInspection, RestoreResult } from '../../../core/contracts/api/backup';
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
+import type { RecoverySheet } from '../../../core/domain/recovery-key';
+import { MoreHelp } from '../../components/MoreHelp';
+import { emptyRecoveryWords, recoveryWordsComplete, RecoveryWordsInput, unknownWordsOf } from '../../components/recovery/RecoveryWordsInput';
+import { BACKUP_SHEET_LIMITS, sheetDay } from '../../components/recovery/texts';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { notProtected, ProtectWorkspacePrompt } from '../../components/protect-workspace';
@@ -17,6 +22,12 @@ import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, canc
 
 /** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
 const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: unknown } } | null)?.details?.passwordRequired;
+/** Copie automatique faite sur un autre poste, sans mot de passe : seule la clé de secours l'ouvre ici (details.keyMissing). */
+const asksSheet = (e: unknown) => sheetOf(e) !== null && !!(e as { details?: { keyMissing?: unknown } }).details?.keyMissing;
+/** Feuille qui ouvre la sauvegarde, dite par le refus (details.sheet) ; `null` : aucune. */
+function sheetOf(e: unknown): RecoverySheet | null {
+  return (e as { details?: { sheet?: RecoverySheet | null } } | null)?.details?.sheet ?? null;
+}
 /** Sauvegarde sans clé de base jointe (zip non chiffré) : le mot de passe de l'espace sauvegardé est requis (D-315). */
 const asksWorkspacePassword = (e: unknown) => (e as { code?: unknown } | null)?.code === 'WORKSPACE_KEY_NEEDED';
 
@@ -154,6 +165,9 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
   // D-315 : sauvegarde qui ne joint pas la clé de la base (zip non chiffré) ; le mot de passe de l'espace sauvegardé la remplace.
   const [wsPwNeeded, setWsPwNeeded] = useState(false);
   const [wsPassword, setWsPassword] = useState('');
+  // D-501 : feuille qui ouvre aussi la sauvegarde, et ses mots recopiés à la place du mot de passe (`null` : mot de passe demandé).
+  const [sheet, setSheet] = useState<RecoverySheet | null>(null);
+  const [words, setWords] = useState<string[] | null>(null);
   const wsPwId = useId();
   // Poste neuf (P4C, D-33) : la sauvegarde range ses documents dans un dossier partagé de l'entreprise ; dossier de ce poste demandé.
   const [needsDocumentsFolder, setNeedsDocumentsFolder] = useState(false);
@@ -182,11 +196,21 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
     }
   };
 
-  const check = (p: string, pw?: string, wsPw?: string) =>
+  /** Un autre fichier est choisi : plus rien de ce qui ouvrait le précédent. */
+  const forgetKeys = () => {
+    setPwNeeded(false);
+    setPassword('');
+    setWsPwNeeded(false);
+    setWsPassword('');
+    setSheet(null);
+    setWords(null);
+  };
+
+  const check = (p: string, pw?: string, wsPw?: string, sheetWords?: string[] | null) =>
     run('Vérification de la sauvegarde…', async () => {
       setInspection(null);
       try {
-        const info = await call('backup.inspect', { path: p, ...(pw !== undefined ? { password: pw } : {}), ...(wsPw !== undefined ? { workspacePassword: wsPw } : {}) });
+        const info = await call('backup.inspect', { path: p, ...(pw !== undefined ? { password: pw } : {}), ...(wsPw !== undefined ? { workspacePassword: wsPw } : {}), ...(sheetWords ? { passphrase: sheetWords.join(' ') } : {}) });
         setInspection(info);
         // Vrai seulement si l'enveloppe est chiffrée par un mot de passe : le même mot de passe servira à la restauration.
         setPwNeeded(pw !== undefined);
@@ -195,8 +219,14 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
         if (!directory) setDirectory(await call('workspace.suggestDirectory', { name: `${info.workspace.name} (restauré)` }));
       } catch (e) {
         // Enveloppe chiffrée sans mot de passe : afficher le champ ; mot de passe faux ou clé absente : l'erreur reste visible.
-        if (pw === undefined && asksPassword(e)) {
+        if (pw === undefined && !sheetWords && asksPassword(e)) {
+          setSheet(sheetOf(e));
           setPwNeeded(true);
+          return;
+        }
+        if (!sheetWords && asksSheet(e)) {
+          setSheet(sheetOf(e));
+          setWords(emptyRecoveryWords());
           return;
         }
         if (wsPw === undefined && asksWorkspacePassword(e)) {
@@ -217,10 +247,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
       const p = await call('shell.chooseFile', { title: 'Choisir la sauvegarde à restaurer', filters: BACKUP_FILTERS });
       if (!p) return;
       setPath(p);
-      setPwNeeded(false);
-      setPassword('');
-      setWsPwNeeded(false);
-      setWsPassword('');
+      forgetKeys();
       setBusy(null);
       await check(p);
     });
@@ -240,7 +267,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!inspection) {
-      void check(path.trim(), pwNeeded ? password : undefined, wsPwNeeded ? wsPassword : undefined);
+      void check(path.trim(), pwNeeded && !words ? password : undefined, wsPwNeeded ? wsPassword : undefined, words);
       return;
     }
     void run('Restauration en cours…', async () => {
@@ -248,7 +275,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
       const params = {
         path: inspection.path,
         directory: directory.trim(),
-        ...(pwNeeded ? { password } : {}),
+        ...(words ? { passphrase: words.join(' ') } : pwNeeded ? { password } : {}),
         ...(wsPwNeeded ? { workspacePassword: wsPassword } : {}),
         ...(asCopy ? { copy: { name: name.trim() } } : {}),
         ...(needsDocumentsFolder && documentsFolder.trim() ? { documentsFolderPath: documentsFolder.trim() } : {}),
@@ -271,7 +298,9 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
     run('Ouverture de l’espace restauré…', async () => {
       if (!done) return;
       try {
-        await call('workspace.open', { directory: done.directory });
+        // Mot de passe oublié : la même feuille ouvre l'espace restauré, et un nouveau mot de passe y est aussitôt demandé.
+        if (words) await call('workspace.openWithRecovery', { directory: done.directory, passphrase: words.join(' ') });
+        else await call('workspace.open', { directory: done.directory });
       } catch (e) {
         if (!notProtected(toApiError(e))) throw e;
         setProtect(true);
@@ -301,6 +330,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
         }
       >
         <RestoredWorkspace done={done} />
+        {words && <p data-restored-with-sheet>Votre clé de secours ouvrira cet espace. Vous choisirez aussitôt un nouveau mot de passe.</p>}
         {protect && <ProtectWorkspacePrompt directory={done.directory} busy={!!busy} onProtect={(pw, remember) => void openProtected(pw, remember)} onCancel={() => setProtect(false)} />}
         {busy && <OperationProgress key={busy} label={busy} progress={progress} />}
         <ErrorBanner error={error} />
@@ -320,7 +350,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
             variant="primary"
             type="submit"
             form={`${fileId}-form`}
-            disabled={!!busy || !path.trim() || (pwNeeded && !password) || (wsPwNeeded && !wsPassword) || (!!inspection && (!directory.trim() || (asCopy && (!name.trim() || copyRefusedForSharedDocuments(inspection))) || (needsDocumentsFolder && !documentsFolder.trim())))}
+            disabled={!!busy || !path.trim() || (words ? !recoveryWordsComplete(words) : pwNeeded && !password) || (wsPwNeeded && !wsPassword) || (!!inspection && (!directory.trim() || (asCopy && (!name.trim() || copyRefusedForSharedDocuments(inspection))) || (needsDocumentsFolder && !documentsFolder.trim())))}
           >
             {inspection ? 'Restaurer' : 'Vérifier la sauvegarde'}
           </Button>
@@ -336,10 +366,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
               onChange={(e) => {
                 setPath(e.target.value);
                 setInspection(null);
-                setPwNeeded(false);
-                setPassword('');
-                setWsPwNeeded(false);
-                setWsPassword('');
+                forgetKeys();
               }}
               required
             />
@@ -348,7 +375,37 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
             </Button>
           </div>
         </FormField>
-        {pwNeeded && (
+        {words && !inspection && (
+          <div data-backup-sheet>
+            {sheet && (
+              <p>
+                Prenez la feuille au repère <strong>{sheet.mark}</strong>, du {sheetDay(sheet.createdAt)}.
+              </p>
+            )}
+            <p className="muted">{BACKUP_SHEET_LIMITS}</p>
+            <RecoveryWordsInput
+              words={words}
+              onChange={(w) => {
+                setWords(w);
+                setError(null);
+              }}
+              unknown={unknownWordsOf(error)}
+              disabled={!!busy}
+            />
+            {pwNeeded && (
+              <Button
+                onClick={() => {
+                  setWords(null);
+                  setError(null);
+                }}
+                disabled={!!busy}
+              >
+                Revenir au mot de passe
+              </Button>
+            )}
+          </div>
+        )}
+        {pwNeeded && !words && (
           <FormField
             label="Mot de passe de la sauvegarde"
             htmlFor={pwId}
@@ -357,6 +414,30 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
           >
             <input id={pwId} type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </FormField>
+        )}
+        {pwNeeded && !words && !inspection && (
+          <MoreHelp label="Mot de passe oublié ?" testId="backup-password-forgotten">
+            {sheet ? (
+              <>
+                <p>
+                  Cette sauvegarde s’ouvre aussi avec votre clé de secours imprimée : feuille <strong>{sheet.mark}</strong>, du {sheetDay(sheet.createdAt)}.
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setPassword('');
+                    setError(null);
+                    setWords(emptyRecoveryWords());
+                  }}
+                  disabled={!!busy}
+                >
+                  J’ai ma clé de secours
+                </Button>
+              </>
+            ) : (
+              <p>Cette sauvegarde a été faite sans clé de secours : elle ne s’ouvre qu’avec son mot de passe. Personne ne peut le retrouver.</p>
+            )}
+          </MoreHelp>
         )}
         {wsPwNeeded && (
           <FormField

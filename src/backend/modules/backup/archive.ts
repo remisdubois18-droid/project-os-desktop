@@ -65,7 +65,9 @@ import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
 import { MARKER_FILE, cancelledError, cleanStaleTemps, finishTemp, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { copyShared, sharedContents } from './shared-contents';
 import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
-import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
+import { recoveryReference } from '../../workspace/recovery-file';
+import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader, type PosencKeySource } from './crypto';
+import { ensureOpensWithSheet, type BackupSheet } from './sheet';
 
 /** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
 export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
@@ -405,6 +407,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     let migrations: { id: string; module: string }[];
     let summary: BackupSummary;
     let required: RequiredFile[];
+    let sheet: BackupSheet | null;
     // Documents rangés dans le dossier partagé de l'entreprise (P4B) : sauvegardés par l'entreprise, non inclus ici.
     // Leurs chemins sont notés dans l'instantané (empreinte du manifeste) pour que la restauration sache ce qui manque.
     const sharedFolder = documentsFolderOf(input.db);
@@ -433,6 +436,9 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       meta = readMeta(snap);
       migrations = readMigrations(snap);
       summary = summarize(snap, files.length);
+      // Clé de secours notée dans la base que l'on sauvegarde, jamais celle du fichier de clé (D-489).
+      const reference = recoveryReference(snap);
+      sheet = reference && meta.id ? { reference, workspaceId: meta.id } : null;
     } finally {
       snap.close();
     }
@@ -465,7 +471,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Chiffrement demandé : le ZIP part dans un puits POSENC — octets chiffrés seulement, dès le
     // temporaire. Sans chiffrement (archives héritées, instantanés internes), écriture directe.
     const enc = input.encryption
-      ? new PosencEncryptor({ kind: 'posbackup', password: input.encryption.password, ...(input.encryption.keyId !== undefined ? { keyId: input.encryption.keyId } : {}) })
+      ? new PosencEncryptor({ kind: 'posbackup', password: input.encryption.password, ...(input.encryption.keyId !== undefined ? { keyId: input.encryption.keyId } : {}), ...(sheet ? { sheet } : {}) })
       : null;
     const writer = new StreamZipWriter(zipPath, { ...(input.forceZip64 ? { forceZip64: true } : {}), ...(enc ? { sink: new PosencSink(zipPath, enc) } : {}) });
     try {
@@ -655,10 +661,8 @@ export interface VerifyOptions {
    */
   modules?: readonly MigrationsModule[];
   ctl?: RunControl | undefined;
-  /** Mot de passe saisi ; exigé seulement pour un fichier chiffré (ignoré sinon). */
-  password?: string | undefined;
-  /** Résout la clé d'espace d'une sauvegarde automatique depuis le coffre (`null` : absente). */
-  resolveKey?: ((keyId: string) => string | null | Promise<string | null>) | undefined;
+  /** Mot de passe saisi, clé de secours ou clé du coffre ; sert seulement pour un fichier chiffré (ignoré sinon). */
+  decrypt?: PosencKeySource | undefined;
   /**
    * Dossier des documents réglé sur ce poste pour un espace (P4B). Restauration (`extractTo`) d'une sauvegarde dont des
    * documents sont dans le dossier partagé : refusée sans ce réglage (absent = aucun réglage).
@@ -686,10 +690,10 @@ export interface VerifiedArchive {
 
 /**
  * Ouvre une archive de sauvegarde quel que soit son enveloppe : POSENC (`peekPosencHeader`, mot de
- * passe ou `keyId` résolu via le coffre — sinon erreur dédiée) ou ZIP hérité en clair (`PK…`,
+ * passe, clé de secours ou `keyId` résolu via le coffre — sinon erreur dédiée) ou ZIP hérité en clair (`PK…`,
  * toujours accepté). Le mot de passe fourni pour une archive en clair est ignoré.
  */
-export async function openArchiveSource(path: string, decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> }): Promise<{ reader: StreamZipReader; encrypted: boolean }> {
+export async function openArchiveSource(path: string, decrypt?: PosencKeySource): Promise<{ reader: StreamZipReader; encrypted: boolean }> {
   let posenc;
   try {
     posenc = peekPosencHeader(path);
@@ -702,7 +706,7 @@ export async function openArchiveSource(path: string, decrypt?: { password?: str
   // indépendante du 2026-10-15) : sinon `backup.inspect` sur un coffre `.posvault` distinguait mot de passe juste
   // (« fin d'archive introuvable ») et faux, sans la temporisation de `vault.unlock` (CH-95).
   if (posenc.kind !== 'posbackup') throw new PosError('VALIDATION', posenc.kind === 'dossier' ? 'Ce fichier est le dossier d’un projet, pas une sauvegarde : ouvrez-le par « Ouvrir un dossier exporté… ». Rien n’a été lu.' : 'Ce fichier chiffré n’est pas une sauvegarde Project OS (coffre, export ou journal chiffré) : rien n’a été lu.', { path, kind: posenc.kind });
-  const source = await PosencReader.open(path, { ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}), ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}) });
+  const source = await PosencReader.open(path, decrypt);
   return { reader: StreamZipReader.fromSource(path, source), encrypted: true };
 }
 
@@ -718,7 +722,7 @@ export const BACKUP_MAX_TOTAL_BYTES = 256 * 1024 * 1024 * 1024;
 const invalid = (message: string, details?: unknown) => new PosError('WORKSPACE_INVALID', message, details);
 
 /** Lit le manifeste de sauvegarde seul (liste des sauvegardes automatiques) ; ne contrôle pas le contenu. */
-export async function readArchiveManifest(path: string, decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> }): Promise<BackupManifest> {
+export async function readArchiveManifest(path: string, decrypt?: PosencKeySource): Promise<BackupManifest> {
   const opened = await openArchiveSource(path, decrypt);
   try {
     return await readManifestEntry(opened.reader);
@@ -771,7 +775,7 @@ function checkStructure(reader: StreamZipReader, manifest: BackupManifest): Stre
 }
 
 export async function verifyArchive(path: string, opts: VerifyOptions): Promise<VerifiedArchive> {
-  const opened = await openArchiveSource(path, opts);
+  const opened = await openArchiveSource(path, opts.decrypt);
   try {
     return await verifyArchiveContent(opened.reader, opened.encrypted, opts);
   } finally {
@@ -993,14 +997,14 @@ export async function inspectArchive(
   known: string[],
   modules?: readonly MigrationsModule[],
   ctl?: RunControl,
-  decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> },
+  decrypt?: PosencKeySource,
   dbKey?: (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array,
 ): Promise<VerifiedArchive> {
   cleanStaleTemps(tmpdir(), 'pos-controle-');
   const work = mkdtempSync(join(tmpdir(), 'pos-controle-'));
   writeMarker(work, 'vérification');
   try {
-    return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl, dbKey, ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}), ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}) });
+    return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl, dbKey, decrypt });
   } catch (e) {
     throw explain(e, 'La vérification n’a pas pu être menée', { path });
   } finally {
@@ -1086,7 +1090,7 @@ export async function restoreArchive(
   modules?: readonly MigrationsModule[],
   ctl?: RunControl,
   copy?: RestoreCopy,
-  decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> },
+  decrypt?: PosencKeySource,
   documentsFolderOf?: (workspaceId: string) => string | null,
   dbKey?: (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array,
 ): Promise<RestoredArchive> {
@@ -1118,8 +1122,7 @@ export async function restoreArchive(
       extractTo: staging,
       modules,
       ctl,
-      ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}),
-      ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}),
+      decrypt,
       documentsFolderOf,
       dbKey,
     });
@@ -1149,6 +1152,7 @@ export async function restoreArchive(
     } finally {
       preparedDb.close();
     }
+    if (decrypt?.recovery && verified.dbKey) ensureOpensWithSheet(staging, workspace.id, verified.dbKey, decrypt.recovery);
     mkdirSync(join(staging, FILES_DIR), { recursive: true, mode: 0o755 });
     rmSync(join(staging, MARKER_FILE), { force: true });
     // Le dossier ne devient un espace qu'à cet instant : le manifeste est écrit en dernier.

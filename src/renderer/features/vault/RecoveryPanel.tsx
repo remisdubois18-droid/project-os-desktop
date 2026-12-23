@@ -47,7 +47,7 @@ export function RecoveryPanel({ passwordSet }: { passwordSet: boolean }) {
             <p>
               <Badge tone="ok">Clé de secours créée</Badge> Feuille {sheet.mark}, du {sheetDay(sheet.createdAt)}.
             </p>
-            <p className="muted">Elle rouvre l’espace si le mot de passe est oublié. Changer le mot de passe ne la périme pas.</p>
+            <p className="muted">Elle rouvre l’espace si le mot de passe est oublié, et les sauvegardes faites depuis sa création. Changer le mot de passe ne la périme pas.</p>
             <div className="recovery-actions">
               <Button onClick={() => setOpen('create')}>Refaire la feuille…</Button>
               <Button onClick={() => setOpen('remove')}>Retirer la clé de secours…</Button>
@@ -61,7 +61,7 @@ export function RecoveryPanel({ passwordSet }: { passwordSet: boolean }) {
           </>
         ) : passwordSet ? (
           <>
-            <p className="muted">Une feuille imprimée rouvre l’espace si vous oubliez son mot de passe. Sans elle, il n’y a que vos sauvegardes.</p>
+            <p className="muted">Une feuille imprimée rouvre l’espace si vous oubliez son mot de passe, et vos prochaines sauvegardes. Sans elle, chaque sauvegarde demande son mot de passe.</p>
             <Button onClick={() => setOpen('create')}>Créer la clé de secours…</Button>
           </>
         ) : (

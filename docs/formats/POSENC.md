@@ -35,6 +35,12 @@
   "kdf": { "algo": "scrypt", "N": 131072, "r": 8, "p": 1, "salt": "<base64>" },
   "cipher": { "algo": "aes-256-gcm", "chunkBytes": 4194304, "noncePrefix": "<base64 4 octets>" },
   "keyId": "auto-<id d'espace>",
+  "recovery": {
+    "publicKey": "clé publique de la feuille",
+    "createdAt": "date ISO de la feuille",
+    "workspaceId": "<id d'espace>",
+    "envelope": { "kind": "x25519-hkdf-sha256-aes-256-gcm", "…": "voir WORKSPACE_KEY.md" }
+  },
   "documentation": "…"
 }
 ```
@@ -47,6 +53,7 @@
 | `kdf` | paramètres scrypt : `N` puissance de 2, `r`, `p`, `salt` base64 — dérive une clé de 32 octets. Émis : `N = 131072` (2^17), `r = 8`, `p = 1` depuis le 2026-10-15 (décision 4C, niveau OWASP) ; les fichiers écrits avant en `N = 32768` (2^15) restent lisibles |
 | `cipher` | `aes-256-gcm`, taille en clair d'un bloc (`chunkBytes`), préfixe de nonce base64 (4 octets) |
 | `keyId` | *optionnel* — référence d'une clé gardée dans le coffre du poste (`backup/<keyId>`), jamais la clé ; utilisé par les sauvegardes automatiques |
+| `recovery` | *optionnel*, `posbackup` seulement (D-501) — la clé de 32 octets de ce fichier, fermée pour la clé de secours imprimée de l'espace ; absent si l'espace n'en a pas |
 | `documentation` | rappel de la spécification pour un déchiffrement tiers |
 
 **Bornes à l'ouverture** (refus avant toute dérivation, anti en-tête hostile) : `N ≤ 2^20`, `r ≤ 8`, `p ≤ 8`,
@@ -100,6 +107,20 @@ Le premier message n'aide pas à deviner un mot de passe : qui a le fichier peut
   échoue (`details.vaultRequired`) ; coffre
   applicatif verrouillé : erreur dédiée (`details.vaultLocked`), jamais le repli. Sur un
   autre poste, une archive automatique chiffrée rend « clé absente du coffre ».
+- **Clé de secours imprimée** (D-485 question 6, D-501 ; `src/backend/modules/backup/sheet.ts`) : si la base sauvegardée note une clé de
+  secours, l'en-tête porte une enveloppe de plus (`recovery`). Elle ferme la clé que scrypt tire du mot de passe : la feuille ouvre donc
+  le fichier sans dérivation, et le mot de passe l'ouvre comme avant. Toute sauvegarde chiffrée est concernée : à la main, programmée,
+  automatique.
+  - La feuille est lue dans l'instantané de la base, jamais dans le fichier de clé de l'espace, qui se modifie (D-489).
+  - Contexte de l'enveloppe : format `project-os/encrypted:posbackup`, `workspaceId`, et le sel du fichier comme identifiant de clé. Une
+    enveloppe d'un autre fichier, du fichier de clé ou d'un dossier de projet ne s'ouvre pas à sa place.
+  - La preuve de la feuille n'est pas dans l'en-tête. Sans elle, personne ne peut fabriquer une sauvegarde que la feuille ouvrirait.
+  - L'enveloppe est liée à chaque bloc par l'AAD, comme toute l'en-tête : la retirer ou la changer rend le fichier illisible. Elle ne
+    s'ajoute donc jamais à une sauvegarde déjà faite, et une feuille refaite n'ouvre pas les sauvegardes d'avant.
+  - Refus (`VALIDATION`) : `details.sheetRefused` vaut `none` (pas d'enveloppe) ou `wrong` (autre feuille ; `details.sheet` dit laquelle) ;
+    `details.damaged` si la feuille est la bonne et le fichier non. Sans mot de passe ni mots, `details.sheet` dit quelle feuille l'ouvre.
+  - En clair dans l'en-tête : la clé publique, la date de la feuille et l'identifiant de l'espace. Deux sauvegardes se reconnaissent donc
+    comme venant du même espace, sans rien dire de leur contenu.
 - **Instantanés internes** (état initial d'un point de synchronisation, transport hébergement) : produits en
   clair par des appels internes sans mot de passe — transport lisible par le point, qui ne connaît ni mot de
   passe ni coffre. Jamais proposés comme sauvegarde à la personne.
@@ -109,3 +130,6 @@ Le premier message n'aide pas à deviner un mot de passe : qui a le fichier peut
 Un `.posbackup` ZIP en clair (versions ≤ 0.8) s'ouvre sans mot de passe ; un fichier POSENC exige le mot de
 passe (ou la clé référencée par `keyId` présente dans le coffre). La distinction se fait à la première ligne
 (JSON `{"format":"project-os/encrypted"`).
+
+Le bloc `recovery` ne change pas la version : une application qui ne le connaît pas l'ignore et ouvre le fichier avec son mot de passe
+(vérifié avec le code de la 0.9.0). Un bloc non reconnu, écrit par une version suivante, est ignoré de même.
