@@ -42,9 +42,10 @@ import { WorkspaceRecovery } from './recovery';
 import { readRenewKeyFile, renewWorkspaceKey } from '../workspace/key-renewal';
 import { attemptsDelayedMessage, attemptsKey, PasswordAttempts } from '../workspace/password-attempts';
 import { readManifest } from '../workspace/layout';
-import { SqliteDb } from '../db/sqlite';
+import { SqliteDb, type Db } from '../db/sqlite';
 import type { NameStatus, StationMounts } from '../../core/contracts/api/core';
 import { attachMountPort, type MountPlace } from '../workspace/mount-port';
+import { contentsKeyOf } from '../workspace/contents-key';
 import { MountPermits } from './mount-permits';
 import { NAME_MAX, NAME_PHRASES, appendNameHistory, confirmLock, decideNameChange, nameStatusOf } from '../../core/domain/session-name';
 
@@ -153,7 +154,7 @@ export class BackendApp {
   /** Réouverture du démarrage annoncée (`prepareReopen`) et pas encore terminée (revue NOUVEAU-C-5). */
   private reopening = false;
   /** Magasin des contenus de chaque session rattachée (C5, K-21) : une instance par session, construite au rattachement. */
-  private readonly contentStores = new WeakMap<WorkspaceSession, WorkspaceContentStore>();
+  private readonly contentStores = new WeakMap<Db, WorkspaceContentStore>();
   /**
    * Événements du coffre survenus sans espace ouvert (acceptation du risque sur l'accueil, CH-87) :
    * inscrits au journal du premier espace ouvert ensuite — la trace du risque existe là où il s'applique.
@@ -170,7 +171,7 @@ export class BackendApp {
     stage: async (absolutePath, opts) => this.contentStore().stage(absolutePath, opts),
     has: (ref) => this.contentStore().has(ref),
     materialize: async (ref, relativePath, opts) => this.contentStore().materialize(ref, relativePath, opts),
-    pathOf: (ref) => this.contentStore().pathOf(ref),
+    lend: async (ref, use) => this.contentStore().lend(ref, use),
   };
 
   constructor(options: BackendAppOptions) {
@@ -201,6 +202,11 @@ export class BackendApp {
       documentsFolderOf: (workspaceId) => this.settings.get().documentsFolders[workspaceId] ?? null,
       storeDocumentsFolder: (workspaceId, folder) => storeStationFolder(this.settings, workspaceId, folder),
       acceptedProjectFolders: (workspaceId) => stationProjectFolders(this.settings, workspaceId),
+      contentsOf: (directory, db) => {
+        const store = new WorkspaceContentStore(directory, () => contentsKeyOf(db), this.modules);
+        this.contentStores.set(db, store);
+        return store;
+      },
       verifiedFiles: new VerifiedFiles(join(opts.settingsDir, VERIFIED_FILES_FILE)),
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
@@ -380,7 +386,7 @@ export class BackendApp {
 
   /** Magasin des contenus de l'espace ouvert (`ModuleContext.files`) ; `WORKSPACE_NOT_OPEN` sans espace ouvert. */
   private contentStore(): WorkspaceContentStore {
-    const store = this.contentStores.get(this.requireSession());
+    const store = this.contentStores.get(this.requireSession().db);
     if (!store) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.');
     return store;
   }
@@ -423,7 +429,7 @@ export class BackendApp {
   private attach(session: WorkspaceSession): WorkspaceInfo {
     // Magasin des contenus (C5, K-21) : temporaires d'un arrêt brutal retirés à l'ouverture, jamais par le constructeur
     // (revue MC48-K-7). Un magasin refusé (lien, fichier, dossier non sûr) n'empêche pas l'ouverture : ses temporaires
-    // restent, ses opérations le refusent (`has` et `pathOf` compris pour un lien ou un fichier, revues MC50-BR-1 et
+    // restent, ses opérations le refusent (`has` et `lend` compris pour un lien ou un fichier, revues MC50-BR-1 et
     // MC51-BR-3). Un appel en cours garde le magasin de son début, même si l'espace est fermé entre-temps (MC50-BR-3).
     // Clé de l'espace ouvert (D-315) : sa copie en mémoire est oubliée à la fermeture (`detach`).
     try {
@@ -439,13 +445,11 @@ export class BackendApp {
     } catch {
       this.sessionRenewalKeyId = null;
     }
-    const store = new WorkspaceContentStore(session.info.directory, this.modules);
     try {
-      store.cleanTemporaries();
+      this.contentStores.get(session.db)?.cleanTemporaries();
     } catch {
       /* refus déjà rendu par chaque opération du magasin, avec son message */
     }
-    this.contentStores.set(session, store);
     // Autorisations du poste pour les disques montés sans lettre (D233) : le port lit les réglages à chaque appel ; création et ouverture passent par ici.
     attachMountPort(session.db, this.mountPermits.portFor(session.info.id));
     this.session = session;
@@ -481,7 +485,9 @@ export class BackendApp {
     this.unsubscribeSession?.();
     this.unsubscribeSession = null;
     const session = this.session;
-    if (session) this.contentStores.delete(session);
+    // Les copies prêtées partent, mais les appels en cours finissent sur le magasin de leur début.
+    if (session) this.contentStores.get(session.db)?.close();
+    if (session) this.contentStores.delete(session.db);
     if (session) attachMountPort(session.db, null);
     // Une fermeture qui échoue (base ou verrou) ne laisse pas une session fermée mais encore attachée.
     this.session = null;

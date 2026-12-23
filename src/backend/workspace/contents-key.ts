@@ -27,8 +27,10 @@ export function drawContentsKey(db: Db): void {
   db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?)', CONTENTS_KEY_META, JSON.stringify({ keyId: randomUUID(), key: randomBytes(CONTENTS_KEY_BYTES).toString('base64') }));
 }
 
-export function contentsKeyOf(db: Db): ContentsKey {
+/** `null` : base d'avant D-500, encore sans table des contenus ; ses fichiers sont en clair. */
+export function contentsKeyOf(db: Db): ContentsKey | null {
   const row = db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', CONTENTS_KEY_META);
+  if (!row && !db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'stored_contents'")) return null;
   // Jamais une clé neuve à sa place : les contenus déjà rangés deviendraient illisibles sans que personne ne le sache.
   if (!row) throw new PosError('WORKSPACE_INVALID', 'La clé des fichiers gardés par l’application manque dans cet Espace de travail. Restaurez une sauvegarde.', { integrity: 'contents_key' });
   const { keyId, key } = schema.parse(JSON.parse(row.value));

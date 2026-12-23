@@ -40,6 +40,7 @@ import { relationOf } from '../../util/folder-relation';
 import { blocksReading, FolderAccess, type FolderRow } from './access';
 import { listed, FolderMoves, type MoveRow } from './move';
 import { freeName, nameKey } from './names';
+import { isAltered, keptContentsOf } from '../../workspace/kept-contents';
 import { trackedFiles, type TrackedFile } from './tracked';
 
 /** Dossier contrôlé : ce qui est rendu à l'écran, son chemin réel, et sa fiche s'il en a une. */
@@ -504,21 +505,33 @@ export class ProjectFolderService {
       this.refuseStartedMove(found.projectId);
       const cause = await this.access.probe(this.row(found.projectId)!, true);
       if (cause !== null) throw refuseCause(cause, this.row(found.projectId)!.folder);
-      const original = await this.originalOf(file);
-      if (original === null) throw new PosError('NOT_FOUND', 'Le contenu d’origine de cette pièce jointe n’est plus dans l’Espace de travail, ou il est abîmé. Rien n’a été écrit.');
-      await this.access.replace(file.rel, original);
+      const written = await this.withOriginal(file, (source) => this.access.replace(file.rel, source));
+      if (!written) throw new PosError('NOT_FOUND', 'Le contenu d’origine de cette pièce jointe n’est plus dans l’Espace de travail, ou il est abîmé. Rien n’a été écrit.');
       return { fileName: basename(this.access.placeOf(file.rel)!.path) };
     });
   }
 
-  /** Contenu d'origine d'une pièce jointe, relu et reconnu : gardé par empreinte, sinon mis de côté par un déplacement. */
-  private async originalOf(file: TrackedFile): Promise<string | null> {
-    const asides = this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE rel = ?', file.rel).map((a) => a.path);
-    for (const rel of [...file.versions.map((v) => v.rel), ...asides]) {
-      const path = join(this.s.info.directory, ...rel.split('/'));
-      if ((await contentOf(path).catch(() => null))?.sha256 === file.versions[0]!.sha256) return path;
+  /**
+   * Prête le contenu d'origine d'une pièce jointe, relu et reconnu : mis de côté par un déplacement, sinon gardé par l'application. Faux s'il
+   * n'est plus là, ou s'il est abîmé.
+   */
+  private async withOriginal(file: TrackedFile, use: (source: string) => Promise<unknown>): Promise<boolean> {
+    const { sha256 } = file.versions[0]!;
+    for (const aside of this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE rel = ?', file.rel)) {
+      const path = join(this.s.info.directory, ...aside.path.split('/'));
+      if ((await contentOf(path).catch(() => null))?.sha256 !== sha256) continue;
+      await use(path);
+      return true;
     }
-    return null;
+    const kept = keptContentsOf(this.s.db);
+    if (!kept?.find(sha256)) return false;
+    try {
+      await kept.lend({ sha256, fileName: file.wanted }, use);
+      return true;
+    } catch (e) {
+      if (isAltered(e)) return false;
+      throw e;
+    }
   }
 
   /** La personne a comparé les deux contenus d'un fichier : la remarque disparaît, les fichiers restent. */
@@ -744,13 +757,11 @@ export class ProjectFolderService {
         const target = join(this.s.info.directory, ...f.rel.split('/'));
         if (f.of !== 'attachment' || existsSync(target)) continue;
         this.access.requireOwned();
-        const original = await this.originalOf(f);
-        if (original === null) {
-          lost.push(f.label);
-          continue;
-        }
-        await mkdir(dirname(target), { recursive: true });
-        await copyChecked(original, temporaryFor(target), target);
+        const found = await this.withOriginal(f, async (source) => {
+          await mkdir(dirname(target), { recursive: true });
+          await copyChecked(source, temporaryFor(target), target);
+        });
+        if (!found) lost.push(f.label);
       }
       this.stillSame(projectId, row);
       this.s.tx(() => {

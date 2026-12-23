@@ -144,7 +144,7 @@ describe('clé et table des contenus', () => {
     expect(() => contentsKeyOf(db)).toThrow(/clé des fichiers gardés/);
     drawContentsKey(db);
     expect(contentsKeyOf(db)).toEqual(contentsKeyOf(db));
-    expect(contentsKeyOf(db).key).toHaveLength(CONTENTS_KEY_BYTES);
+    expect(contentsKeyOf(db)!.key).toHaveLength(CONTENTS_KEY_BYTES);
     expect(() => drawContentsKey(db)).toThrow();
     expect(isSecretRow('workspace_meta', { key: CONTENTS_KEY_META })).toBe(true);
     db.close();
