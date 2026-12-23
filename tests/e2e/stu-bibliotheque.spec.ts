@@ -10,10 +10,11 @@ import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { escapeRegExp } from '../helpers/texte-html';
 
 /** Carte d'une version précise de la fenêtre « Méthodes prêtes à l'emploi » : un seul élément (mode strict). */
 const carte = (list: Locator, cle: string, version: string) =>
-  list.locator(`[data-library="${cle}"]`).filter({ has: list.page().getByRole('heading', { name: new RegExp(`v${version.replace(/\./g, '\\.')}$`) }) });
+  list.locator(`[data-library="${cle}"]`).filter({ has: list.page().getByRole('heading', { name: new RegExp(`v${escapeRegExp(version)}$`) }) });
 
 test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', async () => {
   const s = sandbox();

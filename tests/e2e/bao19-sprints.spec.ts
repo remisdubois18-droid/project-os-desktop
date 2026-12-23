@@ -14,6 +14,7 @@ import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { tousLesProjets } from './helpers/projets-filtre';
+import { escapeRegExp } from '../helpers/texte-html';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -81,7 +82,7 @@ test('Suivi agile : bloc écrit dans le Studio, onglet « Suivi des sprints », 
   await shot(page, 'bao19-studio-suivi-agile');
   await page.getByRole('button', { name: 'Publier…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: `Publier définitivement la version ${draft.version}` }).click();
-  await expect(page.getByRole('heading', { name: new RegExp(`Agile d’essai v${draft.version.replace(/\./g, '\\.')}`) })).toBeVisible();
+  await expect(page.getByRole('heading', { name: new RegExp(`Agile d’essai v${escapeRegExp(draft.version)}`) })).toBeVisible();
 
   // 2. Données : deux sprints (le premier terminé), éléments du carnet.
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Portail citoyen', methodKey: draft.key });
