@@ -36,6 +36,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { empreinteDe } from '../helpers/lire-fichier';
 import { existsSync, lstatSync, readFileSync, statSync } from '../../src/backend/util/fs';
 
 /** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
@@ -292,7 +293,7 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
     const opened = await app.call('documents.pathToOpen', { documentId: doc.item.id });
     expect(opened).toMatchObject({ path: doc.workingPath, readOnly: false, protectedView: false });
     expect(lstatSync(doc.workingPath!).isFile()).toBe(true);
-    expect(sha256(readFileSync(doc.workingPath!))).toBe(doc.versions[0]!.sha256);
+    expect(empreinteDe(doc.workingPath!)).toBe(doc.versions[0]!.sha256);
     expect(fileState(target)).toEqual([targetSha, 0o444]);
   });
 

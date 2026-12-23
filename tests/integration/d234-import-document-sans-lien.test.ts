@@ -41,6 +41,7 @@ import { contentXml, tp, writeOdt } from '../fixtures/formats/odf-builder';
 import { redirectTmp } from '../fixtures/formats/private-tmp';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { ecrireAuMilieu, octetsDe } from '../helpers/lire-fichier';
 import { copyFileSync, existsSync, readFileSync, statSync } from '../../src/backend/util/fs';
 
 /** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
@@ -237,12 +238,7 @@ function makeLarge(path: string, size: number, word: string): string {
   } finally {
     closeSync(fd);
   }
-  const head = openSync(path, 'r+');
-  try {
-    writeFileSync(head, `gros ${word}`);
-  } finally {
-    closeSync(head);
-  }
+  ecrireAuMilieu(path, Buffer.from(`gros ${word}`), 0);
   return path;
 }
 
@@ -897,7 +893,7 @@ describe.each(PLATFORMS)('import d’un document sans lien — %s', (_label, fla
         const d = await add(file);
         expect(d.versions[0]!.sha256).toBe(fileSha(file));
         expect(d.versions[0]!.size).toBe(statSync(file).size);
-        expect(readFileSync(d.versions[0]!.absolutePath).equals(readFileSync(file))).toBe(true);
+        expect(octetsDe(d.versions[0]!.absolutePath).equals(octetsDe(file))).toBe(true);
         expect(hook.opens).toBe(1);
         expect(hook.fdReads).toBe(0);
         if (cherchable) expect(await found('motsain')).toBe(1);
