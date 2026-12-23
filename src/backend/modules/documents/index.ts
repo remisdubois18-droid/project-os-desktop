@@ -35,7 +35,7 @@ import { checkFileName } from './export-board';
 import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
 import { join } from 'node:path';
 import { keptDocument, originalContents } from '../../workspace/document-contents';
-import { documentPath } from '../../workspace/integrity';
+import { documentPath, placeNow } from '../../workspace/integrity';
 import { realFileToOpen } from '../../workspace/kept-contents';
 import { viewVersion } from './view';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
@@ -417,7 +417,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
     'documents.prepareFileOpen': async (p) => {
       const s = ctx.requireSession();
-      const path = await realFileToOpen(s.db, p.path);
+      const path = await realFileToOpen(s.db, placeNow(s.db, s.info.directory, p.path));
       // Un modèle vient de la personne : ni marque ni avis. Le système ne l'ouvre que s'il est à sa place (`shell.openPath`).
       if (p.received === false) return { path, protectedView: false, activeContent: [] };
       if (path !== p.path) return { path, protectedView: await markFile(s, path, INTERNET_ZONE), activeContent: activeContentOfReceived(dirname(path), path) };

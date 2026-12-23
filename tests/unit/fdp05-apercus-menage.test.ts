@@ -54,7 +54,7 @@ describe('ménage des aperçus au lancement (FDP-05)', () => {
 
   it('tout dossier provisoire de la partie locale passe par `temporaryFolder`, que le lancement suivant sait retirer', () => {
     const sources = (readdirSync(join(__dirname, '../../src/backend'), { recursive: true }) as string[]).filter((f) => f.endsWith('.ts'));
-    const direct = sources.filter((f) => /mkdtempSync\(\s*join\(\s*tmpdir\(\)/.test(readFileSync(join(__dirname, '../../src/backend', f), 'utf8')));
+    const direct = sources.filter((f) => /mkdtemp(Sync)?\(\s*join\(\s*tmpdir\(\)/.test(readFileSync(join(__dirname, '../../src/backend', f), 'utf8')));
     expect(direct).toEqual([join('util', 'private-dir.ts')]);
   });
 

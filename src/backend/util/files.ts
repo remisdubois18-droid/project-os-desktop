@@ -27,10 +27,10 @@ const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuf
  * antivirus ou l'indexation retient brièvement les fichiers neufs (EPERM, EBUSY, EACCES). Jusqu'à 8 nouveaux essais,
  * espacés de 50 ms de plus à chaque fois (1,8 s au plus) ; toute autre erreur, ou la même au-delà, est rendue telle quelle.
  */
-export function renameWithRetrySync(from: string, to: string): void {
+export function renameWithRetrySync(from: string, to: string, rename: (from: string, to: string) => void = renameSync): void {
   for (let attempt = 0; ; attempt++) {
     try {
-      renameSync(from, to);
+      rename(from, to);
       return;
     } catch (e) {
       if (attempt >= 8 || !isTransientFsError((e as NodeJS.ErrnoException | undefined)?.code)) throw e;
@@ -446,7 +446,7 @@ export function writePrivateFileDurable(target: string, content: Uint8Array | st
 }
 
 /** Synchronise l'entrée de répertoire après un renommage (POSIX) ; sans effet sous Windows ou si le système le refuse. */
-function syncDirectory(dir: string): void {
+export function syncDirectory(dir: string): void {
   if (process.platform === 'win32') return;
   try {
     const fd = openSync(dir, 'r');

@@ -74,7 +74,7 @@ export function UncitedFilesLine({ busy }: { busy: boolean }) {
             {filesText(data)} {data.files > 1 ? 'seront supprimés' : 'sera supprimé'} définitivement.
           </p>
           <p>
-            Si vous avez restauré une sauvegarde ancienne, {data.files > 1 ? 'ils peuvent venir' : 'il peut venir'} du travail fait après elle. Dans le doute, gardez-{data.files > 1 ? 'les' : 'le'}.
+            Si le dossier de l’espace a été remis à un état plus ancien (par OneDrive, par exemple), {data.files > 1 ? 'ils peuvent venir' : 'il peut venir'} du travail fait depuis. Dans le doute, gardez-{data.files > 1 ? 'les' : 'le'}.
           </p>
         </Modal>
       )}

@@ -3,7 +3,7 @@
  * magasin abîmée, effacement pendant le passage, travail en cours, dossier commun, suite mise de côté ; puis fichiers que plus rien ne cite.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import fs, { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -34,12 +34,13 @@ let app: BackendApp;
 let dir: string;
 let projectId: string;
 beforeEach(async () => {
-  Object.assign(SEAL_PACE, { startMs: 0, betweenMs: 0, busyMs: 1 });
+  Object.assign(SEAL_PACE, { startMs: 0, betweenMs: 0, busyMs: 1, retryMs: [1, 1] });
   env = testEnv();
   app = env.makeApp();
   dir = join(env.workspacesDir, 'espace');
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   retablirPartage();
   Object.assign(SEAL_PACE, pace);
   env.cleanup();
@@ -78,7 +79,11 @@ async function anciennes(n: number): Promise<{ id: string; rels: string[] }> {
 describe('passage d’un Espace de travail de la 0.9.0', () => {
   it('tout ce que la base cite est chiffré, relu à l’identique, noté au Journal ; la table des contenus et les colonnes disent la même chose', { timeout: 120_000 }, async () => {
     await app.call('backup.restore', { path: join(LIVRE, '0.9.0.posbackup'), directory: dir, password: livre.motDePasseSauvegarde });
+    // Mémoire du poste d'avant, avec des empreintes simples : partie dès cette ouverture, qui met pourtant la base à jour.
+    const memoire = join(env.settingsDir, 'fichiers-verifies.json');
+    writeFileSync(memoire, JSON.stringify({ version: 1, workspaces: { x: { 'files/a': [1, 1, 1, sha(Buffer.from('a'))] } } }));
     await app.call('workspace.open', { directory: dir, password: livre.motDePasseEspace });
+    expect(existsSync(memoire) && readFileSync(memoire, 'utf8').includes(sha(Buffer.from('a')))).toBe(false);
     const avant = documentContents(db());
     expect(avant.length).toBeGreaterThan(3);
     await app.filesSealed;
@@ -120,13 +125,13 @@ describe('passage d’un fichier', () => {
     let arrets = 0;
     for (let n = 1; ; n += 1) {
       Object.assign(partage, { racine: session().info.directory, appels: [], coupeAu: n });
-      const fini = await contents.sealExisting(content!.sha256, [abs(rel!)], async (gesture) => (gesture(), true)).catch(() => null);
+      const fini = await contents.sealExisting(content!.sha256, [abs(rel!)], async (gesture) => (gesture(), true), () => false).catch(() => null);
       const atteint = partage.appels.length >= n;
       retablirPartage();
       contents.cleanTemporaries();
       toutSeLit();
       if (!atteint) {
-        expect(fini).toBe(1);
+        expect(fini).toEqual({ removed: [abs(rel!)], held: [] });
         break;
       }
       arrets += 1;
@@ -171,9 +176,69 @@ describe('passage d’un fichier', () => {
     writeFileSync(garde, bytes);
     mkdirSync(dirname(abs(rel!)), { recursive: true });
     writeFileSync(abs(rel!), clair);
+    expect(await app.call('backup.verifyFiles')).toMatchObject({ problems: 1 });
     await passer();
     expect(enClair()).toEqual([]);
+    expect(await app.call('backup.filesToCheck')).toEqual([]);
     toutSeLit();
+  });
+
+  it('un fichier refusé n’arrête pas les suivants : repris ensuite ; retenu jusqu’au bout, il est compté au Journal et passe à l’ouverture suivante', async () => {
+    const { rels } = await anciennes(4);
+    const renommer = fs.renameSync;
+    let renommes = 0;
+    const noms = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(from).includes('.pos-tmp-') && (renommes += 1) === 2) throw Object.assign(new Error('illisible'), { code: 'EIO' });
+      renommer(from, to);
+    });
+    await passer();
+    noms.mockRestore();
+    expect(renommes).toBe(5);
+    expect(enClair()).toEqual([]);
+
+    for (const rel of rels) remettreEnClair(app, rel);
+    partage.retenu = (path) => path === abs(rels[1]!);
+    await passer();
+    expect(enClair()).toEqual([rels[1]]);
+    toutSeLit();
+    partage.retenu = null;
+    await passer();
+    expect(enClair()).toEqual([]);
+    expect((await journal('files_sealed')).map((e) => (e.data as { count: number; left: number })).map(({ count, left }) => [count, left]).sort()).toEqual([[1, 0], [3, 1], [4, 0]]);
+  });
+
+  it('disque plein : le passage s’arrête, tout reste lisible, rien au Journal', async () => {
+    const { rels } = await anciennes(3);
+    const noms = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+      throw Object.assign(new Error('plein'), { code: 'ENOSPC' });
+    });
+    await passer();
+    expect(noms).toHaveBeenCalledTimes(1);
+    noms.mockRestore();
+    expect(enClair()).toEqual(rels);
+    expect(await journal('files_sealed')).toEqual([]);
+    toutSeLit();
+  });
+
+  it('fiche ouverte avant le passage : le chemin d’avant ouvre et joint encore la version', async () => {
+    const { rels: [rel] } = await anciennes(1);
+    const octets = readFileSync(abs(rel!));
+    await passer();
+    const ouvert = await app.call('documents.prepareFileOpen', { path: abs(rel!) });
+    expect(readFileSync(ouvert.path)).toEqual(octets);
+    await expect(app.call('documents.prepareFileOpen', { path: abs('files/documents/inconnu/versions/v1.docx') }).then((r) => existsSync(r.path))).resolves.toBe(false);
+  });
+
+  it('fichier d’une suite mise de côté à la reprise d’un projet : chiffré lui aussi', async () => {
+    await anciennes(1);
+    await passer();
+    const bytes = Buffer.from('version de l’autre suite'), rel = `files/documents/${randomUUID()}/a-part/${randomUUID()}.docx`;
+    mkdirSync(dirname(abs(rel)), { recursive: true });
+    writeFileSync(abs(rel), bytes);
+    db().run('INSERT INTO project_files_aside (path, of_project, sha256, origin, set_aside_at) VALUES (?, ?, ?, ?, ?)', rel, projectId, sha(bytes), 'files/documents/x/versions/v1.docx', session().now());
+    await passer();
+    expect(existsSync(abs(rel))).toBe(false);
+    expect(Buffer.concat([...keptContentsOf(db())!.blocks(sha(bytes))])).toEqual(bytes);
   });
 
   it('attend la fin du travail en cours ; un document effacé pendant l’attente ne revient pas', async () => {
@@ -267,6 +332,16 @@ describe('fichiers que plus rien ne cite', () => {
     expect(await journal('uncited_files_removed')).toMatchObject([{ data: { count: 2 } }]);
     expect(existsSync(versionSurDisque(app, rels[0]!))).toBe(true);
     toutSeLit();
+  });
+
+  it('encore en clair, d’avant D-500 : absent des sauvegardes', async () => {
+    await anciennes(1);
+    const libre = Buffer.from('vieux et libre');
+    writeFileSync(abs(`files/.contents/${sha(libre)}`), libre);
+    const copie = join(env.root, 'sans-usage.posbackup'), password = randomUUID();
+    await app.call('backup.create', { destination: copie, password });
+    await app.call('backup.restore', { path: copie, directory: join(env.root, 'restaure'), password });
+    expect(readdirSync(join(env.root, 'restaure', 'files'), { recursive: true }).filter((f) => String(f).includes(sha(libre)))).toEqual([]);
   });
 
   it('refusé pendant une sauvegarde et dans un lot', async () => {

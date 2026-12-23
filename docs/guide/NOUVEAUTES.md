@@ -596,7 +596,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Enregistrement coupé sur un dossier partagé : il est aussi remis en ordre sur les serveurs qui changent la date de leurs dossiers.
   En attendant, le document se lit et s’exporte toujours.
 - Les originaux, anciennes versions et modèles déjà gardés dans l’Espace de travail sont chiffrés à leur tour, tout seuls, après l’ouverture.
-  Vous pouvez travailler ou fermer pendant ce temps. Le Journal dit combien de fichiers l’ont été.
+  Vous pouvez travailler ou fermer pendant ce temps. Le Journal le note à la fin.
 - Page Sauvegarde, sous « Autres gestes » : « Fichiers gardés sans usage » montre les fichiers chiffrés que plus rien ne cite. Project OS ne les
   supprime jamais seul : vous le faites avec « Supprimer… ».
 
