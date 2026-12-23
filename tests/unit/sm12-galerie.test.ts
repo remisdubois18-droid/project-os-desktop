@@ -166,14 +166,14 @@ describe('classement : la première règle qui s’applique l’emporte (cas nom
     expect(kinds(c)).toEqual(['openDraft', 'open', 'restore']);
   });
   it('méthode importée dont une version a été publiée dans l’espace : « Méthodes de l’espace »', () => {
-    const methods = [...BUILTINS, summary({ key: 'user.structure', name: 'Méthode Structure', origin: 'imported' }), summary({ key: 'user.structure', name: 'Méthode Structure', version: '1.1.0', origin: 'user' })];
+    const methods = [...BUILTINS, summary({ key: 'user.maison', name: 'Méthode Maison', origin: 'imported' }), summary({ key: 'user.maison', name: 'Méthode Maison', version: '1.1.0', origin: 'user' })];
     const g = buildGallery({ methods });
-    expect(card(g, 'Méthode Structure').section).toBe('space');
-    expect(card(g, 'Méthode Structure').lines[0]).toBe('Publiée · version 1.1.0');
+    expect(card(g, 'Méthode Maison').section).toBe('space');
+    expect(card(g, 'Méthode Maison').lines[0]).toBe('Publiée · version 1.1.0');
   });
   it('méthode importée dont toutes les versions sont archivées : « Archivées »', () => {
-    const g = buildGallery({ methods: [...BUILTINS, archived({ key: 'user.structure', name: 'Méthode Structure', origin: 'imported' })] });
-    expect(card(g, 'Méthode Structure').section).toBe('archived');
+    const g = buildGallery({ methods: [...BUILTINS, archived({ key: 'user.maison', name: 'Méthode Maison', origin: 'imported' })] });
+    expect(card(g, 'Méthode Maison').section).toBe('archived');
   });
 });
 
@@ -213,8 +213,8 @@ describe('lignes d’une carte', () => {
     expect(c.actions[0]!.name).toBe('Ouvrir le brouillon 1.0.0 de « Méthode Atelier »');
   });
   it('origine d’une extension : la mention existante, telle qu’elle est rendue', () => {
-    const c = card(buildGallery({ methods: [summary()], extensionOrigin: (k, v) => (k === 'user.atelier' && v === '1.0.0' ? 'issue de l’extension « Structure » 1.0.0' : null) }), 'Méthode Atelier');
-    expect(c.lines).toContain('issue de l’extension « Structure » 1.0.0');
+    const c = card(buildGallery({ methods: [summary()], extensionOrigin: (k, v) => (k === 'user.atelier' && v === '1.0.0' ? 'issue de l’extension « Maison » 1.0.0' : null) }), 'Méthode Atelier');
+    expect(c.lines).toContain('issue de l’extension « Maison » 1.0.0');
   });
   it('lectures à faire : une par carte présente dans l’espace, celle de la version décrite', () => {
     const methods = [summary(), draft({ version: '1.1.0' }), archived({ key: 'user.vieille', name: 'Vieille' }), draft({ key: 'user.neuf', name: 'Neuf' })];

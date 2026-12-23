@@ -29,7 +29,7 @@ const BINDINGS = [
 ] as unknown as Binding[];
 
 const HEADERS = ['Nom', 'Adresse', 'Code postal', 'Ville', 'Téléphone'];
-const person = (i: number) => [`Destinataire ${i}`, `${i} rue des Lilas`, `03${String(100 + i)}`, 'Exempleville', `04 65 71 00 ${String(i).padStart(2, '0')}`];
+const person = (i: number) => [`Destinataire ${i}`, `${i} rue des Lilas`, `01${String(100 + i)}`, 'Exempleville', `04 65 71 00 ${String(i).padStart(2, '0')}`];
 
 beforeEach(async () => {
   env = testEnv();

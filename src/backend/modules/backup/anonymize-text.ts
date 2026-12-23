@@ -112,7 +112,7 @@ export const wordIn = (word: string, open = false): RegExp =>
   open && multiWord(word) ? new RegExp(`${NAME_BEFORE}${gapped(word)}${NAME_AFTER}`, 'giu') : new RegExp(`${open ? NAME_BEFORE : WORD_BEFORE}${escapeRegExp(word)}${open ? NAME_AFTER : WORD_AFTER}`, 'gu');
 /**
  * Le nombre placé là est le port d'une adresse : après « ://hôte: » (« https://hôte:443/… »), ou après un hôte écrit sans
- * « :// » — « localhost », un nom à point (« smtp.ville.fr:1430 ») ou une adresse IPv4 —, s'il vaut au plus 65535 et n'est
+ * « :// » — « localhost », un nom à point (« smtp.exemple-sa.fr:1430 ») ou une adresse IPv4 —, s'il vaut au plus 65535 et n'est
  * pas suivi de « @ » (ce serait un mot de passe ou un identifiant devant un hôte). Jamais remplacé.
  */
 export const BARE_HOST_BEFORE = /(?<![\p{L}\p{N}._\-@])(?:localhost|[\p{L}\p{N}\-]+(?:\.[\p{L}\p{N}\-]+)+):$/iu;

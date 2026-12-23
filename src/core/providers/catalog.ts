@@ -63,7 +63,7 @@ export interface ProviderDescriptor {
   evidence: string | null;
   /**
    * Constat FDP-07 (audit du 21/12/2026) : lieu du traitement avec le point d'accès proposé, et cadre contractuel connu.
-   * État connu de cette version, jamais vérifié sur un compte réel : à confirmer par l’organisation (délégué à la
+   * État connu de cette version, jamais vérifié sur un compte réel : à confirmer par l'organisation (délégué à la
    * protection des données). Une autre adresse que celle proposée rend le lieu « selon l'adresse » (`processingPlaceOf`).
    */
   processing: ProcessingInfo;
@@ -80,8 +80,8 @@ export type ProcessingZone = (typeof PROCESSING_ZONES)[number];
 
 /**
  * Cadre contractuel (RGPD, art. 28) : `business` offre professionnelle pour laquelle le fournisseur publie un accord de
- * traitement des données (à accepter par l’organisation) ; `personal` compte personnel sous conditions grand public, sans
- * contrat de sous-traitance avec l’organisation ; `unknown` aucun accord connu de cette version ; `none` rien ne part.
+ * traitement des données (à accepter par l'organisation) ; `personal` compte personnel sous conditions grand public, sans
+ * contrat de sous-traitance avec l'organisation ; `unknown` aucun accord connu de cette version ; `none` rien ne part.
  */
 export type ProcessingContract = 'business' | 'personal' | 'unknown' | 'none';
 
@@ -421,7 +421,7 @@ export const PROCESSING_ZONE_TEXTS: Readonly<Record<ProcessingZone, string>> = {
 /** Phrase du cadre contractuel, en français simple. */
 export const PROCESSING_CONTRACT_TEXTS: Readonly<Record<ProcessingContract, string>> = {
   business: 'Contrat de sous-traitance : le fournisseur publie un accord de traitement des données pour son offre payante ou professionnelle, à accepter par votre organisation. Une clé d’une offre gratuite ou d’essai n’en relève pas, et les données peuvent alors servir à entraîner ses modèles.',
-  personal: 'Contrat de sous-traitance : aucun avec un abonnement individuel (Plus, Pro, Max…), qui relève des conditions grand public du fournisseur. Seul un compte d’entreprise souscrit par l’organisation (offres Business, Team ou Enterprise) peut en comporter un : à vérifier.',
+  personal: 'Contrat de sous-traitance : aucun avec un abonnement individuel (Plus, Pro, Max…), qui relève des conditions grand public du fournisseur. Seul un compte d’entreprise souscrit par votre organisation (offres Business, Team ou Enterprise) peut en comporter un : à vérifier.',
   unknown: 'Contrat de sous-traitance : aucun accord connu de cette version ; à vérifier auprès du fournisseur.',
   none: '',
 };
@@ -448,7 +448,7 @@ export const PROCESSING_ZONE_SHORT: Readonly<Record<ProcessingZone, string>> = {
 /** Libellé court du cadre contractuel (tableaux). */
 export const PROCESSING_CONTRACT_SHORT: Readonly<Record<ProcessingContract, string>> = {
   business: 'accord de traitement publié (offre payante)',
-  personal: 'abonnement individuel, sans contrat avec l’organisation',
+  personal: 'abonnement individuel, sans contrat avec votre organisation',
   unknown: 'aucun accord connu',
   none: '',
 };

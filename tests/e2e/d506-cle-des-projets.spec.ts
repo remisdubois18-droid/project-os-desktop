@@ -36,8 +36,8 @@ const keyIn = (folder: string) => {
 test('clé renouvelée : projets nommés avant, dossier absent nommé puis mis à jour, nouveau mot de passe demandé', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
-  const folders = { École: join(s.root, 'entreprise', 'École'), Structure: join(s.root, 'entreprise', 'Structure') };
-  const away = `${folders.Structure}-debranche`;
+  const folders = { École: join(s.root, 'entreprise', 'École'), Maison: join(s.root, 'entreprise', 'Maison') };
+  const away = `${folders.Maison}-debranche`;
   const { app, page } = await launch(s);
   try {
     await page.getByLabel('Nom de l’Espace de travail').fill('Travaux');
@@ -58,9 +58,9 @@ test('clé renouvelée : projets nommés avant, dossier absent nommé puis mis �
       await copied(page, id);
     }
     await api(page, 'projectcopy.setPassword', { projectId: ids.École, password: SHARED });
-    const before = { École: keyIn(folders.École), Structure: keyIn(folders.Structure) };
+    const before = { École: keyIn(folders.École), Maison: keyIn(folders.Maison) };
     expect(before.École.shared).toBe(true);
-    renameSync(folders.Structure, away);
+    renameSync(folders.Maison, away);
 
     // 1. La case dit ce qui change, avec le nom du projet qui perd son mot de passe.
     await rubrique(page, 'Coffre à mots de passe');
@@ -83,18 +83,18 @@ test('clé renouvelée : projets nommés avant, dossier absent nommé puis mis �
     // 2. Un dossier est fait ; l'absent est nommé, jamais annoncé fait.
     const follow = page.getByTestId('project-keys-follow-up');
     await expect(follow).toContainText('Clé changée dans 1 dossier sur 2', { timeout: 60_000 });
-    await expect(follow.getByRole('listitem').filter({ hasText: 'Structure' })).toContainText(/absent|introuvable|trouv/i);
+    await expect(follow.getByRole('listitem').filter({ hasText: 'Maison' })).toContainText(/absent|introuvable|trouv/i);
     await expect(follow).toContainText('Mot de passe disparu');
     await follow.scrollIntoViewIfNeeded();
     await shot(page, 'd506-suivi');
     expect(keyIn(folders.École).keyId).not.toBe(before.École.keyId);
     expect(keyIn(folders.École).shared).toBe(false);
-    expect(keyIn(away)).toEqual(before.Structure);
+    expect(keyIn(away)).toEqual(before.Maison);
 
     // 3. Le dossier revient : il suit.
-    renameSync(away, folders.Structure);
-    await copied(page, ids.Structure!);
-    expect(keyIn(folders.Structure).keyId).not.toBe(before.Structure.keyId);
+    renameSync(away, folders.Maison);
+    await copied(page, ids.Maison!);
+    expect(keyIn(folders.Maison).keyId).not.toBe(before.Maison.keyId);
     await expect(follow).not.toContainText('sur 2', { timeout: 30_000 });
 
     // 4. La Fiche projet demande un nouveau mot de passe ; une fois choisi, plus rien n'est signalé.

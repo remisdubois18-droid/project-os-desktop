@@ -52,7 +52,7 @@ describe('noms connus', () => {
 
 describe('courriels, téléphones, montants, adresses', () => {
   it('adresses de courriel', () => {
-    const m = maskText('Écrire à jean.martin@structure.example ou JEAN.MARTIN@structure.example, sinon a@b.fr.', KNOWN);
+    const m = maskText('Écrire à jean.martin@maison.example ou JEAN.MARTIN@maison.example, sinon a@b.fr.', KNOWN);
     expect(m.text).toBe('Écrire à Courriel 1 ou Courriel 1, sinon Courriel 2.');
   });
 
@@ -108,7 +108,7 @@ describe('étiquettes déjà présentes dans le texte', () => {
 
 describe('déterminisme et table', () => {
   it('même texte et mêmes noms connus : même texte masqué et même table', () => {
-    const text = 'Mia Durand, 04 65 71 55 00, 918273, jean.martin@structure.example, Jean Martin';
+    const text = 'Mia Durand, 04 65 71 55 00, 918273, jean.martin@maison.example, Jean Martin';
     const a = maskText(text, KNOWN);
     const b = maskText(text, KNOWN);
     expect(a.text).toBe(b.text);
@@ -116,8 +116,8 @@ describe('déterminisme et table', () => {
   });
 
   it('aucune donnée masquée ne reste dans le texte', () => {
-    const m = maskText('Mia Durand, 04 65 71 55 00, 918273, jean.martin@structure.example, J. Martin', KNOWN);
-    for (const secret of ['Mia', 'Durand', '0470', '04 70', '918273', '@', 'Martin']) expect(m.text, secret).not.toContain(secret);
+    const m = maskText('Mia Durand, 04 65 71 55 00, 918273, jean.martin@maison.example, J. Martin', KNOWN);
+    for (const secret of ['Mia', 'Durand', '0465', '04 65', '918273', '@', 'Martin']) expect(m.text, secret).not.toContain(secret);
   });
 });
 

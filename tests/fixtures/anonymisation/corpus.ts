@@ -104,9 +104,9 @@ const courriels = motif(
   'courriel',
   'courriel',
   [
-    'jean.martin@structure-exemple.fr',
+    'jean.martin@maison-exemple.fr',
     'contact+projet@exemple.org',
-    'hélène.dubois@ville-exempleville.example',
+    'hélène.dubois@société-modèle.example',
     'S.BERNARD@EXEMPLE.COM',
     'k.benali@sous.domaine.exemple.fr',
     'prenom_nom@exemple.net',
@@ -146,7 +146,7 @@ const adresses = motif(
   [
     '12 rue Victor Hugo, 01234 Exempleville',
     '3 bis avenue de la République',
-    '45 boulevard Carnot 01000 Exempleville',
+    '45 boulevard Carnot 01230 Exemplebourg',
     'place de la Liberté, 44600 Saint-Nazaire',
     '7 impasse des Lilas',
     '18 rue du 8 Mai 1945',
@@ -180,14 +180,14 @@ const reprises: CasCorpus[] = [
 const comptesRendus: CasCorpus[] = [
   {
     id: 'cr-audit',
-    texte: 'Compte rendu du 4 décembre.\nPrésents : Martin Jean, agent du service RH ; Sophie Bernard (chef de projet).\nMartin rappelle que le contrat expire fin janvier. Jean enverra le dossier à sophie.bernard@ville.example avant vendredi.',
+    texte: 'Compte rendu du 4 décembre.\nPrésents : Martin Jean, agent du service RH ; Sophie Bernard (chef de projet).\nMartin rappelle que le contrat expire fin janvier. Jean enverra le dossier à sophie.bernard@exemple-sa.example avant vendredi.',
     connus: LISTE,
     attendus: [
       ['personne', 'Martin Jean'],
       ['personne', 'Sophie Bernard'],
       ['personne', 'Martin'],
       ['personne', 'Jean'],
-      ['courriel', 'sophie.bernard@ville.example'],
+      ['courriel', 'sophie.bernard@exemple-sa.example'],
     ],
   },
   {
@@ -433,7 +433,7 @@ export const NEUTRES: readonly string[] = [
   'Mot de passe oublié ? La procédure de réinitialisation est dans le guide.',
   'Le secret professionnel s’applique aux échanges ; le jeton de présence est versé.',
   'Prévoir la maintenance des postes ; le plan de mobilité est validé.',
-  'Installer les enceintes de la salle du conseil ; dans l’enceinte de la structure.',
+  'Installer les enceintes de la salle du conseil ; dans l’enceinte de la maison.',
 ];
 
 /**
