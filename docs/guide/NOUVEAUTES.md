@@ -595,6 +595,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Un dossier à moitié copié n’est jamais utilisé : l’ancien reste en place. S’il est introuvable, Project OS le demande avant d’en changer.
 - Enregistrement coupé sur un dossier partagé : il est aussi remis en ordre sur les serveurs qui changent la date de leurs dossiers.
   En attendant, le document se lit et s’exporte toujours.
+- Sauvegarder, contrôler ou restaurer sur un dossier partagé dont le serveur se tait : Project OS le dit et ne se fige plus. La sauvegarde
+  précédente reste intacte.
 
 ## 0.9.0
 
