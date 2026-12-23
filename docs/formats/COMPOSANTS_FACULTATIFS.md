@@ -50,7 +50,8 @@ Points ouverts pour le propriétaire :
   `git show 36ebb85d1:docs/coordination/reponses/REP-20261015-R-53.md`). Mise en œuvre `fe8dc924` : aucun repli non confiné ; Bubblewrap devient un
   prérequis du lecteur ONE sous Linux. La décision 11A ne dit rien des autres plates-formes.
 - Lecteur ONE sous Windows (décision D-57 du propriétaire, 2026-10-27, distincte de 11A) : voie « C d'abord » — module
-  WebAssembly sans import dans un processus séparé, niveau de confinement **accepté** ; décision D-55 (extensions à code)
+  WebAssembly sans import dans un processus séparé, niveau de confinement **accepté** ; renforcé le 2026-12-23 par une page en
+  bac à sable (SAP-06, [LECTEUR_ONE.md](LECTEUR_ONE.md)) ; décision D-55 (extensions à code)
   inchangée. 11A reste vraie et **limitée à Linux**.
 - Lecteur Access : composant facultatif (Jackcess 5.0.3, empreinte épinglée) et Java 21 minimum installé séparément, jamais livré
   avec le produit (`docs/DEPENDENCIES.md`, « Lecteur Access »).

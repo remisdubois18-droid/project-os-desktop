@@ -11,6 +11,7 @@ import { meetingsMigrations } from './migrations';
 import { exportMinutes, minutesFile } from './minutes-export';
 import { attachmentPlace, attachmentSource } from '../../workspace/integrity';
 import { keptContentsOf } from '../../workspace/kept-contents';
+import { onShares, shareRootOf, withShareScope } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
 import { attachFolderSources, folderFileName, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
@@ -20,7 +21,7 @@ import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
 import { slideEffects } from '../documents/pptx';
 import { verifiedPdfOrImage } from '../documents/view';
 import { viewKindOf } from '../../../core/documents/view-formats';
-import { lstatSync } from 'node:fs';
+import { lstatSync } from '../../util/fs';
 import { extname, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { clearColumnWhere, deleteRowsWhere, owned } from '../../util/purge-rows';
@@ -64,13 +65,20 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
   if (source.kept !== undefined) return keptContentsOf(session.db)!.lend({ sha256: source.kept, fileName: row.file_name }, (copy) => deckOf(session, row, copy));
   const path = resolve(source.path);
   // La ligne peut venir d'un fichier de projet : un chemin qui sortirait du dossier de l'espace n'est jamais lu.
-  if (!path.startsWith(root + sep) && path !== projectFoldersOf(session.db)?.placeOf(row.relative_path)?.path) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’Espace de travail ; rien n’a été lu.`, { id });
-  const st = lstatSync(path, { throwIfNoEntry: false });
-  if (!st || !st.isFile() || st.isSymbolicLink()) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id });
-  return deckOf(session, row, path);
+  if (!path.startsWith(root + sep) && path !== projectFoldersOf(session.db)?.placeOf(row.relative_path)?.path) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
+  if (shareRootOf(session, path) === null) return deckOf(session, row, path);
+  // Contenu absent de l'Espace de travail : le fichier du dossier du projet est apporté sur le poste, puis lu là.
+  return withShareScope(session, async () => {
+    const local = await onShares(session, () => (isPlain(path) ? path : null), (found, bring) => found && bring(found));
+    const deck = await deckOf(session, row, local ?? path, local !== null);
+    return deck.path === local ? { ...deck, path } : deck;
+  });
 }
 
-async function deckOf(session: WorkspaceSession, row: { id: string; file_name: string; sha256: string }, path: string): Promise<SlideDeckResult> {
+const isPlain = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+
+async function deckOf(session: WorkspaceSession, row: { id: string; file_name: string; sha256: string }, path: string, there = isPlain(path)): Promise<SlideDeckResult> {
+  if (!there) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id: row.id });
   const kind = viewKindOf(row.file_name);
   if (kind === 'pdf' || kind === 'image') return pdfOrImageDeck(row, path, kind);
   const out = await deriveSlideDeckPdf(session.service('documents.previews', () => new PreviewStore()), { path, fileName: row.file_name, key: row.id });
@@ -94,7 +102,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.validateConfig': (p) => ({ issues: validateMeetingsConfig(p.block).issues }),
     'meetings.examples': () => exampleMeetingsConfig(),
     'meetings.list': (p) => m().list(p.projectId),
-    'meetings.get': (p) => m().get(p.meetingId),
+    'meetings.get': (p) => onShares(ctx.requireSession(), () => m().get(p.meetingId)),
     'meetings.schedule': (p) => m().schedule(p),
     'meetings.setMeetingType': (p) => m().setMeetingType(p.meetingId, p.meetingType),
     'meetings.updateNotes': (p) => m().updateNotes(p.meetingId, p.generalNotes),

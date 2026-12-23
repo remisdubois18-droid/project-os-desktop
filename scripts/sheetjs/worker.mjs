@@ -1,20 +1,9 @@
-// Project OS: private XLSB conversion. The caller validates ZIP/XML before this process.
-// SheetJS is unmodified; this worker only passes buffers and constructs a closed data workbook.
-import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+// Project OS: XLSB conversion, bytes in, bytes out. The caller validates ZIP/XML before and checks the result after.
+// Runs in a sandboxed page of the application (SAP-06) and, in tests, under Node: no file, process or network access here.
+// SheetJS is unmodified; this module only passes bytes and constructs a closed data workbook.
 import * as XLSX from './xlsx.mjs';
 
-const root = process.cwd();
-const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const fail = (code) => { throw new Error(code); };
-const read = (name, max) => {
-  const path = join(root, name), st = statSync(path);
-  if (!st.isFile() || st.size > max) fail('LIMIT');
-  const bytes = readFileSync(path);
-  if (bytes.length !== st.size) fail('SOURCE_CHANGED');
-  return bytes;
-};
 const forbiddenFs = new Proxy(Object.create(null), { get() { fail('ENGINE_FILE_ACCESS'); } });
 XLSX.set_fs(forbiddenFs);
 
@@ -95,24 +84,20 @@ function same(a, b) {
   }
   return a === b;
 }
-try {
-  const request = JSON.parse(read('request.json', 4096));
-  if (Object.keys(request).sort().join(',') !== 'operation,protocol,sourceSha256' || request.protocol !== 1 || request.operation !== 'export-values' || !/^[a-f0-9]{64}$/.test(request.sourceSha256)) fail('PROTOCOL');
+/** Bytes of an inspected XLSX/XLTX -> bytes of the data-only XLSB, with the counts the caller compares to its own. */
+export function convert(input) {
   if (XLSX.version !== '0.20.3') fail('ENGINE_VERSION');
-  const input = read('source.xlsx', 5 * 1024 * 1024);
-  if (hash(input) !== request.sourceSha256) fail('SOURCE_CHANGED');
-  const options = { type: 'buffer', cellDates: false, cellNF: true, cellFormula: true, cellStyles: false, sheetStubs: true };
+  if (input.length > 5 * 1024 * 1024) fail('LIMIT');
+  const options = { type: 'array', cellDates: false, cellNF: true, cellFormula: true, cellStyles: false, sheetStubs: true };
   const source = snapshot(XLSX.read(input, options), true);
-  const bytes = Buffer.from(XLSX.write(source.out, { type: 'buffer', bookType: 'xlsb', compression: true, bookSST: true }));
+  const bytes = new Uint8Array(XLSX.write(source.out, { type: 'array', bookType: 'xlsb', compression: true, bookSST: true }));
   if (bytes.length > 10 * 1024 * 1024) fail('RESULT_LIMIT');
   const returned = snapshot(XLSX.read(bytes, options), false);
   // Same engine return check, not an independent reader or a fidelity proof on its own.
   if (!same(source.value, returned.value)) fail('ROUNDTRIP_LOSS');
-  writeFileSync(join(root, 'result.xlsb'), bytes, { flag: 'wx', mode: 0o600 });
-  writeFileSync(join(root, 'result.json'), JSON.stringify({ protocol: 1, sourceSha256: request.sourceSha256, outputSha256: hash(bytes), engineVersion: XLSX.version, size: bytes.length, counts: source.counts }), { flag: 'wx', mode: 0o600 });
-} catch (error) {
-  const known = new Set(['LIMIT', 'SOURCE_CHANGED', 'ENGINE_FILE_ACCESS', 'COORDINATES', 'SHEETS', 'UNSUPPORTED_STRUCTURE', 'FORMULAS', 'CELL_TYPE', 'TEXT_LIMIT', 'NUMERIC_LOSS', 'FORMAT_LIMIT', 'MERGE_LIMIT', 'PROTOCOL', 'ENGINE_VERSION', 'RESULT_LIMIT', 'ROUNDTRIP_LOSS']);
-  const code = known.has(error?.message) ? error.message : 'INVALID_WORKBOOK';
-  try { writeFileSync(join(root, 'result.json'), JSON.stringify({ protocol: 1, error: code }), { flag: 'wx', mode: 0o600 }); } catch { /* Caller rejects missing or incomplete output. */ }
-  process.exitCode = 1;
+  return { bytes, counts: source.counts };
 }
+
+const known = new Set(['LIMIT', 'ENGINE_FILE_ACCESS', 'COORDINATES', 'SHEETS', 'UNSUPPORTED_STRUCTURE', 'FORMULAS', 'CELL_TYPE', 'TEXT_LIMIT', 'NUMERIC_LOSS', 'FORMAT_LIMIT', 'MERGE_LIMIT', 'ENGINE_VERSION', 'RESULT_LIMIT', 'ROUNDTRIP_LOSS']);
+/** Closed code of a failed conversion; anything unexpected is an invalid workbook. */
+export const errorCode = (error) => known.has(error?.message) ? error.message : 'INVALID_WORKBOOK';

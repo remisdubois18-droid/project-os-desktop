@@ -20,7 +20,7 @@ export function prepareSheetjs(target) {
   if (pkg.version !== '0.20.3' || pkg.license !== 'Apache-2.0' || Object.keys(pkg.dependencies).length) throw new Error('Identité SheetJS invalide');
   const engine = readFileSync(join(source, 'xlsx.mjs')), worker = readFileSync(join(here, 'worker.mjs'));
   // Deliberately reviewed with the literal pinned in documents/xlsb.ts. No self-attested replacement.
-  if (sha256(worker) !== '34a684ae4bdb02211595f4e78be07ae1d68092a8443303521b05cdc3b0ded92b') throw new Error('Passerelle XLSB modifiée sans mise à jour revue de son identité');
+  if (sha256(worker) !== '1768265a8306969f4b570205ebf353686be7c2395cc91e6d8379caaa08593839') throw new Error('Passerelle XLSB modifiée sans mise à jour revue de son identité');
   mkdirSync(target, { recursive: true });
   const component = { protocol: 1, version: '0.20.3', license: 'Apache-2.0', engineSha256: expected['xlsx.mjs'], workerSha256: sha256(worker) };
   const provenance = { repository: 'https://git.sheetjs.com/sheetjs/sheetjs.git', tag: 'v0.20.3', tagObject: 'f30a4dfd4c994f2c1ce57f6cb0281917bca76e7f', commit: '8a7cfd47bde8258c0d91df6a737bf0136699cdf8', tagSigned: false, acquisition: 'Official HTTPS Git through the normal proxy/TLS. GitHub official README points to this source.', files: expected, runtimeDependencies: {} };

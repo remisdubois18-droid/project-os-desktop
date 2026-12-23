@@ -18,16 +18,15 @@ import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './off
 import { documentsMergeHandlers } from './merge-list';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
-import { documentsOnShares, markForOpening, type Documents } from './on-shares';
+import { documentsOnShares, examineChosen, markFile, markForOpening, type Documents } from './on-shares';
 import { onShares, withShareScopes } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
 import { validateLinkedDeliverables } from './deliverable-validation';
 import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
-import { refuseInflatedPresentation } from './pptx-outbound';
-import { activeContentOf, openingZone, prepareReceivedFileOpen } from './origin-mark';
-import { readZoneId } from '../../util/zone-mark';
+import { activeContentOf, activeContentOfReceived, openingZone } from './origin-mark';
+import { INTERNET_ZONE } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { mkdtempSync, rmSync, writeFileSync } from '../../util/fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -217,11 +216,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.getTemplate': (p) => d().getTemplate(p.templateId),
     // FMT-5 : un format binaire ancien est d'abord converti (convertisseur facultatif), puis suit le chemin ordinaire.
     'documents.importTemplate': async (p) => {
-      const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
+      const session = ctx.requireSession(), documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
-      refuseInflatedPresentation(p.sourcePath); // ATQ-01 : présentation piégée (contenu déclaré démesuré) refusée, rien décompressé.
-      // ATQ-02 : zone de Windows relevée ici, sur le fichier choisi (jamais sur la copie contrôlée ni sur le fichier converti).
-      const sourceZone = readZoneId(p.sourcePath);
+      const { sourceZone } = await examineChosen(session, p.sourcePath);
       const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplate({ ...p, sourcePath, sourceZone, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
       // D235-MODELE-ANCIEN-FORMAT : un ancien format est lu par son chemin avant le service (conversion) ; sous le dossier des documents
       // ou celui de l'espace, toute la chaîne part de la copie contrôlée de `withChosenSourceCopy` (jamais lue à travers un lien, une
@@ -287,10 +284,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
     'documents.setDeliverableTemplate': (p) => d().setDeliverableTemplate(p),
     'documents.importTemplateVersion': async (p) => {
-      const documents = d();
+      const session = ctx.requireSession(), documents = d();
       await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
-      refuseInflatedPresentation(p.sourcePath); // ATQ-01, comme pour `documents.importTemplate`.
-      const sourceZone = readZoneId(p.sourcePath); // ATQ-02, sur le fichier choisi, comme pour `documents.importTemplate`.
+      const { sourceZone } = await examineChosen(session, p.sourcePath);
       const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, sourceZone, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
       // D235-MODELE-ANCIEN-FORMAT : ancien format sous une racine, copie contrôlée d'abord, comme pour `documents.importTemplate`.
       return LEGACY_FORMATS[extname(p.sourcePath).toLowerCase()] !== undefined ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
@@ -313,19 +309,17 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     // D-345 (US-052) : génération par lots depuis une liste, contrat propre (`documents-merge.ts`).
     ...documentsMergeHandlers(d),
     'documents.importFile': async (p) => {
-      const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
+      const session = ctx.requireSession(), documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
       await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
-      refuseInflatedPresentation(p.sourcePath); // ATQ-01 : présentation piégée (contenu déclaré démesuré) refusée, rien décompressé.
-      // SEC-N17 (D-377) : marque « venu d'Internet » du fichier choisi, relevée sur l'original (jamais sur une copie).
-      const sourceZone = readZoneId(p.sourcePath);
+      const { sourceZone } = await examineChosen(session, p.sourcePath);
       const ext = extname(p.sourcePath).toLowerCase();
       if (ext === '.one') {
         // T2c (D-SD-14 A) : taille relevée d'abord, sans suivre les liens ni lire ; au-delà de 16 Mio, chemin « trop gros
         // pour le lecteur » (copie en flux, sans texte, avec la note de la décision), le lecteur n'est pas lancé. Ce relevé de la
         // taille précède toute marche du chemin (limite écrite de D234-IMPORT-DOCUMENT-SANS-LIEN) : un relevé, jamais une lecture du
         // contenu ; la copie contrôlée, au service ou ci-dessous, refait tous les contrôles.
-        if (oneBeyondReader(p.sourcePath)) return documents.importFile({ ...p, sourceZone });
+        if (await onShares(session, () => oneBeyondReader(p.sourcePath))) return documents.importFile({ ...p, sourceZone });
         // D234-IMPORT-DOCUMENT-SANS-LIEN : sous le dossier des documents ou celui de l'espace, le lecteur ne reçoit que les octets
         // d'une copie contrôlée (jamais lue à travers un lien ni un second nom) ; ailleurs, le fichier choisi, comme avant.
         const recheck = afterOneRead(ctx), source = documents.withChosenSourceCopy(p.sourcePath, (path) => snapshotOne(path));
@@ -345,14 +339,13 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' || ext === '.pdf' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
     'documents.importVersion': async (p) => {
-      const documents = d();
+      const session = ctx.requireSession(), documents = d();
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
       await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425), comme pour `documents.importFile`.
-      refuseInflatedPresentation(p.sourcePath); // ATQ-01, comme pour `documents.importFile`.
-      const sourceZone = readZoneId(p.sourcePath); // SEC-N17 (D-377), comme pour `documents.importFile`.
+      const { sourceZone } = await examineChosen(session, p.sourcePath);
       const ext = extname(p.sourcePath).toLowerCase();
       if (ext === '.one') {
-        if (oneBeyondReader(p.sourcePath)) {
+        if (await onShares(session, () => oneBeyondReader(p.sourcePath))) {
           // Chemin « trop gros pour le lecteur » (T2c) : la copie de travail modifiée est d'abord conservée, comme ci-dessous.
           const recheck = afterOneRead(ctx);
           return (async () => {
@@ -422,12 +415,14 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const s = ctx.requireSession();
       const folders = projectFoldersOf(s.db);
       const own = folders?.containing(p.path) ?? null;
-      if (own === null) return prepareReceivedFileOpen(s.info.directory, p.path);
-      // Le seul dossier de ce fichier, contrôlé d'abord : celui d'un autre projet peut être sur un serveur coupé.
-      await folders!.ready(own.projectId);
-      const refused = folders!.unreachable(own.projectId);
-      if (refused) throw refused;
-      return prepareReceivedFileOpen(own.folder, p.path);
+      if (own !== null) {
+        // Le seul dossier de ce fichier, contrôlé d'abord : celui d'un autre projet peut être sur un serveur coupé.
+        await folders!.ready(own.projectId);
+        const refused = folders!.unreachable(own.projectId);
+        if (refused) throw refused;
+      }
+      const activeContent = await onShares(s, () => activeContentOfReceived(own?.folder ?? s.info.directory, p.path));
+      return { protectedView: await markFile(s, p.path, INTERNET_ZONE), activeContent };
     },
     'documents.previewFile': async (p) => {
       const documents = d(), version = await documents.versionFile(p.documentId, p.versionId);
@@ -455,11 +450,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.setFolder': async (p) => {
       const s = ctx.requireSession();
       const change = await changeFolder({
-        db: s.db,
-        workspaceDir: s.info.directory,
+        session: s,
         folder: p.folderPath,
         acceptRefused: p.acceptRefused === true,
-        guard: await d().folderChangeGuard(),
         store: (folder) =>
           ctx.app.settings.update((draft) => {
             if (folder === null) delete draft.documentsFolders[s.info.id];
