@@ -610,6 +610,8 @@ les extensions se règlent sur chaque ordinateur.
 
 **Le projet a changé des deux côtés ?** Les deux suites sont montrées côte à côte, avec leurs dates et ce que chacune a de plus. Vous choisissez
 celle qui continue. Une copie de l’autre reste dans le dossier, et se reprend par ce même geste. Project OS ne mélange jamais deux suites.
+**Supprimer définitivement** quelque chose dans ce projet retire aussi les copies mises de côté, qui le contiennent peut-être encore : l’écran vous
+prévient avant. La copie d’un autre ordinateur que vous n’avez jamais reprise, elle, reste dans le dossier.
 Si vous laissez la vôtre, l’écran compte d’abord ce qui restera sur cet ordinateur sans être dans le projet : temps passés, notes privées, liens
 vers d’autres projets, documents que l’autre suite n’a pas.
 

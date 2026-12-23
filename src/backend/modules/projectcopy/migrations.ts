@@ -94,7 +94,9 @@ export const projectcopyMigrations: Migration[] = [
           of_project TEXT NOT NULL,
           -- Empreinte de son contenu tel qu'une copie le porte, pour reconnaître le sien dans la copie gardée.
           content_sha256 TEXT NOT NULL,
-          set_aside_at TEXT NOT NULL
+          set_aside_at TEXT NOT NULL,
+          -- 1 : un élément a été supprimé pour de bon depuis. Les copies de cette suite quittent le dossier, elle ne se reprend plus.
+          dropped INTEGER NOT NULL DEFAULT 0 CHECK (dropped IN (0, 1))
         );
         CREATE INDEX idx_project_events_aside_project ON project_events_aside (of_project);
 

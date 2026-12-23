@@ -198,6 +198,7 @@ export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[
         const ids = byKind.get(kind);
         if (ids) owned.push(sources.get(kind)!.purge(s, projectId, ids));
       }
+      for (const m of modules) m.onTrashPurged?.(s, projectId);
       const targetIds = [...byKind.values()].flat();
       const entityIds = new Set(targetIds);
       for (const o of owned) {
