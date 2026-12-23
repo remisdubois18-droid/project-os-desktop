@@ -46,7 +46,7 @@ describe('indicateurs du portefeuille', () => {
     expect(o.rows.map((r) => [r.name, r.methodKey, r.methodVersion])).toEqual([
       ['Infrastructure', 'exemple.simple_pilotage', '1.0.0'],
       ['Messagerie', 'exemple.phases_pilotage', '1.0.0'],
-      ['Vierge', 'builtin.blank', '1.1.0'],
+      ['Vierge', 'builtin.blank', '1.2.0'],
     ]);
     const [inf, mes, vie] = o.rows as [PortfolioProjectRow, PortfolioProjectRow, PortfolioProjectRow];
     expect(inf.phase.applicable).toBe(false);

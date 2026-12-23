@@ -51,7 +51,7 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
     await dialog.getByRole('button', { name: 'Ajouter la méthode et continuer' }).click();
     // NOV-09 (audit du 21/12/2026) : la version n'est plus dans la phrase, elle reste dans « Paramètres avancés ».
     await expect(dialog).toContainText('Méthode : Cycle en V.');
-    await expect(dialog.locator('#np-version')).toHaveValue('2.3.0');
+    await expect(dialog.locator('#np-version')).toHaveValue('2.4.0');
     await dialog.getByLabel('Nom du projet').fill('Refonte du portail');
     await dialog.getByRole('button', { name: 'Créer le projet' }).click();
     // Éléments de départ éventuels de la méthode : étape passée, le sujet est la méthode.
@@ -63,9 +63,9 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
 
     const projets = await api<{ name: string; methodKey: string; methodVersion: string }[]>(page, 'projects.list', {});
     const p = projets.find((x) => x.name === 'Refonte du portail')!;
-    expect([p.methodKey, p.methodVersion]).toEqual(['pret.cycle_v', '2.3.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['pret.cycle_v', '2.4.0']);
     const methodes = await api<{ key: string; version: string; status: string }[]>(page, 'methods.list', {});
-    expect(methodes.filter((m) => m.key === 'pret.cycle_v').map((m) => [m.version, m.status])).toEqual([['2.3.0', 'published']]);
+    expect(methodes.filter((m) => m.key === 'pret.cycle_v').map((m) => [m.version, m.status])).toEqual([['2.4.0', 'published']]);
 
     // Rouverte : la méthode est rangée avec celles de l'espace, plus dans le groupe.
     await rubrique(page, 'Projets');

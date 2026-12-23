@@ -258,7 +258,7 @@ test('Méthode vierge et Tableau libre : un élément chacun, puis clôture', as
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
     const v = await nouveauProjet(page, /Méthode vierge/, 'Inventaire');
-    expect([v.methodKey, v.methodVersion]).toEqual(['builtin.blank', '1.1.0']);
+    expect([v.methodKey, v.methodVersion]).toEqual(['builtin.blank', '1.2.0']);
     await page.getByRole('button', { name: '+ Action' }).click();
     await dialog.getByLabel('Titre').fill('Compter les postes');
     await dialog.getByRole('button', { name: 'Créer' }).click();

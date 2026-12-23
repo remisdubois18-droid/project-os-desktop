@@ -145,7 +145,7 @@ décision « Validé avec réserves » dont elle vient (décision d’une étape
 ouvre son historique (**Étapes et jalons**, ou **Fiche projet** pour la clôture). La fiche de la réserve montre l’action en retour.
 
 **Méthodes fournies**. La **Méthode par phases** fournie avec Project OS porte un type **Réserve** depuis sa version
-1.4.0 : un projet neuf l’a d’office. Les méthodes prêtes à l’emploi le portent dans leurs versions 2.3.0 (Étapes contrôlées,
+1.4.0 : un projet neuf l’a d’office. Les méthodes prêtes à l’emploi le portent depuis leurs versions 2.3.0 (Étapes contrôlées,
 Management de projet, Scrum, Kanban, Cycle en V, Services et changements) et 1.3.0 (Agile itératif, Agile à échéance fixe,
 Équipes d’équipes agiles, Hybride) : vous les ajoutez à l’espace par **Méthodes prêtes à l’emploi…**, jamais
 d’office. Un projet existant garde sa version : s’il est en cours, l’avis le dit, avec le geste, par exemple « La version 1.4.0 de cette méthode a
@@ -327,7 +327,7 @@ La rubrique **Recette** apparaît quand la méthode du projet dit quels types jo
 test, campagnes, exécutions, anomalies, réserves). Rien n’y est imposé : chaque méthode déclare ses propres types et ses
 propres états « réussi » et « en échec ».
 
-- **Méthodes fournies** : la Méthode par phases (1.4.0) et les méthodes prêtes à l’emploi en 2.3.0 ou 1.3.0 déclarent
+- **Méthodes fournies** : la Méthode par phases (1.4.0) et les méthodes prêtes à l’emploi depuis leurs versions 2.3.0 ou 1.3.0 déclarent
   d’office le rôle « réserves » (voir « Suivre les réserves une à une ») ; l’onglet n’a alors que les réserves. Cycle en V
   (2.3.0) et Agile à échéance fixe (1.3.0) déclarent aussi le rôle « exigences » sur leur type Exigence : une réunion peut alors
   proposer une exigence (chapitre 9) ; sans cas de test déclaré, l’onglet ne montre pas de matrice pour autant. Pour toute
