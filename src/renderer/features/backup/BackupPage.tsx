@@ -287,7 +287,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
         </div>
         {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
         <p className="muted small">
-          {FILE_PASSWORD_RULE} Gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
+          {FILE_PASSWORD_RULE} Gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe ni clé de secours imprimée, les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
         </p>
         <div className="input-row">
           {/* S2 (audit de simplicité) : le bouton bleu de la page est celui de la création d'une sauvegarde. */}
@@ -665,7 +665,7 @@ export function BackupPage() {
           <input id="backup-create-pw2" type="password" autoComplete="off" value={createPw2} onChange={(e) => setCreatePw2(e.target.value)} />
         </div>
         {createPw2.length > 0 && createPw !== createPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-        <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+        <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe ni clé de secours imprimée, le fichier est illisible, aucune récupération possible.</p>
         <Button
           variant="primary"
           disabled={running || !passwordOk(createPw, createPw2)}

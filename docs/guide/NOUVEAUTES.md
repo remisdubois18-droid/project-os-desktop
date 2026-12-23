@@ -561,6 +561,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Temps passés : « moi » est votre fiche de la liste des personnes, comme dans Mon travail, même si elle ne porte pas le nom de votre profil.
   Les temps déjà saisis sur une autre fiche y restent : fusionnez les deux fiches si c’est vous.
 - Export anonymisé : quelques noms y restaient lisibles, ils sont remplacés comme les autres. Par exemple, la personne à qui un projet a été prêté.
+- La clé de secours imprimée ouvre aussi les sauvegardes faites après sa création, même sur un ordinateur neuf. Gardez la feuille loin
+  des sauvegardes : qui trouve les deux peut tout lire.
 
 ## 0.9.0
 
