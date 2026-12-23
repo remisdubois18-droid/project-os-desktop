@@ -234,7 +234,8 @@ describe('export vers un serveur', () => {
     expect(second.r).toMatchObject({ ok: true, data: { path, replaced: true } });
     expect(second.directs).toEqual([]);
     expect(readFileSync(path, 'utf8')).not.toBe('ancien');
-    expect(statSync(path).mode & 0o777).toBe(0o640);
+    // Windows ne tient de ces droits que la lecture seule.
+    expect(statSync(path).mode & 0o777).toBe(process.platform === 'win32' ? 0o666 : 0o640);
     expect(readdirSync(serveur)).toEqual(['journal.txt']);
   });
 
