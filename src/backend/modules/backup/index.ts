@@ -410,7 +410,7 @@ export const backupModule: BackendModule = {
           // initiale d'un point) — transport interne hors périmètre SEC-01.
           const watch = watchBackup(s.db);
           const isClosed = () => s.isClosed;
-          const info = await places.toFile(destination, { ctl, isClosed, what: 'La sauvegarde', action: 'préparer la sauvegarde', inside: { open: insideWorkspace('La sauvegarde') } }, (to) => {
+          const info = await places.toFile(destination, { ctl, isClosed, action: 'préparer la sauvegarde', inside: { open: insideWorkspace('La sauvegarde') } }, (to) => {
             // Clé USB ou disque branché au poste : le chemin choisi, jugé ici.
             refuseInsideWorkspace(ctx, to.path, 'La sauvegarde');
             return createArchive(
@@ -538,7 +538,7 @@ export const backupModule: BackendModule = {
             throw new PosError('VALIDATION', 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.');
           }
           const what = 'Le dossier du projet';
-          const r = await places.toFile(p.destination, { ctl, isClosed: () => s.isClosed, what, action: 'préparer le dossier du projet', inside: { open: insideWorkspace(what) } }, async (to) => {
+          const r = await places.toFile(p.destination, { ctl, isClosed: () => s.isClosed, action: 'préparer le dossier du projet', inside: { open: insideWorkspace(what) } }, async (to) => {
             const target = prepareExportTarget(to.path, {
               workspaceDir: s.info.directory,
               overwrite: p.overwrite,
@@ -574,21 +574,20 @@ export const backupModule: BackendModule = {
       'backup.verifyProjectDossier': (p) =>
         ops.run('inspect', DOSSIER_CHECK_PHASES.open, async (ctl) => {
           const { destination } = p;
-          const what = 'La copie du dossier';
           const inside = { open: INSIDE_OPEN_WORKSPACE, any: INSIDE_ANY_WORKSPACE };
           const isClosed = () => false;
           if (p.output === 'zip' && (await places.sameFile(p.path, destination!, 'Rien n’a été écrit.', ctl.signal))) throw new PosError('VALIDATION', OVER_READ_DOSSIER, { path: destination });
           return places.fromFile(p.path, { ctl }, (path) => {
             const check = (output: DossierCheckRun['output']) => verifyProjectDossier({ path, password: p.password, output, workspaceDir: ctx.app.currentSession?.info.directory ?? null, ctl });
             if (p.output === 'zip') {
-              return places.toFile(destination!, { ctl, isClosed, what, action: 'préparer la copie du dossier', inside }, async (to) => {
+              return places.toFile(destination!, { ctl, isClosed, action: 'préparer la copie du dossier', inside }, async (to) => {
                 const checked = await check({ kind: 'zip', destination: to.path, overwrite: p.overwrite });
                 await to.deliver?.();
                 return checked;
               });
             }
             if (p.output !== 'directory') return check(undefined);
-            return places.toTree(destination!, { ctl, isClosed, what, inside }, async (to) => {
+            return places.toTree(destination!, { ctl, isClosed, inside }, async (to) => {
               const checked = await check({ kind: 'directory', destination: to.path });
               await to.deliver?.();
               return checked;
@@ -684,7 +683,11 @@ export const backupModule: BackendModule = {
       },
       'backup.replaceDamagedFile': (p) => {
         const s = ctx.requireSession();
-        return places.fromFile(resolve(p.source), { isClosed: () => s.isClosed }, (source) => replaceDamagedFile(s, { path: p.path, from: p.from, source, ...(p.password !== undefined ? { password: p.password } : {}), resolveKey: resolveAutoKey(ctx) }));
+        const replace = (source: string) => replaceDamagedFile(s, { path: p.path, from: p.from, source, ...(p.password !== undefined ? { password: p.password } : {}), resolveKey: resolveAutoKey(ctx) });
+        const from = resolve(p.source);
+        // Du poste, c'est immédiat ; d'un serveur, la lecture se suit et s'arrête comme les autres.
+        if (!places.isAway(from)) return replace(from);
+        return ops.run('inspect', 'Lecture depuis le dossier partagé', (ctl) => places.fromFile(from, { ctl, isClosed: () => s.isClosed }, replace));
       },
       'backup.declareFileLost': (p) => declareFileLost(ctx.requireSession(), p.path),
       // D-461 : dossier des fichiers mis de côté (D-420), vidé seulement à la demande de la personne.

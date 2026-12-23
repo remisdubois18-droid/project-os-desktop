@@ -87,14 +87,16 @@ interface AskOptions {
   silenceMs?: number;
   signal?: AbortSignal | undefined;
   onMoved?: ((bytes: number) => void) | undefined;
-  /** Le serveur ne répond pas, ou refuse : début de la phrase dite à la personne. */
+  /** Le geste a échoué : début de la phrase dite à la personne. */
   failure: string;
+  /** À la place de `failure` quand la réponse manque : le geste a pu aboutir quand même. */
+  unheard?: string;
   /** Une longue copie a son propre programme : elle ne retarde pas « ce dossier répond-il ? », et n'est pas accusée à sa place. */
   copying?: boolean;
 }
 
-async function ask<N extends GestureName>(path: string, name: N, args: GestureArgs<N>, { silenceMs = SHARED_FOLDER_RULES.gestureMs, signal, onMoved, failure, copying }: AskOptions): Promise<GestureResult<N>> {
-  const unreachable = (cause: string) => new PosError('NOT_FOUND', `Le dossier partagé ne répond plus. ${failure} Réessayez quand il répondra de nouveau.`, { reason: 'notReachable', cause, path });
+async function ask<N extends GestureName>(path: string, name: N, args: GestureArgs<N>, { silenceMs = SHARED_FOLDER_RULES.gestureMs, signal, onMoved, failure, unheard, copying }: AskOptions): Promise<GestureResult<N>> {
+  const unreachable = (cause: string) => new PosError('NOT_FOUND', `Le dossier choisi ne répond plus. ${unheard ?? failure} Réessayez quand il répondra de nouveau.`, { reason: 'notReachable', cause, path });
   let answer;
   try {
     const at = locationOf(path);
@@ -144,6 +146,8 @@ export class AwayPlaces {
 
   constructor(private readonly ctx: ModuleContext) {
     cleanStationWork();
+    // Une copie prêtée ne survit pas à l'Espace de travail ouvert pendant qu'elle est venue.
+    ctx.app.onWorkspaceChanged(() => this.dropLent());
   }
 
   private workspace = (): string | null => this.ctx.app.currentSession?.info.directory ?? null;
@@ -181,11 +185,11 @@ export class AwayPlaces {
    * Mène `make` avec une destination : celle qui a été choisie, ou son image sur le poste, où un fichier vide tient la place de celui qui
    * s'y trouve déjà. `numbered` : un nom pris devient « (2) ». `action` : « préparer la sauvegarde ».
    */
-  async toFile<T>(chosen: string, opts: { ctl: RunControl; isClosed: () => boolean; what: string; inside: InsideRefusal; action: string; numbered?: boolean }, make: (to: Destination) => Promise<T>): Promise<T> {
+  async toFile<T>(chosen: string, opts: { ctl: RunControl; isClosed: () => boolean; inside: InsideRefusal; action: string; numbered?: boolean }, make: (to: Destination) => Promise<T>): Promise<T> {
     // Sur le poste : tout de suite, sans même une attente. L'instantané d'une sauvegarde est celui de l'instant où elle est demandée.
     const path = resolve(chosen);
     if (!this.isAway(path)) return make({ path: chosen });
-    const failure = `${opts.what} n’a pas pu y être écrite en entier. Ce qui s’y trouvait déjà est intact.`;
+    const failure = SEND_FAILED;
     const stop = stopping(opts.ctl, opts.isClosed);
     try {
       const seen = await this.lookOnServer(path, failure, stop.signal);
@@ -194,6 +198,7 @@ export class AwayPlaces {
       const work = newStationWork('sauvegarde vers un dossier partagé');
       const dir = join(work, 'envoi');
       const back: [string, string][] = [[dir, dirname(path)]];
+      let sent = false;
       try {
         // Dossier absent, ou un fichier à sa place : le module le dit lui-même, avec ses mots.
         if (seen.folder === 'notAFolder') writeFileSync(dir, '');
@@ -203,16 +208,17 @@ export class AwayPlaces {
         else if (seen.kind === 'file') writeFileSync(here, '', { mode: 0o600 });
         const placeholder = seen.kind === 'file' ? stampSync(here) : null;
         const deliver = async (): Promise<string> => {
+          sent = true;
           if (stampSync(here) === placeholder) throw new Error('Rien n’a été préparé sur le poste.');
           const progress = sending(opts.ctl, here);
-          const done = await ask(path, 'depositWhole', { source: here, target: path, replacing: seen.kind === 'file' ? seen.stamp : null, numbered: opts.numbered }, { failure, signal: stop.signal, silenceMs: SHARED_FOLDER_RULES.chunkMs, onMoved: progress, copying: true });
+          const done = await ask(path, 'depositWhole', { source: here, target: path, replacing: seen.kind === 'file' && !opts.numbered ? seen.stamp : null, numbered: opts.numbered }, { failure, unheard: SEND_UNHEARD, signal: stop.signal, silenceMs: SHARED_FOLDER_RULES.chunkMs, onMoved: progress, copying: true });
           if (done === 'taken') throw new PosError('CONFLICT', `Le fichier « ${basename(path)} » existe déjà : rien n’a été remplacé.`, { path });
           if (done === 'edited') throw new PosError('CONFLICT', `Le fichier « ${basename(path)} » vient d’être modifié par quelqu’un d’autre : rien n’a été remplacé. Recommencez.`, { path });
           return done.path;
         };
         return onPaths(await make({ path: here, deliver, requireRoom: (bytes) => requireRoom(bytes, opts.action) }), back);
       } catch (e) {
-        throw withPaths(e, back);
+        throw sent ? withPaths(e, back) : stationFull(withPaths(e, back));
       } finally {
         finishTemp(work);
       }
@@ -222,10 +228,10 @@ export class AwayPlaces {
   }
 
   /** Mène `make` avec un dossier à remplir ; sur un serveur, le dossier est fini sur le poste puis posé entier. */
-  async toTree<T>(chosen: string, opts: { ctl: RunControl; isClosed: () => boolean; what: string; inside: InsideRefusal }, make: (to: TreeDestination) => Promise<T>): Promise<T> {
+  async toTree<T>(chosen: string, opts: { ctl: RunControl; isClosed: () => boolean; inside: InsideRefusal }, make: (to: TreeDestination) => Promise<T>): Promise<T> {
     const path = resolve(chosen);
     if (!this.isAway(path)) return make({ path: chosen });
-    const failure = `${opts.what} n’a pas pu y être écrit. Rien n’y a été gardé.`;
+    const failure = SEND_FAILED;
     const stop = stopping(opts.ctl, opts.isClosed);
     try {
       const seen = await this.lookOnServer(path, failure, stop.signal);
@@ -237,6 +243,7 @@ export class AwayPlaces {
       const work = newStationWork('dossier vers un dossier partagé');
       const dir = join(work, 'envoi');
       const back: [string, string][] = [[dir, dirname(path)]];
+      let sent = false;
       try {
         mkdirSync(dir, { mode: 0o700 });
         const here = join(dir, basename(path));
@@ -247,14 +254,15 @@ export class AwayPlaces {
           if ((names ?? []).length > 0) writeFileSync(join(here, 'occupe'), '');
         }
         const deliver = async (): Promise<void> => {
+          sent = true;
           const files = (await readdir(here, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(here.length + 1).replaceAll('\\', '/'));
           opts.ctl.onProgress?.({ phase: SENDING, doneBytes: 0, totalBytes: 0, currentEntry: null });
-          const done = await ask(path, 'depositTree', { source: here, files, target: path, replacing: seen.kind === 'dir' }, { failure, signal: stop.signal, silenceMs: SHARED_FOLDER_RULES.chunkMs, copying: true });
+          const done = await ask(path, 'depositTree', { source: here, files, target: path, replacing: seen.kind === 'dir' }, { failure, unheard: SEND_UNHEARD, signal: stop.signal, silenceMs: SHARED_FOLDER_RULES.chunkMs, copying: true });
           if (done === 'taken') throw new PosError('CONFLICT', `Le dossier « ${basename(path)} » vient d’être rempli ou créé par quelqu’un d’autre : rien n’a été écrit. Choisissez un autre nom.`, { path });
         };
         return onPaths(await make({ path: here, deliver }), back);
       } catch (e) {
-        throw withPaths(e, back);
+        throw sent ? withPaths(e, back) : stationFull(withPaths(e, back));
       } finally {
         finishTemp(work);
       }
@@ -387,6 +395,16 @@ export class AwayPlaces {
 }
 
 const SENDING = 'Envoi vers le dossier partagé';
+const SEND_FAILED = 'L’envoi n’a pas abouti. Ce qui se trouvait dans ce dossier est intact.';
+/** Le serveur a pu finir sans que sa réponse arrive. */
+const SEND_UNHEARD = 'L’envoi n’est pas confirmé : ce dossier est resté tel quel, ou contient le nouveau fichier, entier.';
+
+/** Le disque du poste s'est rempli pendant la préparation : le dire, sinon la personne chercherait de la place sur le serveur. */
+function stationFull(e: unknown): unknown {
+  const code = PosError.is(e) ? (e.details as { code?: unknown; stationFull?: unknown } | undefined) : { code: (e as NodeJS.ErrnoException)?.code };
+  if (code?.code !== 'ENOSPC' || code.stationFull) return e;
+  return new PosError('VALIDATION', 'Le disque de ce poste est plein : la copie n’a pas pu y être préparée. Rien n’a été écrit dans le dossier choisi. Libérez de la place sur ce poste, puis réessayez.', { code: 'ENOSPC', stationFull: true });
+}
 
 /** Avancement d'une copie, d'après les octets que le programme à part dit avoir déplacés. */
 function moving(ctl: RunControl | undefined, phase: string, total: number): (bytes: number) => void {
