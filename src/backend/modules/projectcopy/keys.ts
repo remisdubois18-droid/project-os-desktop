@@ -63,7 +63,9 @@ const PROOF_REFUSALS = {
   password: 'Ce mot de passe n’ouvre pas ce projet. Vérifiez les majuscules et la langue du clavier.',
   recovery: 'Cette feuille de secours n’ouvre pas ce projet. Prenez celle de l’Espace de travail qui le tenait en dernier.',
 } as const;
-const proofRefused = (why: keyof typeof PROOF_REFUSALS) => new PosError('VALIDATION', PROOF_REFUSALS[why], { reason: 'proof', proof: why });
+const refuseProof = (why: keyof typeof PROOF_REFUSALS): never => {
+  throw new PosError('VALIDATION', PROOF_REFUSALS[why], { reason: 'proof', proof: why });
+};
 
 export class ProjectKeys {
   /** Un seul fichier de clé posé à la fois : l'ouverture et un geste sur la clé de secours peuvent se croiser. */
@@ -155,13 +157,12 @@ export class ProjectKeys {
   }
 
   /** Trousseau par la preuve donnée : mot de passe du projet, ou mots de la feuille de secours. Rien n'en est gardé. */
-  async unlock(file: ProjectKeyFile, proof: FolderProof | null): Promise<ProjectKeyring> {
+  async unlock(file: ProjectKeyFile, { password, passphrase }: FolderProof): Promise<ProjectKeyring> {
     const alone = this.opensAlone(file);
     if (alone) return alone;
-    if (proof === null) throw proofRefused('needed');
-    const ring = proof.kind === 'password' ? await openWithPassword(file, proof.password) : openWithRecovery(file, readRecoveryKey(proof.words));
-    if (!ring) throw proofRefused(proof.kind);
-    return ring;
+    if (password !== undefined) return (await openWithPassword(file, password)) ?? refuseProof('password');
+    if (passphrase !== undefined) return openWithRecovery(file, readRecoveryKey(passphrase)) ?? refuseProof('recovery');
+    return refuseProof('needed');
   }
 
   /**

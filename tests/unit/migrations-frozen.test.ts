@@ -440,6 +440,8 @@ const INTEGRATED: Record<string, string> = {
   'projectcopy.0001_keys': '14ee963e0c91e51524009a971ffc0d51b03f0dedbb5703ea3c583dac73021d05',
   // D-485 : copies posées dans les dossiers de projet et état du dernier passage ; tables créées vides, aucune lecture.
   'projectcopy.0002_copies': '00fe965c6f92e33734de4ca723afa996ac1e3ce8952313f21e197902ab5f3172',
+  // D-485 : suite d'un projet gardée à part à sa reprise ; tables et colonne créées vides, aucune lecture.
+  'projectcopy.0003_take_over': 'ac04384f193a33df136953861e942809f232b6a5e1656bd42e321480fb2f3387',
 };
 
 /**

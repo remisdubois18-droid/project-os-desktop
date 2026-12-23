@@ -29,7 +29,7 @@ import {
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import type { SecretStore } from '../../app/secrets';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
-import { liveEvent, settleAsideFiles } from '../../workspace/aside-events';
+import { hasHeldFiles, liveEvent, settleAsideFiles } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readOwnSigner } from '../projectfile/signature';
 import { isStationHistory, stationDataOf } from '../projectfile/station-data';
@@ -200,7 +200,7 @@ export class ProjectCopies {
 
   private tick(): void {
     if (this.s.isClosed || this.s.lockLost || this.running.size > 0) return;
-    if (!this.s.inBatch) settleAsideFiles(this.s.db, this.s.info.directory, () => this.s.requireLockOwned());
+    if (!this.s.inBatch && hasHeldFiles(this.s.db)) settleAsideFiles(this.s.db, this.s.info.directory, () => this.s.requireLockOwned());
     const now = Date.now();
     if (now < this.closingUntil) return;
     for (const [projectId, d] of this.due) {
