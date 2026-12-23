@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { EmptyDrawing, WelcomeDrawing } from '../../src/renderer/components/frise-drawing';
 import { EmptyState } from '../../src/renderer/components/ui';
+import { withoutTags } from '../helpers/texte-html';
 
 const nodeFs = 'node:fs';
 const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string };
@@ -13,7 +14,7 @@ describe('dessins de l’accueil et des écrans vides', () => {
     const html = renderToStaticMarkup(createElement(Drawing));
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('focusable="false"');
-    expect(html.replace(/<[^>]*>/g, '')).toBe('');
+    expect(withoutTags(html)).toBe('');
     expect(html).not.toMatch(/fill=|stroke=|style=/);
   });
 
