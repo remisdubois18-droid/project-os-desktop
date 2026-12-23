@@ -21,7 +21,7 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/document
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { partage, retablirPartage } from '../helpers/partage-coupe';
-import { fermerPartie, partieServie, retirerPartie } from '../helpers/partie-servie';
+import { fermerPartie, MOT_DE_PASSE, partieServie, retirerPartie } from '../helpers/partie-servie';
 
 const NOTE = join(CORPUS_DIR, 'texte', 'note.odt');
 const plateforme = zoneMarkIo.platform;
@@ -130,7 +130,7 @@ describe('aucun accès direct', () => {
     // L'Espace de travail se ferme et se rouvre.
     const { directory } = await ecran('workspace.current', undefined).then((w) => w!);
     await ecran('workspace.close', undefined);
-    await ecran('workspace.open', { directory, password: 'mot-de-passe-solide-1' });
+    await ecran('workspace.open', { directory, password: MOT_DE_PASSE });
     await ecran('documents.list', { projectId: p.projectId });
     await ecran('documents.setFolder', { folderPath: null });
   });

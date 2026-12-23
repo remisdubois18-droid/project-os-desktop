@@ -2,6 +2,7 @@
  * Partie locale servie à part, comme dans l'application (`serveBackend`), avec un processus principal simulé : `dialogs` dit ce que ses
  * fenêtres rendront. Un espace et un projet sont créés. À fermer par `fermerPartie` après chaque essai et `retirerPartie` à la fin.
  */
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,8 @@ import { RpcPeer } from '../../src/backend/process/rpc';
 import { serveBackend } from '../../src/backend/process/service';
 import { BackendClient } from '../../src/main/backend-client';
 
+/** Mot de passe de l'espace créé, tiré au hasard à chaque lancement. */
+export const MOT_DE_PASSE = randomUUID();
 export const roots: string[] = [];
 const ports: MessagePort[] = [];
 export function fermerPartie(): void {
@@ -96,7 +99,7 @@ export async function partieServie(opts: { chosenRoots?: string[]; packaged?: bo
   };
   await client.start(init, Object.keys(hostHandlers));
   const invoke = async (method: string, params?: unknown): Promise<ApiResponse> => unpackResponse(await client.invoke(method, params)) as ApiResponse;
-  const created = await invoke('workspace.create', { directory: join(root, 'workspaces', 'Essai'), name: 'Essai', password: 'mot-de-passe-solide-1' });
+  const created = await invoke('workspace.create', { directory: join(root, 'workspaces', 'Essai'), name: 'Essai', password: MOT_DE_PASSE });
   if (!created.ok) throw new Error(`Espace de travail d’essai refusé : ${created.error.message}`);
   const projectId = (await built!.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' })).id;
   const make = (name: string, body = 'Contenu de la note') => {
