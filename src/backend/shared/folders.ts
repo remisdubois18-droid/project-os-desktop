@@ -43,6 +43,7 @@ interface Pending {
   /** Temps où la partie locale était elle-même occupée : elle n'a pas pu entendre de réponse (ms). */
   deaf: number;
   timer: NodeJS.Timeout | undefined;
+  onMoved?: ((bytes: number) => void) | undefined;
   done(answer: Answer<unknown>): void;
   fail(e: Error): void;
 }
@@ -70,6 +71,8 @@ export interface GestureOptions {
   silenceMs?: number;
   /** Plus personne n'attend ce geste : il cesse au morceau suivant et retire son provisoire. Rendu comme un geste sans réponse. */
   signal?: AbortSignal | undefined;
+  /** Octets lus ou copiés, à mesure. */
+  onMoved?: ((bytes: number) => void) | undefined;
 }
 
 export class SharedFolders {
@@ -96,7 +99,7 @@ export class SharedFolders {
       const at = this.at(location, path);
       // Dans une opération en plusieurs étapes, un emplacement muet n'est pas essayé de nouveau : il l'a été juste avant.
       if (at.muteSince !== null && (place?.inBatch || !(await this.answersAgain(at)))) return { silent: 'noAnswer' as const };
-      const answer = await this.send(at, name, args, limit, options.signal);
+      const answer = await this.send(at, name, args, limit, options.signal, options.onMoved);
       if ('silent' in answer) place?.cancelBatch();
       return answer as Answer<GestureResult<N>>;
     });
@@ -107,6 +110,15 @@ export class SharedFolders {
     const answer = await this.run(location, path, name, args, options);
     if ('silent' in answer) throw silence(answer.silent);
     return answer.value;
+  }
+
+  /**
+   * Lance le programme d'un emplacement s'il ne l'est pas, et attend qu'il réponde, sans toucher à l'emplacement : un premier lancement
+   * ralenti (antivirus) n'est alors pas compté comme un silence du disque.
+   */
+  async warmUp(location: string, path: string): Promise<void> {
+    const at = this.at(location, path);
+    if (at.runner === null && at.muteSince === null) await this.send(at, 'ready', {}, SHARED_FOLDER_RULES.probeMs);
   }
 
   /**
@@ -161,7 +173,7 @@ export class SharedFolders {
     return at.trial;
   }
 
-  private send(at: Location, name: GestureName, args: unknown, limit: number, signal?: AbortSignal): Promise<Answer<unknown>> {
+  private send(at: Location, name: GestureName, args: unknown, limit: number, signal?: AbortSignal, onMoved?: (bytes: number) => void): Promise<Answer<unknown>> {
     return new Promise((done, fail) => {
       if (signal?.aborted) {
         done({ silent: 'notChecked' });
@@ -179,7 +191,7 @@ export class SharedFolders {
       }
       clearTimeout(at.idle);
       const id = ++this.ids;
-      const p: Pending = { limit, sign: Date.now(), deaf: 0, timer: undefined, done, fail };
+      const p: Pending = { limit, sign: Date.now(), deaf: 0, timer: undefined, onMoved, done, fail };
       at.pending.set(id, p);
       this.watch(at, id, p);
       at.runner.send({ id, do: name, args });
@@ -233,7 +245,10 @@ export class SharedFolders {
     if (p === undefined) return;
     p.sign = at.sign;
     p.deaf = 0;
-    if ('alive' in m) return;
+    if ('alive' in m) {
+      if (m.moved !== undefined) p.onMoved?.(m.moved);
+      return;
+    }
     this.forget(at, m.id, p);
     if ('value' in m) p.done({ value: m.value });
     else p.fail(fromWire(m.error));

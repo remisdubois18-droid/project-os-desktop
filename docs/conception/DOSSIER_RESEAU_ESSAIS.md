@@ -129,7 +129,10 @@ exagéré**. Le sens reste sûr : la durée monte vite avec le retard du réseau
 | L'ouvrir depuis un second poste | refusé | refusé (`WORKSPACE_LOCKED`) |
 | Coupure franche pendant la saisie | erreur dite, rien de faussement enregistré | conforme : 139 éléments dits enregistrés, 139 retrouvés |
 
-Sur un montage Linux (Samba), la sauvegarde échoue (« database is locked ») et l'Espace de travail
+L'écart et l'échec Linux ci-dessous viennent de l'ancienne façon de faire, où la base et l'archive se préparaient sur le partage. Depuis
+`sauvegarde-partage`, elles se préparent sur le poste (règle 11) ; les anciens dossiers `.posbackup-en-cours-…` sont retirés avant la copie.
+
+Sur un montage Linux (Samba), la sauvegarde échouait (« database is locked ») et l'Espace de travail
 ne se crée pas (passage 51132970898, tâche « Linux, produit », retirée depuis). Cause probable : les verrous de SQLite
 sur ce montage. Windows n'est pas touché.
 
