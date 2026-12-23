@@ -65,7 +65,7 @@ describe('FSE-14 : fichier de l’espace absent ou abîmé', () => {
     const autre = join(env.root, 'photos');
     mkdirSync(autre);
     const e = await refusal(autre);
-    expect(e.message).toContain('ne contient pas d’espace de travail');
+    expect(e.message).toContain('ne contient pas d’Espace de travail');
     expect(e.details.restore).toBeUndefined();
 
     for (const f of [MANIFEST_FILE, DB_FILE]) rmSync(join(dir, f));
