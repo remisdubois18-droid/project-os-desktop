@@ -196,6 +196,12 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
         {head}
         {project.holder && <p className="small muted">{T.holderSeen(project.holder, formatDateTime)}</p>}
         <p>{T.hereLine(project)}</p>
+        {project.keyChanged && <p>{T.KEY_CHANGED}</p>}
+        {project.opensFromBefore && (
+          <p className="banner banner-warning" role="status">
+            {T.OPENS_FROM_BEFORE}
+          </p>
+        )}
         {project.keyProblem !== null && (
           <p className="banner banner-warning" role="status">
             {project.keyProblem}

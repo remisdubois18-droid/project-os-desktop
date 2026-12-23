@@ -7,7 +7,7 @@ import * as T from '../../src/renderer/features/projectfolder/open-texts';
 
 const date = (iso: string) => iso;
 const holder = { account: 'c.martin', sameAccount: false, at: 'HIER' };
-const project: FolderProject = { folder: '/d', projectId: 'p', projectName: 'École', mine: false, begun: false, holder, here: 'absent', opens: false, proofs: { password: true, recovery: true }, keyProblem: null };
+const project: FolderProject = { folder: '/d', projectId: 'p', projectName: 'École', mine: false, begun: false, holder, here: 'absent', opens: false, opensFromBefore: false, keyChanged: false, proofs: { password: true, recovery: true }, keyProblem: null };
 const copy: FolderContinuation = { fileId: 'f', bodySha256: '', at: 'HIER', by: 'Bruno', relation: 'new', setAside: false, brings: null, lacks: null, problems: [], warnings: [], notCarried: [], staysHere: [] };
 const opened = (o: Partial<FolderOpened>): FolderOpened => ({ project, strangers: [], continuations: [], unreadable: 0, otherKey: 0, more: false, hereAt: null, settled: false, motiveRequired: true, ...o });
 const stranger = { fingerprint: 'e', short: '20BC AC24 484A', name: 'Bruno', at: 'HIER' };
@@ -32,6 +32,8 @@ const all = [
   T.holderSeen({ ...holder, sameAccount: true }, date),
   ...(['absent', 'present', 'trash', 'erased'] as const).map((here) => T.hereLine({ ...project, here })),
   T.OPENS_ALONE,
+  T.KEY_CHANGED,
+  T.OPENS_FROM_BEFORE,
   T.PROOF_LEAD,
   T.PASSWORD_LABEL,
   T.PASSWORD_HINT,

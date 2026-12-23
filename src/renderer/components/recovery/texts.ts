@@ -13,7 +13,7 @@ export const RECOVERY_PDF_WARNING = 'Imprimez sur du papier. Si vous choisissez 
 
 /** Vérité sur l'ancienne feuille, quand on la refait ou qu'on la retire. */
 export const OLD_SHEET_TRUTH =
-  'L’ancienne feuille ouvre encore les anciennes copies du fichier de clé, tant que la clé des données n’est pas renouvelée. Les anciennes sauvegardes et les anciennes copies du dossier s’ouvrent toujours avec l’ancienne feuille, même après.';
+  'L’ancienne feuille ouvre encore les anciennes copies du fichier de clé, tant que la clé des données n’est pas renouvelée. Les anciennes sauvegardes et les anciennes copies du dossier de l’espace s’ouvrent toujours avec l’ancienne feuille, même après.';
 
 /** Ce que la feuille n'ouvre pas, dit à la restauration (D-501). */
 export const BACKUP_SHEET_LIMITS = 'Une sauvegarde faite avant la clé de secours ne s’ouvre qu’avec son mot de passe. Une feuille refaite n’ouvre pas les sauvegardes d’avant.';

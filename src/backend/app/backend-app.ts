@@ -40,6 +40,7 @@ import { recoveryReference, requireSameRecovery, sealRecoveryFor, storeRecoveryR
 import { readRecoveryKey, type RecoverySecret } from '../workspace/recovery-key';
 import { WorkspaceRecovery } from './recovery';
 import { readRenewKeyFile, renewWorkspaceKey } from '../workspace/key-renewal';
+import { projectKeysOf } from '../workspace/project-keys';
 import { attemptsDelayedMessage, attemptsKey, PasswordAttempts } from '../workspace/password-attempts';
 import { readManifest } from '../workspace/layout';
 import { SqliteDb, type Db } from '../db/sqlite';
@@ -699,6 +700,7 @@ export class BackendApp {
         throw e;
       }
       if (this.sessionKeyId === file.keyId) this.sessionKeyId = renewed.keyId;
+      projectKeysOf(session.db)?.afterRenewal();
       remembered = this.keys.remembered(renewed.keyId);
       renewedFile = renewed;
     }

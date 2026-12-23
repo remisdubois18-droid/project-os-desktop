@@ -204,7 +204,7 @@ describe('fichier de clé modifié hors de l’application : refusé, dit, jamai
 
   const refusedWith = async (content: string | Buffer, refusal: string) => {
     writeFileSync(keyPath(), content);
-    expect(await keys().ensure(projectId)).toEqual({ state: 'refused', refusal });
+    expect(await keys().ensure(projectId)).toEqual({ state: 'refused', refusal, ...(refusal === 'unknown' ? { changed: true } : {}) });
     expect(keys().pending()).toEqual([{ projectId, projectName: 'École Jaurès', refusal }]);
     expect(readFileSync(keyPath()).equals(Buffer.from(content))).toBe(true);
     // La clé d'aujourd'hui reste celle de la base : la copie suivante est fermée avec elle.
@@ -216,9 +216,10 @@ describe('fichier de clé modifié hors de l’application : refusé, dit, jamai
     await refusedWith(serializeKeyFile({ ...original, envelopes: { ...original.envelopes, recovery: { ...original.envelopes.recovery!, publicKey: intruder.publicKey } } }), 'foreign');
   });
 
-  it('fichier entier remplacé par un autre, qui ouvrirait à quelqu’un d’autre', async () => {
+  it('fichier entier remplacé par un autre, qui ouvrirait à quelqu’un d’autre : les copies s’arrêtent', async () => {
     const theirs = drawProjectKey(identityIn(folder), { keyId: randomUUID(), key: Buffer.alloc(32, 7) }, drawRecoveryKey());
-    await refusedWith(serializeKeyFile(theirs), 'foreign');
+    // Rien ne le distingue d'une clé renouvelée depuis un état d'avant de cette base : les copies s'arrêtent aussi (D-506).
+    await refusedWith(serializeKeyFile(theirs), 'unknown');
   });
 
   it('enveloppe de mot de passe ajoutée sans la clé', async () => {
@@ -284,7 +285,7 @@ describe('fichier de clé modifié hors de l’application : refusé, dit, jamai
 });
 
 describe('clé de secours créée, refaite, retirée', () => {
-  it('chaque dossier suit, dossier absent nommé ; le mot de passe et la clé de la base ne les touchent pas', async () => {
+  it('chaque dossier suit, dossier absent nommé ; le mot de passe seul ne les touche pas', async () => {
     await keys().ensure(projectId);
     const second = await newProject(a.app, 'Piscine');
     const pool = dir('Piscine');
@@ -309,7 +310,7 @@ describe('clé de secours créée, refaite, retirée', () => {
 
     const before = readFileSync(keyPath());
     const NEW_PW = randomUUID();
-    await call(a.app, 'workspace.setPassword', { current: SPACE_PW, password: NEW_PW, renewKey: true });
+    await call(a.app, 'workspace.setPassword', { current: SPACE_PW, password: NEW_PW });
     await settled();
     expect(readFileSync(keyPath()).equals(before)).toBe(true);
 
@@ -545,7 +546,8 @@ describe('la clé des projets et celle des contenus gardés ne sortent jamais de
     const directory = join(env.root, 'copie');
     await call(a.app, 'backup.restore', { path: archive, directory, password: SPACE_PW, copy: {} });
     await call(a.app, 'workspace.open', { directory, password: SPACE_PW });
-    expect(projectsKey()).toEqual(key);
+    // Une clé des projets renouvelée depuis la sauvegarde ne doit pas revenir en service (D-506).
+    await vi.waitFor(() => expect(projectsKey().keyId).not.toBe(key.keyId), { timeout: 10_000 });
     expect(keys().ring(projectId)).toBeNull();
     expect(await keys().ensure(projectId)).toEqual({ state: 'none' });
     await sheet();
@@ -620,10 +622,13 @@ describe('base plus ancienne que le dossier', () => {
     await keys().ensure(projectId);
     const { keyId } = keyFileIn();
     await bringBack();
-    expect(await keys().ensure(projectId)).toEqual({ state: 'refused', refusal: 'foreign' });
+    expect(await keys().ensure(projectId)).toEqual({ state: 'refused', refusal: 'unknown' });
     expect(await keys().adopt(projectId)).toEqual({ state: 'refused', refusal: 'foreign' });
     expect(await keys().adopt(projectId, readRecoveryKey(words))).toEqual({ state: 'placed' });
-    expect(keys().ring(projectId)!.keyId).toBe(keyId);
+    // Rendue pour lire ; rien ne la distingue de la clé d'une personne écartée, une neuve ferme donc la suite (D-506).
+    expect(keys().ring(projectId)!.has(keyId)).toBe(true);
+    expect(keys().ring(projectId)!.keyId).not.toBe(keyId);
+    expect(keyFileIn().keyId).toBe(keys().ring(projectId)!.keyId);
   });
 
   it('sauvegarde restaurée par Project OS : le dossier repris reçoit une nouvelle clé, les copies d’avant s’ouvrent encore', async () => {
@@ -665,7 +670,7 @@ describe('dossier repris par un autre Espace de travail', () => {
     expect(await keys().ensure(projectId)).toEqual({ state: 'placed' });
     expect(keyPath()).not.toBe(former.path);
     // Cet Espace de travail est une copie de l'autre : il a sa clé des projets. Un troisième n'aurait que la feuille.
-    a.app.requireSession().tx(() => a.app.requireSession().db.run("UPDATE workspace_meta SET value = json_set(value, '$.key', ?) WHERE key = ?", Buffer.alloc(32, 9).toString('base64'), PROJECTS_KEY_META));
+    a.app.requireSession().tx(() => a.app.requireSession().db.run("UPDATE workspace_meta SET value = json_remove(json_set(value, '$.key', ?), '$.former') WHERE key = ?", Buffer.alloc(32, 9).toString('base64'), PROJECTS_KEY_META));
     expect(await keys().former(projectId)).toEqual({ state: 'read', rings: [], closed: 1, more: false });
     const found = await keys().former(projectId, readRecoveryKey(words));
     const ring = found.state === 'read' ? found.rings[0] : null;
