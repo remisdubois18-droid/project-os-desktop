@@ -385,6 +385,27 @@ describe('réglage du carnet', () => {
     }
   });
 
+  it('dossier jamais reconnu, puis version enregistrée de nouveau sous le même nom : un changement de dossier l’emporte', async () => {
+    const id = (await produire()).document.item.id;
+    partage.muetA = 'publish';
+    await refus(nouvelleVersion(id));
+    // Un autre dossier est à la même place, avec les mêmes documents.
+    cpSync(shared, `${shared}-copie`, { recursive: true });
+    renameSync(shared, `${shared}-avant`);
+    renameSync(`${shared}-copie`, shared);
+    await retour();
+    expect(carnet()).toHaveLength(1);
+    await nouvelleVersion(id);
+    expect(carnet()).toHaveLength(1);
+    const versions = (await app.call('documents.get', { documentId: id })).versions;
+    expect(versions).toHaveLength(2);
+    const ailleurs = join(env.root, 'ailleurs');
+    mkdirSync(ailleurs);
+    expect(await app.call('documents.setFolder', { folderPath: ailleurs })).toMatchObject({ folder: ailleurs, missing: 0 });
+    const ensuite = (await app.call('documents.get', { documentId: id })).versions;
+    expect(ensuite.map((v) => [v.fileName, v.intact])).toEqual(versions.map((v) => [v.fileName, true]));
+  });
+
   it('projet déplacé après une coupure : l’enregistrement coupé est réglé d’abord, sinon le déplacement attend', async () => {
     const doc = (await produire()).document;
     const redige = readFileSync(doc.workingPath!);

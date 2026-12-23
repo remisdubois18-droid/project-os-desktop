@@ -11,6 +11,7 @@ vi.mock('node:fs/promises', async (o) => (await import('../helpers/partage-coupe
 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sharedFolders } from '../../src/backend/shared/folders';
+import { launchHere } from '../../src/backend/shared/runner';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import type { Binding } from '../../src/core/contracts/api/documents';
@@ -57,6 +58,7 @@ afterEach(() => {
   env.cleanup();
   muet?.retire();
   muet = null;
+  sharedFolders.useProgram(launchHere);
 });
 
 describe('changement du dossier des documents', () => {
@@ -93,6 +95,47 @@ describe('changement du dossier des documents', () => {
     expect(await regle()).toBe(a);
     await produire('Après');
     expect(await regler(b)).toMatchObject({ folder: b, missing: 0 });
+  });
+
+  it.each([
+    ['refus nommé', false],
+    ['« Changer quand même »', true],
+  ])('serveur coupé net au milieu de la copie (%s) : jamais « changé » avec des documents laissés derrière', async (_, acceptRefused) => {
+    await regler(a);
+    for (const titre of ['Deux', 'Trois', 'Quatre']) await produire(titre);
+    const avant = fichiers(a);
+    // Coupé à chaque appel de la copie, l'un après l'autre.
+    let passes = 0;
+    for (let n = 1; ; n += 7) {
+      let compte = -1;
+      const ordinaire = launchHere;
+      sharedFolders.useProgram((events) => {
+        const vrai = ordinaire(events);
+        return { ...vrai, send: (m) => {
+          if ('do' in m && m.do === 'copyDocuments') Object.assign(partage, { appels: [], coupeAu: (compte = n) });
+          vrai.send(m);
+        } };
+      });
+      const e = await refus(app.call('documents.setFolder', { folderPath: b, acceptRefused }));
+      Object.assign(partage, { coupe: false, coupeAu: 0 });
+      expect(compte).toBe(n);
+      // Coupé une fois tout copié et relu : le changement est bon.
+      if (e === null) break;
+      passes += 1;
+      expect(e.message, `appel ${n}`).toMatch(/^Le dossier des documents « .* » est injoignable : il ne répond plus \(serveur ou lecteur réseau coupé \?\)\. Le réglage n’a pas été modifié\./);
+      expect(await regle()).toBe(a);
+      expect(fichiers(a)).toEqual(avant);
+    }
+    expect(passes).toBeGreaterThan(10);
+    expect(await regle()).toBe(b);
+    expect(fichiers(b)).toEqual(avant);
+  });
+
+  it('deux changements demandés en même temps : le second est refusé, un seul copie', async () => {
+    await regler(a);
+    const [un, deux] = await Promise.all([refus(regler(b)), refus(regler(null))]);
+    expect([un, deux].filter((e) => e === null)).toHaveLength(1);
+    expect([un, deux].find((e) => e !== null)?.message).toMatch(/déjà en cours/);
   });
 
   it('dossier en usage déjà muet : refusé avant de rien copier', async () => {

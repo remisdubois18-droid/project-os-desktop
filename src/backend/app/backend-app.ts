@@ -936,6 +936,11 @@ export class BackendApp {
     return this.opening !== null || this.batches.busy || this.microphone.isMicrophoneArmed() || (session !== null && this.modules.some((m) => m.keepsWorkspaceOpen?.(session) === true));
   }
 
+  /** `work` prépare ou finit un appel de l'écran : l'espace ne se verrouille pas pendant ce temps. */
+  busyWith<T>(work: () => Promise<T>): Promise<T> {
+    return this.batches.busyWith(work);
+  }
+
   /** Sauvegarde, vérification ou export en cours (programmé ou non) ; module absent (essais) : rien en cours. */
   private async backupRunning(): Promise<boolean> {
     if (!this.modules.some((m) => m.id === 'backup')) return false;

@@ -193,6 +193,8 @@ class FolderCopy {
   /** Empreintes de fichiers de la nouvelle racine lues pendant ce changement (plan, copie vérifiée) : jamais relues pour rien. */
   private readonly contents = new Map<string, string>();
   readonly mounts = new Map<string, MountedAt & { side: Side }>();
+  /** Dossiers vus présents pendant ce changement. */
+  private readonly answered = new Set<Side>();
   private readonly from: string;
   private readonly to: string;
 
@@ -211,7 +213,24 @@ class FolderCopy {
     await new Promise((next) => setImmediate(next));
   }
 
+  /**
+   * Un élément ne se lit pas. Si son dossier entier ne répond plus, ce n'est pas lui qui est en cause : le changement s'arrête, sinon
+   * « Changer quand même » laisserait derrière tout ce qui restait à copier.
+   */
+  private stillThere(side: Side): void {
+    if (!this.answered.has(side)) return;
+    const folder = side === 'old' ? this.from : this.to;
+    if (!this.there(side, folder)) throw new Unreadable(side, null);
+    try {
+      // Un simple relevé peut venir de la mémoire du poste, serveur déjà coupé.
+      readdirSync(folder);
+    } catch (e) {
+      throw new Unreadable(side, e);
+    }
+  }
+
   private refuse(side: Side, rel: string, cause: Cause, directory?: boolean, reread?: string): Refused {
+    if (cause === 'unreadable') this.stillThere(side);
     const key = `${side}:${rel}`;
     const known = this.refused.get(key);
     if (known) return known;
@@ -259,6 +278,7 @@ class FolderCopy {
     try {
       st = lstatSync(join(this.to, ...rel.split('/')), { bigint: true, throwIfNoEntry: false });
     } catch {
+      this.stillThere('new');
       return 'absent'; // relevé impossible : la copie dira si l'écriture l'est aussi
     }
     if (st === undefined) return 'absent';
@@ -639,7 +659,9 @@ class FolderCopy {
   /** Le dossier est-il là ? Un partage qui ne répond plus arrête le changement : « absent » le ferait passer pour vide. */
   private there(side: Side, folder: string): boolean {
     try {
-      return presentSync(folder);
+      if (!presentSync(folder)) return false;
+      this.answered.add(side);
+      return true;
     } catch (e) {
       throw new Unreadable(side, e);
     }
@@ -662,6 +684,18 @@ class FolderCopy {
   }
 
   async run(): Promise<DocumentsCopy> {
+    try {
+      return await this.change();
+    } catch (e) {
+      if (e instanceof Stopped || isSilent(e)) {
+        this.stillThere('old');
+        this.stillThere('new');
+      }
+      throw e;
+    }
+  }
+
+  private async change(): Promise<DocumentsCopy> {
     const { home } = this.asked;
     const same = this.from === this.to;
     let copied = 0;
@@ -674,10 +708,15 @@ class FolderCopy {
       alreadyThere = plan.alreadyThere;
       // Retour dans l'Espace : la racine seule est créée si elle manque, sans contrôle ; rien d'autre n'est créé en bloc.
       if (home && plan.todo.length > 0) await mkdir(this.to, { recursive: true });
+      this.there('new', this.to);
       copied = (await this.copy(plan.todo)) + (await this.settle());
     }
     const lacking = home && !same ? await this.lacking() : { absent: await this.missing(), altered: 0 };
-    return { copied, alreadyThere, ...lacking, refused: await this.refusals() };
+    const refused = await this.refusals();
+    // Un lecteur retiré rend « absent » pour chaque fichier : ce relevé ne vaut que si les deux dossiers sont encore là.
+    this.stillThere('old');
+    this.stillThere('new');
+    return { copied, alreadyThere, ...lacking, refused };
   }
 }
 
