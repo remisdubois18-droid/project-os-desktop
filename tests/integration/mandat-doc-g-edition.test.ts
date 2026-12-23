@@ -196,7 +196,7 @@ describe('matrice des formats et réponse d’un document Word', () => {
     expect(doc.versionId).toBe(v1.id);
     const { documentId: _d, versionId: _v, header, ...rest } = doc;
     expect(header).toEqual({ part: 'word/header1.xml', lines: [[{ kind: 'text', text: 'Référence {{reference}}' }]] });
-    // Réponse complète obtenue sur la base d8e89efb (avant la tranche Doc-G), même fichier du corpus, figée ici mot pour mot ; identique
+    // Réponse complète obtenue sur la base fc07efd1 (avant la tranche Doc-G), même fichier du corpus, figée ici mot pour mot ; identique
     // hors `header` (doc-i : l'en-tête de `note.docx` est lu).
     expect(rest).toEqual({
       "version": 1,

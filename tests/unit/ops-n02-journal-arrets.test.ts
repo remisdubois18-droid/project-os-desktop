@@ -21,7 +21,7 @@ const lines = (dir: string) => readFileSync(join(dir, 'tech-log.jsonl'), 'utf8')
 describe('journal technique utile au dépannage (OPS-N02)', () => {
   it('champs nouveaux filtrés par leur forme : version, construction, processus, cause, code de sortie', () => {
     const at = new Date('2026-12-17T10:00:00Z');
-    expect(sanitizeTechEvent({ code: 'APP_STARTED', version: '0.9.1', build: 'aae33901', process: 'main' }, at)).toEqual({ at: at.toISOString(), code: 'APP_STARTED', version: '0.9.1', build: 'aae33901', process: 'main' });
+    expect(sanitizeTechEvent({ code: 'APP_STARTED', version: '0.9.1', build: 'adc6a688', process: 'main' }, at)).toEqual({ at: at.toISOString(), code: 'APP_STARTED', version: '0.9.1', build: 'adc6a688', process: 'main' });
     expect(sanitizeTechEvent({ code: 'PROCESS_GONE', process: 'Utility', reason: 'crashed', exitCode: -1073741819 }, at)).toMatchObject({ reason: 'crashed', exitCode: -1073741819 });
     // Rien d'autre ne passe : un chemin, un nom, un message ou une valeur mal formée est ignoré.
     const row = sanitizeTechEvent({ code: 'APP_STARTED', version: 'C:\\Users\\Jeanne', build: 'inconnu', process: 'Jeanne <j@x.fr>', reason: 'Crashed: /home/jeanne', exitCode: 1.5 }, at);
@@ -50,7 +50,7 @@ describe('journal technique utile au dépannage (OPS-N02)', () => {
     const app = new EventEmitter();
     const proc = new EventEmitter();
     configureTechLog(dir);
-    startMainTechLog(app as unknown as CrashLogApp, { version: '0.9.1', build: 'aae33901', proc: proc as never });
+    startMainTechLog(app as unknown as CrashLogApp, { version: '0.9.1', build: 'adc6a688', proc: proc as never });
     app.emit('render-process-gone', {}, {}, { reason: 'oom', exitCode: -536870904 });
     app.emit('child-process-gone', {}, { type: 'Utility', name: 'Project OS — partie locale', reason: 'crashed', exitCode: 3 });
     app.emit('child-process-gone', {}, { type: 'Utility', name: 'Lecture des PDF', reason: 'killed', exitCode: 1 });
@@ -59,7 +59,7 @@ describe('journal technique utile au dépannage (OPS-N02)', () => {
     proc.emit('uncaughtExceptionMonitor', Object.assign(new Error('x'), { code: 'EPERM' }), 'uncaughtException');
     const rows = lines(dir).map(({ at: _at, errorName: _n, frames: _f, ...r }) => r);
     expect(rows).toEqual([
-      { code: 'APP_STARTED', process: 'main', version: '0.9.1', build: 'aae33901' },
+      { code: 'APP_STARTED', process: 'main', version: '0.9.1', build: 'adc6a688' },
       { code: 'PROCESS_GONE', process: 'renderer', reason: 'oom', exitCode: -536870904 },
       { code: 'PROCESS_GONE', process: 'backend', reason: 'crashed', exitCode: 3 },
       { code: 'PROCESS_GONE', process: 'pdf', reason: 'killed', exitCode: 1 },

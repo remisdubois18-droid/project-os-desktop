@@ -1,6 +1,6 @@
 @layer ecrans {
 /* D-348 — cinq parties de l'application choisies en haut de l'écran ; menu de gauche selon la partie ; menu du projet.
-   Feuille neuve : les feuilles antérieures à 990da057 ne changent pas (garde du thème clair). Couleurs de la barre latérale. */
+   Feuille neuve : les feuilles antérieures à 3c9ff838 ne changent pas (garde du thème clair). Couleurs de la barre latérale. */
 .layout { grid-template-rows: auto minmax(0, 1fr); }
 .spaces-bar { grid-column: 1 / -1; background: var(--sidebar-bg); color: var(--sidebar-text); border-bottom: 1px solid var(--sidebar-border); padding: 6px 10px; overflow-x: auto; scrollbar-width: thin; }
 .spaces-list { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }

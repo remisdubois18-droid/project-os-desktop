@@ -1,4 +1,4 @@
-// Contrôle des cinq captures du guide régénérées au lot R-48 (MC112, commit `4fa04c64`, branche
+// Contrôle des cinq captures du guide régénérées au lot R-48 (MC112, commit `a235923f`, branche
 // `devin/s-captures-r48`) — chantier G. Elles attendent la relecture visuelle humaine consignée dans
 // `docs/guide/CAPTURES_A_RELIRE.md` ; ce script vérifie tout ce qui est contrôlable sans les ouvrir.
 // Usage : node scripts/check-captures.mjs   (depuis la racine du dépôt, ou d'un worktree : chemins
@@ -18,7 +18,7 @@ const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const guide = join(racine, 'docs', 'guide');
 const images = join(guide, 'images');
 
-// Les fichiers régénérés par `4fa04c64` encore cités par le guide (les autres captures du guide n'ont pas été
+// Les fichiers régénérés par `a235923f` encore cités par le guide (les autres captures du guide n'ont pas été
 // reprises). Le lot en comptait dix ; les cinq captures du travail en équipe (access-03, access-05, hosting-01,
 // hosting-02, team-setup-04) sont sorties du guide avec l'ancien chapitre 13, rangé dans docs/guide/archive/ (D-313).
 const CAPTURES = [

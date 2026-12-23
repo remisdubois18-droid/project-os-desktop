@@ -87,7 +87,7 @@ describe('STU-05 : fichier d’une méthode convertie', () => {
     expect(parsePack(texte, checksumOf).pack).toMatchObject({ formatVersion: 1, method: { formatVersion: 1 } });
   });
 
-  it('un logiciel qui ne lit que le format 1 : sa règle (copie figée de `d9773dcaa^:src/core/studio/pack.ts`) rend la phrase « version plus récente », avant toute lecture du contenu', () => {
+  it('un logiciel qui ne lit que le format 1 : sa règle (copie figée de `f09120928^:src/core/studio/pack.ts`) rend la phrase « version plus récente », avant toute lecture du contenu', () => {
     const lectureFormat1 = (text: string): void => {
       const head = JSON.parse(text) as { formatVersion?: unknown };
       if (typeof head.formatVersion === 'number' && head.formatVersion > 1) {

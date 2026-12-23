@@ -359,7 +359,7 @@ describe('SM-18 — dépendances de modèle : autre empreinte bloquante, absente
 });
 
 describe('SM-18 (6) — un fichier v1 d’un poste « avant Studio » est importé à l’identique', () => {
-  /** Copie figée de la fabrication d'avant Studio (`e70d7d68`) : membres, ordre, empreinte de la définition seule. */
+  /** Copie figée de la fabrication d'avant Studio (`6971bced`) : membres, ordre, empreinte de la définition seule. */
   const ancien = (def: MethodDefinition): string =>
     `${JSON.stringify({ format: 'project-os/method-pack', formatVersion: 1, exportedAt: '2026-09-26T10:00:00.000Z', author: 'Ancien poste', software: { name: 'Project OS', version: '0.1.0' }, checksum: checksumOf(def), method: def, dependencies: [] }, null, 2)}\n`;
   it('même empreinte, aucune identité inventée, relu : déjà présent', async () => {

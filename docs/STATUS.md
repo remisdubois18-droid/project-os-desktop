@@ -2,7 +2,7 @@
 
 Mis à jour le 2026-12-17 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362 ; D-365 et D-369, chantiers B7 et B8 de l'audit du 2026-12-16 ; lot E, DOC-N04). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
-novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
+novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show fb9fcbcf9:docs/LIVRAISONS.md`.
 
 **Lire « vérifié (Linux) »** comme : parcours de bout en bout réussi dans l'application assemblée sous Linux, avec
 données réelles sur disque et relance de l'application. Ce n'est ni une validation par une personne ni une preuve sous
@@ -137,7 +137,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   pour passer outre). Il publie ensuite l'étiquette `v<version>`, qui lance la fabrication des deux installateurs sur
   GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
   de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication
-  essayé le 23/12/2026 sur `main` (85e76d5df, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
+  essayé le 23/12/2026 sur `main` (73502c026, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
 - Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la

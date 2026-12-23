@@ -4,7 +4,7 @@
  * - `meteo`, `meteo_commentaire`, `fait_depuis`, `ecarts` ajoutées **en fin** de `COMMUNICATION_VARIABLES` ; calculées par
  *   `buildCommunicationContext` à partir de l'entrée facultative `report` ; absentes : « à compléter ».
  * - Sans `report`, le rendu de chacun des seize textes fournis (quatre formats) est identique à l'octet à celui d'avant
- *   BAO-7 : empreinte relevée sur `claude/bao-7-meteo-rapport` à `0ece8f8` (code des communications inchangé depuis
+ *   BAO-7 : empreinte relevée sur `claude/bao-7-meteo-rapport` à `1f633c8` (code des communications inchangé depuis
  *   `4963815`), avant toute modification de `context.ts`.
  * - Texte `rapport_comite` ajouté en fin de liste : neutre, brouillon, toutes ses variables connues, aucune règle d'une organisation,
  *   jamais `Expression_Besoin`. Prochaines échéances : `{{prochaine_action}}` et `{{prochaine_reunion}}` existantes.

@@ -40,7 +40,7 @@ Ce phasage est une proposition, pas une date ni un engagement de version. Les d�
 ## Feuille de route révisée (2026-09-27, après les décisions du propriétaire)
 
 Proposition de la coordination, **à valider (R-30)** ; sans date ni engagement de version. Elle distingue le besoin
-confirmé (décisions `git show 36ebb85d1:docs/coordination/REGISTRE_DECISIONS.md`) de l'implémentation future. Aucun des lots ci-dessous
+confirmé (décisions `git show fb9fcbcf9:docs/coordination/REGISTRE_DECISIONS.md`) de l'implémentation future. Aucun des lots ci-dessous
 n'est commencé au 2026-09-27, sauf mention.
 
 ### Jalon de sortie revu (R-01)
@@ -57,8 +57,8 @@ n'est commencé au 2026-09-27, sauf mention.
     à valider : `juridique/POINTS_A_VALIDER_LICENCE.md`) ; nom définitif et signature de l'installateur choisis par le
     propriétaire avant la diffusion (R-05, R-24 ; aucun achat de certificat engagé) ;
   - recette Windows réussie, y compris l'ouverture réelle dans Word et Excel (R-10) — **non faite à ce jour** (au
-    2026-09-30 : option B automatisée exécutée une fois par le propriétaire sur `09cba6d` avec des correctifs locaux,
-    intégrés dans `6a5e0db` ; tête courante non relancée sous Windows ; recette humaine non faite ;
+    2026-09-30 : option B automatisée exécutée une fois par le propriétaire sur `7b64e85` avec des correctifs locaux,
+    intégrés dans `36b911f` ; tête courante non relancée sous Windows ; recette humaine non faite ;
     `VERIFICATION_WINDOWS.md`) ;
   - revue de sécurité indépendante (extensions, synchronisation) — extensions : revue indépendante de X4 faite le
     2026-09-30 (`revues/2026-09-30-revue-independante-X4.md` : satisfait sous réserves sous Linux) ; X4 non fait tant que
@@ -70,11 +70,11 @@ n'est commencé au 2026-09-27, sauf mention.
 | Lot | Besoin confirmé | Implémentation future (conception) | Précondition | Relance |
 |---|---|---|---|---|
 | Écarts de décisions, indépendants | R-06, R-11, R-12, R-14, R-15 | EC-35 restaurer comme copie ; EC-36 capacité appliquée indiquée ; EC-37 modèles de workflow ; EC-38 date suggérée ; EC-39 packs à grain fin | aucune | coordination |
-| Collaboration | R-01, R-03 | `git show 36ebb85d1:docs/conception/COLLABORATION.md`, lots C1 à C5 | C1 sans attendre R-21 | chantier à lancer |
+| Collaboration | R-01, R-03 | `git show fb9fcbcf9:docs/conception/COLLABORATION.md`, lots C1 à C5 | C1 sans attendre R-21 | chantier à lancer |
 | Hébergements | R-03, R-22 | lots C6, C7 (hébergement local ou cloud et exploitant au choix de l'équipe ; aucun fournisseur imposé) | C3 | chantier à lancer |
 | Formats | R-02 | `docs/conception/FORMATS.md`, lots FMT-0 à FMT-6 | FMT-0 ; R-20 pour l'ordre | chantier à lancer |
-| Fournisseurs | R-04, R-18, R-19 | `git show 36ebb85d1:docs/conception/FOURNISSEURS.md`, lots P1 à P5 | P1 ; R-23, R-26, R-27 | chantier à lancer |
-| Extensions exécutables | R-17 | `git show 36ebb85d1:docs/conception/EXTENSIONS_CODE.md`, lots X1 à X4 | X1 ; R-29 pour X3 | chantier à lancer |
+| Fournisseurs | R-04, R-18, R-19 | `git show fb9fcbcf9:docs/conception/FOURNISSEURS.md`, lots P1 à P5 | P1 ; R-23, R-26, R-27 | chantier à lancer |
+| Extensions exécutables | R-17 | `git show fb9fcbcf9:docs/conception/EXTENSIONS_CODE.md`, lots X1 à X4 | X1 ; R-29 pour X3 | chantier à lancer |
 | Droits dans les modules existants | R-03 | contrôle des droits dans chaque module (documents, réunions, risques, budget, portefeuille, connecteurs, extensions) | Collaboration C2 | chantiers par module |
 | Diffusion | R-05, R-09, R-24, R-25 | texte juridique validé, nom définitif, signature, recette finale | choix du propriétaire (nom, signature) ; validation juridique | propriétaire, coordination |
 
@@ -121,14 +121,14 @@ traités avant le lancement (`chantiers/controle/revue-2026-09-28-moment-A-KLMN.
 
 Ces lignes sont une **organisation proposée par la coordination** (choix techniques réversibles, sans validation
 supplémentaire du propriétaire). Elles deviennent effectives après le contrôle des chevauchements et la revue
-indépendante du moment A ; le registre des responsabilités et `git show 36ebb85d1:docs/chantiers/README.md` en font foi. Les lots
+indépendante du moment A ; le registre des responsabilités et `git show fb9fcbcf9:docs/chantiers/README.md` en font foi. Les lots
 Hébergements (C6, C7), audio et transcription (P3, P4) et packs à grain fin (EC-39) suivent.
 
-## État des lots au 2026-09-30 (soir, assemblage `c893e7b`)
+## État des lots au 2026-09-30 (soir, assemblage `4b1c530`)
 
 Constat de la coordination, pas une décision ; « intégré » n'est pas « vérifié » (définition de « terminé » en tête de
 ce document). Détail par cas d'usage : `STATUS.md` ; revues : `chantiers/controle/revues/2026-09-30-moment-C-MC11-*.md`.
-Dernière vérification de l'assemblage : `npm run verify` sur `c893e7b` (dix chantiers), sortie 0 : 2 120 tests réussis
+Dernière vérification de l'assemblage : `npm run verify` sur `4b1c530` (dix chantiers), sortie 0 : 2 120 tests réussis
 (29 ignorés), 89 parcours e2e réussis (1 ignoré), sous Linux.
 
 | Lot | État | Preuve | Reste ouvert |
@@ -144,7 +144,7 @@ Dernière vérification de l'assemblage : `npm run verify` sur `c893e7b` (dix ch
 
 Constat de la coordination, pas une décision. Le propriétaire a tranché les douze sujets ouverts de la reprise
 (`coordination/REGISTRE_DECISIONS.md`, R-53) ; les huit sujets techniques sont construits et vérifiés sous Linux
-(Vitest sur `8914e8cf` : 4 357 réussis, 89 ignorés, 1 échec environnemental connu ; e2e sur le même arbre : 137 réussis,
+(Vitest sur `6de6147c` : 4 357 réussis, 89 ignorés, 1 échec environnemental connu ; e2e sur le même arbre : 137 réussis,
 4 ignorés, 0 échec ; deux revues indépendantes en lecture seule, chacune suivie de ses corrections).
 
 - Restent ouverts : qualification Windows (issues #4 à #8) — GitHub Actions Windows pour les essais automatiques et
@@ -157,10 +157,10 @@ Constat de la coordination, pas une décision. Le propriétaire a tranché les d
 ## État au 2026-10-14 (reprise par la coordination seule)
 
 Constat de la coordination, pas une décision. Le propriétaire a arrêté Codex et Devin et confié toute la reprise à la
-coordination ; la branche `claude/cool-curie-c6snmd` porte désormais l'assemblage (base `132e18f3` de la ligne Codex,
+coordination ; la branche `claude/cool-curie-c6snmd` porte désormais l'assemblage (base `657848be` de la ligne Codex,
 plus les correctifs de la reprise). Version 0.9.0 ; aucun installateur construit depuis.
 
-- Vérification sous Linux de la tête de la reprise : Vitest sur `4e428615` : 4 318 essais réussis, 89 ignorés, 1 échec environnemental connu (matrice des formats : `imports-odb` exige un ODB réel absent ici) ; e2e Electron sous Xvfb : 137 parcours réussis, 4 ignorés, 0 échec ; typecheck, frontières et chevauchements conformes.
+- Vérification sous Linux de la tête de la reprise : Vitest sur `cb0ce2a3` : 4 318 essais réussis, 89 ignorés, 1 échec environnemental connu (matrice des formats : `imports-odb` exige un ODB réel absent ici) ; e2e Electron sous Xvfb : 137 parcours réussis, 4 ignorés, 0 échec ; typecheck, frontières et chevauchements conformes.
 - Revues du jour et suites : `chantiers/controle/revues/2026-10-14-reprise-*.md` ; chaque constat y a un statut, un
   commit et un essai.
 - Restent ouverts : qualification Windows (issues #4 à #8 : ONE, isolation X4, formats, ODB, installateur et audio),

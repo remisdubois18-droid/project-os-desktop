@@ -9,7 +9,7 @@
  * - MC19-M-8 : la coupe d'une feuille XLSX (`readSheet(…, { maxRows })`) comptait tout élément nommé `row`, même
  *   imbriqué dans l'`extLst` d'une ligne : 2 600 lignes portant trois `y:row` d'extension donnaient « Ce fichier n’est
  *   pas un classeur XLSX lisible ». Une ligne est un enfant direct de `sheetData` de nom local `row`, quel que soit son
- *   préfixe (règle de la lecture complète de `cb19102`, revue IMP-4), pour la coupe comme pour la lecture complète ;
+ *   préfixe (règle de la lecture complète de `0c4288b`, revue IMP-4), pour la coupe comme pour la lecture complète ;
  *   aucune portée d'espaces de noms (IMP-1 : coût quadratique) ni expression régulière compilée par nom lu (IMP-3).
  */
 import { join } from 'node:path';
@@ -182,7 +182,7 @@ describe('XLSX : seules les lignes de premier niveau de `sheetData` comptent (MC
     expect([read(tail, 3).truncated, read(tail, 3).blankTail]).toEqual([true, true]);
   });
 
-  it('ligne = enfant direct de `sheetData` de nom local `row`, quel que soit le préfixe ou l’espace de noms (IMP-4, comme `cb19102`)', () => {
+  it('ligne = enfant direct de `sheetData` de nom local `row`, quel que soit le préfixe ou l’espace de noms (IMP-4, comme `0c4288b`)', () => {
     const rows =
       extRow(1, 0) +
       '<y:row xmlns:y="urn:autre" r="2"><y:c r="A2"><y:v>7</y:v></y:c></y:row>' +
@@ -257,7 +257,7 @@ describe('XLSX : seules les lignes de premier niveau de `sheetData` comptent (MC
   });
 
   it('noms lus dans le fichier : aucune expression régulière compilée par nom (IMP-3)', () => {
-    // Un nom d'enfant de 100 000 caractères : lu sans erreur, comme à `cb19102`.
+    // Un nom d'enfant de 100 000 caractères : lu sans erreur, comme à `0c4288b`.
     const long = 'e' + 'x'.repeat(99_999);
     const xml = sheet(extRow(1, 0) + `<${long}>v</${long}>` + extRow(2, 0));
     for (const maxRows of [1, 10_002, undefined]) expect(read(xml, maxRows).records.length).toBe(maxRows === 1 ? 1 : 2);

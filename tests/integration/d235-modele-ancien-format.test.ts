@@ -5,7 +5,7 @@
  * (`documents.inspectFile`, tous formats ; choix d'ORCH, réversible) ne lisent plus à travers un lien, une jonction hors de sa place
  * ni un second nom quand la source est choisie sous le « Dossier des documents » ou le dossier de l'espace. Ailleurs, rien ne change.
  *
- * Défaut reproduit sur la base (`c1fe62ec`) : la conversion copiait la source par son chemin (`copyFileSync`, qui suit les liens) ;
+ * Défaut reproduit sur la base (`321eae54`) : la conversion copiait la source par son chemin (`copyFileSync`, qui suit les liens) ;
  * le contenu d'un fichier hors de l'espace entrait comme modèle ou version de modèle ; l'inspection rendait ses emplacements et ses
  * métadonnées identifiantes.
  *
