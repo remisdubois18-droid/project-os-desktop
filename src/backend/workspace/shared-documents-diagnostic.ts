@@ -184,7 +184,7 @@ export async function diagnoseSharedDocuments(db: Db, workspaceDir: string, excl
   const away = shared.length > 0 ? SharedPieces.of(folder, workspaceDir, ctl.signal) : null;
   const rootReadable = folder !== null && (away === null ? folderReadable(folder) : await away.readable());
   const seen = rootReadable ? await away?.states(shared.map((f) => ({ path: f.path, size: Math.max(0, f.size ?? 0) })), ctl.checkAborted) : undefined;
-  ctl.checkAborted?.();
+  if (away !== null) ctl.checkAborted?.();
   const dates = creationDates(db, new Set(shared.map((f) => f.table)));
   let requestFrom: string | null = null;
   let requestFromTime = Number.NEGATIVE_INFINITY;

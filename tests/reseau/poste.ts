@@ -15,6 +15,7 @@ import { programLauncher } from '../../src/backend/shared/runner';
 import { WorkspaceLock } from '../../src/backend/workspace/lock';
 import { isNetworkDirectory } from '../../src/backend/workspace/network';
 import { fieldsOf } from '../../src/backend/shared/inspect';
+import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { partieServie, roots } from '../helpers/partie-servie';
 
 const FAILURE = 'Écriture impossible (essai).';
@@ -185,6 +186,8 @@ const ORDRES: Record<string, (a: Args) => unknown> = {
   repere: (a) => fieldsOf(statSync(a.dossier, { bigint: true })),
   /** Partie locale servie comme dans l'application (file des opérations, fichiers choisis), avec le vrai programme des dossiers partagés. */
   servir: async (a) => {
+    // Répétition sans réseau (montage FUSE gelé) : le système n'y voit pas un partage, ce réglage le dit à sa place.
+    if (process.env.POS_RESEAU_REPETITION) TEST_SERVERS.push(process.env.POS_RESEAU_REPETITION);
     servie = await partieServie({ chosenRoots: a.choisis });
     sharedFolders.useProgram(programLauncher(a.programme));
     return { projectId: servie.projectId, racine: roots[0] };

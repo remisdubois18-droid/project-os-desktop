@@ -2,7 +2,8 @@
  * L'application servie comme en vrai (file des opérations, fichiers choisis, programme des dossiers partagés à part) sur un partage qui se
  * coupe : `docs/conception/DOSSIER_PARTAGE_ACCES.md`. Pendant chaque coupure, un autre écran est demandé sans arrêt : il ne doit pas attendre.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -201,9 +202,45 @@ describe('projet rangé dans son dossier, sur le partage', () => {
     const relue = await demander('backup.inspect', { path: destination, password: secret });
     noter('Sauvegarde de l’ensemble sur le partage, projet rangé dans son dossier', 'réussie et relue', `créée : ${dire(sauvee)} ; relue : ${dire(relue)}`, sauvee.ok && relue.ok);
     expect(sauvee.ok && relue.ok).toBe(true);
-    const pendant = await pendantLaCoupure('muet', () => demander('backup.create', { destination: `${destination}.2`, password: secret }));
-    noter('Coupure muette : sauvegarder vers le partage (accès encore direct)', 'refusé et dit', `${dire(pendant.reponse)} ; autre écran : ${pendant.attente} ms au plus`, 'mesure');
+    // Partage muet dès le début, puis pendant l'envoi : la sauvegarde précédente, sous le même nom, reste celle qu'on relit.
+    const surLeServeur = join(LIEUX.serveur, relative(join(d.relaye, '..'), destination));
+    const empreinte = () => createHash('sha256').update(readFileSync(surLeServeur)).digest('hex');
+    const avant = empreinte();
+    const gestes: [string, () => Promise<Reponse>][] = [
+      ['sauvegarder vers le partage', () => demander('backup.create', { destination, password: secret })],
+      ['contrôler une sauvegarde du partage', () => demander('backup.inspect', { path: destination, password: secret })],
+      ['restaurer depuis le partage', () => demander('backup.restore', { path: destination, password: secret, directory: join(local.chemin, `restaure-${crypto.randomUUID()}`) })],
+    ];
+    // Contrôlée il y a moins de dix minutes, elle serait relue depuis le poste : sa date change, elle est donc à relire sur le partage.
+    for (const [i, [quoi, geste]] of gestes.entries()) {
+      utimesSync(surLeServeur, new Date(), new Date(Date.now() - (i + 1) * 60_000));
+      const { reponse, attente } = await pendantLaCoupure('muet', geste);
+      noter(`Coupure muette : ${quoi}`, 'refusé et dit', dire(reponse), !reponse.ok && reponse.code !== 'SANS_REPONSE');
+      noter(`Coupure muette : un autre écran pendant « ${quoi} »`, 'moins de 1 s', `${attente} ms au plus`, attente < 1000);
+      await revenu();
+      expect(empreinte(), quoi).toBe(avant);
+    }
+    const envoi = demander('backup.create', { destination, password: secret });
+    const jusquA = Date.now() + 60_000;
+    let commence = false;
+    let fini = false;
+    void envoi.finally(() => (fini = true));
+    while (!commence && !fini && Date.now() < jusquA) {
+      commence = fichiers(join(surLeServeur, '..')).some((f) => f.endsWith('.project-os-tmp'));
+      await attendre(2);
+    }
+    await relais('muet');
+    const coupeEnvoi = await envoi;
     await revenu();
+    const encore = await demander('backup.inspect', { path: destination, password: secret });
+    noter('Coupure muette pendant l’envoi d’une sauvegarde', 'la précédente ou la nouvelle, entière', `envoi ${commence ? 'commencé' : 'non vu'} : ${dire(coupeEnvoi)} ; ${empreinte() === avant ? 'précédente' : 'nouvelle'} relue : ${dire(encore)}`, encore.ok);
+    expect(encore.ok, dire(encore)).toBe(true);
+    const nouvelle = await demander('backup.create', { destination, password: secret });
+    const nouvelleRelue = await demander('backup.inspect', { path: destination, password: secret });
+    const restesSauvegarde = () => fichiers(join(surLeServeur, '..')).filter((f) => f.endsWith('.project-os-tmp'));
+    for (let i = 0; i < 20 && restesSauvegarde().length > 0; i++) await attendre(1_000);
+    noter('Partage rétabli : sauvegarder de nouveau', 'réussi et relu, sans reste', `${dire(nouvelle)} ; relue : ${dire(nouvelleRelue)} ; restes : ${restesSauvegarde().join(', ') || 'aucun'}`, nouvelle.ok && nouvelleRelue.ok && restesSauvegarde().length === 0);
+    expect(nouvelle.ok && nouvelleRelue.ok).toBe(true);
     const ramene = await demander('projectfolder.bringBack', { projectId });
     noter('Ramener le projet dans l’Espace de travail', 'réussi', dire(ramene), ramene.ok);
     expect(ramene.ok).toBe(true);
