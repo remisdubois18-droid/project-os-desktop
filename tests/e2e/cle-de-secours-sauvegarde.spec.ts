@@ -32,6 +32,9 @@ async function browse(app: ElectronApplication, dialog: Locator, path: string): 
     (d as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
   }, path);
   await dialog.getByRole('button', { name: 'Parcourir…' }).first().click();
+  // L'aide du fichier précédent a disparu avec lui : celle qui suit est repliée.
+  await expect(dialog.getByLabel('Fichier de sauvegarde')).toHaveValue(path);
+  await expect(dialog.getByRole('button', { name: 'Mot de passe oublié ?' })).toHaveAttribute('aria-expanded', 'false');
 }
 /**
  * La vérification suivante répond comme pour une copie automatique du même poste : enveloppe ouverte par le coffre, clé de l'espace absente.
@@ -130,10 +133,8 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
     await expect(dialog.getByLabel('Mot de passe de l’espace sauvegardé')).toBeFocused();
 
     await browse(app, dialog, after);
-    if ((await forgotten.getByRole('button', { name: 'Mot de passe oublié ?' }).getAttribute('aria-expanded')) === 'false') {
-      await tabUntilFocused(page, forgotten.getByRole('button', { name: 'Mot de passe oublié ?' }));
-      await page.keyboard.press('Enter');
-    }
+    await tabUntilFocused(page, forgotten.getByRole('button', { name: 'Mot de passe oublié ?' }));
+    await page.keyboard.press('Enter');
     await expect(forgotten).toContainText(mark);
     await tabUntilFocused(page, dialog.getByRole('button', { name: 'J’ai ma clé de secours' }));
     await page.keyboard.press('Enter');

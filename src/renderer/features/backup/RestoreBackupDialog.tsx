@@ -435,7 +435,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
           </FormField>
         )}
         {(pwNeeded || wsPwNeeded) && !words && !inspection && (
-          <MoreHelp label="Mot de passe oublié ?" testId="backup-password-forgotten">
+          <MoreHelp key={path} label="Mot de passe oublié ?" testId="backup-password-forgotten">
             {sheet ? (
               <>
                 <p>
