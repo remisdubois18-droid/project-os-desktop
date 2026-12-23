@@ -1,5 +1,7 @@
 /** Schéma du module Documents. Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
+import { DOCUMENT_USES } from '../../workspace/document-contents';
+import { citationTriggers } from '../../workspace/stored-contents';
 
 export const documentsMigrations: Migration[] = [
   {
@@ -186,6 +188,33 @@ export const documentsMigrations: Migration[] = [
           zone_id INTEGER NOT NULL CHECK (zone_id BETWEEN 0 AND 4),
           recorded_at TEXT NOT NULL
         );
+      `);
+    },
+  },
+  {
+    id: 'documents.0008_contents',
+    description: 'Documents : contenus cités par les versions, les modèles et les fichiers d’origine (D-500)',
+    up(db) {
+      const uses = DOCUMENT_USES;
+      db.exec(citationTriggers('document_versions', uses.version));
+      db.exec(citationTriggers('document_template_versions', uses.template));
+      // L'empreinte d'un fichier d'origine n'est que dans l'événement de son import : c'est lui qui le cite, tant que la version existe.
+      const cited = (row: string) => `json_extract(${row}data, '$.original.sha256'), '${uses.original}', json_extract(${row}data, '$.original.versionId'), json_extract(${row}data, '$.original.size')`;
+      const isImport = (row: string) => `${row}action IN ('documents.imported', 'documents.version_imported') AND json_type(${row}data, '$.original.sha256') = 'text' AND json_type(${row}data, '$.original.versionId') = 'text' AND json_type(${row}data, '$.original.size') = 'integer'`;
+      db.exec(`
+        CREATE TRIGGER events_document_original_added AFTER INSERT ON events WHEN ${isImport('NEW.')} BEGIN
+          INSERT OR REPLACE INTO stored_contents (sha256, use, owner_id, size) VALUES (${cited('NEW.')});
+        END;
+        -- Version remise avec sa suite (reprise d'un projet, D-485) : l'événement de son import, lui, n'a pas quitté le Journal.
+        CREATE TRIGGER document_versions_original_added AFTER INSERT ON document_versions BEGIN
+          INSERT OR REPLACE INTO stored_contents (sha256, use, owner_id, size)
+            SELECT ${cited('')} FROM events WHERE entity_id = NEW.document_id AND ${isImport('')} AND json_extract(data, '$.original.versionId') = NEW.id;
+        END;
+        CREATE TRIGGER document_versions_original_removed AFTER DELETE ON document_versions BEGIN
+          DELETE FROM stored_contents WHERE use = '${uses.original}' AND owner_id = OLD.id;
+        END;
+        INSERT OR REPLACE INTO stored_contents (sha256, use, owner_id, size)
+          SELECT ${cited('')} FROM events WHERE ${isImport('')} AND json_extract(data, '$.original.versionId') IN (SELECT id FROM document_versions);
       `);
     },
   },

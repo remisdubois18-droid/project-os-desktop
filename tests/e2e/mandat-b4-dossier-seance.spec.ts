@@ -21,11 +21,12 @@ import type { MeetingDetail } from '../../src/core/contracts/api/meetings';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { appendToFile } from '../helpers/remplacer-fichier';
+import { abimerVersion } from './helpers/magasin';
 import { execFileSync } from 'node:child_process';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { nouveauProjet } from './helpers/espaces';
 import { deplier } from './helpers/blocs-replies';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 /**
  * LibreOffice du poste (`soffice` du PATH), même garde que `fmt-pptx2-export-pdf.spec.ts` : la répétition convertit la
@@ -201,10 +202,7 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
   await expect(projecteur).toContainText('Vidéoprojecteur de la salle');
   await expect(projecteur).toContainText('recevra la projection');
   await projecteur.locator('input').check();
-  const opened = app.waitForEvent('window');
-  await dossier.locator('[data-seance-screen-try]').click();
-  const essai = await opened;
-  await essai.waitForLoadState('domcontentloaded');
+  const essai = await ouvrirEcranPublic(app, () => dossier.locator('[data-seance-screen-try]').click());
   await expect(essai.locator('#titre')).toHaveText('Essai de projection — Comité Tablettes');
   await expect(essai.locator('#diapo')).toBeVisible({ timeout: 15_000 });
   if (process.platform !== 'win32') await expect.poll(async () => (await fenetrePublique(app))?.x ?? 0).toBeGreaterThanOrEqual(1440); // écran simulé : voir mandat-l2bis-tablettes
@@ -223,9 +221,7 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
   await slides.locator('[data-slides-open]').click();
   await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 1 sur 4', { timeout: 30_000 });
   await expect(slides.locator('[data-slides-keys]')).toContainText(`Pièce « ${v2Name} » présentée`);
-  const pubOpened = app.waitForEvent('window');
-  await r2.locator('[data-public-start]').click();
-  const pub = await pubOpened;
+  const pub = await ouvrirEcranPublic(app, () => r2.locator('[data-public-start]').click());
   await expect(pub.locator('#diapo')).toBeVisible({ timeout: 15_000 });
   if (process.platform !== 'win32') await expect.poll(async () => (await fenetrePublique(app))?.x ?? 0).toBeGreaterThanOrEqual(1440); // écran simulé : voir mandat-l2bis-tablettes
   await r2.getByRole('button', { name: 'Diapositive suivante' }).click();
@@ -283,7 +279,7 @@ test('mandat-b4 : panne — fichier d’une pièce disparu (la répétition le d
   const piece = (await api<MeetingDetail>(page, 'meetings.get', { meetingId })).attachments[0]!;
   rmSync(piece.absolutePath);
   // Version 2 altérée sur le disque : elle n'est plus joignable (message), rien n'est joint.
-  appendToFile(doc.versions.find((v) => v.version === 2)!.absolutePath, 'altération');
+  await abimerVersion(page, doc.versions.find((v) => v.version === 2)!);
   await dossier.locator('[data-seance-document]').selectOption('');
   await dossier.locator('[data-seance-document]').selectOption(doc.item.id);
   await expect(dossier.locator('[data-seance-version] option').first()).toContainText('(fichier altéré)');

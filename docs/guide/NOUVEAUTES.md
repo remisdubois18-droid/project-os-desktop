@@ -585,6 +585,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.
 - Pièces jointes : Project OS en garde l’original dans l’Espace de travail, pour pouvoir le remettre. Cet original est maintenant chiffré,
   et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
+- Documents : chaque nouvelle version et chaque nouveau modèle sont maintenant chiffrés dans l’Espace de travail. Le document en cours s’ouvre
+  toujours avec Word. Avec un dossier des documents commun, les versions rangées dans ce dossier restent lisibles par tous ceux qui y ont accès.
 - Les sections OneNote reçues et les classeurs exportés en Excel binaire (XLSB) sont traités à part, comme les PDF : ni réseau,
   ni accès aux autres fichiers de l’ordinateur. Un fichier piégé qui bloque la lecture est arrêté tout seul.
 - La clé de secours imprimée ouvre aussi les sauvegardes faites après sa création, même sur un ordinateur neuf. Gardez la feuille loin
@@ -593,6 +595,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Un dossier à moitié copié n’est jamais utilisé : l’ancien reste en place. S’il est introuvable, Project OS le demande avant d’en changer.
 - Enregistrement coupé sur un dossier partagé : il est aussi remis en ordre sur les serveurs qui changent la date de leurs dossiers.
   En attendant, le document se lit et s’exporte toujours.
+- Quand une partie d’un écran n’a pas pu être chargée, Project OS le dit et propose « Réessayer ». Une liste non lue n’est plus montrée
+  comme une liste vide, et rien ne s’enregistre à partir d’une valeur qui n’a pas été lue.
 
 ## 0.9.0
 

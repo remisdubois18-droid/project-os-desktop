@@ -7,7 +7,7 @@
  * contrôle et se restaure sans réclamer la pièce ; une pièce illisible ou remplacée par un lien n'est pas déclarable.
  */
 import { appendFileSync, chmodSync, copyFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { VaultManager } from '../../src/backend/app/vault';
@@ -15,6 +15,7 @@ import { declaredLostFiles, requiredFiles } from '../../src/backend/workspace/in
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { versionSurDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 beforeEach(() => {
@@ -34,11 +35,12 @@ async function workspaceWithLostPiece(problem: 'missing' | 'altered' = 'missing'
   const doc = await app.call('documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(env.root, 's.docx')), title: 'Compte rendu' });
   const intact = await app.call('documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'i.docx'), undefined, 'Autre {{reference}}'), title: 'Intact' });
   const path = app.requireSession().db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', doc.item.id)!.relative_path;
+  const file = versionSurDisque(app, path);
   await app.call('workspace.close');
-  if (problem === 'missing') rmSync(join(directory, path));
+  if (problem === 'missing') rmSync(file);
   else {
-    chmodSync(join(directory, path), 0o644);
-    appendFileSync(join(directory, path), 'x');
+    chmodSync(file, 0o644);
+    appendFileSync(file, 'x');
   }
   await app.call('workspace.open', { directory });
   return { app, directory, project, action, doc, intact, path };
@@ -124,8 +126,11 @@ describe('F2 : pièce perdue sans copie', () => {
     const project = await app.call('projects.create', { name: 'P', methodKey: NOTE_METHOD_KEY });
     const doc = await app.call('documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(env.root, 's.docx')), title: 'Lié' });
     const path = app.requireSession().db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', doc.item.id)!.relative_path;
+    // En clair à sa place, comme avant D-500 : le lien y est reconnu.
+    const sealed = versionSurDisque(app, path);
     await app.call('workspace.close');
-    rmSync(join(directory, path));
+    rmSync(sealed);
+    mkdirSync(dirname(join(directory, path)), { recursive: true });
     symlinkSync(join(env.root, 's.docx'), join(directory, path));
     await app.call('workspace.open', { directory });
     expect(await app.call('backup.filesToCheck')).toEqual([expect.objectContaining({ path, problem: 'link', declarable: false })]);
@@ -147,23 +152,24 @@ describe('F2 : pièce perdue sans copie', () => {
     const project = await app.call('projects.create', { name: 'P', methodKey: NOTE_METHOD_KEY });
     const doc = await app.call('documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(env2.root, 's.docx')), title: 'Revenu' });
     const path = app.requireSession().db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', doc.item.id)!.relative_path;
+    const file = versionSurDisque(app, path);
     await app.call('workspace.close');
     const kept = join(env2.root, 'copie-gardee');
-    copyFileSync(join(directory, path), kept);
-    rmSync(join(directory, path));
+    copyFileSync(file, kept);
+    rmSync(file);
     await app.call('workspace.open', { directory });
     // Remise à sa place avant la déclaration : refus, la pièce sort de la liste.
-    copyFileSync(kept, join(directory, path));
+    copyFileSync(kept, file);
     await expect(app.call('backup.declareFileLost', { path })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(await app.call('backup.filesToCheck')).toEqual([]);
     expect(declaredLostFiles(app.requireSession().db)).toEqual([]);
     // Déclarée perdue, puis le fichier d'origine revient : à l'ouverture suivante elle est de nouveau exigée (Journal).
     await app.call('workspace.close');
-    rmSync(join(directory, path), { force: true });
+    rmSync(file, { force: true });
     await app.call('workspace.open', { directory });
     await app.call('backup.declareFileLost', { path });
     await app.call('workspace.close');
-    copyFileSync(kept, join(directory, path));
+    copyFileSync(kept, file);
     await app.call('workspace.open', { directory });
     const db = app.requireSession().db;
     expect(declaredLostFiles(db)).toEqual([]);

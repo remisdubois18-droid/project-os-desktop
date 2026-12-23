@@ -298,7 +298,7 @@ sont modifiables ; chaque enregistrement fait une nouvelle version, et l’édit
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
 l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
-**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une ancienne version en lecture seule. Les
+**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une copie en lecture seule de cette ancienne version, retirée à la fermeture de l’espace. Les
 versions ne sont jamais remplacées.
 
 - Au retour dans l’application, le relevé est automatique et rapide : une copie dont la taille et les dates n’ont pas
@@ -547,7 +547,7 @@ donner un dossier, où vous voulez : sur le PC, sur un serveur ou dans un dossie
 - Un compte rendu modifié ou effacé dans le dossier ne change rien dans Project OS, et n’est pas récrit.
 - Si le dossier est absent quand vous validez un compte rendu, la validation se fait. Le fichier est écrit au retour du dossier.
 - Vos fichiers déjà présents ne sont ni remplacés, ni déplacés, ni effacés.
-- Les anciennes versions des documents restent dans l’Espace de travail pour l’instant.
+- Les anciennes versions des documents restent dans l’Espace de travail pour l’instant, chiffrées.
 - Fermez Word avant de déplacer un projet : un document ouvert est nommé, et rien ne commence.
 
 | Ce que vous voyez | Que faire |
@@ -661,7 +661,8 @@ modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé d
 
 1. **Choisir un dossier…** : un dossier **vide**, en dehors du dossier de l’espace. ProjectOS le contrôle (joignable, droit d’écrire) puis **copie** les documents existants en vérifiant leur empreinte.
    Il n’écrase rien et ne supprime rien : en cas de fichier différent déjà présent, la copie est refusée et le réglage
-   reste inchangé. Les anciennes copies restent dans l’espace, inutilisées.
+   reste inchangé. Les anciennes copies restent dans l’espace.
+   Les versions et les modèles rangés dans ce dossier y sont **lisibles sans Project OS** par toute personne qui y a accès : ils ne sont pas chiffrés.
    - **Éléments refusés.** ProjectOS ne lit ni n’écrit jamais à travers un lien, un dossier qui mène ailleurs, un fichier
      qui a un autre nom sur le disque (lien physique) ou un disque monté sans lettre de lecteur qui n’est pas autorisé sur
      ce poste. Un tel élément, dans l’ancien dossier ou dans le nouveau, n’est pas copié : il est **listé à l’écran**, avec

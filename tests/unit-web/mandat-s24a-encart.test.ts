@@ -84,8 +84,8 @@ describe('loadVisaRoles : lecture des rôles', () => {
     expect(mocks.invoked).toEqual(['phases.overview']);
   });
 
-  it('panne de la lecture : rôles null, jamais d’erreur (les visas restent montrés)', async () => {
+  it('panne de la lecture : levée, l’encart de l’écran la dit (les visas restent montrés)', async () => {
     mocks.fail = true;
-    expect(await loadVisaRoles('p1')).toBeNull();
+    await expect(loadVisaRoles('p1')).rejects.toBeTruthy();
   });
 });
