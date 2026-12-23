@@ -145,11 +145,12 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
   const onglets = await repere(page, '.tab.active');
   for (const x of onglets) expect(x.souligne, 'onglet actif : souligné').toContain('underline');
   await page.emulateMedia({ forcedColors: 'none' });
-  // Hors couleurs forcées, le cadre s'en va. La partie active garde son soulignement (DSA-03, audit du 21/12/2026).
+  // Hors couleurs forcées, le cadre s'en va. La partie active, dans la barre de gauche, garde son trait (DSA-03, D-513).
   for (const x of await repere(page, '.space-tab.active')) {
     expect(x.cadre).not.toMatch(/^solid 2px/);
-    expect(x.souligne).toContain('underline');
+    expect(x.souligne).not.toContain('underline');
   }
+  expect(await page.evaluate(`getComputedStyle(document.querySelector('.space-tab.active')).boxShadow`)).toContain('3px 0px 0px');
 
   // ---------- UI-N03 : notification et pied de la fenêtre ouverte ----------
   await ouvrirProjet(page, 'Projet lot D');

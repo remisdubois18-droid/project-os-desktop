@@ -41,6 +41,8 @@ export interface Cockpit {
   progress: TypeProgress[];
   overdue: CockpitEntry[];
   blocked: CockpitEntry[];
+  /** Actions ouvertes et non bloquées, par échéance puis par référence. */
+  openActions: CockpitEntry[];
   nextAction: CockpitEntry | null;
   /**
    * Audit du 21/12/2026 (ERG-11) : première action ouverte qui n'est pas déjà « En retard » — l'encart « Prochaine action » du
@@ -252,6 +254,7 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     progress,
     overdue,
     blocked,
+    openActions,
     nextAction: openActions[0] ?? null,
     nextActionOnTime: openActions.find((a) => !overdue.some((o) => o.id === a.id)) ?? null,
     pendingDecisions,

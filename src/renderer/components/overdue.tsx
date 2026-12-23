@@ -16,7 +16,7 @@ export function overdueIds(def: MethodDefinition, items: Item[], today: string =
 /** Pastille « En retard », à placer à côté du statut ou du titre. */
 export function OverdueTag({ compact = false }: { compact?: boolean }) {
   return (
-    <span className={compact ? 'badge badge-danger overdue-tag overdue-tag-compact' : 'badge badge-danger overdue-tag'} data-overdue="true">
+    <span className={compact ? 'badge badge-late overdue-tag overdue-tag-compact' : 'badge badge-late overdue-tag'} data-overdue="true">
       En retard
     </span>
   );
