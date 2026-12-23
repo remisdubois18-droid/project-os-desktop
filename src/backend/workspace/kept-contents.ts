@@ -46,9 +46,9 @@ export interface KeptContents {
   /**
    * Range chiffré ce contenu, encore en clair à ces places, puis les retire. Une place n'est retirée que si elle porte ce contenu, une fois la
    * copie chiffrée écrite, vidée sur le disque et relue. `atCalm` mène ce dernier geste sans rendre la main, quand personne ne lit ces
-   * fichiers et que la base cite encore le contenu ; sinon elle rend faux, et rien n'a changé. Rend le nombre de places retirées.
+   * fichiers et que la base cite encore le contenu ; sinon elle rend faux, et rien n'a changé. `stopped`, demandé entre deux blocs, arrête tout.
    */
-  sealExisting(sha256: string, places: readonly string[], atCalm: (gesture: () => void) => Promise<boolean>): Promise<number>;
+  sealExisting(sha256: string, places: readonly string[], atCalm: (gesture: () => SealedPlaces) => Promise<boolean>, stopped: () => boolean): Promise<SealedPlaces>;
   /** Empreintes des contenus encore en clair dans le magasin. */
   clearNames(): string[];
   /** Fichiers du magasin que la table des contenus ne cite pas, d'avant `before` (ms) : un dépôt en cours n'en est pas un. */
@@ -57,6 +57,12 @@ export interface KeptContents {
   removeFile(name: string): boolean;
   /** Fermeture ou verrouillage : les copies prêtées partent, plus rien n'est prêté. */
   close(): void;
+}
+
+/** Places d'un contenu maintenant chiffré : `removed` retirées, `held` encore en clair parce qu'un autre programme les retient. */
+export interface SealedPlaces {
+  removed: string[];
+  held: string[];
 }
 
 /** `disputed` : une autre colonne de la base le cite, il se garde. */

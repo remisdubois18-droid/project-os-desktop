@@ -1,5 +1,5 @@
 /**
- * Fichiers du magasin chiffré que la base ne cite plus (D-500) : geste coupé par un arrêt brutal, base remise à une sauvegarde plus ancienne,
+ * Fichiers du magasin chiffré que la base ne cite plus (D-500) : geste coupé par un arrêt brutal, base remise à un état plus ancien hors de l'application,
  * fichier retenu au moment d'un effacement. Montrés, et supprimés seulement par la personne. Un contenu qu'une autre colonne de la base cite
  * encore est gardé : un oubli de la table des contenus ne doit rien faire perdre.
  */
