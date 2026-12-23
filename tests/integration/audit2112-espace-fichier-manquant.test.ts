@@ -42,7 +42,7 @@ describe('FSE-14 : fichier de l’espace absent ou abîmé', () => {
     expect(e).toMatchObject({ code: 'WORKSPACE_INVALID', details: { file, restore: true } });
     expect(e.message).toContain(`« ${file} »`);
     expect(e.message).toContain('Restaurer une sauvegarde…');
-    expect(e.message).not.toContain('ne contient pas d’espace');
+    expect(e.message).not.toContain('ne contient pas d’Espace de travail');
 
     const app = env.makeApp();
     expect(await app.call('workspace.recent')).toEqual([expect.objectContaining({ name: 'Espace DSI', available: true })]);
@@ -65,7 +65,7 @@ describe('FSE-14 : fichier de l’espace absent ou abîmé', () => {
     const autre = join(env.root, 'photos');
     mkdirSync(autre);
     const e = await refusal(autre);
-    expect(e.message).toContain('ne contient pas d’espace de travail');
+    expect(e.message).toContain('ne contient pas d’Espace de travail');
     expect(e.details.restore).toBeUndefined();
 
     for (const f of [MANIFEST_FILE, DB_FILE]) rmSync(join(dir, f));

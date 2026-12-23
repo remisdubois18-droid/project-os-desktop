@@ -35,7 +35,7 @@ export function loadStationKey(dir: string, system: SecretCipher, now: () => Dat
     } catch (e) {
       return {
         key: null,
-        warning: `Clé du poste non ouverte par la protection du système (${e instanceof Error ? e.message : String(e)}) : les secrets du poste et les espaces mémorisés sur ce poste ne sont pas lisibles pendant cette session. Rien n'a été remplacé ; relancez Project OS une fois la session du système déverrouillée.`,
+        warning: `Clé du poste non ouverte par la protection du système (${e instanceof Error ? e.message : String(e)}) : les secrets du poste et les Espaces de travail mémorisés sur ce poste ne sont pas lisibles pendant cette session. Rien n'a été remplacé ; relancez Project OS une fois la session du système déverrouillée.`,
       };
     }
     const key = Buffer.from(opened, 'base64');

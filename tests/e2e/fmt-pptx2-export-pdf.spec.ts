@@ -82,13 +82,13 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
   const out = mkdtempSync(join(s.userData, '..', 'pdf-'));
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace présentations');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace présentations'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace présentations');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace présentations'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Moderniser l’intranet' } });
@@ -101,7 +101,7 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
     expect(readZipPart(versionPath, 'ppt/slides/slide2.xml')).toMatch(MARK);
     const before = createHash('sha256').update(readFileSync(versionPath)).digest('hex');
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });

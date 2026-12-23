@@ -48,13 +48,13 @@ test('mandat-doc-h — deux brouillons concurrents : refus, « Comparer et fusio
       return '';
     };
   });
-  await page.getByLabel('Nom de l’espace').fill('Recette paie');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette paie'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Recette paie');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recette paie'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
 
   // Préparation (API) : PV de recette généré (V1).
@@ -171,13 +171,13 @@ test('mandat-doc-h — panne : version arrivée pendant la fusion, refus sans é
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Recette paie');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette paie'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Recette paie');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recette paie'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
   await api(page, 'methods.importDefinition', { definition: methodePV('test.pv') });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Paie agents', methodKey: 'test.pv' })).id;
@@ -251,13 +251,13 @@ test('mandat-doc-h — version reçue : « Comparer avec la version 1 » en lect
   const { app, page } = await launch(s);
   const requests: string[] = [];
   page.on('request', (r) => requests.push(r.url()));
-  await page.getByLabel('Nom de l’espace').fill('Recette paie');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette paie'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Recette paie');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recette paie'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
   await api(page, 'methods.importDefinition', { definition: methodePV('test.pv') });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Paie agents', methodKey: 'test.pv' })).id;

@@ -30,7 +30,7 @@ describe.skipIf(process.platform === 'win32')('D-461 : dossiers du système refu
     for (const directory of ['/', homedir()]) {
       await expect(app.call('workspace.create', { directory, name: 'Refusé' }), directory).rejects.toMatchObject({
         code: 'VALIDATION',
-        message: 'Ce dossier contient votre dossier personnel : un espace de travail ne peut pas s’y trouver. Choisissez ou créez un dossier à vous, par exemple dans vos Documents. Rien n’a été créé.',
+        message: 'Ce dossier contient votre dossier personnel : un Espace de travail ne peut pas s’y trouver. Choisissez ou créez un dossier à vous, par exemple dans vos Documents. Rien n’a été créé.',
       });
     }
     expect((await app.call('workspace.create', { directory: join(env.workspacesDir, 'mien'), name: 'Accepté' })).name).toBe('Accepté');
@@ -42,7 +42,7 @@ describe.skipIf(process.platform === 'win32')('D-461 : dossiers du système refu
     await app.call('backup.create', { destination: archive, password: PASSWORD });
     await expect(app.call('backup.restore', { path: archive, directory: '/var/lib/espace-d461', copy: {}, password: PASSWORD })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringMatching(/^Ce dossier est la racine d’un disque ou un dossier du système : l’espace restauré ne peut pas s’y trouver\..*Rien n’a été restauré\.$/),
+      message: expect.stringMatching(/^Ce dossier est la racine d’un disque ou un dossier du système : l’Espace de travail restauré ne peut pas s’y trouver\..*Rien n’a été restauré\.$/),
     });
     expect(existsSync('/var/lib/espace-d461')).toBe(false);
     await expect(

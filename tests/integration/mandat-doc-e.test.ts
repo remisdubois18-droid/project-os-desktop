@@ -195,7 +195,7 @@ describe('Diffuser : copie à l’identique pour un destinataire', () => {
   it('formats:xlsx:distribute — destination : jamais dans le dossier de l’espace, remplacement seulement confirmé', async () => {
     const { documentId, version } = await importDoc('Budget', received().xlsx!);
     const inside = join(env.workspacesDir, 'ws', 'budget.xlsx');
-    await expect(app.call('documents.exportNative', { documentId, format: 'original', targetPath: inside })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('en dehors du dossier de l’espace ouvert') });
+    await expect(app.call('documents.exportNative', { documentId, format: 'original', targetPath: inside })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('en dehors du dossier de l’Espace de travail ouvert') });
     expect(existsSync(inside)).toBe(false);
     const target = join(out, 'budget.xlsx');
     writeFileSync(target, 'ancien');

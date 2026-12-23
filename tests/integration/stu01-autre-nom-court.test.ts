@@ -39,7 +39,7 @@ describe('STU-01 — nom court de remplacement déjà utilisé', () => {
     expect(pv.install).toBe('conflict');
     const before = (await app.call('methods.list', { includeDrafts: true })).length;
     for (const targetKey of ['user.chantier', 'user.brouillon']) {
-      await expect(app.call('studio.importPack', { path: file, checksum: pv.checksum, targetKey })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('déjà utilisé dans cet espace') });
+      await expect(app.call('studio.importPack', { path: file, checksum: pv.checksum, targetKey })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('déjà utilisé dans cet Espace de travail') });
     }
     expect((await app.call('methods.list', { includeDrafts: true })).length).toBe(before);
     const ok = await app.call('studio.importPack', { path: file, checksum: pv.checksum, targetKey: 'user.atelier_importee' });

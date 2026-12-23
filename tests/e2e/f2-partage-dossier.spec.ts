@@ -53,13 +53,13 @@ const activeLabel = (page: Page): Promise<string> =>
   page.evaluate("document.activeElement ? ((document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || '').trim()) : ''") as Promise<string>;
 
 async function createSpace(page: Page, s: Sandbox, space: string, person: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(space);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, space));
+  await page.getByLabel('Nom de l’Espace de travail').fill(space);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, space));
   await page.getByLabel('Votre nom').fill(person);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(space);
 }
 
@@ -318,14 +318,14 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
 
     // Marie : nom confirmé, champ « Votre nom » de l'accueil en lecture seule ; un second espace ne consomme rien.
     expect((await invoke(marie.page, 'profile.nameStatus'))).toMatchObject({ name: 'Marie', confirmed: true, locked: false, changesLeft: 1 });
-    await page.getByRole('button', { name: 'Changer d’espace' }).click();
+    await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
     await expect(page.getByLabel('Votre nom')).toHaveAttribute('readonly', '');
-    await page.getByLabel('Nom de l’espace').fill('Second espace');
-    await page.getByLabel('Dossier de l’espace').fill(join(marieBox.workspaces, 'Second espace'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Second espace');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(marieBox.workspaces, 'Second espace'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Second espace');
     expect((await invoke(marie.page, 'profile.nameStatus'))).toMatchObject({ name: 'Marie', confirmed: true, locked: false, changesLeft: 1 });
     const refused = await marie.page.evaluate(async () => {
@@ -378,7 +378,7 @@ test('refus : un dossier partagé truqué n’empêche rien, chaque entrée dit 
     await ensureTestVault(page);
     // L'application rouvre le dernier espace de Marie (« Second espace ») : elle retourne à son premier, qui a le dossier partagé réglé.
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Second espace');
-    await page.getByRole('button', { name: 'Changer d’espace' }).click();
+    await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
     await page.locator('.recent-open', { hasText: 'Espace de Marie' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
     // « Léa », qui signe les fichiers forgés ci-dessus, est reconnue par Marie dans cet espace (les personnes reconnues sont propres à chaque espace) : sa signature est juste.

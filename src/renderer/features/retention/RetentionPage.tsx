@@ -185,7 +185,7 @@ function EraseDialog({ project, onClose, onDone }: { project: RetentionProject; 
       }
     >
       <p>
-        {contents(project)}. L’effacement est définitif. Une copie de sécurité chiffrée de l’espace est faite juste avant et gardée {RETENTION_RULES.safetyCopyDays} jours.
+        {contents(project)}. L’effacement est définitif. Une copie de sécurité chiffrée de l’Espace de travail est faite juste avant et gardée {RETENTION_RULES.safetyCopyDays} jours.
       </p>
       <div className="form-field">
         <label htmlFor={id}>Tapez le nom du projet pour confirmer</label>
@@ -268,7 +268,7 @@ export function RetentionPage() {
         <MoreHelp>
           <ul>
             <li>Un projet en cours n’est jamais concerné. Un projet rouvert arrête le compte, qui reprend à sa nouvelle clôture. Un projet prêté ou gelé n’est jamais effacé.</li>
-            <li>Avec le projet partent ses éléments, réunions, documents et fichiers, et la fiche d’une personne qui n’est plus citée nulle part ailleurs dans l’espace.</li>
+            <li>Avec le projet partent ses éléments, réunions, documents et fichiers, et la fiche d’une personne qui n’est plus citée ailleurs dans l’Espace de travail.</li>
             <li>Le Journal garde la suite des lignes du projet effacé (date, auteur, nature), sans leur contenu.</li>
             <li>Rien n’est effacé si la copie de sécurité ne peut pas être faite, ni si le dernier rappel n’a pas été affiché devant vous.</li>
           </ul>
@@ -333,7 +333,7 @@ export function RetentionPage() {
       </section>
 
       <section className="card" aria-labelledby="retention-others-title">
-        <h2 id="retention-others-title">Le reste de l’espace</h2>
+        <h2 id="retention-others-title">Le reste de l’Espace de travail</h2>
         {longCopies && (
           <div className="banner banner-warning" role="status" data-testid="retention-copies">
             Vos sauvegardes programmées sont gardées plus longtemps que cette durée : un projet effacé y restera. Réglez le nombre de sauvegardes à garder dans « Sauvegarde et restauration ».

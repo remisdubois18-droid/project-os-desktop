@@ -74,7 +74,7 @@ export function ScopeFields({
           <option value="project">Un projet (fiche et objets)</option>
           <option value="type">Un type d’objet</option>
           {allowObject && <option value="object">Un objet</option>}
-          {!oneProject && <option value="workspace">Tout l’espace</option>}
+          {!oneProject && <option value="workspace">Tout l’Espace de travail</option>}
         </select>
       </FormField>
       {(value.kind === 'project' || value.kind === 'type') && (
@@ -215,7 +215,7 @@ export function GrantFields({
     );
   }
   if (isUnscopedPermission(permission)) {
-    return <p className="small muted">Aucune donnée de l’espace n’est ouverte : chaque fichier est choisi par vous, dans le dialogue du système, au moment de l’exécution.</p>;
+    return <p className="small muted">Aucune donnée de l’Espace de travail n’est ouverte : chaque fichier est choisi par vous, dans le dialogue du système, au moment de l’exécution.</p>;
   }
   return <ScopeFields idPrefix={idPrefix} projects={projects} value={value.scope} onChange={(scope) => onChange({ ...value, scope })} allowObject oneProject={isOneProjectRead(permission, requested)} />;
 }

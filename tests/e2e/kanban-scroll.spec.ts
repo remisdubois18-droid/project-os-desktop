@@ -41,12 +41,12 @@ async function publishWideMethod(page: Page): Promise<void> {
 test('glisser une carte vers une colonne hors écran : défilement automatique puis dépôt', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Kanban');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Kanban'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Kanban');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Kanban'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishWideMethod(page);

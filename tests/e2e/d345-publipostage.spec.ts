@@ -33,13 +33,13 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
   writeXlsx(list, [{ name: 'Destinataires', rows: [['Nom', 'Adresse', 'Code postal', 'Ville', 'Téléphone'], ...Array.from({ length: 20 }, (_, i) => [`Destinataire ${i + 1}`, `${i + 1} rue des Lilas`, `03${100 + i + 1}`, 'Montluçon', '04 70 00 00 00'])] }]);
 
   const { page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace courriers');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace courriers'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace courriers');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace courriers'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace courriers');
 
   // Méthode avec un type de document « Note », projet et modèle importé par l'API (l'import par l'écran a son propre essai).
@@ -48,7 +48,7 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
   await api(page, 'documents.importTemplate', { sourcePath: template, name: 'Courrier', methodKey: 'test.documents', typeKey: 'note' });
 
   // Modèle : deux champs reliés à des données, les autres « depuis une liste » en un clic, puis publié.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
   await page.locator('.documents-row[data-template="Courrier"]').click();
   const tpl = page.locator('.documents-template[data-template="Courrier"]');

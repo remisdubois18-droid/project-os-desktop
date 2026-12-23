@@ -367,7 +367,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
         </fieldset>
       )}
       {transport === 'file' ? (
-        <FormField label={kind === 'spreadsheet' ? 'Fichier d’échange (CSV ou Excel .xlsx)' : 'Fichier d’agenda (ICS)'} htmlFor={`${uid}-file`} required hint="Hors du dossier de l’espace. Un fichier n’appartient qu’à une connexion.">
+        <FormField label={kind === 'spreadsheet' ? 'Fichier d’échange (CSV ou Excel .xlsx)' : 'Fichier d’agenda (ICS)'} htmlFor={`${uid}-file`} required hint="Hors du dossier de l’Espace de travail. Un fichier n’appartient qu’à une connexion.">
           <div className="connectors-file">
             <input id={`${uid}-file`} value={filePath} onChange={(e) => setFilePath(e.target.value)} />
             {(kind === 'spreadsheet' || incoming) && (

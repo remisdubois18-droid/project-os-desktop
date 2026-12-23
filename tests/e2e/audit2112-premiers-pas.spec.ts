@@ -23,26 +23,26 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
   try {
     // 1) Accueil d'un poste neuf.
     const creer = page.locator('[data-create-card]');
-    await expect(creer.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
+    await expect(creer.getByRole('heading', { name: 'Créer mon Espace de travail' })).toBeVisible();
     const nom = creer.getByLabel('Votre nom');
     await expect(nom).toBeVisible();
     // Nom tiré du compte du poste d'essai : rien pour un identifiant technique (« root », « runner »), un nom lisible sinon.
     await expect(nom).toHaveValue(displayNameFromAccount(userInfo().username));
     await expect(page.locator('[data-welcome-restore]').getByRole('button', { name: 'Restaurer une sauvegarde…' })).toBeVisible();
     await expect(page.locator('main.welcome .btn-primary:visible')).toHaveCount(1);
-    await page.getByLabel('Nom de l’espace').fill('Espace Agnès');
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace Agnès');
     await nom.fill('Agnès Dupont');
     await page.getByText('Changer l’emplacement', { exact: true }).click();
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace Agnes'));
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace Agnes'));
     // ERG-17 : un mot de passe trop court est refusé par un seul message, sous le champ (plus de doublon dans l'indicateur).
     await page.locator('#ws-password').fill('court');
     await page.locator('#ws-password2').fill('court');
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByText(/fait au moins 12 caractères/)).toHaveCount(1);
     await expect(page.locator('#ws-password-error')).toContainText('fait au moins 12 caractères');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace Agnès');
 
     // 2) Recherche sans projet ouvert.
@@ -102,18 +102,18 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     ({ app, page } = await launch(s, { depliages: false }));
     const invite = page.locator('[data-workspace-key-prompt]');
     await expect(invite.getByRole('heading', { name: 'Ouvrir « Espace Agnès »' })).toBeVisible();
-    const mdp = invite.getByLabel('Mot de passe de l’espace');
+    const mdp = invite.getByLabel('Mot de passe de l’Espace de travail');
     await mdp.fill('pas-le-bon-mot');
     await invite.getByLabel('Afficher le mot de passe').check();
     await expect(mdp).toHaveAttribute('type', 'text');
     await expect(invite.locator('[data-password-forgotten]')).toHaveCount(0);
-    await invite.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await invite.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     const oubli = invite.locator('[data-password-forgotten]');
     await expect(oubli).toBeVisible();
     await oubli.getByText('Mot de passe oublié ?').click();
     await expect(oubli).toContainText('Personne ne peut retrouver ce mot de passe');
     await mdp.fill('essai-chiffrement');
-    await invite.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await invite.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace Agnès');
   } finally {
     await app.close();

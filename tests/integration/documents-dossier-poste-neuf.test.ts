@@ -84,7 +84,7 @@ describe('restauration sur un poste neuf', () => {
     expect(absent?.code).toBe('VALIDATION');
     expect(absent?.message).toMatch(/injoignable.*introuvable/);
     expect((await failure(station.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: archive, directory: target, documentsFolderPath: 'relatif/partage' })))?.message).toMatch(/chemin complet/);
-    expect((await failure(station.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: archive, directory: target, documentsFolderPath: join(target, 'docs') })))?.message).toMatch(/en dehors du dossier de l’espace/);
+    expect((await failure(station.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: archive, directory: target, documentsFolderPath: join(target, 'docs') })))?.message).toMatch(/en dehors du dossier de l’Espace de travail/);
     expect(existsSync(target)).toBe(false);
     expect(station.settings.get().documentsFolders).toEqual({});
   });

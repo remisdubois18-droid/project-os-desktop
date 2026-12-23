@@ -15,12 +15,12 @@ async function espace(nom: string, avecProjetArchive: boolean) {
   const s = sandbox();
   const { app, page } = await launch(s);
   await fenetre(app);
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
   if (avecProjetArchive) {
     const projet = await appel<{ id: string }>(page, 'projects.create', { name: 'Migration terminée', methodKey: 'builtin.simple', fields: {} });

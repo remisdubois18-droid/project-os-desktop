@@ -46,12 +46,12 @@ const WARNING =
 
 /** Espace, méthode à étapes avec le document attendu « Rapport de comité » (sorte « Compte rendu »), porteur validé en version 1 (Word), point de janvier. */
 async function start(page: Page, s: ReturnType<typeof sandbox>) {
-  await page.getByLabel('Nom de l’espace').fill('Comité');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Comite'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Comité');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Comite'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Comité');
   const key = 'user.methode_comite';
   const source = (await api(page, 'methods.get', { key: 'builtin.phases', version: '1.3.0' })).definition as Json;

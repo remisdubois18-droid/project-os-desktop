@@ -1,10 +1,12 @@
 # Format du dossier d'un projet — `project-os/project-dossier` v1
 
+À l'écran, ce fichier s'appelle **archive du projet**. Le format, l'extension `.posdossier` et le nom proposé (`…-dossier`) ne changent pas.
+
 Mandat D-288, tranche s36a1 (ligne S36-a ; UC-03, UC-22, UC-27, UC-37). Décisions du propriétaire : **D-302** (chiffré
 par défaut, en clair au choix après un avertissement ; aucun format de chiffrement nouveau) et **D-303** (tout le projet,
 partage compris ; sans le son, sans les transcriptions, sans les notes privées : aucune table propre au poste).
 
-Produit par `backup.exportProjectDossier` (écran **Sauvegarde et restauration**, carte **Exporter le dossier d'un
+Produit par `backup.exportProjectDossier` (écran **Sauvegarde et restauration**, carte **Exporter une archive du
 projet**). Code : `src/core/backup/dossier.ts` (pur : noms, index, LISEZMOI, journal) et
 `src/backend/modules/backup/project-dossier.ts` (collecte, pièces, écriture).
 
@@ -86,7 +88,7 @@ leurs comptes rendus, commentaires, documents et **toutes** leurs versions, circ
 projet…), toutes les pièces des versions de documents, y compris celles du dossier partagé de l'entreprise, et
 (s36a2) les fichiers des pièces jointes des cartes et des réunions.
 
-Non repris (comptés dans `notCarried` et dans l'index, section « Ce qui n'est pas dans ce dossier ») :
+Non repris (comptés dans `notCarried` et dans l'index, section « Ce qui n'est pas dans cette archive ») :
 
 | Clé | Élément |
 |---|---|
@@ -112,7 +114,7 @@ une table de réunion reprise, il faudrait l'exclure dans `collectProject` (fich
 
 Forme en clair : « Extraire tout » (Windows), puis `index.html`. Vérification d'une pièce : `certutil -hashfile <pièce>
 SHA256` (Windows) ou `sha256sum` (Linux), à comparer à l'empreinte de l'index ou de `dossier.json`. Forme chiffrée : un
-outil qui suit `docs/formats/POSENC.md`, ou Project OS (« Ouvrir un dossier exporté… », ci-dessous).
+outil qui suit `docs/formats/POSENC.md`, ou Project OS (« Ouvrir une archive de projet… », ci-dessous).
 
 ## Colonnes retenues (s36a2)
 
@@ -121,13 +123,13 @@ dans l'index : `meeting_details.access_link` (le lien d'accès d'une réunion pe
 tranche r3-avant) ; `meeting_minutes.speakers` et `meeting_minutes_drafts.speakers` (liste cachée des intervenants du texte
 parlé, gardée pour l'export anonymisé ; anon-v2, CH-362). La règle `withholdColumns` retire la colonne et ses valeurs après `collectProject` ; une colonne absente
 de la base est ignorée, sans erreur. Le nombre de liens d'accès retirés est compté (`notCarried.meeting_access_links`) et
-dit dans « Ce qui n'est pas dans ce dossier » ; la liste des intervenants n'est pas comptée. Les notes privées (D-299) restent exclues par la règle « aucune table propre au
+dit dans « Ce qui n'est pas dans cette archive » ; la liste des intervenants n'est pas comptée. Les notes privées (D-299) restent exclues par la règle « aucune table propre au
 poste ».
 
 ## Relecture dans Project OS (s36a2)
 
 `backup.verifyProjectDossier { path, password?, output?, destination?, overwrite? }`, appelable **sans espace ouvert** (écran **Sauvegarde et
-restauration**, carte **Ouvrir un dossier exporté**) :
+restauration**, carte **Ouvrir une archive de projet**) :
 
 1. Le fichier lu n'est jamais un lien (refusé). Enveloppe POSENC : seul le genre `dossier` est lu, avec son mot de passe
    (aide existante `PosencReader`) ; un mot de passe faux est refusé avant toute écriture. Sans enveloppe : archive ZIP en

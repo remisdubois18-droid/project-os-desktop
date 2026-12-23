@@ -50,7 +50,7 @@ describe('SM-19 — quelle empreinte fait foi (constat 2 de D-196, proposition r
   it('égale à une version publiée plus ancienne : « à vérifier », la méthode s’importe', () => {
     const r = checkDependencies([dep('document', 'v1')], () => ({ published: ['v1', 'v2'], latest: ['v2'] }), label);
     expect(r.blocking).toEqual([]);
-    expect(r.toCheck).toEqual(['Une version plus récente du modèle de document « Document » existe dans cet espace : la méthode est importée, à vérifier après l’import.']);
+    expect(r.toCheck).toEqual(['Une version plus récente du modèle de document « Document » existe dans cet Espace de travail : la méthode est importée, à vérifier après l’import.']);
   });
   it('égale à aucune version publiée : bloquant, comme avant', () => {
     expect(checkDependencies([dep('document', 'zz')], () => ({ published: ['v1', 'v2'], latest: ['v2'] }), label).blocking).toHaveLength(1);

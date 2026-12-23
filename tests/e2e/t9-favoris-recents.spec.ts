@@ -38,12 +38,12 @@ const prefsRev = async (page: Page) =>
   (await api<{ entries: { scope: string; rev: number }[] }>(page, 'ui.getPreferences')).entries.find((e) => e.scope === 'projects')?.rev ?? 0;
 
 async function createSpace(page: Page, dir: string, name: string) {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 const create = (page: Page, name: string) => api<{ id: string; rev: number }>(page, 'projects.create', { name, methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });

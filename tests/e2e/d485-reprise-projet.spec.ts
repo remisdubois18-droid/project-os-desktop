@@ -32,12 +32,12 @@ const chooses = (app: ElectronApplication, path: string) =>
 
 async function createWorkspace(page: Page, s: Sandbox, name: string): Promise<string> {
   const directory = join(s.workspaces, name);
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(directory);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(directory);
   await page.locator('#ws-password').fill(PASSWORD);
   await page.locator('#ws-password2').fill(PASSWORD);
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
   return directory;
 }
@@ -86,7 +86,7 @@ test('deux profils : ordinateur neuf depuis l’accueil, ancien poste prévenu, 
   try {
     await chooses(app, folder);
     await page.locator('[data-welcome-restore]').getByRole('button', { name: 'Ouvrir le projet d’un dossier…' }).click();
-    await expect(page.locator('[data-welcome-folder]')).toContainText('Créez d’abord votre espace');
+    await expect(page.locator('[data-welcome-folder]')).toContainText('Créez d’abord votre Espace de travail');
     await shot(page, 'd485-reprise-accueil');
     await createWorkspace(page, fresh, 'Mairie bis');
     await ensureTestVault(page);

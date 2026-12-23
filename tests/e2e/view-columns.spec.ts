@@ -49,12 +49,12 @@ async function publishTestMethod(page: Page): Promise<string> {
 test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour, trié, conservé après relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Colonnes');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Colonnes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Colonnes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Colonnes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const version = await publishTestMethod(page);
 

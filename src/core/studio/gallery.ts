@@ -31,7 +31,7 @@ export const GALLERY = {
   readyButton: 'Méthodes prêtes à l’emploi…',
   moreOptions: 'Plus d’options',
   allVersions: 'Toutes les versions',
-  noSpaceMethod: 'Aucune méthode de l’espace pour l’instant.',
+  noSpaceMethod: 'Aucune méthode de l’Espace de travail pour l’instant.',
   noArchived: 'Aucune méthode archivée.',
   /** Carte dont le contenu n'a pas pu être lu : phrase fixe, sans la raison. */
   unreadable: 'Le contenu de cette méthode n’a pas pu être lu.',
@@ -40,8 +40,8 @@ export const GALLERY = {
   addNote: 'L’ajout est définitif (une version ajoutée peut ensuite être archivée).',
   /** Phrase d'ARB-R-08, écrite une fois par rubrique et une fois par page d'une version. */
   restoreNote: 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.',
-  notInSpace: 'Pas encore dans l’espace',
-  nameTaken: 'Une méthode de l’espace porte déjà ce nom court avec un autre contenu : cette méthode ne peut pas être ajoutée.',
+  notInSpace: 'Pas encore dans l’Espace de travail',
+  nameTaken: 'Une méthode de l’Espace de travail porte déjà ce nom court avec un autre contenu : cette méthode ne peut pas être ajoutée.',
   readyOrigin: 'Prête à l’emploi',
   more: 'Plus',
   versionsTitle: 'Versions',
@@ -55,14 +55,14 @@ export const GALLERY = {
 
 const SECTION_TITLES: Record<SectionId, string> = {
   provided: 'Fournies avec Project OS',
-  space: 'Méthodes de l’espace',
+  space: 'Méthodes de l’Espace de travail',
   imported: 'Importées',
   archived: 'Archivées',
 };
 /** Complément d'un nom accessible quand deux cartes portent le même nom : la rubrique, jamais le nom court. */
 const SECTION_COMPLEMENTS: Record<SectionId, string> = {
   provided: 'méthode fournie',
-  space: 'méthode de l’espace',
+  space: 'méthode de l’Espace de travail',
   imported: 'méthode importée',
   archived: 'méthode archivée',
 };
@@ -70,7 +70,7 @@ const SECTION_COMPLEMENTS: Record<SectionId, string> = {
 /** STU-06 : ligne d'origine d'une carte qui porte le même nom qu'une autre. */
 const SAME_NAME_ORIGIN: Record<SectionId, string> = {
   provided: 'Même nom qu’une autre méthode : celle-ci est fournie avec Project OS.',
-  space: 'Même nom qu’une autre méthode : celle-ci a été créée dans l’espace.',
+  space: 'Même nom qu’une autre méthode : celle-ci a été créée dans l’Espace de travail.',
   imported: 'Même nom qu’une autre méthode : celle-ci a été importée d’un fichier.',
   archived: 'Même nom qu’une autre méthode : celle-ci est archivée.',
 };
@@ -79,7 +79,7 @@ const SAME_NAME_ORIGIN: Record<SectionId, string> = {
 export function originWord(m: Pick<MethodVersionSummary, 'origin' | 'key'>): string {
   if (m.origin === 'builtin') return 'fournie';
   if (isLibraryKey(m.key)) return 'prête à l’emploi';
-  return m.origin === 'imported' ? 'importée' : 'de l’espace';
+  return m.origin === 'imported' ? 'importée' : 'de l’Espace de travail';
 }
 
 /**
@@ -90,7 +90,7 @@ export function choiceOrigin(m: Pick<MethodVersionSummary, 'origin' | 'key' | 'n
   const norm = (n: string) => n.trim().toLocaleLowerCase('fr');
   if (m.origin === 'builtin') return all.some((o) => o.key !== m.key && norm(o.name) === norm(m.name)) ? 'fournie avec Project OS' : null;
   if (isLibraryKey(m.key)) return 'prête à l’emploi';
-  return m.origin === 'imported' ? 'importée d’un fichier' : 'méthode de l’espace';
+  return m.origin === 'imported' ? 'importée d’un fichier' : 'méthode de l’Espace de travail';
 }
 
 /* ----------------------------------------------- « Partir de » (ERG-09, STU-13) */
@@ -280,7 +280,7 @@ const NAMES: Record<CardActionKind, (version: string, who: string) => string> = 
   export: (v, who) => `Exporter la version ${v} de ${who}`,
   archive: (v, who) => `Archiver la version ${v} de ${who}`,
   restore: (v, who) => `Restaurer la version ${v} de ${who}`,
-  add: (_v, who) => `Ajouter à l’espace la méthode ${who}`, // D-336 : le nom lu commence par le texte du bouton (WCAG 2.5.3)
+  add: (_v, who) => `Ajouter à l’Espace de travail la méthode ${who}`, // D-336 : le nom lu commence par le texte du bouton (WCAG 2.5.3)
 };
 const LABELS: Record<CardActionKind, string> = {
   use: 'Utiliser',
@@ -291,7 +291,7 @@ const LABELS: Record<CardActionKind, string> = {
   export: 'Exporter la version…',
   archive: 'Archiver…',
   restore: 'Restaurer',
-  add: 'Ajouter à l’espace',
+  add: 'Ajouter à l’Espace de travail',
 };
 const MENU_KINDS: ReadonlySet<CardActionKind> = new Set(['newVersion', 'export', 'archive']);
 

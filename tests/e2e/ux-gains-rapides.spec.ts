@@ -29,12 +29,12 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   const s = sandbox();
   const today = isoToday();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Ergonomie');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Ergonomie'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Ergonomie');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Ergonomie'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // R4 : la méthode simple est proposée d'abord ; Objectif et Responsable visibles sans « Paramètres avancés ».
@@ -196,7 +196,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   expect(dialogs).toHaveLength(1);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
-  await page.getByRole('button', { name: 'Changer d’espace' }).click();
+  await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
   await repondre('Continuer la saisie');
   expect(dialogs).toHaveLength(2);
   expect(dialogs[1]).toBe(dialogs[0]);

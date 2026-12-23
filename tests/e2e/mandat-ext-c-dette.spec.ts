@@ -42,12 +42,12 @@ test('dette de charge : 1 j disponible sur le plan ET 2 j à replanifier ; lien 
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel('Nom de l’espace').fill('Dette');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Dette'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Dette');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Dette'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage', fields: {} });

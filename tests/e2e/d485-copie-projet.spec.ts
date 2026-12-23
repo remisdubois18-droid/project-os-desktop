@@ -50,12 +50,12 @@ test('copie du projet : travailler, fermer, rouvrir, dossier absent, dossier rev
     await openSheet(page);
   };
   try {
-    await page.getByLabel('Nom de l’espace').fill('Mairie');
-    await page.getByLabel('Dossier de l’espace').fill(directory);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(directory);
     await page.locator('#ws-password').fill(PASSWORD);
     await page.locator('#ws-password2').fill(PASSWORD);
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
     await ensureTestVault(page);
     await api(page, 'methods.importDefinition', { definition: noteMethod() });

@@ -55,14 +55,14 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await fenetre(app, 1366, HAUTEUR, 1);
 
   // --- Accueil (UX-N03, UX-N04) ---
-  await expect(page.getByLabel('Nom de l’espace')).toBeVisible();
+  await expect(page.getByLabel('Nom de l’Espace de travail')).toBeVisible();
   await expect(page.getByText(/12 caractères au minimum/)).toBeVisible();
-  await page.getByLabel('Nom de l’espace').fill('DSI Ville');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'DSI Ville'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('DSI Ville');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'DSI Ville'));
   await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('court');
   await page.locator('#ws-password2').fill('court');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   const erreur = page.locator('.field-error[role="alert"]');
   await expect(erreur).toHaveCount(1);
   await expect(erreur).toContainText(/12 caractères/);
@@ -72,7 +72,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await page.locator('#ws-password').fill('essai-chiffrement');
   await expect(erreur).toHaveCount(0);
   await page.locator('#ws-password2').fill('essai-chiffremenT');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.field-error[role="alert"]')).toHaveCount(1);
   await expect(page.locator('#ws-password2')).toBeFocused();
   await page.getByLabel('Afficher le mot de passe').check();
@@ -81,7 +81,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await expect(page.locator('.field-error[role="alert"]')).toHaveCount(0);
   await page.locator('#ws-remember').check();
-  const creerEspace = page.getByRole('button', { name: 'Créer l’espace' });
+  const creerEspace = page.getByRole('button', { name: 'Créer l’Espace de travail' });
   const boite = (await creerEspace.boundingBox())!;
   mesures['accueil-creer-bas'] = Math.round(boite.y + boite.height);
   expect.soft(boite.y + boite.height, 'Accueil : bas de « Créer l’espace »').toBeLessThanOrEqual(HAUTEUR);
@@ -210,7 +210,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await app.close();
   ({ app, page } = await launch(s));
   await fenetre(app, 1366, HAUTEUR, 1);
-  const ouvrir = page.getByRole('heading', { name: 'Ouvrir un espace existant' });
+  const ouvrir = page.getByRole('heading', { name: 'Ouvrir un Espace de travail existant' });
   const creation = page.locator('[data-create-card]');
   if ((await ouvrir.count()) && (await creation.count())) {
     const yo = (await ouvrir.boundingBox())!.y;

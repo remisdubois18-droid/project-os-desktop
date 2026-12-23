@@ -17,8 +17,8 @@ describe('t10 — pliage et correspondance', () => {
     expect(finds('Une œuvre', 'oeuvre')).toBe(true);
     expect(finds('Une oeuvre', 'œuvre')).toBe(true);
     expect(finds('Cæsar', 'caesar')).toBe(true);
-    expect(finds("l’espace de travail", "l'espace")).toBe(true);
-    expect(finds("l'espace de travail", 'l’espace')).toBe(true);
+    expect(finds("l’espace de travail", "l'Espace de travail")).toBe(true);
+    expect(finds("l'espace de travail", 'l’Espace de travail')).toBe(true);
     expect(finds('Bonjour : voir ici', 'bonjour : voir ici')).toBe(true);
     expect(searchFold('a   b')).toBe('a b');
   });
@@ -122,8 +122,8 @@ describe('t10 — parité avec le filtre du tableau', () => {
     expect(finds('x y z', 'y')).toBe(false); // une lettre : refusée
     expect(filterSays('Une œuvre', 'oeuvre')).toBe(false);
     expect(finds('Une œuvre', 'oeuvre')).toBe(true);
-    expect(filterSays("l’espace", "l'espace")).toBe(false);
-    expect(finds("l’espace", "l'espace")).toBe(true);
+    expect(filterSays("l’Espace de travail", "l'Espace de travail")).toBe(false);
+    expect(finds("l’Espace de travail", "l'Espace de travail")).toBe(true);
     // Fine insécable : le filtre découpe sur \s (qui la couvre) et la recherche la replie sur une espace : les deux disent oui.
     expect(filterSays('voir\u202fici', 'voir ici')).toBe(true);
     expect(finds('voir\u202fici', 'voir ici')).toBe(true);

@@ -17,12 +17,12 @@ const MOTIF_SANS_DOUBLE = 'PROJECT_OS_FAKE_NOTIFICATION ignorée par l’applica
 async function prepareWorkspaceWithOverdue(s: Sandbox): Promise<void> {
   const { app, page } = await launch(s);
   await reglerRappels(page, { frequency: 'launch' }); // ce parcours éprouve le mode « au lancement » (défaut : chaque jour à 9 h, EP-14)
-  await page.getByLabel('Nom de l’espace').fill('Rappels');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rappels'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Rappels');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Rappels'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -60,7 +60,7 @@ test('retard au lancement : une seule notification, nombres seulement, une fois 
   expect(lines(file)[0]).toEqual({ title: 'Project OS', body: '1 élément en retard' });
   // Rechargement de l'interface (même lancement) : la garde du processus principal empêche une seconde notification.
   await page.reload();
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(6_000); // attente voulue : vérification négative : aucune seconde notification
   expect(lines(file)).toHaveLength(1);
   await app.close();
@@ -76,7 +76,7 @@ test('réglage « Rappels de bureau » coupé : aucune notification, ancien rég
   writeFileSync(settingsFile, JSON.stringify({ ...saved, desktopReminders: false }));
   const file = join(s.root, 'notifications.jsonl');
   const { app, page } = await launchWithFake(s, file);
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(6_000); // attente voulue : vérification négative : aucune notification
   expect(lines(file)).toEqual([]);
   await app.close();

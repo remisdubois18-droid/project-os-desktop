@@ -33,13 +33,13 @@ const META = { author: 'Poste d’origine', exportedAt: '2026-11-10T08:00:00.000
 test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », import, fichier modifié refusé', async () => {
   const s = sandbox();
   const { page } = await launch(s, { depliages: false });
-  await page.getByLabel('Nom de l’espace').fill('Fichiers');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Fichiers');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fichiers'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Fichiers'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Fichiers');
 
   // Deux fichiers d'un autre espace : même méthode d'origine (même identité), versions 1.0.0 et 1.1.0.

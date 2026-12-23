@@ -30,13 +30,13 @@ test('Gantt en arbre : retrait, barre de parent calculée et fixe, plier au clav
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Arbre');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Arbre'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Arbre');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Arbre'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Tableau libre/ }).check();

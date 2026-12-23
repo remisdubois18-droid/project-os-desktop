@@ -711,7 +711,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         if (first && !incoming && fresh.op?.kind === 'create' && idIdx >= 0 && refShaped(cellsOf(i)[idIdx]!)) {
           const k = cellsOf(i)[idIdx]!.trim();
           const other = otherType(k);
-          fresh.warnings.unshift(`Première synchronisation : la référence ${k} a la forme des références Project OS ${other ? `du type « ${other} »` : 'de ce type'}, mais aucun objet de ce type ne la porte sur ce poste. Si elle a été écrite depuis un autre poste ou un autre espace, celui-ci reliera ensuite cette ligne à un autre de ses objets.`);
+          fresh.warnings.unshift(`Première synchronisation : la référence ${k} a la forme des références Project OS ${other ? `du type « ${other} »` : 'de ce type'}, mais aucun objet de ce type ne la porte sur ce poste. Si elle a été écrite depuis un autre poste ou un autre Espace de travail, celui-ci la reliera ensuite à un autre de ses objets.`);
         }
         rows.push(fresh);
       });
@@ -924,9 +924,9 @@ export function explainCreationClashes(rows: PlannedSheetRow[], clashes: Creatio
  */
 function foreignRefRow(row: PlannedSheetRow, key: string, choices: SyncChoices, other: string | null, own: string): PlannedSheetRow {
   const why = other
-    ? `La ligne ${row.line} porte la référence ${key} : elle a la forme des références du type « ${other} », pas de ce type (« ${own} »). Elle a pu être écrite par une connexion d’un autre type, depuis un autre poste ou un autre espace. Rien n’est écrit par défaut.`
-    : `La ligne ${row.line} porte la référence ${key}, de la forme des références Project OS de ce type, mais aucun objet disponible de ce type ne la porte sur ce poste. Elle a pu être écrite depuis un autre poste ou un autre espace. Rien n’est écrit par défaut.`;
-  const then = `« Créer l’objet dans Project OS » crée un objet ici et remplace ${key} dans le fichier par sa référence, si elle diffère. Le poste ou l’espace qui a écrit ${key} reliera ensuite cette ligne à un autre de ses objets.`;
+    ? `La ligne ${row.line} porte la référence ${key} : elle a la forme des références du type « ${other} », pas de ce type (« ${own} »). Elle a pu être écrite par une connexion d’un autre type, depuis un autre poste ou un autre Espace de travail. Rien n’est écrit par défaut.`
+    : `La ligne ${row.line} porte la référence ${key}, de la forme des références Project OS de ce type, mais aucun objet disponible de ce type ne la porte sur ce poste. Elle a pu être écrite depuis un autre poste ou un autre Espace de travail. Rien n’est écrit par défaut.`;
+  const then = `« Créer l’objet dans Project OS » crée un objet ici et remplace ${key} dans le fichier par sa référence, si elle diffère. Le poste ou l’Espace de travail qui a écrit ${key} reliera ensuite cette ligne à un autre de ses objets.`;
   if (row.status === 'error' || row.status === 'conflict') return { ...row, warnings: [why, ...row.warnings] };
   const allowed: ConnectorRowDecision[] = ['keep', 'create'];
   const decision = chosen(allowed, 'keep', choices.rows?.[row.id]);
@@ -939,12 +939,12 @@ function foreignRefRow(row: PlannedSheetRow, key: string, choices: SyncChoices, 
  * n'écrit rien par défaut (« à revoir ») ; « Relier la ligne à cet objet » (décision `link`) applique la comparaison.
  */
 function refMatchRow(row: PlannedSheetRow, item: Item, choices: SyncChoices): PlannedSheetRow {
-  const why = `La ligne ${row.line} n’est reliée à aucun objet par cette connexion. Sa référence ${item.ref} est celle de l’objet « ${item.title} »${item.createdBy ? ` (créé par ${item.createdBy})` : ''}. Rien n’est écrit par défaut : choisissez « Relier la ligne à cet objet » seulement si la ligne le désigne. Une référence écrite depuis un autre poste ou un autre espace peut désigner un autre objet.`;
+  const why = `La ligne ${row.line} n’est reliée à aucun objet par cette connexion. Sa référence ${item.ref} est celle de l’objet « ${item.title} »${item.createdBy ? ` (créé par ${item.createdBy})` : ''}. Rien n’est écrit par défaut : choisissez « Relier la ligne à cet objet » seulement si la ligne le désigne. Une référence écrite depuis un autre poste ou un autre Espace de travail peut désigner un autre objet.`;
   if (row.status === 'error' || row.status === 'conflict') return { ...row, warnings: [why, ...row.warnings] };
   const allowed: ConnectorRowDecision[] = ['keep', 'link'];
   const decision = chosen(allowed, 'keep', choices.rows?.[row.id]);
   const by = item.createdBy ? ` (créé par ${item.createdBy})` : '';
-  if (decision === 'link') return { ...row, allowed, decision, warnings: [`La ligne ${row.line} est reliée par votre choix à l’objet « ${item.title} » (${item.ref})${by}. Vérifiez qu’elle le désigne : une référence écrite depuis un autre poste ou un autre espace peut désigner un autre objet.`, ...row.warnings] };
+  if (decision === 'link') return { ...row, allowed, decision, warnings: [`La ligne ${row.line} est reliée par votre choix à l’objet « ${item.title} » (${item.ref})${by}. Vérifiez qu’elle le désigne : une référence écrite depuis un autre poste ou un autre Espace de travail peut désigner un autre objet.`, ...row.warnings] };
   const preview = row.changes
     .filter((c) => c.direction === 'to_project' || c.direction === 'to_file')
     .map((c) => (c.direction === 'to_project' ? `${c.label} de l’objet « ${c.project} » → « ${c.result} »` : `${c.label} dans le fichier « ${c.file} » → « ${c.result} »`));

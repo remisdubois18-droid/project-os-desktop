@@ -282,7 +282,7 @@ export abstract class ConnectorServiceBase {
       out.push(
         this.remoteOf(conn)?.kind === 'caldav'
           ? `${plural(foreign, 'événement d’une autre source', 'événements d’autres sources')} dans l’agenda : lus, jamais modifiés ni supprimés.`
-          : `${plural(foreign, 'événement d’une autre source', 'événements d’autres sources')} dans le fichier : il est remplacé par l’agenda de Project OS (la version actuelle est conservée dans l’espace).`,
+          : `${plural(foreign, 'événement d’une autre source', 'événements d’autres sources')} dans le fichier : il est remplacé par l’agenda de Project OS (la version actuelle est conservée dans l’Espace de travail).`,
       );
     }
     if (parsed.problems.length) out.push(`Lecture de l’agenda : ${parsed.problems.slice(0, 3).join(' ')}`);

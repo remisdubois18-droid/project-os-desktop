@@ -71,7 +71,7 @@ describe('rubriques et ordre', () => {
   it('quatre rubriques dans l’ordre, avec leur titre et leur nombre', () => {
     const g = buildGallery({ methods: BUILTINS });
     expect(g.sections.map((s) => s.id)).toEqual(['provided', 'space', 'imported', 'archived']);
-    expect(g.sections.map((s) => s.title)).toEqual(['Fournies avec Project OS (10)', 'Méthodes de l’espace (0)', 'Importées (0)', 'Archivées (0)']);
+    expect(g.sections.map((s) => s.title)).toEqual(['Fournies avec Project OS (10)', 'Méthodes de l’Espace de travail (0)', 'Importées (0)', 'Archivées (0)']);
   });
   it('fournies dans l’ordre du croquis, puis les six méthodes de référence dans l’ordre de D-139', () => {
     const g = buildGallery({ methods: BUILTINS });
@@ -108,7 +108,7 @@ describe('rubriques et ordre', () => {
     ];
     const g = buildGallery({ methods });
     expect(section(g, 'space').cards.map((c) => c.name)).toEqual(['École', 'Idée neuve', 'Zèbre']);
-    expect(section(g, 'space').title).toBe('Méthodes de l’espace (3)');
+    expect(section(g, 'space').title).toBe('Méthodes de l’Espace de travail (3)');
     expect(section(g, 'imported').cards.map((c) => c.name)).toEqual(['Autre venue', 'Venue d’ailleurs']);
   });
   it('« Agile itératif » et « Hybride » ne sont jamais dans « Fournies » : absentes tant qu’elles ne sont pas ajoutées, puis dans « Méthodes de l’espace »', () => {
@@ -277,12 +277,12 @@ describe('noms accessibles', () => {
     expect(names.join(' | ')).not.toMatch(/user\.|builtin\.|pret\./);
     const ateliers = twins.sections.flatMap((s) => s.cards).filter((c) => c.name === 'Méthode Atelier');
     expect(ateliers.map((c) => c.actions.find((a) => a.kind === 'open')!.name)).toEqual([
-      'Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’espace',
-      'Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’espace, n° 2',
+      'Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’Espace de travail',
+      'Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’Espace de travail, n° 2',
       'Ouvrir la version 1.0.0 de « Méthode Atelier », méthode importée',
     ]);
     const simples = twins.sections.flatMap((s) => s.cards).filter((c) => c.name === 'Méthode simple');
-    expect(simples.map((c) => c.moreName)).toEqual(['Plus d’actions pour « Méthode simple », méthode fournie', 'Plus d’actions pour « Méthode simple », méthode de l’espace']);
+    expect(simples.map((c) => c.moreName)).toEqual(['Plus d’actions pour « Méthode simple », méthode fournie', 'Plus d’actions pour « Méthode simple », méthode de l’Espace de travail']);
     // Une méthode seule de son nom ne reçoit aucun complément.
     expect(card(twins, 'Tableau libre').moreName).toBe('Plus d’actions pour « Tableau libre »');
   });
@@ -345,9 +345,9 @@ describe('méthodes de référence : six cartes, quatre états (point 7)', () =>
     const g = buildGallery({ methods: BUILTINS });
     const c = card(g, 'Cycle en V');
     expect(c.reference).toBe('absent');
-    expect(c.badge).toBe('Pas encore dans l’espace');
+    expect(c.badge).toBe('Pas encore dans l’Espace de travail');
     expect(c.lines).toEqual([`version ${recente.definition.version}`, recente.idea, '7 étapes : Exigences → Conception générale → Conception détaillée → Réalisation et tests unitaires → Intégration → Validation (recette) → Mise en service', '7 points de validation']);
-    expect(c.actions.map((a) => [a.kind, a.label, a.name])).toEqual([['add', 'Ajouter à l’espace', 'Ajouter à l’espace la méthode « Cycle en V »']]);
+    expect(c.actions.map((a) => [a.kind, a.label, a.name])).toEqual([['add', 'Ajouter à l’Espace de travail', 'Ajouter à l’Espace de travail la méthode « Cycle en V »']]);
     expect(section(g, 'provided').addNote).toBe(true);
     expect(GALLERY.addNote).toBe('L’ajout est définitif (une version ajoutée peut ensuite être archivée).');
   });
@@ -376,7 +376,7 @@ describe('méthodes de référence : six cartes, quatre états (point 7)', () =>
       const c = card(g, 'Cycle en V');
       expect(c.reference).toBe('key_taken');
       expect(c.section).toBe('provided');
-      expect(c.lines).toEqual(['version 1.0.0', 'Une méthode de l’espace porte déjà ce nom court avec un autre contenu : cette méthode ne peut pas être ajoutée.']);
+      expect(c.lines).toEqual(['version 1.0.0', 'Une méthode de l’Espace de travail porte déjà ce nom court avec un autre contenu : cette méthode ne peut pas être ajoutée.']);
       expect(c.actions).toEqual([]);
       expect(c.lines.join(' ')).not.toContain('pret.');
     }

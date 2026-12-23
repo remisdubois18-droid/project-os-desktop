@@ -53,7 +53,7 @@ export function SyncedFolderNotice({ check, onUse, disabled }: { check: Director
       {deep}
       <div className="banner banner-warning" role="status" data-testid="synced-folder-notice">
         <p>
-          {`Ce dossier est synchronisé par ${check.synced.service}. Un espace de travail n’y est pas à sa place : le service copie ses fichiers pendant que le logiciel les modifie, ce qui peut créer des conflits ou abîmer l’espace. Choisissez plutôt un dossier du PC ; pour garder une copie hors du PC, faites une sauvegarde chiffrée.`}
+          {`Ce dossier est synchronisé par ${check.synced.service}. Un Espace de travail n’y est pas à sa place. Le service copie ses fichiers pendant que le logiciel les modifie : cela peut créer des conflits ou l’abîmer. Choisissez plutôt un dossier du PC ; pour garder une copie hors du PC, faites une sauvegarde chiffrée.`}
         </p>
         {alternative && (
           <Button size="sm" onClick={() => onUse(alternative)} {...(disabled ? { disabled } : {})}>

@@ -173,9 +173,9 @@ export function applyDataClasses(pack: ContextPack, valuesByItem: ReadonlyMap<st
   const partialNotice = cutNotice ? (pack.partialNotice ? `${pack.partialNotice.replace(/\.$/, '')} ; ${cutNotice}.` : `Réponse fondée sur un contexte partiel : ${cutNotice}.`) : pack.partialNotice;
   const notices = [
     ...pack.notices.filter((n) => n !== pack.partialNotice),
-    ...(counted(added) ? [`Données ajoutées par le réglage de l’espace : ${counted(added)}.`] : []),
+    ...(counted(added) ? [`Données ajoutées par le réglage de l’Espace de travail : ${counted(added)}.`] : []),
     ...(counted(withheld) ? [`Données retirées avant l’envoi (réglage « Données envoyées à l’IA ») : ${counted(withheld)}.`] : []),
-    ...(wanted.length && !counted(added) && !cut.length ? [`Réglage de l’espace : ${classNouns(wanted)} cochés ; aucune valeur de ce genre dans les éléments envoyés.`] : []),
+    ...(wanted.length && !counted(added) && !cut.length ? [`Réglage de l’Espace de travail : ${classNouns(wanted)} cochés ; aucune valeur de ce genre dans les éléments envoyés.`] : []),
     ...(partialNotice ? [partialNotice] : []),
   ];
 

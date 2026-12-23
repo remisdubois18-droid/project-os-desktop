@@ -23,15 +23,15 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await fenetre(app);
 
   // 1. Premier lancement : accueil, espace neuf.
-  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon Espace de travail' })).toBeVisible();
   await controlerEcran(page, 'Accueil');
-  await page.getByLabel('Nom de l’espace').fill('Cabinet DSI');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Cabinet DSI'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Cabinet DSI');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Cabinet DSI'));
   await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Cabinet DSI');
   await controlerEcran(page, 'Mon travail (espace neuf)');
   await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
@@ -346,12 +346,12 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   const { app, page } = await launch(s);
   await fenetre(app);
   const dialog = () => page.getByRole('dialog');
-  await page.getByLabel('Nom de l’espace').fill('Erreurs');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Erreurs'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Erreurs');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Erreurs'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Erreurs');
   await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -426,12 +426,12 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
   const { app, page } = await launch(s);
   await fenetre(app);
   const dialog = () => page.getByRole('dialog');
-  await page.getByLabel('Nom de l’espace').fill('Clavier');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Clavier');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Clavier'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Clavier');
   await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
@@ -480,12 +480,12 @@ async function espaceAvecProjetArchive(nom: string) {
   const s = sandbox();
   const { app, page } = await launch(s);
   await fenetre(app);
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
   const projet = await appel<{ id: string }>(page, 'projects.create', { name: 'Migration terminée', methodKey: 'builtin.simple', fields: {} });
   const detail = await appel<{ project: { rev: number } }>(page, 'projects.get', { id: projet.id });

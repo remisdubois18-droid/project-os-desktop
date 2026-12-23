@@ -29,20 +29,20 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace QA-04');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace QA-04'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace QA-04');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace QA-04'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace QA-04');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Réunion assistée', methodKey: 'builtin.simple' });
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité du lundi', date: '2026-10-05' });
     await api(page, 'meetings.updateNotes', { meetingId: meeting.id, generalNotes: NOTES });
 
     // Fournisseur local vers le serveur simulé ; activation consentie.
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');

@@ -54,13 +54,13 @@ test('« Mon travail » : saisir la semaine dans deux projets (h et j), totaux p
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel('Nom de l’espace').fill('Semaine tous projets');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Semainetous'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Semaine tous projets');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Semainetous'));
   await page.getByLabel('Votre nom').fill('Claire');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   await api(page, 'methods.importDefinition', { definition: hoursMethod() });
@@ -127,7 +127,7 @@ test('« Mon travail » : saisir la semaine dans deux projets (h et j), totaux p
   await expect(cell(page, 'Alpha', 'A-1 Migration', MON, 'h')).toHaveValue('7');
 
   // 4. L'onglet « Temps » de chaque projet montre les mêmes cases ; le panneau est absent de « Projets » et d'un projet.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   for (const [name, item, unit, value] of [['Alpha', 'A-1 Migration', 'h', '7'], ['Beta', 'A-1 Cadrage', 'j', '0,5']] as const) {
     await rubrique(nav, 'Projets');
     await expect(page.locator('[data-module-panels="workspace"]')).toHaveCount(1);

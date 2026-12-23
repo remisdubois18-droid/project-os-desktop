@@ -42,7 +42,7 @@ export function InspectionSummary({ info }: { info: BackupInspection }) {
   return (
     <div className="backup-inspection">
       <dl className="backup-facts">
-        <dt>Espace</dt>
+        <dt>Espace de travail</dt>
         <dd>{info.workspace.name}</dd>
         <dt>Sauvegardé le</dt>
         <dd>

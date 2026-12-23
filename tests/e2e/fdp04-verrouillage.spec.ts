@@ -25,12 +25,12 @@ const DESCRIPTION = 'Première ligne écrite avant de partir 9K4Z';
 
 async function createWorkspace(page: Page, s: Sandbox, name: string, remember = false): Promise<string> {
   const dir = join(s.workspaces, name);
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill(WS_PW);
   await page.locator('#ws-password2').fill(WS_PW);
   if (remember) await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
   return dir;
 }
@@ -154,7 +154,7 @@ test('mot de passe retenu sur ce poste : aucun verrouillage, le réglage l’exp
   try {
     await createWorkspace(page, s, 'Retenu', true);
     await rubrique(page, 'Coffre à mots de passe');
-    await expect(page.locator('[data-lock-after]')).toContainText('Sans effet pour cet espace');
+    await expect(page.locator('[data-lock-after]')).toContainText('Sans effet pour cet Espace de travail');
     await power(app, 'lock-screen');
     // Le travail continue sans rien redemander : un verrouillage lancé à tort couperait la création du projet.
     await rubrique(page, 'Projets');
@@ -177,7 +177,7 @@ test('saisie impossible à mettre à l’abri : l’espace reste ouvert, la sais
     await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
     await off.getByLabel('Jours non travaillés : début 1').fill('2027-03-01');
     await power(app, 'lock-screen');
-    await expect(page.locator('[data-lock-failed]')).toContainText('L’espace ne s’est pas verrouillé.');
+    await expect(page.locator('[data-lock-failed]')).toContainText('L’Espace de travail ne s’est pas verrouillé.');
     await expect(off.getByLabel('Jours non travaillés : début 1')).toHaveValue('2027-03-01');
     await shot(page, 'fdp04-04-reste-ouvert');
     // La personne revient, enregistre : le verrouillage suivant se fait.
@@ -272,11 +272,11 @@ test('V-08 : une autre personne ouvre l’espace sur son poste : elle ne lit ni 
     await app.close();
 
     ({ app, page } = await launch(other));
-    await page.getByPlaceholder('Chemin d’un espace existant').fill(dir);
+    await page.getByPlaceholder('Chemin d’un Espace de travail existant').fill(dir);
     await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
     await reopen(page, 'Partagé');
     const waiting = waitingText(page);
-    await expect(waiting).toContainText('Un texte non enregistré de « Alice Durand » attend dans cet espace');
+    await expect(waiting).toContainText('Un texte non enregistré de « Alice Durand » attend dans cet Espace de travail');
     await expect(page.locator('[data-unsaved-copy]')).toHaveCount(0);
     expect(await page.content()).not.toContain(TITRE);
     await shot(page, 'v08-01-texte-d-une-autre-personne');

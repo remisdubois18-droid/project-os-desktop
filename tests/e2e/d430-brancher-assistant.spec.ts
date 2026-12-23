@@ -50,19 +50,19 @@ test('brancher l’assistant sur le compte Claude (Claude Code du poste) puis su
   const s = sandbox();
   const { app, page } = await launch(s, { env: { POS_CLAUDE_CODE_PROGRAM: fauxClaude(), POS_CHATGPT_AUTH_BASE: siwc.base, POS_CHATGPT_API_BASE: server.base.openai, FAUX_CLAUDE_ETAT: 'connecte' } });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace IA');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace IA'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace IA');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace IA'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace IA');
     await api(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     // Poste d'essai sans trousseau du système : coffre applicatif pour les jetons du compte ChatGPT.
     await api(page, 'vault.create', { password: 'mot-de-passe-coffre-assistant-ia' });
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Assistant IA');
     const ways = page.locator('[data-assistant-ways]');
     await expect(ways.getByRole('radio')).toHaveCount(4);

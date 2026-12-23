@@ -956,7 +956,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     const where = p.methodKey && p.typeKey ? (this.labels(p.methodKey, p.typeKey).typeLabel ?? p.typeKey) : 'sans association';
     if (p.origin === 'library') {
       const m = /^(\S+) v(\d+)$/.exec(p.originRef ?? '');
-      this.record(null, TEMPLATE_ENTITY, p.templateId, 'template_added_from_library', `Modèle « ${p.name} » ajouté depuis la bibliothèque générique (copie propre à l’espace, sans association)`, {
+      this.record(null, TEMPLATE_ENTITY, p.templateId, 'template_added_from_library', `Modèle « ${p.name} » ajouté depuis la bibliothèque générique (copie propre à l’Espace de travail, sans association)`, {
         libraryKey: m?.[1] ?? p.originRef ?? null,
         libraryVersion: m ? Number(m[2]) : null,
       });

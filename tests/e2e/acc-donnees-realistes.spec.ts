@@ -49,14 +49,14 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
   const { app, page } = await launch(s);
   const releve: Record<string, Mesure> = {};
 
-  await expect(page.getByLabel('Nom de l’espace')).toBeVisible();
-  await page.getByLabel('Nom de l’espace').fill('DSI Ville');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'DSI Ville'));
+  await expect(page.getByLabel('Nom de l’Espace de travail')).toBeVisible();
+  await page.getByLabel('Nom de l’Espace de travail').fill('DSI Ville');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'DSI Ville'));
   await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('DSI Ville');
   const copie = page.getByRole('button', { name: 'Plus tard' });
   if (await copie.count()) await copie.first().click();
@@ -154,7 +154,7 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
     // Rubriques rangées sous « Plus » comprises (Dépendances, Feuille de route…).
     const deplier = `for (const d of document.querySelectorAll('details.sidebar-more')) d.open = true`;
     await page.evaluate(deplier);
-    const noms = (await page.locator('[data-space-menu] button.nav-item .nav-label').allInnerTexts()).map((t) => t.trim()).filter((t) => t && !['Rechercher', 'Changer d’espace', 'Modifier mon nom'].includes(t));
+    const noms = (await page.locator('[data-space-menu] button.nav-item .nav-label').allInnerTexts()).map((t) => t.trim()).filter((t) => t && !['Rechercher', 'Changer d’Espace de travail', 'Modifier mon nom'].includes(t));
     expect(noms.length, `rubriques de ${nomPartie}`).toBeGreaterThan(1);
     for (const nom of noms) {
       await page.evaluate(deplier);

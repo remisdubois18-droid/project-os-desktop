@@ -161,12 +161,12 @@ const citationsCode = [
   // ce repère, jusqu'à la fin de l'instruction (MC43-S-2)]
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Partir d’un exemple fourni'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Ajouter à mes modèles'],
-  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace', null, '**Afficher** de la liste, à « Bibliothèque générique de l’espace »'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’Espace de travail', null, '**Afficher** de la liste, à « Bibliothèque générique de l’Espace de travail »'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="all">Tous les modèles', null, 'Tous les modèles'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="none">Sans méthode', null, 'Sans méthode'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<FormField label="Afficher" htmlFor="documents-filter"', null, 'Afficher'],
-  // Destination « Bibliothèque générique de l’espace » du dialogue Copier… (MC46-S-1, extrait retiré à tort par 25db282).
-  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplateView.tsx', "setTarget('library')} /> Bibliothèque générique de l’espace", null, '**Copier…** propose aussi la destination « Bibliothèque générique de l’espace »'],
+  // Destination « Bibliothèque générique de l’Espace de travail » du dialogue Copier… (MC46-S-1, extrait retiré à tort par 25db282).
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplateView.tsx', "setTarget('library')} /> Bibliothèque générique de l’Espace de travail", null, '**Copier…** propose aussi la destination « Bibliothèque générique de l’Espace de travail »'],
   // Bouton du pied de l'aperçu d'un modèle fourni.
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'onClick={() => void add(open.key)}> Ajouter à mes modèles', null, 'Ajouter à mes modèles'],
   // Lot U1 du chantier U (MC71) : libellés visibles décrits par le guide.
@@ -182,9 +182,9 @@ const citationsCode = [
   ['09-reunions-enregistrements.md', 'src/renderer/features/meetings/MeetingView.tsx', 'Marquer la réunion comme tenue'],
   ['09-reunions-enregistrements.md', 'src/renderer/features/meetings/MeetingView.tsx', 'Changer le statut dans « Fiche et statut »'],
   // Accueil d'un poste neuf (NOV-15 : noms d'écran cités par le chapitre 1, audit du 21/12/2026).
-  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'Créer mon espace'", null, '**Créer mon espace**'],
-  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'J’ai déjà un espace'", null, '**J’ai déjà un espace**'],
-  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'Ouvrir un autre espace ou en créer un'", null, '**Ouvrir un autre espace ou en créer un**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'Créer mon Espace de travail'", null, '**Créer mon Espace de travail**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'J’ai déjà un Espace de travail'", null, '**J’ai déjà un Espace de travail**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'Ouvrir un autre Espace de travail ou en créer un'", null, '**Ouvrir un autre Espace de travail ou en créer un**'],
   ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', 'Changer l’emplacement</summary>', null, '**Changer l’emplacement**'],
   ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', 'label="Votre nom"', null, '**Votre nom**'],
   ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', 'Mot de passe oublié ?</summary>', null, '**Mot de passe oublié ?**'],
