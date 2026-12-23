@@ -86,7 +86,12 @@ net.checkMetafile(
     define: { ...common.define, 'import.meta.url': '"pos-pdf-text://lecteur/reader.js"' },
   })).metafile,
 );
-net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-pdf-text.ts'], outfile: 'dist/preload/preload-pdf-text.js' })).metafile);
+net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-sealed-page.ts'], outfile: 'dist/preload/preload-sealed-page.js' })).metafile);
+// Mêmes pages pour les sections OneNote et l'export XLSB (`src/main/received-file-hosts.ts`). `worker.mjs` n'est pas regroupé : il
+// vient du composant SheetJS livré, contrôlé par empreinte.
+const sealed = { ...common, platform: 'browser', target: 'chrome140' };
+net.checkMetafile((await build({ ...sealed, format: 'iife', entryPoints: ['src/renderer/sealed/one-page.ts'], outfile: 'dist/sealed/one.js' })).metafile);
+net.checkMetafile((await build({ ...sealed, format: 'esm', external: ['./worker.mjs'], entryPoints: ['src/renderer/sealed/xlsb-page.ts'], outfile: 'dist/sealed/xlsb.js' })).metafile);
 // Programme des dossiers partagés (D-490) : dans l'archive de l'application, comme la partie locale qui le lance.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/shared/program.ts'], outfile: 'dist/main/shared-program.js' })).metafile);
 // Amorce des processus séparés lancés par `utilityProcess` (SEC-02) : arrête le processus quand son module a fini.

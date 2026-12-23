@@ -12,16 +12,17 @@ Nothing is downloaded by the prepared application. Git tag and file hashes are p
 not an upstream cryptographic signature. The module has no runtime npm dependencies.
 
 The caller validates the bounded source ZIP/XML and rejects formulas and unqualified structures before running
-the worker through the shared `runExternal` runner. The worker constructs a data-only workbook, preserves
+`worker.mjs`, a module without file, process or network access: bytes in, bytes and counts out. It constructs a data-only workbook, preserves
 qualified sheet/cell/merge/date structure and checks the resulting binary workbook with the same SheetJS reader.
 This return check is not an independent parser. Tests open synthetic results with LibreOffice when available.
 No Microsoft Excel or Windows compatibility is inferred from those Linux tests.
 
 The small profile has 8 sheets, 10,000 cells and range positions, 1,000,000 text code units, source 5 MiB,
-expanded ZIP 20 MiB and result 10 MiB limits. The 256 MiB V8 setting limits the JS heap, not total process RAM.
-The 10k-cell research fixture measured about 242 MiB RSS. There is no claimed OS sandbox or total RAM ceiling.
-Since 2026-10-14 the worker runs under the Node permission model (`--permission`, file reads and writes limited to
-its working directory, no child process, worker thread or addon); network access is not covered by that model. It is
-launched through `ELECTRON_RUN_AS_NODE`: the Electron `RunAsNode` fuse must stay enabled while this worker exists.
+expanded ZIP 20 MiB and result 10 MiB limits. The 10k-cell research fixture measured about 242 MiB RSS under Node.
+In the application (SAP-06, 2026-12-23) the conversion runs in a hidden sandboxed window without Node, files or network
+(`src/main/sealed-page.ts`), stopped after 30 s or above 768 MiB. The engine and `worker.mjs` are served to it from memory
+only when they carry the hashes pinned in the application. Under Node (tests) the same module runs in a separate process
+under the permission model (`--permission`, reads and writes limited to its working directory, no child process, worker
+thread or addon); network access is not covered by that model.
 No API destination, user path, script, URL or environment value is taken from a document. The caller alone
 authorizes and atomically publishes the validated bytes after rechecking session, permissions and source version.

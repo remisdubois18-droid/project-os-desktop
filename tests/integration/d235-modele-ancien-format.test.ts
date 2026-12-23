@@ -24,7 +24,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding, DocumentsResults, TemplateDetail } from '../../src/core/contracts/api/documents';
 import type { PosError } from '../../src/core/contracts/errors';
 import { CONVERTER_ENV, converterProcess, resetConverterCache } from '../../src/backend/modules/documents/converter';
-import { COPY_PLACE } from '../../src/backend/modules/documents/service-support';
+import { COPY_PLACE } from '../../src/backend/util/place';
 import { documentCopyIo } from '../../src/backend/modules/documents/copy-io';
 import { LINK_REFUSAL, NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
 import { removeTreeSync } from '../../src/backend/util/files';

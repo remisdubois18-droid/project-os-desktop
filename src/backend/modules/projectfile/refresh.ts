@@ -10,7 +10,7 @@
  * d'historique, les comptes et le schéma viennent du corps recoupé. Aucun sceau n'est créé s'il n'y a rien à refaire ; coffre
  * verrouillé ou inutilisable : rien n'est fait, sans invite.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from '../../util/fs';
 import type { ProjectFileRefreshed } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
 import { PROJECT_FILE_FORMAT, PROJECT_FILE_FORMAT_VERSION, PROJECT_FILE_LIMITS, type ProjectFileHeader } from '../../../core/contracts/project-file';

@@ -49,6 +49,12 @@ function assembler(): string {
   buildSync({ entryPoints: [join(__dirname, 'poste.ts')], bundle: true, platform: 'node', format: 'esm', packages: 'external', outfile: programme, logLevel: 'silent' });
   return programme;
 }
+/** Le programme des dossiers partagés, assemblé comme pour l'application. */
+export function programmePartage(): string {
+  const outfile = resolve('build', 'essai-reseau', 'shared-program.cjs');
+  buildSync({ entryPoints: ['src/backend/shared/program.ts'], bundle: true, platform: 'node', format: 'cjs', outfile, logLevel: 'silent' });
+  return outfile;
+}
 
 export class Poste {
   private suivant = 1;
@@ -89,7 +95,7 @@ export class Poste {
   /** Ordre qui doit réussir. */
   async faire<T = any>(ordre: string, args: Record<string, unknown> = {}): Promise<T> {
     const r = await this.demander(ordre, args);
-    if (!r.ok) throw new Error(`${ordre} : ${dire(r)}`);
+    if (!r.ok) throw new Error(`${ordre} : ${dire(r)}${r.details ? ` ${JSON.stringify(r.details).slice(0, 400)}` : ''}`);
     return r.valeur as T;
   }
   appeler<T = any>(methode: string, params: Record<string, unknown> = {}): Promise<T> {

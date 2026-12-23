@@ -275,7 +275,9 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(timeoutSeconds.trim() ? { timeoutSeconds: Number(timeoutSeconds) } : {}),
               ...(remoteKind === 'rest' && sourceValues ? { source: sourceValues } : {}),
             } }
-          : { filePath };
+          : existing?.filePath === filePath
+            ? {} // inchangé : pas renvoyé, le serveur du fichier peut être coupé
+            : { filePath };
       const result = existing
         ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), ...where, ...payload })
         : isSource
