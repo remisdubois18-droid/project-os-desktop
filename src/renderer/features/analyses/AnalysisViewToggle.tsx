@@ -93,7 +93,7 @@ export function useAnalysisView(): AnalysisViewState {
   const [, setTick] = useState(0);
   const [failed, setFailed] = useState(false);
   const view = viewFor(prefs);
-  const ready = prefs !== null || q.error !== null;
+  const ready = prefs !== null || q.failed;
   const reload = q.reload;
 
   const apply = useCallback(

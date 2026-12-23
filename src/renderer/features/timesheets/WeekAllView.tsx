@@ -12,7 +12,7 @@ import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
 import { nonWorkedText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { Button } from '../../components/ui';
-import { calendarOf, cellText, DAY_SHORT, nextEnabledRow, otherUnitGridText, parseQuantity, rowTotal } from './model';
+import { calendarOf, cellText, DAY_SHORT, nextEnabledRow, otherUnitGridText, parseQuantity, rowTotal, WORKDAYS_UNREAD } from './model';
 import { lockedDays, refusalText } from './review';
 import {
   failedText,
@@ -209,6 +209,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
               {failedText(data.failed)}
             </p>
           )}
+          {projects.some((p) => p.calendars === null) && <p className="timesheets-note" role="note" data-timesheets="tous-jours-non-lus">{WORKDAYS_UNREAD}</p>}
           {noPerson ? (
             editable && (
               <p className="timesheets-note" role="note" data-timesheets="tous-sans-personne">

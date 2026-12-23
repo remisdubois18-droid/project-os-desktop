@@ -1,7 +1,9 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
 import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
+import { retryOf } from '../api/read-failures';
 import { hasSlowReads, retrySlowReads, SLOW_READ_MS } from '../api/read-loop';
+import { useFocusBack } from './focus-back';
 import { Sign, StatusIcon } from './icons';
 import { ErrorBoundary } from './error-boundary';
 
@@ -84,7 +86,41 @@ export function ErrorBanner({ error, title }: { error: ApiError | { message: str
           ))}
         </ul>
       )}
+      <RetryRead error={error} />
     </div>
+  );
+}
+
+/** « Réessayer » d'une erreur de lecture (RCI-03) ; rien pour un geste refusé ou une saisie à corriger. */
+function RetryRead({ error }: { error: object }) {
+  const retry = retryOf(error);
+  return retry ? <RetryButton error={error} retry={retry} /> : null;
+}
+
+function RetryButton({ error, retry }: { error: object; retry: () => void }) {
+  const [retried, setRetried] = useState<object | null>(null);
+  const box = useRef<HTMLParagraphElement>(null);
+  useFocusBack(box);
+  // Un nouvel échec est une autre erreur : le bouton redevient utilisable.
+  const retrying = retried === error;
+  return (
+    <p ref={box}>
+      <Button
+        size="sm"
+        aria-disabled={retrying}
+        onClick={() => {
+          if (retrying) return;
+          setRetried(error);
+          retry();
+        }}
+      >
+        Réessayer
+      </Button>
+      {/* Dans une alerte : muet, sinon le lecteur d'écran relit toute l'alerte. */}
+      <span className="small" aria-live="off">
+        {retrying ? ' Nouvel essai en cours…' : ''}
+      </span>
+    </p>
   );
 }
 
