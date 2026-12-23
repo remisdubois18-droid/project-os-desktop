@@ -384,11 +384,11 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 /* ---------------------------------------------------------------- Chantier U, U1 : retard visible (R1) */
 .overdue-tag { margin-left: 6px; font-weight: var(--weight-strong); }
 .overdue-tag-compact { padding: 0 6px; font-size: var(--size-small); }
-.kanban-card.is-overdue { border-left: 3px solid var(--danger); }
-.calendar-chip.is-overdue { background: var(--danger-soft); }
-.calendar-chip .overdue-word { color: var(--danger); font-weight: var(--weight-strong); }
-.timeline-bar.is-overdue { outline: 2px solid var(--danger); outline-offset: 1px; }
-.overdue-count { color: var(--danger); font-weight: var(--weight-strong); }
+.kanban-card.is-overdue { border-left: 3px solid var(--warning-accent); }
+.calendar-chip.is-overdue { background: var(--warning-soft); }
+.calendar-chip .overdue-word { color: var(--warning); font-weight: var(--weight-strong); }
+.timeline-bar.is-overdue { outline: 2px solid var(--warning-accent); outline-offset: 1px; }
+.overdue-count { color: var(--warning); font-weight: var(--weight-strong); }
 
 /* ---------------------------------------------------------------- Chantier U, U1 : notifications (R9) */
 .toasts-clear { align-self: flex-end; border: 1px solid var(--border-strong); background: var(--surface); border-radius: 999px; padding: 2px 10px; font-size: var(--size-small); cursor: pointer; color: var(--text-2); }
@@ -442,7 +442,6 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .sidebar-bottom .nav-item, .sidebar-customize { white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .markdown table { font-size: var(--size-small); }
 .markdown h2 { font-size: var(--size-title); }
-.cockpit-personal-bar { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
 .cockpit-card-new > * { outline: 2px dashed var(--info); outline-offset: 2px; }
 /* Icônes d'état (Q-22) : elles doublent un mot ; couleur d'état, alignées sur la première ligne. */
 .icon { vertical-align: -3px; }

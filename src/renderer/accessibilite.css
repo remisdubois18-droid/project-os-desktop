@@ -281,9 +281,6 @@ main.content,
     min-height: 32px;
     padding: 4px 10px;
   }
-  .cockpit-personal-bar {
-    margin: 4px 0 8px;
-  }
 }
 
 /* ---------- DSA-05 : rubrique affichée, à côté du nom du projet ---------- */

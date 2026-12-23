@@ -404,6 +404,10 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           >
             <Sign kind="menu" /> <span className="nav-toggle-label">Menu</span>
           </button>
+          {/* Frise : nom de l'application en tête de la barre de gauche (cadre.css) ; déjà dans le titre de la fenêtre pour un lecteur d'écran. */}
+          <span className="rail-brand" aria-hidden="true">
+            Project OS
+          </span>
           {/* Montré seulement au très grand zoom (accessibilite.css) : la liste s'ouvre alors sous lui. */}
           <button type="button" className="spaces-toggle" ref={partsToggleRef} aria-expanded={partsOpen} aria-controls="spaces-list" onClick={() => setPartsOpen((v) => !v)}>
             {SPACES.find((s) => s.key === space)?.label}
@@ -413,6 +417,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             {SPACES.map((s) => (
               <li key={s.key}>
                 <button type="button" className={s.key === space ? 'space-tab active' : 'space-tab'} aria-current={s.key === space ? 'true' : undefined} data-space={s.key} onClick={() => openSpace(s.key)}>
+                  <MenuIcon entryKey={`partie:${s.key}`} />
                   {s.label}
                 </button>
               </li>

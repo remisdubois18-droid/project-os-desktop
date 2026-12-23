@@ -164,7 +164,7 @@ test('panne d’onglet et de fiche, liens, corbeille, budget, pages vides, filtr
     await ouvrirProjet(page, 'Projet B');
     // Rouvert sur le premier onglet du projet, vu d'abord : l'absence de panne se lit sur un écran affiché.
     await expect(menuProjet(page).locator('[data-tab][aria-current="page"]')).toHaveAttribute('data-rubrique', 'Tableau de bord');
-    await expect(page.locator('[data-project-panel] [data-cockpit]').first()).toBeVisible();
+    await expect(page.locator('[data-project-panel] [data-cockpit]:not([hidden])').first()).toBeVisible();
     await expect(panne).toHaveCount(0);
     await ongletProjet(page, 'Actions', { exact: true });
     // Fiche en panne : une fenêtre qui se ferme, la liste reste derrière.

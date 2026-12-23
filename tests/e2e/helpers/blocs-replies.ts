@@ -29,7 +29,7 @@ export const deplierOutilsReunion = (page: Page): Promise<void> => deplier(page.
  */
 export async function deplierDetailTableauDeBord(page: Page): Promise<void> {
   const bloc = page.getByTestId('cockpit-voir-detail');
-  await page.locator('[data-cockpit]').first().waitFor();
+  await page.locator('[data-cockpit]:not([hidden])').first().waitFor();
   if ((await bloc.count()) === 1) await deplier(bloc);
 }
 /** Fiche d'un élément (NOV-17, ERG-03) : copier, modèle, automatismes et répétition sous « Plus d'options ». */

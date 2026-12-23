@@ -1,0 +1,88 @@
+/*
+ * Cadre de l'apparence « Frise » (choix du propriétaire du 23/12/2026) : une seule barre de gauche, grise et calme, et la page
+ * posée dessus comme une feuille blanche. Couche « accessibilite » (couches.css).
+ *
+ * Fenêtre large et assez haute, menu montré : les parties de l'application, la recherche et « Rappels » rejoignent la barre de
+ * gauche. Les deux navigations gardent leurs noms et leurs boutons ; `display: contents` range leurs éléments dans une même
+ * colonne, et `reading-flow` fait suivre l'ordre du clavier à ce que l'on voit. Fenêtre plus petite, grand zoom ou menu masqué :
+ * barre du haut, comme avant.
+ */
+.rail-brand { display: none; }
+.layout { background: var(--sidebar-bg); }
+.content { background: var(--surface); }
+
+/* Barre du haut (fenêtre plus petite) : les noms seuls, la place manque. */
+.layout :is(.space-tab, .reminders-button) > .icon-menu { display: none; }
+
+@media (min-width: 1200px) and (min-height: 700px) {
+  .layout:not(.nav-hidden) {
+    grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto auto auto auto auto;
+    reading-flow: grid-columns;
+  }
+  /* « Aller au contenu » est hors de la grille : il reste le premier arrêt du clavier. */
+  .layout:not(.nav-hidden) > .skip-link { reading-order: -1; }
+  .layout:not(.nav-hidden) :is(.spaces-bar, .spaces-list, .spaces-list > li, .sidebar) { display: contents; }
+  .layout:not(.nav-hidden) > .content {
+    grid-area: 1 / 2 / -1 / 3;
+    margin: 8px 8px 8px 0;
+    border-radius: var(--radius-lg);
+    box-shadow: 0 0 0 1px var(--card-border), var(--card-shadow);
+  }
+
+  /* Tête : nom de l'application, et le bouton qui masque la barre. */
+  .layout:not(.nav-hidden) .rail-brand {
+    display: flex; align-items: center; grid-area: 1 / 1; min-height: 32px; margin: 14px 12px 10px; padding-left: 9px;
+    color: var(--sidebar-text); font-size: var(--size-lead); font-weight: var(--weight-strong); letter-spacing: -0.01em;
+  }
+  .layout:not(.nav-hidden) .nav-toggle { grid-area: 1 / 1; justify-self: end; align-self: center; position: relative; margin: 4px 12px 0; padding: 5px 8px; border-color: transparent; color: var(--sidebar-muted); }
+  .layout:not(.nav-hidden) .nav-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .layout:not(.nav-hidden) .search-open-top { grid-area: 2 / 1; margin: 0 12px 8px; padding: 8px 9px; min-width: 0; width: auto; border-radius: var(--radius-btn); background: var(--surface); border-color: var(--card-border); font-size: var(--size-body); color: var(--sidebar-muted); }
+  .layout:not(.nav-hidden) .search-open-kbd { display: none; }
+
+  .layout:not(.nav-hidden) .nav-item { border-radius: 4px 8px 8px 4px; }
+
+  /* Parties de l'application : mêmes lignes que les entrées du menu. */
+  .layout:not(.nav-hidden) .space-tab,
+  .layout:not(.nav-hidden) .reminders-button {
+    display: flex; align-items: center; gap: 9px; margin: 0 12px; padding: 6px 9px; min-height: 32px; border: 1px solid transparent; border-radius: 4px 8px 8px 4px;
+    background: transparent; color: var(--sidebar-subtext); font-size: var(--size-body); font-weight: var(--weight-normal); text-align: left; box-shadow: none;
+  }
+  .layout:not(.nav-hidden) :is(.space-tab, .reminders-button) > .icon-menu { display: inline-block; flex: none; margin: 0 -1px 0 -2px; }
+  .layout:not(.nav-hidden) :is(.space-tab, .reminders-button):hover { background: var(--sidebar-hover); color: var(--sidebar-text); }
+  .layout:not(.nav-hidden) .space-tab.active { background: var(--sidebar-active); color: var(--sidebar-active-text); font-weight: var(--weight-strong); box-shadow: inset 3px 0 0 var(--sidebar-accent); }
+  /* Le trait et le fond suffisent ; les couleurs forcées de Windows les retirent : le soulignement y reste. */
+  @media not (forced-colors: active) {
+    .layout:not(.nav-hidden) .space-tab.active { text-decoration: none; }
+  }
+  .layout:not(.nav-hidden) .space-tab[data-space='journee'] { grid-area: 3 / 1; }
+  .layout:not(.nav-hidden) .space-tab[data-space='portefeuille'] { grid-area: 4 / 1; }
+  .layout:not(.nav-hidden) .space-tab[data-space='projet'] { grid-area: 5 / 1; }
+  .layout:not(.nav-hidden) .space-tab[data-space='studio'] { grid-area: 8 / 1; margin-top: 8px; }
+  .layout:not(.nav-hidden) .space-tab[data-space='parametres'] { grid-area: 9 / 1; }
+
+  /* « Rappels » : une ligne de la barre, son panneau s'ouvre à côté, par-dessus la page. */
+  .layout:not(.nav-hidden) > .reminders { position: relative; inset: auto; display: block; grid-area: 6 / 1; z-index: 40; }
+  .layout:not(.nav-hidden) .reminders-button { width: calc(100% - 24px); }
+  .layout:not(.nav-hidden) .reminders-count { margin-left: auto; }
+  .layout:not(.nav-hidden) .reminders-panel { top: 0; right: auto; left: calc(100% + 4px); max-height: min(70vh, 640px); }
+
+  /* Menu de la partie ouverte : seul à défiler. */
+  .layout:not(.nav-hidden) .sidebar > :is(.sidebar-project, .sidebar-nav:not(.sidebar-bottom)) {
+    grid-area: 7 / 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sidebar-border) transparent;
+    margin: 10px 4px 0 12px; padding: 10px 8px 0 0; border-top: 1px solid var(--sidebar-border); color: var(--sidebar-text);
+  }
+  .layout:not(.nav-hidden) .sidebar-bottom { grid-area: 10 / 1; margin: 0 12px; padding: 0; border: 0; color: var(--sidebar-text); }
+  .layout:not(.nav-hidden) .sidebar-ws { grid-area: 11 / 1; margin: 8px 12px 0; padding: 8px 9px 0; border-top: 1px solid var(--sidebar-border); }
+  .layout:not(.nav-hidden) .sidebar-ws-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .layout:not(.nav-hidden) .sidebar-ws-name { font-size: var(--size-body); color: var(--sidebar-text); }
+  .layout:not(.nav-hidden) .sidebar-footer { grid-area: 12 / 1; margin: 0 12px 10px; padding: 0 9px; border: 0; gap: 0; }
+}
+
+/* « Bloquée » : la main et le mot ne se touchent pas. */
+.badge > .sign-blocked { margin-right: 4px; }
+
+/* Menu : texte calme, l'entrée ouverte seule en gras. */
+.nav-item:not(.active) { font-weight: var(--weight-normal); color: var(--sidebar-subtext); }
+.nav-item:not(.active):hover { color: var(--sidebar-text); }
+.project-space.open > .nav-item { font-weight: var(--weight-strong); color: var(--sidebar-text); }
+.project-menu-name { font-weight: var(--weight-strong); }
