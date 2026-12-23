@@ -78,7 +78,8 @@ fonctionne sans réseau.
   la sauvegarde de l’espace est refusée (une pièce abîmée n’est jamais enregistrée comme bonne).
 - **Originaux des pièces jointes.** L’application garde pour elle l’original de chaque pièce ajoutée, **chiffré**, pour pouvoir
   le remettre. La pièce elle-même reste lisible à sa place, et Word peut l’ouvrir. Quand un autre programme doit lire
-  l’original, il en reçoit une copie sur ce poste, retirée à la fin du geste. Deux limites : les originaux d’avant cette
+  l’original, il en reçoit une copie dans le dossier temporaire de ce poste, retirée à la fin du geste. Un original abîmé n’empêche
+  pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Deux limites : les originaux d’avant cette
   version, ou venus d’une sauvegarde restaurée, ne sont pas encore chiffrés ; dans un espace **sans mot de passe**, la clé
   se lit dans l’espace, et ces fichiers ne sont protégés que par les droits du dossier.
 - **Ouverture rapide, quel que soit le volume.** À l’ouverture, l’application regarde seulement si chaque

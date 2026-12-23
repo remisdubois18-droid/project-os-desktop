@@ -261,11 +261,13 @@ La première peut être coupée en deux : le magasin et les contenus d'origine d
 attend l'arrivée dans `main` de la deuxième demande de `partage-coupe`.
 
 **État** : la première moitié de la demande 1 est écrite. Elle couvre le module, la clé, le format, la table, l'effacement, la sauvegarde et les
-contenus d'origine des pièces jointes. Trois limites jusqu'à la suite :
+contenus d'origine des pièces jointes. Limites jusqu'à la suite :
 
 - Les contenus déjà là restent en clair jusqu'au passage (demande 2) ; ceux qu'une restauration pose aussi.
 - Un contenu gardé à cause d'un désaccord entre la table et les colonnes l'est sans rien dire. L'écran qui le montre vient avec la demande 2.
 - Un contenu chiffré que la base ne cite plus reste à sa place et n'entre pas dans une sauvegarde : son empreinte n'est plus connue.
+- Un original abîmé est nommé à la fin d'une sauvegarde faite à la main. Une sauvegarde programmée n'en note que le nombre, au Journal.
+- Une copie prêtée demande de la place sur le disque du dossier temporaire, autant que le fichier.
 
 | Demande | Contenu | L'application après |
 |---|---|---|

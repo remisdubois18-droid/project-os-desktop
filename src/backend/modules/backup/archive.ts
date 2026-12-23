@@ -251,29 +251,31 @@ type ArchivedFile = { rel: string; source: EntrySource; size: number; mtime: Dat
 const fromDisk = (rel: string, path: string, { size, mtime }: { size: number; mtime: Date }): ArchivedFile => ({ rel, source: { kind: 'file', path, size }, size, mtime });
 const fromKept = (contents: KeptContents, rel: string, sha256: string, { size, mtime }: { size: number; mtime: Date }): ArchivedFile => ({ rel, source: { kind: 'blocks', size, read: () => contents.blocks(sha256) }, size, mtime, sha256 });
 
+/** Empreintes des contenus que la base cite (D-500), relevées dans le même pas que l'instantané. Base d'avant : aucune, tout est en clair. */
+const citedContents = (db: Db): string[] =>
+  tableExists(db, STORED_CONTENTS_TABLE) ? db.all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} ORDER BY sha256`).map((r) => r.sha256).filter((sha256) => SHA256_HEX.test(sha256)) : [];
+
 /**
- * Contenus chiffrés que la base cite (D-500), sous le nom d'avant : `files/.contents/<empreinte>`. Ils sont écrits en clair dans l'archive,
- * elle-même chiffrée : le format ne change pas, et un contenu présent ailleurs n'y est qu'une fois. Relus d'abord en entier : un contenu
- * abîmé reste à sa place et n'empêche pas de sauvegarder le reste. Ce que la base ne cite pas n'a plus d'empreinte connue : il ne part pas.
+ * Contenus cités, sous le nom d'avant : `files/.contents/<empreinte>`. Ils sont écrits en clair dans l'archive, elle-même chiffrée : le
+ * format ne change pas, et un contenu présent ailleurs n'y est qu'une fois. Relus d'abord en entier, sauf ceux de `whole`, qui viennent de
+ * l'être : un contenu abîmé reste à sa place, est rendu dans `damaged`, et n'empêche pas de sauvegarder le reste. Un contenu chiffré que la
+ * base ne cite pas n'a plus d'empreinte connue : il ne part pas. Rien n'est lu dans la base, qui a pu être fermée.
  */
-function* keptFiles(db: Db, already: ReadonlySet<string>): Generator<void, ArchivedFile[]> {
-  const contents = keptContentsOf(db);
-  if (contents === null || !tableExists(db, STORED_CONTENTS_TABLE)) return [];
-  const out: ArchivedFile[] = [];
-  for (const { sha256 } of db.all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} ORDER BY sha256`)) {
-    const rel = keptName(sha256);
-    const found = already.has(rel) || !SHA256_HEX.test(sha256) ? null : contents.find(sha256);
-    if (found === null) continue;
+function* keptFiles(contents: KeptContents, cited: readonly string[], whole: ReadonlySet<string>): Generator<void, { files: ArchivedFile[]; damaged: string[] }> {
+  const files: ArchivedFile[] = [];
+  const damaged: string[] = [];
+  for (const sha256 of cited) {
     try {
-      for (const _ of contents.blocks(sha256)) yield;
+      if (!whole.has(sha256)) for (const _ of contents.blocks(sha256)) yield;
+      const found = contents.find(sha256);
+      if (found !== null) files.push(fromKept(contents, keptName(sha256), sha256, found));
     } catch (e) {
-      // Effacé entre-temps, ou abîmé.
-      if (isAltered(e) || (PosError.is(e) && e.code === 'NOT_FOUND')) continue;
-      throw e;
+      if (isAltered(e)) damaged.push(sha256);
+      // Absent : la pièce elle-même est contrôlée à part.
+      else if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
     }
-    out.push(fromKept(contents, rel, sha256, found));
   }
-  return out;
+  return { files, damaged };
 }
 
 /* ------------------------------------------------------------------ Création */
@@ -316,8 +318,8 @@ export interface CreateArchiveInput {
   settled?: () => Promise<void>;
   /** L'instantané de la base vient d'être pris, dans le même pas synchrone. */
   onSnapshot?: () => void;
-  /** Sauvegarde publiée : chemins de tout ce qu'elle contient, et de ce qui a été pris dans un dossier de projet. */
-  onWritten?: (paths: { all: ReadonlySet<string>; fromFolders: ReadonlySet<string> }) => void;
+  /** Sauvegarde publiée : chemins de tout ce qu'elle contient, de ce qui a été pris dans un dossier de projet ; originaux abîmés, laissés. */
+  onWritten?: (paths: { all: ReadonlySet<string>; fromFolders: ReadonlySet<string>; damaged: readonly string[] }) => void;
 }
 
 /** Message de sauvegarde : documents du dossier partagé de l'entreprise, absents de l'archive (P4B). */
@@ -431,11 +433,12 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     const orphans = (input.pendingMigrations?.length ?? 0) > 0 ? new Set<string>() : orphanPaths(input.db, input.directory);
     // Dossiers de projet (D-485) : leurs fichiers entrent sous le chemin qu'ils auraient dans l'Espace de travail.
     const inFolders = new Set(folders?.files.map((f) => f.rel));
-    const inWorkspace = listManagedFiles(input.directory, orphans).filter((f) => !inFolders.has(f.rel)).map((f) => fromDisk(f.rel, f.abs, statSync(f.abs)));
     const contents = keptContentsOf(input.db);
-    const files: ArchivedFile[] = [
-      ...(yield* keptFiles(input.db, new Set(inWorkspace.map((f) => f.rel)))),
-      ...inWorkspace,
+    const cited = contents === null ? [] : citedContents(input.db);
+    // Un contenu cité, chiffré ou en clair, est lu à travers le magasin : jamais une copie abîmée prise telle quelle.
+    const throughStore = new Set(cited.map(keptName));
+    const others: ArchivedFile[] = [
+      ...listManagedFiles(input.directory, orphans).filter((f) => !inFolders.has(f.rel) && !throughStore.has(f.rel)).map((f) => fromDisk(f.rel, f.abs, statSync(f.abs))),
       ...(folders?.files.map((f) => (f.kept === undefined ? fromDisk(f.rel, f.abs, f) : fromKept(contents!, f.rel, f.kept, f))) ?? []),
     ];
     let meta: Record<string, string>;
@@ -469,7 +472,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       required = requiredFiles(snap, sharedFolder !== null);
       meta = readMeta(snap);
       migrations = readMigrations(snap);
-      summary = summarize(snap, files.length);
+      summary = summarize(snap, others.length);
     } finally {
       snap.close();
     }
@@ -486,6 +489,11 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         : null;
     const wsManifest = ManifestSchema.parse(JSON.parse(wsManifestRaw.toString('utf8')));
     yield;
+
+    progress('Contrôle des originaux des pièces jointes', 0, 0, null);
+    const kept = contents === null ? { files: [], damaged: [] } : yield* keptFiles(contents, cited, new Set(folders?.files.flatMap((f) => f.kept ?? [])));
+    const files: ArchivedFile[] = [...kept.files, ...others];
+    summary = { ...summary, files: files.length };
 
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
     const dbSize = statSync(snapshot).size;
@@ -589,7 +597,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         reread.close();
       }
       const published = input.publish ? input.publish(zipPath, destination) : (renameWithRetrySync(zipPath, destination), destination);
-      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders });
+      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged: kept.damaged });
       return toInfo(published, manifest, enc !== null);
     } finally {
       writer.close();

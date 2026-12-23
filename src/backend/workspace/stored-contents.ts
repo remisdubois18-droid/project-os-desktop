@@ -3,7 +3,7 @@
  * tiennent par des déclencheurs posés dans leur propre migration (`citationTriggers`) : aucune écriture ne peut l'oublier.
  *
  * Un contenu n'est retiré que si cette table **et** toutes les colonnes d'empreinte de la base ne le citent plus. En cas de désaccord, il est
- * gardé et montré : une citation oubliée ne doit jamais coûter une ancienne version.
+ * gardé : une citation oubliée ne doit jamais coûter une ancienne version.
  */
 import { quoteIdent, type Db } from '../db/sqlite';
 

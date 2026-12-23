@@ -2,11 +2,11 @@
  * Contenus gardés par l'application, chiffrés (D-500), à travers l'application : rien de lisible dans l'Espace de travail, clé changée,
  * effacement, sauvegardes, contenu abîmé, copies prêtées. Le format seul est essayé dans `magasin-chiffre.test.ts`.
  */
-import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import fs, { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { basename, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { readArchiveManifest } from '../../src/backend/modules/backup/archive';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
@@ -26,7 +26,7 @@ let env: TestEnv;
 let app: BackendApp;
 let dir: string;
 
-const source = (name: string, text: string) => {
+const source = (name: string, text: string | Buffer) => {
   mkdirSync(join(env.root, 'recu'), { recursive: true });
   const path = join(env.root, 'recu', name);
   writeFileSync(path, text);
@@ -36,7 +36,7 @@ const kept = (a = app) => fichierGarde(a.requireSession(), SHA);
 const read = (a = app, sha256 = SHA) => lire(keptContentsOf(a.requireSession().db)!, { sha256 });
 const store = () => readdirSync(join(dir, 'files', '.contents')).sort();
 /** Projet avec une pièce jointe de réunion. */
-async function project(name: string, text = TEXT, a = app) {
+async function project(name: string, text: string | Buffer = TEXT, a = app) {
   const id = (await a.call('projects.create', { name, methodKey: 'builtin.simple' })).id;
   const { meeting } = await a.call('meetings.schedule', { projectId: id, title: 'Copil', date: '2026-10-12' });
   const piece = await a.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: source(`${TITLE}.txt`, text) });
@@ -115,6 +115,11 @@ describe('rien de lisible', () => {
     expect(existsSync(seen[0]!)).toBe(false);
     await expect(ctx!.files.lend(ref, async (path) => (seen.push(path), Promise.reject(new Error('geste coupé'))))).rejects.toThrow('geste coupé');
     expect(existsSync(seen[2]!)).toBe(false);
+    const full = vi.spyOn(fs, 'mkdtempSync').mockImplementation(() => {
+      throw Object.assign(new Error('plein'), { code: 'ENOSPC' });
+    });
+    await expect(ctx!.files.lend(ref, async () => 'lu')).rejects.toMatchObject({ code: 'STORAGE', message: expect.stringContaining('dossier temporaire') as unknown });
+    full.mockRestore();
     const before = lentDirs().length;
     await app.call('workspace.close');
     expect(lentDirs().length).toBe(before - 1);
@@ -180,17 +185,74 @@ describe('sauvegardes', () => {
     }
   });
 
-  it('un contenu abîmé n’est jamais rendu ni sauvegardé, il est gardé, et la sauvegarde aboutit', async () => {
+  it('un contenu abîmé n’est jamais rendu ni sauvegardé, il est gardé, nommé, et la sauvegarde aboutit', async () => {
     const p = await project('École');
     damage(kept());
     expect(() => read()).toThrow(expect.objectContaining({ code: 'WORKSPACE_INVALID', message: 'Ce contenu est abîmé dans l’Espace de travail : il n’est pas rendu.' }));
     const archive = join(env.root, 'sauvegarde.posbackup');
-    await app.call('backup.create', { destination: archive, password: PW });
+    expect((await app.call('backup.create', { destination: archive, password: PW })).damagedOriginals).toEqual([`${TITLE}.txt`]);
+    // Le Journal n'en garde que le nombre : un nom y survivrait à l'effacement de la pièce.
+    const [event] = await app.call('history.list', { limit: 1 });
+    expect(event).toMatchObject({ action: 'backup.created', data: { damagedOriginals: 1 } });
+    expect(JSON.stringify(event!.data)).not.toContain(TITLE);
     expect((await entries(archive)).map((e) => e.path)).not.toContain(`files/.contents/${SHA}`);
     expect(existsSync(kept())).toBe(true);
     // Ajoutée de nouveau, la même pièce répare le contenu.
     await app.call('meetings.addAttachment', { meetingId: p.meetingId, sourcePath: source('encore.txt', TEXT) });
     expect(read()).toBe(TEXT);
+    // Coupé, il est abîmé aussi, jamais dit absent.
+    chmodSync(kept(), 0o644);
+    writeFileSync(kept(), readFileSync(kept()).subarray(0, -20));
+    expect(() => read()).toThrow(expect.objectContaining({ code: 'WORKSPACE_INVALID' }));
+    expect((await app.call('backup.create', { destination: join(env.root, 'autre.posbackup'), password: PW })).damagedOriginals?.sort()).toEqual([`${TITLE}.txt`, 'encore.txt']);
+  });
+
+  it('projet rangé dans son dossier, original abîmé : la pièce vient du dossier, la sauvegarde aboutit et se restaure', async () => {
+    const id = (await app.call('projects.create', { name: 'École', methodKey: 'builtin.simple' })).id;
+    const folder = join(env.root, 'entreprise', 'École');
+    mkdirSync(folder, { recursive: true });
+    await app.call('projectfolder.move', { projectId: id, folderPath: folder });
+    const { meeting } = await app.call('meetings.schedule', { projectId: id, title: 'Copil', date: '2026-10-12' });
+    await app.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: source(`${TITLE}.txt`, TEXT) });
+    damage(kept());
+    const archive = join(env.root, 'sauvegarde.posbackup');
+    const info = await app.call('backup.create', { destination: archive, password: PW });
+    expect(info.damagedOriginals).toEqual([`${TITLE}.txt`]);
+    expect(info.projectFolders).toMatchObject([{ taken: true, missing: [] }]);
+    const other = env.makeApp({ settingsDir: join(env.root, randomUUID()) });
+    const directory = join(env.root, 'restaure');
+    await other.call('backup.restore', { path: archive, password: PW, directory });
+    await other.call('workspace.open', { directory, password: PW });
+    const [piece] = (await other.call('meetings.get', { meetingId: meeting.id })).attachments;
+    expect(readFileSync(piece!.absolutePath, 'utf8')).toBe(TEXT);
+  });
+
+  it('un contenu d’avant, en clair et abîmé, réparé par un nouvel ajout : c’est le bon qui est sauvegardé, le clair est parti', async () => {
+    const p = await project('École');
+    rmSync(kept(), { force: true });
+    writeFileSync(join(dir, 'files', '.contents', SHA), `${TEXT.slice(0, -1)}!`, { mode: 0o400 });
+    const archive = join(env.root, 'abime.posbackup');
+    expect((await app.call('backup.create', { destination: archive, password: PW })).damagedOriginals).toHaveLength(1);
+    await app.call('meetings.addAttachment', { meetingId: p.meetingId, sourcePath: source('encore.txt', TEXT) });
+    expect(store()).toEqual([basename(kept())]);
+    const good = join(env.root, 'bon.posbackup');
+    expect((await app.call('backup.create', { destination: good, password: PW })).damagedOriginals).toBeUndefined();
+    expect((await entries(good)).find((e) => e.path === `files/.contents/${SHA}`)?.sha256).toBe(SHA);
+  });
+
+  it('Espace de travail fermé à tout moment de la sauvegarde : elle aboutit, contenus compris', async () => {
+    const big = randomBytes(5 * 1024 * 1024);
+    await project('École', big);
+    const sha = createHash('sha256').update(big).digest('hex');
+    for (const turns of [0, 3, 12, 40]) {
+      const archive = join(env.root, `fermee-${turns}.posbackup`);
+      const running = app.call('backup.create', { destination: archive, password: PW });
+      for (let i = 0; i < turns; i += 1) await new Promise((r) => setImmediate(r));
+      await app.call('workspace.close');
+      await running;
+      expect((await entries(archive)).find((e) => e.path === `files/.contents/${sha}`)?.sha256, `${turns} tours`).toBe(sha);
+      await app.call('workspace.open', { directory: dir, password: PW });
+    }
   });
 
   it('la copie faite avant un changement de version contient les contenus', async () => {
