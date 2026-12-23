@@ -9,8 +9,8 @@ import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { ADOPT_LINES, CLEAR_FORMER_LINES, COMPARE, COPY_HELP, COPY_LEAD, COPY_TITLE, copyLine, formerLine, holderLine, LATE, lostLine, OPENER_PROBLEMS, othersLines, SET_ASIDE, takenAwayLines, UPDATE_NOW } from './copy-texts';
-import { SHARE, WAITING } from './share-texts';
+import { ADOPT_LINES, CLEAR_FORMER_LINES, COMPARE, COPY_HELP, COPY_LEAD, COPY_TITLE, copyLine, formerLine, holderLine, LATE, lostLine, OPEN_FIRST, OPEN_THIS, OPENER_PROBLEMS, othersLines, RESTORE_DROPS_PASSWORD, RESTORE_UNKNOWN_LINES, SET_ASIDE, takenAwayLines, UPDATE_NOW } from './copy-texts';
+import { DROPPED, NOT_SHARED, SHARE, WAITING } from './share-texts';
 import { ShareProjectDialog } from './ShareProjectDialog';
 
 const REFRESH_MS = 5_000;
@@ -45,12 +45,16 @@ export function ProjectCopyPart({ projectId, onCompare }: { projectId: string; o
     if (await askConfirm({ title: 'Retirer les anciennes copies ?', message: CLEAR_FORMER_LINES.join('\n'), confirmLabel: 'Retirer les anciennes copies', cancelLabel: 'Annuler' })) await run(() => call('projectcopy.clearFormer', { projectId }));
   };
 
+  const c = q.data;
   const settleOpener = async (action: 'adoptKey' | 'restoreKey') => {
     if (action === 'adoptKey' && !(await askConfirm({ title: 'Utiliser le fichier du dossier ?', message: ADOPT_LINES.join('\n'), confirmLabel: 'Utiliser celui du dossier', cancelLabel: 'Annuler', danger: false }))) return;
+    if (action === 'restoreKey' && c?.keyRefusal === 'unknown') {
+      const lines = [...RESTORE_UNKNOWN_LINES, ...(c.sharing.password ? [RESTORE_DROPS_PASSWORD] : []), SET_ASIDE];
+      if (!(await askConfirm({ title: 'Remettre le bon fichier ?', message: lines.join('\n'), confirmLabel: 'Remettre le bon fichier', cancelLabel: 'Annuler' }))) return;
+    }
     await run(() => call(`projectcopy.${action}`, { projectId }));
   };
 
-  const c = q.data;
   if (!c || c.status === 'none') return <ErrorBanner error={q.error} />;
   const problem = c.keyRefusal === null ? null : OPENER_PROBLEMS[c.keyRefusal];
   const acknowledge = (what: 'others' | 'lost', label: string) => (
@@ -78,8 +82,16 @@ export function ProjectCopyPart({ projectId, onCompare }: { projectId: string; o
       {problem && (
         <div className="banner banner-warning" role="status">
           <p>
-            {problem.line} {problem.action === 'restoreKey' && SET_ASIDE}
+            {problem.line} {problem.action === 'restoreKey' && c.keyRefusal !== 'unknown' && SET_ASIDE}
           </p>
+          {c.keyRefusal === 'unknown' && (
+            <>
+              <p>{OPEN_FIRST}</p>
+              <Button size="sm" disabled={busy} onClick={onCompare}>
+                {OPEN_THIS}
+              </Button>{' '}
+            </>
+          )}
           {problem.action && (
             <Button size="sm" disabled={busy} onClick={() => void settleOpener(problem.action!)}>
               {problem.label}
@@ -127,6 +139,17 @@ export function ProjectCopyPart({ projectId, onCompare }: { projectId: string; o
         )}
       </p>
       {c.sharing.waiting && c.waiting?.cause !== 'otherFolder' && c.keyRefusal === null && <p role="status">{WAITING}</p>}
+      {c.sharing.dropped && (
+        <div className="banner banner-warning" role="status" data-testid="project-password-dropped">
+          <p>{DROPPED}</p>
+          <Button size="sm" disabled={busy} onClick={() => setSharing(true)}>
+            Choisir un nouveau mot de passe…
+          </Button>{' '}
+          <Button size="sm" disabled={busy} onClick={() => void run(() => call('projectcopy.acknowledge', { projectId, what: 'password' }))}>
+            {NOT_SHARED}
+          </Button>
+        </div>
+      )}
       {sharing && <ShareProjectDialog projectId={projectId} hasPassword={c.sharing.password} onClose={() => setSharing(false)} onDone={reload} />}
       {c.formerFiles > 0 && (
         <p>

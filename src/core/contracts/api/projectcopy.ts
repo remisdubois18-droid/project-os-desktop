@@ -3,7 +3,7 @@
  * `src/core/contracts/project-copy.ts`. Propre au poste : jamais dans le fichier d'un projet, ni au Journal.
  */
 import { z } from 'zod';
-import { folderChoiceSchema, folderProofShape, type FolderOpened, type FolderProject, type FolderTaken, type ProjectCopyState } from '../project-copy';
+import { folderChoiceSchema, folderProofShape, type FolderOpened, type FolderProject, type FolderTaken, type ProjectCopyState, type ProjectKeysReport } from '../project-copy';
 import { idSchema, type ModuleApi } from './common';
 
 const project = z.strictObject({ projectId: idSchema });
@@ -22,8 +22,8 @@ export const projectcopyParams = {
   'projectcopy.update': project,
   /** La personne quitte ce projet : s'il a changé, sa copie part en fond. */
   'projectcopy.leave': project,
-  /** Avis lu : plus signalé. `others` : copies d'un autre état et autre passage ; `lost` : dernière copie disparue. Aucun fichier n'est touché. */
-  'projectcopy.acknowledge': project.extend({ what: z.enum(['others', 'lost']) }),
+  /** Avis lu : plus signalé. `others` : copies d'un autre état et autre passage ; `lost` : dernière copie disparue ; `password` : mot de passe parti avec un renouvellement, que la personne ne remet pas. Aucun fichier n'est touché. */
+  'projectcopy.acknowledge': project.extend({ what: z.enum(['others', 'lost', 'password']) }),
   /** Reprend la clé trouvée dans le dossier, plus récente que cet Espace de travail (`keyRefusal: 'ahead'`). */
   'projectcopy.adoptKey': project,
   /** Met de côté le fichier de clé étranger ou abîmé, sans le détruire, et remet le bon. */
@@ -34,6 +34,10 @@ export const projectcopyParams = {
   'projectcopy.setPassword': newPassword,
   /** « Changer la clé du projet » : les copies à venir se ferment avec elle, et une nouvelle est déposée. `password` : le nouveau, ou aucun. */
   'projectcopy.changeKey': newPassword,
+  /** Clé des projets : projets qui perdraient leur mot de passe, et suite du dernier renouvellement. D'après la base seule. */
+  'projectcopy.keys': z.strictObject({}),
+  /** Avis lu : les projets tenus par un autre Espace de travail ne sont plus nommés dans la suite du renouvellement. */
+  'projectcopy.keysSeen': z.strictObject({}),
   /** Dossier montré par la personne : à quel projet il est, et comment il s'ouvre. Rien n'est déchiffré ni écrit. */
   'projectcopy.look': shown,
   /** Ouvre ce dossier avec la preuve donnée, et relit ses copies. N'écrit rien, ni dans la base ni dans le dossier. */
@@ -57,6 +61,8 @@ export interface ProjectcopyResults {
   'projectcopy.clearFormer': ProjectCopyState;
   'projectcopy.setPassword': ProjectCopyState;
   'projectcopy.changeKey': ProjectCopyState;
+  'projectcopy.keys': ProjectKeysReport;
+  'projectcopy.keysSeen': ProjectKeysReport;
   'projectcopy.look': FolderProject;
   'projectcopy.open': FolderOpened;
   'projectcopy.take': FolderTaken;
