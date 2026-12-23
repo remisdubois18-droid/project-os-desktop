@@ -9,9 +9,8 @@
  * `readOnly` : version figée, mise en lecture seule, jamais écrite par-dessus une version existante.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, read, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from './fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readAsync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, withReadFd, writeFileSync } from './fs';
 import { open, rm } from 'node:fs/promises';
-import { promisify } from 'node:util';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isTransientFsError } from '../../core/backup/errors';
 import { PosError } from '../../core/contracts/errors';
@@ -136,8 +135,6 @@ export function writeFileAtomic(target: string, content: Uint8Array | string, op
 
 /** Taille des morceaux lus et écrits par `copyFileAtomic`. */
 const COPY_CHUNK = 1024 * 1024;
-/** Lecture asynchrone d'un descripteur reçu, à une position explicite (`copyFileAtomic`, option `sourceFd`). */
-const readFdAt = promisify(read);
 
 const conflict = (target: string) => new PosError('CONFLICT', 'Un fichier existe déjà à cet emplacement : rien n’a été remplacé.', { target });
 
@@ -197,17 +194,13 @@ export async function copyFileAtomic(source: string, target: string, opts: CopyF
     if (presentSync(target)) throw conflict(target);
     const hash = createHash('sha256');
     let size = 0;
-    const sourceFd = opts.sourceFd;
-    // Source ouverte ici seulement sans `sourceFd` (et fermée ici) ; un descripteur reçu est lu depuis 0 et laissé ouvert.
-    const input = sourceFd === undefined ? await open(source, 'r') : null;
-    const readChunk = (buf: Buffer, position: number) => (input ? input.read(buf, 0, buf.length, null) : readFdAt(sourceFd!, buf, 0, buf.length, position));
-    try {
+    const copyFrom = async (input: number): Promise<void> => {
       const output = await open(temp, 'wx');
       created = true;
       try {
         const buf = Buffer.allocUnsafe(COPY_CHUNK);
         for (;;) {
-          const { bytesRead } = await readChunk(buf, size);
+          const bytesRead = await readAsync(input, buf, size);
           if (bytesRead === 0) break;
           size += bytesRead;
           if (opts.maxBytes !== undefined && size > opts.maxBytes) {
@@ -222,9 +215,10 @@ export async function copyFileAtomic(source: string, target: string, opts: CopyF
       } finally {
         await output.close();
       }
-    } finally {
-      await input?.close();
-    }
+    };
+    // Source ouverte ici seulement sans `sourceFd` (et fermée ici) ; un descripteur reçu est lu depuis 0 et laissé ouvert.
+    if (opts.sourceFd === undefined) await withReadFd(source, copyFrom);
+    else await copyFrom(opts.sourceFd);
     const sha256 = hash.digest('hex');
     if (opts.beforePublish && !(await opts.beforePublish({ size, sha256, temp }))) {
       removeTemporary(temp);

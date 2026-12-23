@@ -5,9 +5,11 @@
  * Un contenu est désigné par son empreinte, ou par le nom que les lignes de la base lui donnent : `files/.contents/<empreinte>`. Ce nom
  * n'est pas un chemin à ouvrir : le fichier est chiffré, sous un autre nom.
  */
+import { basename } from 'node:path';
 import { SHA256_HEX } from '../../core/contracts/capture';
 import { PosError } from '../../core/contracts/errors';
 import type { Db } from '../db/sqlite';
+import { keptAt } from '../util/kept-files';
 import { CONTENTS_DIR } from './layout';
 import { contentUse } from './stored-contents';
 
@@ -21,6 +23,24 @@ export interface KeptContents {
    * du poste (`util/private-dir.ts`), jamais dans l'Espace de travail.
    */
   lend<T>(content: { sha256: string; fileName: string }, use: (path: string) => Promise<T>): Promise<T>;
+  /**
+   * Copies en clair de plusieurs contenus, le temps de `use`, chacune à son chemin `rel` (séparateurs « / ») sous la racine donnée. `unread` :
+   * les `rel` dont le contenu est absent ou abîmé, sans copie.
+   */
+  lendTree<T>(contents: readonly { sha256: string; rel: string }[], use: (root: string, unread: readonly string[]) => Promise<T>): Promise<T>;
+  /**
+   * Copie en clair, en lecture seule, à ouvrir avec le logiciel du poste. Nul ne sait quand il a fini : elle reste dans le dossier privé du
+   * poste jusqu'à la fermeture ou au verrouillage de l'Espace de travail. La même copie sert tant qu'elle est intacte.
+   */
+  copyToOpen(content: { sha256: string; fileName: string }): Promise<string>;
+  /** Dossier privé du poste, retiré avec les copies prêtées : pour un fichier provisoire en clair. */
+  privateDir(): string;
+  /** Vrai si un fichier porte ce contenu, même abîmé. */
+  holds(sha256: string): boolean;
+  /** Range un contenu sans rendre la main. Déjà rangé et entier, il n'est pas récrit. Rend vrai si le contenu n'y était pas du tout. */
+  put(content: { sha256: string; size: number }, from: { bytes: Buffer } | { path: string }): boolean;
+  /** Chemin par lequel un lecteur de l'application lit ce contenu (`util/kept-files.ts`) ; un autre programme n'y trouve rien. */
+  pathOf(sha256: string, fileName: string): string;
   /** Retire le contenu. L'appelant a vérifié que plus rien ne le cite (`contentUse`). */
   remove(sha256: string): 'removed' | 'left' | 'none';
   /** Fermeture ou verrouillage : les copies prêtées partent, plus rien n'est prêté. */
@@ -38,8 +58,28 @@ export const keptContentsOf = (db: Db): KeptContents | null => stores.get(db) ??
  */
 export const removeUnusedContent = (db: Db, sha256: string): 'removed' | 'left' | 'none' => (SHA256_HEX.test(sha256) && contentUse(db, sha256) === 'free' ? (keptContentsOf(db)?.remove(sha256) ?? 'none') : 'none');
 
+/** Le contenu gardé de cet Espace de travail que désigne `path` (`KeptContents.pathOf`), ou `null` : un fichier ordinaire. */
+function contentAt(db: Db, path: string): { contents: KeptContents; sha256: string; fileName: string } | null {
+  const contents = keptContentsOf(db), place = keptAt(path), fileName = basename(path);
+  return contents === null || place === null || contents.pathOf(place.sha256, fileName) !== path ? null : { contents, sha256: place.sha256, fileName };
+}
+/** `path`, ou, s'il désigne un contenu gardé, une copie en clair à ouvrir avec le logiciel du poste. */
+export async function realFileToOpen(db: Db, path: string): Promise<string> {
+  const kept = contentAt(db, path);
+  return kept === null ? path : kept.contents.copyToOpen(kept);
+}
+/** `use` reçoit un vrai fichier : `path`, ou, s'il désigne un contenu gardé, une copie en clair retirée ensuite. */
+export async function withRealFile<T>(db: Db, path: string, use: (path: string) => Promise<T>): Promise<T> {
+  const kept = contentAt(db, path);
+  return kept === null ? use(path) : kept.contents.lend(kept, use);
+}
+
 /** `e` : le contenu lu est abîmé, ou vient d'un autre Espace de travail (et non absent, ou d'une version plus récente). */
-export const isAltered = (e: unknown): boolean => PosError.is(e) && ['altered', 'otherKey'].includes((e.details as { reason?: string } | undefined)?.reason ?? '');
+export const isAltered = (e: unknown): boolean => ['altered', 'otherKey'].includes(reasonOf(e));
+/** Le contenu est là, mais le système n'a pas pu le lire : droits, disque, fichier retenu par un autre programme. */
+export const UNREADABLE = 'unreadable';
+export const isUnreadable = (e: unknown): boolean => reasonOf(e) === UNREADABLE;
+const reasonOf = (e: unknown): string => (PosError.is(e) ? (e.details as { reason?: string } | undefined)?.reason : undefined) ?? '';
 
 /** Vrai si le contenu, présent, se lit en entier. La main est rendue entre deux blocs. */
 export async function isWhole(contents: KeptContents, sha256: string): Promise<boolean> {

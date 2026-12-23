@@ -14,6 +14,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { contenusGardes } from './helpers/magasin';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
@@ -81,7 +82,9 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await expect(tpl.locator('.documents-ok')).toContainText('Tous les champs sont reliés à des données de la méthode');
     await tpl.getByRole('button', { name: 'Publier la version 1' }).click();
     await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
-    expect(docxUnder(join(wsDir, 'files', 'documents'))).toHaveLength(1);
+    // Le modèle est gardé chiffré : aucun fichier Word dans l'Espace de travail (D-500).
+    expect(docxUnder(join(wsDir, 'files', 'documents'))).toHaveLength(0);
+    expect(contenusGardes(wsDir)).toHaveLength(1);
 
     // 1. Écran de réglage : état par défaut = copie locale.
     await rubrique(nav, 'Dossier des documents');

@@ -12,6 +12,7 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { versionSurDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -124,8 +125,9 @@ describe('ouverture à l’accueil d’un espace dont les documents sont dans un
     await solo.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
     await solo.call('documents.generate', { projectId, templateId: t.id, title: 'Perdu' });
     const rel = solo.requireSession().db.get<{ p: string }>("SELECT relative_path AS p FROM document_versions")!.p;
+    const file = versionSurDisque(solo, rel);
     await solo.call('workspace.close', {});
-    rmSync(join(soloDir, ...rel.split('/')), { force: true });
+    rmSync(file, { force: true });
     await solo.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: soloDir });
     expect(await solo.call('backup.filesToCheck')).toMatchObject([{ path: rel, problem: 'missing', title: 'Perdu' }]);
   });

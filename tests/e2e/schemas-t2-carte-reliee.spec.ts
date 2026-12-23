@@ -7,12 +7,13 @@
  *   un message, sans casser l'écran ; aucune requête hors du poste, aucune violation de la politique de contenu.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { abimerVersion, versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -117,7 +118,7 @@ test('carte reliée : le libellé suit la tâche ; tâche supprimée ou inconnue
   expect(read.outline).not.toContain('hébergeur');
   expect(read.outline).not.toContain(b.id);
   const detail = await api<Detail>(page, 'documents.get', { documentId: doc.item.id });
-  const file = readFileSync(detail.versions.at(-1)!.absolutePath, 'utf8');
+  const file = readFileSync(await versionLue(page, detail.versions.at(-1)!), 'utf8');
   expect(file).toContain(b.id);
   expect(file).not.toContain('hébergeur');
   expect(file).not.toContain('Rédiger');
@@ -240,8 +241,7 @@ test('contenus hostiles : collage et dépôt d’image ou de HTML refusés, libe
   // Refus d'une autre nature (fichier de la version altéré sur le disque) : jamais contourné ; le message du service est dit,
   // sans la phrase réservée aux contenus non valides.
   const altered = await api<Detail>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: 'Carte altérée', content: model });
-  chmodSync(altered.versions[0]!.absolutePath, 0o644);
-  writeFileSync(altered.versions[0]!.absolutePath, JSON.stringify({ ...model, nodes: model.nodes.slice(0, 1), edges: [] }));
+  await abimerVersion(page, altered.versions[0]!);
   await ongletProjet(page, 'Documents', { exact: true });
   await ongletProjet(page, 'Schémas', { exact: true });
   await page.locator(`[data-diagram-row="${altered.item.id}"]`).click();
@@ -313,7 +313,7 @@ test('format plus récent : la version écrite par une application plus récente
   // Rien n'a été enregistré : la version 2 de l'autre poste reste la dernière, intacte.
   expect(await versionsOf()).toEqual([1, 2]);
   const latest = await api<Detail>(page, 'documents.get', { documentId: doc.item.id });
-  expect(JSON.parse(readFileSync(latest.versions[1]!.absolutePath, 'utf8'))).toEqual(future);
+  expect(JSON.parse(readFileSync(await versionLue(page, latest.versions[1]!), 'utf8'))).toEqual(future);
 
   const outside = seen.requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);

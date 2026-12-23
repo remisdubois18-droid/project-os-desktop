@@ -40,6 +40,9 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { onFakeDisk } from '../helpers/remplacer-fichier';
 
+/** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
+vi.mock('../../src/backend/workspace/document-contents', async (original) => ({ ...(await original<typeof import('../../src/backend/workspace/document-contents')>()), storesDocuments: () => false }));
+
 /**
  * Enrobages de `node:fs` : `plant` agit au premier relevé (`existsSync` ou `lstatSync`) d'un chemin qu'il admet, avant la
  * réponse du système ; `copies` relève les destinations de `linkSync` et `copyFileSync` ; `writes`, les chemins ouverts en

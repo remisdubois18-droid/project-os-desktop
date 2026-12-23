@@ -11,8 +11,8 @@ const lire = (p: string) => readFileSync(join(__dirname, '..', '..', p), 'utf8')
 
 describe('SM-34 R2 — une seule fonction de chemin d’un document', () => {
   const methods = lire('src/backend/modules/core/methods.ts');
-  it('methods.ts appelle resolveDocumentPath', () => {
-    expect(methods).toMatch(/resolveDocumentPath\(/);
+  it('methods.ts appelle documentPath, qui l’appelle après le magasin (D-500)', () => {
+    expect(methods).toMatch(/documentPath\(/);
   });
   it('methods.ts ne recopie pas la règle (ni préfixe files/documents, ni DOCUMENTS_FILES_PREFIX, ni documentsFolderOf)', () => {
     expect(methods).not.toContain("'files/documents'");
