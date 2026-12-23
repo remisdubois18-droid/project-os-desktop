@@ -571,6 +571,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Temps passés : « moi » est votre fiche de la liste des personnes, comme dans Mon travail, même si elle ne porte pas le nom de votre profil.
   Les temps déjà saisis sur une autre fiche y restent : fusionnez les deux fiches si c’est vous.
 - Export anonymisé : quelques noms y restaient lisibles, ils sont remplacés comme les autres. Par exemple, la personne à qui un projet a été prêté.
+- « Ouvrir le projet d’un dossier… », à l’accueil et dans Projets : sur un nouvel ordinateur, un second poste ou chez un collègue, le dossier
+  du projet et la feuille de secours suffisent à le retrouver. S’il a changé des deux côtés, vous comparez et choisissez ; l’autre suite est gardée,
+  jusqu’à ce que vous supprimiez définitivement quelque chose dans ce projet (l’écran prévient).
 - Gros projets : le Kanban et la Liste s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez, ou avec « Afficher plus ».
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
 - Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.

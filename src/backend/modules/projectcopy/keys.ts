@@ -7,16 +7,17 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, projectKeyFileName, setAsideKeyName, type PendingProjectKey, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
+import { PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, projectKeyFileName, setAsideKeyName, type FolderProof, type PendingProjectKey, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
+import { PosError } from '../../../core/contracts/errors';
 import type { ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { PROJECTS_KEY_META } from '../../workspace/project-keys';
 import { recoveryReference } from '../../workspace/recovery-file';
-import type { RecoveryRecipient, RecoverySecret } from '../../workspace/recovery-key';
+import { readRecoveryKey, type RecoveryRecipient, type RecoverySecret } from '../../workspace/recovery-key';
 import type { WorkspaceSession } from '../../workspace/session';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import { base64Of, copyError, KEY_BYTES, sha256Hex } from './crypto';
-import { drawProjectKey, onlyLacksEnvelopes, openWithRecovery, openWithWorkspace, parseKeyFile, serializeKeyFile, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
+import { drawProjectKey, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, serializeKeyFile, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
 import { ProjectStore, type AppDir } from './store';
 
 interface KeyRow {
@@ -56,6 +57,15 @@ function openQuietly(file: ProjectKeyFile, projects: ProjectsKey | null, sheet: 
     return null;
   }
 }
+
+const PROOF_REFUSALS = {
+  needed: 'Il faut le mot de passe de ce projet, ou la feuille de secours de l’Espace de travail qui le tenait.',
+  password: 'Ce mot de passe n’ouvre pas ce projet. Vérifiez les majuscules et la langue du clavier.',
+  recovery: 'Cette feuille de secours n’ouvre pas ce projet. Prenez celle de l’Espace de travail qui le tenait en dernier.',
+} as const;
+const refuseProof = (why: keyof typeof PROOF_REFUSALS): never => {
+  throw new PosError('VALIDATION', PROOF_REFUSALS[why], { reason: 'proof', proof: why });
+};
 
 export class ProjectKeys {
   /** Un seul fichier de clé posé à la fois : l'ouverture et un geste sur la clé de secours peuvent se croiser. */
@@ -133,6 +143,37 @@ export class ProjectKeys {
     const folder = this.access.row(projectId);
     const row = folder && this.row(folder.folder_id);
     return row && this.opened(row).ring;
+  }
+
+  /* ------------------------------------------------------------------ Dossier montré, pas encore à ce projet ici */
+
+  /** Trousseau sans rien demander à la personne : la clé des projets, ou une clé que cette base tenait déjà pour ce dossier. */
+  opensAlone(file: ProjectKeyFile): ProjectKeyring | null {
+    const projects = this.projectsKey();
+    const mine = projects && openWithWorkspace(file, projects);
+    if (mine) return mine;
+    const row = this.row(file.folderId);
+    return row && openWithKnown(file, this.opened(row).ring);
+  }
+
+  /** Trousseau par la preuve donnée : mot de passe du projet, ou mots de la feuille de secours. Rien n'en est gardé. */
+  async unlock(file: ProjectKeyFile, { password, passphrase }: FolderProof): Promise<ProjectKeyring> {
+    const alone = this.opensAlone(file);
+    if (alone) return alone;
+    if (password !== undefined) return (await openWithPassword(file, password)) ?? refuseProof('password');
+    if (passphrase !== undefined) return openWithRecovery(file, readRecoveryKey(passphrase)) ?? refuseProof('recovery');
+    return refuseProof('needed');
+  }
+
+  /**
+   * Dossier repris par cet Espace de travail, dans la transaction de l'appelant : même clé, enveloppes refaites pour lui. Il avait déjà changé
+   * cette clé : la sienne l'emporte, et le fichier trouvé (`bytes`) sera remplacé.
+   */
+  inherit(file: ProjectKeyFile, ring: ProjectKeyring, bytes: Uint8Array): void {
+    const row = this.row(file.folderId);
+    const known = row && this.opened(row);
+    const newer = known !== null && known.ring.keyId !== ring.keyId && known.ring.has(ring.keyId);
+    this.store(newer ? known.file : takeOverKeyFile(file, ring, known?.ring ?? null, { projects: this.ensureProjectsKey(), sheet: recoveryReference(this.s.db) }), bytes);
   }
 
   /* ------------------------------------------------------------------ Dossier */

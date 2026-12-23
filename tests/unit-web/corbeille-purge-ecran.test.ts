@@ -70,6 +70,9 @@ describe('phrases', () => {
     expect(m).toContain('sauvegardes déjà faites');
     expect(emptyConfirmMessage(1, 'Alpha')).toMatch(/^1 objet de la corbeille du projet « Alpha » sera effacé définitivement/);
     expect(emptyConfirmMessage(3, 'Alpha')).toMatch(/^3 objets .* seront effacés définitivement/);
+    for (const message of [m, emptyConfirmMessage(1, 'Alpha', { leaves: false, stays: [] })]) expect(message).not.toContain('de côté');
+    for (const message of [purgeConfirmMessage('A-1 Relancer', { leaves: true, stays: [] }), emptyConfirmMessage(1, 'Alpha', { leaves: true, stays: [] })]) expect(message).toMatch(/mises de côté dans son dossier partiront aussi.*Vous ne pourrez plus les reprendre\./);
+    expect(purgeConfirmMessage('A-1 Relancer', { leaves: false, stays: ['/ancien'] })).toMatch(/restera dans « \/ancien », que cet espace ne tient plus/);
   });
 
   it('un événement effacé se lit « Contenu effacé définitivement »', () => {

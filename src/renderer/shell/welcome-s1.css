@@ -2,6 +2,7 @@
 /* S1 (D-431, audit de simplicité du 17/12/2026) : l'accueil montre un seul chemin, au centre ; le reste est replié dessous. */
 .welcome > [data-create-card],
 .welcome > [data-recent-card],
+.welcome > .welcome-folder,
 .welcome > [data-workspace-key-prompt] { max-width: 600px; margin: 16px auto 0; }
 .welcome-header { text-align: center; }
 .welcome-others { margin-top: 20px; }
