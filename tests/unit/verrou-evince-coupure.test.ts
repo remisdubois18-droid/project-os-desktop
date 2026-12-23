@@ -79,7 +79,7 @@ describe('verrou repris puis refermé ailleurs', () => {
 describe('espace momentanément injoignable', () => {
   /** Rend chaque forme de coupure, puis le retour. */
   const coupures: [string, () => () => void][] = [
-    ['dossier de l’espace introuvable', () => {
+    ['dossier de l’Espace de travail introuvable', () => {
       renameSync(dir, `${dir}-ailleurs`);
       return () => renameSync(`${dir}-ailleurs`, dir);
     }],

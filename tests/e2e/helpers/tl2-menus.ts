@@ -30,12 +30,12 @@ export async function setupBoard(s: Sandbox, projectName: string, count = 0): Pr
   await applyHostedDisplay(app);
   const size = await page.evaluate(() => `${(globalThis as unknown as Dom).innerWidth}x${(globalThis as unknown as Dom).innerHeight}`);
   console.log(`[e2e] fenêtre ${size} px (POS_E2E_WINDOW=${process.env.POS_E2E_WINDOW ?? 'non fixée'})`);
-  await page.getByLabel('Nom de l’espace').fill('Menus');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Menus'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Menus');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Menus'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

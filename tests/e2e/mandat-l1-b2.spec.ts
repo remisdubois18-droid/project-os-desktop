@@ -101,18 +101,18 @@ async function etat(page: Page, projectName: string) {
 }
 
 async function espaceEtMethode(page: Page, dossier: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill('Espace fictif');
-  await page.getByLabel('Dossier de l’espace').fill(join(dossier, 'Espace fictif'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace fictif');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(dossier, 'Espace fictif'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace fictif');
   await api(page, 'methods.importDefinition', { definition });
 }
 
 async function nouveauProjet(page: Page, nom: string): Promise<void> {
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await ouvrirNouveauProjet(page);
   await page.getByRole('radio', { name: /Lancement fictif B2/ }).check();
@@ -226,12 +226,12 @@ test('projet existant d’une méthode de la bibliothèque : la réunion de dép
   // Projet créé sans l'assistant (comme un projet d'avant L1-B2), avec une réunion libre déjà planifiée.
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace fictif');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace fictif'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace fictif');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace fictif'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace fictif');
   await api(page, 'methods.importDefinition', { definition: etapes_2_2_0 });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet existant fictif', methodKey: etapes_2_2_0.key });

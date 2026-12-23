@@ -47,13 +47,13 @@ async function preparer(s: Sandbox, retenu = true): Promise<{ app: ElectronAppli
   const { app, page } = await launch(s);
   page.setDefaultTimeout(8_000);
   await reglerRappels(page, { background: false }); // la croix ferme l'application au lieu de cacher la fenêtre
-  await page.getByLabel('Nom de l’espace').fill('Fiche');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fiche'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Fiche');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Fiche'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   if (retenu) await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toBeVisible();
   const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
   const a1 = await api<ItemLite>(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Commander le matériel', fields: { debut: '2027-01-04', echeance: '2027-01-15' } });
   await ouvrirActions(page);
@@ -208,7 +208,7 @@ test('D-478 : fenêtre fermée avec le curseur dans un champ, la saisie est enre
 
   const { app, page } = await launch(s);
   try {
-    await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toBeVisible();
     await expect.poll(async () => (await lu(page, debut.a1.id)).title).toBe('Commander le matériel avant la fermeture');
     // Projet clôturé : la fiche se lit, aucun champ ne se modifie, aucun geste d'enregistrement ni d'annulation.
     const { project } = await api<{ project: { id: string; rev: number } }>(page, 'projects.get', { id: debut.projet.id });

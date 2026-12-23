@@ -438,7 +438,7 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-copy-target" checked={target === 'library'} onChange={() => setTarget('library')} /> Bibliothèque générique de
-            l’espace (sans méthode, métadonnées identifiantes retirées de la copie)
+            l’Espace de travail (sans méthode, métadonnées identifiantes retirées de la copie)
           </label>
         </fieldset>
         {target === 'other' && <AssociationFields idPrefix="documents-copy" value={other} onChange={setOther} allowNone={false} />}
@@ -546,7 +546,7 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
             <span>{t.methodKey ? `${t.typeLabel ?? t.typeKey} · méthode ${t.methodName ?? t.methodKey}` : MOTS.sansMethode}</span>
             {t.origin === 'library' && <Badge tone="info">Bibliothèque générique ({t.originRef})</Badge>}
             {t.origin === 'copy' && <Badge tone="neutral">Copie de « {t.originRef} »</Badge>}
-            {t.scope === 'library' && <Badge tone="info">Bibliothèque générique de l’espace</Badge>}
+            {t.scope === 'library' && <Badge tone="info">Bibliothèque générique de l’Espace de travail</Badge>}
             {t.publishedVersion !== null ? <Badge tone="success">Publiée v{t.publishedVersion}</Badge> : <Badge tone="warning">Non publiée</Badge>}
             {t.archived && <Badge tone="muted">Archivé</Badge>}
           </div>

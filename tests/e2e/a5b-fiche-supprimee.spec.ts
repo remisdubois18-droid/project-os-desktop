@@ -92,13 +92,13 @@ const denialCount = async (page: Page) => (await api<{ entityKind: string }[]>(p
 const eventCount = async (page: Page) => (await api<unknown[]>(page, 'history.list', { limit: 1000 })).length;
 
 async function newWorkspace(page: Page, dir: string, name: string, team = false) {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   if (team) await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 

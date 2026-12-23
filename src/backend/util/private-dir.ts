@@ -44,7 +44,7 @@ export class PrivateDir {
 
   /** Refus une fois le dossier libéré : à appeler après toute attente (V-07). */
   assertOpen(what: string = this.what): void {
-    if (this.closed) throw new PosError('CONFLICT', `${what} : l’espace n’est plus ouvert. Rien n’a été gardé ; rouvrez l’espace puis recommencez.`);
+    if (this.closed) throw new PosError('CONFLICT', `${what} : l’Espace de travail n’est plus ouvert. Rien n’a été gardé ; rouvrez l’Espace de travail puis recommencez.`);
   }
 
   /** Chemin du dossier, contrôlé à chaque appel. */

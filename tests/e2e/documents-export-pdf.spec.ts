@@ -37,13 +37,13 @@ const isPdf = (file: string) => readFileSync(file).subarray(0, 5).toString('lati
 test('vue et planning exportés en PDF par l’impression intégrée de l’application construite (formats:pdf:export)', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace PDF');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace PDF'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace PDF');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace PDF'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
@@ -51,7 +51,7 @@ test('vue et planning exportés en PDF par l’impression intégrée de l’appl
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: '<script>alert(1)</script> à vérifier', fields: {} });
 
   // 1. Vue en PDF par l'action « Exporter… » de la vue.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Actions', { exact: true });

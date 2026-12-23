@@ -92,7 +92,7 @@ export abstract class RecordingServiceBase {
       notes: [
         ...RECORDING_NOTES,
         ...((this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_audio_purges WHERE completed_at IS NULL')?.n ?? 0) > 0
-          ? ['Des fichiers audio sont encore présents ou leur absence reste à vérifier : suppression physique en attente. Réappliquez la règle ou rouvrez l’espace pour réessayer ; consultez l’historique pour la cause.'] : []),
+          ? ['Des fichiers audio sont encore présents ou leur absence reste à vérifier : suppression physique en attente. Réappliquez la règle ou rouvrez l’Espace de travail pour réessayer ; consultez l’historique pour la cause.'] : []),
       ],
     };
   }
@@ -147,7 +147,7 @@ export abstract class RecordingServiceBase {
   setupRetention(p: { days: number | null; justification?: string | undefined; auto: boolean }): RetentionSetup {
     const before = { audio: this.rule('audio'), transcript: this.rule('transcript') };
     if (!retentionChoicePending(before)) {
-      throw new PosError('CONFLICT', 'Une durée de conservation a déjà été choisie pour cet espace : changez-la dans la rubrique « Enregistrements », règle par règle. Rien n’a été modifié.');
+      throw new PosError('CONFLICT', 'Une durée de conservation a déjà été choisie pour cet Espace de travail : changez-la dans la rubrique « Enregistrements », règle par règle. Rien n’a été modifié.');
     }
     const problems = retentionRuleProblems(p.days, p.justification);
     if (problems.length) throw new PosError('VALIDATION', 'Règle de conservation incomplète.', problems.map((message) => ({ message })));
@@ -181,7 +181,7 @@ export abstract class RecordingServiceBase {
           RECORDING_RETENTION_ENTITY,
           kind,
           'auto_enabled',
-          `Conservation — ${RETENTION_LABELS[kind]} : application automatique activée à la mise en route (règle de ${plural(p.days, 'jour', 'jours')}, à chaque ouverture de l’espace ; rien ne dépassait la durée)`,
+          `Conservation — ${RETENTION_LABELS[kind]} : application automatique activée à la mise en route (règle de ${plural(p.days, 'jour', 'jours')}, à chaque ouverture de l’Espace de travail ; rien ne dépassait la durée)`,
           { days: p.days, previewed: 0, setup: true },
         );
         autoEnabled.push(kind);
@@ -242,7 +242,7 @@ export abstract class RecordingServiceBase {
           RECORDING_RETENTION_ENTITY,
           p.kind,
           'auto_enabled',
-          `Conservation — ${RETENTION_LABELS[p.kind]} : application automatique activée (règle de ${plural(rule.days ?? 0, 'jour', 'jours')}, à chaque ouverture de l’espace ; aperçu vu : ${plural(preview.candidates.length, 'élément', 'éléments')})`,
+          `Conservation — ${RETENTION_LABELS[p.kind]} : application automatique activée (règle de ${plural(rule.days ?? 0, 'jour', 'jours')}, à chaque ouverture de l’Espace de travail ; aperçu vu : ${plural(preview.candidates.length, 'élément', 'éléments')})`,
           { days: rule.days, previewed: preview.candidates.length },
         );
       });

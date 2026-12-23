@@ -125,13 +125,13 @@ test('premier écran : contenu des rubriques en haut, outils sur une ligne, aide
 
   // Accueil : « Créer l'espace » visible sans défiler à 1366×768.
   await fenetre(app, 1366, 768, 1);
-  await expect(page.getByLabel('Nom de l’espace')).toBeVisible();
-  await page.getByLabel('Nom de l’espace').fill('Bureau Projets');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Bureau Projets'));
+  await expect(page.getByLabel('Nom de l’Espace de travail')).toBeVisible();
+  await page.getByLabel('Nom de l’Espace de travail').fill('Bureau Projets');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Bureau Projets'));
   await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
-  const creerEspace = page.getByRole('button', { name: 'Créer l’espace' });
+  const creerEspace = page.getByRole('button', { name: 'Créer l’Espace de travail' });
   const bas = Math.round(((await creerEspace.boundingBox())!.y + (await creerEspace.boundingBox())!.height));
   mesures['accueil-creer-1366x768'] = bas;
   expect.soft(bas, 'Accueil : bas du bouton « Créer l’espace »').toBeLessThanOrEqual(768);

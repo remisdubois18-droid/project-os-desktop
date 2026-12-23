@@ -509,7 +509,7 @@ export function setAsideSummary(r: SetAsideResult): string {
   const n = r.moved;
   const what =
     n > 0
-      ? `${n} fichier${n > 1 ? 's' : ''} que plus rien ne cite (copie interrompue par un arrêt brutal) ${n > 1 ? 'ont été mis' : 'a été mis'} de côté dans « ${r.folder} » du dossier de l’espace : ${n > 1 ? 'ils ne partent' : 'il ne part'} plus dans les sauvegardes. Rien n’a été effacé ; vous pouvez supprimer ce dossier après l’avoir vérifié.`
+      ? `${n} fichier${n > 1 ? 's' : ''} que plus rien ne cite (copie interrompue par un arrêt brutal) ${n > 1 ? 'ont été mis' : 'a été mis'} de côté dans « ${r.folder} » du dossier de l’Espace de travail : ${n > 1 ? 'ils ne partent' : 'il ne part'} plus dans les sauvegardes. Rien n’a été effacé ; vous pouvez supprimer ce dossier après l’avoir vérifié.`
       : '';
   const stay = r.left > 0 ? `${r.left} fichier${r.left > 1 ? 's' : ''} sans propriétaire ${r.left > 1 ? 'sont restés' : 'est resté'} en place (fichier retenu par un autre programme ?) ; ${r.left > 1 ? 'ils ne partent' : 'il ne part'} pas dans les sauvegardes.` : '';
   return [what, stay].filter(Boolean).join(' ');

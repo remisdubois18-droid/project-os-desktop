@@ -504,7 +504,7 @@ export function writeExchange(path: string, content: string | Uint8Array, expect
       } catch (e) {
         const why = e instanceof Error ? e.message : String(e);
         return previousCopy
-          ? `la version précédente n’a pas pu être remise en place (${why}) ; elle reste disponible dans l’espace : ${previousCopy}`
+          ? `la version précédente n’a pas pu être remise en place (${why}) ; elle reste disponible dans l’Espace de travail : ${previousCopy}`
           : `il n’a pas pu être retiré (${why})`;
       }
     },

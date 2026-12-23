@@ -20,7 +20,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { readWorkcal } from './read';
 
 const TOO_LONG = 'Les jours de travail à porter avec ce prêt sont trop nombreux pour voyager dans le fichier : réduisez les fermetures, les jours travaillés ou les absences notés, puis réessayez. Rien n’a été écrit.';
-const UNREADABLE = 'Les jours de travail de cet espace ne peuvent pas être copiés dans le prêt : le projet n’a pas été prêté. Rien n’a été écrit.';
+const UNREADABLE = 'Les jours de travail de cet Espace de travail ne peuvent pas être copiés dans le prêt : le projet n’a pas été prêté. Rien n’a été écrit.';
 
 interface StoredRow extends LentCopyRow {
   id: string;

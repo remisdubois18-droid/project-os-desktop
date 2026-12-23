@@ -170,7 +170,7 @@ describe('échéances', () => {
     await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [], ceiling: [{ permission: 'data.read', scope: WS }] });
     const t = await runScheduledTick(app, plus(r.extension.grants[0]!.grantedAt, 60));
     expect(t.started).toEqual([]);
-    expect(skipped()).toEqual(['planification hors du plafond des accords de l’espace']);
+    expect(skipped()).toEqual(['planification hors du plafond des accords de l’Espace de travail']);
     expect(host.requests).toHaveLength(0);
   });
 

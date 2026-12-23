@@ -29,7 +29,7 @@ export const PRINCIPLE_EXCLUSIONS: Readonly<Record<string, string>> = {
   connector_mail_sends: 'messagerie du projet : destinataires et objets de messages envoyés qui ne voyagent pas',
   ui_preferences: 'préférences d’interface, sans lien avec un projet',
   // BAO-17 (D-259, Q2, proposition prudente appliquée) : les notes de priorité restent dans l'espace.
-  portfolio_scores: 'notes de priorité données par l’organisation : elles restent dans l’espace et ne voyagent pas avec le projet',
+  portfolio_scores: 'notes de priorité données par l’organisation : elles restent dans l’Espace de travail et ne voyagent pas avec le projet',
 };
 
 /**

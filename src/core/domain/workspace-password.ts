@@ -148,7 +148,7 @@ export function isCommonPassword(password: string): boolean {
  */
 export function workspacePasswordProblem(password: string): string | null {
   if (password.length < WORKSPACE_PASSWORD_MIN) {
-    return `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères. Une phrase de quatre mots convient bien.`;
+    return `Le mot de passe de l’Espace de travail fait au moins ${WORKSPACE_PASSWORD_MIN} caractères. Une phrase de quatre mots convient bien.`;
   }
   if (isCommonPassword(password)) {
     return 'Ce mot de passe est trop courant ou trop simple (mot connu, suite du clavier, motif répété). Choisissez plutôt une phrase de quatre mots sans lien entre eux.';
@@ -171,10 +171,10 @@ export type SecretPasswordUse = 'fichier' | 'coffre' | 'projet';
  */
 export function secretPasswordProblem(password: string, use: SecretPasswordUse): string | null {
   if (password.length < WORKSPACE_PASSWORD_MIN) {
-    if (use === 'projet') return `Le mot de passe du projet fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’espace. Une phrase de quatre mots convient bien.`;
+    if (use === 'projet') return `Le mot de passe du projet fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’Espace de travail. Une phrase de quatre mots convient bien.`;
     return use === 'coffre'
-      ? `Le mot de passe du coffre fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’espace : il est la seule protection du coffre, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`
-      : `Le mot de passe fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’espace : sans lui le fichier est illisible, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`;
+      ? `Le mot de passe du coffre fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’Espace de travail : il est la seule protection du coffre, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`
+      : `Le mot de passe fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’Espace de travail : sans lui le fichier est illisible, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`;
   }
   if (isCommonPassword(password)) {
     return 'Ce mot de passe est trop courant ou trop simple (mot connu, suite du clavier, motif répété). Choisissez plutôt une phrase de quatre mots sans lien entre eux.';

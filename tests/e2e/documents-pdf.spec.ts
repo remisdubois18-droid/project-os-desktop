@@ -39,18 +39,18 @@ async function stubSaveDialog(app: ElectronApplication, path: string): Promise<v
 test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage PROJECT_OS_CONVERTER ignoré en empaqueté (CH-88)');
 
 async function setUp(page: Page, name: string, dir: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(join(dir, name));
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(dir, name));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
   await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte', 'note.docx'), title: 'Note de cadrage' });
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
@@ -90,7 +90,7 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     expect(opened).toMatch(/project-os-apercus-[^\\/]+[\\/].+-v1\.pdf$/);
     expect(readFileSync(opened!).subarray(0, 5).toString('latin1')).toBe('%PDF-');
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Types de fichiers lus');
     await expect(page.locator('[data-converter-state="available"]')).toContainText('disponible');
     await expect(page.locator('.documents-formats-table tr[data-format="pdf"][data-module="documents"] td[data-operation="export"]')).toHaveText('pris en charge avec convertisseur');

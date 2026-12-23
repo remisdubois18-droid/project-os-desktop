@@ -44,12 +44,12 @@ test('charge : séparation par la marque de `finance.workload`', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel('Nom de l’espace').fill('Charge marquée');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'ChargeMarquee'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Charge marquée');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'ChargeMarquee'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -96,15 +96,15 @@ test('« Mon travail » : échéance en jours de travail à part ; retour à « 
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Retour');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Retour'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Retour');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Retour'));
   await page.getByLabel('Votre nom').fill('Bruno Morel');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const today = isoToday();
   await api(page, 'methods.importDefinition', { definition: jalonsMethod() });
   const travaux = await api<{ id: string }>(page, 'projects.create', { name: 'Travaux de la médiathèque', methodKey: 'exemple.jalons', methodVersion: '1.0.0', fields: {} });
@@ -242,12 +242,12 @@ test('PDF du dossier d’opportunité : montants du rapprochement figé en mode 
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Dossier');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Dossier'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Dossier');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Dossier'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: simpleMethod.key, version: simpleMethod.version }, key: 'test.dossier', name: 'Méthode simple avec analyses' });
   const fin = withRecommendedFinance(draft.definition);
@@ -258,7 +258,7 @@ test('PDF du dossier d’opportunité : montants du rapprochement figé en mode 
   await api(page, 'analysis.create', { projectId: project.id, kind: 'opportunity', title: 'Dossier du portail', data: { ...DOSSIER, reconciliation: frozen } });
   const out = join(s.root, 'sorties');
   mkdirSync(out);
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   const exportAs = async (name: string) => {
     await rubrique(nav, 'Projets');

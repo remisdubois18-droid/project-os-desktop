@@ -51,8 +51,8 @@ describe('date d’effacement prévue', () => {
     const before = new Date('2027-01-01T00:00:00Z');
     const after = new Date('2028-01-01T00:00:00Z');
     const d = dayFr(due.dueAt);
-    expect(retentionDueSentence(due, before)).toBe(`effacement prévu le ${d} (conservation de 365 jours), à la première ouverture de l’espace après cette date.`);
-    expect(retentionDueSentence(due, after)).toBe(`durée de conservation dépassée depuis le ${d} : effacement à la prochaine ouverture de l’espace.`);
+    expect(retentionDueSentence(due, before)).toBe(`effacement prévu le ${d} (conservation de 365 jours), à la première ouverture de l’Espace de travail après cette date.`);
+    expect(retentionDueSentence(due, after)).toBe(`durée de conservation dépassée depuis le ${d} : effacement à la prochaine ouverture de l’Espace de travail.`);
     expect(retentionDueSentence({ ...due, automatic: false }, before)).toMatch(/^durée de conservation atteinte le .* \(365 jours\) : effacement quand la règle sera appliquée/);
     expect(retentionDueSentence({ ...due, automatic: false }, after)).toMatch(/^durée de conservation dépassée depuis le .* : effacement quand la règle sera appliquée .*n’est pas activé/);
   });
@@ -69,7 +69,7 @@ describe('après un effacement définitif : les sauvegardes', () => {
   it('aucune programmation, aucune sauvegarde programmée d’avant', () => {
     expect(erasedCopiesSentences({ at, scheduled: null, beforeUpdate: none, lastManual: null })).toEqual([
       expect.stringMatching(/^Les sauvegardes faites avant le/),
-      'Aucune sauvegarde programmée n’est réglée pour cet espace sur ce poste.',
+      'Aucune sauvegarde programmée n’est réglée pour cet Espace de travail sur ce poste.',
       'Les copies faites à la main restent telles quelles.',
     ]);
     const s = { keep: 3, rhythm: 'daily' as const, running: true, before: 0, oldest: null, newest: null, replacedBy: null, outside: 0, unreachable: 0, listFull: false };

@@ -636,7 +636,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
         <>
           <h3>Changer pour une copie de cette méthode</h3>
           <p className="small muted">
-            Copies faites dans cet espace à partir de la méthode du projet, éventuellement retouchées : le projet peut y passer en gardant ses
+            Copies faites dans cet Espace de travail à partir de la méthode du projet, éventuellement retouchées : le projet peut y passer en gardant ses
             éléments. Le retour vers la méthode d’origine se fait seulement par « Annuler le changement de version », tant que rien n’a changé.
           </p>
           <ul className="migration-targets" aria-label="Copies de la méthode du projet">

@@ -70,7 +70,7 @@ async function command(java: string, classpath: string, directory: string, args:
 let cache: { key: string; status: AccessReaderStatus } | undefined;
 /** Dossiers de travail privés : témoin (copies du composant, bases témoins fictives) et lecture d'une base. */
 const PROBE_PREFIX = 'project-os-access-probe-', READ_PREFIX = 'project-os-access-';
-const probeLeftover = (directory: string): string => `Le dossier de travail temporaire du témoin Access n’a pas pu être supprimé (copies du composant et bases témoins fictives, aucune donnée de l’espace) : supprimez-le (${directory}).`;
+const probeLeftover = (directory: string): string => `Le dossier de travail temporaire du témoin Access n’a pas pu être supprimé (copies du composant et bases témoins fictives, aucune donnée de l’Espace de travail) : supprimez-le (${directory}).`;
 /**
  * Code du diagnostic « dossier de travail resté » : un avertissement à montrer, jamais une caractéristique de la base.
  * `ImportService` le retire des diagnostics de contenu, donc de l'empreinte de l'aperçu et de l'historique de l'espace

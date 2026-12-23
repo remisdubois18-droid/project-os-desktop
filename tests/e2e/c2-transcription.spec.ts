@@ -95,13 +95,13 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
 
   try {
     let { app, page } = await launch(s, { fakeMedia: true });
-    await page.getByLabel('Nom de l’espace').fill('Espace court');
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace court');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace court');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });
     const m1 = (await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité import', date: '2026-10-01' })).meeting.id;
@@ -277,13 +277,13 @@ test('moteur non installé : la phrase, la marche à suivre et les détails tech
   process.env.POS_STT_WORKER = resolve('tests/helpers/stt-worker-stub.cjs');
   try {
     const { app, page } = await launch(s);
-    await page.getByLabel('Nom de l’espace').fill('Espace sans moteur');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace sans moteur'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace sans moteur');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace sans moteur'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace sans moteur');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });
     const m = (await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-10-01' })).meeting.id;

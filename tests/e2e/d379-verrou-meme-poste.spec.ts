@@ -15,14 +15,14 @@ test('verrou resté sur ce poste avec un numéro vivant : reprise confirmée et 
   const s = sandbox();
   const { app, page } = await launch(s);
   const wsDir = join(s.workspaces, 'Bureau');
-  await page.getByLabel('Nom de l’espace').fill('Espace du bureau');
-  await page.getByLabel('Dossier de l’espace').fill(wsDir);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace du bureau');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace du bureau');
-  await page.getByRole('button', { name: 'Changer d’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toContainText('Espace du bureau');
+  await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
   await expect(page.locator('.recent-open', { hasText: 'Espace du bureau' })).toBeVisible();
   await expect.poll(() => existsSync(join(wsDir, '.project-os.lock')), { timeout: 15_000 }).toBe(false);
 
@@ -35,17 +35,17 @@ test('verrou resté sur ce poste avec un numéro vivant : reprise confirmée et 
   );
   await page.locator('.recent-open', { hasText: 'Espace du bureau' }).click();
   const panel = page.locator('[data-lock-takeover="same-host"]');
-  await expect(panel).toContainText('Espace peut-être encore ouvert sur ce poste');
+  await expect(panel).toContainText('Espace de travail peut-être encore ouvert sur ce poste');
   await expect(panel).toContainText('Vérifiez qu’aucune autre fenêtre du logiciel n’est ouverte');
-  const takeOver = panel.getByRole('button', { name: 'Reprendre l’espace' });
+  const takeOver = panel.getByRole('button', { name: 'Reprendre l’Espace de travail' });
   await expect(takeOver).toBeDisabled();
-  await panel.getByLabel('Je confirme qu’aucune autre fenêtre du logiciel n’utilise cet espace').check();
+  await panel.getByLabel('Je confirme qu’aucune autre fenêtre du logiciel n’utilise cet Espace de travail').check();
   await takeOver.click();
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace du bureau');
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toContainText('Espace du bureau');
 
   await rubrique(page, 'Journal');
   const journal = page.locator('.history-audit-table');
-  const row = journal.locator('tr', { hasText: 'Reprise de l’espace' });
+  const row = journal.locator('tr', { hasText: 'Reprise de l’Espace de travail' });
   await expect(row).toHaveCount(1);
   await row.getByRole('button', { name: 'Détail' }).click();
   await expect(journal).toContainText('il semblait encore ouvert sur ce poste par « Camille »');

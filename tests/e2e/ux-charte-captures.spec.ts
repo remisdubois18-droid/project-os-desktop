@@ -14,7 +14,7 @@ import { partie, rubrique, nouveauProjet } from './helpers/espaces';
 import { fermerFiche } from './helpers/fiche';
 
 async function screens(page: Page): Promise<void> {
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   // Menu avec ses icônes, sur « Mon travail » (pointeur écarté : aucune entrée survolée).
   await rubrique(nav, 'Mon travail');
   await page.mouse.move(1200, 780);
@@ -38,12 +38,12 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   const s = sandbox();
   const today = isoToday();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Démonstration');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Demonstration'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Démonstration');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Demonstration'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Nom fictif à la place du compte système dans les captures (MC86-U-5), avant toute modification de l'espace.
   await page.getByRole('button', { name: 'Modifier mon nom' }).click();
@@ -70,7 +70,7 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   await screens(page);
   // Règles des icônes (Q-22) : une par entrée principale de chaque partie (D-348), cachée aux lecteurs d'écran ; aucune sur
   // les sous-entrées (projets en cours). Libellés courants sur une ligne, icône comprise (MC86-COORD-1).
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   let total = 0;
   for (const p of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
     await partie(page, p);

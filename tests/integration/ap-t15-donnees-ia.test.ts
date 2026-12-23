@@ -138,7 +138,7 @@ describe('classe cochée et accord de la connexion', () => {
     expect(body).toBe(preview.request.body);
     expect(body).toContain(`Montant prévu : ${AMOUNT} €`);
     for (const secret of [LONG, PERSON, String(CHARGE)]) expect(body, secret).not.toContain(secret);
-    expect(preview.notices.join(' ')).toContain('Données ajoutées par le réglage de l’espace : montants (1)');
+    expect(preview.notices.join(' ')).toContain('Données ajoutées par le réglage de l’Espace de travail : montants (1)');
     expect(preview.notices.join(' ')).toContain('textes longs (1), personnes (1)');
   });
 

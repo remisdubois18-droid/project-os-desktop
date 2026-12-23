@@ -31,13 +31,13 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
   const s = sandbox();
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Espace reprise');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace reprise'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace reprise');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace reprise'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace reprise');
 
   // Méthode à deux versions : l'an dernier (clôturé) à l'ancienne, le projet courant à la récente.
@@ -195,13 +195,13 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
 test('cas 3 — aucune source lisible : la même phrase, annoncée', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace seul');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace seul'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace seul');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace seul'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace seul');
   await api(page, 'methods.importDefinition', { definition: b4Method(NEW_VERSION) });
   await api(page, 'projects.create', { name: 'Seul', code: 'SEU', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'O', responsable: 'R' } });

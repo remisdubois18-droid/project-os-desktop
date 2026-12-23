@@ -56,7 +56,7 @@ function buttons(node: ReactNode): { text: string; onClick?: () => void; disable
   return out;
 }
 
-describe('carte « Exporter le dossier d’un projet » : présence', () => {
+describe('carte « Exporter une archive du projet (à lire) » : présence', () => {
   it('V1 locale sans droits (D-428) : toujours montrée ; le rendu n’appelle rien', () => {
     expect(card()).toContain('id="backup-dossier"');
     expect(calls).toEqual([]);
@@ -65,8 +65,8 @@ describe('carte « Exporter le dossier d’un projet » : présence', () => {
   it('montrée sous « Exporter les données » dans l’écran', () => {
     const html = card();
     expect(html).toContain('id="backup-dossier"');
-    expect(html).toContain('Exporter le dossier d’un projet');
-    expect(html).toContain('nominatif');
+    expect(html).toContain('Exporter une archive du projet (à lire)');
+    expect(html).toContain('nominative');
     const exportCard = backupPageSource.indexOf('id="backup-export"');
     const dossier = backupPageSource.indexOf('<ProjectDossierExport busy={running} />');
     expect(exportCard).toBeGreaterThan(0);
@@ -78,14 +78,14 @@ describe('carte « Exporter le dossier d’un projet » : présence', () => {
 describe('carte : formulaire', () => {
   it('chiffré coché au départ, mot de passe et confirmation, bouton désactivé tant que rien n’est choisi', () => {
     const html = card();
-    expect(html).toMatch(/<input type="radio" name="backup-dossier-form" checked=""[^>]*\/> Dossier chiffré par un mot de passe/);
-    expect(html).toContain('Dossier en clair, lisible sans Project OS');
-    expect(html).toContain('Mot de passe du dossier');
-    expect(html).toContain('Confirmer le mot de passe du dossier');
+    expect(html).toMatch(/<input type="radio" name="backup-dossier-form" checked=""[^>]*\/> Archive chiffrée par un mot de passe/);
+    expect(html).toContain('Archive en clair, lisible sans Project OS');
+    expect(html).toContain('Mot de passe de l’archive');
+    expect(html).toContain('Confirmer le mot de passe de l’archive');
     // Libellés distincts de ceux de la carte « Exporter les données » (essai e2e `export-au-choix`).
     expect(html).not.toContain('Confirmation<');
     expect(html).not.toMatch(/>\s*En clair/);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Exporter le dossier…<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Exporter l’archive…<\/button>/);
   });
 
   it('liste des projets : hors corbeille et hors copies partielles, par nom', () => {
@@ -129,9 +129,9 @@ describe('carte : avertissement de la forme en clair', () => {
     const onCancel = vi.fn();
     const onConfirm = vi.fn();
     const html = renderToStaticMarkup(createElement(m.DossierPlainWarning, { busy: false, onCancel, onConfirm }));
-    expect(html).toContain('Exporter le dossier en clair ?');
+    expect(html).toContain('Exporter l’archive en clair ?');
     expect(html).toContain(DOSSIER_PLAIN_WARNING);
-    expect(DOSSIER_PLAIN_WARNING).toBe('Toute personne qui obtient le fichier lit tout le dossier, documents compris.');
+    expect(DOSSIER_PLAIN_WARNING).toBe('Toute personne qui obtient le fichier lit toute l’archive, documents compris.');
     const tree = m.DossierPlainWarning({ busy: false, onCancel, onConfirm });
     const bs = buttons(tree);
     expect(bs.map((b) => b.text)).toEqual(['Annuler', 'Exporter en clair']);
@@ -157,14 +157,14 @@ describe('carte : résultat', () => {
     ...extra,
   });
   it('chiffré en nombres, pièce manquante dite', () => {
-    expect(m.dossierResultText(result())).toBe('Dossier exporté (chiffré) : 12 documents, 31 versions, 30 pièces, 14 visas, 820 événements. 1 pièce introuvable : voir l’index.');
+    expect(m.dossierResultText(result())).toBe('Archive exportée (chiffrée) : 12 documents, 31 versions, 30 pièces, 14 visas, 820 événements. 1 pièce introuvable : voir l’index.');
   });
   it('en clair, sans problème ; problèmes multiples ; remplacement', () => {
     expect(m.dossierResultText(result({ missing: 0, documents: 1, versions: 1, pieces: 1, visas: 0, events: 1 }, { encrypted: false }))).toBe(
-      'Dossier exporté (en clair) : 1 document, 1 version, 1 pièce, 0 visa, 1 événement.',
+      'Archive exportée (en clair) : 1 document, 1 version, 1 pièce, 0 visa, 1 événement.',
     );
     expect(m.dossierResultText(result({ missing: 2, altered: 1, unverified: 3 }, { replaced: true }))).toBe(
-      'Dossier exporté (chiffré) : 12 documents, 31 versions, 30 pièces, 14 visas, 820 événements. 2 pièces introuvables, 1 pièce d’un autre contenu, 3 pièces non vérifiées : voir l’index. Le fichier existant a été remplacé.',
+      'Archive exportée (chiffrée) : 12 documents, 31 versions, 30 pièces, 14 visas, 820 événements. 2 pièces introuvables, 1 pièce d’un autre contenu, 3 pièces non vérifiées : voir l’index. Le fichier existant a été remplacé.',
     );
     expect(m.dossierResultText(result())).not.toContain('(s)');
   });

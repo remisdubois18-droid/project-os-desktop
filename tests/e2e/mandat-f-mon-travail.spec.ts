@@ -48,15 +48,15 @@ function rolesMethod(): MethodDefinition {
 test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, décideur et date sur chaque ligne ; donnée manquante ; accès limité', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace décisions');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Decisions'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace décisions');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Decisions'));
   await page.getByLabel('Votre nom').fill('Bruno Morel');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Aide');
   await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
 

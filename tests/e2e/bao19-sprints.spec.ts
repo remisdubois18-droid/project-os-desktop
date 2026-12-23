@@ -28,7 +28,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   ) as Promise<T>;
 }
 type ItemLite = { id: string; ref: string; title: string; rev: number };
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
 /** Fait passer un élément par les statuts donnés (transitions existantes de la méthode). */
 async function walk(page: Page, item: ItemLite, states: string[]): Promise<void> {
@@ -48,12 +48,12 @@ test('Suivi agile : bloc écrit dans le Studio, onglet « Suivi des sprints », 
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
 
-  await page.getByLabel('Nom de l’espace').fill('Agile');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Agile'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Agile');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Agile'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(nav(page)).toBeVisible();
   // Méthode de la bibliothèque (figée, sans bloc) importée telle quelle, puis copiée dans un brouillon.
   await api(page, 'methods.importDefinition', { definition: iterationsCourtes_2_0_0 });

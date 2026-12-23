@@ -44,12 +44,12 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   const upDue = addDays(today, 20);
   const downStart = addDays(today, 10);
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Portefeuille');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Portefeuille'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Portefeuille');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Portefeuille'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Méthodes d'exemple (risques, budget et charge non validés) importées explicitement : les méthodes fournies ne les

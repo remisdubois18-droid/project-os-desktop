@@ -23,7 +23,7 @@ export abstract class ImportServiceBase {
   ) {}
 
   protected checkActive(): void {
-    if (this.s.isClosed) throw new PosError('CONFLICT', 'L’espace a été fermé pendant la lecture ; relancez l’aperçu.');
+    if (this.s.isClosed) throw new PosError('CONFLICT', 'L’Espace de travail a été fermé pendant la lecture ; relancez l’aperçu.');
     this.assertActive();
   }
 

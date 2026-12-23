@@ -226,7 +226,7 @@ function Agenda({ account }: { account: M365Account }) {
         <input type="checkbox" checked={includeSensitive} onChange={(e) => { setIncludeSensitive(e.target.checked); reset(); }} /> Lire aussi mes événements privés, personnels ou confidentiels
       </label>
       <p className="hint">
-        Par défaut, les événements marqués « privé », « personnel » ou « confidentiel » dans Outlook sont écartés : ils ne sont ni enregistrés dans le relevé ni montrés ici. Le relevé est enregistré dans un fichier d’agenda (.ics) que vous choisissez, hors de l’espace. Aucun événement n’entre dans le projet sans que vous l’ayez retenu, ligne par ligne, puis accepté.
+        Par défaut, les événements marqués « privé », « personnel » ou « confidentiel » dans Outlook sont écartés : ils ne sont ni enregistrés dans le relevé ni montrés ici. Le relevé est enregistré dans un fichier d’agenda (.ics) que vous choisissez, hors de l’Espace de travail. Aucun événement n’entre dans le projet sans que vous l’ayez retenu, ligne par ligne, puis accepté.
       </p>
       <div className="connectors-actions">
         <Button disabled={busy} onClick={() => void choose()}>

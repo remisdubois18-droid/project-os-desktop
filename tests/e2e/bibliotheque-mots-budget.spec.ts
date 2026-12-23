@@ -57,14 +57,14 @@ async function verifierMots(page: Page, ligne: string, mots: { commande: string;
 test('Mots du budget : 56 entrées de bibliothèque, « Montant commandé » et « Montant payé » en version nouvelle, anciens mots gardés en 2.1.0', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Mots du budget');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Mots du budget'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mots du budget');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Mots du budget'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Mots du budget');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   // La fenêtre « Méthodes prêtes à l'emploi » : vingt-six versions d'avant et les dix nouvelles.
   await rubrique(nav, 'Méthodes');

@@ -37,7 +37,7 @@ import { Sign } from '../../components/icons';
 
 /** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
 export const WIZARD_LIBRARY_NOTE =
-  'Choisie ici, une méthode est ajoutée à l’espace quand vous continuez ; elle sera ensuite proposée pour vos autres projets. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
+  'Choisie ici, une méthode est ajoutée à l’Espace de travail quand vous continuez ; elle sera ensuite proposée pour vos autres projets. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
 
 /** Méthode proposée par défaut pour un nouveau projet (R4). */
 const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
@@ -739,7 +739,7 @@ export function NewProjectWizard({
           <p className="muted small">{WIZARD_LIBRARY_NOTE}</p>
           <ErrorBanner error={libraryError} />
           <fieldset className="method-choices">
-            <legend className="sr-only">Méthodes prêtes à l’emploi, pas encore dans l’espace</legend>
+            <legend className="sr-only">Méthodes prêtes à l’emploi, pas encore dans l’Espace de travail</legend>
             {library.map((e) => (
               <Fragment key={e.definition.key}>
                 <label className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
@@ -747,7 +747,7 @@ export function NewProjectWizard({
                   <span className="method-choice-body">
                     <span className="method-choice-title">
                       {e.definition.name}
-                      <span className="muted"> · prête à l’emploi, pas encore dans l’espace</span>
+                      <span className="muted"> · prête à l’emploi, pas encore dans l’Espace de travail</span>
                     </span>
                     <span className="muted">{firstSentence(e.idea).head}</span>
                   </span>

@@ -57,12 +57,12 @@ test('libellé du jalon : même texte dans « Étapes et jalons » et sur la feu
   const { app, page } = await launch(s);
   const requests: string[] = [];
   page.on('request', (r) => requests.push(r.url()));
-  await page.getByLabel('Nom de l’espace').fill('Libellé du jalon');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Libellé du jalon'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Libellé du jalon');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Libellé du jalon'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Libellé du jalon');
 
   await invoke(page, 'methods.importDefinition', { definition: method() });

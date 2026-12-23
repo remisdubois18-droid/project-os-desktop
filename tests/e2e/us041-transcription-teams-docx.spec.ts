@@ -41,13 +41,13 @@ test('transcription Teams en Word : importée, intervenants repris, brouillon pa
   writeFileSync(faux, 'pas une archive');
   const { app, page } = await launch(s, { fakeMedia: true });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace partenaire');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace partenaire'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace partenaire');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace partenaire'));
     await page.getByLabel('Votre nom').fill('Claire');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partenaire');
     if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Partenariat', methodKey: 'builtin.simple' });

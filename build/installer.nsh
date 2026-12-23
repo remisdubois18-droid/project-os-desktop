@@ -179,15 +179,15 @@ Function un.posSettingsPage
   ${OrIf} $installMode == "all"
     Abort
   ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "Réglages de ce poste" "Vos espaces et vos sauvegardes ne sont pas touchés"
+  !insertmacro MUI_HEADER_TEXT "Réglages de ce poste" "Vos Espaces de travail et vos sauvegardes ne sont pas touchés"
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 62u "Project OS garde sur ce poste ses réglages, les accès et mots de passe enregistrés et les clés des espaces dont vous avez choisi de vous souvenir. Par défaut, la désinstallation les conserve : une réinstallation retrouve tout.$\r$\n$\r$\nVos espaces et vos sauvegardes ne sont jamais effacés par la désinstallation. Si vous cochez la case, il faudra retaper le mot de passe de chaque espace ; un espace créé sans mot de passe ne pourrait plus s'ouvrir."
+  ${NSD_CreateLabel} 0 0 100% 72u "Project OS garde sur ce poste ses réglages, les accès et mots de passe enregistrés et les clés des Espaces de travail dont vous avez choisi de vous souvenir. Par défaut, la désinstallation les conserve : une réinstallation retrouve tout.$\r$\n$\r$\nVos Espaces de travail et vos sauvegardes ne sont jamais effacés par la désinstallation. Si vous cochez la case, il faudra retaper le mot de passe de chaque Espace de travail ; un Espace de travail créé sans mot de passe ne pourrait plus s'ouvrir."
   Pop $0
-  ${NSD_CreateCheckbox} 0 72u 100% 24u "Effacer aussi les réglages et les clés gardées sur ce poste (vos espaces et vos sauvegardes ne sont pas touchés)"
+  ${NSD_CreateCheckbox} 0 80u 100% 24u "Effacer aussi les réglages et les clés gardées sur ce poste (vos Espaces de travail et vos sauvegardes ne sont pas touchés)"
   Pop $posEraseCheckbox
   ${NSD_Uncheck} $posEraseCheckbox
   nsDialogs::Show

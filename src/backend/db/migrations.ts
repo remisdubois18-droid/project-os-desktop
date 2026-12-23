@@ -39,7 +39,7 @@ export function pendingMigrations(db: Db, modules: ModuleMigrations[]): string[]
   if (unknown.length > 0) {
     throw new PosError(
       'WORKSPACE_TOO_NEW',
-      'Cet espace a été créé ou modifié par une version plus récente du logiciel. Mettez le logiciel à jour pour l’ouvrir.',
+      'Cet Espace de travail a été créé ou modifié par une version plus récente du logiciel. Mettez le logiciel à jour pour l’ouvrir.',
       { unknownMigrations: unknown.map((u) => u.id) },
     );
   }

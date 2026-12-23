@@ -74,7 +74,7 @@ export class WorkspaceRecovery {
   remove(password: string): RecoveryStatus {
     const { session, file } = this.proven(password);
     const ref = recoveryReference(session.db);
-    if (!ref) throw new PosError('NOT_FOUND', 'Cet espace n’a pas de clé de secours.');
+    if (!ref) throw new PosError('NOT_FOUND', 'Cet Espace de travail n’a pas de clé de secours.');
     this.pending = null;
     this.write(session, file, null, withRecovery(file, null), { action: 'recovery_key_removed', summary: `Clé de secours retirée (feuille ${recoveryMark(ref.publicKey)})` });
     return this.status();
@@ -84,7 +84,7 @@ export class WorkspaceRecovery {
     session.requireLockOwned();
     const file = readKeyFile(session.info.directory);
     const kept = file ? this.host.keys.get(file.keyId) : null;
-    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet Espace de travail n’est pas gardée sur ce poste.');
     requireSameRecovery(session.db, file, session.info.id);
     return { file, key: kept.key };
   }
@@ -92,7 +92,7 @@ export class WorkspaceRecovery {
   private proven(password: string): { session: WorkspaceSession; file: WorkspaceKeyFile } {
     const session = this.host.session();
     const { file } = this.current(session);
-    if (!file.password) throw new PosError('VALIDATION', 'Choisissez d’abord un mot de passe pour cet espace.');
+    if (!file.password) throw new PosError('VALIDATION', 'Choisissez d’abord un mot de passe pour cet Espace de travail.');
     this.host.provePassword(session, file, password);
     return { session, file };
   }

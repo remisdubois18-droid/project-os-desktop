@@ -63,7 +63,7 @@ const CASES = [
     label: 'erreur SQLite (disque plein, DATA-N06)',
     error: () => Object.assign(new Error('database or disk is full'), { name: 'SqliteError', code: 'SQLITE_FULL' }),
     code: 'STORAGE',
-    message: 'L’opération n’a pas été enregistrée. Le disque de l’espace est plein : libérez de la place, puis réessayez.',
+    message: 'L’opération n’a pas été enregistrée. Le disque de l’Espace de travail est plein : libérez de la place, puis réessayez.',
     details: { systemCode: 'SQLITE_FULL' },
   },
   {

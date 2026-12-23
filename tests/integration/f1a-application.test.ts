@@ -76,9 +76,9 @@ describe('F1A — application dans un autre espace', () => {
   it('l’événement de réception : texte fixe en français, nombres et identifiants seulement, ni nom d’espace ni nom de personne', async () => {
     const ev = b.requireSession().db.get<{ data: string; changes: string }>("SELECT data, changes FROM events WHERE entity_kind = 'project_file' AND project_id = ?", projectId)!;
     const data = JSON.parse(ev.data);
-    expect(data.summary).toBe('Fichier du projet repris dans cet espace.');
+    expect(data.summary).toBe('Fichier du projet repris dans cet Espace de travail.');
     expect(data).toMatchObject({ originWorkspaceId: expect.stringMatching(/^[0-9a-f-]{36}$/), authorId: expect.any(String), events: expect.any(Number), head: { eventId: expect.any(String), at: expect.any(String) } });
-    expect(ev.data).not.toMatch(/Paul|Marie|Espace de|Déménagement/);
+    expect(ev.data).not.toMatch(/Paul|Marie|Espace de (?!travail)|Déménagement/);
     expect(ev.changes).toBe('[]');
     // Le Journal montre un libellé français, jamais le mot brut.
     const hist = (await call(b, 'history.list', { projectId, limit: 500 })).find((e: any) => e.entityKind === 'project_file');

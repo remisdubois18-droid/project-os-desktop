@@ -106,7 +106,7 @@ describe('RCD-09 / FSE-11 : sauvegardes de sécurité d’avant mise à jour', (
     const protectedCopy = oldCopy(dir, '2025-06-01');
     chmodSync(join(autoDir(dir), protectedCopy), 0o444);
     writeFileSync(join(autoDir(dir), 'copie-a-la-main.posbackup'), 'autre');
-    writeFileSync(join(r, 'cible.txt'), 'hors de l’espace');
+    writeFileSync(join(r, 'cible.txt'), 'hors de l’Espace de travail');
     const link = 'avant-migration-2025-01-01T08-00-00-000Z.posbackup';
     symlinkSync(join(r, 'cible.txt'), join(autoDir(dir), link));
 
@@ -265,7 +265,7 @@ describe('conservation : calcul sur le dossier', () => {
     const names = ['2026-01-01', '2026-02-01', '2026-03-01', '2026-04-01'].map((day) => oldCopy(dir, day));
     const just = oldCopy(dir, '2026-12-21');
     expect(pruneBeforeUpdateCopies(dir, just)).toEqual([]);
-    expect(() => deleteBeforeUpdateCopy(dir, names[0]!)).toThrow(/hors de l’espace/);
+    expect(() => deleteBeforeUpdateCopy(dir, names[0]!)).toThrow(/hors de l’Espace de travail/);
     expect(readdirSync(commun)).toHaveLength(5);
   });
 

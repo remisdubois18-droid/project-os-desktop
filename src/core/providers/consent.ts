@@ -35,7 +35,7 @@ export const DATA_KIND_LABELS: Readonly<Record<DataKind, string>> = {
   'instructions.fixed': 'des consignes fixes de Project OS, montrées avant l’envoi',
   'project.summary': 'le nom du projet et son étape en cours',
   'project.items': 'les éléments des types choisis à l’envoi : référence, type, titre, état, étape et dates',
-  'methods.published': 'les versions publiées des méthodes de l’espace (types, champs, états, étapes)',
+  'methods.published': 'les versions publiées des méthodes de l’Espace de travail (types, champs, états, étapes)',
   'portfolio.projects':
     'pour chaque projet en cours : nom, code, programme, direction, étape, avancement, prochain jalon, nombre de dépendances en conflit, éléments en retard, bloqués, décisions en attente et risques les plus élevés (référence et titre), dépassement de budget (sans montant)',
   'portfolio.found':

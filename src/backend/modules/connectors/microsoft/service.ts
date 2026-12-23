@@ -478,7 +478,7 @@ export class MicrosoftService {
         this.s.tx(() => {
           const now = this.s.now();
           this.s.db.run('UPDATE connector_m365_accounts SET username = ?, display_name = ?, auth_state = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', username || null, displayName || null, now, who, id);
-          this.record(r, 'secret_set', `Compte Microsoft 365 « ${r.label} » connecté : jetons gardés dans le coffre du poste, jamais dans l’espace`);
+          this.record(r, 'secret_set', `Compte Microsoft 365 « ${r.label} » connecté : jetons gardés dans le coffre du poste, jamais dans l’Espace de travail`);
         });
       } catch (e) {
         // L'espace n'a pas pris la connexion : les jetons ne restent pas au coffre sous un autre nom de compte.
@@ -552,7 +552,7 @@ export class MicrosoftService {
     }
     const generation = this.generation.get(r.id) ?? 0;
     const superseded = () => (this.generation.get(r.id) ?? 0) !== generation;
-    if (!this.markReconnect(r.id)) throw new PosError('CONFLICT', 'L’espace n’a pas pu être écrit : la connexion Microsoft 365 n’est pas renouvelée. Rien n’a été lu ni envoyé.');
+    if (!this.markReconnect(r.id)) throw new PosError('CONFLICT', 'L’Espace de travail n’a pas pu être écrit : la connexion Microsoft 365 n’est pas renouvelée. Rien n’a été lu ni envoyé.');
     let tokens: OAuthTokens;
     try {
       tokens = await refreshTokens(this.providerOf(r), current.refreshToken, { now: () => Date.parse(this.s.clockNow()) });
@@ -664,7 +664,7 @@ export class MicrosoftService {
 
   /** Emplacement du relevé : hors de l'espace ; un fichier existant n'est remplacé que s'il est un relevé écrit ici (`PRODID`). */
   private assertReplaceable(filePath: string): void {
-    if (isWithinDirectory(this.s.info.directory, filePath)) throw new PosError('VALIDATION', 'Le relevé d’agenda doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
+    if (isWithinDirectory(this.s.info.directory, filePath)) throw new PosError('VALIDATION', 'Le relevé d’agenda doit être hors du dossier de l’Espace de travail (celui-ci est géré par Project OS).');
     if (!existsSync(filePath)) return;
     const st = statSync(filePath);
     if (!st.isFile() || st.size > CONNECTOR_MAX_BYTES || !readFileSync(filePath, 'utf8').includes(`PRODID:${M365_ICS_PRODID}`)) {

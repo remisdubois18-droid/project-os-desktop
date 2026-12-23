@@ -65,12 +65,12 @@ async function findIn(page: Page, query: string, group: string, text: string) {
 test('texte d’un PDF de Documents et des pièces jointes d’une carte et d’une réunion : trouvé, et la bonne fiche s’ouvre', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Recherche');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recherche'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Recherche');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recherche'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Rénovation de l’école', code: 'ECO', methodKey: 'builtin.simple' });
   const doc = join(s.userData, '..', 'diagnostic.pdf');

@@ -74,7 +74,7 @@ export function copyWriteFailure(e: unknown, what: string, target?: { path: stri
   if (PosError.is(e)) return e;
   const code = systemCodeOf(e);
   if (code && NO_SPACE_CODES.has(code)) {
-    return new PosError('INTERNAL', `Place insuffisante sur le disque de l’espace : ${what} ; rien n’a été remplacé. Libérez de la place, puis réessayez.`, { systemCode: code });
+    return new PosError('INTERNAL', `Place insuffisante sur le disque de l’Espace de travail : ${what} ; rien n’a été remplacé. Libérez de la place, puis réessayez.`, { systemCode: code });
   }
   if (target) return writeRefusal(e, target.path, WRITE_FAILURE, target.replacing);
   return new PosError('INTERNAL', WRITE_FAILURE, { message: e instanceof Error ? e.message : String(e), ...(code ? { systemCode: code } : {}) });

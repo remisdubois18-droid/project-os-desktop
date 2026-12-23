@@ -35,7 +35,7 @@ describe('désinstallateur : effacer aussi les réglages (D-427)', () => {
     expect(page).toContain('${NSD_Uncheck} $posEraseCheckbox');
     expect(page).not.toContain('${NSD_Check} ');
     expect(page).toMatch(/\$\{If\} \$0 == \$\{BST_CHECKED\}\r?\n {4}StrCpy \$posEraseSettings "1"\r?\n {2}\$\{Else\}\r?\n {4}StrCpy \$posEraseSettings "0"/);
-    expect(page).toContain('Effacer aussi les réglages et les clés gardées sur ce poste (vos espaces et vos sauvegardes ne sont pas touchés)');
+    expect(page).toContain('Effacer aussi les réglages et les clés gardées sur ce poste (vos Espaces de travail et vos sauvegardes ne sont pas touchés)');
     expect(page).toContain('UninstPage custom un.posSettingsPage un.posSettingsLeave');
   });
 

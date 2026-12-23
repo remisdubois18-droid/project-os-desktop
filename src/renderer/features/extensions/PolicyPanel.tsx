@@ -31,7 +31,7 @@ export function PolicyPanel() {
   const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? id;
   const scopeLabel = (sc: ExtensionScope) =>
     sc.kind === 'workspace'
-      ? 'tout l’espace'
+      ? 'tout l’Espace de travail'
       : sc.kind === 'project'
         ? `le projet « ${projectName(sc.projectId)} »`
         : sc.kind === 'type'
@@ -57,7 +57,7 @@ export function PolicyPanel() {
   };
   return (
     <details className="card extension-policy" open={open || !!policy.error} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Politique de signature de l’espace</summary>
+      <summary>Politique de signature de l’Espace de travail</summary>
       <ErrorBanner error={error} />
       {policy.error && <ReadFailed what="la politique des extensions" error={policy.error} onRetry={policy.reload} stale={!!policy.data} />}
       <p className="small muted">
@@ -77,7 +77,7 @@ export function PolicyPanel() {
             void save({ requireSignature: e.target.checked, approvedPublishers: approved });
           }}
         />{' '}
-        Exiger une signature valide pour toute extension installée dans cet espace
+        Exiger une signature valide pour toute extension installée dans cet Espace de travail
       </label>
       <h4>Éditeurs approuvés</h4>
       {approved.length === 0 ? (
@@ -116,7 +116,7 @@ export function PolicyPanel() {
       </div>
       <h4>Plafond des accords</h4>
       <p className="small muted">
-        Le plafond limite ce qui peut être accordé aux extensions de cet espace ; un accord existant hors du plafond n’ouvre plus rien. Sans plafond, seules
+        Le plafond limite ce qui peut être accordé aux extensions de cet Espace de travail ; un accord existant hors du plafond n’ouvre plus rien. Sans plafond, seules
         les permissions demandées et accordées explicitement comptent.
       </p>
       {ceiling === null ? (

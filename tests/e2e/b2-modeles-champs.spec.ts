@@ -27,13 +27,13 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 test('génération : un seul formulaire pour les champs du document, refus au clic, un seul document', async () => {
   const s = sandbox();
   const { page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace champs');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace champs'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace champs');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace champs'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace champs');
 
   await api(page, 'methods.importDefinition', { definition: champsMethod() });
@@ -96,20 +96,20 @@ const stubSaveDialog = (app: ElectronApplication, path: string) =>
 test('le fichier d’un modèle : récupérer, renommer, remplacer le fichier d’un brouillon', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace fichiers');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace fichiers'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace fichiers');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace fichiers'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace fichiers');
   await api(page, 'methods.importDefinition', { definition: champsMethod() });
   const source = writeChampsDocx(join(s.root, 'Note champs.docx'));
   const tpl = await api<{ versions: { id: string }[] }>(page, 'documents.importTemplate', { sourcePath: source, name: 'Note à corriger', description: 'Ma note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
   await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: CHAMPS_BINDINGS });
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
   await page.getByRole('button', { name: /Note à corriger/ }).first().click();
   const view = page.locator('.documents-template[data-template="Note à corriger"]');
@@ -154,13 +154,13 @@ test('le fichier d’un modèle : récupérer, renommer, remplacer le fichier d�
 async function newSpace(name: string) {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name));
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, name));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
   return { s, app, page };
 }
@@ -189,7 +189,7 @@ test('les champs et leur contrôle : panneau, lien vers Méthodes, garde de sort
   await api(page, 'methods.updateDraft', { key: NOTE_METHOD_KEY, version: '1.1.0', definition: def });
   await api(page, 'methods.publish', { key: NOTE_METHOD_KEY, version: '1.1.0' });
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
 
   // Brouillon : la dernière version publiée de la méthode (1.1.0) — l'échéance y est obligatoire.
@@ -251,7 +251,7 @@ test('relier automatiquement les champs de même nom : proposition visible, enre
   await api(page, 'methods.importDefinition', { definition: champsMethod() });
   const body = ['{{projet}}', '{{nature}}', '{{échéance}}', '{{ÉCHÉANCE}}', '{{redacteur}}', '{{reference}}', '{{日本語}}'].map((x) => `<w:p><w:r><w:t>${x}</w:t></w:r></w:p>`).join('') + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>';
   await api(page, 'documents.importTemplate', { sourcePath: writeDocx(join(s.root, 'Liens.docx'), body, 'x'), name: 'Modèle à relier', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
   await page.getByRole('button', { name: /Modèle à relier/ }).first().click();
   const view = page.locator('.documents-template[data-template="Modèle à relier"]');

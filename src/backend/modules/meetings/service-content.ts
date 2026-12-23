@@ -296,7 +296,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         this.s.db.run('DELETE FROM meeting_unsaved_copies WHERE copy_key = ?', p.key);
         return null;
       }
-      if (meetingId === null) throw new PosError('NOT_FOUND', 'Ce point de l’ordre du jour n’existe pas dans cet espace : rien n’a été écrit.');
+      if (meetingId === null) throw new PosError('NOT_FOUND', 'Ce point de l’ordre du jour n’existe pas dans cet Espace de travail : rien n’a été écrit.');
       const c = this.context(meetingId);
       const refusal = projectWriteRefusal(c.project);
       if (refusal) throw new PosError('FORBIDDEN', refusal);
@@ -549,7 +549,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     if (p.sourcePath !== undefined) {
       const deps = this.deps;
       if (!deps) {
-        throw new PosError('UNSUPPORTED', 'Le magasin des contenus de l’espace n’est pas branché : pièce jointe impossible.');
+        throw new PosError('UNSUPPORTED', 'Le magasin des contenus de l’Espace de travail n’est pas branché : pièce jointe impossible.');
       }
       // La version d'un document, jointe à la réunion, peut n'être que dans le magasin (D-500).
       const ref = await withRealFile(this.s.db, placeNow(this.s.db, this.s.info.directory, p.sourcePath), async (source) => {
@@ -590,7 +590,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
           placed = true;
         } catch (e) {
           // Rien n'est posé, rien n'est enregistré — la garantie « copie » d'avant C5.
-          throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la réunion.`, { cause: ioCode(e) });
+          throw new PosError('INTERNAL', `La copie du fichier dans l’Espace de travail a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la réunion.`, { cause: ioCode(e) });
         }
       } else {
         throw new PosError('NOT_FOUND', ATTACHMENT_CONTENT_ABSENT_MESSAGE);

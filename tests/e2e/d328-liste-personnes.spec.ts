@@ -14,20 +14,20 @@ import { vuePortefeuille } from './helpers/vues-portefeuille';
 test('rubrique « Liste des personnes » : capacité saisie une fois, la même dans le projet et au portefeuille', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Personnes');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Personnes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Personnes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Personnes'));
   // Espace chiffré (D-315) : mot de passe d'essai, retenu sur ce poste.
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Câbler', fields: { responsable: 'Claire', charge: 2, echeance: '2031-03-04' } });
 
   // La rubrique du menu ouvre la liste ; la colonne « Capacité » dit « Aucune », puis la saisie vaut pour tous les projets.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Liste des personnes');
   const claire = page.locator('[data-people="page"] tr[data-person="Claire"]');
   const cell = claire.locator('[data-people="capacite"]');

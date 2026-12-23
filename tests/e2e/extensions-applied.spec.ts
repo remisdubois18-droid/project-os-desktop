@@ -115,11 +115,11 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   // EFC-10 : l'espace porte une extension planifiée préparée avec un hôte simulé ; bac à sable coupé comme avant, pour qu'aucune
   // exécution réelle ne vienne s'ajouter à l'activité que ce parcours relit.
   const { app, page } = await launch(s, { noSandbox: true });
-  await page.getByLabel('Chemin d’un espace existant').fill(directory);
+  await page.getByLabel('Chemin d’un Espace de travail existant').fill(directory);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   // Espace préparé sous d'autres réglages (D-315) : son mot de passe est demandé une fois sur ce poste.
-  await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
-  await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’espace' }).click();
+  await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’Espace de travail').fill('essai-chiffrement');
+  await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
   await rubrique(page, 'Extensions');
   await page.getByRole('button', { name: 'Détails de Application locale' }).click();
   const activity = page.getByRole('table', { name: 'Activité de l’extension' });

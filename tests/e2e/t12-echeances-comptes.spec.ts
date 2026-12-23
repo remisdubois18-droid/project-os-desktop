@@ -40,13 +40,13 @@ test('projet prêté depuis ce poste : la règle d’échéance n’agit pas, la
   mkdirSync(share, { recursive: true });
   const { app, page } = await launch(paulBox as Sandbox);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace de Paul');
-    await page.getByLabel('Dossier de l’espace').fill(join(paulBox.workspaces, 'Espace de Paul'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace de Paul');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(paulBox.workspaces, 'Espace de Paul'));
     await page.getByLabel('Votre nom').fill('Paul');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de Paul');
     await ensureTestVault(page);
     const project = await invoke<{ id: string }>(page, 'projects.create', { name: 'Prêté', code: 'PRE', methodKey: 'builtin.board' });

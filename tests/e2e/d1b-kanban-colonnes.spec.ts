@@ -31,12 +31,12 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 async function setup(s: Sandbox, projectName: string, count: number, method: RegExp = /Méthode simple/, prepare?: (page: Page) => Promise<void>) {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Colonnes');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Colonnes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Colonnes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Colonnes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
@@ -346,12 +346,12 @@ test('méthode fournie « Tableau libre » : un projet neuf montre un tableau li
   const s = sandbox();
   let { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Libre fourni');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Libre fourni'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Libre fourni');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Libre fourni'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   // La méthode fournie est proposée avec sa description claire ; aucune méthode d'essai n'a été publiée.

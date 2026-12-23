@@ -36,13 +36,13 @@ const top = async (page: Page, selector: string): Promise<number> => (await page
 test('page de lecture d’une méthode : résumé en tête, un seul bouton principal, versions et parties repliées, noms internes cachés', async () => {
   const s = sandbox();
   const { app, page } = await launch(s, { depliages: false });
-  await page.getByLabel('Nom de l’espace').fill('Lecture');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Lecture');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Lecture'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Lecture'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Lecture');
 
   await rubrique(page, 'Méthodes');

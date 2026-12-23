@@ -29,12 +29,12 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 test('modèles de livrables : dix modèles, aperçu, ajout, méthode, génération avec valeurs absentes signalées', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace livrables');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace livrables'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace livrables');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace livrables'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace livrables');
   await api(page, 'methods.importDefinition', { definition: hybride_1_1_0 });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet livrables', methodKey: hybride_1_1_0.key, fields: { objectifs: 'Objectifs du projet livrables' } });
@@ -106,12 +106,12 @@ test('modèles de livrables : dix modèles, aperçu, ajout, méthode, générati
 test('bilan de projet v2 : étapes, jalon, nombres d’éléments et totaux du budget repris à la génération', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace bilan');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace bilan'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace bilan');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace bilan'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace bilan');
   await api(page, 'methods.importDefinition', { definition: hybride_1_1_0 });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet bilan', methodKey: hybride_1_1_0.key, fields: { objectifs: 'Objectifs du bilan' } });

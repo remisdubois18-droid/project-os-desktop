@@ -163,7 +163,7 @@ function TypeEditor({
   return (
     <section className="studio-panel" aria-label={`Type ${type.label}`}>
       <Tabs
-        label={`Volets du type ${type.label}`}
+        label={`Parties du type ${type.label}`}
         tabs={TYPE_SECTION_TABS.map((t) => (t.key === 'fields' ? { ...t, label: `Champs (${type.fields.length})` } : t.key === 'rules' && type.rules?.length ? { ...t, label: `${t.label} (${type.rules.length})` } : t))}
         active={section}
         onChange={onSection}

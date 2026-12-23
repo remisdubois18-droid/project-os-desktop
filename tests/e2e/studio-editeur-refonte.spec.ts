@@ -19,13 +19,13 @@ async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { d
   const s = sandbox();
   const { app, page } = await launch(s, { ...(options.depliages !== undefined ? { depliages: options.depliages } : {}) });
   await page.setViewportSize({ width: LARGEUR, height: HAUTEUR });
-  await page.getByLabel('Nom de l’espace').fill('Refonte');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Refonte');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Refonte'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Refonte'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Refonte');
   await rubrique(page, 'Méthodes');
   await ouvrirToutesLesVersions(page);
@@ -89,7 +89,7 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
     for (let i = 0; i < (await fiches.count()); i++) {
       await fiches.nth(i).click();
       const nom = `${partie} › ${(await fiches.nth(i).innerText()).replace(/\s+/g, ' ')}`;
-      const voletsDuType = page.getByRole('tablist', { name: /^Volets du type/ }).getByRole('tab');
+      const voletsDuType = page.getByRole('tablist', { name: /^Parties du type/ }).getByRole('tab');
       const n = await voletsDuType.count();
       if (n === 0) mesures.push(await mesurer(page, nom));
       for (let j = 0; j < n; j++) {
@@ -98,7 +98,7 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
       }
     }
     if ((await fiches.count()) > 0) await fiches.first().click();
-    const premier = page.getByRole('tablist', { name: /^Volets du type/ }).getByRole('tab').first();
+    const premier = page.getByRole('tablist', { name: /^Parties du type/ }).getByRole('tab').first();
     if ((await premier.count()) > 0) await premier.click();
     await shot(page, `refonte-03-${partie.replace(/[^a-zA-Zéèàç]+/g, '-').toLowerCase()}`);
   }
@@ -120,7 +120,7 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
 
   // Types d'éléments : quatre volets ; les champs sont repliés en lignes, un seul s'ouvre à la fois.
   await parties.getByRole('tab', { name: 'Types d’éléments', exact: true }).click();
-  const volets = page.getByRole('tablist', { name: /^Volets du type/ });
+  const volets = page.getByRole('tablist', { name: /^Parties du type/ });
   await expect(volets.getByRole('tab')).toHaveText([/^Champs \(\d+\)$/, 'Identité et usages', 'Formulaire', /^Contrôles de cohérence/]);
   const champs = page.locator('.studio-fields fieldset.studio-field');
   expect(await champs.count()).toBeGreaterThan(1);

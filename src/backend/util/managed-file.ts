@@ -23,9 +23,9 @@ export function copyFailureReason(e: unknown): string {
       return 'espace disque insuffisant';
     case 'EACCES':
     case 'EPERM':
-      return 'accès refusé au dossier de l’espace';
+      return 'accès refusé au dossier de l’Espace de travail';
     case 'EROFS':
-      return 'dossier de l’espace en lecture seule';
+      return 'dossier de l’Espace de travail en lecture seule';
     case 'EEXIST':
     case 'ENOTDIR':
       return 'le dossier des pièces jointes est occupé par un fichier';

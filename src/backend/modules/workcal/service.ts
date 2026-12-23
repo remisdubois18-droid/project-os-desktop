@@ -185,7 +185,7 @@ export class WorkcalService {
     if (input.account !== null && input.name !== null) return refuse('Les jours d’une personne sont rattachés à un compte ou à un nom, pas aux deux.');
     if (input.account === null && !name) return refuse('Indiquez le compte ou le nom de la personne.', 'name');
     // L'espace n'a pas de comptes (D-313) : une personne s'écrit par son nom.
-    if (input.account !== null) return refuse('Cet espace n’a pas de comptes : indiquez le nom de la personne.', 'account');
+    if (input.account !== null) return refuse('Cet Espace de travail n’a pas de comptes : indiquez le nom de la personne.', 'account');
     const db = this.s.db;
     const shown = name!;
     const personId = nameKey(shown);

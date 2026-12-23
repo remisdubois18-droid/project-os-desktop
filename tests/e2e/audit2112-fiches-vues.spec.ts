@@ -48,13 +48,13 @@ test('audit du 21/12, fiches et vues : erreur au champ, création, références,
   const { app, page } = await launch(s);
   try {
     await fenetre(app, 1366, 768);
-    await page.getByLabel('Nom de l’espace').fill('Audit fiches');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Audit fiches'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Audit fiches');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Audit fiches'));
     await page.getByLabel('Votre nom').fill('Claire');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Audit fiches');
     const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', code: 'ALP', methodKey: 'builtin.simple' });
     const beta = await api<{ id: string }>(page, 'projects.create', { name: 'Bêta', code: 'BET', methodKey: 'builtin.simple' });

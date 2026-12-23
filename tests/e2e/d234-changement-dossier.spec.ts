@@ -74,12 +74,12 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
 
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace partage');
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace partage');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
     await page.evaluate(async (definition) => {
       const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
@@ -95,7 +95,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
 
     // Modèle publié, puis ancien dossier partagé réglé (copie vérifiée du modèle).
     const dialog = page.getByRole('dialog');
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Modèles de documents');
     await stubChoose(app, template);
     await page.getByRole('button', { name: 'Importer un modèle…' }).click();
@@ -203,12 +203,12 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
 
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace partage');
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace partage');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
     await page.evaluate(async (definition) => {
       const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
@@ -224,7 +224,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
 
     // Modèle publié, puis ancien dossier partagé réglé (copie vérifiée du modèle).
     const dialog = page.getByRole('dialog');
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Modèles de documents');
     await stubChoose(app, template);
     await page.getByRole('button', { name: 'Importer un modèle…' }).click();
@@ -261,7 +261,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     const working = join(oldShare, ofDocument.find((f) => !f.split(sep).includes('versions'))!);
     const inSpace = () => filesUnder(join(wsDir, 'files', 'documents'));
     const refused = screen.locator('.documents-folder-refused');
-    const back = screen.getByRole('button', { name: 'Ranger de nouveau les documents dans l’espace' });
+    const back = screen.getByRole('button', { name: 'Ranger de nouveau les documents dans l’Espace de travail' });
     await rubrique(nav, 'Dossier des documents');
 
     // 1. La version enregistrée et la copie de travail sont remplacées par des liens : le retour est refusé (il manquerait une
@@ -295,7 +295,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     await accept.click();
 
     // 3. Le retour est fait : les documents sont dans l'espace, la liste est rappelée, rien n'a été lu à travers le lien.
-    await expect(screen).toContainText('Les documents sont rangés dans l’espace (réglage par défaut).');
+    await expect(screen).toContainText('Les documents sont rangés dans l’Espace de travail (réglage par défaut).');
     // La version a été copiée par le premier essai du retour (refusé) : elle est reconnue « déjà présente à l'identique ».
     await expect(screen.getByRole('status')).toContainText('Réglage enregistré : 0 fichier copié (empreinte vérifiée), 2 déjà présents à l’identique.');
     await expect(refused.locator('li')).toHaveCount(1);

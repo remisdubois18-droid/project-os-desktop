@@ -390,7 +390,7 @@ describe('textes d’accord : « origine (local) » (M2R1-N-2) ; message de dur�
     const { grantText, grantHostsText } = await import('../../src/core/extensions/permissions');
     const hosts = [{ origin: 'https://a.exemple.org', local: false }, { origin: 'https://nas.exemple.lan', local: true }];
     expect(grantHostsText(hosts)).toBe('https://a.exemple.org, https://nas.exemple.lan (local)');
-    expect(grantText({ scopeText: 'tout l’espace', hosts })).toBe('tout l’espace ; hôtes : https://a.exemple.org, https://nas.exemple.lan (local)');
+    expect(grantText({ scopeText: 'tout l’Espace de travail', hosts })).toBe('tout l’Espace de travail ; hôtes : https://a.exemple.org, https://nas.exemple.lan (local)');
     expect(grantText({ scopeText: 'projet X', hosts: null })).toBe('projet X');
     const { PausableDeadline } = await import('../../src/main/extension-host/deadline');
     vi.useFakeTimers();

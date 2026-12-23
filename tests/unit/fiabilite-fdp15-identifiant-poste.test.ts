@@ -51,7 +51,7 @@ describe('FDP-15 — identifiant de poste', () => {
     mkdirSync(path);
     writeFileSync(join(path, `${nonce}.json`), JSON.stringify({ nonce, pid: 2 ** 22 + 99, host: stationIdIn(settings, 'PC-1'), since: NOW, appVersion: '0.9.2', user: 'agent', account: true }));
     expect(() => WorkspaceLock.acquire(path, '0.9.2', NOW, { user: 'agent', account: true, station: stationIdIn(settings, 'PC-2') })).toThrow(
-      'Cet espace est ouvert sur un autre poste par le compte « agent ».',
+      'Cet Espace de travail est ouvert sur un autre poste par le compte « agent ».',
     );
   });
 

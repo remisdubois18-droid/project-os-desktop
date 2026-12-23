@@ -57,13 +57,13 @@ const PAIR = 'J. Martin | Jean Martin';
 
 async function createSpace(page: Page, dir: string, space: string, profile: string) {
   await page.setViewportSize({ width: 1280, height: 813 });
-  await page.getByLabel('Nom de l’espace').fill(space);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(space);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.getByLabel('Votre nom').fill(profile);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const chantier = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -80,7 +80,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   const s = sandbox();
   const { app, page } = await launch(s);
   await createSpace(page, join(s.workspaces, 'Refus'), 'Refus', 'Léa Test');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const openCharge = async () => {
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Chantier');

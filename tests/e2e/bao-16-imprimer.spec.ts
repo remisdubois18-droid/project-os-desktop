@@ -49,7 +49,7 @@ const PROBE = `(() => {
   window.print = () => {
     const cs = (el) => (el ? getComputedStyle(el) : null);
     const zone = document.querySelector('[data-print-active]');
-    const nav = document.querySelector('[aria-label="Navigation de l’espace"]');
+    const nav = document.querySelector('[aria-label="Navigation de l’Espace de travail"]');
     const heading = zone ? zone.querySelector('.print-heading h1') : null;
     const late = zone ? zone.querySelector('[data-cockpit="retards"] h2') || zone.querySelector('[data-portfolio="priorites"] th') : null;
     const ancestors = [];
@@ -114,12 +114,12 @@ test('« Imprimer » : tableau de bord puis portefeuille ; zone seule, menu cach
   const { app, page } = await launch(s);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Impression');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Impression'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Impression');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Impression'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

@@ -1,7 +1,7 @@
 /**
  * D-348 — aide commune d'essai pour les cinq parties de l'application (Ma journée, Portefeuille, Projet, Studio,
  * Paramètres) : choisies en haut de l'écran (navigation « Parties de l’application »), avec un menu de gauche propre à
- * chacune (navigation « Navigation de l’espace »).
+ * chacune (navigation « Navigation de l’Espace de travail »).
  *
  * - `rubrique(nav | page, nom)` : ouvre une rubrique, quelle que soit la partie qui la range (la partie est choisie d'abord) ;
  * - `entreeRubrique(nav | page, nom)` : la même entrée, sa partie ouverte, sans la cliquer ;
@@ -50,7 +50,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
 
 const barreParties = (page: Page): Locator => page.getByRole('navigation', { name: 'Parties de l’application' });
 /** Menu de la partie ouverte, avec la tête et le bas (« Aide ») de la barre ; jamais le menu du projet. */
-const menuPartie = (page: Page): Locator => page.getByRole('navigation', { name: 'Navigation de l’espace' }).locator('.sidebar-ws, [data-space-menu], .sidebar-bottom');
+const menuPartie = (page: Page): Locator => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).locator('.sidebar-ws, [data-space-menu], .sidebar-bottom');
 
 const pageDe = (cible: Page | Locator): Page => ('page' in cible && typeof cible.page === 'function' ? cible.page() : (cible as Page));
 

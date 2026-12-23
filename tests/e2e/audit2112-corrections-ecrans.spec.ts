@@ -58,13 +58,13 @@ async function nouvelEspace(nom: string): Promise<{ app: ElectronApplication; pa
   await page.setViewportSize({ width: 1440, height: 900 });
   // V-22 : poste neuf, sans espace : la restauration d'une sauvegarde est proposée sous la création.
   await expect(page.locator('[data-welcome-restore]').getByRole('button', { name: 'Restaurer une sauvegarde…' })).toBeVisible();
-  await page.getByLabel('Nom de l’espace').fill(nom);
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
   return { app, page };
 }

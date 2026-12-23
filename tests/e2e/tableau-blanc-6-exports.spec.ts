@@ -110,13 +110,13 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   /** La fenêtre répond (ni plantée, ni figée) : un aller-retour simple en moins de 10 secondes. */
   const responds = async () => expect(await Promise.race([page.evaluate(() => 1 + 1), new Promise((r) => setTimeout(() => r('figée'), 10_000))])).toBe(2);
 
-  await page.getByLabel('Nom de l’espace').fill('Tableau blanc');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'TableauBlanc'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Tableau blanc');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'TableauBlanc'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

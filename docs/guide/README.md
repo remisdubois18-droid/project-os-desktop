@@ -6,7 +6,7 @@ jamais vu l’application.
 Project OS Desktop est une application **entièrement locale** : elle s’utilise seule, sur votre PC, sans compte, sans
 connexion obligatoire et sans travail à plusieurs postes. Pour passer un projet à quelqu’un, on échange un **fichier**
 (chapitre 16). Les chapitres suivent les **cinq parties** de l’application (**Ma journée**, **Portefeuille**,
-**Projet**, **Studio**, **Paramètres**) et le menu du projet, qui compte **huit espaces**.
+**Projet**, **Studio**, **Paramètres**) et le menu du projet, qui compte **huit volets**.
 
 Le guide ne contient **aucune règle propre à une organisation**. Les méthodes, seuils, modèles et exemples cités sont
 des **exemples**, que vous pouvez modifier ou ignorer.

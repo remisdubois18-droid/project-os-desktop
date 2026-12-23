@@ -30,13 +30,13 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 test('« Ce qui change » à la publication et sur la page d’une version', async () => {
   const s = sandbox();
   const { page } = await launch(s, { depliages: false });
-  await page.getByLabel('Nom de l’espace').fill('Changements');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Changements');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Changements'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Changements'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Changements');
 
   // 1.0.0 publiée ; 1.1.0 en brouillon : une étape renommée, une étape ajoutée.

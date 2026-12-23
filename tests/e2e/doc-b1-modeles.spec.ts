@@ -52,12 +52,12 @@ async function texteDuDocument(page: Page, projectId: string, titre: string): Pr
 test('relevé de décisions et PV de mise en production : ajout à mes modèles, génération depuis le projet', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace décisions');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace decisions'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace décisions');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace decisions'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace décisions');
   await api(page, 'methods.importDefinition', { definition: services_2_2_0 });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Messagerie fictive', code: 'SVC', methodKey: services_2_2_0.key, fields: { chef_projet: 'Camille Exemple' } });

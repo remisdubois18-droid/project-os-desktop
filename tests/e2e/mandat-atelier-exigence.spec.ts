@@ -36,19 +36,19 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   const s = sandbox();
   const { page } = await launch(s);
   await page.setViewportSize({ width: 1280, height: 813 });
-  await page.getByLabel('Nom de l’espace').fill('Exigences');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Exigences'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Exigences');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Exigences'));
   await page.getByLabel('Votre nom').fill('Léa Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  // « Ajouter à l’espace » de la bibliothèque (LibraryDialog) : même appel.
+  // « Ajouter à l’Espace de travail » de la bibliothèque (LibraryDialog) : même appel.
   await api(page, 'methods.importDefinition', { definition: cycleV_2_3_0 });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet en V', methodKey: 'pret.cycle_v', fields: {} });
   const projectId = project.id;
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Projet en V');
 

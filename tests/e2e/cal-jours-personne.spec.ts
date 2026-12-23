@@ -29,12 +29,12 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.setViewportSize({ width: 1280, height: 813 });
-  await page.getByLabel('Nom de l’espace').fill('Seule');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Seule'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Seule');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Seule'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await rubrique(page, 'Mes jours de travail');
   await expect(page.getByRole('heading', { name: 'Mes jours de travail', exact: true })).toBeVisible();

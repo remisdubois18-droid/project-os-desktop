@@ -32,13 +32,13 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 async function creerEspace(page: Page, s: Sandbox, nom: string, seSouvenir = true): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill(WS_PW);
   await page.locator('#ws-password2').fill(WS_PW);
   if (seSouvenir) await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
   // S1 (D-431) : espace vide, un seul bouton ; la proposition de copie attend le premier projet.
   await expect(page.getByRole('button', { name: 'Créer mon premier projet' })).toBeVisible();
@@ -53,7 +53,7 @@ async function dossierChoisi(app: ElectronApplication, dir: string): Promise<voi
   }, dir);
 }
 
-const proposition = (page: Page) => page.locator('[data-module-banners]').getByRole('region', { name: 'Où garder une copie de cet espace ?' });
+const proposition = (page: Page) => page.locator('[data-module-banners]').getByRole('region', { name: 'Où garder une copie de cet Espace de travail ?' });
 const rappel = (page: Page) => page.locator('[data-module-banners]').getByTestId('backup-unscheduled-banner');
 
 test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'application installée : l’horloge des essais ne peut pas y être décalée (aiguillage d’essai ignoré)');
@@ -67,7 +67,7 @@ test('création : copie programmée en deux clics avec le mot de passe de l’es
     await ensureTestVault(page);
     await creerEspace(page, s, 'Espace copie');
     await expect(proposition(page)).toBeVisible();
-    await expect(proposition(page)).toContainText('protégée par le mot de passe actuel de l’espace, que vous venez de choisir');
+    await expect(proposition(page)).toContainText('protégée par le mot de passe actuel de l’Espace de travail, que vous venez de choisir');
     await expect(proposition(page)).toContainText('Les 10 dernières copies sont gardées : à chaque nouvelle, la plus ancienne est effacée.');
     // Aucun champ de mot de passe : rien à ressaisir.
     await expect(proposition(page).locator('input[type="password"]')).toHaveCount(0);
@@ -113,7 +113,7 @@ test('« Plus tard », puis rappel après 7 jours, report de 30 jours, « Sauveg
     ({ app, page } = await launch(s, { env }));
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace rappel');
     await expect(rappel(page)).toHaveCount(1);
-    await expect(rappel(page)).toContainText('Cet espace n’a jamais été sauvegardé.');
+    await expect(rappel(page)).toContainText('Cet Espace de travail n’a jamais été sauvegardé.');
     await expect(rappel(page)).toContainText('Il existe depuis 8 jours');
     await expect(rappel(page)).toHaveAttribute('role', 'status');
     await expect(proposition(page)).toHaveCount(0);
@@ -134,7 +134,7 @@ test('« Plus tard », puis rappel après 7 jours, report de 30 jours, « Sauveg
 
     // « Sauvegarder maintenant » : écran de sauvegarde, carte « Sauvegarder cet espace » en focus.
     await rappel(page).getByRole('button', { name: 'Sauvegarder maintenant' }).click();
-    await expect(page.getByRole('heading', { name: 'Sauvegarder cet espace' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' })).toBeVisible();
     await expect(page.locator('[data-anchor="backup-save"]')).toBeFocused();
     // Sauvegarde chiffrée faite à la main : le rappel s'éteint sans recharger.
     await api(page, 'backup.create', { destination: join(s.root, 'main.posbackup'), password: 'mot-de-passe-sauvegarde' });
@@ -167,7 +167,7 @@ test('proposition montrée une seule fois (D-376) ; « Programmer » du rappel m
     writeFileSync(clockFile, String(7 * DAY));
     ({ app, page } = await launch(s, { env }));
     await expect(proposition(page)).toHaveCount(0);
-    await expect(rappel(page)).toContainText('Cet espace n’a jamais été sauvegardé.');
+    await expect(rappel(page)).toContainText('Cet Espace de travail n’a jamais été sauvegardé.');
     await rappel(page).getByRole('button', { name: 'Programmer' }).click();
     await expect(page.locator('[data-anchor="backup-schedule"]')).toBeFocused();
   } finally {
@@ -181,7 +181,7 @@ test('« Se souvenir sur ce poste » décoché : le mot de passe de l’espace n
   try {
     await creerEspace(page, s, 'Espace poste prete', false);
     await expect(proposition(page)).toBeVisible();
-    await expect(proposition(page)).not.toContainText('mot de passe actuel de l’espace');
+    await expect(proposition(page)).not.toContainText('mot de passe actuel de l’Espace de travail');
     await expect(proposition(page).getByLabel('Mot de passe de la copie', { exact: true })).toBeVisible();
     await expect(proposition(page).getByRole('button', { name: 'Choisir le dossier de la copie…' })).toBeDisabled();
     await proposition(page).getByRole('button', { name: 'Plus tard' }).click();

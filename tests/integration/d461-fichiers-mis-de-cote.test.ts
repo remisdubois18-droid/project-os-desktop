@@ -200,11 +200,11 @@ describe('D-461 : fichier de version resté sans sa ligne', () => {
     const { unlinkSync } = await import('node:fs');
     unlinkSync(join(directory, v2));
     const outside = join(env.root, 'dehors.docx');
-    writeFileSync(outside, 'hors de l’espace');
+    writeFileSync(outside, 'hors de l’Espace de travail');
     symlinkSync(outside, join(directory, v2));
     await expect(app.call('documents.importVersion', { documentId: doc.item.id, sourcePath: writeDocx(join(env.root, 'v2b.docx')) })).rejects.toThrow();
     expect(existsSync(aside())).toBe(false);
-    expect(readFileSync(outside, 'utf8')).toBe('hors de l’espace');
+    expect(readFileSync(outside, 'utf8')).toBe('hors de l’Espace de travail');
     expect(await journal('orphan_files_set_aside')).toHaveLength(0);
   });
 });

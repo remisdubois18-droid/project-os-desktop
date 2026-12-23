@@ -45,7 +45,7 @@ async function sansDebordement(page: Page, contexte: string): Promise<void> {
 }
 
 async function parcours(page: Page, taille: string): Promise<void> {
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   // Galerie.
   // Fenêtre étroite (zoom 200 %) : le menu de l'espace est replié derrière « Menu ».
   // D-348 : la partie « Studio » d'abord (barre du haut, toujours visible), puis son menu.
@@ -113,12 +113,12 @@ test('Studio : trois tailles d’écran, puis zoom 200 %, sans défilement horiz
   });
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Petit écran');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'PetitEcran'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Petit écran');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'PetitEcran'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Petit écran');
   await api(page, 'methods.importDefinition', { definition: atelier() });
   await api(page, 'methods.createDraft', { from: { key: 'user.atelier_sm22', version: '1.0.0' } });

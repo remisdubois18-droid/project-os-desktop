@@ -38,13 +38,13 @@ test('assistant « Tous mes projets » : aperçu, réponse citée, source ouvert
   const { app, page } = await launch(s);
   const chats = () => server.requests.filter((r) => r.method === 'POST' && !r.body.includes('Test de connexion'));
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace portefeuille');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace portefeuille'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace portefeuille');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace portefeuille'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace portefeuille');
     const intranet = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     const fibre = await api<{ id: string }>(page, 'projects.create', { name: 'Déploiement fibre écoles', methodKey: 'builtin.simple' });
@@ -53,7 +53,7 @@ test('assistant « Tous mes projets » : aperçu, réponse citée, source ouvert
     await api(page, 'vault.create', { password: 'mot-de-passe-coffre-assistant-ia' });
     await api(page, 'providers.create', { providerId: 'anthropic', label: 'Claude', baseUrl: server.base.anthropic });
 
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Assistant IA');
     const setup = page.locator('[data-claude-setup]');
     await setup.getByLabel('Clé API Anthropic').fill(KEY);

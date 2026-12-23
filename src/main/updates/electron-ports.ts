@@ -127,7 +127,7 @@ export async function confirmUpdate(window: BrowserWindow | null, appName: strin
     title: `Mise à jour de ${appName}`,
     message: `Installer la version ${info.version} de ${appName} ?`,
     detail: [
-      `${appName} va se fermer (on vous demandera d’abord d’enregistrer un travail en cours), installer la nouvelle version puis se rouvrir seul, en une minute environ. Vos espaces et vos réglages sont conservés.`,
+      `${appName} va se fermer (on vous demandera d’abord d’enregistrer un travail en cours), installer la nouvelle version puis se rouvrir seul, en une minute environ. Vos Espaces de travail et vos réglages sont conservés.`,
       info.windowsSigned
         ? 'Installateur contrôlé : avis de version signé, empreinte vérifiée, signature Windows de l’éditeur valide.'
         : 'Installateur contrôlé : avis de version signé et empreinte vérifiée (l’installateur n’a pas encore de signature Windows).',

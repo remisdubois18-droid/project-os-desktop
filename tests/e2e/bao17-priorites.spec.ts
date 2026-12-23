@@ -41,12 +41,12 @@ async function addCriterion(page: Page, name: string, weight: string, direction:
 test('priorités : critères, notes au clavier, score, rang proposé, graphique, mise de côté, relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Priorités');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Priorités'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Priorités');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Priorités'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Priorités');
   const alpha = await invoke<{ id: string; status: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
   await invoke(page, 'projects.create', { name: 'Beta', methodKey: 'builtin.simple' });

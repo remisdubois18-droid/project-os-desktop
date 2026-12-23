@@ -38,7 +38,7 @@ import { logTech } from '../app/tech-log';
 
 /** Écriture refusée : l'espace a été repris sur un autre poste (RCD-02). Texte vérifié par les essais. */
 export const LOCK_LOST_MESSAGE =
-  'Cet espace a été repris depuis un autre poste ou une autre fenêtre du logiciel : plus rien n’est enregistré ici, pour que deux postes n’écrivent pas en même temps. Ce que vous venez de faire n’a pas été enregistré. Fermez l’espace (« Changer d’espace ») ; vous pourrez le rouvrir quand l’autre poste l’aura fermé.';
+  'Cet Espace de travail a été repris depuis un autre poste ou une autre fenêtre du logiciel : plus rien n’est enregistré ici, pour que deux postes n’écrivent pas en même temps. Ce que vous venez de faire n’a pas été enregistré. Choisissez « Changer d’Espace de travail » ; vous pourrez le rouvrir quand l’autre poste l’aura fermé.';
 import { stopFileChecks } from './file-checks';
 
 /** Appel en cours pour le garde d'un projet donné (F3B) ; voir `WorkspaceSession.lentCallInfo`. */
@@ -312,7 +312,7 @@ export class WorkspaceSession {
    * validation : rien n'est gardé (annulation par SQLite à la réouverture). Une seule transaction ouverte à la fois.
    */
   beginBatch(): void {
-    if (this.closed) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.');
+    if (this.closed) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun Espace de travail n’est ouvert.');
     if (this.batchOpen || this.db.inTransaction) throw new PosError('CONFLICT', 'Une autre opération est en cours : réessayez dans un instant.');
     this.requireLockOwned();
     this.db.begin();

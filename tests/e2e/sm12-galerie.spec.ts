@@ -50,14 +50,14 @@ async function deplierVersions(page: Page, clavier = false): Promise<Locator> {
 
 async function espace(s: Sandbox, nom: string, equipe = false): Promise<{ app: ElectronApplication; page: Page }> {
   const { app, page } = await launch(s, { depliages: false });
-  await page.getByLabel('Nom de l’espace').fill(nom);
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
   if (equipe) await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
   return { app, page };
 }
@@ -111,7 +111,7 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   await nouvelleMethode(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Créer une méthode', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Fournies avec Project OS (10)', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Méthodes de l’espace (0)', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Méthodes de l’Espace de travail (0)', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: /^Importées/ })).toHaveCount(0);
   await expect(rubrique(page, 'archived').locator('summary')).toHaveText('Archivées (0)');
   await expect(rubrique(page, 'archived')).not.toHaveAttribute('open', '');
@@ -123,7 +123,7 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   expect(await nomsDesCartes(rubrique(page, 'provided'))).toEqual(['Méthode simple', 'Méthode par phases', 'Méthode vierge', 'Tableau libre', ...REFERENCES]);
   for (const nom of REFERENCES) {
     await expect(carte(page, nom)).toBeVisible();
-    await expect(carte(page, nom)).toContainText('Pas encore dans l’espace');
+    await expect(carte(page, nom)).toContainText('Pas encore dans l’Espace de travail');
     await expect(carte(page, nom)).toContainText('version 2.4.0');
     await expect(bouton(carte(page, nom), `Utiliser la version 2.4.0 de « ${nom} »`)).toHaveCount(0);
   }
@@ -308,7 +308,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await dialog.getByRole('button', { name: 'Archiver la version', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(rubrique(page, 'archived').locator('summary')).toHaveText('Archivées (1)');
-  await expect(page.getByRole('heading', { level: 2, name: 'Méthodes de l’espace (0)', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Méthodes de l’Espace de travail (0)', exact: true })).toBeVisible();
   await expect(rubrique(page, 'archived').locator('[data-gallery-card]')).toBeHidden();
   await rubrique(page, 'archived').locator('summary').click();
   await expect(c).toContainText('Archivée · version 1.0.0');
@@ -333,13 +333,13 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   // Méthode de référence : l'avertissement se lit avant le clic ; après l'ajout, carte ordinaire, « Utiliser » offert, projet créé.
   // S4 (D-448) : l'avertissement est lu par chaque « Ajouter », sans être affiché.
   await expect(rubrique(page, 'provided').getByText(ADD_NOTE)).toBeAttached();
-  await expect(bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »')).toHaveAccessibleDescription(ADD_NOTE);
-  await bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »').click();
+  await expect(bouton(page, 'Ajouter à l’Espace de travail la méthode « Cycle en V »')).toHaveAccessibleDescription(ADD_NOTE);
+  await bouton(page, 'Ajouter à l’Espace de travail la méthode « Cycle en V »').click();
   await expect(bouton(page, 'Utiliser la version 2.4.0 de « Cycle en V »')).toBeVisible();
   await expect(carte(page, 'Cycle en V')).toContainText('Publiée · version 2.4.0');
-  await expect(carte(page, 'Cycle en V')).not.toContainText('Pas encore dans l’espace');
+  await expect(carte(page, 'Cycle en V')).not.toContainText('Pas encore dans l’Espace de travail');
   expect(await nomsDesCartes(rubrique(page, 'provided'))).toEqual(['Méthode simple', 'Méthode par phases', 'Méthode vierge', 'Tableau libre', ...REFERENCES]);
-  await expect(bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »')).toHaveCount(0);
+  await expect(bouton(page, 'Ajouter à l’Espace de travail la méthode « Cycle en V »')).toHaveCount(0);
   await bouton(page, 'Utiliser la version 2.4.0 de « Cycle en V »').click();
   // NOV-09 (audit du 21/12/2026) : la version n'est plus dans la phrase, elle reste dans « Paramètres avancés ».
   await expect(dialog).toContainText('Méthode : Cycle en V.');
@@ -455,14 +455,14 @@ test('(vi) noms accessibles de la vue simple : tous distincts, deux méthodes de
   expect(noms.length).toBeGreaterThan(40);
   const doublons = noms.filter((n, i) => noms.indexOf(n) !== i);
   expect(doublons, `noms en double : ${doublons.join(' | ')}`).toEqual([]);
-  expect(noms).toContain('Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’espace');
-  expect(noms).toContain('Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’espace, n° 2');
-  expect(noms).toContain('Utiliser la version 1.14.0 de « Méthode simple », méthode fournie');
-  expect(noms).toContain('Utiliser la version 1.0.0 de « Méthode simple », méthode de l’espace');
+  expect(noms).toContain('Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’Espace de travail');
+  expect(noms).toContain('Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’Espace de travail, n° 2');
+  expect(noms).toContain('Utiliser la version 1.15.0 de « Méthode simple », méthode fournie');
+  expect(noms).toContain('Utiliser la version 1.0.0 de « Méthode simple », méthode de l’Espace de travail');
   expect(noms.join(' | ')).not.toMatch(/user\.|builtin\.|pret\./);
   // Chaque nom désigne un seul bouton pour `getByRole` exact.
   await nouvelleMethode(page);
-  for (const nom of ['Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’espace', 'Créer une méthode vide', 'Importer un fichier', 'Méthodes prêtes à l’emploi…']) await expect(bouton(page.locator('[data-gallery-root]'), nom)).toHaveCount(1);
+  for (const nom of ['Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’Espace de travail', 'Créer une méthode vide', 'Importer un fichier', 'Méthodes prêtes à l’emploi…']) await expect(bouton(page.locator('[data-gallery-root]'), nom)).toHaveCount(1);
   await app.close();
 });
 
@@ -574,7 +574,7 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
   await expect(carte(page, 'Méthode Clavier')).toContainText('Publiée · version 1.0.0');
 
   // « Ajouter … à l’espace ».
-  await activer(page, bouton(page, 'Ajouter à l’espace la méthode « Kanban : flux continu »'));
+  await activer(page, bouton(page, 'Ajouter à l’Espace de travail la méthode « Kanban : flux continu »'));
   await expect(bouton(page, 'Utiliser la version 2.4.0 de « Kanban : flux continu »')).toBeVisible();
 
   // Liste « Versions » : « Restaurer », « Ouvrir la version », « Ouvrir le brouillon ».

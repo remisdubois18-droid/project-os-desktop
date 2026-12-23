@@ -52,7 +52,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     // l'identifiant (R1-M-1) : jamais envoyé à un autre serveur ni pour un autre compte.
     this.secrets.set(`connectors/${r.id}`, bindSecret(value, origin, accountOf(remote)));
     this.s.tx(() =>
-      this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_set', data: { ref: 'Connecteur', title: r.label, summary: `Secret de la connexion « ${r.label} » enregistré dans le coffre du poste (jamais dans l’espace)` } }),
+      this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_set', data: { ref: 'Connecteur', title: r.label, summary: `Secret de la connexion « ${r.label} » enregistré dans le coffre du poste (jamais dans l’Espace de travail)` } }),
     );
     return this.get(r.id);
   }
@@ -217,7 +217,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       }
     }
     if (kind === 'calendar' && remote?.kind !== 'caldav' && ext !== '.ics') issues.push('L’agenda est un fichier iCalendar (extension .ics).');
-    if (!remote && !kept && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
+    if (!remote && !kept && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’Espace de travail (celui-ci est géré par Project OS).');
     const same = this.s.db
       .all<{ id: string; label: string; file_path: string; transport: string; remote: string | null }>('SELECT id, label, file_path, transport, remote FROM connector_connections WHERE archived_at IS NULL')
       // Même fichier : chacun « dans » l'autre, selon la règle commune (chemin réel, casse sous Windows) ; même adresse

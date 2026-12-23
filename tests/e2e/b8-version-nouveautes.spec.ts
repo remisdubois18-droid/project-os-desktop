@@ -14,11 +14,11 @@ test('aide › Nouveautés : version, construction et entrée de la version', as
   const commit = spawnSync('git', ['rev-parse', '--short=9', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Version');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Version'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Version');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Version'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
   await rubrique(page, 'Aide');

@@ -10,7 +10,7 @@ export const WHY_BUTTON = 'Pourquoi ?';
 export const MODE_LINE = 'Vos colonnes : à votre idée.';
 /** Cartes à étapes : le tableau range, il ne fait jamais avancer le projet (D-66) ; l'étape se change dans la fiche. */
 export const MODE_STEPS_WHY =
-  'Vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Le tableau est un outil de rangement : déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels. Pour changer le statut d’une carte, ouvrez-la et utilisez le volet « Statut ».';
+  'Vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Le tableau est un outil de rangement : déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels. Pour changer le statut d’une carte, ouvrez-la et utilisez le cadre « Statut ».';
 export const modeFreeWhy = (methodName: string): string =>
   `Votre méthode (« ${methodName} ») ne fixe pas de statuts pour ces cartes : vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucun statut de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.`;
 export const MODE_MIXED = 'Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
