@@ -63,7 +63,7 @@ const regler = () => pendingWritesOf(app.requireSession()).settle(true);
 const retour = async () => {
   partage.muetA = null;
   partage.faitQuandMeme = false;
-  partage.retour();
+  await partage.revenu();
   await pendingWritesOf(app.requireSession()).settle(true);
 };
 
@@ -76,11 +76,12 @@ beforeEach(async () => {
   await app.call('workspace.create', { directory: ws, name: 'WS' });
   await app.call('methods.importDefinition', { definition: noteMethod() });
   projectId = (await app.call('projects.create', { name: 'P', code: 'P', methodKey: NOTE_METHOD_KEY })).id;
+  // Modèle rangé dans le dossier commun : il se relit à chaque document neuf.
+  await app.call('documents.setFolder', { folderPath: shared });
   const t = await app.call('documents.importTemplate', { sourcePath: NOTE, name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
   await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
   await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
   templateId = t.id;
-  await app.call('documents.setFolder', { folderPath: shared });
   partage = new PartageMuet(shared);
   sharedFolders.useProgram(partage.launch);
   partage.attenteCourte(150);
@@ -284,7 +285,7 @@ describe('réglage du carnet', () => {
     expect(await refus(geste())).not.toBeNull();
     partage.muetA = null;
     partage.faitQuandMeme = false;
-    partage.retour();
+    await partage.revenu();
     await app.call('workspace.close', {});
     renameSync(shared, absent());
     // Point de montage vide, ou lecteur relié à un autre partage.
@@ -315,7 +316,7 @@ describe('réglage du carnet', () => {
     Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
     await refus(nouvelleVersion(doc.item.id));
     Object.assign(partage, { muetA: null, faitQuandMeme: false });
-    partage.retour();
+    await partage.revenu();
     renameSync(shared, absent());
     cpSync(absent(), shared, { recursive: true, preserveTimestamps: true });
     writeFileSync(doc.workingPath!, 'copie ancienne');
@@ -338,7 +339,7 @@ describe('réglage du carnet', () => {
     Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
     await refus(nouvelleVersion(doc.item.id));
     Object.assign(partage, { muetA: null, faitQuandMeme: false });
-    partage.retour();
+    await partage.revenu();
     const { lines } = pendingWritesOf(app.requireSession()) as unknown as { lines: Map<string, PendingLine> };
     for (const line of lines.values()) line.root = { ...line.root, born: '1' };
     await regler();
@@ -412,7 +413,7 @@ describe('réglage du carnet', () => {
     Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
     await refus(nouvelleVersion(doc.item.id));
     Object.assign(partage, { muetA: null, faitQuandMeme: false });
-    partage.retour();
+    await partage.revenu();
     const dossier = join(env.root, 'projet');
     mkdirSync(dossier);
     const tenu = vi.spyOn(pendingWritesOf(app.requireSession()), 'reachable').mockReturnValue(false);
@@ -447,7 +448,7 @@ describe('réglage du carnet', () => {
     await refus(app.call('documents.importVersion', { documentId: doc.item.id, sourcePath: NOTE, note: 'V2' }));
     partage.muetA = null;
     partage.faitQuandMeme = false;
-    partage.retour();
+    await partage.revenu();
     return doc.workingPath!;
   }
   const journal = () => app.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'shared_write_left'").map((e) => (JSON.parse(e.data) as { summary: string }).summary);

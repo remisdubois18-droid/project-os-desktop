@@ -3,8 +3,8 @@
  * (valeur absente signalée) → modification externe simulée → nouvelle version détectée → divergence détectée →
  * versions précédentes intactes → persistance après réouverture. UC-23 à UC-28.
  */
-import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync as nodeRead, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding } from '../../src/core/contracts/api/documents';
@@ -13,6 +13,8 @@ import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { editDocx, IDENTIFYING_PROPS, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { copyFileSync, existsSync, readFileSync, statSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -248,7 +250,11 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     // UC-26 : ouverture de la copie de travail ; modification hors application (éditeur) détectée par empreinte.
     const open = await app.call('documents.pathToOpen', { documentId: doc.item.id });
     expect(open).toEqual({ path: doc.workingPath, readOnly: false, protectedView: false, activeContent: [] });
-    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: g.version.id })).toEqual({ path: g.version.absolutePath, readOnly: true, protectedView: false, activeContent: [] });
+    // Ancienne version : gardée chiffrée, elle s'ouvre par une copie en lecture seule qui porte son nom.
+    const older = await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: g.version.id });
+    expect(older).toEqual({ path: expect.stringContaining('project-os-copies-'), readOnly: true, protectedView: false, activeContent: [] });
+    expect(basename(older.path)).toBe(g.version.fileName);
+    expect(sha256(nodeRead(older.path))).toBe(g.version.sha256);
     editDocx(open.path, (x, name) => (name === 'word/document.xml' ? setControlText(setControlText(x, 'pos:objectif', 'Moderniser et simplifier l’intranet'), 'pos:actions[A-1].titre', 'Recenser les besoins des services') : x));
     expect((await app.call('documents.list', { projectId }))[0]!.workingCopy).toBe('modified');
     const synced = await app.call('documents.syncExternal', { projectId });
@@ -355,7 +361,7 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     await app.call('projects.close', { id: projectId, rev: p.rev, kind: 'approved', comment: 'Bilan fait.' });
     await expect(app.call('documents.generate', { projectId, templateId: pub.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(await app.call('items.list', { projectId, typeKeys: ['note'] })).toEqual([]);
-    expect(existsSync(join(wsDir, 'files', 'documents'))).toBe(true);
+    expect(existsSync(join(wsDir, 'files', 'documents'))).toBe(false);
   });
 
   it('document validé puis modifié hors application : nouvelle version « à examiner », v1 validée conservée ; revalidation par le workflow', async () => {
@@ -392,8 +398,9 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     const t = await publishedTemplate();
     const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note' });
     const { chmodSync } = await import('node:fs');
-    chmodSync(g.version.absolutePath, 0o644);
-    writeFileSync(g.version.absolutePath, 'altéré');
+    const kept = surDisque(app, g.version.absolutePath);
+    chmodSync(kept, 0o644);
+    writeFileSync(kept, 'altéré');
     expect((await app.call('documents.get', { documentId: g.document.item.id })).versions[0]!.intact).toBe(false);
     await expect(app.call('documents.pathToOpen', { documentId: g.document.item.id, versionId: g.version.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
   });

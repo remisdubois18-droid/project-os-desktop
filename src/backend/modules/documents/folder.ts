@@ -19,7 +19,9 @@ import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:p
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderState } from '../../../core/contracts/api/documents';
 import type { Db } from '../../db/sqlite';
-import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles } from '../../workspace/integrity';
+import { documentContents, keptDocument, ownFolderOf } from '../../workspace/document-contents';
+import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles, type RequiredFile } from '../../workspace/integrity';
+import { keptContentsOf } from '../../workspace/kept-contents';
 import { MOUNT_ADVICE, mountLabelOf, mountPermitted, mountsPermitted } from '../../workspace/mount-port';
 import { isSilent, removeTemporary, sweepLeftovers, temporaryFor } from '../../util/temp-files';
 import { relationOf } from '../../util/folder-relation';
@@ -194,9 +196,13 @@ export function missingRefusal(db: Db, path: string, what: string, check: 'missi
   return new PosError('NOT_FOUND', `${what} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${where}${then}.`, { path });
 }
 
-/** Fichiers de documents rangés dans le dossier réglé (versions de documents et de modèles) : non inclus aux sauvegardes. */
+/**
+ * Fichiers de documents rangés dans le dossier réglé (versions de documents et de modèles) : non inclus aux sauvegardes. Ceux que l'Espace
+ * de travail garde dans son magasin y sont.
+ */
 function countInFolder(db: Db): number {
-  return new Set(requiredFiles(db).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path)).size;
+  const outside = (f: RequiredFile) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && keptDocument(db, { rel: f.path, sha256: f.sha256 ?? '' }) === null;
+  return new Set(requiredFiles(db).filter(outside).map((f) => f.path)).size;
 }
 
 export async function folderState(db: Db, candidate?: string): Promise<DocumentsFolderState> {
@@ -287,24 +293,35 @@ function oldAdviceOf(r: RefusedElement, x: string): string {
 
 /** Ce que la base dit des fichiers d'un dossier des documents. */
 interface Recorded {
-  /** Versions enregistrées de documents et de modèles : chemin sous la racine → empreinte de la base. */
+  /** Versions enregistrées de documents et de modèles que le nouveau dossier doit avoir : chemin sous la racine → empreinte de la base. */
   versions: Map<string, string | null>;
   /** Copies de travail enregistrées : chemins sous la racine. */
   working: Set<string>;
+  /** Fichiers rangés dans le magasin (D-500), que le nouveau dossier doit avoir en clair : chemin sous la racine → empreinte. */
+  kept: Map<string, string>;
 }
-function recordedIn(db: Db): Recorded {
+/** `common` : le nouveau dossier est commun à plusieurs postes, et non l'Espace de travail. */
+function recordedIn(db: Db, common: boolean): Recorded {
+  const kept = new Map<string, string>();
+  const stay = new Set<string>();
+  for (const c of documentContents(db)) {
+    if (!c.rel.startsWith(DOCUMENTS_FILES_PREFIX) || keptDocument(db, c) === null) continue;
+    // Dans l'Espace de travail, ou pour un projet qui a son dossier, le magasin suffit : rien à copier, rien à attendre.
+    if (common && !ownFolderOf(db, c.rel)) kept.set(c.rel.slice(DOCUMENTS_FILES_PREFIX.length), c.sha256);
+    else stay.add(c.rel);
+  }
   const versions = new Map<string, string | null>();
   for (const f of requiredFiles(db)) {
-    if (f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')) versions.set(f.path.slice(DOCUMENTS_FILES_PREFIX.length), f.sha256);
+    if (f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && !stay.has(f.path)) versions.set(f.path.slice(DOCUMENTS_FILES_PREFIX.length), f.sha256);
   }
   const working = new Set<string>();
   for (const row of db.all<{ path: string | null }>('SELECT working_path AS path FROM document_details')) {
     // Copie rangée dans le dossier de son projet (D-485) : elle n'est dans aucune des deux racines.
     if (row.path?.startsWith(DOCUMENTS_FILES_PREFIX) && !projectFoldersOf(db)?.placeOf(row.path)) working.add(row.path.slice(DOCUMENTS_FILES_PREFIX.length));
   }
-  return { versions, working };
+  return { versions, working, kept };
 }
-const factsOf = ({ versions, working }: Recorded): string => JSON.stringify([[...versions].sort(), [...working].sort()]);
+const factsOf = ({ versions, working, kept }: Recorded): string => JSON.stringify([[...versions].sort(), [...working].sort(), [...kept].sort()]);
 
 /** Libellé sans identifiant ni chemin : le dossier du document ou du modèle (`mountLabelOf`), suivi au besoin de ce que c'est. */
 function labelOf(db: Db, { versions, working }: Recorded, r: Pick<RefusedElement, 'rel' | 'directory'>): string {
@@ -436,17 +453,30 @@ async function runCopy(asked: CopyDocuments): Promise<CopiedDocuments> {
   throw cannotRead(fresh && !old ? to : from, SILENCE);
 }
 
+/**
+ * La même copie, avec les anciennes versions que l'Espace de travail garde chiffrées : le programme à part n'a pas la clé et ne les lit pas.
+ * Une copie en clair lui est prêtée, dans le dossier privé du poste, et retirée à la fin du geste, réussi ou non. Limite : elles y sont toutes
+ * à la fois, il faut donc leur taille sur le disque du dossier temporaire.
+ */
+async function copyWithKept(db: Db, asked: Omit<CopyDocuments, 'lent'>, kept: ReadonlyMap<string, string>): Promise<CopiedDocuments> {
+  if (kept.size === 0 || asked.from === asked.to) return runCopy({ ...asked, lent: null });
+  return keptContentsOf(db)!.lendTree([...kept].map(([rel, sha256]) => ({ rel, sha256 })), (root, unread) =>
+    runCopy({ ...asked, lent: { root, files: [...kept.keys()].filter((rel) => !unread.includes(rel)), unread } }),
+  );
+}
+
 async function copyThenStore({ session: s, acceptRefused, store }: ChangeFolderInput, target: string | null): Promise<DocumentsFolderChange> {
   const { db } = s;
   const from = resolve(documentsRoot(db, s.info.directory));
   const to = target ?? resolve(s.info.directory, DOCUMENTS_DIR);
   // Un enregistrement commencé avant finit d'abord ; les suivants sont refusés (`assertFolderWritable`).
   await shareTrafficOf(s).write([locationOf(from)], s.inBatch, async () => undefined);
-  const recorded = recordedIn(db);
-  const result = await runCopy({
+  const recorded = recordedIn(db, target !== null);
+  const asked = {
     from,
     to,
     home: target === null,
+    leaves: documentsFolderOf(db) !== null,
     known: db.all<{ id: string }>('SELECT document_id AS id FROM document_details').map((r) => r.id),
     versions: [...recorded.versions],
     working: [...recorded.working],
@@ -456,7 +486,8 @@ async function copyThenStore({ session: s, acceptRefused, store }: ChangeFolderI
       .map((path) => relative(from, path).split(sep).join('/'))
       .filter((rel) => !recorded.versions.has(rel) && !recorded.working.has(rel)),
     permits: mountsPermitted(db, 'documents', DOCUMENTS_DIR),
-  });
+  };
+  const result = await copyWithKept(db, asked, recorded.kept);
   if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', `L’Espace de travail a été fermé pendant la copie. ${UNCHANGED}`);
   const noteMounts = (side: Side): void => {
     for (const m of result.mounts) {
@@ -519,7 +550,7 @@ async function copyThenStore({ session: s, acceptRefused, store }: ChangeFolderI
     throw new PosError('CONFLICT', what, { ...listed, copied, alreadyThere });
   }
   // Un document effacé, rangé ailleurs ou ajouté par une voie que la garde ne voit pas.
-  if (factsOf(recordedIn(db)) !== factsOf(recorded)) throw new PosError('CONFLICT', `Des documents ont changé pendant la copie. ${UNCHANGED} Recommencez.`);
+  if (factsOf(recordedIn(db, target !== null)) !== factsOf(recorded)) throw new PosError('CONFLICT', `Des documents ont changé pendant la copie. ${UNCHANGED} Recommencez.`);
 
   store(target);
   attachDocumentsFolder(db, target);

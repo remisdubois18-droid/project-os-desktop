@@ -4,7 +4,7 @@ Décision D-485 (réponses du propriétaire du 22/12/2026 ; étude « Espace de 
 Code : `src/core/contracts/project-folder.ts` (format, états, phrases), `src/backend/modules/projectfolder/` (accès au dossier).
 
 État : **documents, pièces jointes et comptes rendus validés construits, avec leur écran** (carte « Dossier du projet » de la Fiche
-projet). Restent les anciennes versions et la copie complète du projet dans le dossier.
+projet), ainsi que la copie complète du projet et les anciennes versions des documents (`CLE_ET_COPIE_DU_PROJET.md`).
 
 ## À quoi elle sert
 
@@ -24,8 +24,8 @@ Le dossier peut déjà contenir des fichiers, et même un sous-dossier du même 
 quatre sous-dossiers. Elle ne remplace, ne déplace et n'efface jamais un fichier qu'elle n'a pas posé. Si un fichier ou un lien
 porte le nom d'un des quatre sous-dossiers, le dossier est refusé.
 
-`.project-os/` est réservé à la copie complète du projet, chiffrée et déposée toute seule (`CLE_ET_COPIE_DU_PROJET.md`), et plus tard aux anciennes versions.
-Aujourd'hui, seuls y passent des fichiers provisoires (essai d'écriture, préparation de la fiche), retirés aussitôt.
+`.project-os/` est réservé à la copie complète du projet, chiffrée et déposée toute seule (`CLE_ET_COPIE_DU_PROJET.md`), et aux anciennes versions, dans `versions/`.
+Y passent aussi des fichiers provisoires (essai d'écriture, préparation de la fiche), retirés aussitôt.
 
 ## Format
 
@@ -81,7 +81,7 @@ attend cet accord. Des réglages perdus demandent de nouveau l'accord pour chaqu
 
 Un arrêt, une coupure ou un disque plein laisse le déplacement en attente : il se reprend ou s'annule. Un document ouvert dans Word
 est nommé, et rien ne commence. Au retour, un fichier modifié dans le dossier juste après la bascule est repris. S'il a changé des deux
-côtés, il reste dans le dossier et l'écran le dit. Les anciennes versions restent dans l'Espace de travail pour l'instant.
+côtés, il reste dans le dossier et l'écran le dit. Les anciennes versions restent dans l'Espace de travail ; le dossier en reçoit une copie chiffrée.
 
 ## Pièces jointes
 

@@ -135,6 +135,26 @@ const DEPLIER_LES_REPLIABLES = `(() => {
 })();`;
 
 /**
+ * RCI-03 : un encart « Une partie de cet écran n'a pas pu être chargée » qu'un parcours n'attendait pas se lit dans la sortie du
+ * passage (« [lecture en échec] … »), même si le parcours réussit : un refus normal ne doit pas s'y montrer comme une panne.
+ */
+const SIGNAL_ENCART = '[lecture en échec]';
+const SIGNALER_LES_ENCARTS = `(() => {
+  const vus = new WeakSet();
+  const observer = new MutationObserver(() => {
+    for (const e of Array.from(document.querySelectorAll('[data-read-failures]'))) {
+      if (vus.has(e)) continue;
+      vus.add(e);
+      const titre = document.querySelector('[role="dialog"] h2, main h1');
+      console.warn('${SIGNAL_ENCART}', (titre ? titre.textContent : '?') + ' : ' + Array.from(e.querySelectorAll('div.small')).slice(1).map((d) => d.textContent).join(' | '));
+    }
+  });
+  const demarrer = () => observer.observe(document.documentElement, { childList: true, subtree: true });
+  if (document.documentElement) demarrer();
+  else document.addEventListener('DOMContentLoaded', demarrer, { once: true });
+})();`;
+
+/**
  * SEC-N11 (D-425) : aiguillage d'essai des lanceurs du harnais (voir `LaunchOptions.cheminsLibres`) — chemins du dossier
  * temporaire du système et du dépôt tenus pour choisis dans une fenêtre du système. Sources seulement, ignoré en empaqueté.
  */
@@ -294,7 +314,10 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   page.on('pageerror', (e) => console.error('[renderer error]', e));
   page.on('console', (m) => {
     if (m.type() === 'error') console.error('[renderer console]', m.text());
+    if (m.text().startsWith(SIGNAL_ENCART)) console.error(m.text(), `(${test.info().file.split(/[\\/]/).pop()})`);
   });
+  await page.context().addInitScript(SIGNALER_LES_ENCARTS);
+  await page.evaluate(SIGNALER_LES_ENCARTS);
   await page.waitForLoadState('domcontentloaded');
   APPS.set(page, app);
   if ((executablePath || commeInstalle()) && opts.cheminsLibres !== false) await choisirRacinesEssaiEmpaquete(app);

@@ -35,6 +35,8 @@ function asksSheet(e: unknown): boolean {
 }
 /** Sauvegarde sans clé de base jointe (zip non chiffré) : le mot de passe de l'espace sauvegardé est requis (D-315). */
 const asksWorkspacePassword = (e: unknown) => (e as { code?: unknown } | null)?.code === 'WORKSPACE_KEY_NEEDED';
+/** Espace restauré qui s'ouvre avec un mot de passe (un espace sans mot de passe ne s'ouvre que sur son poste : le message suffit). */
+const opensWithPassword = (e: unknown) => asksWorkspacePassword(e) && (e as { details?: { passwordSet?: unknown } }).details?.passwordSet !== false;
 
 /** Documents dans le dossier partagé de l'entreprise : la restauration « comme copie » est refusée par le service (D-44). */
 export const copyRefusedForSharedDocuments = (info: BackupInspection): boolean => (info.sharedDocuments ?? 0) > 0;
@@ -305,14 +307,17 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
 
   /** Sauvegarde antérieure au chiffrement restaurée : mot de passe à choisir avant de l'ouvrir (SEC-N02). */
   const [protect, setProtect] = useState(false);
+  /** Mot de passe de l'espace restauré : sa clé n'est gardée que pour l'ouverture qui suit, refusée ou non. `null` : pas encore demandé. */
+  const [openPassword, setOpenPassword] = useState<string | null>(null);
   const openRestored = () =>
     run('Ouverture de l’Espace de travail restauré…', async () => {
       if (!done) return;
       try {
         // Mot de passe oublié : la même feuille ouvre l'espace restauré, et un nouveau mot de passe y est aussitôt demandé.
         if (words) await call('workspace.openWithRecovery', { directory: done.directory, passphrase: words.join(' ') });
-        else await call('workspace.open', { directory: done.directory });
+        else await call('workspace.open', { directory: done.directory, ...(openPassword ? { password: openPassword } : {}) });
       } catch (e) {
+        if (openPassword === null && opensWithPassword(e)) return setOpenPassword('');
         if (!notProtected(toApiError(e))) throw e;
         setProtect(true);
         return;
@@ -334,14 +339,26 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
         footer={
           <>
             <Button onClick={close}>Fermer</Button>
-            <Button variant="primary" onClick={() => void openRestored()} disabled={!!busy}>
-              Ouvrir l’Espace de travail restauré
+            <Button variant="primary" onClick={() => void openRestored()} disabled={!!busy || openPassword === ''}>
+              Ouvrir l’espace restauré
             </Button>
           </>
         }
       >
         <RestoredWorkspace done={done} />
-        {words && <p data-restored-with-sheet>Votre clé de secours ouvrira cet Espace de travail. Vous choisirez aussitôt un nouveau mot de passe.</p>}
+        {words && <p data-restored-with-sheet>Votre clé de secours ouvrira cet espace. Vous choisirez aussitôt un nouveau mot de passe.</p>}
+        {openPassword !== null && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy) void openRestored();
+            }}
+          >
+            <FormField label="Mot de passe de l’espace" htmlFor={wsPwId} required hint="Celui de l’espace sauvegardé, pas celui de la sauvegarde.">
+              <input id={wsPwId} type="password" autoComplete="off" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
+            </FormField>
+          </form>
+        )}
         {protect && <ProtectWorkspacePrompt directory={done.directory} busy={!!busy} onProtect={(pw, remember) => void openProtected(pw, remember)} onCancel={() => setProtect(false)} />}
         {busy && <OperationProgress key={busy} label={busy} progress={progress} />}
         <ErrorBanner error={error} />

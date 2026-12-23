@@ -5,8 +5,8 @@
  * dossier absent), R1-L-10 (modèle `.docm` sans type à macros, importé sous l'ancienne règle : génération refusée avec
  * un message clair).
  */
-import { chmodSync, copyFileSync, existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sha256 } from '../../src/backend/util/hash';
@@ -18,6 +18,7 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/document
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { openWorkspaceDb, testEnv, type TestEnv } from '../helpers/backend';
+import { copyFileSync, existsSync, readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -92,9 +93,9 @@ describe('R1-L-10 : modèle .docm sans type à macros importé sous l’ancienne
     await app.call('documents.setBindings', { versionId: t0.versions[0]!.id, bindings });
     const t = await app.call('documents.publishTemplateVersion', { versionId: t0.versions[0]!.id });
     // Ancienne règle : le fichier conservé est en réalité un .docx renommé (type principal sans macros).
-    const stored = t.versions[0]!.absolutePath;
+    const stored = join(wsDir, ...t.versions[0]!.relativePath.split('/'));
     app.dispose();
-    chmodSync(stored, 0o644);
+    mkdirSync(dirname(stored), { recursive: true });
     copyFileSync(join(CORPUS_DIR, 'texte/note.docx'), stored);
     // Simulation de l'état hérité : le déclencheur qui fige une version publiée est levé le temps de la mise à jour, puis
     // recréé à l'identique (migration du module).

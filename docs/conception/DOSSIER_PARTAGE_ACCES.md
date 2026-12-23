@@ -173,10 +173,13 @@ depuis la base, sans dire qu'un fichier manque (règle 3).
   l'arrête, l'ancien dossier reste en usage, et rien n'est à moitié changé. Un serveur coupé net aussi : avant de dire un fichier
   « illisible », le programme relit le dossier entier, et s'arrête s'il ne répond plus, ou si un autre
   dossier a pris sa place. Un dossier déjà introuvable, ou vide, au moment d'en changer est dit à la personne : « Changer quand même »
-  reste possible, car il est peut-être perdu pour de bon.
-- **Restent directs, après un essai de 5 s au plus** (`WAYS`, `probe`) : sauvegardes et dossiers de projet exportés, qui prendraient deux fois
-  leur place sur le poste ; fichiers des connecteurs, quand on les choisit (leur lecture ensuite n'est précédée d'aucun
-  essai) ; dossiers parcourus par un import ; modèle d'IA locale. Un serveur qui se tait
+  reste possible, car il est peut-être perdu pour de bon. Les anciennes versions que l'Espace de travail garde chiffrées (D-500) lui sont
+  prêtées en clair, dans le dossier privé du poste : le programme n'a pas la clé. Ces copies partent à la fin du geste, réussi ou
+  non ; celle qu'un autre programme retient (antivirus) part au plus tard à la fermeture ou au lancement suivant.
+- **Sauvegardes et dossiers de projet exportés** (`WAYS`, `own`) : le module mène lui-même l'attente (`backup/away.ts`). L'archive est finie sur
+  le poste, puis posée par le programme ; à la lecture, elle est apportée entière sur le poste. Voir `SAUVEGARDE_PARTAGE.md`.
+- **Restent directs, après un essai de 5 s au plus** (`WAYS`, `probe`) : fichiers des connecteurs, quand on les choisit (leur lecture ensuite
+  n'est précédée d'aucun essai) ; dossiers parcourus par un import ; modèle d'IA locale. Un serveur qui se tait
   **pendant** l'un de ces gestes peut encore figer l'application.
 
 ## Opérations en plusieurs étapes
@@ -200,8 +203,9 @@ encore l'application par ce chemin, même avec le programme à part.
 |---|---|
 | L'Espace de travail lui-même, base comprise | SQLite est synchrone. Un Espace de travail posé sur un partage reste signalé et déconseillé. |
 | Le dossier de passage et le carnet | Disque du poste. |
-| Une sauvegarde, un connecteur, un dossier parcouru | Hors de ce chantier (voir ci-dessus). Les sauvegardes lisent aussi elles-mêmes le dossier des documents : `sauvegarde-ensemble`. |
-| Le diagnostic du dossier des documents (`shared-documents-diagnostic.ts`) | Un relevé, à la demande de la personne. |
+| Un connecteur, un dossier parcouru, le modèle d'IA locale | Hors de ce chantier (voir ci-dessus). |
+| Restaurer **vers** un serveur | Le nouvel Espace de travail y serait tout entier : même raison que la première ligne. |
+| Une sauvegarde vers une clé USB ou un disque branché au poste | Le programme à part dit d'abord que ce n'est pas un serveur ; ensuite l'accès est celui d'avant. |
 | La fenêtre « Enregistrer sous », « Ouvrir » et « Montrer dans le dossier » (processus principal) | Windows ouvre lui-même le fichier. |
 | Un raccourci du poste qui mène à un serveur | Un chemin est jugé sur son seul texte : le suivre serait déjà un accès. |
 | Le texte des chemins (confinement, recoupement) | Ne touche à aucun disque. |
@@ -227,8 +231,7 @@ encore l'application par ce chemin, même avec le programme à part.
 - **`etat-depose`** : le fichier de clé passe par `readSmallFile`, `writeSmallFile` et `listKeyFiles`, demandés par `FolderAccess.ask`. Ce
   qui est trouvé est jugé par la partie locale, qui relit la base et contrôle le verrou juste avant d'écrire. La copie chiffrée est
   préparée sur le disque du poste, puis déposée par `depositNew` (nom neuf) ou `putBack` (remplacement si rien n'a changé).
-- **`sauvegarde-ensemble`** : les mêmes gestes, en file de fond, avec avancement, arrêt et reprise (règle 12). Un second programme par
-  emplacement évite qu'une longue copie retarde un contrôle. Il sera ajouté par ce chantier-là.
+- **`sauvegarde-partage`** : écrit (`SAUVEGARDE_PARTAGE.md`). Une longue copie a son propre programme, qui ne retarde pas un contrôle.
 
 ## Ordre et état
 

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 
 /** Espace + projet + réunion R-1 avec deux points, étape « Tenue » ouverte. */
@@ -48,10 +49,7 @@ async function tenue(page: Page, workspaces: string) {
 
 /** Projette et rend la seconde fenêtre (événement `window` de Playwright). */
 async function project(app: ElectronApplication, r1: ReturnType<Page['locator']>): Promise<Page> {
-  const opened = app.waitForEvent('window');
-  await r1.locator('[data-public-start]').click();
-  const pub = await opened;
-  await pub.waitForLoadState('domcontentloaded');
+  const pub = await ouvrirEcranPublic(app, () => r1.locator('[data-public-start]').click());
   return pub;
 }
 

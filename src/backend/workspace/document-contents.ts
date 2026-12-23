@@ -1,0 +1,69 @@
+/**
+ * Où vivent les anciennes versions des documents, les fichiers d'origine gardés avec elles et les fichiers des modèles (D-500).
+ *
+ * Ils sont rangés dans le magasin chiffré (`kept-contents.ts`). Exception : quand un « Dossier des documents » commun est réglé sur ce
+ * poste, ceux des projets sans dossier propre, et les modèles, restent en clair dans ce dossier, que d'autres postes lisent (D-33).
+ *
+ * La base garde le chemin d'avant (`relative_path`) : c'est le nom du fichier dans une sauvegarde et dans le dossier commun. Un fichier se
+ * lit par `keptDocument` : dans le magasin s'il y est, sinon en clair à sa place.
+ */
+import { basename, extname } from 'node:path';
+import { SHA256_HEX } from '../../core/contracts/capture';
+import type { Db } from '../db/sqlite';
+import { keptContentsOf } from './kept-contents';
+import { projectFoldersOf } from './project-folders';
+import { STORED_CONTENTS_TABLE } from './stored-contents';
+
+/** Usages de la table des contenus tenus par les documents. */
+export const DOCUMENT_USES = { version: 'document_version', template: 'template_version', original: 'document_original' } as const;
+
+export interface DocumentContent {
+  /** Chemin d'avant, relatif à l'Espace de travail. */
+  rel: string;
+  sha256: string;
+}
+
+/** Place du fichier d'origine d'une version. Nom court et sûr : le nom d'origine n'est gardé que dans l'historique. */
+export const originalRel = (documentId: string, versionId: string, fileName: string): string =>
+  `files/documents/${documentId}/originals/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(fileName)) ? extname(fileName).toLowerCase() : ''}`;
+
+/** Les fichiers neufs vont dans le magasin. `projectId` nul : un modèle. `commonFolder` : le dossier commun réglé sur ce poste. */
+export const storesDocuments = (db: Db, projectId: string | null, commonFolder: string | null): boolean =>
+  keptContentsOf(db) !== null && (commonFolder === null || (projectId !== null && projectFoldersOf(db)?.hasFolder(projectId) === true));
+
+/** Le document dont `rel` est un fichier (`files/documents/<document>/…`) est dans un projet qui a son dossier (D-485). */
+export function ownFolderOf(db: Db, rel: string): boolean {
+  const folders = projectFoldersOf(db);
+  const project = folders && db.get<{ id: string }>('SELECT project_id AS id FROM document_details WHERE document_id = ?', rel.split('/')[2] ?? '');
+  return project ? folders!.hasFolder(project.id) : false;
+}
+
+/** Chemin par lequel lire ce fichier dans le magasin ; `null` : il n'y est pas. Abîmé, il y est encore : le lire le dira. */
+export function keptDocument(db: Db, { rel, sha256 }: DocumentContent): string | null {
+  const contents = keptContentsOf(db);
+  return contents !== null && SHA256_HEX.test(sha256) && contents.holds(sha256) ? contents.pathOf(sha256, basename(rel)) : null;
+}
+
+const has = (db: Db, table: string): boolean => db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", table) !== undefined;
+
+/** Fichiers d'origine cités, tous ou celui de cette version. Leur empreinte et leur nom ne sont que dans l'événement de l'import. */
+export function originalContents(db: Db, versionId?: string): DocumentContent[] {
+  if (!has(db, STORED_CONTENTS_TABLE) || !has(db, 'document_versions')) return [];
+  return db
+    .all<{ sha256: string; versionId: string; documentId: string; fileName: string }>(
+      `SELECT c.sha256, v.id AS versionId, v.document_id AS documentId, json_extract(e.data, '$.original.fileName') AS fileName
+         FROM ${STORED_CONTENTS_TABLE} c JOIN document_versions v ON v.id = c.owner_id
+         JOIN events e ON e.entity_id = v.document_id AND e.action IN ('documents.imported', 'documents.version_imported') AND json_extract(e.data, '$.original.versionId') = v.id
+        WHERE c.use = ? AND (? IS NULL OR v.id = ?)`,
+      DOCUMENT_USES.original,
+      versionId ?? null,
+      versionId ?? null,
+    )
+    .map((o) => ({ rel: originalRel(o.documentId, o.versionId, o.fileName), sha256: o.sha256 }));
+}
+
+/** Tous les fichiers que la base cite : versions, modèles, fichiers d'origine. Une base d'avant n'a pas la table des derniers. */
+export function documentContents(db: Db): (DocumentContent & { original: boolean })[] {
+  const files = ['document_versions', 'document_template_versions'].flatMap((table) => (has(db, table) ? db.all<DocumentContent>(`SELECT relative_path AS rel, sha256 FROM ${table}`) : []));
+  return [...files.map((f) => ({ ...f, original: false })), ...originalContents(db).map((o) => ({ ...o, original: true }))];
+}

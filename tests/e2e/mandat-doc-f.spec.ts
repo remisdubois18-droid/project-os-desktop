@@ -21,6 +21,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { pathToFileURL } from 'node:url';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -175,7 +176,7 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   await bad.getByRole('button', { name: 'Fermer' }).last().click();
   const after = await api<Detail>(page, 'documents.get', { documentId: p.item.id });
   expect(after.versions.map((v) => v.sha256)).toEqual(before.versions.map((v) => v.sha256));
-  expect(sha(after.versions[1]!.absolutePath)).toBe(after.versions[1]!.sha256);
+  expect(sha(await versionLue(page, after.versions[1]!))).toBe(after.versions[1]!.sha256);
   expect(problems).toEqual([]);
   await app.close();
 });

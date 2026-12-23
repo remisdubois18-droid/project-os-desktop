@@ -3,7 +3,7 @@
  * version de planning importée comme pièce ; fichier relu par la lecture unique de R ; refus expliqués (dans l'espace,
  * fichier existant, pas un planning, planning coupé à la lecture), rien d'écrit.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -12,6 +12,7 @@ import { parseMspdi } from '../../src/core/imports/mspdi';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;

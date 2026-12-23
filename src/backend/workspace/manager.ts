@@ -260,9 +260,12 @@ export class WorkspaceManager {
   }
 
   private startSession(db: Db, directory: string, actor: Actor, lock: WorkspaceLock): WorkspaceSession {
+    const info = workspaceInfo(db, directory);
+    // Dès la création aussi : « Vérifier les fichiers » relit ce qui a été ajouté depuis.
+    attachFileChecks(db, directory, info.id, this.verified);
     const session = new WorkspaceSession({
       db,
-      info: workspaceInfo(db, directory),
+      info,
       actor,
       appVersion: this.opts.appVersion,
       lock,
@@ -648,6 +651,8 @@ export class WorkspaceManager {
         });
       }
       requireDataIntegrity(db);
+      // Avant tout contrôle de fichier, et avant la mise à jour de la base : la copie de sécurité faite juste avant lit aussi ces contenus.
+      this.attachContents(db, directory);
       // Documents rangés hors de l'espace (P4B) : leur contrôle relève du dossier réglé, leur absence ne bloque pas l'ouverture.
       // Accueil (P4D) : sans dossier réglé, un dossier proposé n'est retenu qu'après contrôle ; il n'est écrit dans les réglages
       // qu'une fois l'espace ouvert (voie la plus sûre : un échec d'ouverture ne laisse aucun réglage à retirer).
@@ -658,8 +663,6 @@ export class WorkspaceManager {
         documentsFolder = proposedFolder;
       }
       attachDocumentsFolder(db, documentsFolder);
-      // Avant la mise à jour de la base : la copie de sécurité faite juste avant lit aussi ces contenus.
-      this.attachContents(db, directory);
       settleAsideFiles(db, directory);
       // D-372 (DATA-N01) : un fichier conservé absent ou modifié ne ferme plus l'espace ; il est signalé dans « Fichiers à
       // vérifier ». Seul cas encore refusé : un document absent d'un espace qui range ses documents dans un dossier partagé
@@ -668,6 +671,7 @@ export class WorkspaceManager {
       // nature et taille seulement) ; leurs empreintes sont relues ensuite en arrière-plan, sauf celles que ce poste a déjà
       // vérifiées sans changement depuis. Avec une mise à jour en attente, tout est relu avant (sauvegarde de sécurité).
       const pending = pendingMigrations(db, this.migrations());
+      this.verified.load();
       const inspected = pending.length > 0
         ? { ...inspectFilesOnDisk(db, directory, documentsFolder !== null, true), toHash: [] }
         : quickInspect(db, directory, manifest.id, this.verified, { skipDocuments: documentsFolder !== null, withAttachments: true });
@@ -763,7 +767,6 @@ export class WorkspaceManager {
       const database = db;
       database.transaction(() => this.upsertActor(database, actor));
       const session = this.startSession(db, directory, actor, lock);
-      attachFileChecks(database, directory, manifest.id, this.verified);
       if (inspected.toHash.length > 0) {
         verifyInBackground(database, directory, manifest.id, this.verified, inspected.required, inspected.toHash).catch(() => stopFileChecks(database));
       }

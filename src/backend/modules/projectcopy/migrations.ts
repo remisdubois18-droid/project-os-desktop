@@ -1,5 +1,7 @@
 /** Schéma du module « projectcopy » (D-485). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
+import { markProjectsKeyDue } from '../../workspace/project-keys';
+import { ASIDE_USE } from '../../workspace/aside-events';
 
 export const projectcopyMigrations: Migration[] = [
   {
@@ -132,6 +134,63 @@ export const projectcopyMigrations: Migration[] = [
         -- Empreintes des postes dont les copies étaient là quand le dossier a été repris (liste JSON) : une fois relues, elles se retirent
         -- comme les nôtres, sinon rien ne les enlèverait après un effacement définitif.
         ALTER TABLE project_copy_folders ADD COLUMN inherited TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(inherited));
+      `);
+    },
+  },
+  {
+    id: 'projectcopy.0004_aside_contents',
+    description: 'Projet repris depuis son dossier : contenus cités par les fichiers d’une suite gardée à part (D-500)',
+    up(db) {
+      // La taille n'est pas notée avec le fichier : celle d'une autre citation du même contenu, sinon 0, inconnue.
+      const cite = (row: string) => `${row}sha256, '${ASIDE_USE}', ${row}path, COALESCE((SELECT c.size FROM stored_contents c WHERE c.sha256 = ${row}sha256 LIMIT 1), 0)`;
+      const drop = (row: string) => `DELETE FROM stored_contents WHERE use = '${ASIDE_USE}' AND owner_id = ${row}.path;`;
+      const add = `${drop('NEW')} INSERT INTO stored_contents (sha256, use, owner_id, size) VALUES (${cite('NEW.')});`;
+      db.exec(`
+        CREATE TRIGGER project_files_aside_content_added AFTER INSERT ON project_files_aside BEGIN ${add} END;
+        CREATE TRIGGER project_files_aside_content_changed AFTER UPDATE OF path, sha256 ON project_files_aside BEGIN ${drop('OLD')} ${add} END;
+        CREATE TRIGGER project_files_aside_content_removed AFTER DELETE ON project_files_aside BEGIN ${drop('OLD')} END;
+        INSERT INTO stored_contents (sha256, use, owner_id, size) SELECT ${cite('f.')} FROM project_files_aside f;
+      `);
+    },
+  },
+  {
+    id: 'projectcopy.0005_renewal',
+    description: 'Renouvellement de la clé des projets : mots de passe à redonner, dossiers à mettre à jour, clé de chaque copie',
+    up(db) {
+      db.exec(`
+        -- Le projet a perdu son mot de passe avec un renouvellement ; NULL : non, ou la personne en a choisi la suite.
+        ALTER TABLE project_copy_keys ADD COLUMN password_dropped_at TEXT;
+        -- Dernier renouvellement de tout : due, ce dossier n'a pas encore sa clé et une copie fermée avec elle ; done, il les a.
+        ALTER TABLE project_copy_keys ADD COLUMN renewal TEXT CHECK (renewal IN ('due', 'done'));
+        -- Clé qui ferme la copie ; NULL : copie posée avant cette colonne.
+        ALTER TABLE project_copies ADD COLUMN key_id TEXT;
+      `);
+      // Base revenue d'une sauvegarde plus ancienne que cette version : elle n'a pas pu recevoir la marque (`detachProjectFolders`).
+      if (db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'project_folder_traces'") && db.get('SELECT 1 AS x FROM project_folder_traces LIMIT 1')) markProjectsKeyDue(db);
+    },
+  },
+  {
+    id: 'projectcopy.0006_versions',
+    description: 'Anciennes versions des documents déposées, chiffrées, dans le dossier du projet (D-500)',
+    up(db) {
+      db.exec(`
+        -- Une ligne par version, fichier d'origine ou fichier d'une suite mise de côté, et par dossier. Aucune empreinte : une colonne qui en
+        -- porterait une retiendrait le contenu dans l'Espace de travail après un effacement définitif.
+        CREATE TABLE project_copy_versions (
+          folder_id TEXT NOT NULL,
+          -- Identifiant de la version, « original:<version> », « aside:<place> », ou « gone:<nom> » : fichier à retirer, dit par son seul nom.
+          owner TEXT NOT NULL,
+          of_project TEXT NOT NULL,
+          -- Nom du fichier : le même pour deux lignes au contenu identique.
+          name TEXT NOT NULL,
+          key_id TEXT NOT NULL,
+          -- 0 : inscrite avant d'être écrite ou relue ; 1 : relue dans le dossier, déchiffrée et comparée à son empreinte.
+          checked INTEGER NOT NULL CHECK (checked IN (0, 1)),
+          -- Version effacée (« gone:<nom> ») : quand son fichier n'y était plus. Gardée un temps, une synchronisation peut l'y remettre.
+          gone_at TEXT,
+          PRIMARY KEY (folder_id, owner)
+        );
+        CREATE INDEX idx_project_copy_versions_project ON project_copy_versions (of_project);
       `);
     },
   },

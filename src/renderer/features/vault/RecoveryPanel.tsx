@@ -11,7 +11,7 @@ import { sheetDay } from '../../components/recovery/texts';
 import { useToast } from '../../components/toast';
 import { Badge, Button, FormField, Modal } from '../../components/ui';
 
-export function RecoveryPanel({ passwordSet }: { passwordSet: boolean }) {
+export function RecoveryPanel({ passwordSet, onRenewed }: { passwordSet: boolean; onRenewed: () => void }) {
   const status = useQuery(() => call('workspace.recoveryStatus'), [], exceptProjectContent);
   const [open, setOpen] = useState<'create' | 'remove' | null>(null);
   const sheet = status.data?.sheet ?? null;
@@ -68,13 +68,13 @@ export function RecoveryPanel({ passwordSet }: { passwordSet: boolean }) {
         ) : (
           <p className="muted">Choisissez d’abord un mot de passe ci-dessous : la clé de secours sert à rouvrir l’Espace de travail quand il est oublié.</p>
         ))}
-      {open === 'create' && <RecoverySheetDialog replacing={sheet !== null} onClose={close} />}
-      {open === 'remove' && <RemoveDialog onClose={close} />}
+      {open === 'create' && <RecoverySheetDialog replacing={sheet !== null} onClose={close} onRenewed={onRenewed} />}
+      {open === 'remove' && <RemoveDialog onClose={close} onRenewed={onRenewed} />}
     </div>
   );
 }
 
-function RemoveDialog({ onClose }: { onClose: () => void }) {
+function RemoveDialog({ onClose, onRenewed }: { onClose: () => void; onRenewed: () => void }) {
   const id = useId();
   const toast = useToast();
   const [password, setPassword] = useState('');
@@ -98,6 +98,7 @@ function RemoveDialog({ onClose }: { onClose: () => void }) {
       try {
         await call('workspace.setPassword', { current: password, password, renewKey: true });
         toast.success('Clé des données renouvelée.');
+        onRenewed();
       } catch (err) {
         toast.error('La clé de secours est retirée, mais la clé des données n’a pas été renouvelée', [toApiError(err).message]);
       }

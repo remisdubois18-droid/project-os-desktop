@@ -13,6 +13,7 @@ import { writeXlsx } from '../fixtures/imports/xlsx-builder';
 import { choisirFichier, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -83,7 +84,7 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
   expect(docs).toHaveLength(20);
   expect(docs.map((d) => d.item.title)).toContain('Courrier — Destinataire 13');
   const d13 = await api<{ versions: { absolutePath: string }[] }>(page, 'documents.get', { documentId: docs.find((d) => d.item.title === 'Courrier — Destinataire 13')!.item.id });
-  const xml = readPart(d13.versions[0]!.absolutePath);
+  const xml = readPart(await versionLue(page, d13.versions[0]!));
   for (const v of ['Destinataire 13', '13 rue des Lilas', '03113', 'Refonte intranet']) expect(xml).toContain(v);
   await expect(page.locator('.documents-list')).toContainText('Courrier — Destinataire 20');
   await shot(page, 'd345-02-courriers-generes');

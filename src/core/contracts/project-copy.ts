@@ -92,6 +92,11 @@ export const parseProjectCopyName = (name: string): { stationTag: string; fileId
   const [, stationTag, fileId] = /^copie-([0-9a-f]{12})-(.{36})\.project-os$/.exec(name) ?? [];
   return stationTag !== undefined && fileId !== undefined && UUID_PATTERN.test(fileId) ? { stationTag, fileId } : null;
 };
+/** Sous-dossier de `.project-os/` où sont les anciennes versions des documents (D-500). */
+export const PROJECT_VERSIONS_DIR = 'versions';
+export const PROJECT_VERSION_SUFFIX = '.project-os';
+/** Nom d'une ancienne version : une empreinte calculée avec la clé du projet, qui ne dit rien sans elle. */
+export const isProjectVersionName = (name: string): boolean => /^[0-9a-f]{64}\.project-os$/.test(name);
 /** Copies gardées dans le dossier. */
 export const PROJECT_COPIES_KEPT = 3;
 
@@ -101,7 +106,7 @@ export const PROJECT_COPIES_KEPT = 3;
 export const PROJECT_HOLDER_FILE = 'dernier-passage.json';
 
 /** Nom que l'application peut avoir donné à un fichier de « .project-os » ; chaque usage le juge ensuite exactement. */
-export const mayBeAppFile = (name: string): boolean => name === PROJECT_HOLDER_FILE || parseProjectCopyName(name) !== null || /^cle-(mise-de-cote-)?[0-9a-f-]+\.json$/i.test(name);
+export const mayBeAppFile = (name: string): boolean => name === PROJECT_HOLDER_FILE || parseProjectCopyName(name) !== null || isProjectVersionName(name) || /^cle-(mise-de-cote-)?[0-9a-f-]+\.json$/i.test(name);
 
 export const PROJECT_HOLDER_FORMAT = 'project-os/project-holder';
 export const PROJECT_HOLDER_MAX_BYTES = 4 * 1024;
@@ -168,12 +173,20 @@ export interface ProjectCopyState {
   lostAt: string | null;
   /** Fichier de clé étranger, abîmé ou plus récent à la place du bon. */
   keyRefusal: ProjectKeyRefusal | null;
-  /** Partage du projet : il a un mot de passe à lui ; `waiting` : le dernier changement (mot de passe, clé, feuille) n'est pas encore dans le dossier. */
-  sharing: { password: boolean; waiting: boolean };
+  /**
+   * Partage du projet : il a un mot de passe à lui ; `waiting` : le dernier changement (mot de passe, clé, feuille) n'est pas encore dans le
+   * dossier ; `dropped` : un renouvellement a retiré son mot de passe, et la personne n'a encore rien choisi.
+   */
+  sharing: { password: boolean; waiting: boolean; dropped: boolean };
   /** Dernier autre passage dans ce dossier ; `sameAccount` : même compte, autre ordinateur. */
   holder: { account: string; sameAccount: boolean; at: string } | null;
   /** Fichiers de clé et copies laissés par d'anciens rattachements de ce dossier à ce projet. */
   formerFiles: number;
+  /**
+   * Anciennes versions des documents, chiffrées, à garder aussi dans le dossier ; `left` : pas encore déposées et relues ; `unfit` : illisibles là où elles sont ;
+   * `absent` : ni dans l'Espace de travail, ni dans le dossier.
+   */
+  versions: { total: number; left: number; unfit: number; absent: number };
   /** Une copie se fait en ce moment. */
   running: boolean;
   /**
@@ -212,6 +225,10 @@ export interface FolderProject {
   here: 'absent' | 'present' | 'trash' | 'erased';
   /** S'ouvre sans rien demander. */
   opens: boolean;
+  /** S'ouvre avec la clé des projets d'avant une restauration, qu'une autre personne a pu garder. */
+  opensFromBefore: boolean;
+  /** Ce dossier est à cet Espace de travail, qui n'en connaît plus la clé : il est revenu à un état d'avant un changement de clé. */
+  keyChanged: boolean;
   /** Preuves possibles. */
   proofs: { password: boolean; recovery: boolean };
   /** La clé du dossier manque ou ne se lit pas : rien ne peut y être repris. */
@@ -287,8 +304,12 @@ export interface FolderTaken {
   mode: 'created' | 'updated' | 'here';
   /** Documents et pièces jointes introuvables dans le dossier. */
   missing: string[];
-  /** Anciennes versions de documents restées sur l'autre ordinateur. */
+  /** Anciennes versions de documents qui ne sont pas dans le dossier : restées sur l'autre ordinateur. */
   versionsLeft: number;
+  /** Celles que le dossier contient, et qui seront reprises en arrière-plan. */
+  versionsComing: number;
+  /** Celles dont on ne sait rien : le sous-dossier n'a pas pu être relevé. */
+  versionsUnseen: number;
   /** La suite d'ici a été gardée dans le dossier. */
   keptApart: boolean;
   /** Le rangement des fichiers n'est pas fini : il reprendra. */
@@ -317,10 +338,13 @@ export type ProjectCopyReason = keyof typeof PROJECT_COPY_PHRASES;
 /**
  * Pourquoi le fichier de clé trouvé dans le dossier n'a pas été remplacé.
  * - `ahead` : il vient bien de cet Espace de travail, mais la base ne le connaît pas (elle a été restaurée d'une sauvegarde plus ancienne).
+ * - `unknown` : ni sa clé, ni la clé des projets qui le ferme ne sont connues ici ; la base est peut-être revenue à un état d'avant un
+ *   renouvellement. Aucune copie n'est faite avant un geste de la personne.
  * - `foreign` : remplacé, ajouté ou modifié hors de l'application.
  */
 export const PROJECT_KEY_REFUSALS = {
   ahead: 'La clé de ce dossier est plus récente que cet Espace de travail. Elle n’a pas été remplacée.',
+  unknown: 'La clé de ce dossier a changé, et cet Espace de travail ne la connaît pas. Elle n’a pas été remplacée.',
   foreign: 'Le fichier de clé de ce dossier a été remplacé hors de Project OS. Il n’a été ni utilisé, ni remplacé.',
   damaged: 'Le fichier de clé de ce dossier est illisible. Il n’a pas été remplacé.',
   tooNew: 'La clé de ce dossier vient d’une version plus récente de Project OS. Mettez Project OS à jour.',
@@ -333,4 +357,30 @@ export interface PendingProjectKey {
   projectName: string;
   /** `null` : pas encore posé (dossier absent, ou geste à venir). */
   refusal: ProjectKeyRefusal | null;
+}
+
+/** Projet nommé à l'écran ; le nom vient de la base. */
+export interface NamedProject {
+  projectId: string;
+  projectName: string;
+}
+
+/** Clé des projets, d'après la base seule : ce qu'un renouvellement changera, et où en est le dernier. */
+export interface ProjectKeysReport {
+  /** Projets qui ont leur dossier et leur clé. */
+  folders: number;
+  /** Projets qui ont un mot de passe : un renouvellement le retire. */
+  withPassword: NamedProject[];
+  /** Projets qui l'ont perdu ainsi, et dont la personne n'a pas encore choisi la suite. */
+  dropped: NamedProject[];
+  /** Dernier renouvellement, tant qu'il n'est pas fini partout ; `null` : rien à suivre. */
+  renewal: {
+    /** Dossiers qui ont leur clé neuve et une copie fermée avec elle, relue. */
+    done: number;
+    total: number;
+    /** Les autres, avec la raison. `needsYou` : le fichier de clé trouvé demande un geste ; sinon, la suite se fait toute seule. */
+    left: (NamedProject & { reason: string; needsYou: boolean })[];
+    /** Dossiers qu'un autre Espace de travail tient maintenant : leur clé n'a pas pu être changée d'ici. */
+    elsewhere: NamedProject[];
+  } | null;
 }

@@ -11,6 +11,7 @@ import { portableFileName } from '../../core/domain/archive-paths';
 import { quoteIdent, type Db } from '../db/sqlite';
 import type { ShareRoot } from '../shared/view';
 import { relationOf } from '../util/folder-relation';
+import { markProjectsKeyDue } from './project-keys';
 
 /** Sous-dossier où vivent des fichiers suivis. */
 export type ProjectFilesDir = Exclude<ProjectFolderDir, 'app'>;
@@ -54,6 +55,8 @@ export interface ProjectFolderAccess {
   /** `null` : le fichier est dans l'Espace de travail (ou dans le dossier des documents commun). */
   placeOf(rel: string): ProjectFilePlace | null;
   hasFolder(projectId: string): boolean;
+  /** Ces éléments vont être effacés pour de bon, dans la transaction de l'appelant : leurs versions sont encore dans la base. */
+  versionsLeaving(projectId: string, itemIds: readonly string[]): void;
   /** Refait le contrôle si le dernier est trop ancien ; `null` : ce projet n'a pas de dossier, rien à attendre. */
   ready(projectId: string): Promise<void> | null;
   /** Pour une page relue souvent : comme `ready`, mais n'attend presque pas un dossier qui ne répondait déjà pas. */
@@ -194,6 +197,8 @@ export function detachProjectFolders(db: Db, projects: readonly FolderBackupRepo
     }
   }
   for (const table of STATION_STATE) if (exists(table)) db.run(`DELETE FROM ${quoteIdent(table)}`);
+  // Restaurée après un renouvellement, elle refermerait sinon les dossiers avec une clé qu'une autre personne a pu garder.
+  markProjectsKeyDue(db);
 }
 
 /** Premier projet dont le dossier recoupe l'un des chemins donnés (texte choisi et chemin réel d'un même dossier) ; `null` sinon. */

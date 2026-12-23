@@ -4,8 +4,7 @@
  * `meetings.addAttachment`) ; avec `targetPath`, fichier écrit au chemin choisi, jamais dans l'espace (R-41,
  * `prepareExportTarget` / `writeExportFile`). Source : version publiée seulement.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -19,6 +18,7 @@ import { ZipWriter } from '../../util/zip';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { safeFileName } from './service-support';
+import { temporaryFolder } from '../../util/private-dir';
 
 /**
  * Date fixe des entrées du paquet Word (CH-154, demande D8 de BAO-9) : 1980-01-01 00:00, point de départ des dates ZIP.
@@ -125,7 +125,7 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     const existing = current.attachments.find((a) => a.fileName === fileName);
     if (existing) return { fileName, attachment: existing, written: null };
     // Le magasin lit un fichier : temporaire hors de l'espace, retiré ensuite (le nom du fichier devient le nom de la pièce).
-    const dir = mkdtempSync(join(tmpdir(), 'pos-cr-'));
+    const dir = temporaryFolder('pos-cr-');
     try {
       const source = join(dir, fileName);
       writeFileSync(source, content);

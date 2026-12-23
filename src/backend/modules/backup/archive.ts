@@ -19,17 +19,18 @@
  */
 import { extendEventChain, lastEventSeq } from '../../workspace/event-chain';
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
+import { basename, dirname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
 import { fsErrorMessage, isTransientFsError } from '../../../core/backup/errors';
 import { formatSize } from '../../../core/domain/text';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
 import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/shared-documents-diagnostic';
 import { attachBackupControl, detachProjectFolders, projectFoldersOf, type FolderBackup } from '../../workspace/project-folders';
 import { orphanPaths } from '../../workspace/orphan-files';
-import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
+import { DOCUMENT_USES, documentContents, keptDocument } from '../../workspace/document-contents';
+import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_BASE_FORMAT_VERSION,
   BACKUP_FORMAT,
@@ -61,18 +62,18 @@ import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMP
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { SHA256_HEX } from '../../../core/contracts/capture';
 import { isAltered, keptContentsOf, keptName, type KeptContents } from '../../workspace/kept-contents';
-import { STORED_CONTENTS_TABLE } from '../../workspace/stored-contents';
+import { contentUse, knownContents, STORED_CONTENTS_TABLE } from '../../workspace/stored-contents';
 import { CONTENTS_DIR, FILES_DIR, isSealedContent, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, withRecovery, type WorkspaceKeyFile } from '../../workspace/keys';
 import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
-import { MARKER_FILE, cancelledError, cleanStaleTemps, finishTemp, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
+import { CREATE_TEMP_PREFIX, MARKER_FILE, cancelledError, cleanStaleTemps, finishTemp, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { copyShared, sharedContents } from './shared-contents';
 import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader, type PosencKeySource } from './crypto';
 import { ensureOpensWithSheet, sheetOfDatabase, type BackupSheet } from './sheet';
+import { temporaryFolder } from '../../util/private-dir';
 
-/** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
-export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
+export { CREATE_TEMP_PREFIX };
 /** Préfixe commun (dossiers des versions antérieures compris). */
 export const LEGACY_CREATE_TEMP_PREFIX = '.posbackup-';
 const restoreTempPrefix = (target: string) => `.${basename(target)}.restauration-`;
@@ -179,6 +180,7 @@ function explain(e: unknown, action: string, details: Record<string, unknown>): 
 
 /** RCD-07 : déplacé dans `util/files.ts` (écritures atomiques de tout le logiciel) ; nom gardé ici pour ses appelants. */
 export { renameWithRetrySync };
+export { RESERVED_NAME_TRIES, publishOnReservedName } from './reserved-name';
 
 async function renameWithRetry(from: string, to: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
@@ -252,9 +254,21 @@ type ArchivedFile = { rel: string; source: EntrySource; size: number; mtime: Dat
 const fromDisk = (rel: string, path: string, { size, mtime }: { size: number; mtime: Date }): ArchivedFile => ({ rel, source: { kind: 'file', path, size }, size, mtime });
 const fromKept = (contents: KeptContents, rel: string, sha256: string, { size, mtime }: { size: number; mtime: Date }): ArchivedFile => ({ rel, source: { kind: 'blocks', size, read: () => contents.blocks(sha256) }, size, mtime, sha256 });
 
-/** Empreintes des contenus que la base cite (D-500), relevées dans le même pas que l'instantané. Base d'avant : aucune, tout est en clair. */
-const citedContents = (db: Db): string[] =>
-  tableExists(db, STORED_CONTENTS_TABLE) ? db.all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} ORDER BY sha256`).map((r) => r.sha256).filter((sha256) => SHA256_HEX.test(sha256)) : [];
+/**
+ * Empreintes des contenus que la base cite (D-500), relevées dans le même pas que l'instantané. Base d'avant : aucune, tout est en clair.
+ * Sans ceux des documents, qui partent sous leur propre nom (`keptDocuments`). Ceux que seule une autre colonne cite sont gardés par prudence :
+ * ils partent aussi.
+ */
+const citedContents = (db: Db, contents: KeptContents): string[] => {
+  const documents = Object.values(DOCUMENT_USES);
+  if (!tableExists(db, STORED_CONTENTS_TABLE)) return [];
+  const disputed = [...knownContents(db).disputed].filter((sha256) => contents.holds(sha256));
+  return db
+    .all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} WHERE use NOT IN (${documents.map(() => '?').join(', ')}) ORDER BY sha256`, ...documents)
+    .map((r) => r.sha256)
+    .filter((sha256) => SHA256_HEX.test(sha256))
+    .concat(disputed);
+};
 
 /**
  * Contenus cités, sous le nom d'avant : `files/.contents/<empreinte>`. Ils sont écrits en clair dans l'archive, elle-même chiffrée : le
@@ -274,6 +288,40 @@ function* keptFiles(contents: KeptContents, cited: readonly string[], whole: Rea
       if (isAltered(e)) damaged.push(sha256);
       // Absent : la pièce elle-même est contrôlée à part.
       else if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
+    }
+  }
+  return { files, damaged };
+}
+
+/** Fichiers des documents que l'Espace de travail garde dans son magasin (D-500) : versions, modèles, fichiers d'origine. */
+export function storedDocuments(db: Db): KeptDocumentFile[] {
+  const byRel = new Map(documentContents(db).filter((d) => isSafeEntryPath(d.rel) && keptDocument(db, d) !== null).map((d) => [d.rel, d]));
+  return [...byRel.values()];
+}
+type KeptDocumentFile = ReturnType<typeof documentContents>[number];
+
+/**
+ * Les mêmes, à écrire dans l'archive sous leur nom d'avant, `files/documents/…` : une sauvegarde garde la même forme, où que ses fichiers
+ * soient rangés. Relus d'abord en entier. Un fichier d'origine abîmé reste à sa place, dans `damaged` ; une version ou un modèle abîmé
+ * arrête la sauvegarde s'il est exigé (`required`), comme un fichier en clair.
+ */
+function* keptDocuments(contents: KeptContents, documents: readonly KeptDocumentFile[], required: readonly RequiredFile[], whole: ReadonlySet<string>): Generator<void, { files: ArchivedFile[]; damaged: string[] }> {
+  const files: ArchivedFile[] = [];
+  const damaged: string[] = [];
+  // Un même contenu sert souvent à plusieurs versions : relu une fois.
+  const read = new Set(whole);
+  for (const { rel, sha256, original } of documents) {
+    try {
+      if (!read.has(sha256)) for (const _ of contents.blocks(sha256)) yield;
+      read.add(sha256);
+      const found = contents.find(sha256);
+      if (found !== null) files.push(fromKept(contents, rel, sha256, found));
+    } catch (e) {
+      const file = required.find((f) => f.path === rel);
+      if (isAltered(e) && file !== undefined) throw fileProblemError({ ...file, problem: 'altered' });
+      if (isAltered(e) && original) damaged.push(sha256);
+      // Déclaré perdu, ou absent : `requireFileInventory` le dira s'il est exigé.
+      else if (!isAltered(e) && (!PosError.is(e) || e.code !== 'NOT_FOUND')) throw e;
     }
   }
   return { files, damaged };
@@ -315,6 +363,12 @@ export interface CreateArchiveInput {
   workspaceKey?: { keyId: string; key: Uint8Array } | null;
   /** L'Espace de travail a été fermé : la sauvegarde s'arrête sans attendre un dossier de projet muet. */
   isClosed?: () => boolean;
+  /**
+   * Sauvegarde préparée sur le poste pour un serveur (`away.ts`) : `destination` y est finie et relue, puis envoyée, avant que quoi que ce
+   * soit ne la dise faite. Rend le chemin définitif. `requireRoom` : refuse, avant de l'écrire, ce que le poste n'a pas la place de préparer.
+   */
+  deliver?: ((info: BackupInfo) => Promise<string>) | undefined;
+  requireRoom?: ((bytes: number) => void) | undefined;
   /** Attendu une fois la sauvegarde publiée, avant toute écriture dans la base : la fin de l'opération d'un autre écran. */
   settled?: () => Promise<void>;
   /** L'instantané de la base vient d'être pris, dans le même pas synchrone. */
@@ -337,61 +391,6 @@ export function excludedDocuments(db: Db): string[] {
   } catch {
     return [];
   }
-}
-
-/** Propositions numérotées essayées au plus pour un nom réservé. */
-export const RESERVED_NAME_TRIES = 100;
-
-/** `<base> (n)<extension>` : numéro inséré avant l'extension (`Espace (2).posbackup`). */
-const numbered = (destination: string, n: number) => {
-  const ext = extname(destination);
-  return n === 1 ? destination : `${destination.slice(0, destination.length - ext.length)} (${n})${ext}`;
-};
-
-/**
- * Publie `archive` sans jamais remplacer un fichier (sauvegarde programmée, SAV-3) et sans dépendre des liens physiques
- * (refusés par FAT, exFAT et bien des partages) : le nom est **réservé par création exclusive** (`wx`, fichier vide) — nom
- * pris : « (2) », « (3) »… au moment de la publication seulement —, puis l'archive est renommée **sur notre réservation**
- * (reprises contre l'antivirus). `onReserve` reçoit le nom réservé avant le renommage (l'appelant le note dans son état :
- * une réservation vide laissée par un arrêt brutal est retirée au passage suivant). Échec du renommage, ou `onReserve` qui
- * lève : la réservation, encore vide, est retirée et l'archive reste en place. Rend le chemin final.
- *
- * Limites écrites : un arrêt brutal entre la réservation et l'écriture de l'état par `onReserve` laisse un fichier vide au
- * nom final, jamais retiré (il n'est pas dans l'état, et rien n'est effacé sans preuve qu'il nous appartient, R-14) ; le
- * renommage sur une réservation existante (Windows `MoveFileExW`), un antivirus qui la retient, OneDrive qui téléverse la
- * réservation vide et les partages SMB sont à vérifier à la recette Windows.
- */
-export function publishOnReservedName(archive: string, destination: string, onReserve?: (path: string) => void): string {
-  let reserved: string | null = null;
-  let lastError: unknown = null;
-  for (let n = 1; n <= RESERVED_NAME_TRIES && reserved === null; n++) {
-    const candidate = numbered(destination, n);
-    try {
-      closeSync(openSync(candidate, 'wx', 0o600));
-      reserved = candidate;
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code;
-      // Nom pris, ou fichier en attente de suppression sous Windows (EPERM, EACCES, EBUSY) : nom suivant.
-      if (code !== 'EEXIST' && code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') throw e;
-      lastError = e;
-    }
-  }
-  if (reserved === null) {
-    if (lastError && (lastError as NodeJS.ErrnoException).code !== 'EEXIST') throw lastError;
-    throw new PosError('CONFLICT', `Aucun nom libre pour la sauvegarde dans le dossier choisi (${RESERVED_NAME_TRIES} essais) : rien n’a été remplacé.`, { destination });
-  }
-  try {
-    onReserve?.(reserved);
-    renameWithRetrySync(archive, reserved);
-  } catch (e) {
-    try {
-      if (statSync(reserved).size === 0) rmSync(reserved, { force: true });
-    } catch {
-      /* réservation déjà absente */
-    }
-    throw e;
-  }
-  return reserved;
 }
 
 /** Archive en cours d'écriture, dans le dossier de travail placé à côté de la destination. */
@@ -426,6 +425,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // 1. Instantané cohérent de la base, contrôlé.
     progress('Instantané de la base', 0, 0, DB_ENTRY);
     const snapshot = join(tmp, DB_ENTRY);
+    input.requireRoom?.(statSync(workspacePaths(input.directory).db).size);
     input.db.run('VACUUM INTO ?', snapshot);
     input.onSnapshot?.();
     // D-420 (DATA-N04) : un fichier que la base ne cite pas (copie interrompue par un arrêt brutal) ne part pas dans la sauvegarde.
@@ -435,9 +435,12 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Dossiers de projet (D-485) : leurs fichiers entrent sous le chemin qu'ils auraient dans l'Espace de travail.
     const inFolders = new Set(folders?.files.map((f) => f.rel));
     const contents = keptContentsOf(input.db);
-    const cited = contents === null ? [] : citedContents(input.db);
+    // De même pour un contenu d'avant D-500 encore en clair dans le magasin, que plus rien ne cite.
+    if ((input.pendingMigrations?.length ?? 0) === 0) for (const sha256 of contents?.clearNames() ?? []) if (contentUse(input.db, sha256) === 'free') orphans.add(keptName(sha256));
+    const cited = contents === null ? [] : citedContents(input.db, contents);
     // Un contenu cité, chiffré ou en clair, est lu à travers le magasin : jamais une copie abîmée prise telle quelle.
-    const throughStore = new Set(cited.map(keptName));
+    const documents = contents === null ? [] : storedDocuments(input.db);
+    const throughStore = new Set([...cited.map(keptName), ...documents.map((d) => d.rel)]);
     const others: ArchivedFile[] = [
       ...listManagedFiles(input.directory, orphans).filter((f) => !inFolders.has(f.rel) && !throughStore.has(f.rel)).map((f) => fromDisk(f.rel, f.abs, statSync(f.abs))),
       ...(folders?.files.map((f) => (f.kept === undefined ? fromDisk(f.rel, f.abs, f) : fromKept(contents!, f.rel, f.kept, f))) ?? []),
@@ -450,6 +453,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Documents rangés dans le dossier partagé de l'entreprise (P4B) : sauvegardés par l'entreprise, non inclus ici.
     // Leurs chemins sont notés dans l'instantané (empreinte du manifeste) pour que la restauration sache ce qui manque.
     const sharedFolder = documentsFolderOf(input.db);
+    let outside: string[] = [];
     // Instantané d'une base chiffrée : chiffré avec la même clé (D-315), jamais en clair sur le disque.
     const marking = input.db.openWithSameKey(snapshot);
     try {
@@ -457,10 +461,10 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       // serviraient du même dossier. Un dossier encore en place se reprend par « Retrouver le dossier… ».
       detachProjectFolders(marking, folders?.projects ?? [], now.toISOString());
       // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
-      const shared = sharedFolder === null ? [] : [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path))].sort();
-      if (shared.length > 0) {
-        marking.run('INSERT OR REPLACE INTO workspace_meta (key, value) VALUES (?, ?)', EXCLUDED_DOCUMENTS_META, JSON.stringify(shared));
-        progress(sharedDocumentsMessage(shared.length), 0, 0, null);
+      if (sharedFolder !== null) outside = [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && !throughStore.has(f.path)).map((f) => f.path))].sort();
+      if (outside.length > 0) {
+        marking.run('INSERT OR REPLACE INTO workspace_meta (key, value) VALUES (?, ?)', EXCLUDED_DOCUMENTS_META, JSON.stringify(outside));
+        progress(sharedDocumentsMessage(outside.length), 0, 0, null);
       } else {
         marking.run('DELETE FROM workspace_meta WHERE key = ?', EXCLUDED_DOCUMENTS_META);
       }
@@ -471,7 +475,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     try {
       quickCheck(snap);
       requireDataIntegrity(snap, { fullJson: true });
-      required = requiredFiles(snap, sharedFolder !== null);
+      required = requiredFiles(snap, new Set(outside));
       meta = readMeta(snap);
       migrations = readMigrations(snap);
       summary = summarize(snap, others.length);
@@ -494,9 +498,12 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     const wsManifest = ManifestSchema.parse(JSON.parse(wsManifestRaw.toString('utf8')));
     yield;
 
-    progress('Contrôle des originaux des pièces jointes', 0, 0, null);
-    const kept = contents === null ? { files: [], damaged: [] } : yield* keptFiles(contents, cited, new Set(folders?.files.flatMap((f) => f.kept ?? [])));
-    const files: ArchivedFile[] = [...kept.files, ...others];
+    progress('Contrôle des fichiers gardés par l’application', 0, 0, null);
+    const whole = new Set(folders?.files.flatMap((f) => f.kept ?? []));
+    const kept = contents === null ? { files: [], damaged: [] } : yield* keptFiles(contents, cited, whole);
+    const versions = contents === null ? { files: [], damaged: [] } : yield* keptDocuments(contents, documents, required, new Set([...whole, ...kept.files.map((f) => f.sha256!)]));
+    const damaged = [...new Set([...kept.damaged, ...versions.damaged])];
+    const files: ArchivedFile[] = [...kept.files, ...versions.files, ...others];
     summary = { ...summary, files: files.length };
 
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
@@ -508,6 +515,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Support FAT32 (FSE-12) : refus avant d'écrire quand la sauvegarde dépassera à coup sûr la taille d'un fichier qu'il accepte.
     yield* refuseTooBigForSupport(tmp, own);
     const total = wsManifestRaw.length + (keyFileRaw?.length ?? 0) + (keySecretRaw?.length ?? 0) + dbSize + own.reduce((n, f) => n + f.size, 0);
+    input.requireRoom?.(total);
     let done = 0;
     const zipPath = join(tmp, ARCHIVE_TEMP_NAME);
     const entries: BackupEntry[] = [];
@@ -601,7 +609,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         reread.close();
       }
       const published = input.publish ? input.publish(zipPath, destination) : (renameWithRetrySync(zipPath, destination), destination);
-      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged: kept.damaged });
+      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged });
       return toInfo(published, manifest, enc !== null);
     } finally {
       writer.close();
@@ -621,6 +629,7 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
   let workDir: string | null = null;
   const discard = () => (workDir === null ? undefined : finishTemp(workDir));
   let collecting: Promise<FolderBackup> | null = null;
+  const delivered = async (info: BackupInfo): Promise<BackupInfo> => (input.deliver ? { ...info, path: await input.deliver(info) } : info);
   try {
     attachBackupControl(input.db, {
       signal: ctl?.signal,
@@ -628,7 +637,7 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
         if (workDir !== null) return workDir;
         // Copies de travail laissées par un arrêt brutal : des documents en clair, sur le disque du poste.
         cleanStaleTemps(tmpdir(), FOLDERS_TEMP_PREFIX);
-        workDir = mkdtempSync(join(tmpdir(), FOLDERS_TEMP_PREFIX));
+        workDir = temporaryFolder(FOLDERS_TEMP_PREFIX);
         writeMarker(workDir, 'relevé des dossiers de projet');
         return workDir;
       },
@@ -637,16 +646,16 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
     // `null` : aucun projet n'a son dossier, l'instantané se fait sans attendre, comme toujours.
     collecting = access?.backup() ?? null;
     if (access === null || collecting === null) {
-      const info = await runAsync(createSteps(input, null, ctl), ctl);
+      const info = await delivered(await runAsync(createSteps(input, null, ctl), ctl));
       await input.settled?.();
       return info;
     }
     // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
     const folders = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
-    const info = await runAsync(createSteps(input, folders, ctl), ctl);
+    const info = await delivered({ ...(await runAsync(createSteps(input, folders, ctl), ctl)), projectFolders: folders.projects });
     await input.settled?.();
     access.backupDone(folders.projects);
-    return { ...info, projectFolders: folders.projects };
+    return info;
   } finally {
     if (collecting === null) discard();
     else void collecting.then((folders) => folders.dispose()).catch(() => undefined).finally(discard);
@@ -1049,7 +1058,7 @@ export async function inspectArchive(
   dbKey?: (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array,
 ): Promise<VerifiedArchive> {
   cleanStaleTemps(tmpdir(), 'pos-controle-');
-  const work = mkdtempSync(join(tmpdir(), 'pos-controle-'));
+  const work = temporaryFolder('pos-controle-');
   writeMarker(work, 'vérification');
   try {
     return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl, dbKey, decrypt });
@@ -1196,6 +1205,7 @@ export async function restoreArchive(
         onProgress: (doneBytes, totalBytes) => ctl?.onProgress?.({ phase: DIAGNOSTIC_PHASE, doneBytes, totalBytes, currentEntry: null }),
         checkAborted: () => throwIfAborted(ctl),
         pause: yieldToLoop,
+        signal: ctl?.signal,
       });
     } finally {
       preparedDb.close();

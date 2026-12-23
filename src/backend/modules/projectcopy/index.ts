@@ -16,7 +16,9 @@ import { withdraw } from './clear';
 import { COPY_TIMES, ProjectCopies } from './deposit';
 import { ProjectKeys } from './keys';
 import { projectcopyMigrations } from './migrations';
+import { refuseCrowded, renewEveryKey } from './projects-key';
 import { ProjectTakeOver } from './take-over';
+import { eraseVersions, VERSIONS_TABLE } from './versions';
 
 export const projectKeysOf = (s: WorkspaceSession): ProjectKeys => s.service('projectcopy', () => new ProjectKeys(s, projectFolderService(s).access));
 
@@ -67,6 +69,8 @@ function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof Projectco
     // Attendus jusqu'au bout : la personne donnera ce mot de passe, elle doit savoir s'il est en place.
     'projectcopy.setPassword': (p) => awayFromQueue(() => outside().setPassword(p.projectId, p.password)),
     'projectcopy.changeKey': (p) => awayFromQueue(() => outside().changeKey(p.projectId, p.password)),
+    'projectcopy.keys': () => copies().keysReport(),
+    'projectcopy.keysSeen': () => copies().keysSeen(),
     'projectcopy.look': (p) => takeOverOf(ctx.requireSession(), ctx).look(p.folderPath),
     'projectcopy.open': (p) => takeOverOf(ctx.requireSession(), ctx).open(p),
     'projectcopy.take': (p) => {
@@ -76,6 +80,12 @@ function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof Projectco
   };
 }
 
+/** Effacement définitif : les fichiers de ces versions quitteront le dossier du projet. */
+function leaveFolder(session: WorkspaceSession, projectId: string, itemIds: readonly string[]): void {
+  const { access } = projectFolderService(session);
+  eraseVersions(session.db, projectId, itemIds, projectKeysOf(session).otherRings(projectId, ''), access.row(projectId)?.folder_id ?? null);
+}
+
 export const projectcopyModule: BackendModule = {
   id: 'projectcopy',
   migrations: projectcopyMigrations,
@@ -83,7 +93,16 @@ export const projectcopyModule: BackendModule = {
   onSessionOpen: (session) => {
     const keys = projectKeysOf(session);
     const { access } = projectFolderService(session);
-    attachProjectKeys(session.db, (sheet) => keys.onSheet(sheet));
+    attachProjectKeys(session.db, {
+      onSheet: (sheet) => keys.onSheet(sheet),
+      beforeRenewal: () => refuseCrowded(session.db),
+      renewIn: (copy) => copy.transaction(() => renewEveryKey(copy, session.now())),
+      afterRenewal: () => {
+        live.get(session)?.renewed();
+        keys.placeSoon();
+      },
+    });
+    access.onErase = (projectId, itemIds) => leaveFolder(session, projectId, itemIds);
     // Posé avant le premier retrait repris à l'ouverture.
     access.clearCopies = (target) => {
       const run = () => withdraw(session, access, keys, target);
@@ -93,7 +112,11 @@ export const projectcopyModule: BackendModule = {
   },
   onWorkspaceReady: (session, ctx) => projectCopiesOf(session, ctx).start(),
   beforeClose: async (session, hurry) => live.get(session)?.settle(hurry ? COPY_TIMES.lockMs : COPY_TIMES.closeMs),
-  purgeItemData: (session, { projectId, itemIds }) => purgeAside(session.db, projectId, itemIds),
+  purgeItemData: (session, { projectId, itemIds }) => {
+    // Fichiers mis de côté ; les versions, elles, sont déjà parties (`onErase`).
+    leaveFolder(session, projectId, itemIds);
+    return purgeAside(session.db, projectId, itemIds);
+  },
   onTrashPurged: (session, projectId) => dropAside(session.db, projectId),
   /**
    * Projet effacé : son dossier d'aujourd'hui est nettoyé avec sa fiche (`clearCopies`). Ici, ses anciens dossiers, quittés sans être
@@ -108,7 +131,7 @@ export const projectcopyModule: BackendModule = {
       projectId,
     );
     for (const row of rows) access.noteRemoval({ project_id: projectId, ...row, created_dirs: '["app"]' }, [], true);
-    return ['project_copies', 'project_copy_folders', ASIDE_TABLE, ROWS_ASIDE_TABLE, FILES_ASIDE_TABLE].reduce((n, table) => n + db.run(`DELETE FROM ${table} WHERE of_project = ?`, projectId).changes, 0);
+    return ['project_copies', 'project_copy_folders', VERSIONS_TABLE, ASIDE_TABLE, ROWS_ASIDE_TABLE, FILES_ASIDE_TABLE].reduce((n, table) => n + db.run(`DELETE FROM ${table} WHERE of_project = ?`, projectId).changes, 0);
   },
-  replication: { stationTables: ['project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders', 'project_takes_begun', ASIDE_TABLE, ROWS_ASIDE_TABLE, FILES_ASIDE_TABLE], uncapturedMethods: ['projectcopy.*'] },
+  replication: { stationTables: ['project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders', VERSIONS_TABLE, 'project_takes_begun', ASIDE_TABLE, ROWS_ASIDE_TABLE, FILES_ASIDE_TABLE], uncapturedMethods: ['projectcopy.*'] },
 };

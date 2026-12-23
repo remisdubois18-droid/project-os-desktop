@@ -859,6 +859,8 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         testRequire: app.isPackaged ? null : process.env.PROJECT_OS_E2E_BACKEND_REQUIRE || null,
         // Aiguillage d'essai (ignoré en empaqueté) : dossiers des essais de bout en bout tenus pour choisis (SEC-N11, D-425).
         e2eChosenRoots: app.isPackaged ? null : process.env.PROJECT_OS_E2E_CHEMINS_CHOISIS?.split(delimiter).filter((r) => r !== '') || null,
+        // Aiguillage d'essai (ignoré en empaqueté) : dossiers du poste qui jouent un serveur (D-490).
+        e2eServers: app.isPackaged ? null : process.env.PROJECT_OS_E2E_SERVEURS?.split(delimiter).filter((r) => r !== '') || null,
       },
       Object.keys(hostHandlers),
     );

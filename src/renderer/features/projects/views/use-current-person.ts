@@ -39,23 +39,27 @@ export function knownScreenScope(): ScreenScope {
   return known ?? UNKNOWN;
 }
 
-export async function readScreenScope(): Promise<ScreenScope> {
+/** Personne lue ; un échec est levé (`useQuery` le dit), et la dernière personne connue est oubliée. */
+export async function loadScreenScope(): Promise<ScreenScope> {
   try {
     // D-319 : la fiche « moi » de la liste des personnes, sinon le nom du profil (même lecture que `currentPerson`).
     const own = (await call('people.list', undefined).catch(() => null))?.people.find((p) => p.me);
     if (own) return remember({ me: own.name, accountKey: 'local' });
     const name = (await call('profile.get')).name.trim();
     return remember({ me: name ? name : null, accountKey: 'local' });
-  } catch {
+  } catch (e) {
     known = null;
-    return UNKNOWN;
+    throw e;
   }
 }
+
+/** Même lecture pour un geste : personne inconnue si elle échoue, chaque geste dit alors ce qu'il ne peut pas faire. */
+export const readScreenScope = (): Promise<ScreenScope> => loadScreenScope().catch(() => UNKNOWN);
 
 /** Lecture à l'ouverture de la vue (la dernière connue sert en attendant), relue après un changement de profil ou d'espace. */
 export function useCurrentPerson(): ScreenScope {
   const q = useQuery(
-    readScreenScope,
+    loadScreenScope,
     [],
     (n) => n.some((x) => x.entityKind === 'workspace' || x.entityKind === 'profile'),
   );

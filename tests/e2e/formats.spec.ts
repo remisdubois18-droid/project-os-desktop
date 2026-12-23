@@ -15,6 +15,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
+import { versionLue } from './helpers/magasin';
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
     async ([m, p]) => {
@@ -100,7 +101,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(doc.locator('.documents-missing')).toContainText('Projet — Responsable du projet');
   const listed = (await api<{ item: { id: string } }[]>(page, 'documents.list', { projectId: project.id }))[0]!;
   const detail = await api<{ versions: { absolutePath: string }[] }>(page, 'documents.get', { documentId: listed.item.id });
-  const generated = detail.versions[0]!.absolutePath;
+  const generated = await versionLue(page, detail.versions[0]!);
   expect(generated).toMatch(/\.odt$/);
   expect(readZipPart(generated, 'content.xml')).toContain('<text:bookmark-start text:name="pos:objectif"/>Moderniser l’intranet');
   expect(readZipPart(generated, 'mimetype')).toBe('application/vnd.oasis.opendocument.text');

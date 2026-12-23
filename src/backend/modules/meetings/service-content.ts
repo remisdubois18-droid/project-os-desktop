@@ -18,6 +18,8 @@ import { proposalNatures } from '../../../core/meetings/proposable';
 import { assertPathId, copyFailureReason, ioCode } from '../../util/managed-file';
 import { removeQuietly } from '../../util/files';
 import { readRefusal } from '../../util/temp-files';
+import { placeNow } from '../../workspace/integrity';
+import { withRealFile } from '../../workspace/kept-contents';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, safeFileName, toAgenda, toParticipant } from './service-support';
 import { MeetingMinutesInput } from './service-minutes-input';
@@ -549,19 +551,22 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       if (!deps) {
         throw new PosError('UNSUPPORTED', 'Le magasin des contenus de l’Espace de travail n’est pas branché : pièce jointe impossible.');
       }
-      let size: number;
-      try {
-        const st = statSync(p.sourcePath);
-        if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.');
-        size = st.size;
-      } catch (e) {
-        throw readRefusal(e, p.sourcePath);
-      }
-      if (size > MAX_ATTACHMENT_BYTES) {
-        throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_ATTACHMENT_BYTES / 1024 / 1024} Mo.`);
-      }
-      // Dépôt dans le magasin : jamais une opération (empreinte calculée pendant la copie, borne confirmée).
-      const ref = await deps.files.stage(p.sourcePath, { maxBytes: MAX_ATTACHMENT_BYTES });
+      // La version d'un document, jointe à la réunion, peut n'être que dans le magasin (D-500).
+      const ref = await withRealFile(this.s.db, placeNow(this.s.db, this.s.info.directory, p.sourcePath), async (source) => {
+        let size: number;
+        try {
+          const st = statSync(source);
+          if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.');
+          size = st.size;
+        } catch (e) {
+          throw readRefusal(e, source);
+        }
+        if (size > MAX_ATTACHMENT_BYTES) {
+          throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_ATTACHMENT_BYTES / 1024 / 1024} Mo.`);
+        }
+        // Dépôt dans le magasin : jamais une opération (empreinte calculée pendant la copie, borne confirmée).
+        return deps.files.stage(source, { maxBytes: MAX_ATTACHMENT_BYTES });
+      });
       return await this.s.outsideOperation(() => deps.call({ meetingId: p.meetingId, fileRef: ref, projectId: c.project.id }));
     }
     const ref = p.fileRef!;

@@ -21,7 +21,7 @@
  * Windows simulé : `NO_FOLLOW_OPEN.flag = 0` (objet de réglage des essais de `bounded-file.ts`), jamais une variable
  * d'environnement. Modes : un fichier en lecture seule est relevé tel qu'il était avant l'essai (0o444 partout).
  */
-import { chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, constants, mkdirSync, mkdtempSync, readdirSync, renameSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,6 +40,10 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, lstatSync, readFileSync, statSync } from '../../src/backend/util/fs';
+
+/** Fichiers en clair sur le disque, comme ceux d'avant D-500 : ce sont leurs protections qui sont essayées ici. */
+vi.mock('../../src/backend/workspace/document-contents', async (original) => ({ ...(await original<typeof import('../../src/backend/workspace/document-contents')>()), storesDocuments: () => false }));
 
 /** Enrobages de `node:fs` : ouvertures montrées à `onOpen` ; `inoShift` décale le numéro de nœud relevé sur un descripteur. */
 const hook = vi.hoisted(() => ({ onOpen: null as null | ((path: string, flags: unknown) => void), inoShift: false }));

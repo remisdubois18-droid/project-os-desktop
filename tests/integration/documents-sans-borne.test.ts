@@ -18,9 +18,9 @@
  * voit pendant que le fil principal est occupé (mesure indépendante du code mesuré). Un témoin prouve que la mesure
  * échoue sur une lecture entière du fichier.
  */
-import { chmodSync, closeSync, existsSync, ftruncateSync, openSync, readdirSync, readFileSync, readSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { chmodSync, ftruncateSync, readdirSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import { Worker } from 'node:worker_threads';
@@ -38,6 +38,8 @@ import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 const MIO = 1024 * 1024;
 /** Au-delà des deux bornes actuelles : 50 Mio (ancienne borne d'un document) et 128 Mio (transport). */
@@ -283,19 +285,21 @@ describe('(2) pathToOpen contrôle l’empreinte d’un grand document', () => {
     const sha = writeLarge(source, GRAND, 5);
     const doc = await importFile(source);
     const v1 = doc.versions[0]!;
-    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id })).toMatchObject({ path: v1.absolutePath, readOnly: true, protectedView: false });
+    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id })).toMatchObject({ path: expect.stringContaining('project-os-copies-'), readOnly: true, protectedView: false });
 
-    // Un octet changé à la fin, même taille : seule l'empreinte le voit.
-    chmodSync(v1.absolutePath, 0o644);
-    const fd = openSync(v1.absolutePath, 'r+');
+    // Un octet changé à la fin, même taille : seule la relecture le voit.
+    const kept = surDisque(app, v1.absolutePath);
+    const { size } = statSync(kept);
+    chmodSync(kept, 0o644);
+    const fd = openSync(kept, 'r+');
     const last = Buffer.alloc(1);
     try {
-      readSync(fd, last, 0, 1, GRAND - 1);
-      writeSync(fd, Buffer.from([last[0]! ^ 0xff]), 0, 1, GRAND - 1);
+      readSync(fd, last, 0, 1, size - 1);
+      writeSync(fd, Buffer.from([last[0]! ^ 0xff]), 0, 1, size - 1);
     } finally {
       closeSync(fd);
     }
-    expect(statSync(v1.absolutePath).size).toBe(GRAND);
+    expect(statSync(kept).size).toBe(size);
     await expect(app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
 
     // Copie de travail supprimée : jamais recréée depuis des octets altérés.
@@ -305,9 +309,9 @@ describe('(2) pathToOpen contrôle l’empreinte d’un grand document', () => {
     expect(existsSync(working)).toBe(false);
 
     // Octet rétabli : la copie de travail est recréée, octet pour octet.
-    const fd2 = openSync(v1.absolutePath, 'r+');
+    const fd2 = openSync(kept, 'r+');
     try {
-      writeSync(fd2, last, 0, 1, GRAND - 1);
+      writeSync(fd2, last, 0, 1, size - 1);
     } finally {
       closeSync(fd2);
     }
@@ -375,7 +379,8 @@ describe('(4) disque plein : message clair, rien de remplacé', () => {
     const after = await app.call('documents.get', { documentId: doc.item.id });
     expect(after.versions.map((v) => v.version)).toEqual([1]);
     expect(fileSha(doc.workingPath!)).toBe(before);
-    expect(readdirSync(join(doc.versions[0]!.absolutePath, '..'))).toEqual([basename(doc.versions[0]!.absolutePath)]);
+    const kept = surDisque(app, doc.versions[0]!.absolutePath);
+    expect(readdirSync(dirname(kept)).filter((n) => n.endsWith('.project-os'))).toEqual([basename(kept)]);
     expect(leftovers()).toEqual([]);
   }, 60_000);
 

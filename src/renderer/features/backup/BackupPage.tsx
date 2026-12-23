@@ -1,5 +1,5 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -10,6 +10,7 @@ import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { VerifyFilesCard } from './FilesToCheck';
 import { SetAsideLine } from './SetAsideLine';
+import { UncitedFilesLine } from './UncitedFilesLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DamagedOriginals, FolderReport, HeldCopies } from './FolderReport';
@@ -522,7 +523,12 @@ export function BackupPage() {
   const anchor = nav ? sectionAnchorOf(nav.route, 'backup') : null;
   useAnchorFocus(anchor, true, nav?.route);
   const running = !!busy || !!progress;
-
+  /** L'écran quitté pendant une opération : son échec est dit par une notification, sinon personne ne le verrait. */
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => void (shown.current = false);
+  }, []);
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -531,7 +537,8 @@ export function BackupPage() {
       await fn();
     } catch (e) {
       if (isCancelled(e)) toast.info(cancelledMessage(e));
-      else setError(toApiError(e));
+      else if (shown.current) setError(toApiError(e));
+      else toast.error(toApiError(e).message);
     } finally {
       setBusy(null);
     }
@@ -704,6 +711,7 @@ export function BackupPage() {
         <VerifyFilesCard disabled={running} />
         {/* D-461 : fichiers mis de côté (D-420), vidés seulement par ce geste ; rien quand il n'y en a pas. */}
         <SetAsideLine busy={running} />
+        <UncitedFilesLine busy={running} />
         <section className="card backup-card" aria-labelledby="backup-restore">
           <h2 id="backup-restore">Restaurer une sauvegarde</h2>
           <p className="muted">Crée un nouvel Espace de travail dans un dossier vide. L’Espace de travail ouvert n’est pas modifié.</p>

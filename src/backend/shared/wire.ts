@@ -3,7 +3,7 @@ import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import type { GestureName } from './gestures';
 
 export type ToProgram = { id: number; do: GestureName; args: unknown } | { id: number; drop: true };
-export type FromProgram = { id: number; alive: true } | { id: number; value: unknown } | { id: number; error: WireError };
+export type FromProgram = { id: number; alive: true; moved?: number } | { id: number; value: unknown } | { id: number; error: WireError };
 
 /** Une erreur du système garde son code et son chemin : l'appelant s'y fie pour séparer « absent » de « injoignable ». */
 export type WireError = { pos: PosErrorData } | { message: string; code?: string | undefined; path?: string | undefined };
