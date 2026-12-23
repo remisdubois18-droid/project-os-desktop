@@ -52,7 +52,7 @@ export const NEVER_BACK = [
   'les temps passés, les affectations et les taux',
   'les anciennes versions des documents : elles restent sur l’autre ordinateur',
 ];
-export const NEVER_BACK_LEAD = 'Ne reviendront pas, parce que ce dossier ne les contient pas :';
+export const neverBackLead = (known: boolean): string => (known ? 'Cette copie n’apporte pas :' : 'Ne reviendront pas, parce que ce dossier ne les contient pas :');
 
 export const continuationTitle = (c: FolderContinuation, date: DateText): string => (c.setAside ? `Copie mise de côté, du ${date(c.at)}, par ${c.by}` : `Copie du ${date(c.at)}, par ${c.by}`);
 export const HERE_TITLE = 'Ce qui est sur cet ordinateur';

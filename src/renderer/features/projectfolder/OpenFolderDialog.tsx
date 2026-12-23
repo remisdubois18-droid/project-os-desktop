@@ -246,7 +246,6 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
     );
   }
 
-  const split = opened.continuations.some((c) => c.relation === 'split');
   const next = opened.continuations.some((c) => c.relation === 'next' && c.problems.length === 0);
   const offerHere = opened.hereAt !== null && !next && !opened.settled;
   const sides = opened.continuations.length + (offerHere ? 1 : 0);
@@ -318,7 +317,7 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
       {opened.more && <p className="small muted">{T.MORE}</p>}
       {picked !== null && picked !== HERE && (
         <div data-testid="open-folder-never-back">
-          <p>{split ? 'Si vous continuez avec la copie du dossier, ne reviendront pas :' : T.NEVER_BACK_LEAD}</p>
+          <p>{T.neverBackLead(opened.hereAt !== null)}</p>
           <Lines lines={T.NEVER_BACK} />
         </div>
       )}

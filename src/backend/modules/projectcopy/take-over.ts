@@ -244,7 +244,7 @@ export class ProjectTakeOver {
       lacks,
       problems: inspection.blockers.map((b) => b.message),
       warnings: inspection.warnings,
-      notCarried: Object.entries(body.notCarried).map(([key, n]) => notCarriedText(key, n)),
+      notCarried: leftBehind(body.notCarried),
     };
   }
 
@@ -512,6 +512,21 @@ function motiveOf(motive: string | undefined): string {
   if (judged.ok) return judged.value;
   throw new PosError('VALIDATION', judged.reason === 'motive_required' ? `Ce dossier sert à un autre Espace de travail : écrivez pourquoi vous le reprenez. ${UNCHANGED}` : PROJECT_FILE_PHRASES.motive_invalid, { reason: judged.reason });
 }
+
+/** Rangement du dossier et de ses copies, propre à l'autre poste : il se refait ici, rien n'y manque à la personne. */
+const REBUILT_HERE = /^station:(project_(folder|cop(y|ies)|relays)|retention_announcements)/;
+
+/** Ce qui ne suit pas la copie, en phrases : ce qui a un nom est nommé, le reste est compté ensemble. */
+function leftBehind(notCarried: Readonly<Record<string, number>>): string[] {
+  const counts = new Map<string, number>();
+  for (const [key, n] of Object.entries(notCarried)) {
+    if (REBUILT_HERE.test(key)) continue;
+    const kind = notCarriedText(key, 1) === notCarriedText(OTHERS, 1) ? OTHERS : key;
+    counts.set(kind, (counts.get(kind) ?? 0) + n);
+  }
+  return [...counts].map(([key, n]) => notCarriedText(key, n));
+}
+const OTHERS = 'others';
 
 async function holderIn(dir: AppDir): Promise<{ account: string; at: string } | null> {
   const bytes = await dir.small(PROJECT_HOLDER_FILE, PROJECT_HOLDER_MAX_BYTES);

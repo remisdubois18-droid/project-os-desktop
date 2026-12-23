@@ -3,6 +3,8 @@ import type { ProjectFolderCheck, ProjectFolderFileIssue, ProjectFolderFormer, P
 import { plural } from '../../../core/domain/text';
 
 export const CARD_TITLE = 'Dossier du projet';
+/** Le dossier est bien celui du projet, mais un autre Espace de travail le tient. */
+export const TAKEN_ELSEWHERE = 'Dossier repris ailleurs';
 export const IN_WORKSPACE = 'Ce projet est rangé dans l’Espace de travail.';
 export const CHOOSE_HINT = 'Vous pouvez lui donner son propre dossier, où vous voulez. Ses documents, comptes rendus et pièces jointes s’y ouvriront même sans Project OS.';
 export const OLD_VERSIONS = 'Les anciennes versions des documents restent dans l’Espace de travail.';
