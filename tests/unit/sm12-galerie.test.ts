@@ -10,6 +10,7 @@ import type { MethodVersionSummary } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { blankMethod_1_1_0, phasesMethod_1_3_0, simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
+import { libraryChoices } from '../../src/core/studio/library';
 import {
   buildGallery,
   cardReads,
@@ -79,8 +80,8 @@ describe('rubriques et ordre', () => {
       'Méthode par phases',
       'Méthode vierge',
       'Tableau libre',
-      'Étapes contrôlées (inspirée de PRINCE2®)',
-      'Management de projet (inspirée du PMBOK® Guide)',
+      'Étapes contrôlées (inspirée de PRINCE2® 7)',
+      'Management de projet (inspirée du PMBOK® Guide, 8e édition)',
       'Scrum : itérations courtes',
       'Kanban : flux continu',
       'Cycle en V',
@@ -317,12 +318,35 @@ describe('chemins de création', () => {
 
 describe('méthodes de référence : six cartes, quatre états (point 7)', () => {
   const entry = METHOD_LIBRARY.find((e) => e.definition.key === 'pret.cycle_v')!;
+  /** La plus récente : dernière entrée de la clé, à la main ici (pas la fonction essayée). */
+  const recente = METHOD_LIBRARY.filter((e) => e.definition.key === 'pret.cycle_v').at(-1)!;
+  it('pas encore dans l’espace : chaque carte propose la version la plus récente, celle de « Nouveau projet »', () => {
+    const g = buildGallery({ methods: BUILTINS });
+    const proposees = new Map(libraryChoices([]).map((e) => [e.definition.key, e.definition.version]));
+    const cartes = section(g, 'provided').cards.filter((c) => c.reference === 'absent');
+    expect(cartes.map((c) => c.key)).toEqual(REFERENCE_METHOD_KEYS);
+    for (const c of cartes) expect(c.version, c.key).toBe(proposees.get(c.key));
+    expect(card(g, 'Cycle en V').version).toBe('2.4.0');
+  });
+  it('déjà dans l’espace dans une version récente seulement (ajoutée par « Nouveau projet ») : carte ordinaire, plus « Pas encore dans l’espace »', () => {
+    const version = recente.definition.version;
+    const g = buildGallery({ methods: [...BUILTINS, summary({ key: 'pret.cycle_v', name: 'Cycle en V', version, origin: 'imported' })], contents: contents(recente.definition) });
+    const c = card(g, 'Cycle en V');
+    expect([c.reference, c.version, c.badge]).toEqual(['added', version, null]);
+    expect(kinds(c)).toEqual(['use', 'open', 'copy', 'export', 'archive']);
+  });
+  it('restée en 1.0.0 dans l’espace : la carte décrit la 1.0.0 qu’on emploie, jamais « Pas encore dans l’espace »', () => {
+    const g = buildGallery({ methods: [...BUILTINS, summary({ key: 'pret.cycle_v', name: 'Cycle en V', origin: 'imported', projectCount: 1 })], contents: contents(entry.definition) });
+    const c = card(g, 'Cycle en V');
+    expect([c.reference, c.version]).toEqual(['added', '1.0.0']);
+    expect(kinds(c)).toContain('use');
+  });
   it('pas encore dans l’espace : nom, version, idée, étapes, mention, « Ajouter » ; ni « Utiliser » ni « Copier »', () => {
     const g = buildGallery({ methods: BUILTINS });
     const c = card(g, 'Cycle en V');
     expect(c.reference).toBe('absent');
     expect(c.badge).toBe('Pas encore dans l’espace');
-    expect(c.lines).toEqual(['version 1.0.0', entry.idea, '7 étapes : Exigences → Conception générale → Conception détaillée → Réalisation et tests unitaires → Intégration → Validation (recette) → Mise en service', '7 points de validation']);
+    expect(c.lines).toEqual([`version ${recente.definition.version}`, recente.idea, '7 étapes : Exigences → Conception générale → Conception détaillée → Réalisation et tests unitaires → Intégration → Validation (recette) → Mise en service', '7 points de validation']);
     expect(c.actions.map((a) => [a.kind, a.label, a.name])).toEqual([['add', 'Ajouter à l’espace', 'Ajouter à l’espace la méthode « Cycle en V »']]);
     expect(section(g, 'provided').addNote).toBe(true);
     expect(GALLERY.addNote).toBe('L’ajout est définitif (une version ajoutée peut ensuite être archivée).');

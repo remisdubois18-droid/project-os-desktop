@@ -76,8 +76,7 @@ export interface MethodLibraryEntry {
 
 /**
  * Une entrée par version. Ordre : les 1.0.0 d'abord, puis les 2.0.0 de SM-31 et SM-32 (ajoutées à la suite). La carte « Fournies » de la
- * galerie (`gallery.ts`, `find` de la première entrée d'une clé) décrit donc encore la 1.0.0 : afficher la 2.0.0 d'office est le mécanisme de
- * D-145, hors de ces lots (Demande à ORCH, fiche SM-31-32).
+ * galerie (`gallery.ts`, `referenceEntry`) ne dépend pas de cet ordre : version employée dans l'espace, sinon la plus récente.
  */
 export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: etapes_1_0_0, idea: 'Projet découpé en étapes ; à chaque fin d’étape, un comité vérifie que le projet reste justifié et décide de poursuivre.' },
