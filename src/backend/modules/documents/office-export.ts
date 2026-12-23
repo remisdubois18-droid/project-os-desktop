@@ -42,7 +42,7 @@ export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiP
     // avertissement ni trace).
     const leftover = result?.warnings.filter((w) => !(XLSB_WARNINGS as readonly string[]).includes(w)) ?? [];
     const requireCurrentSession = () => {
-      if (session.isClosed || ctx.requireSession() !== session) throw new PosError('FORBIDDEN', 'L’espace a changé pendant l’export XLSB. Rien n’a été écrit.');
+      if (session.isClosed || ctx.requireSession() !== session) throw new PosError('FORBIDDEN', 'L’Espace de travail a changé pendant l’export XLSB. Rien n’a été écrit.');
     };
     try {
       requireCurrentSession();
@@ -50,7 +50,7 @@ export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiP
       // Espace changé pendant la conversion : ni son résultat ni son refus n'est transmis à l'espace ouvert depuis. Trace au
       // journal du poste seulement.
       if (leftover.length) console.error(`[documents] export XLSB refusé après la conversion : ${leftover.join(' ')}`);
-      if (failure !== undefined) console.error('[documents] export XLSB : refus de la conversion non transmis (espace changé) :', PosError.is(failure) ? failure.message : failure);
+      if (failure !== undefined) console.error('[documents] export XLSB : refus de la conversion non transmis (Espace de travail changé) :', PosError.is(failure) ? failure.message : failure);
       throw error;
     }
     if (failure !== undefined) throw failure;

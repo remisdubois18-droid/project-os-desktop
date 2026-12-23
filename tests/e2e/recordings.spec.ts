@@ -45,20 +45,20 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
   writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(2048, 7)]));
   try {
     let { app, page } = await launch(s);
-    await page.getByLabel('Nom de l’espace').fill('Espace enregistrements');
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace enregistrements');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace enregistrements');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });
     await api(page, 'meetings.addParticipant', { meetingId: meeting.id, name: 'Alice', role: 'Cheffe de projet' });
 
     // 1. Section « Enregistrements » : aucune règle de conservation, aucune notice.
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Enregistrements');
     await autresGestes(page, 'Réglages : notice et conservation');
     await expect(page.getByRole('heading', { level: 1, name: 'Enregistrements' })).toBeVisible();
@@ -177,13 +177,13 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
   const wsDir = join(s.workspaces, 'Espace capture');
   const { app, page } = await launch(s, { fakeMedia: true });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace capture');
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace capture');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace capture');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });

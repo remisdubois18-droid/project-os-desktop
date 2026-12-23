@@ -67,7 +67,7 @@ describe('F1A — documents et pièces signalés', () => {
   it('documents dans l’espace de l’auteur : avertissement avec les noms ; « introuvable » chez le receveur, documents « manquants » sans erreur', async () => {
     const w = await world({ sharedForAuthor: false });
     // F2 (constat 9) : deux phrases distinctes ; seul le conseil sur les documents est réalisable.
-    expect(w.built.warnings.join(' ')).toMatch(/2 documents ne sont que sur ce poste \(dans l’espace : .*Plan du camion.*\) : .*rangez-les dans le Dossier des documents partagé/);
+    expect(w.built.warnings.join(' ')).toMatch(/2 documents ne sont que sur ce poste \(dans l’Espace de travail : .*Plan du camion.*\) : .*rangez-les dans le Dossier des documents partagé/);
     expect(w.built.warnings.join(' ')).toMatch(/2 pièces jointes restent sur ce poste/);
     const insp = await call(w.b, 'projectfile.inspect', { filePath: w.file });
     expect(insp.files.map((f: any) => f.state)).toEqual(['missing', 'missing', 'missing', 'missing']);

@@ -58,13 +58,13 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
 
   try {
     const { app, page } = await launch(s);
-    await page.getByLabel('Nom de l’espace').fill('Espace rd-4g');
-    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace rd-4g');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Claire');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace rd-4g');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte du portail', methodKey: 'builtin.simple' });
     const meetingId = (await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' })).meeting.id;

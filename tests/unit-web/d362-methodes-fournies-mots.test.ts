@@ -63,15 +63,15 @@ describe('D-362 — mots des méthodes fournies', () => {
     }
   });
 
-  it('versions courantes : simple 1.14.0 et par phases 1.12.0 (STU-08, après les 1.13.0 et 1.11.0 de S6, D-443)', () => {
-    expect(simpleMethod.version).toBe('1.14.0');
-    expect(phasesMethod.version).toBe('1.12.0');
+  it('versions courantes : simple 1.15.0 et par phases 1.13.0 (mots-finaux)', () => {
+    expect(simpleMethod.version).toBe('1.15.0');
+    expect(phasesMethod.version).toBe('1.13.0');
   });
 
   // S6 (D-443) : les descriptions nomment les huit espaces du menu du projet ; chaque rubrique citée est dans l'espace annoncé.
   it('méthode simple : chaque rubrique citée est dans l’espace annoncé', () => {
     const menu = menuOf(simpleMethod);
-    expect(simpleMethod.description).toMatch(/huit espaces : Tableau de bord .* ; Tâches .* ; Planning ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
+    expect(simpleMethod.description).toMatch(/huit volets : Tableau de bord .* ; Tâches .* ; Planning ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
     expect(Object.keys(menu)).toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
     expect(menu['Tableau de bord']).toEqual(expect.arrayContaining(['Tableau de bord', 'Points d’avancement']));
     expect(menu['Tâches']).toEqual(expect.arrayContaining(['Actions', 'Kanban', 'Calendrier']));
@@ -84,7 +84,7 @@ describe('D-362 — mots des méthodes fournies', () => {
 
   it('méthode par phases : chaque rubrique citée est dans l’espace annoncé', () => {
     const menu = menuOf(phasesMethod);
-    expect(phasesMethod.description).toMatch(/huit espaces : Tableau de bord ; Tâches .* ; Planning .* ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
+    expect(phasesMethod.description).toMatch(/huit volets : Tableau de bord ; Tâches .* ; Planning .* ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
     expect(phasesMethod.description).toContain('marchés et achats');
     expect(menu['Tâches']).toEqual(expect.arrayContaining(['Livrables', 'Actions']));
     expect(menu.Planning).toEqual(expect.arrayContaining(['Planning', 'Étapes et jalons', 'Références']));
@@ -99,7 +99,7 @@ describe('D-362 — mots des méthodes fournies', () => {
     for (const def of [simpleMethod, phasesMethod]) {
       const menu = menuOf(def);
       // NOV-01 : les deux méthodes nomment le bouton tel qu'il est écrit.
-      expect(def.projectForm?.sections.find((s) => s.key === 'cadrage')?.description).toBe('Repris par la note de cadrage : espace « Documents », « Créer un livrable (note de cadrage…) ».');
+      expect(def.projectForm?.sections.find((s) => s.key === 'cadrage')?.description).toBe('Repris par la note de cadrage : volet « Documents », « Créer un livrable (note de cadrage…) ».');
       expect(menu.Documents).toContain('Documents');
       const all = texts(def).join('\n');
       expect(all).toContain('depuis la rubrique « RAID »');

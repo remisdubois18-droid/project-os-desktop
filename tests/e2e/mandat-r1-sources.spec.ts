@@ -42,13 +42,13 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
 }
 
 async function createSpace(page: Page, name: string, dir: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(name);
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill(name);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.getByLabel('Votre nom').fill('Claire');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
   if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
 }
@@ -138,7 +138,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await shot(page, 'r1-sources-03-brouillon-par-point');
 
     // (f) « Réglages » de la rubrique « Enregistrements » : la ligne du compte rendu publié, en lecture seule.
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Enregistrements');
     await autresGestes(page, 'Réglages : notice et conservation');
     const line = page.locator('[data-retention="published-minutes"]');
@@ -209,7 +209,7 @@ test('(c) faux micro : pause puis reprise ; la carte dit « Propos non recueilli
 test('(e) transcription simulée avec « Ne pas garder le son » : le son est supprimé, le texte reste', async () => {
   test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillages POS_STT_* ignorés en empaqueté : moteur factice non injectable (CH-88)');
   const s = sandbox();
-  const wsDir = join(s.workspaces, 'Espace son');
+  const wsDir = join(s.workspaces, 'Espace de travail son');
   const engine = join(s.root, 'engine');
   mkdirSync(join(engine, 'models', 'whisper-small'), { recursive: true });
   mkdirSync(join(engine, 'vad'), { recursive: true });
@@ -222,7 +222,7 @@ test('(e) transcription simulée avec « Ne pas garder le son » : le son est su
   writeFileSync(audio, Buffer.from(encodeWavPcm16Mono(new Float32Array(LOCAL_STT_SAMPLE_RATE * 2), LOCAL_STT_SAMPLE_RATE)));
   const { app, page } = await launch(s);
   try {
-    await createSpace(page, 'Espace son', wsDir);
+    await createSpace(page, 'Espace de travail son', wsDir);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet son', methodKey: 'builtin.simple' });
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-12-08' });
     await api(page, 'recordings.setNotice', { notice: NOTICE });

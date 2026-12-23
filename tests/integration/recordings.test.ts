@@ -829,7 +829,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
         rmSync(abs);
         symlinkSync(outside, abs);
       }),
-    ).toBe('VALIDATION Audio hors du dossier des enregistrements de l’espace : refusé.');
+    ).toBe('VALIDATION Audio hors du dossier des enregistrements de l’Espace de travail : refusé.');
     expect(await attempt((abs) => truncateSync(abs, TRANSCRIPTION_MAX_UPLOAD_BYTES + 1))).toBe(
       `VALIDATION L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`,
     );

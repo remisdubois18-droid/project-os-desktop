@@ -487,7 +487,7 @@ describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même vers
     const keep = v1.extension.grants.find((g) => g.scope?.kind === 'project')!.id;
     const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0' }) });
     expect(i.grantsNeedReconfirmation).toBe(true);
-    expect(i.existingGrants.map((g) => g.scopeText).sort()).toEqual(['le projet « Projet accordé »', 'tout l’espace']);
+    expect(i.existingGrants.map((g) => g.scopeText).sort()).toEqual(['le projet « Projet accordé »', 'tout l’Espace de travail']);
     await expect(app.call('extensions.install', { path: i.path, checksum: i.checksum, acceptUnsigned: true, keepGrants: ['inconnu'] })).rejects.toMatchObject({ code: 'VALIDATION' });
     const r = await app.call('extensions.install', { path: i.path, checksum: i.checksum, acceptUnsigned: true, keepGrants: [keep] });
     const active = r.extension.grants.filter((g) => g.revokedAt === null);
@@ -660,7 +660,7 @@ describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même vers
     await app.call('extensions.run', { id: 'exemple.lecture' }).catch(() => undefined);
     await app.call('workspace.open', { directory: dir });
     const activity = await app.call('extensions.activity', { id: 'exemple.lecture' });
-    expect(activity.runs[0]).toMatchObject({ outcome: 'stopped', endedAt: expect.any(String), message: expect.stringContaining('espace fermé') });
+    expect(activity.runs[0]).toMatchObject({ outcome: 'stopped', endedAt: expect.any(String), message: expect.stringContaining('Espace de travail fermé') });
   });
 
   it('portée « objet » : tout refus de liste est la réponse unique, le projet de l’objet ne se déduit pas (R2-N-7)', async () => {

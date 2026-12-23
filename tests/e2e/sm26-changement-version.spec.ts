@@ -34,12 +34,12 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   await page.setViewportSize({ width: 1366, height: 768 });
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByLabel('Nom de l’espace').fill('Changement');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Changement'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Changement');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Changement'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Changement');
 
   // Méthode 1.0.0 : Cadrage, Réalisation ; un document et une réunion attendus au Cadrage.

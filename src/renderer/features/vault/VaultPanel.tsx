@@ -14,7 +14,7 @@ import { useVaultStatus, vaultMutate } from './vault-state';
 import { WORKSPACE_PASSWORD_MIN, newPasswordBlocker as ruleBlocker } from '../../../core/domain/workspace-password';
 
 /** Rappel de la règle d'un nouveau mot de passe du coffre (SAP-05) : celle de l'espace. */
-const VAULT_PASSWORD_RULE = `${WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’espace ; les mots de passe courants sont refusés (une phrase de quatre mots convient bien).`;
+const VAULT_PASSWORD_RULE = `${WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’Espace de travail. Les mots de passe courants sont refusés (une phrase de quatre mots convient bien).`;
 
 /** Pourquoi le bouton qui choisit un nouveau mot de passe du coffre est grisé ; `null` s'il est prêt. */
 const newPasswordBlocker = (pw: string, pw2: string): string | null => ruleBlocker(pw, pw2, 'coffre');
@@ -191,7 +191,7 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
           <h3>Changer le mot de passe du coffre</h3>
           {status.weakPassword && (
             <p className="banner banner-warning" role="note" data-testid="vault-weak-password">
-              Le mot de passe actuel du coffre est plus court ou plus simple que celui de l’espace. Le coffre garde les clés des connexions et les mots de passe des copies :
+              Le mot de passe actuel du coffre est plus court ou plus simple que celui de l’Espace de travail. Le coffre garde les clés des connexions et les mots de passe des copies :
               choisissez-en un plus solide. Les secrets gardés ne changent pas.
             </p>
           )}

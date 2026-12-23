@@ -56,8 +56,8 @@ export function dossierOpenParams(path: string, password: string, mode: DossierO
 export function dossierOpenSaveRequest(path: string, mode: 'directory' | 'zip') {
   const base = dossierBaseName(path);
   return mode === 'zip'
-    ? { title: 'Enregistrer l’archive déchiffrée du dossier', defaultPath: `${base}.${DOSSIER_PLAIN_EXTENSION}`, filters: [{ name: 'Archive ZIP', extensions: [DOSSIER_PLAIN_EXTENSION] }] }
-    : { title: 'Nom du dossier où extraire le dossier du projet', defaultPath: base };
+    ? { title: 'Enregistrer l’archive déchiffrée du projet', defaultPath: `${base}.${DOSSIER_PLAIN_EXTENSION}`, filters: [{ name: 'Archive ZIP', extensions: [DOSSIER_PLAIN_EXTENSION] }] }
+    : { title: 'Nom du dossier où extraire l’archive du projet', defaultPath: base };
 }
 
 /** Phrase de tête du résultat : projet, auteur et date de l'export, puis le décompte. */
@@ -66,7 +66,7 @@ export function dossierCheckHeadline(r: ProjectDossierCheck): string {
   const at = r.generatedAt ? new Date(r.generatedAt) : null;
   const day = at && !Number.isNaN(at.getTime()) ? formatDateFr(`${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`) : '';
   const when = day ? ` le ${day}` : '';
-  return `Dossier du projet « ${r.project.name} », exporté par ${r.generatedBy}${when} (${r.encrypted ? 'chiffré' : 'en clair'}) : ${r.summary}.`;
+  return `Archive du projet « ${r.project.name} », exportée par ${r.generatedBy}${when} (${r.encrypted ? 'chiffrée' : 'en clair'}) : ${r.summary}.`;
 }
 
 /** Phrases complémentaires : pièces absentes dès l'export, entrées inattendues, copie écrite. */
@@ -86,10 +86,10 @@ export function ProjectDossierOpenCard({ busy }: { busy: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <section className="card backup-card" aria-labelledby="backup-dossier-open" data-testid="backup-dossier-open">
-      <h2 id="backup-dossier-open">Ouvrir un dossier exporté</h2>
-      <p className="muted">Déchiffre le dossier d’un projet reçu (.posdossier ou .zip) et vérifie chaque pièce contre son empreinte, sans rien changer à l’espace.</p>
+      <h2 id="backup-dossier-open">Ouvrir une archive de projet</h2>
+      <p className="muted">Déchiffre une archive de projet reçue (.posdossier ou .zip) et vérifie chaque pièce contre son empreinte, sans rien changer à l’Espace de travail.</p>
       <Button disabled={busy} onClick={() => setOpen(true)}>
-        Ouvrir un dossier exporté…
+        Ouvrir une archive de projet…
       </Button>
       {open && <ProjectDossierOpenDialog onClose={() => setOpen(false)} />}
     </section>
@@ -112,7 +112,7 @@ export function ProjectDossierOpenDialog({ onClose }: { onClose: () => void }) {
 
   const choose = async () => {
     setError(null);
-    const chosen = await call('shell.chooseFile', { title: 'Choisir le dossier d’un projet', filters: [{ name: 'Dossier d’un projet', extensions: [DOSSIER_EXTENSION, DOSSIER_PLAIN_EXTENSION] }] });
+    const chosen = await call('shell.chooseFile', { title: 'Choisir l’archive d’un projet', filters: [{ name: 'Archive d’un projet', extensions: [DOSSIER_EXTENSION, DOSSIER_PLAIN_EXTENSION] }] });
     if (!chosen) return;
     setPath(chosen);
     setAskedPassword(false);
@@ -153,7 +153,7 @@ export function ProjectDossierOpenDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Ouvrir un dossier exporté"
+      title="Ouvrir une archive de projet"
       onClose={() => {
         if (!running) onClose();
       }}
@@ -169,22 +169,22 @@ export function ProjectDossierOpenDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <div data-testid="dossier-open">
-        <p className="muted small">Le dossier se lit sans espace ouvert ; rien n’est écrit dans un espace. La copie est écrite hors de tout espace Project OS.</p>
-        <ErrorBanner error={error} title={error ? 'Le dossier n’a pas été ouvert' : undefined} />
+        <p className="muted small">L’archive se lit sans ouvrir d’Espace de travail. La copie est écrite hors de tout Espace de travail Project OS.</p>
+        <ErrorBanner error={error} title={error ? 'L’archive n’a pas été ouverte' : undefined} />
         <div className="form-field">
           <Button onClick={() => void choose()} disabled={running}>
-            Choisir le fichier du dossier…
+            Choisir le fichier de l’archive…
           </Button>{' '}
           <span data-testid="dossier-open-file">{path ? (path.split(/[\\/]/).pop() ?? path) : 'Aucun fichier choisi'}</span>
         </div>
         {encrypted && (
           <div className="form-field">
-            <label htmlFor="dossier-open-pw">Mot de passe du dossier</label>
+            <label htmlFor="dossier-open-pw">Mot de passe de l’archive</label>
             <input id="dossier-open-pw" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} disabled={running} />
           </div>
         )}
         <fieldset className="form-field">
-          <legend>Que faire du dossier ?</legend>
+          <legend>Que faire de l’archive ?</legend>
           <label className="checkbox">
             <input type="radio" name="dossier-open-mode" checked={mode === 'directory'} onChange={() => setMode('directory')} disabled={running} /> L’extraire dans un
             dossier (recommandé)
@@ -196,17 +196,17 @@ export function ProjectDossierOpenDialog({ onClose }: { onClose: () => void }) {
             </label>
           )}
           <label className="checkbox">
-            <input type="radio" name="dossier-open-mode" checked={mode === 'check'} onChange={() => setMode('check')} disabled={running} /> Le vérifier seulement,
+            <input type="radio" name="dossier-open-mode" checked={mode === 'check'} onChange={() => setMode('check')} disabled={running} /> La vérifier seulement,
             sans copie
           </label>
         </fieldset>
         {mode !== 'check' && (
           <p className="muted small">
-            La copie est en clair : toute personne qui l’obtient lit le dossier. Si l’application s’arrête brutalement pendant l’écriture, un élément dont le nom
+            La copie est en clair : toute personne qui l’obtient lit l’archive. Si l’application s’arrête brutalement pendant l’écriture, un élément dont le nom
             finit par « .project-os-tmp » peut rester à côté : supprimez-le.
           </p>
         )}
-        {running && <OperationProgress label="Ouverture du dossier" progress={progress} />}
+        {running && <OperationProgress label="Ouverture de l’archive" progress={progress} />}
         {notice && (
           <p className="banner banner-info" role="status">
             {notice}
@@ -247,7 +247,7 @@ export function WelcomeDossierOpen() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Ouvrir un dossier exporté…</Button>
+      <Button onClick={() => setOpen(true)}>Ouvrir une archive de projet…</Button>
       {open && <ProjectDossierOpenDialog onClose={() => setOpen(false)} />}
     </>
   );

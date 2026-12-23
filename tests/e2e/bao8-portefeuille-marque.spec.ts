@@ -44,12 +44,12 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   const s = sandbox();
   const { app, page } = (await launch(s)) as { app: ElectronApplication; page: Page };
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Marque');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Marque'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Marque');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Marque'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const optional = await publishMethod(page, 'test.bao8.marque.facultative', 'Méthode cause facultative', false);
   const required = await publishMethod(page, 'test.bao8.marque.obligatoire', 'Méthode cause obligatoire', true);

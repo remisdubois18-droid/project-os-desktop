@@ -70,7 +70,7 @@ describe('export du compte rendu publié', () => {
     await app.call('meetings.generateMinutes', { meetingId });
     await app.call('meetings.publishMinutes', { meetingId });
     const inside = join(wsDir, 'cr.html');
-    await expect(app.call('meetings.exportMinutes', { meetingId, version: 1, targetPath: inside })).rejects.toMatchObject({ message: expect.stringContaining('espace') });
+    await expect(app.call('meetings.exportMinutes', { meetingId, version: 1, targetPath: inside })).rejects.toMatchObject({ message: expect.stringContaining('Espace de travail') });
     expect(existsSync(inside)).toBe(false);
   });
 

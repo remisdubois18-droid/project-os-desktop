@@ -35,7 +35,7 @@ test('Espace de travail d’une version d’avant : ses anciens fichiers sont ch
     await dialog.getByLabel(/Mot de passe/).first().fill(livre.motDePasseSauvegarde);
     await dialog.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await dialog.getByRole('button', { name: 'Restaurer', exact: true }).click();
-    await page.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+    await page.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
     await expect(page.locator('.sidebar-ws-name')).toBeVisible({ timeout: 60_000 });
 
     const { directory } = await appelPont<{ directory: string }>(page, 'workspace.current');

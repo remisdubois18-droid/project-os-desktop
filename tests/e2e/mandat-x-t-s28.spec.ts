@@ -60,13 +60,13 @@ test('S28 : réserve suivie par un ticket GLPI repris en CSV ; statut repris ; t
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Recette accueil');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette accueil'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Recette accueil');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recette accueil'));
     await page.getByLabel('Votre nom').fill('Claire Petit');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette accueil');
     const project = (await api<{ id: string }>(page, 'projects.create', { name: 'Accueil du public', methodKey: 'builtin.phases' })).id;
     const reserve = await api<{ id: string }>(page, 'items.create', { projectId: project, typeKey: 'reserve', title: 'Imprimante du hall non raccordée', fields: { description: 'Constatée à la recette.' } });

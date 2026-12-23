@@ -65,7 +65,7 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
   if (source.kept !== undefined) return keptContentsOf(session.db)!.lend({ sha256: source.kept, fileName: row.file_name }, (copy) => deckOf(session, row, copy));
   const path = resolve(source.path);
   // La ligne peut venir d'un fichier de projet : un chemin qui sortirait du dossier de l'espace n'est jamais lu.
-  if (!path.startsWith(root + sep) && path !== projectFoldersOf(session.db)?.placeOf(row.relative_path)?.path) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
+  if (!path.startsWith(root + sep) && path !== projectFoldersOf(session.db)?.placeOf(row.relative_path)?.path) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’Espace de travail ; rien n’a été lu.`, { id });
   if (shareRootOf(session, path) === null) return deckOf(session, row, path);
   // Contenu absent de l'Espace de travail : le fichier du dossier du projet est apporté sur le poste, puis lu là.
   return withShareScope(session, async () => {

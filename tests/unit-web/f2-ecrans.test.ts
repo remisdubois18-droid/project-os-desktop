@@ -168,7 +168,7 @@ describe('F2 — aperçu : la mise en phrase', () => {
     const v = previewView(inspection(), null);
     expect(v.title).toBe('Déménagement');
     expect(v.meta.join(' | ')).toContain('Méthode simple');
-    expect(v.meta.join(' | ')).toContain('Enregistré par Paul le 29/10/2026, dans l’espace « Espace de Paul »');
+    expect(v.meta.join(' | ')).toContain('Enregistré par Paul le 29/10/2026, dans l’Espace de travail « Espace de Paul »');
     expect(v.meta.join(' | ')).toContain('Paul (10 actions)');
     expect(v.meta.join(' | ')).toContain('7 éléments, 1 réunion, 2 documents');
     expect(v.canCreate).toBe(true);
@@ -209,7 +209,7 @@ describe('F2 — dépôt, création, refus', () => {
     expect(refusalMessage({ message: 'x', details: { reason: 'schema_differs', side: 'here-newer' } })).toContain('version plus ancienne de Project OS que la vôtre');
     expect(refusalMessage({ message: 'x', details: { reason: 'schema_differs' } })).toContain('ne sont pas à la même version');
     expect(refusalMessage({ message: 'x', details: { reason: 'folder_not_set' } })).toContain('Aucun dossier partagé n’est choisi');
-    expect(refusalMessage({ message: 'Ce projet n’existe pas dans cet espace.', details: undefined })).toBe('Ce projet n’existe pas dans cet espace.');
+    expect(refusalMessage({ message: 'Ce projet n’existe pas dans cet Espace de travail.', details: undefined })).toBe('Ce projet n’existe pas dans cet Espace de travail.');
     expect(refusalMessage({ message: 'm', details: { reason: 'inconnue' } })).toBe('m');
   });
   it('l’avertissement du fichier en clair est la phrase exacte', () => {

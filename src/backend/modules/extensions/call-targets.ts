@@ -12,5 +12,5 @@ export const callTarget = {
   /** Proposition sur un objet existant ; tout genre autre que `update` s'écrit « changement d'état ». */
   change: (kind: string, itemId: string) => `proposition de ${kind === 'update' ? 'modification' : 'changement d’état'} de l’objet ${itemId}`,
   panel: (panel: { placement: ExtensionPanelPlacement; projectId: string | null } | null | undefined) =>
-    `panneau (${panel ? (panel.placement === 'project' ? `projet ${panel.projectId}` : 'accueil de l’espace') : 'aucun'})`,
+    `panneau (${panel ? (panel.placement === 'project' ? `projet ${panel.projectId}` : 'accueil de l’Espace de travail') : 'aucun'})`,
 };

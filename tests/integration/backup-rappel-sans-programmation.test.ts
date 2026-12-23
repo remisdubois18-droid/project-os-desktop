@@ -158,7 +158,7 @@ describe('rappel sans programmation (D-371)', () => {
   it('autre espace du même poste : ses propres réponses', async () => {
     const c = await setup();
     await c.app.call('backup.reminderAnswer', { answer: 'later' });
-    await c.app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre espace' });
+    await c.app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre Espace de travail' });
     expect(await freshness(c)).toMatchObject({ offer: true });
   });
 

@@ -48,12 +48,12 @@ async function publishFree(page: Page, key: string, twoBoards = false): Promise<
 async function setup(s: Sandbox, projectName: string, count: number, method: RegExp, typeKey: string, prepare?: (page: Page) => Promise<void>, fields: Record<string, string> = {}) {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Terminé');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Termine'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Terminé');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Termine'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie aux coordonnées.
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);

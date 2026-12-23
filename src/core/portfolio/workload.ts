@@ -124,9 +124,9 @@ export function nameWarnings(group: SharedWorkloadGroup, people?: PeopleDirector
 
 /** Phrases d'un projet emprunté (CAL-l) : jamais de date, jamais un motif ; apostrophe typographique (U+2019). */
 const carriedText = (name: string): string =>
-  `Projet emprunté « ${name} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans sa rubrique « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
+  `Projet emprunté « ${name} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans sa rubrique « Charge » ; les jours dits sous chaque nom sont ceux de votre Espace de travail : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
 const carriedUnreadableText = (name: string): string =>
-  `Projet emprunté « ${name} » : les jours de travail portés par le prêt ne se lisent pas ; sa charge est répartie en jours du calendrier, jamais avec les jours de votre espace.`;
+  `Projet emprunté « ${name} » : les jours de travail portés par le prêt ne se lisent pas ; sa charge est répartie en jours du calendrier, jamais avec les jours de votre Espace de travail.`;
 
 /**
  * `days` (CAL-g, D-170) : calendriers lus par le serveur — absent = jours de départ ; `null` = jours du calendrier. La charge de chaque projet et la capacité

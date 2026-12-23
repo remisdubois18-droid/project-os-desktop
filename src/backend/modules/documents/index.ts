@@ -89,7 +89,7 @@ const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
 function afterOneRead(ctx: ModuleContext): () => void {
   const session = ctx.requireSession(), actor = JSON.stringify(session.actor);
   return () => {
-    if (session.isClosed || ctx.app.currentSession !== session) throw new PosError('CONFLICT', 'L’espace actif a changé pendant la lecture OneNote. Relancez l’opération.');
+    if (session.isClosed || ctx.app.currentSession !== session) throw new PosError('CONFLICT', 'L’Espace de travail actif a changé pendant la lecture OneNote. Relancez l’opération.');
     if (JSON.stringify(session.actor) !== actor) throw new PosError('CONFLICT', 'Le nom de votre profil a changé pendant la lecture OneNote. Relancez l’opération.');
   };
 }
@@ -478,7 +478,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
           entityKind: 'workspace',
           entityId: s.info.id,
           action: 'documents.folder.changed',
-          data: { summary: p.folderPath === null ? 'Dossier des documents retiré sur un poste : les documents sont dans l’espace' : 'Dossier des documents réglé sur un poste : les documents sont rangés hors de l’espace', outside: p.folderPath !== null, copied: change.copied, refused: change.refusedCount ?? 0, accepted },
+          data: { summary: p.folderPath === null ? 'Dossier des documents retiré sur un poste : les documents sont dans l’Espace de travail' : 'Dossier des documents réglé sur un poste : les documents sont rangés hors de l’Espace de travail', outside: p.folderPath !== null, copied: change.copied, refused: change.refusedCount ?? 0, accepted },
         }),
       );
       return change;

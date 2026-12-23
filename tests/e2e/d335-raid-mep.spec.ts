@@ -15,12 +15,12 @@ import { fermerFiche } from './helpers/fiche';
 type ItemLite = { id: string; ref: string; rev: number; state: string | null; typeKey: string; title: string; fields: Record<string, unknown> };
 
 async function espace(page: Page, s: ReturnType<typeof sandbox>, nom: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 
@@ -30,7 +30,7 @@ test('(a) RAID : hypothèse invalidée transformée en risque ; dépendance bloq
   const { app, page } = await launch(s);
   await espace(page, s, 'RAID complet');
   const project = await api<{ id: string; methodVersion: string }>(page, 'projects.create', { name: 'Bascule messagerie', methodKey: 'builtin.simple' });
-  expect(project.methodVersion).toBe('1.14.0');
+  expect(project.methodVersion).toBe('1.15.0');
   const projectId = project.id;
   const hyp = await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'hypothese', title: 'Le débit réseau suffit', fields: { description: 'Mesuré en 2025 sur le site principal.' } });
   const attendue = await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'action', title: 'Livrer les serveurs', fields: {} });

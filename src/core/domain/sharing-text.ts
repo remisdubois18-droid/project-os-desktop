@@ -51,7 +51,7 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
   },
   hostile: { finding: 'Ce fichier contient des données non valides ou pas sûres : il n’a pas été utilisé.', advice: `Ne l’ouvrez pas et prévenez la personne qui vous l’a donné. ${NOTHING_CHANGED}` },
   already_present: { finding: 'Ce projet est déjà sur ce poste. Project OS ne le remplace pas.', advice: `Si vous avez donné ou prêté ce projet, le fichier de retour de l’autre personne le met à jour : ouvrez-le et choisissez « Reprendre ». ${NOTHING_CHANGED}` },
-  code_taken: { finding: 'Le code de ce projet est déjà utilisé par un autre projet de cet espace.', advice: `Changez le code de l’autre projet, puis recommencez. ${NOTHING_CHANGED}` },
+  code_taken: { finding: 'Le code de ce projet est déjà utilisé par un autre projet de cet Espace de travail.', advice: `Changez le code de l’autre projet, puis recommencez. ${NOTHING_CHANGED}` },
   method_conflict: { finding: 'La méthode de ce projet existe déjà ici avec un contenu différent.', advice: `Elle n’est pas remplacée : demandez conseil à la personne qui gère les méthodes. ${NOTHING_CHANGED}` },
   method_unavailable: { finding: 'La méthode de ce projet n’est pas disponible dans votre logiciel.', advice: `Mettez Project OS à jour, puis recommencez. ${NOTHING_CHANGED}` },
   documents_folder_required: {

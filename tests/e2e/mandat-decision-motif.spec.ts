@@ -29,7 +29,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
 async function instantane(page: Page, id: string): Promise<Json> {
   const clo = await api<Json>(page, 'projects.closureOverview', { id });
@@ -43,12 +43,12 @@ test('decision-motif — clôture : étapes non passées, « Validé » non prop
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Portail');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Portail'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Portail');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Portail'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(nav(page)).toBeVisible();
     await api(page, 'methods.importDefinition', { definition: agile_1_3_0 });
     const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte du portail', methodKey: agile_1_3_0.key, methodVersion: agile_1_3_0.version, fields: {} });

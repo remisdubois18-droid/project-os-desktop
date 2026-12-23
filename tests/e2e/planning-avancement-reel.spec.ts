@@ -30,13 +30,13 @@ test('Planning : avancement réel saisi, écart au réel, recalcul aligné sur l
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Suivi');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Suivi'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Suivi');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Suivi'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Suivi');
   await api(page, 'methods.importDefinition', { definition: methodeJalons() });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Déménagement', methodKey: XT_JALONS_KEY })).id;
@@ -53,7 +53,7 @@ test('Planning : avancement réel saisi, écart au réel, recalcul aligné sur l
   await dep(J, B);
   await api(page, 'baselines.capture', { projectId, label: 'Planning validé' });
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Déménagement');
   await ongletProjet(page, 'Planning');

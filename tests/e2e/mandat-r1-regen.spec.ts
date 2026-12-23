@@ -35,13 +35,13 @@ interface Seeded {
 
 /** Espace, projet « Refonte », réunion R-1 : « Planning » (sans note), « Recette métier » (deux lignes), brouillon généré. */
 async function seed(page: Page, root: string): Promise<Seeded> {
-  await page.getByLabel('Nom de l’espace').fill('Espace CR');
-  await page.getByLabel('Dossier de l’espace').fill(join(root, 'Espace CR'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace CR');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(root, 'Espace CR'));
   await page.getByLabel('Votre nom').fill('Claire');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace CR');
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte', methodKey: 'builtin.simple' });
   const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-12-08' });

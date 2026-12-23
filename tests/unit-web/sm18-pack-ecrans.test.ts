@@ -73,9 +73,9 @@ describe('SM-18 (5) — l’aperçu dit ce qui change avant toute écriture', ()
 
 describe('SM-18 — mentions « à vérifier » et « sur ce poste seulement »', () => {
   it('les mentions « à vérifier » sont listées, et ne bloquent pas', () => {
-    const t = plain(render(base({ warnings: ['Le modèle de document « Document » n’est pas dans cet espace : à vérifier après l’import.'] })));
+    const t = plain(render(base({ warnings: ['Le modèle de document « Document » n’est pas dans cet Espace de travail : à vérifier après l’import.'] })));
     expect(t).toContain('À vérifier');
-    expect(t).toContain('Le modèle de document « Document » n’est pas dans cet espace');
+    expect(t).toContain('Le modèle de document « Document » n’est pas dans cet Espace de travail');
   });
   it('(7) STU-20 : aucune mention de partage ni d’équipe, l’application s’utilise seule', () => {
     expect(plain(render(base()))).not.toMatch(/équipe|partagée|sur ce poste seulement/);

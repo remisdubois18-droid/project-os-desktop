@@ -64,7 +64,7 @@ export class ExtensionService extends ExtensionInstall {
    */
   private loadCode(r: ExtensionRow, manifest: ExtensionManifest): string {
     const v = this.versionRows(r.id).find((x) => x.version === r.current_version)!;
-    const altered = () => new PosError('VALIDATION', 'Le paquet de l’extension conservé dans l’espace a été modifié ou est illisible depuis son installation : exécution refusée. Réinstallez l’extension depuis son fichier.');
+    const altered = () => new PosError('VALIDATION', 'Le paquet de l’extension conservé dans l’Espace de travail a été modifié ou est illisible depuis son installation : exécution refusée. Réinstallez l’extension depuis son fichier.');
     if (!v.stored_path) throw altered();
     const abs = join(workspacePaths(this.s.info.directory).files, v.stored_path);
     let bytes: Buffer;
@@ -159,7 +159,7 @@ export class ExtensionService extends ExtensionInstall {
           continue;
         }
         if (!withinCeiling(this.s, ceiling, 'schedule', { kind: 'workspace' })) {
-          skip('planification hors du plafond des accords de l’espace');
+          skip('planification hors du plafond des accords de l’Espace de travail');
           continue;
         }
         // Espace repris d'un autre poste : une planification accordée là-bas ne tourne pas ici sans un nouvel accord.
@@ -266,8 +266,8 @@ export class ExtensionService extends ExtensionInstall {
     // Espace fermé pendant l'exécution : arrêt immédiat (le courtier refuse aussi tout appel suivant).
     const watch = setInterval(() => {
       if (!this.s.isClosed) return;
-      broker.close('espace fermé');
-      host.stop(runId, 'espace fermé');
+      broker.close('Espace de travail fermé');
+      host.stop(runId, 'Espace de travail fermé');
     }, 200);
     let outcome: Awaited<ReturnType<typeof host.run>>;
     try {
@@ -316,7 +316,7 @@ export class ExtensionService extends ExtensionInstall {
         entityId: r.id,
         action: 'extensions.panel_published',
         data: {
-          summary: `Panneau de l’extension « ${r.name} » publié (${panel.placement === 'project' ? 'écran du projet' : 'accueil de l’espace'}) : ${plural(panelElementCount(draft), 'élément', 'éléments')}, ${Buffer.byteLength(text, 'utf8')} octets`,
+          summary: `Panneau de l’extension « ${r.name} » publié (${panel.placement === 'project' ? 'écran du projet' : 'accueil de l’Espace de travail'}) : ${plural(panelElementCount(draft), 'élément', 'éléments')}, ${Buffer.byteLength(text, 'utf8')} octets`,
           runId,
           placement: panel.placement,
           elements: panelElementCount(draft),
@@ -428,7 +428,7 @@ export class ExtensionService extends ExtensionInstall {
     const projectId = p.placement === 'project' ? (p.projectId ?? null) : null;
     if (p.placement === 'project' && !projectId) throw new PosError('VALIDATION', 'Panneau de projet : projet attendu.');
     const r = this.requireRow(p.id);
-    if (!(await this.projectExists(projectId))) throw new PosError('NOT_FOUND', 'Ce projet n’est plus dans cet espace : le panneau n’est pas disponible.');
+    if (!(await this.projectExists(projectId))) throw new PosError('NOT_FOUND', 'Ce projet n’est plus dans cet Espace de travail : le panneau n’est pas disponible.');
     const view = r.state === 'active' ? this.panelView(r, p.placement, projectId) : null;
     if (!view) throw new PosError('VALIDATION', 'Aucun panneau accordé à cette extension à cet emplacement.');
     if (view.running) throw new PosError('CONFLICT', 'Une exécution de cette extension est en cours : attendez sa fin.');

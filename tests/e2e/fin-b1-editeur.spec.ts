@@ -59,12 +59,12 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   const s = sandbox();
   const source = writeDocx(join(s.root, 'Compte rendu.docx'));
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Éditeur');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Éditeur'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Éditeur');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Éditeur'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Éditeur');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   await nouveauProjet(page);

@@ -327,7 +327,7 @@ async function probe(exe: string): Promise<ConverterStatus> {
     // dossier : l'état mémorisé reste sans avertissement, le dossier resté est tracé au journal du poste.
     const removal = await removeWorkDirectory(root);
     if (!removal.removed) {
-      console.warn(`[documents:nettoyage] Conversion témoin : le dossier de travail temporaire n’a pas pu être supprimé (fichiers témoins et profil jetable de LibreOffice, aucune donnée de l’espace ; ${removal.code}) : supprimez-le (${root}).`);
+      console.warn(`[documents:nettoyage] Conversion témoin : le dossier de travail temporaire n’a pas pu être supprimé (fichiers témoins et profil jetable de LibreOffice, aucune donnée de l’Espace de travail ; ${removal.code}) : supprimez-le (${root}).`);
     }
   }
   const ok = FAMILIES.filter((f) => families[f]);

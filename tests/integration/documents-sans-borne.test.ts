@@ -351,7 +351,7 @@ describe('(4) disque plein : message clair, rien de remplacé', () => {
     } finally {
       restore();
     }
-    expect(e.message).toMatch(/^Place insuffisante sur le disque de l’espace/u);
+    expect(e.message).toMatch(/^Place insuffisante sur le disque de l’Espace de travail/u);
     expect(e.message).toContain('rien n’a été remplacé');
     expect(await app.call('documents.list', { projectId })).toEqual([]);
     expect(versionCount()).toBe(0);
@@ -371,7 +371,7 @@ describe('(4) disque plein : message clair, rien de remplacé', () => {
     } finally {
       restore();
     }
-    expect(e.message).toMatch(/^Place insuffisante sur le disque de l’espace/u);
+    expect(e.message).toMatch(/^Place insuffisante sur le disque de l’Espace de travail/u);
     const after = await app.call('documents.get', { documentId: doc.item.id });
     expect(after.versions.map((v) => v.version)).toEqual([1]);
     expect(fileSha(doc.workingPath!)).toBe(before);
@@ -390,7 +390,7 @@ describe('(4) disque plein : message clair, rien de remplacé', () => {
     } finally {
       restore();
     }
-    expect(e.message).toMatch(/^Place insuffisante sur le disque de l’espace/u);
+    expect(e.message).toMatch(/^Place insuffisante sur le disque de l’Espace de travail/u);
     expect(fileSha(doc.workingPath!)).toBe(modified);
     expect((await app.call('documents.get', { documentId: doc.item.id })).versions.map((v) => v.version)).toEqual([1]);
     expect(leftovers()).toEqual([]);

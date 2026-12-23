@@ -41,12 +41,12 @@ const choose = (app: ElectronApplication, open: string, save: string) =>
   );
 
 async function createWorkspace(page: Page, dir: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill('Mairie');
-  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dir);
   await page.locator('#ws-password').fill(PASSWORD);
   await page.locator('#ws-password2').fill(PASSWORD);
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
 }
 
@@ -89,7 +89,7 @@ test('original d’une pièce jointe : chiffré, abîmé puis nommé à la sauve
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await rubrique(page, 'Sauvegarde et restauration');
       await autresGestes(page);
-      const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+      const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
       await section.getByLabel('Mot de passe de la sauvegarde').fill(PASSWORD);
       await section.getByLabel('Confirmation').fill(PASSWORD);
       await section.getByRole('button', { name: 'Créer une sauvegarde…' }).click();

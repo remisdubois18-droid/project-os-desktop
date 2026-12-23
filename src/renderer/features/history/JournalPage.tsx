@@ -23,7 +23,7 @@ export function elementTypeLabel(t: { value: string; label: string }): string {
 }
 
 export const KIND_LABELS: Record<string, string> = {
-  workspace: 'Espace',
+  workspace: 'Espace de travail',
   method: 'Méthode',
   // Colonnes du tableau (D1B) et étiquettes (D2a) : sans ces entrées le mot brut s'écrirait devant chaque événement.
   board: 'Tableau',
@@ -196,7 +196,7 @@ export function JournalPage() {
       <header className="page-header">
         <div>
           <h1>Journal</h1>
-          <p className="muted">Tous les événements de l’espace : qui a changé quoi, quand, avec les valeurs avant et après. Lecture seule.</p>
+          <p className="muted">Tous les événements de l’Espace de travail : qui a changé quoi, quand, avec les valeurs avant et après. Lecture seule.</p>
         </div>
         <Button onClick={() => setExportForm((v) => !v)} aria-expanded={exportForm}>
           Exporter en CSV…
@@ -240,7 +240,7 @@ export function JournalPage() {
             </p>
           )}
           <p className="hint">
-            Le CSV est toujours chiffré ; {WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés. Sans ce mot de passe le fichier est
+            Le CSV est toujours chiffré ; {WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés. Sans ce mot de passe le fichier est
             illisible, aucune récupération possible.
           </p>
         </form>
@@ -302,7 +302,7 @@ export function JournalPage() {
           <label htmlFor={ids.project}>Projet</label>
           <select id={ids.project} value={filters.project} onChange={(e) => set({ project: e.target.value })}>
             <option value="">Tous</option>
-            {facets.data?.hasWorkspaceEvents && <option value="__workspace">Hors projet (espace, méthodes)</option>}
+            {facets.data?.hasWorkspaceEvents && <option value="__workspace">Hors projet (Espace de travail, méthodes)</option>}
             {facets.data?.projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -377,7 +377,7 @@ export function JournalPage() {
                     <td>{ev.seq}</td>
                     <td className="nowrap">{formatDateTime(ev.at)}</td>
                     <td>{ev.actorName ?? '—'}</td>
-                    <td>{ev.projectName ?? <span className="muted">Espace</span>}</td>
+                    <td>{ev.projectName ?? <span className="muted">Espace de travail</span>}</td>
                     <td>
                       <span className="muted small">{KIND_LABELS[ev.entityKind] ?? ev.entityKind} · </span>
                       {ev.subject}

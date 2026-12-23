@@ -55,12 +55,12 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
 
   let { app, page } = await launch(s, { noKeyring: true });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Mairie');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Mairie'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Mairie');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Mairie'));
     await page.locator('#ws-password').fill(PASSWORD);
     await page.locator('#ws-password2').fill(PASSWORD);
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
     await ensureTestVault(page);
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
@@ -125,10 +125,10 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
     await restore.getByLabel('Mot de passe de la sauvegarde').fill(PASSWORD);
     await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
-    await restore.getByLabel('Dossier du nouvel espace').fill(join(other.root, 'restaurations', 'Mairie'));
+    await restore.getByLabel('Dossier du nouvel Espace de travail').fill(join(other.root, 'restaurations', 'Mairie'));
     await restore.getByRole('radio', { name: 'Comme copie' }).check();
     await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Espace restauré' }).getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+    await page.getByRole('dialog', { name: 'Espace de travail restauré' }).getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
     const password = page.locator('#open-password, input[type="password"]').first();
     await expect(password.or(page.locator('.sidebar-ws-name'))).toBeVisible();
     if (await password.isVisible()) {

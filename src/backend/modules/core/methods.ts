@@ -713,7 +713,7 @@ export class MethodService {
         if (existing.checksum === checksum && existing.status !== 'draft') return { record: this.record(existing), created: false };
         throw new PosError(
           'CONFLICT',
-          `La version ${def.version} de la méthode « ${def.key} » existe déjà dans cet espace avec un contenu différent. Importez-la sous un autre nom court ou une autre version.`,
+          `La version ${def.version} de la méthode « ${def.key} » existe déjà dans cet Espace de travail avec un contenu différent. Importez-la sous un autre nom court ou une autre version.`,
           { key: def.key, version: def.version, existingChecksum: existing.checksum, importedChecksum: checksum },
         );
       }

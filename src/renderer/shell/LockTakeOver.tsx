@@ -38,23 +38,23 @@ export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLoc
   if (lock.sameHost) {
     return (
       <section className="card lock-takeover" role="alert" aria-labelledby="lock-takeover-title" data-lock-takeover="same-host">
-        <h2 id="lock-takeover-title">Espace peut-être encore ouvert sur ce poste</h2>
+        <h2 id="lock-takeover-title">Espace de travail peut-être encore ouvert sur ce poste</h2>
         <p>
-          L’espace <span className="mono">{lock.directory}</span> est marqué comme ouvert sur ce poste{heldBy(lock)} depuis le{' '}
+          L’Espace de travail <span className="mono">{lock.directory}</span> est marqué comme ouvert sur ce poste{heldBy(lock)} depuis le{' '}
           {formatDateTime(lock.since)}.
         </p>
         <p>
           C’est souvent la trace d’un arrêt brutal (coupure de courant, plantage). Vérifiez qu’aucune autre fenêtre du logiciel n’est ouverte, y
-          compris dans une autre session Windows de ce poste : deux fenêtres sur le même espace pourraient perdre ou contredire des modifications.
-          La reprise est inscrite dans l’historique de l’espace.
+          compris dans une autre session Windows de ce poste : deux fenêtres sur le même Espace de travail pourraient perdre ou contredire des modifications.
+          La reprise est inscrite dans l’historique de l’Espace de travail.
         </p>
         <label className="checkbox">
           <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> Je confirme qu’aucune autre fenêtre du
-          logiciel n’utilise cet espace
+          logiciel n’utilise cet Espace de travail
         </label>
         <p>
           <Button variant="danger" disabled={busy || !confirmed} onClick={() => onTakeOver(lock)}>
-            Reprendre l’espace
+            Reprendre l’Espace de travail
           </Button>
         </p>
       </section>
@@ -62,24 +62,24 @@ export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLoc
   }
   return (
     <section className="card lock-takeover" role="alert" aria-labelledby="lock-takeover-title" data-lock-takeover="true">
-      <h2 id="lock-takeover-title">Espace ouvert sur un autre poste</h2>
+      <h2 id="lock-takeover-title">Espace de travail ouvert sur un autre poste</h2>
       <p>
         {/* FDP-15 (choix du propriétaire du 21/12/2026) : le compte qui tient l'espace est nommé, jamais le nom de l'ordinateur. */}
-        L’espace <span className="mono">{lock.directory}</span> est ouvert sur un autre poste{heldBy(lock)} depuis le{' '}
+        L’Espace de travail <span className="mono">{lock.directory}</span> est ouvert sur un autre poste{heldBy(lock)} depuis le{' '}
         {formatDateTime(lock.since)}.
       </p>
       <p>
-        Un espace s’utilise par une seule personne à la fois. Si ce poste ne l’utilise plus (arrêt brutal, fermeture oubliée), vous pouvez le
+        Un Espace de travail s’utilise par une seule personne à la fois. Si ce poste ne l’utilise plus (arrêt brutal, fermeture oubliée), vous pouvez le
         reprendre ici. S’il l’utilise encore, vos modifications et les siennes pourraient se perdre ou se contredire. La reprise est inscrite
-        dans l’historique de l’espace.
+        dans l’historique de l’Espace de travail.
       </p>
       <label className="checkbox">
         <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> Je confirme que l’autre poste
-        {lock.user ? (lock.account ? ` (compte « ${lock.user} »)` : ` (« ${lock.user} »)`) : ''} n’utilise plus cet espace
+        {lock.user ? (lock.account ? ` (compte « ${lock.user} »)` : ` (« ${lock.user} »)`) : ''} n’utilise plus cet Espace de travail
       </label>
       <p>
         <Button variant="danger" disabled={busy || !confirmed} onClick={() => onTakeOver(lock)}>
-          Reprendre l’espace sur ce poste
+          Reprendre l’Espace de travail sur ce poste
         </Button>
       </p>
     </section>

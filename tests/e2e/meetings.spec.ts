@@ -25,13 +25,13 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   writeFileSync(attachment, 'Support présenté en séance');
 
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace réunions');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace réunions'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace réunions');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace réunions'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -289,13 +289,13 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
 test('réunion : alertes, correction publiée, reprise après fermeture, réunion tenue et annulée', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace cas limites');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace cas limites'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace cas limites');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace cas limites'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -426,13 +426,13 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   writeFileSync(two, 'Seconde pièce');
 
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace pièces');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace pièces'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace pièces');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace pièces'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

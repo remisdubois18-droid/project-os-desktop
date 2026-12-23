@@ -233,7 +233,7 @@ describe('SONDAGES — relance 1 : urne', () => {
 describe('SONDAGES — relance 2 : sauvegarde prise pendant un sondage anonyme ouvert (D-260, « Garder et prévenir »)', () => {
   it('l’écran du sondage ouvert le dit : la sauvegarde complète contient les bulletins, l’export des données non', () => {
     expect(messages.BACKUP_OPEN_NOTE).toBe(
-      'Tant que ce sondage est ouvert, une sauvegarde complète de l’espace faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’espace ne les contient pas.',
+      'Tant que ce sondage est ouvert, une sauvegarde complète de l’Espace de travail faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’Espace de travail ne les contient pas.',
     );
     const tab = stripComments(tabSource);
     expect(tab).toMatch(/survey\.urn === 'here' \?[\s\S]{0,700}data-survey="sauvegarde"[\s\S]{0,120}BACKUP_OPEN_NOTE/);

@@ -13,15 +13,15 @@ import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 test('fiche projet en sections : Studio, publication, projet, relance', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Fiches');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fiches'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Fiches');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Fiches'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const dialog = page.getByRole('dialog');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   // Studio : copie de la méthode simple, fiche projet organisée en deux sections.
   await rubrique(nav, 'Méthodes');

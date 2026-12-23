@@ -75,13 +75,13 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
   const s = sandbox(), { app, page } = await launch(s);
   const mainLog = followMainLog(app);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace XLSB fictif');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'XLSB'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace XLSB fictif');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'XLSB'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace XLSB fictif');
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet XLSB fictif', code: 'XB', methodKey: 'test.documents' });
@@ -96,7 +96,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     const versionPath = await versionLue(page, document.versions[0]!), originalHash = sha256(readFileSync(versionPath));
     const formulaVersion = await versionLue(page, formula.versions[0]!), formulaHash = sha256(readFileSync(formulaVersion));
     const numbersVersion = await versionLue(page, numbers.versions[0]!), numbersHash = sha256(readFileSync(numbersVersion));
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Projet XLSB fictif', { exact: true });
     await ongletProjet(page, 'Documents', { exact: true });

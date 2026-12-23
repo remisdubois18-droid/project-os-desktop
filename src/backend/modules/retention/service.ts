@@ -79,7 +79,7 @@ const projectsSql = (db: Db): string => `
 
 /** Où est la copie faite juste avant un effacement. */
 const copySentence = (fileName: string) =>
-  `Une copie de sécurité chiffrée de l’espace a été faite juste avant. Elle reste ${RETENTION_RULES.safetyCopyDays} jours dans le dossier « ${AUTO_BACKUP_DIR} » de l’espace, sous le nom « ${fileName} ».`;
+  `Une copie de sécurité chiffrée de l’Espace de travail a été faite juste avant. Elle reste ${RETENTION_RULES.safetyCopyDays} jours dans le dossier « ${AUTO_BACKUP_DIR} » de l’Espace de travail, sous le nom « ${fileName} ».`;
 
 export class RetentionService {
   /** Un effacement est demandé, copie de sécurité comprise : pas de second effacement en même temps. */
@@ -436,7 +436,7 @@ export class RetentionService {
     };
     candidate();
     await this.erase(candidate, false);
-    if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’espace a été fermé pendant l’effacement.');
+    if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail a été fermé pendant l’effacement.');
     return this.state();
   }
 

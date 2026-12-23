@@ -208,7 +208,7 @@ describe('x-b1 — diagnostic des pièces à la restauration', () => {
     await origin(['PV de recette']);
     const target = join(env.root, 'copie');
     const e = await failure(newStation().call('backup.restore', { path: archive, password: PASSWORD, directory: target, documentsFolderPath: shared, copy: { name: 'Copie' } }));
-    expect(e?.message).toMatch(/une copie \(nouvel espace\) ne peut pas les retrouver/);
+    expect(e?.message).toMatch(/une copie \(nouvel Espace de travail\) ne peut pas les retrouver/);
     expect(existsSync(target)).toBe(false);
   });
 

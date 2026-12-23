@@ -14,13 +14,13 @@ test('pièce conservée abîmée : espace ouvert, pièce nommée, remplacée dep
   const s = sandbox();
   const dossier = join(s.workspaces, 'Espace B4');
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace B4');
-  await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace B4');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dossier);
   await page.getByLabel('Votre nom').fill('Camille Essai');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace B4');
 
   const projet = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Rénovation de la mairie', methodKey: 'builtin.phases' });

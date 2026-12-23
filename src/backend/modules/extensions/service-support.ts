@@ -219,14 +219,14 @@ export function closeStaleRuns(s: WorkspaceSession): number {
   if (stale.length === 0) return 0;
   s.tx(() => {
     for (const r of stale) {
-      const message = 'Exécution arrêtée : espace fermé ou application interrompue pendant l’exécution.';
+      const message = 'Exécution arrêtée : Espace de travail fermé ou application interrompue pendant l’exécution.';
       s.db.run("UPDATE extension_runs SET outcome = 'stopped', ended_at = ?, message = ? WHERE id = ?", s.now(), message, r.id);
       s.record({
         projectId: null,
         entityKind: EXTENSION_ENTITY,
         entityId: r.extension_id,
         action: 'extensions.run_failed',
-        data: { summary: `Exécution de l’extension ${r.extension_id} ${r.version} close à l’ouverture de l’espace : ${message}`, runId: r.id, outcome: 'stopped' },
+        data: { summary: `Exécution de l’extension ${r.extension_id} ${r.version} close à l’ouverture de l’Espace de travail : ${message}`, runId: r.id, outcome: 'stopped' },
       });
     }
   });

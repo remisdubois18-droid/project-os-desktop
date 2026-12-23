@@ -67,13 +67,13 @@ test('UC-38 : extension à code isolé — installation, accord, exécution, ref
   const s = sandbox();
   const { app, page } = await launchIsolated(s);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Extensions isolées');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Isolees'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Extensions isolées');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Isolees'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await autoriserExtensionsNonSignees(page);
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Extensions isolées');
