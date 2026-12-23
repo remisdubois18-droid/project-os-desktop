@@ -12,7 +12,7 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { OpenFolderDialog } from './OpenFolderDialog';
 import { ProjectCopyPart } from './ProjectCopyPart';
-import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING } from './texts';
+import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING, TAKEN_ELSEWHERE } from './texts';
 
 const TONES: Record<ProjectFolderStatus, string> = { workspace: 'muted', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
 /** Pendant une copie, l'avancement est relu à ce rythme. */
@@ -148,7 +148,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
       {s && (
         <>
           <p>
-            <Badge tone={TONES[s.status]}>{PROJECT_FOLDER_STATUS_LABELS[s.status]}</Badge> {s.folder !== null && <span data-testid="project-folder-path">{s.folder}</span>}
+            <Badge tone={TONES[s.status]}>{s.cause === 'otherFolder' ? TAKEN_ELSEWHERE : PROJECT_FOLDER_STATUS_LABELS[s.status]}</Badge> {s.folder !== null && <span data-testid="project-folder-path">{s.folder}</span>}
           </p>
           {s.message !== null && <p role="status">{s.message}</p>}
           {s.status === 'workspace' && s.move === null && s.former === null && (

@@ -151,6 +151,11 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   connector_mail_accounts: (n) => `${plural(n, 'réglage de messagerie n’est', 'réglages de messagerie ne sont')} pas repris.`,
   connector_mail_proposals: (n) => `${plural(n, 'proposition de messagerie n’est', 'propositions de messagerie ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   connector_mail_sends: (n) => `${plural(n, 'message envoyé n’est', 'messages envoyés ne sont')} pas repris.`,
+  'station:recordings': (n) => `${plural(n, 'enregistrement sonore n’est', 'enregistrements sonores ne sont')} pas repris.`,
+  'station:recording_transcripts': (n) => `${plural(n, 'transcription n’est', 'transcriptions ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:timesheets_entries': (n) => `${plural(n, 'temps passé n’est', 'temps passés ne sont')} pas repris.`,
+  'station:timesheets_remaining': (n) => `${plural(n, 'reste à faire en heures n’est', 'restes à faire en heures ne sont')} pas repris.`,
+  'station:resources_assignments': (n) => `${plural(n, 'affectation de personne n’est', 'affectations de personnes ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   ui_preferences: (n) => `${plural(n, 'préférence d’affichage n’est', 'préférences d’affichage ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
 };
 
