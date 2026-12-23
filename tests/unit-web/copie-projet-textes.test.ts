@@ -39,7 +39,7 @@ const sharing = [
   share.SHARE_LEAD,
   ...Object.values(share.PASSWORD_STATE),
   share.CLEAR_FILES,
-  share.NOT_TAKEN_BACK,
+  ...Object.values(share.NOT_TAKEN_BACK),
   share.KEY_LEAD,
   share.CHANGE_KEY,
   share.KEY_TITLE,
@@ -50,8 +50,9 @@ const sharing = [
 
 describe('textes de la copie du projet', () => {
   it('partage : ce qu’un mot de passe ne reprend pas, et ce qui n’est pas encore fait, sont dits', () => {
-    expect(share.NOT_TAKEN_BACK).toContain('n’écarte pas');
-    expect(share.KEY_LINES.join(' ')).toMatch(/déjà lu ou copié reste lisible.*retirez-lui aussi cet accès/);
+    expect(share.NOT_TAKEN_BACK.yes).toContain('n’écarte pas');
+    expect(share.doneLines('removed', base)).toContain(share.NOT_TAKEN_BACK.no);
+    expect(share.KEY_LINES.join(' ')).toMatch(/a lu ou copié, restent lisibles.*retirez-lui aussi cet accès/);
     expect(share.CLEAR_FILES).toContain('se lisent sans mot de passe');
     for (const g of gestures) {
       expect(share.doneLines(g, cut)).toContain(share.WAITING);

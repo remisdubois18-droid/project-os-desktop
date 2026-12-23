@@ -379,6 +379,8 @@ export class ProjectCopies {
       return key.cause;
     }
     if (key.state === 'none') throw new Stopped();
+    // Base revenue à un état d'avant : fermer avec sa clé rendrait la copie à qui le changement de clé vient d'écarter.
+    if (key.state === 'refused' && key.changed) return 'key';
     // Un fichier étranger occupe la place : la base a déjà la clé, la copie se fait quand même, et l'écran dit ce qui manque pour la rouvrir ailleurs.
     const ring = this.keys.ring(projectId);
     if (!ring) return 'key';
@@ -792,9 +794,12 @@ export class ProjectCopies {
     if (!folder) return none;
     const running = this.running.has(projectId);
     const behind = this.behind(projectId);
-    const since = behind ? this.behindSince(projectId, row?.head_event ?? null, folder.chosen_at) : null;
-    const late = since !== null && Date.parse(this.s.now()) - Date.parse(since) >= COPY_TIMES.lateMs;
     const sharing = this.keys.sharing(folder.folder_id);
+    // Clé changée depuis la dernière copie : le retard part de ce geste, pas du choix du dossier.
+    const rekeyed = row !== null && row.head_event === null && row.copy_at !== null;
+    const renewedAt = () => row?.waiting_since ?? (sharing.waiting ? null : this.keys.placedAt(folder.folder_id)) ?? this.s.now();
+    const since = !behind ? null : rekeyed ? renewedAt() : this.behindSince(projectId, row?.head_event ?? null, folder.chosen_at);
+    const late = since !== null && Date.parse(this.s.now()) - Date.parse(since) >= COPY_TIMES.lateMs;
     if (!row) return { ...none, status: 'never', late, sharing, running };
     const seen = new Set(JSON.parse(row.seen) as string[]);
     const holder = row.holder === null ? null : (JSON.parse(row.holder) as { account: string; at: string });

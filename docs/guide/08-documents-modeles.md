@@ -608,11 +608,16 @@ vôtre n’y dépose plus de copie.
 **Un mot de passe donné ne se reprend pas.** Le changer ou le retirer n’écarte pas une personne qui l’a eu : elle a pu garder de quoi ouvrir aussi
 les copies suivantes. Pour l’écarter :
 
-1. **Partager ce projet…**, puis **Changer la clé du projet…**. Donnez un nouveau mot de passe si vous partagez encore le projet, ou laissez vide.
+1. **Partager ce projet…**, puis **Changer la clé du projet…**. Si vous partagez encore le projet, donnez un mot de passe qui n’a jamais servi
+   pour lui. Sinon, laissez vide.
 2. Faites retirer à cette personne l’accès au dossier.
 
-Les copies faites ensuite ne s’ouvrent plus avec l’ancien mot de passe. Ce qu’elle a déjà lu ou copié reste lisible pour elle. Votre espace et sa
-feuille de secours ouvrent toujours le projet.
+Les copies faites ensuite ne s’ouvrent plus avec l’ancien mot de passe. Les copies déjà faites, et ce qu’elle a lu ou copié, restent lisibles pour
+elle. Votre espace et sa feuille de secours ouvrent toujours le projet. Une personne qui garde une ancienne sauvegarde de votre espace, et son mot
+de passe, peut encore ouvrir ce projet : pour elle, seul l’accès au dossier compte.
+
+**« La clé du projet a changé », à l’ouverture d’un dossier.** Des copies ne s’ouvrent pas : l’ancienne clé est encore dans le dossier, ou y a été
+remise. Il peut manquer des changements récents. Demandez à la personne qui tenait le projet. Si vous le reprenez, changez ensuite sa clé.
 
 **Les documents, comptes rendus et pièces jointes du dossier se lisent sans mot de passe** : seuls les droits d’accès au dossier les protègent.
 

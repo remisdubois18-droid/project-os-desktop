@@ -104,7 +104,7 @@ export function ShareProjectDialog({ projectId, hasPassword, onClose, onDone }: 
       }
     >
       <ErrorBanner error={error} />
-      <Lines lines={changingKey ? T.KEY_LINES : [T.SHARE_LEAD, hasPassword ? T.PASSWORD_STATE.yes : T.PASSWORD_STATE.no, T.CLEAR_FILES, ...(hasPassword ? [T.NOT_TAKEN_BACK] : [])]} />
+      <Lines lines={changingKey ? T.KEY_LINES : [T.SHARE_LEAD, hasPassword ? T.PASSWORD_STATE.yes : T.PASSWORD_STATE.no, T.CLEAR_FILES, hasPassword ? T.NOT_TAKEN_BACK.yes : T.NOT_TAKEN_BACK.no]} />
       <form id={`${id}-form`} onSubmit={submit}>
         {changingKey && <p>{T.KEY_PASSWORD}</p>}
         <FormField label="Nouveau mot de passe du projet" htmlFor={`${id}-pw`}>
