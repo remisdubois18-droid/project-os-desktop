@@ -235,11 +235,13 @@ du mot de passe ni de la clé de la base. La feuille de secours ouvre aussi ces 
 ## Limites (D-315)
 
 - Mot de passe de l'espace perdu et poste perdu : l'espace est irrécupérable, sauf par sa clé de secours imprimée ou par une
-  sauvegarde chiffrée dont on a le mot de passe.
+  sauvegarde chiffrée dont on a le mot de passe ou la feuille.
 - Clé de secours : qui tient la feuille et le dossier de l'espace ouvre tout. Refaite ou retirée, l'ancienne feuille ouvre
   encore une ancienne copie du fichier de clé, qui ouvre la base actuelle tant que la clé des données n'est pas renouvelée ;
   une ancienne sauvegarde ou une ancienne copie du dossier la garde, même après. L'écran le dit et propose le renouvellement.
-- La feuille n'ouvre pas un fichier de sauvegarde (`.posbackup`) dont le mot de passe est perdu.
+- La feuille ouvre aussi une sauvegarde (`.posbackup`) faite pendant qu'elle était la clé de secours de l'espace (D-501, [POSENC](POSENC.md)) :
+  qui tient les deux peut tout lire. Une sauvegarde faite avant la feuille ne s'ouvre qu'avec son mot de passe. Refaire ou retirer la
+  feuille ne change rien aux sauvegardes déjà faites : l'ancienne feuille les ouvre toujours, la nouvelle non.
 - Les mots passent par la mémoire de l'application pendant l'affichage et la saisie ; JavaScript ne permet pas de les y effacer
   à coup sûr. L'impression passe par la file d'impression du système, que l'application ne maîtrise pas.
 - Délai entre deux essais de mot de passe dans l'application seulement (D-396 : après trois échecs, 1 s, 2 s, 4 s… jusqu'à
