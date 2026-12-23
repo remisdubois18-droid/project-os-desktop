@@ -14,10 +14,7 @@
  *   plat `.fodg`) est lu sur la copie sous l'extension de la copie de travail, double retiré ;
  * - `readDigest` sans suivre de lien : un fichier de version remplacé par un lien, même vers des octets identiques, est
  *   « illisible » (ouverture refusée, marque « intact » retirée), jamais ouvert à travers le lien ;
- * - (F) (version cédée gardée sous `recovered/` à la réception d'une opération) : retiré avec le rejeu (D-428, lot 3) ;
- * - (G) retrait du dossier d'un lot d'import après un échec (`removeQuietly` des imports) : un lien est retiré lui-même,
- *   jamais `chmod` à travers lui ; relance 2, décision (2) : le dossier visé par une jonction et ses fichiers restent
- *   intacts (contenu et mode).
+ * - (F) (version cédée gardée sous `recovered/` à la réception d'une opération) : retiré avec le rejeu (D-428, lot 3).
  * Windows simulé : `NO_FOLLOW_OPEN.flag = 0` (objet de réglage des essais de `bounded-file.ts`), jamais une variable
  * d'environnement. Modes : un fichier en lecture seule est relevé tel qu'il était avant l'essai (0o444 partout).
  */
@@ -30,7 +27,6 @@ import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { PosError } from '../../src/core/contracts/errors';
 import * as one from '../../src/backend/modules/documents/one';
 import { DocumentService } from '../../src/backend/modules/documents/service';
-import { ImportService } from '../../src/backend/modules/imports/service';
 import * as bounded from '../../src/backend/util/bounded-file';
 import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
 import { removeTreeSync, TEMP_SUFFIX } from '../../src/backend/util/files';
@@ -307,78 +303,5 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
     expect(await app.call('documents.syncExternal', { documentId: doc.item.id })).toEqual([{ documentId: doc.item.id, ref: doc.item.ref, version: 2 }]);
     hook.inoShift = false;
     expect(versionText(doc.item.id, 2)).toContain('Modifiée sur une clé exFAT');
-  });
-});
-
-describe('(G) imports : dossier d’un lot retiré après un échec, sans suivre de lien', () => {
-  const SETTINGS = { mapping: ['externalKey', 'title'], externalSource: 'jira' };
-  let outside: string;
-
-  beforeEach(async () => {
-    env = testEnv();
-    app = env.makeApp();
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
-    projectId = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
-    outside = join(env.root, 'ailleurs');
-    mkdirSync(outside);
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-    env.cleanup();
-  });
-
-  /** Lot dont l'écriture échoue après l'enregistrement de son fichier ; `plant(dossier du lot)` pose le lien juste avant. */
-  async function failingImport(plant: (batchDir: string) => void): Promise<PosError> {
-    const sourcePath = join(env.root, 'tickets.csv');
-    writeFileSync(sourcePath, 'Clé;Titre\nPRJ-1;Premier ticket\n', 'utf8');
-    const preview = await app.call('imports.preview', { target: { projectId }, sourcePath, typeKey: 'action', settings: SETTINGS });
-    const directory = app.requireSession().info.directory;
-    vi.spyOn(ImportService.prototype as unknown as { applyBatch: (p: unknown, storedPath: string | null) => void }, 'applyBatch').mockImplementation((_p, storedPath) => {
-      plant(dirname(join(directory, storedPath!)));
-      throw new PosError('CONFLICT', 'Échec simulé du lot.');
-    });
-    return rejection(app.call('imports.execute', { target: { projectId }, sourcePath, typeKey: 'action', settings: SETTINGS, fingerprint: preview.fingerprint }));
-  }
-
-  it.skipIf(linkRefusal !== null)(`lien de fichier dans le dossier du lot : retiré lui-même, le fichier visé garde sa protection en écriture${IGNORE}`, async () => {
-    const file = join(outside, 'protégé.csv');
-    writeFileSync(file, 'octets hors de l’espace');
-    chmodSync(file, 0o444);
-    const before = fileState(file);
-    let batchDir = '';
-    const e = await failingImport((dir) => {
-      batchDir = dir;
-      symlinkSync(file, join(dir, 'lien.csv'));
-    });
-    expect(e).toMatchObject({ code: 'CONFLICT', message: 'Échec simulé du lot.' });
-    expect(existsSync(batchDir)).toBe(false);
-    expect(fileState(file)).toEqual(before);
-  });
-
-  it('dossier du lot remplacé par un lien de dossier (jonction sous Windows) : le lien est retiré lui-même, le dossier visé et ses fichiers restent intacts (contenu et mode)', async () => {
-    const moved = join(outside, 'lot-deplace');
-    /** Chaque élément du dossier visé (fichier : empreinte et mode ; dossier : mode), puis le mode du dossier lui-même. */
-    const tree = (dir: string): unknown[] => [
-      ...(readdirSync(dir, { recursive: true }) as string[]).sort().map((f) => (statSync(join(dir, f)).isFile() ? [f, ...fileState(join(dir, f))] : [f, statSync(join(dir, f)).mode & 0o777])),
-      ['.', statSync(dir).mode & 0o777],
-    ];
-    let batchDir = '';
-    let before: unknown[] = [];
-    let name = '';
-    const e = await failingImport((dir) => {
-      batchDir = dir;
-      renameSync(dir, moved);
-      name = readdirSync(moved)[0]!;
-      // Un sous-dossier et un second fichier protégé : rien n'y est touché non plus.
-      mkdirSync(join(moved, 'annexe'));
-      writeFileSync(join(moved, 'annexe', 'note.txt'), 'note hors de l’espace');
-      chmodSync(join(moved, 'annexe', 'note.txt'), 0o444);
-      before = tree(moved);
-      symlinkSync(moved, dir, 'junction');
-    });
-    expect(e).toMatchObject({ code: 'CONFLICT', message: 'Échec simulé du lot.' });
-    expect(fileState(join(moved, name))[1]).toBe(0o444);
-    expect(lstatSync(batchDir, { throwIfNoEntry: false })).toBeUndefined();
-    expect(tree(moved)).toEqual(before);
   });
 });

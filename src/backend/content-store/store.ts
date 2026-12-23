@@ -79,16 +79,18 @@ import {
   type Purpose,
   type Walk,
 } from '../util/ancestry';
-import { removeTreeSync, renameWithRetrySync, requireConfinedPath, syncDirectory } from '../util/files';
+import { type AppendWriter, removeTreeSync, renameWithRetrySync, requireConfinedPath, syncDirectory } from '../util/files';
+import { storageErrorData } from '../util/errors';
 import { closeSync as closeSource, fstatSync as statSource, openSync as openSource, readAsync as readSource } from '../util/fs';
 import { sha256File } from '../util/hash';
 import { attachKeptSource, keptPath, type KeptReader, type KeptSource } from '../util/kept-files';
 import { LENT_PREFIX, PrivateDir, removeWhatCan } from '../util/private-dir';
 import { releaseBlock } from '../util/sealed-blocks';
 import type { ContentsKey } from '../workspace/contents-key';
-import { isAltered, UNREADABLE, type KeptContents, type SealedPlaces, type UncitedFile } from '../workspace/kept-contents';
+import { isAltered, UNREADABLE, type KeptContents, type SealedPlaces, type TakenContent, type UncitedFile } from '../workspace/kept-contents';
 import type { KnownContents } from '../workspace/stored-contents';
 import { CONTENTS_DIR_NAME, isReservedFilesEntry, isShortNameAlias, isUnderContentsDir, resolvedFilesSegment, SEALED_CONTENT_SUFFIX, workspacePaths } from '../workspace/layout';
+import { createSealedWriter, inOrder, readStream, streamSize } from './sealed-stream';
 import { bufferBytes, sealStored, sourceBytes, STORED_BLOCK_BYTES, storedError, storedName, StoredReader } from './sealed-content';
 
 // La marche d'ascendance vit dans `util/ancestry.ts` (partagée avec les écritures confinées de
@@ -153,6 +155,8 @@ export function fsError(e: unknown, what: string): PosError {
   if (code === 'EROFS') return new PosError('VALIDATION', `${what} : système de fichiers en lecture seule.`);
   if (code === 'ENAMETOOLONG' && (e as { [COMPONENT_TOO_LONG]?: boolean })[COMPONENT_TOO_LONG]) return new PosError('VALIDATION', `${what} : ${COMPONENT_TOO_LONG_MESSAGE}`);
   if (code === 'ENAMETOOLONG') return new PosError('VALIDATION', `${what} : nom ou chemin trop long pour le système.`);
+  const full = code === 'ENOSPC' || code === 'EDQUOT' ? storageErrorData(e) : null;
+  if (full !== null) return new PosError(full.code, full.message, full.details);
   return new PosError('INTERNAL', `${what} : erreur du système de fichiers${code ? ` (${code})` : ''}.`);
 }
 
@@ -576,9 +580,9 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
 
   /**
    * Donne son nom au contenu chiffré `tmp`, écrit et vérifié. En cas de refus, l'appelant retire `tmp`. `retry` : attendre sur place un
-   * antivirus qui le retient, 1,8 s au plus ; un travail en arrière-plan revient plutôt plus tard.
+   * antivirus qui le retient, 1,8 s au plus ; un travail en arrière-plan revient plutôt plus tard. Rend vrai si ce contenu y était déjà.
    */
-  private publish(tmp: string, got: WrittenTemp, sha256: string, { key, storeIds }: { key: ContentsKey; storeIds: Ident[] }, retry = true): void {
+  private publish(tmp: string, got: WrittenTemp, sha256: string, { key, storeIds }: { key: ContentsKey; storeIds: Ident[] }, retry = true): boolean {
     const target = this.sealedPath(key, sha256);
     const existing = lstatOrNull(target);
     // Un lien rangé à l'empreinte est **remplacé** par le renommage (jamais sa cible, revue MC50-K-3) ; un dossier refuse.
@@ -601,7 +605,9 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     if (!isOurs(lstatBig(target), got) && !this.isSealedWhole(key, sha256)) requireOurPlaced(target, got);
     // Le même contenu d'avant D-500, en clair et peut-être abîmé, est remplacé lui aussi. Retenu, il part à l'effacement.
     const clear = this.clearPath(sha256);
-    if (lstatOrNull(clear)?.isFile() && this.settle(target)) removeTemporary(clear);
+    const wasClear = lstatOrNull(clear)?.isFile() === true;
+    if (wasClear && this.settle(target)) removeTemporary(clear);
+    return wasClear || existing?.isFile() === true;
   }
 
   /**
@@ -637,6 +643,11 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
   }
 
   async stage(absolutePath: string, opts: { maxBytes?: number } = {}): Promise<FileRef> {
+    const { sha256, size } = await this.take(absolutePath, opts);
+    return { sha256, size, fileName: displayName(basename(absolutePath)) };
+  }
+
+  async take(absolutePath: string, opts: { maxBytes?: number; stopped?: () => boolean } = {}): Promise<TakenContent> {
     if (typeof absolutePath !== 'string' || !isAbsolute(absolutePath)) throw new PosError('VALIDATION', 'Chemin absolu du fichier attendu.');
     const name = basename(absolutePath);
     const limit = opts.maxBytes ?? null;
@@ -663,14 +674,62 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
       const content = await measure(src, limit);
       tmp = this.tempPath();
       const got = await writeBlocks(sealStored(ready.key, content, sourceBytes(src)), tmp, STORED_MODE);
-      this.publish(tmp, got, content.sha256, ready);
-      return { ...content, fileName: displayName(name) };
+      return this.publishTaken(tmp, got, content, ready, opts.stopped);
     } catch (e) {
       if (tmp) removeTemporary(tmp); // retenu : retiré au nettoyage suivant ; le refus d'origine prime
       if (PosError.is(e)) throw e;
       throw fsError(e, `Dépôt de ${shown(name)}`);
     } finally {
       closeSource(src);
+    }
+  }
+
+  /** `stopped` : l'Espace de travail s'est fermé pendant la copie. Rien n'est posé : plus rien ne pourrait le citer, ni l'effacer. */
+  private publishTaken(tmp: string, got: WrittenTemp, content: { sha256: string; size: number }, ready: { key: ContentsKey; storeIds: Ident[] }, stopped: () => boolean = () => false): TakenContent {
+    if (stopped()) throw new PosError('CONFLICT', 'L’Espace de travail s’est fermé pendant la copie : rien n’est gardé.');
+    return { ...content, added: !this.publish(tmp, got, content.sha256, ready) };
+  }
+
+  async captureWriter(target: string, opts: { failure: string; maxBytes: number }): Promise<AppendWriter> {
+    try {
+      return await createSealedWriter(this.readyToWrite().key, target, opts);
+    } catch (e) {
+      throw fsError(e, 'Enregistrement du son');
+    }
+  }
+
+  captureSize(partialPath: string): number {
+    return streamSize(partialPath);
+  }
+
+  async takeCapture(partialPath: string, stopped: () => boolean): Promise<TakenContent & { settled: boolean }> {
+    let tmp: string | null = null;
+    try {
+      const ready = this.readyToWrite();
+      const first = readStream(ready.key, partialPath);
+      const hash = createHash('sha256');
+      let size = 0;
+      for (const block of first.blocks) {
+        hash.update(block);
+        size += block.length;
+        releaseBlock(block);
+        await breath();
+      }
+      if (first.startLost) throw new PosError('VALIDATION', 'Le début de ce son est abîmé sur le disque : sans lui, aucun lecteur ne peut l’ouvrir. Rien n’est effacé.');
+      const content = { sha256: hash.digest('hex'), size };
+      const again = readStream(ready.key, partialPath);
+      let got: WrittenTemp;
+      try {
+        tmp = this.tempPath();
+        got = await writeBlocks(sealStored(ready.key, content, inOrder(again.blocks)), tmp, STORED_MODE);
+      } finally {
+        again.blocks.return();
+      }
+      const taken = this.publishTaken(tmp, got, content, ready, stopped);
+      return { ...taken, settled: this.settle(this.sealedPath(ready.key, content.sha256)) };
+    } catch (e) {
+      if (tmp !== null) removeTemporary(tmp);
+      throw fsError(e, 'Lecture du son en cours d’enregistrement');
     }
   }
 

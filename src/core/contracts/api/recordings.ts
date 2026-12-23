@@ -6,8 +6,8 @@
  * par défaut. Sorties d'IA : propositions validées (D-08, RC-01).
  *
  * Principes (mission 2 ; décisions D2-2, D2-6, D2-7, D2-10 de la coordination) :
- * - un enregistrement appartient à une réunion (objet de trait `meeting`, lu par `meetings.get`) ; son audio est copié
- *   sous `files/recordings/<réunion>/` ; aucun enregistrement sans **accord d'enregistrement** en vigueur pour la
+ * - un enregistrement appartient à une réunion (objet de trait `meeting`, lu par `meetings.get`) ; son audio est gardé
+ *   chiffré (D-500) ; aucun enregistrement sans **accord d'enregistrement** en vigueur pour la
  *   réunion (accord tracé, après affichage de la notice aux participants) ; pas de capture dans ce lot : import d'un
  *   fichier audio existant ;
  * - chaque envoi d'audio à un moteur externe exige un **accord d'envoi** tracé pour cet envoi (fournisseur, données
@@ -554,7 +554,7 @@ export interface RetentionRun {
 
 /** Audio remis au moteur contre un accord d'envoi : la demande de transcription de `catalog.ts` (D2-7), plus le fichier. */
 export interface RedeemedSend extends TranscriptionRequest {
-  /** Chemin du fichier dans l'espace (lecture par le module `providers` seulement). */
+  /** Chemin à lire par `util/fs.ts`, jamais par `node:fs` : le son est chiffré (D-500). Lecture par le module `providers` seulement). */
   audioPath: string;
   sha256: string;
 }

@@ -1,7 +1,8 @@
 /** Contenus que l'application garde chiffrés (D-500) : leur nom ne dit pas de quel fichier il s'agit. */
 import type { Page } from '@playwright/test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../../src/core/contracts/bridge';
 import { appendToFile, overwriteFile } from '../../helpers/remplacer-fichier';
 import { appelPont } from './pont';
 
@@ -46,3 +47,23 @@ export async function abimerVersion(page: Page, version: { absolutePath: string 
   }
   throw new Error('Aucun contenu gardé n’est celui de cette version.');
 }
+
+/** Son d'un enregistrement, tel que l'application le lit. */
+export const sonLu = async (page: Page, recordingId: string): Promise<Buffer> =>
+  Buffer.from(
+    await page.evaluate(async (id) => {
+      const { projectOs } = globalThis as unknown as { projectOs: ProjectOsBridge };
+      const r = await projectOs.invoke('recordings.audioData', { recordingId: id });
+      if (!r.ok) throw new Error(r.error.message);
+      let text = '';
+      for (const byte of (r.data as { data: Uint8Array }).data) text += String.fromCharCode(byte);
+      return btoa(text);
+    }, recordingId),
+    'base64',
+  );
+
+/** Fichiers de son hors du magasin, en cours d'enregistrement compris : aucun, une fois l'enregistrement fini. */
+export const sonsHorsMagasin = (espace: string): string[] => {
+  const dossier = join(espace, 'files', 'recordings');
+  return existsSync(dossier) ? readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name) : [];
+};
