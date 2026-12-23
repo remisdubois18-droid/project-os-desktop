@@ -123,7 +123,8 @@ Une **clé de secours** est une feuille de treize mots qui rouvre l’espace qua
 savoir :
 
 - cette feuille **ouvre tout l’espace**, sans le mot de passe : rangez-la comme la clé d’un coffre ;
-- elle **ne remplace pas une sauvegarde** ;
+- elle **ouvre aussi les sauvegardes** faites après sa création, mais **ne les remplace pas** ; qui trouve la feuille et une
+  sauvegarde peut tout lire : gardez-les à deux endroits ;
 - **personne ne peut la refaire à votre place** si vous la perdez avec le mot de passe.
 
 **La créer.** Dans **Paramètres > Coffre à mots de passe**, partie **Clé de secours à imprimer**, cliquez **Créer la clé de
@@ -141,13 +142,16 @@ valable. Le Journal note que la clé de secours a servi. La feuille reste valabl
 Si le poste ouvre l’espace sans rien demander (**Se souvenir sur ce poste**) et que vous avez oublié le mot de passe, passez par
 **Paramètres > Coffre à mots de passe** : **Mot de passe oublié ?**, puis **Fermer l’espace et utiliser la feuille**.
 
+**Ordinateur perdu.** La feuille et une sauvegarde suffisent, même sans aucun mot de passe : voir [Restaurer](#restaurer).
+
 **La garder.** Changer le mot de passe, renouveler la clé ou restaurer une sauvegarde ne périme pas la feuille. Son **repère**
 (par exemple « K7MQ-2R ») dit laquelle est la bonne.
 
 **La refaire ou la retirer.** Au même endroit : **Refaire la feuille…** ou **Retirer la clé de secours…**, mot de passe exigé.
 L’ancienne feuille ouvre encore les anciennes copies du fichier de clé, tant que la clé des données n’est pas renouvelée : cochez
 **Renouveler aussi la clé des données** si la feuille a pu être vue ou perdue. Les anciennes sauvegardes et les anciennes copies du
-dossier gardent l’ancienne feuille, même après.
+dossier s’ouvrent toujours avec l’ancienne feuille, même après. Un projet rangé dans son propre dossier a sa clé à lui : si la feuille a été vue par
+quelqu’un qui a accès à ce dossier, changez aussi la clé du projet ([Partager un projet](08-documents-modeles.md#partager-un-projet)).
 
 **Bon à savoir.** Un espace qui a une clé de secours ne s’ouvre plus avec une version de Project OS antérieure à la 0.9.1 : elle
 demande de mettre le logiciel à jour et ne modifie rien. Si la clé de secours est modifiée hors de l’application, celle-ci refuse la
@@ -159,7 +163,7 @@ La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration
 espace** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
 **Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (12 caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés,
 confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
-sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** : sans ce mot de passe le fichier est illisible et **aucune récupération n’est
+sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** : sans ce mot de passe, ni [clé de secours](#clé-de-secours-à-imprimer) imprimée, le fichier est illisible et **aucune récupération n’est
 possible** — il n’est gardé ni affiché nulle part.
 
 ![Sauvegarde créée et vérifiée](images/a-01-sauvegarde.webp)
@@ -212,7 +216,7 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
    sauvegardes manuelles et les autres fichiers du dossier ne sont jamais touchés. Une exception est décrite plus bas,
    dans « Projets qui ont leur dossier ».
 4. **Mot de passe de la programmation** (12 caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés, confirmé), puis **Enregistrer la programmation**. Le mot
-   de passe est gardé dans le coffre de ce PC. Sans lui, les fichiers sont illisibles : aucune récupération n’est
+   de passe est gardé dans le coffre de ce PC. Sans lui ni clé de secours imprimée, les fichiers sont illisibles : aucune récupération n’est
    possible. Notez-le ailleurs.
 
 Le réglage et le mot de passe restent sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports. Si le dossier est synchronisé par un service en ligne, l’écran le signale : le fichier chiffré
@@ -318,6 +322,14 @@ le **Dossier du nouvel espace** (un dossier synchronisé y est signalé, avec un
 - **À l’identique** : l’espace est restitué tel qu’il était.
 
 ![Restaurer une sauvegarde](images/a-02-restauration.webp)
+
+**Mot de passe de la sauvegarde oublié.** Cliquez **Mot de passe oublié ?**, puis **J’ai ma clé de secours**. L’écran dit quelle
+feuille prendre, par son repère et sa date ; recopiez ses mots. Une fois l’espace restauré, **Ouvrir l’espace restauré** l’ouvre avec
+la même feuille, et vous choisissez aussitôt un nouveau mot de passe.
+
+- Une sauvegarde faite **avant** la clé de secours ne s’ouvre qu’avec son mot de passe.
+- Une feuille **refaite** n’ouvre pas les sauvegardes d’avant : gardez l’ancienne feuille tant que vous gardez ces sauvegardes, ou
+  refaites une sauvegarde puis détruisez l’ancienne feuille.
 
 **Projets qui avaient leur dossier.** Leurs fichiers sont remis dans le nouvel Espace de travail. Rien n’est écrit dans les
 dossiers d’origine, même s’ils sont encore là. Pour reprendre un dossier, ouvrez la **Fiche projet** puis **Retrouver le
