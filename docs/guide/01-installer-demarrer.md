@@ -19,53 +19,53 @@ Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et 
 reconnu. L’alerte ne dit donc rien du contenu du fichier. Installez seulement un fichier que vous a remis une personne
 de confiance.
 
-La désinstallation propose une case, décochée, pour effacer aussi les réglages du poste ; vos espaces et vos
-sauvegardes ne sont jamais touchés. Au démarrage, la nouvelle version rouvre seule le dernier espace utilisé et le met
-à jour si besoin : un espace mis à jour ne s’ouvre plus avec l’ancienne version.
+La désinstallation propose une case, décochée, pour effacer aussi les réglages du poste ; vos Espaces de travail et vos
+sauvegardes ne sont jamais touchés. Au démarrage, la nouvelle version rouvre seule le dernier Espace de travail utilisé et le met
+à jour si besoin : un Espace de travail mis à jour ne s’ouvre plus avec l’ancienne version.
 
-## Premier lancement : créer un espace
+## Premier lancement : créer un Espace de travail
 
-Au premier lancement, l’écran d’accueil s’affiche avec le bouton **Créer mon espace**. Aucune connexion n’est demandée.
+Au premier lancement, l’écran d’accueil s’affiche avec le bouton **Créer mon Espace de travail**. Aucune connexion n’est demandée.
 
 ![Écran d’accueil](images/01-accueil.webp)
 
-Renseignez **Nom de l’espace** et **Votre nom** : écrivez votre prénom et votre nom tels que vos collègues les
+Renseignez **Nom de l’Espace de travail** et **Votre nom** : écrivez votre prénom et votre nom tels que vos collègues les
 connaissent ; ils disent qui a fait quoi dans l’historique et dans les fichiers que vous échangez (modifiable plus tard par
-« Modifier mon nom »). Choisissez aussi le **Mot de passe de l’espace** et retapez-le dans **Confirmer le mot de passe**
-(notez-le sur papier : personne ne pourra le retrouver), puis cliquez **Créer l’espace**. Un dossier est proposé d’office pour
-ranger l’espace ; pour le changer, ouvrez **Changer l’emplacement** (replié), qui montre **Dossier de l’espace** et la
+« Modifier mon nom »). Choisissez aussi le **Mot de passe de l’Espace de travail** et retapez-le dans **Confirmer le mot de passe**
+(notez-le sur papier : personne ne pourra le retrouver), puis cliquez **Créer l’Espace de travail**. Un dossier est proposé d’office pour
+ranger l’Espace de travail ; pour le changer, ouvrez **Changer l’emplacement** (replié), qui montre **Dossier de l’Espace de travail** et la
 case **Se souvenir sur ce poste**, décochée par défaut. Vous avez le dossier d’un projet ? Voir
 [Ouvrir le projet d’un dossier](08-documents-modeles.md#ouvrir-le-projet-dun-dossier). Vous changez de poste et vous avez une sauvegarde ? Le lien
 **Restaurer une sauvegarde…**, sous la carte, reprend vos projets. Le mot de passe fait au moins **12 caractères**, comptés pendant la saisie (« 5 caractères sur 12 ») ; un mot de passe
 trop courant (« motdepasse2024 », « azertyuiop12 », une suite du clavier) est refusé, et un indicateur dit sa
 robustesse : une **phrase de quatre mots** sans lien entre eux (« girafe cartable orage velours ») est la plus simple à
 retenir et la plus difficile à deviner. À côté de la case **Se souvenir sur ce poste**, l’écran dit comment la clé de
-l’espace serait gardée (protégée par votre compte Windows) ; sur un poste qui ne sait pas la protéger, la case est désactivée et le mot de passe est demandé à chaque ouverture. Après trois essais manqués du mot
+l’Espace de travail serait gardée (protégée par votre compte Windows) ; sur un poste qui ne sait pas la protéger, la case est désactivée et le mot de passe est demandé à chaque ouverture. Après trois essais manqués du mot
 de passe, l’ouverture impose une attente qui s’allonge à chaque nouvel échec. Ce mot de passe chiffre les données de vos projets (projets,
-actions, décisions, notes, journal). Il **ne chiffre pas les fichiers** rangés dans le dossier de l’espace : documents
+actions, décisions, notes, journal). Il **ne chiffre pas les fichiers** rangés dans le dossier de l’Espace de travail : documents
 importés et leurs versions, enregistrements des réunions, fichiers échangés ou exportés restent lisibles par qui ouvre ce
-dossier. Pour eux, activez le chiffrement du disque de Windows et ne rangez pas l’espace dans un dossier
-synchronisé. Un espace créé avant que Project OS ne protège les espaces n’est protégé qu’avec votre accord : à son
-ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un espace
-déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’espace apparaît
+dossier. Pour eux, activez le chiffrement du disque de Windows et ne rangez pas l’Espace de travail dans un dossier
+synchronisé. Un Espace de travail créé avant que Project OS ne protège les Espaces de travail n’est protégé qu’avec votre accord : à son
+ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un Espace de travail
+déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’Espace de travail apparaît
 en haut de la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir
-ci-dessous). L’espace
+ci-dessous). L’Espace de travail
 est détaillé au [chapitre 2](02-espace-sauvegarde.md).
 
-À l’arrivée dans un espace neuf, une phrase propose une **clé de secours** à imprimer : **Créer la clé de secours…**, ou
-**Plus tard**. Cette feuille rouvre l’espace si vous oubliez son mot de passe (voir
+À l’arrivée dans un Espace de travail neuf, une phrase propose une **clé de secours** à imprimer : **Créer la clé de secours…**, ou
+**Plus tard**. Cette feuille rouvre l’Espace de travail si vous oubliez son mot de passe (voir
 [Clé de secours à imprimer](02-espace-sauvegarde.md#clé-de-secours-à-imprimer)).
 
-Au premier lancement, le lien **J’ai déjà un espace**, **replié**, sert à ouvrir un espace existant (**Choisir le dossier
-d’un espace…** ou son chemin, puis **Ouvrir**). Une personne qui commence n’a pas besoin de l’ouvrir. Une fois un espace
-créé, le même lien s’appelle **Ouvrir un autre espace ou en créer un**.
+Au premier lancement, le lien **J’ai déjà un Espace de travail**, **replié**, sert à ouvrir un Espace de travail existant (**Choisir le dossier
+d’un Espace de travail…** ou son chemin, puis **Ouvrir**). Une personne qui commence n’a pas besoin de l’ouvrir. Une fois un Espace de travail
+créé, le même lien s’appelle **Ouvrir un autre Espace de travail ou en créer un**.
 
-## Rouvrir son espace
+## Rouvrir son Espace de travail
 
-Aux lancements suivants, l’accueil montre **Mes espaces** : un clic sur votre espace l’ouvre. Son mot de passe est
+Aux lancements suivants, l’accueil montre **Mes Espaces de travail** : un clic sur votre Espace de travail l’ouvre. Son mot de passe est
 demandé, sauf si vous avez coché **Se souvenir sur ce poste**. La case **Afficher le mot de passe** montre ce que vous
 tapez. Après un mot de passe refusé, **Mot de passe oublié ?** explique quoi faire : personne ne peut retrouver ce mot de
-passe, ni l’application ni le service informatique. Si l’espace a une **clé de secours**, cette aide est proposée d’emblée :
+passe, ni l’application ni le service informatique. Si l’Espace de travail a une **clé de secours**, cette aide est proposée d’emblée :
 cliquez **J’ai ma clé de secours** et recopiez les mots de la feuille. Sinon, vérifiez les majuscules et la langue du clavier, ou restaurez une
 sauvegarde (**Restaurer une sauvegarde…**) avec son mot de passe, ou avec la clé de secours si elle a été faite après sa création. Au cinquième essai refusé, cette aide
 s’ouvre d’elle-même.
@@ -76,7 +76,7 @@ disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout f
 
 ## L’écran d’arrivée : « Mon travail »
 
-À l’ouverture d’un espace — y compris au démarrage, quand l’application rouvre le dernier espace utilisé — vous
+À l’ouverture d’un Espace de travail — y compris au démarrage, quand l’application rouvre le dernier Espace de travail utilisé — vous
 arrivez dans la partie **Ma journée**, sur **Mon travail** (toujours le même écran d’arrivée). Cet
 écran réunit, en une colonne, ce qui demande votre attention dans vos projets actifs. En tête,
 **À faire aujourd’hui** : les éléments en retard d’abord (marqués « En retard »), puis ceux à rendre le jour même ; juste
@@ -121,7 +121,7 @@ L’application est rangée en **cinq parties**, choisies dans la barre du haut 
 |---|---|---|
 | **Ma journée** | Ce que vous faites aujourd’hui. C’est la partie ouverte à l’arrivée. | **Mon travail**, **Assistant IA**, puis **Projets en cours** (vos projets actifs, ouverts d’un clic) |
 | **Portefeuille** | Ce qui relie tous les projets. | groupe **Projets** : **Projets**, **Demandes**, **Portefeuille**, **Registre des décisions**, **Liste des personnes** ; groupe **Réunions** : **Réunions**, **Enregistrements** |
-| **Projet** | Le projet ouvert, avec son propre menu. | **Projet ouvert** (son nom, **Changer de projet**), puis ses huit espaces (**Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet**) ; seul l’espace ouvert montre ses rubriques ([chapitre 4](04-projets-vues.md#le-menu-du-projet)) |
+| **Projet** | Le projet ouvert, avec son propre menu. | **Projet ouvert** (son nom, **Changer de projet**), puis ses huit Espaces de travail (**Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet**) ; seul l’Espace de travail ouvert montre ses rubriques ([chapitre 4](04-projets-vues.md#le-menu-du-projet)) |
 | **Studio** | La façon de gérer les projets. | **Méthodes**, **Modèles de documents** |
 | **Paramètres** | L’application et ce qu’on y branche ; s’ouvre sur **Sauvegarde et restauration**. | groupe **Application** : **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Coffre à mots de passe**, **Mises à jour** ; groupe **Services branchés** : **Services d’IA**, **Connecteurs**, **Import** ; groupe **Avancé** (réglages rares) : **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Durées de conservation**, **Journal** |
 
@@ -149,9 +149,9 @@ recherche, ligne de « Mon travail »…), bascule dans la partie **Projet**. Le
 rubrique **RAID** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **RAID**. Après une fermeture
 complète de l’application, vous arrivez de nouveau sur **Mon travail**.
 
-**Le reste de la barre de gauche.** En haut, le nom de l’espace. Le bouton **Rechercher ou demander** est dans la barre du
+**Le reste de la barre de gauche.** En haut, le nom de l’Espace de travail. Le bouton **Rechercher ou demander** est dans la barre du
 haut, à droite des parties ([voir « Chercher partout »](#chercher-partout)). En bas, toujours visible quelle que soit la partie : **Aide**, puis votre nom
-(« Vous êtes : … », **Modifier mon nom**) et le bouton **Changer d’espace**. Chaque entrée du menu porte une petite icône, à
+(« Vous êtes : … », **Modifier mon nom**) et le bouton **Changer d’Espace de travail**. Chaque entrée du menu porte une petite icône, à
 côté de son libellé ; la couleur ne remplace jamais le texte. En haut à droite du contenu, le bouton **Rappels** montre le
 nombre de rappels du jour.
 
@@ -231,7 +231,7 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
   son responsable et ses autres champs texte (le numéro d’un marché, par exemple « 2026-DSI-014 », une référence…). Une réunion : son titre, sa référence, son type, ses notes générales et les points de son ordre du jour (titre et
   notes) — les comptes rendus ne sont pas cherchés. Un commentaire : son texte (jamais le nom de son auteur) ; la ligne
   dit « sur l’élément « … » » et un clic ouvre sa fiche ; un commentaire supprimé ne se trouve plus, un commentaire modifié se
-  trouve par son nouveau texte. Une case d’une liste à cocher : son texte, avec le titre de sa liste pour aider (le titre d’une liste ne fait pas trouver une case à lui seul) ; la ligne dit « sur l’élément « … » », un clic ouvre sa fiche, et que la case soit cochée ou non ne change rien. Un document : le texte de **chacune de ses versions**, pas seulement de la dernière (le texte d’un **PDF** importé compris ; un PDF fait d’images scannées, protégé par un mot de passe ou illisible est gardé sans texte, et la note de sa version le dit), avec son titre pour aider (le titre ne fait pas trouver une version à lui seul) ; une ligne par version trouvée, qui dit « Version 1 · 1 visa sur 1 » : le numéro de la version et le décompte des visas de **cette** version (« aucun circuit de visa » s’il n’y en a pas), jamais « validé » — une phrase changée en version 2 se retrouve ainsi sur la version 1 qui la portait. Une pièce jointe d’un élément ou d’une réunion : son nom tout de suite, et son texte (PDF, Word, Excel, PowerPoint, OpenDocument, courriel, texte brut…) une fois lu, quelques instants après l’ouverture de l’espace ; la ligne dit « sur l’élément « … » » ou « sur la réunion « … » », et un clic ouvre sa fiche ou la réunion. Ce texte est lu en mémoire seulement, jamais recopié dans vos fichiers. La rubrique **Documents** d’un projet garde sa propre recherche, sur la dernière version ; les enregistrements et leurs transcriptions, les noms de colonnes,
+  trouve par son nouveau texte. Une case d’une liste à cocher : son texte, avec le titre de sa liste pour aider (le titre d’une liste ne fait pas trouver une case à lui seul) ; la ligne dit « sur l’élément « … » », un clic ouvre sa fiche, et que la case soit cochée ou non ne change rien. Un document : le texte de **chacune de ses versions**, pas seulement de la dernière (le texte d’un **PDF** importé compris ; un PDF fait d’images scannées, protégé par un mot de passe ou illisible est gardé sans texte, et la note de sa version le dit), avec son titre pour aider (le titre ne fait pas trouver une version à lui seul) ; une ligne par version trouvée, qui dit « Version 1 · 1 visa sur 1 » : le numéro de la version et le décompte des visas de **cette** version (« aucun circuit de visa » s’il n’y en a pas), jamais « validé » — une phrase changée en version 2 se retrouve ainsi sur la version 1 qui la portait. Une pièce jointe d’un élément ou d’une réunion : son nom tout de suite, et son texte (PDF, Word, Excel, PowerPoint, OpenDocument, courriel, texte brut…) une fois lu, quelques instants après l’ouverture de l’Espace de travail ; la ligne dit « sur l’élément « … » » ou « sur la réunion « … » », et un clic ouvre sa fiche ou la réunion. Ce texte est lu en mémoire seulement, jamais recopié dans vos fichiers. La rubrique **Documents** d’un projet garde sa propre recherche, sur la dernière version ; les enregistrements et leurs transcriptions, les noms de colonnes,
   les étiquettes et les modèles de carte ne sont pas cherchés.
 - **Comment les mots sont compris.** Tous les mots tapés doivent se trouver (ils peuvent être dans le titre et dans la
   description d’un même élément), sans tenir compte des majuscules, des accents ni de l’apostrophe ; un morceau de mot suffit
@@ -253,7 +253,7 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
 - **Ce qui ne change pas.** Chercher n’écrit rien : ni l’avancement ni l’étape d’un projet, ni les rappels, ni le tableau de
   bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Rien de ce que vous cherchez
   n’est gardé** : pas de recherches récentes, et la fenêtre se rouvre vide.
-- **Les grands espaces.** Quelques secondes après l’ouverture d’un espace, Project OS prépare un index de tout le texte cherché,
+- **Les grands Espaces de travail.** Quelques secondes après l’ouverture d’un Espace de travail, Project OS prépare un index de tout le texte cherché,
   gardé en mémoire seulement (rien n’est ajouté à vos fichiers, et il disparaît à la fermeture) : une recherche répond alors en
   quelques centièmes de seconde, même sur des dizaines de milliers d’éléments. Il suit chaque modification aussitôt : la
   recherche est toujours à jour. Une recherche faite seulement de mots de deux lettres relit les projets, comme avant. La

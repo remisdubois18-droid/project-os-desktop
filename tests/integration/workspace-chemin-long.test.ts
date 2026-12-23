@@ -191,7 +191,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       }) as unknown as Db;
     /** Coffre du poste disponible : la sauvegarde automatique est chiffrée par une clé d'espace qu'il garde. */
     const secrets = () => new MemorySecretStore();
-    const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « files/backup/auto ») n’a pas pu être menée : ouverture annulée, l’Espace de travail n’a pas été modifié. ';
+    const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’Espace de travail (sous-dossier « files/backup/auto ») n’a pas pu être menée : ouverture annulée, l’Espace de travail n’a pas été modifié. ';
 
     it('sauvegarde préalable refusée par le système sur un chemin long : expliquée, rien laissé', async () => {
       const dir = longDir();
@@ -212,7 +212,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
         expect(err!.details).toMatchObject({ code: 'SQLITE_CANTOPEN' });
         expect(err!.message.match(/caractères\)/g)).toHaveLength(1);
         // Cause liée au chemin : la longueur constatée est dite avant la cause (revue MC80-CO-5).
-        expect(err!.message.startsWith(`${prefix}Le chemin du dossier de l’espace est long (${dir.length} caractères)`)).toBe(true);
+        expect(err!.message.startsWith(`${prefix}Le chemin du dossier de l’Espace de travail est long (${dir.length} caractères)`)).toBe(true);
         expect(err!.message).toContain('La sauvegarde n’a pas pu être créée : Fichier impossible à créer ou à ouvrir à cet emplacement');
       } else {
         // Sous Windows : la cause réelle est le refus de `mkdtemp` — ENOENT ou ENAMETOOLONG ; pour ENOENT, la

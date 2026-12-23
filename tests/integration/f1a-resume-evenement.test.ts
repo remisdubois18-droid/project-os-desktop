@@ -60,7 +60,7 @@ describe('F1A — Journal et exports', () => {
     expect(line).toContain('Fichier du projet reçu');
     expect(line).toContain('Fichier du projet repris dans cet Espace de travail.');
     // Colonnes Genre, Type d'objet, Élément, Action : le sujet est le résumé, l'identifiant brut n'est que dans sa colonne.
-    expect(line).toContain(';Fichier du projet;;Fichier du projet repris dans cet espace.;Fichier du projet reçu;');
+    expect(line).toContain(';Fichier du projet;;Fichier du projet repris dans cet Espace de travail.;Fichier du projet reçu;');
     expect(line).not.toContain('Espace de Paul');
     const data = (await call(b, 'backup.auditQuery', { projectId: P, limit: 200 })).events.find((r: any) => r.entityKind === 'project_file');
     expect(JSON.stringify(data)).not.toContain('Espace de Paul');
