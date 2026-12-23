@@ -29,7 +29,7 @@ import { fileError, type ReadFile } from './read';
 import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
 import { readSchema, type Schema } from './schema-info';
 import { relayInspection } from './relay';
-import { planUpdate, type UpdatePlan } from './update';
+import { isErased, planUpdate, type UpdatePlan } from './update';
 import { probe } from './service';
 import { signatureView } from './judge';
 import { join } from 'node:path';
@@ -411,8 +411,11 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
       // Un projet présent que ce poste n'a jamais donné ni rendu ne se met pas à jour : il reste aussi « déjà présent » (F1A, F2).
       if (planned.blockers.some((b) => b.reason === 'update_unknown')) blockers.push({ reason: 'already_present', message: PROJECT_FILE_PHRASES.already_present });
       const foreign = [...found.uuids].filter((u) => !found.owned.has(u));
-      // Un élément supprimé pour de bon dans l'autre suite y est encore cité, alors qu'il est toujours ici, dans ce même projet.
-      const ownItem = (id: string) => session.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ?', id, P) !== undefined;
+      // Un élément supprimé pour de bon dans l'autre suite y est encore cité, alors qu'il est toujours ici, dans ce même projet : le Journal
+      // de la copie du dossier le dit.
+      const [entityAt, dataAt] = [eventTable.columns.indexOf('entity_id'), eventTable.columns.indexOf('data')];
+      const purged = new Set(input.folder ? eventTable.rows.filter((r) => isErased(r[dataAt])).map((r) => String(r[entityAt])) : []);
+      const ownItem = (id: string) => purged.has(id) && session.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ?', id, P) !== undefined;
       if (existingIn(session, 'items', 'id', foreign).some((id) => !ownItem(id)) || existingIn(session, 'projects', 'id', foreign).length > 0) throw hostile();
     }
   } else {

@@ -6,9 +6,18 @@
  * Deux autres tables gardent ce que la copie de cette suite ne porte pas : des lignes qui ne voyagent jamais (lien vers un autre projet,
  * brouillon tiré d'un enregistrement), remises en place si la suite revient, et le nom des fichiers restés dans l'Espace de travail, pour
  * qu'ils ne passent pas pour des fichiers sans propriétaire.
+ *
+ * Une version de document laisse sa place : les deux suites numérotent les leurs de la même façon, donc sous le même nom. Son fichier est
+ * renommé après la transaction (`settleAsideFiles`), et le retrouve si sa suite revient.
  */
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { quoteIdent, type Db } from '../db/sqlite';
+import { ensureFolderOf } from '../util/temp-files';
+import { renameWithRetrySync, requireConfinedPath } from '../util/files';
+import { checkFileOnDisk } from './integrity';
+import type { WorkspaceSession } from './session';
 
 /** Tables du module « projectcopy ». */
 export const ASIDE_TABLE = 'project_events_aside';
@@ -50,11 +59,22 @@ export function keepRowAside(db: Db, projectId: string, table: string, row: Row,
   db.run(`INSERT INTO ${ROWS_ASIDE_TABLE} (of_project, table_name, row, set_aside_at) VALUES (?, ?, ?, ?)`, projectId, table, JSON.stringify(row), at);
 }
 
+/** Valeur propre au poste d'une ligne qui part avec sa suite : la copie ne la porte pas. Notée sous le nom « table.colonne ». */
+export function keepValueAside(db: Db, projectId: string, { table, column }: { table: string; column: string }, id: string, value: string | number, at: string): void {
+  keepRowAside(db, projectId, `${table}.${column}`, { id, value }, at);
+}
+
 /** Remet en place les lignes dont tout ce qu'elles citent est revenu ; les autres attendent. */
 export function returnRows(db: Db, projectId: string): void {
   const waiting = db.all<{ id: number; name: string; row: string }>(`SELECT rowid AS id, table_name AS name, row FROM ${ROWS_ASIDE_TABLE} WHERE of_project = ? ORDER BY rowid DESC`, projectId);
   for (const { id, name, row } of waiting) {
     const values = JSON.parse(row) as Row;
+    const done = () => db.run(`DELETE FROM ${ROWS_ASIDE_TABLE} WHERE rowid = ?`, id);
+    const [table, column] = name.split('.') as [string, string?];
+    if (column !== undefined) {
+      if (db.run(`UPDATE ${quoteIdent(table)} SET ${quoteIdent(column)} = ? WHERE id = ?`, values.value ?? null, values.id ?? null).changes > 0) done();
+      continue;
+    }
     const columns = db.all<{ name: string }>('SELECT name FROM pragma_table_info(?)', name).map((c) => c.name).filter((c) => c in values);
     if (columns.length === 0) continue;
     const parents = db.all<{ from: string; table: string; to: string | null }>('SELECT "from", "table", "to" FROM pragma_foreign_key_list(?)', name);
@@ -62,32 +82,88 @@ export function returnRows(db: Db, projectId: string): void {
     if (name === 'links') parents.push({ from: 'to_id', table: 'items', to: 'id' });
     if (!parents.every((p) => values[p.from] == null || db.get(`SELECT 1 AS x FROM ${quoteIdent(p.table)} WHERE ${quoteIdent(p.to ?? 'id')} = ?`, values[p.from]))) continue;
     const { changes } = db.run(`INSERT OR IGNORE INTO ${quoteIdent(name)} (${columns.map(quoteIdent).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, ...columns.map((c) => values[c] ?? null));
-    if (changes > 0) db.run(`DELETE FROM ${ROWS_ASIDE_TABLE} WHERE rowid = ?`, id);
+    if (changes > 0) done();
   }
 }
 
 /** Tables dont chaque ligne cite un fichier de l'Espace de travail (`relative_path`, `sha256`). */
 export const FILE_TABLES = ['document_versions', 'card_files', 'meeting_attachments'] as const;
 
-export function keepFileAside(db: Db, projectId: string, file: { path: string; sha256: string }, at: string): void {
-  db.run(`INSERT OR REPLACE INTO ${FILES_ASIDE_TABLE} (path, of_project, sha256, set_aside_at) VALUES (?, ?, ?, ?)`, file.path, projectId, file.sha256, at);
+interface AsideFile {
+  path: string;
+  sha256: string;
+  /** Place d'origine d'une version de document ; `null` : le fichier n'a pas bougé. */
+  origin: string | null;
 }
 
-/** Un fichier de nouveau cité par le projet n'est plus à part. */
+/** Place d'une version mise de côté : le numéro de la version, jamais son nom, que l'autre suite peut porter aussi. */
+export const asidePlace = (documentId: string, versionId: string): string => `files/documents/${documentId}/a-part/${versionId}`;
+
+export function keepFileAside(db: Db, projectId: string, { path, sha256, origin }: AsideFile, at: string): void {
+  db.run(`INSERT OR REPLACE INTO ${FILES_ASIDE_TABLE} (path, of_project, sha256, origin, set_aside_at) VALUES (?, ?, ?, ?, ?)`, path, projectId, sha256, origin, at);
+}
+
+/** Un fichier resté à sa place et de nouveau cité par le projet n'est plus à part. */
 export function returnFiles(db: Db, projectId: string): void {
-  for (const table of FILE_TABLES) db.run(`DELETE FROM ${FILES_ASIDE_TABLE} WHERE of_project = ? AND path IN (SELECT relative_path FROM ${table})`, projectId);
+  for (const table of FILE_TABLES) db.run(`DELETE FROM ${FILES_ASIDE_TABLE} AS f WHERE of_project = ? AND origin IS NULL AND EXISTS (SELECT 1 FROM ${table} t WHERE t.relative_path = f.path AND t.sha256 = f.sha256)`, projectId);
 }
 
-/** Éléments que seule une suite gardée à part connaît, et ses fichiers : un projet effacé les emporte aussi. */
-export function asideBelongings(db: Db, projectId: string): { itemIds: string[]; files: { path: string; sha256: string }[] } {
-  if (!hasTable(db)) return { itemIds: [], files: [] };
+const isHere = (directory: string, path: string, sha256: string): boolean => checkFileOnDisk(directory, { table: 'document_versions', path, sha256, size: null }) === null;
+
+/** Cette version, absente de sa place, est ici parmi les fichiers mis de côté : elle y reviendra. */
+export function comesBack(db: Db, directory: string, version: { path: string; sha256: string }): boolean {
+  return db.all<{ path: string }>(`SELECT path FROM ${FILES_ASIDE_TABLE} WHERE origin = ? AND sha256 = ?`, version.path, version.sha256).some((f) => isHere(directory, f.path, version.sha256));
+}
+
+/**
+ * Après une reprise, et à l'ouverture si elle a été coupée : chaque version mise de côté quitte sa place, puis celles qui sont revenues la
+ * retrouvent. Un fichier n'est déplacé que reconnu à son contenu, et jamais par-dessus un autre ; un échec se refait à l'ouverture suivante.
+ */
+export function settleAsideFiles(s: Pick<WorkspaceSession, 'db' | 'info' | 'tx' | 'requireLockOwned'>): void {
+  const { db, info } = s;
+  if (!hasTable(db)) return;
+  const abs = (path: string) => join(info.directory, ...path.split('/'));
+  const move = (from: string, to: string, sha256: string): void => {
+    if (!existsSync(abs(from)) || existsSync(abs(to)) || !isHere(info.directory, from, sha256)) return;
+    try {
+      s.requireLockOwned();
+      requireConfinedPath(abs(to), info.directory);
+      ensureFolderOf(abs(to));
+      renameWithRetrySync(abs(from), abs(to));
+    } catch {
+      /* fichier retenu : repris à l'ouverture suivante */
+    }
+  };
+  const cited = (f: AsideFile): boolean => db.get('SELECT 1 AS x FROM document_versions WHERE relative_path = ? AND sha256 = ?', f.origin, f.sha256) !== undefined;
+  const moved = db.all<AsideFile>(`SELECT path, sha256, origin FROM ${FILES_ASIDE_TABLE} WHERE origin IS NOT NULL`);
+  for (const f of moved) if (!cited(f)) move(f.origin!, f.path, f.sha256);
+  for (const f of moved) {
+    if (!cited(f)) continue;
+    move(f.path, f.origin!, f.sha256);
+    if (!isHere(info.directory, f.origin!, f.sha256)) continue;
+    s.tx(() => db.run(`DELETE FROM ${FILES_ASIDE_TABLE} WHERE path = ?`, f.path));
+  }
+}
+
+/** Un élément supprimé pour de bon l'est aussi de ce qui est gardé à part ici : lignes qui le citent, fichiers de son dossier. */
+export function purgeAside(db: Db, projectId: string, itemIds: readonly string[]): { files: string[]; contents: string[] } {
+  const files: AsideFile[] = [];
+  for (const id of itemIds) {
+    db.run(`DELETE FROM ${ROWS_ASIDE_TABLE} WHERE of_project = ? AND instr(row, ?) > 0`, projectId, id);
+    files.push(...db.all<AsideFile>(`DELETE FROM ${FILES_ASIDE_TABLE} WHERE of_project = ? AND instr(path, ?) > 0 RETURNING path, sha256, origin`, projectId, `/${id}/`));
+  }
+  return { files: files.flatMap((f) => (f.origin === null ? [f.path] : [f.path, f.origin])), contents: files.map((f) => f.sha256) };
+}
+
+/** Éléments partis du projet sans que rien ne les y cite plus : un projet effacé emporte ce qui leur reste attaché ici. */
+export function asideBelongings(db: Db, projectId: string): { itemIds: string[]; imports: string[]; files: { path: string; sha256: string }[] } {
+  if (!hasTable(db)) return { itemIds: [], imports: [], files: [] };
   return {
-    itemIds: db
-      .all<{ id: string }>(`SELECT DISTINCT e.entity_id AS id FROM ${ASIDE_TABLE} a JOIN events e ON e.id = a.event_id WHERE a.of_project = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.entity_id)`, projectId)
-      .map((r) => r.id),
-    files: db.all(`SELECT path, sha256 FROM ${FILES_ASIDE_TABLE} WHERE of_project = ?`, projectId),
+    itemIds: db.all<{ id: string }>("SELECT DISTINCT entity_id AS id FROM events e WHERE project_id = ? AND entity_kind = 'item' AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.entity_id)", projectId).map((r) => r.id),
+    imports: db.all<{ id: string }>(`SELECT json_extract(row, '$.id') AS id FROM ${ROWS_ASIDE_TABLE} WHERE of_project = ? AND table_name = 'import_batches.stored_path'`, projectId).map((r) => r.id),
+    files: db.all(`SELECT path, sha256 FROM ${FILES_ASIDE_TABLE} WHERE of_project = ? UNION SELECT origin, sha256 FROM ${FILES_ASIDE_TABLE} WHERE of_project = ? AND origin IS NOT NULL`, projectId, projectId),
   };
 }
 
-/** Fichiers des suites gardées à part : ils ne sont pas sans propriétaire. */
-export const asideFiles = (db: Db): string[] => (hasTable(db) ? db.all<{ path: string }>(`SELECT path FROM ${FILES_ASIDE_TABLE}`).map((f) => f.path) : []);
+/** Fichiers des suites gardées à part, là où ils sont et là où ils étaient : ils ne sont pas sans propriétaire. */
+export const asideFiles = (db: Db): string[] => (hasTable(db) ? db.all<{ path: string }>(`SELECT path FROM ${FILES_ASIDE_TABLE} UNION SELECT origin FROM ${FILES_ASIDE_TABLE} WHERE origin IS NOT NULL`).map((f) => f.path) : []);

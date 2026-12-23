@@ -20,13 +20,13 @@ import { PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader } fr
 import { PosError } from '../../../core/contracts/errors';
 import { canonicalRows, summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
 import { historyRelation } from '../../../core/domain/project-file';
-import { requireDataIntegrity } from '../../workspace/integrity';
+import { documentsFolderOf, requireDataIntegrity } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
 import { isPurgedEventData } from '../../../core/trash';
 import { withProtectionsLifted } from '../trash/purge';
-import { asideContent, asideEvents, eventContent, FILE_TABLES, keepFileAside, keepRowAside, liveEvent, moveAside, returnFiles, returnRows } from '../../workspace/aside-events';
+import { asideContent, asideEvents, asidePlace, eventContent, FILE_TABLES, keepFileAside, keepRowAside, keepValueAside, liveEvent, moveAside, returnFiles, returnRows } from '../../workspace/aside-events';
 import { fileError } from './read';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
 import { collectProject, commonStateTables, orderByDependencies, type Value } from './select';
@@ -61,8 +61,10 @@ export interface UpdatePlan {
   aside: { back: string[]; out: { id: string; content: string }[] };
   /** Événements d'ici dont le contenu a été effacé pour de bon dans l'autre suite : le jeton qui le remplace. */
   erased: { id: string; data: string }[];
-  /** Éléments d'ici que l'autre suite a supprimés pour de bon. */
+  /** Éléments d'ici que l'autre suite a supprimés pour de bon, et ce qui part avec eux. */
   erasedItems: ReadonlySet<string>;
+  /** Leurs titres : dits avant le choix. */
+  erasedTitles: string[];
   /** Brouillons d'ici, jamais dans une copie, dont la réunion reçoit un autre brouillon : mis de côté. */
   displaced: string[];
   /** Ce qui reste ici sans être dans le projet mis à jour, par table : attaché à un élément retiré. `files` : documents et pièces jointes. */
@@ -102,9 +104,11 @@ const hostile = (): PosError => fileError('hostile');
 const keyText = (values: readonly Value[]): string => JSON.stringify(values);
 const blocker = (reason: 'handed_back_update' | 'update_unknown' | 'changed_here' | 'already_current' | 'history_older' | 'history_diverged' | 'in_trash'): Planned => ({ blockers: [{ reason, message: PROJECT_FILE_PHRASES[reason] }], plan: null });
 
+const stationColumns = (modules: readonly BackendModule[], table: string): string[] => modules.flatMap((m) => (m.replication?.stationColumns ?? []).filter((c) => c.table === table).map((c) => c.column));
+
 /** Colonnes propres au poste d'une table : jamais comparées ni écrites sur une ligne existante. */
 function ignoredColumns(modules: readonly BackendModule[], table: string): Set<string> {
-  const out = new Set<string>(modules.flatMap((m) => (m.replication?.stationColumns ?? []).filter((c) => c.table === table).map((c) => c.column)));
+  const out = new Set<string>(stationColumns(modules, table));
   if (table === 'project_migrations') out.add('event_seq');
   return out;
 }
@@ -133,7 +137,7 @@ function uniqueIndexes(session: WorkspaceSession, table: string): string[][] {
   return out;
 }
 
-const isErased = (data: Value | undefined): boolean => {
+export const isErased = (data: Value | undefined): boolean => {
   if (typeof data !== 'string') return false;
   try {
     return isPurgedEventData(JSON.parse(data));
@@ -191,7 +195,10 @@ export function planUpdate(input: PlanInput): Planned {
   let newDocumentVersions = 0;
   const aside: UpdatePlan['aside'] = { back: [], out: [] };
   const erased: UpdatePlan['erased'] = [];
-  const erasedItems = new Set<string>();
+  /** Ce que l'autre suite a effacé, d'après le Journal qu'elle porte. */
+  const purgedThere = new Set<string>();
+  const retired: { table: string; protectedRow: boolean; columns: readonly string[]; row: Value[] }[] = [];
+  let protectedChange = false;
   const displaced = new Set<string>();
   const left: Record<string, number> = {};
   let returning: string[] = [];
@@ -229,7 +236,7 @@ export function planUpdate(input: PlanInput): Planned {
         if (isErased(mine[dataAt])) return true;
         if (!isErased(theirs[dataAt]) || theirs[changesAt] !== '[]') return false;
         erased.push({ id: String(mine[idAt]), data: theirs[dataAt] as string });
-        erasedItems.add(String(mine[entityAt]));
+        purgedThere.add(String(mine[entityAt]));
         return true;
       };
       for (const [k, r] of localByKey) {
@@ -263,12 +270,12 @@ export function planUpdate(input: PlanInput): Planned {
       else {
         const differing = compared.filter(([, i]) => r[i] !== mine[i]);
         if (differing.length === 0) continue;
-        if (append && !replace) throw hostile();
+        protectedChange ||= append;
         plan.modify.push({ key: keyOf(r), set: differing.map(([c, i]) => [c, r[i] as Value]) });
       }
     }
     for (const [k, r] of localByKey) if (!fileByKey.has(k)) {
-      if (append && !replace) throw hostile();
+      retired.push({ table: name, protectedRow: append, columns: lt.columns, row: r });
       plan.retire.push(keyOf(r));
     }
 
@@ -316,19 +323,29 @@ export function planUpdate(input: PlanInput): Planned {
     }
   }
 
+  const erasedItems = erasedRows(retired, purgedThere);
+  const erasedTitles = retired.filter((r) => r.table === 'items' && erasedItems.has(String(r.row[r.columns.indexOf('id')]))).map((r) => String(r.row[r.columns.indexOf('title')]));
+  // U7 : une ligne en ajout seul ne change, et ne part, qu'avec un élément supprimé pour de bon dans l'autre suite.
+  if (!replace && ((protectedChange && erased.length === 0) || retired.some((r) => r.protectedRow && !r.row.some((v) => typeof v === 'string' && erasedItems.has(v))))) throw hostile();
+
   if (input.folder) {
-    const gone = new Set(plans.find((t) => t.name === 'items')?.retire.map((k) => String(k[0])) ?? []);
+    const gone = new Set(retired.filter((r) => r.table === 'items').map((r) => String(r.row[r.columns.indexOf('id')])));
     const count = (table: string, n: number) => {
       if (n > 0) left[table] = (left[table] ?? 0) + n;
     };
     const rowsOn = (from: string, id: string) => db.get<{ n: number }>(`SELECT count(*) AS n FROM ${from} = ?`, id)!.n;
     for (const id of gone) {
       for (const [table, column] of ATTACHED) if (schema.has(table)) count(table, rowsOn(`${q(table)} WHERE ${q(column)}`, id));
+      if (erasedItems.has(id)) continue;
       count('links', rowsOn('links l JOIN items i ON i.id = l.to_id AND i.project_id <> l.project_id WHERE l.from_id', id));
+      count('links', db.get<{ n: number }>('SELECT count(*) AS n FROM links WHERE to_id = ? AND project_id <> ?', id, P)!.n);
       if (!localTables.get(DRAFTS)?.rows.some((r) => r.includes(id))) count(DRAFTS, rowsOn(`${DRAFTS} WHERE meeting_id`, id));
     }
     count(DRAFTS, displaced.size);
-    for (const table of ['document_details', 'card_files', 'meeting_attachments']) count('files', plans.find((t) => t.name === table)?.retire.length ?? 0);
+    const others = (table: string, column: string, inGone: boolean | null) =>
+      retired.filter((r) => r.table === table && !r.row.some((v) => typeof v === 'string' && erasedItems.has(v)) && (inGone === null || gone.has(String(r.row[r.columns.indexOf(column)])) === inGone)).length;
+    for (const [table, column] of [['document_details', 'document_id'], ['card_files', 'item_id'], ['meeting_attachments', 'meeting_id']] as const) count('files', others(table, column, null));
+    count('document_versions', others('document_versions', 'document_id', false));
   }
 
   // Synthèse « pendant votre absence » : les événements du fichier absents d'ici, par jour et par personne, sans texte saisi.
@@ -339,7 +356,20 @@ export function planUpdate(input: PlanInput): Planned {
     return { ...e, ...takeOverOf(e.action, r[col('changes')]) };
   });
   const absence = summarizeAbsence(events, localIds, line ? (line.closed_at ?? line.opened_at) : null);
-  return { blockers: [], plan: { line, counts, tables: plans, eventColumns, newEvents, absence, aside, erased, erasedItems, displaced: [...displaced], left, returning, newDocumentVersions } };
+  return { blockers: [], plan: { line, counts, tables: plans, eventColumns, newEvents, absence, aside, erased, erasedItems, erasedTitles, displaced: [...displaced], left, returning, newDocumentVersions } };
+}
+
+/** Éléments supprimés pour de bon dans l'autre suite, et les lignes qui partent avec eux (versions, comptes rendus, pièces). */
+function erasedRows(retired: readonly { table: string; columns: readonly string[]; row: Value[] }[], purged: ReadonlySet<string>): Set<string> {
+  const idOf = (r: { columns: readonly string[]; row: Value[] }) => r.row[r.columns.indexOf('id')];
+  const out = new Set(retired.filter((r) => r.table === 'items').map((r) => String(idOf(r))).filter((id) => purged.has(id)));
+  if (out.size === 0) return out;
+  const others = retired.filter((r) => r.table !== 'items' && typeof idOf(r) === 'string');
+  for (let before = -1; before !== out.size; ) {
+    before = out.size;
+    for (const r of others) if (r.row.some((v) => typeof v === 'string' && out.has(v))) out.add(String(idOf(r)));
+  }
+  return out;
 }
 
 /** Champ écrit au Journal par une reprise depuis un dossier : le compte qui y était passé avant. */
@@ -451,15 +481,26 @@ function writeRows(input: WriteInput): { cleared: number } {
   return { cleared };
 }
 
-/** Avant les retraits : les fichiers des lignes retirées restent à cette suite, sauf ceux d'un élément supprimé pour de bon. */
-function keepFiles({ session, plan, projectId }: WriteInput): void {
+/** Avant les retraits : fichiers et valeurs du poste des lignes retirées restent à cette suite, sauf avec un élément supprimé pour de bon. */
+function keepFiles({ session, modules, plan, projectId }: WriteInput): void {
   const { db } = session;
+  /** Avec un dossier de documents commun (D-33), les fichiers ne sont pas à cet Espace de travail : aucun n'est déplacé. */
+  const own = documentsFolderOf(db) === null;
   for (const t of plan.tables) {
+    for (const column of stationColumns(modules, t.name)) {
+      for (const [id] of t.retire) {
+        const value = db.get<{ v: string | number | null }>(`SELECT ${q(column)} AS v FROM ${q(t.name)} WHERE id = ?`, id!)?.v ?? null;
+        if (value !== null) keepValueAside(db, projectId, { table: t.name, column }, String(id), value, session.now());
+      }
+    }
     if (!FILE_TABLES.some((name) => name === t.name)) continue;
     for (const key of t.retire) {
       const row = db.get<{ path: string; sha256: string } & Record<string, Value>>(`SELECT *, relative_path AS path FROM ${q(t.name)} WHERE ${t.key.map((c) => `${q(c)} IS ?`).join(' AND ')}`, ...key);
       const owner = row && (row.document_id ?? row.item_id ?? row.meeting_id);
-      if (row && !plan.erasedItems.has(String(owner))) keepFileAside(db, projectId, row, session.now());
+      if (!row || plan.erasedItems.has(String(owner))) continue;
+      const { path, sha256: content } = row;
+      const moves = own && t.name === 'document_versions';
+      keepFileAside(db, projectId, { path: moves ? asidePlace(String(row.document_id), String(row.id)) : path, sha256: content, origin: moves ? path : null }, session.now());
     }
   }
 }
@@ -474,6 +515,11 @@ function setRowAside(db: WorkspaceSession['db'], projectId: string, table: strin
 /** Lignes qu'aucune copie ne porte et dont l'élément vient d'être retiré : mises de côté, ou effacées avec un élément supprimé pour de bon. */
 function settleStrays({ session, plan, projectId }: WriteInput): void {
   const { db } = session;
+  // Un lien venu d'un autre projet n'a pas de clé étrangère vers l'élément qu'il vise.
+  for (const id of plan.erasedItems) {
+    db.run('DELETE FROM link_ends WHERE link_id IN (SELECT id FROM links WHERE to_id = ?)', id);
+    db.run('DELETE FROM links WHERE to_id = ?', id);
+  }
   const gone = new Map(plan.tables.map((t) => [t.name, new Set(t.retire.map((k) => String(k[0])))]));
   for (;;) {
     let settled = 0;

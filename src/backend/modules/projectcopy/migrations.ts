@@ -118,6 +118,8 @@ export const projectcopyMigrations: Migration[] = [
           path TEXT PRIMARY KEY,
           of_project TEXT NOT NULL,
           sha256 TEXT NOT NULL,
+          -- Place qu'une version de document a laissée à celle de l'autre suite ; vide : le fichier n'a pas bougé.
+          origin TEXT,
           set_aside_at TEXT NOT NULL
         );
         CREATE INDEX idx_project_files_aside_project ON project_files_aside (of_project);
