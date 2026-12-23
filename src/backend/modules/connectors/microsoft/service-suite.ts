@@ -32,6 +32,7 @@ import { writeFileAtomic } from '../../../util/files';
 import { checksumOf, sha256 } from '../../../util/hash';
 import { isWithinDirectory } from '../../../util/paths';
 import { documentsFolderOf } from '../../../workspace/integrity';
+import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, type AccordWords } from '../accord';
 import { OUTCOME_UNKNOWN } from '../mail-wire';
 import { GraphTransportFailure, downloadPreauthorized, graphJson, graphProblem } from './graph';
 import { MicrosoftService, type AccountRow } from './service';
@@ -41,8 +42,8 @@ export const M365_FILE_ENTITY = 'm365_file';
 /** Pages lues au plus d'une liste paginée de Graph (garde contre une pagination sans fin). */
 const MAX_PAGES = 50;
 
-/** Dépôts en cours ou faits dans ce processus (empreinte de l'aperçu) : un accord ne sert qu'une fois. */
-const DEPOSITS = new Map<string, 'sending' | 'sent' | 'unknown'>();
+/** Accord du dépôt (durée, usage unique) : règle commune des envois, `accord.ts`. */
+const ACCORD: AccordWords = { done: 'Ce dépôt vient d’être fait', check: 'vérifiez le dossier dans Microsoft 365', again: 'Pour un nouveau dépôt' };
 
 interface DepositInput {
   id: string;
@@ -198,7 +199,7 @@ export class MicrosoftSuiteService extends MicrosoftService {
   }
 
   /** Tout ce que le dépôt remet à Graph, calculé de la même façon pour l'aperçu et pour l'envoi. */
-  private async depositOutgoing(p: DepositInput) {
+  private async depositOutgoing(p: DepositInput, minute: string) {
     const r = await this.using(p.id, 'files');
     this.s.projects.assertWritable(this.s.projects.get(p.projectId));
     const { version, latest, bytes, title } = await this.versionOf(p);
@@ -211,13 +212,15 @@ export class MicrosoftSuiteService extends MicrosoftService {
     if (probe.status !== 200 && probe.status !== 404) throw graphProblem(probe.res, 'Lecture du dossier', probe.secrets);
     const nameTaken = probe.status === 200;
     const digest = sha256(bytes);
-    const minute = this.minute();
     const fingerprint = checksumOf({ kind: 'deposit', account: [r.id, r.client_id, r.graph, r.username], project: p.projectId, document: p.documentId, version: version.id, latest, sha256: digest, drive: p.driveId, folder: folder.id, fileName, minute });
-    return { r, version, latest, bytes, digest, fileName, folder, nameTaken, fingerprint };
+    const content = checksumOf({ kind: 'deposit', account: r.id, project: p.projectId, sha256: digest, drive: p.driveId, folder: folder.id, fileName });
+    return { r, version, latest, bytes, digest, fileName, folder, nameTaken, fingerprint, content };
   }
 
   async depositPreview(p: DepositInput): Promise<M365DepositPreview> {
-    const o = await this.depositOutgoing(p);
+    const minute = minuteOf(this.s.now());
+    const o = await this.depositOutgoing(p, minute);
+    rememberPreview(o.fingerprint, o.content, minute, this.s.now());
     return {
       destination: new URL(this.apiBase(o.r)).host,
       from: o.r.username ?? o.r.label,
@@ -238,16 +241,12 @@ export class MicrosoftSuiteService extends MicrosoftService {
   }
 
   async depositSend(p: DepositInput & { fingerprint: string }): Promise<M365Deposit> {
-    const o = await this.depositOutgoing(p);
-    if (o.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le document, le dossier ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
-    const held = DEPOSITS.get(o.fingerprint);
-    if (held === 'sent') throw new PosError('CONFLICT', `Ce dépôt vient d’être fait avec cet accord : un accord ne sert qu’une fois. Pour un nouveau dépôt, revoyez l’aperçu à partir de ${this.nextMinute()}. Rien n’a été envoyé.`);
-    if (held === 'unknown') throw new PosError('CONFLICT', `Accord déjà consommé : le dépôt fait avec cet accord a une issue inconnue (vérifiez le dossier dans Microsoft 365). Revoyez l’aperçu à partir de ${this.nextMinute()}. Rien n’a été envoyé.`);
-    if (held === 'sending') throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
-    if (o.nameTaken) throw new PosError('CONFLICT', `Un fichier « ${o.fileName} » existe déjà dans ce dossier : il n’est jamais remplacé. Choisissez un autre nom ou un autre dossier. Rien n’a été envoyé.`);
-    DEPOSITS.set(o.fingerprint, 'sending');
-    let state: 'sent' | 'unknown' | null = null;
+    const minute = previewMinute(p.fingerprint, this.s.now());
+    const o = await this.depositOutgoing(p, minute ?? minuteOf(this.s.now()));
+    assertAccord(p.fingerprint, minute, o.fingerprint, 'Le document, le dossier ou le compte');
+    const reservation = reserveAccord(o.fingerprint, o.content, minute, this.s.now(), ACCORD);
     try {
+      if (o.nameTaken) throw new PosError('CONFLICT', `Un fichier « ${o.fileName} » existe déjà dans ce dossier : il n’est jamais remplacé. Choisissez un autre nom ou un autre dossier. Rien n’a été envoyé.`);
       let status: number;
       let body: Record<string, unknown> = {};
       try {
@@ -255,20 +254,20 @@ export class MicrosoftSuiteService extends MicrosoftService {
         status = sent.status;
         if (status === 409) throw new PosError('CONFLICT', `Un fichier « ${o.fileName} » existe déjà dans ce dossier : il n’a pas été remplacé. Rien n’a été envoyé.`);
         if (status >= 500) {
-          state = 'unknown';
+          reservation.consume('unknown', this.s.now());
           throw new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : ${graphProblem(sent.res, 'Dépôt du document', sent.secrets).message} Le dépôt a pu aboutir : vérifiez le dossier avant de recommencer.`);
         }
         if (status !== 200 && status !== 201) throw graphProblem(sent.res, 'Dépôt du document', sent.secrets);
         body = graphJson(sent.res);
       } catch (e) {
         if (e instanceof GraphTransportFailure) {
-          if (e.sent === 'maybe') state = 'unknown';
+          if (e.sent === 'maybe') reservation.consume('unknown', this.s.now());
           throw new PosError('CONFLICT', `${e.sent === 'maybe' ? `${OUTCOME_UNKNOWN} : ` : ''}${e.message}${e.sent === 'maybe' ? ' Le dépôt a pu aboutir : vérifiez le dossier avant de recommencer.' : ' Rien n’a été envoyé.'}`);
         }
         throw e;
       }
-      state = 'sent';
       const at = this.s.now();
+      reservation.consume('sent', at);
       const where = o.folder.name ? `dossier « ${o.folder.name} »` : 'racine de la bibliothèque';
       // Le dépôt a abouti : une trace qui échoue ne le transforme pas en échec (il serait refait en double).
       let traced = true;
@@ -291,8 +290,7 @@ export class MicrosoftSuiteService extends MicrosoftService {
       if (isVaultLockedError(e) || !PosError.is(e)) throw e;
       throw new PosError(e.code, scrubSecrets(e.message, this.secretsOf(o.r.id)));
     } finally {
-      if (state) DEPOSITS.set(o.fingerprint, state);
-      else DEPOSITS.delete(o.fingerprint);
+      reservation.end();
     }
   }
 

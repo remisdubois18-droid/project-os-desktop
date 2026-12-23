@@ -44,12 +44,6 @@ async function createSpace(page: Page, folder: string, name: string) {
   await ensureTestVault(page);
 }
 
-/** Un accord ne vaut que dans la minute de son aperçu (règle du produit) : pas d'aperçu dans les 15 dernières secondes. */
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 async function openMeeting(page: Page, projectName: string) {
   await ouvrirProjet(page, projectName);
   await ongletProjet(page, 'Réunions', { exact: true });
@@ -108,7 +102,6 @@ test('compte rendu publié envoyé par la messagerie du projet : panneau de la r
     await expect(panel.getByRole('button', { name: 'Voir le message exact' })).toBeDisabled();
     await panel.getByLabel('Destinataires').fill('alice@exemple.test, bruno@exemple.test');
     await panel.getByLabel('Texte', { exact: true }).fill('Bonjour,\nveuillez trouver le compte rendu en pièce jointe.');
-    await awayFromMinuteEnd();
     await panel.getByRole('button', { name: 'Voir le message exact' }).click();
     const preview = panel.getByLabel('Message exact');
     await expect(preview).toContainText('2 destinataires : alice@exemple.test, bruno@exemple.test');
@@ -129,7 +122,6 @@ test('compte rendu publié envoyé par la messagerie du projet : panneau de la r
     expect(mail.smtpLog).toEqual([]);
     // L'envoi se fait en page web : l'export Word d'une même version change d'octets avec l'heure (demande D8 de la
     // fiche), si bien qu'un envoi Word fait plus de deux secondes après son aperçu est refusé (« revoyez l’aperçu »).
-    await awayFromMinuteEnd();
     await panel.getByRole('button', { name: 'Voir le message exact' }).click();
     await expect(preview.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
     await expect(preview.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.')).not.toBeChecked();
@@ -174,7 +166,6 @@ test('compte rendu publié envoyé par la messagerie du projet : panneau de la r
     await attach.check();
     await box.getByLabel('Format de la pièce jointe').selectOption('html');
     await box.getByLabel('Destinataires').fill('chloe@exemple.test');
-    await awayFromMinuteEnd();
     await box.getByRole('button', { name: 'Voir le message exact' }).click();
     const withPiece = box.getByLabel('Message exact');
     await expect(withPiece.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
