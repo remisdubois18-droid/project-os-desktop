@@ -17,6 +17,7 @@ import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appendToFile } from '../helpers/remplacer-fichier';
 import { nouveauProjet } from './helpers/espaces';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -114,9 +115,7 @@ test('seance-points : point → réunion de comité préparée → Tenue → sch
   await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 1 sur 1', { timeout: 30_000 });
   await expect(slides.locator('[data-slides-keys]')).toContainText('Version 1 présentée');
   await expect(slides.locator('img[data-slide-current]')).toBeVisible();
-  const pubOpened = app.waitForEvent('window');
-  await r1.locator('[data-public-start]').click();
-  const pub = await pubOpened;
+  const pub = await ouvrirEcranPublic(app, () => r1.locator('[data-public-start]').click());
   await expect(pub.locator('#diapo')).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await pub.locator('#diapo').getAttribute('src')) ?? '').toMatch(/^data:image\/jpeg/);
   await shot(page, 'mandat-seance-points-schema');
