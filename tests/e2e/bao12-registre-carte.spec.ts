@@ -31,15 +31,15 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Parties');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Parties'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Parties');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Parties'));
   await page.getByLabel('Votre nom').fill('Léa Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Parties');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const dialog = page.getByRole('dialog');
 
   // La liste des personnes existante (RES-PERS2) : une personne inscrite ; le module n'en crée aucune autre.

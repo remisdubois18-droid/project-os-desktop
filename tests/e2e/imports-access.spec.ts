@@ -28,13 +28,13 @@ test('Access : table choisie, NULL visible, exclusions explicites, import et ann
   const sandboxed = sandbox();
   const { app, page } = await launch(sandboxed);
   try {
-    await page.getByLabel('Nom de l’espace').fill('Access fictif');
-    await page.getByLabel('Dossier de l’espace').fill(join(sandboxed.workspaces, 'Access fictif'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Access fictif');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(sandboxed.workspaces, 'Access fictif'));
     await page.getByLabel('Votre nom').fill('Recette fictive');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Access fictif');
     await rubrique(page, 'Import');
     await expect(page.getByText(/Lecteur Access disponible/)).toBeVisible();

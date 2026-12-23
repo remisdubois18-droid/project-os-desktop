@@ -54,15 +54,15 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
 
   // ---------------------------------------------------------------- Poste 1
   let { app, page } = await launch(poste1);
-  await page.getByLabel('Nom de l’espace').fill('Espace DSI');
-  await page.getByLabel('Dossier de l’espace').fill(join(poste1.workspaces, 'Espace DSI'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace DSI');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(poste1.workspaces, 'Espace DSI'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
-  await controlerEcran(page, 'accueil de l’espace');
+  await controlerEcran(page, 'accueil de l’Espace de travail');
 
   // Projet et action par l’écran, puis une modification (version 2 de l’élément, inscrite à l’historique).
   await nouveauProjet(page);
@@ -101,14 +101,14 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
   await controlerEcran(page, 'Sauvegarde et restauration');
   await stubDialogs(app, { save: archive });
-  const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
   // Bouton grisé qui dit pourquoi (ERG-17), puis mot de passe trop court, courant, non confirmé : refus expliqué, aucun fichier.
   await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
   await expect(carte.getByTestId('backup-create-pw-why')).toHaveText('Saisissez et confirmez le mot de passe pour activer ce bouton.');
   await carte.getByLabel('Mot de passe de la sauvegarde').fill('court');
   await carte.getByLabel('Confirmation').fill('court');
   await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
-  await expect(carte.getByTestId('backup-create-pw-why')).toContainText('au moins 12 caractères, comme celui de l’espace');
+  await expect(carte.getByTestId('backup-create-pw-why')).toContainText('au moins 12 caractères, comme celui de l’Espace de travail');
   // Huit caractères ou plus, accepté avant l'audit du 21/12/2026 (FDP-02) : refusé désormais, comme pour l'espace.
   await carte.getByLabel('Mot de passe de la sauvegarde').fill('tortuelampe');
   await carte.getByLabel('Confirmation').fill('tortuelampe');
@@ -148,7 +148,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
 
   // ---------------------------------------------------------------- Poste 2 : installation propre
   ({ app, page } = await launch(poste2));
-  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon Espace de travail' })).toBeVisible();
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
   await controlerEcran(page, 'Restaurer une sauvegarde');
@@ -162,26 +162,26 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
   await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
   const cible = join(poste2.root, 'restaurations', 'Espace DSI');
-  await restore.getByLabel('Dossier du nouvel espace').fill(cible);
+  await restore.getByLabel('Dossier du nouvel Espace de travail').fill(cible);
   await restore.getByRole('radio', { name: 'À l’identique' }).check();
   await controlerEcran(page, 'Restaurer une sauvegarde (vérifiée)');
   await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
-  const fait = page.getByRole('dialog', { name: 'Espace restauré' });
+  const fait = page.getByRole('dialog', { name: 'Espace de travail restauré' });
   await expect(fait).toContainText(cible);
   // Première ouverture refusée (dossier déplacé un instant) : la suivante demande le mot de passe de l'espace, dans la même fenêtre.
-  const ouvrir = fait.getByRole('button', { name: 'Ouvrir l’espace restauré' });
+  const ouvrir = fait.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' });
   renameSync(cible, `${cible} parti`);
   await ouvrir.click();
   await expect(fait.getByRole('alert')).toBeVisible();
   renameSync(`${cible} parti`, cible);
   await ouvrir.click();
-  const motDePasse = fait.getByLabel('Mot de passe de l’espace');
+  const motDePasse = fait.getByLabel('Mot de passe de l’Espace de travail');
   await expect(motDePasse).toBeFocused();
   await expect(fait.getByRole('alert')).toHaveCount(0);
   await expect(ouvrir).toBeDisabled();
   await motDePasse.fill('mot-de-passe-faux');
   await motDePasse.press('Enter');
-  await expect(fait.getByRole('alert')).toContainText('n’ouvre pas cet espace');
+  await expect(fait.getByRole('alert')).toContainText('n’ouvre pas cet Espace de travail');
   await controlerEcran(page, 'Espace restauré (mot de passe demandé)');
   await motDePasse.fill('essai-chiffrement');
   await ouvrir.click();
@@ -227,8 +227,8 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   // D-315 : restauré sans cocher « Se souvenir sur ce poste » : relancé, l'espace demande son mot de passe.
   const keyPrompt = page.locator('[data-workspace-key-prompt]');
   await expect(keyPrompt).toBeVisible();
-  await keyPrompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
-  await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+  await keyPrompt.getByLabel('Mot de passe de l’Espace de travail').fill('essai-chiffrement');
+  await keyPrompt.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await verifier();
   await app.close();

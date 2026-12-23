@@ -190,7 +190,7 @@ function ClaudeSetup({ config, onChanged }: { config: ProviderConfig | null; onC
               <p>{SUBSCRIPTION_NOTE}</p>
             </MoreHelp>
           </div>
-          <FormField label="Clé API Anthropic" htmlFor={`${uid}-key`} hint="Elle commence en général par « sk-ant- ». Elle est gardée dans le coffre de ce poste, jamais dans l’espace ni ses sauvegardes.">
+          <FormField label="Clé API Anthropic" htmlFor={`${uid}-key`} hint="Elle commence en général par « sk-ant- ». Elle est gardée dans le coffre de ce poste, jamais dans l’Espace de travail ni ses sauvegardes.">
             <input id={`${uid}-key`} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
           </FormField>
           <div className="providers-actions">

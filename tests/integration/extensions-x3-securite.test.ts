@@ -353,7 +353,7 @@ describe('M2-N-8 : fichier choisi', () => {
     }
     for (const a of attempts) expect(results[a], a).toMatchObject({ ok: false, error: { code: 'file' } });
     if (process.platform === 'linux') expect(results['/proc/self/status']!.error!.message).toContain('/proc');
-    expect(results[other]!.error!.message).toContain('espace de travail du poste');
+    expect(results[other]!.error!.message).toContain('Espace de travail du poste');
     expect(JSON.stringify(results)).not.toContain('AUTRE-ESPACE');
     expect(titles[0]).toBe('Extension « Lecture d’un projet (exemple) » — choisir un fichier à lui remettre ; texte de l’extension : « Choisir  l’export OFFICIEL de l’application »');
   });

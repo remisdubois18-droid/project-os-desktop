@@ -113,8 +113,8 @@ export const renewalInterruptedError = (directory: string, wrongPassword: boolea
   new PosError(
     'WORKSPACE_KEY_NEEDED',
     switched
-      ? 'Le renouvellement de la clé de cet espace a été interrompu (arrêt du poste ou de l’application) : saisissez le nouveau mot de passe, celui choisi lors du renouvellement, pour le terminer.'
-      : 'Un changement du mot de passe de cet espace, avec renouvellement de la clé, a été interrompu (arrêt du poste ou de l’application) : saisissez le nouveau mot de passe ; s’il est refusé, l’ancien.',
+      ? 'Le renouvellement de la clé de cet Espace de travail a été interrompu (arrêt du poste ou de l’application) : saisissez le nouveau mot de passe, celui choisi lors du renouvellement, pour le terminer.'
+      : 'Un changement du mot de passe de cet Espace de travail, avec renouvellement de la clé, a été interrompu (arrêt du poste ou de l’application) : saisissez le nouveau mot de passe ; s’il est refusé, l’ancien.',
     { directory, wrongPassword, passwordSet: true, renewalInterrupted: true },
   );
 
@@ -122,7 +122,7 @@ export const renewalInterruptedError = (directory: string, wrongPassword: boolea
 export const renewalAbandonedError = (directory: string) =>
   new PosError(
     'WORKSPACE_KEY_NEEDED',
-    'Le changement du mot de passe de cet espace a été interrompu avant d’être enregistré : il n’a pas eu lieu. Saisissez l’ancien mot de passe, puis changez-le de nouveau si vous le souhaitez.',
+    'Le changement du mot de passe de cet Espace de travail a été interrompu avant d’être enregistré : il n’a pas eu lieu. Saisissez l’ancien mot de passe, puis changez-le de nouveau si vous le souhaitez.',
     { directory, wrongPassword: false, passwordSet: true, renewalAbandoned: true },
   );
 
@@ -205,7 +205,7 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
     try {
       if (check.get<{ quick_check: string }>('PRAGMA quick_check')?.quick_check !== 'ok') throw new Error('Copie rechiffrée invalide.');
       const id = (s: { get<T>(sql: string): T | undefined }) => s.get<{ value: string }>("SELECT value FROM workspace_meta WHERE key = 'id'")?.value;
-      if (id(check) !== id(db)) throw new Error('Copie rechiffrée d’un autre espace.');
+      if (id(check) !== id(db)) throw new Error('Copie rechiffrée d’un autre Espace de travail.');
     } finally {
       check.close();
     }
@@ -237,13 +237,13 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
   } catch (e) {
     throw new PosError(
       'INTERNAL',
-      `La clé de l’espace a été renouvelée, mais son fichier de clé n’a pas pu être réécrit : l’espace a été fermé, et le fichier sera remis à sa prochaine ouverture, avec le nouveau mot de passe. Ne supprimez pas le fichier ${RENEW_KEY_FILE} du dossier de l’espace.`,
+      `La clé de l’Espace de travail a été renouvelée, mais son fichier de clé n’a pas pu être réécrit. L’Espace de travail a été fermé : à sa prochaine ouverture, le nouveau mot de passe remettra ce fichier. Ne supprimez pas le fichier ${RENEW_KEY_FILE} du dossier de l’Espace de travail.`,
       { message: e instanceof Error ? e.message : String(e), keyRenewed: true, renewedKeyId: file.keyId },
     );
   }
   removeRenewKeyFile(directory);
   if (reopenFailure !== null) {
-    throw new PosError('INTERNAL', 'La clé de l’espace a été renouvelée, mais la base n’a pas pu être rouverte : l’espace a été fermé, rouvrez-le avec le nouveau mot de passe.', {
+    throw new PosError('INTERNAL', 'La clé de l’Espace de travail a été renouvelée, mais la base n’a pas pu être rouverte. L’Espace de travail a été fermé : rouvrez-le avec le nouveau mot de passe.', {
       message: reopenFailure instanceof Error ? reopenFailure.message : String(reopenFailure),
       keyRenewed: true,
       renewedKeyId: file.keyId,
@@ -255,5 +255,5 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
 /** Échec avant la bascule : rien n'a changé. */
 function notRenewed(e: unknown): PosError {
   if (PosError.is(e)) return e;
-  return new PosError('INTERNAL', 'La clé de l’espace n’a pas pu être renouvelée : rien n’a été changé, ni la clé ni le mot de passe.', { message: e instanceof Error ? e.message : String(e) });
+  return new PosError('INTERNAL', 'La clé de l’Espace de travail n’a pas pu être renouvelée : rien n’a été changé, ni la clé ni le mot de passe.', { message: e instanceof Error ? e.message : String(e) });
 }

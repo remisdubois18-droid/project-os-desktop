@@ -26,13 +26,13 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 test('modèle .docm : le document généré signale qu’il contient les macros du modèle', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace macros');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace macros'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace macros');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace macros'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   await api(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents', fields: { objectif: 'Moderniser l’intranet' } });
@@ -40,7 +40,7 @@ test('modèle .docm : le document généré signale qu’il contient les macros 
   await api(page, 'documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS });
   await api(page, 'documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
 
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });

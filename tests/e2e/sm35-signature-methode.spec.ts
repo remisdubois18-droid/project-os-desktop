@@ -37,13 +37,13 @@ test('fichier de méthode signé : export par la fenêtre, signataire montré, n
   test.setTimeout(240_000);
   const s = sandbox();
   const { page } = await launch(s, { depliages: false });
-  await page.getByLabel('Nom de l’espace').fill('Signatures');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Signatures');
   await optionsCreation(page);
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Signatures'));
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Signatures'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Signatures');
   await ensureTestVault(page);
 

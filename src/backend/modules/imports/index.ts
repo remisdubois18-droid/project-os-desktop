@@ -16,7 +16,7 @@ import { configureMppReplacement } from './mpp';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 const service = (s: WorkspaceSession, active: () => WorkspaceSession) => s.service('imports', (x) => new ImportService(x, () => {
-  if (active() !== s) throw new PosError('CONFLICT', 'L’espace actif a changé pendant la lecture ; relancez l’aperçu.');
+  if (active() !== s) throw new PosError('CONFLICT', 'L’Espace de travail actif a changé pendant la lecture ; relancez l’aperçu.');
 }));
 
 export const importsModule: BackendModule = {

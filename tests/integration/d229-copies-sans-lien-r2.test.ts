@@ -261,7 +261,7 @@ describe('(1) import d’un modèle anonymisé : lien à la place de la copie de
   }
 
   it.skipIf(linkRefusal !== null)(`X3 (transposé, D-232) lien vers un fichier hors de l’espace à la place de la copie de travail : le fichier visé n’est ni écrit ni rendu inscriptible, rien sous modeles/<id>/ hors le fichier de la version, aucun dossier de travail resté${IGNORE}`, async () => {
-    const target = writeDocx(join(env.root, 'ailleurs', 'Protégé.docx'), p('Fichier hors de l’espace'));
+    const target = writeDocx(join(env.root, 'ailleurs', 'Protégé.docx'), p('Fichier hors de l’Espace de travail'));
     chmodSync(target, 0o444);
     const before = [sha256(readFileSync(target)), statSync(target).mode & 0o777];
     await inPrivateTmp(async (_tmp, leftovers) => {
@@ -497,7 +497,7 @@ describe.each(PLATFORMS)('(3) (4) (5) dossiers du document remplacés par un lie
 
   it.skipIf(linkRefusal !== null)(`(8) copie remplacée par un lien, relevé automatique demandé directement au service : passée sans version ni refus${IGNORE}`, async () => {
     const doc = await importDocx('Compte rendu');
-    const target = writeDocx(join(env.root, 'ailleurs', 'Autre.docx'), p('Hors de l’espace'));
+    const target = writeDocx(join(env.root, 'ailleurs', 'Autre.docx'), p('Hors de l’Espace de travail'));
     unlinkSync(doc.workingPath!);
     symlinkSync(target, doc.workingPath!);
     // Le gestionnaire passe par `needsRelease` ; l'appel direct du service atteint le relevé lui-même (`prepareReleve`).

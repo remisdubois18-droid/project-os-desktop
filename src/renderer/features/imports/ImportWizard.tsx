@@ -662,7 +662,7 @@ function PreviewStep({
       {preview.columns.some((c) => c.target === 'externalKey') && (
         <p className="small muted" data-imports="cle-externe">
           Rapprochement par le numéro de ticket de l’outil d’origine, puis par la référence, puis par le titre. Un élément créé avant, ou à la main, n’a pas de numéro de ticket : il reste rapproché par la
-          référence ou le titre. Les numéros restent dans cet espace.
+          référence ou le titre. Les numéros restent dans cet Espace de travail.
         </p>
       )}
       <div className="imports-toolbar">
@@ -769,7 +769,7 @@ function PreviewStep({
           <p>
             Confirmer enregistre {plural(toWrite, 'ligne', 'lignes')} dans le projet « {preview.project.name} »
             {preview.project.isNew ? ' (créé à cette occasion)' : ''}, en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas
-            importées. Le fichier est conservé dans l’espace comme provenance.
+            importées. Le fichier est conservé dans l’Espace de travail comme provenance.
           </p>
         )}
         {preview.referenceRows !== undefined && (

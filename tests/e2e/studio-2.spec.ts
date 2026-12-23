@@ -37,12 +37,12 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   const template = writeDocx(join(s.root, 'Compte rendu.docx'), [p('Projet : {{projet}}'), p('Rédacteur : {{redacteur}}')].join(''), 'Référence {{reference}}');
   let { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Studio 2');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Studio 2'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Studio 2');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Studio 2'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Studio 2');
   const dialog = page.getByRole('dialog');
 
@@ -206,12 +206,12 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   const s = sandbox();
   let { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
-  await page.getByLabel('Nom de l’espace').fill('Modules');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Modules'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Modules');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Modules'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await openMethods(page);
   await page.getByRole('button', { name: 'Créer une méthode vide' }).click();

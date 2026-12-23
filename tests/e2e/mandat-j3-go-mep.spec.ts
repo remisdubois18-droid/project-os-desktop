@@ -27,12 +27,12 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
 }
 
 async function espace(page: Page, nom: string, dossier: string) {
-  await page.getByLabel('Nom de l’espace').fill(nom);
-  await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(dossier);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 
@@ -42,7 +42,7 @@ test('Go MEP strict : réservé au Studio, panne de saisie corrigée à l’écr
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
   await espace(page, 'Go MEP', join(s.workspaces, 'GoMEP'));
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   // Brouillon préparé : le point « Go MEP » réserve l'approbation au rôle décideur… sans décideur (panne de saisie).
   const key = 'user.go_mep';
@@ -92,7 +92,7 @@ test('poste seul : la personne du poste décide le Go MEP réservé ; l’histor
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
   await espace(page, 'Poste seul', join(s.workspaces, 'Seul'));
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   const key = 'user.go_mep_seul';
   const definition = (await api(page, 'methods.get', { key: 'builtin.phases', version: '1.3.0' })).definition as Json;
   Object.assign(definition, { key, version: '1.0.0', name: 'Go MEP poste seul', formatVersion: 2 });

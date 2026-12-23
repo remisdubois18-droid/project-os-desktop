@@ -26,12 +26,12 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 async function espace(page: Page, dossier: string, workspaces: string): Promise<void> {
-  await page.getByLabel('Nom de l’espace').fill(dossier);
-  await page.getByLabel('Dossier de l’espace').fill(join(workspaces, dossier));
+  await page.getByLabel('Nom de l’Espace de travail').fill(dossier);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(workspaces, dossier));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(dossier);
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
@@ -105,7 +105,7 @@ test('Studio : la page d’une méthode dit ce que les modèles de documents fou
   try {
     await espace(page, 'Modeles', s.workspaces);
     await rubrique(page, 'Méthodes');
-    await page.getByRole('button', { name: 'Ouvrir la version 1.14.0 de « Méthode simple »' }).click();
+    await page.getByRole('button', { name: 'Ouvrir la version 1.15.0 de « Méthode simple »' }).click();
     const panneau = page.locator('details[data-deliverable-gaps]');
     await expect(panneau.locator('summary')).toHaveText(/^Modèles de documents fournis : \d+ modèles attendent une information que la méthode ne fournit pas$/);
     await panneau.locator('summary').click();

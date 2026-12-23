@@ -34,19 +34,19 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const unreadable = writeOdt(join(s.root, 'Meta illisible.odt'), { meta: '<?xml version="1.0"?>\n<!DOCTYPE x [<!ENTITY e "x">]><x/>' });
 
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Espace formats');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace formats'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace formats');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace formats'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace formats');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents', fields: { objectif: 'Moderniser l’intranet' } });
 
   // 1. Import d'un modèle .odt (chemin saisi) : inspection préalable, association, import.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
   await rubrique(nav, 'Modèles de documents');
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   const dialog = page.getByRole('dialog');

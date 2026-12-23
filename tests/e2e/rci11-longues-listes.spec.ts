@@ -12,12 +12,12 @@ import { ongletProjet } from './helpers/onglets-projet';
 const NOMBRE = 450;
 
 async function projetRempli(page: Page, dossier: string): Promise<string> {
-  await page.getByLabel('Nom de l’espace').fill('Listes');
-  await page.getByLabel('Dossier de l’espace').fill(join(dossier, 'Listes'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Listes');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(dossier, 'Listes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Listes');
   const { id } = await api<{ id: string }>(page, 'projects.create', { name: 'Longues listes', methodKey: 'builtin.simple', fields: {} });
   await page.evaluate(

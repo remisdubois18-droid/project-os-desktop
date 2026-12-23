@@ -382,4 +382,4 @@ export function readDigest(path: string, size: number, unread: (e: unknown) => v
   }
 }
 
-export const WRITE_FAILURE = 'L’écriture du fichier dans l’espace a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.';
+export const WRITE_FAILURE = 'L’écriture du fichier dans l’Espace de travail a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.';

@@ -445,7 +445,7 @@ export async function reglerRappels(page: Page, patch: { enabled?: boolean; freq
  * À appeler une fois l'espace ouvert.
  */
 export async function autoriserExtensionsNonSignees(page: Page): Promise<void> {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).waitFor();
+  await page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).waitFor();
   await page.evaluate(async () => {
     const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
     const r = await bridge.invoke('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] });

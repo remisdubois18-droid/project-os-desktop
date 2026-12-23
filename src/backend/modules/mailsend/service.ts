@@ -83,7 +83,7 @@ export class MailsendService {
     } else {
       this.s.db.run('INSERT INTO mailsend_phrases (id, project_id, body, updated_at, updated_by, rev) VALUES (?, ?, ?, ?, ?, 1)', id, projectId, body, now, author);
     }
-    const level = projectId === null ? 'de l’espace' : 'du projet';
+    const level = projectId === null ? 'de l’Espace de travail' : 'du projet';
     this.s.record({
       projectId,
       entityKind: PHRASE_ENTITY,

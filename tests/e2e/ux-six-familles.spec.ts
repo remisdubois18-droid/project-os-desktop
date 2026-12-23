@@ -55,12 +55,12 @@ function requiredFieldMethod(): MethodDefinition {
 test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés, liste filtrée reprise dans la session', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Familles');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Familles'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Familles');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Familles'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Assistant (UI-07) : étapes annoncées, retour à l'étape 1 sans perdre la saisie.
@@ -131,12 +131,12 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
 test('UI-07 — méthode avec champ de fiche obligatoire : la phrase le nomme, la création l’exige', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Requis');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Requis'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Requis');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Requis'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: requiredFieldMethod() });
 

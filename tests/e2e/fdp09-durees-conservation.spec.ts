@@ -52,12 +52,12 @@ test('durées de conservation : annonce, gel, dernier rappel, effacement confirm
   const directory = join(s.workspaces, 'Espace');
   const { app, page } = await launch(s, { env: { PROJECT_OS_E2E_BACKEND_REQUIRE: join(__dirname, 'helpers', 'horloge-decalee.cjs'), POS_E2E_CLOCK_FILE: clockFile } });
   try {
-    await page.getByLabel('Nom de l’espace').fill('Espace');
-    await page.getByLabel('Dossier de l’espace').fill(directory);
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(directory);
     await page.locator('#ws-password').fill(ESSAI);
     await page.locator('#ws-password2').fill(ESSAI);
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await closed(page, 'Chantier Zorglub', 'ZRG', 'Zoé Lambert');
     await closed(page, 'Contentieux Marsu', 'MRS', 'Paul Morel');

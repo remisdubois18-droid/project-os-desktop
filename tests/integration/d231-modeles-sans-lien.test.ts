@@ -364,7 +364,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     const t = await draftTemplate();
     await app.call('documents.setBindings', { versionId: t.versionId, bindings: NOTE_BINDINGS as unknown as Binding[] });
     const file = join(workspace, ...versionRel(t.id)[0]!.split('/'));
-    const target = writeDocx(join(outside, 'visé.docx'), undefined, 'Hors de l’espace');
+    const target = writeDocx(join(outside, 'visé.docx'), undefined, 'Hors de l’Espace de travail');
     chmodSync(target, 0o644);
     const modeBefore = statSync(target).mode & 0o777; // portable : sous Windows, Node rend 0o666 (ou 0o444 en lecture seule)
     const sha = empreinteDe(target);
@@ -401,7 +401,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
   async function draftWithTarget(): Promise<{ id: string; versionId: string; file: string; target: string; modeBefore: number; sha: string }> {
     const t = await draftTemplate();
     await app.call('documents.setBindings', { versionId: t.versionId, bindings: NOTE_BINDINGS as unknown as Binding[] });
-    const target = writeDocx(join(outside, 'cible.docx'), undefined, 'Hors de l’espace');
+    const target = writeDocx(join(outside, 'cible.docx'), undefined, 'Hors de l’Espace de travail');
     chmodSync(target, 0o644);
     return { ...t, file: join(workspace, ...versionRel(t.id)[0]!.split('/')), target, modeBefore: statSync(target).mode & 0o777, sha: empreinteDe(target) };
   }

@@ -58,12 +58,12 @@ async function createBoard(page: Page, name: string, count: number) {
 async function start(s: Sandbox) {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Dates');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Dates'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Dates');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Dates'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   return { app, page };
 }
@@ -185,7 +185,7 @@ test('rappels : une carte à échéance dépassée ne déclenche pas la notifica
   } finally {
     delete process.env.PROJECT_OS_FAKE_NOTIFICATION;
   }
-  await expect(next.page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible({ timeout: 15_000 });
+  await expect(next.page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toBeVisible({ timeout: 15_000 });
   await next.page.waitForTimeout(8_000); // attente voulue : notifications du lancement ; l'égalité exacte vérifie aussi une absence
   // TL1B (D-69) : la carte a sa propre notification, nombres seulement ; la notification des rappels du projet ne la compte pas.
   const sent = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { title: string; body: string }) : [];

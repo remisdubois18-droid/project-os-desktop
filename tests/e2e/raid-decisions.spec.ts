@@ -27,12 +27,12 @@ async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
 test('décisions : pourquoi signalé, réunion liée puis déliée', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Décisions');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Décisions'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Décisions');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Décisions'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Décisions');
 
   const [draft] = (await api(page, [['methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.decisions', name: 'Méthode décisions' }]])) as { key: string; version: string }[];

@@ -53,12 +53,12 @@ test('une erreur d’affichage ne vide plus la fenêtre : écran seul remplacé,
   const s = sandbox();
   const { app, page } = await launch(s);
   const userData = await app.evaluate(({ app: a }) => a.getPath('userData'));
-  await page.getByLabel('Nom de l’espace').fill('Espace barrière');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace barrière'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Espace barrière');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace barrière'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(menu(page)).toBeVisible();
 
   // 1. Écran « Projets » : la synthèse rend une forme inattendue (lignes qui ne sont pas une liste).

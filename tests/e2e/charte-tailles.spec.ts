@@ -48,15 +48,15 @@ test('charte — cinq tailles et trois graisses sur les écrans courants', async
   const { app, page } = await launch(s);
   const hors: Record<string, string[]> = {};
   try {
-    await expect(page.getByLabel('Nom de l’espace')).toBeVisible();
+    await expect(page.getByLabel('Nom de l’Espace de travail')).toBeVisible();
     await mesurer(page, 'Accueil', hors);
-    await page.getByLabel('Nom de l’espace').fill('Espace');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace'));
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace');
     await rubrique(page, 'Projets');
     await nouveauProjet(page);
@@ -100,7 +100,7 @@ test('charte — cinq tailles et trois graisses sur les écrans courants', async
     await mesurer(page, 'Fiche', hors);
     await page.keyboard.press('Escape');
     // Gestes du menu qui n'ouvrent pas une rubrique.
-    const gestes = new Set(['Modifier mon nom', 'Changer d’espace', 'Rechercher', 'Changer de projet']);
+    const gestes = new Set(['Modifier mon nom', 'Changer d’Espace de travail', 'Rechercher', 'Changer de projet']);
     for (const p of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
       await partie(page, p);
       const noms = (await page.locator('[data-space-menu] button.nav-item .nav-label').allInnerTexts()).map((t) => t.trim()).filter((t) => t && !gestes.has(t));

@@ -63,13 +63,13 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   const requests: string[] = [];
   page.on('request', (r) => requests.push(r.url()));
   await observerOuverture(app);
-  await page.getByLabel('Nom de l’espace').fill('Recette paie');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette paie'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Recette paie');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recette paie'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
 
   // Préparation (API) : méthode avec recette, projet, modèle de PV publié, campagne avec une exécution et une réserve.
@@ -226,13 +226,13 @@ test('PV : mise à jour depuis les données, puis copie modifiée dans l’édit
   const s = sandbox();
   const { app, page } = await launch(s);
   await observerOuverture(app);
-  await page.getByLabel('Nom de l’espace').fill('Recette paie');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette paie'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Recette paie');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Recette paie'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
 
   await api(page, 'methods.importDefinition', { definition: methodePV('test.pv') });

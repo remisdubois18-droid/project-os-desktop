@@ -46,12 +46,12 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   const s = sandbox();
   let { app, page } = await launch(s);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel('Nom de l’espace').fill('Relève');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Releve'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Relève');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Releve'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = (name: string) => api<{ id: string; rev: number }>(page, 'projects.create', { name, methodKey: 'exemple.simple_pilotage', fields: {} });

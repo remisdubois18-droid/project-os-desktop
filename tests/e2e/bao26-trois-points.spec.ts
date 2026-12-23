@@ -35,12 +35,12 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   const s = sandbox();
   let { app, page } = await launch(s);
   const dialog = page.getByRole('dialog');
-  await page.getByLabel('Nom de l’espace').fill('Trois points');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'TroisPoints'));
+  await page.getByLabel('Nom de l’Espace de travail').fill('Trois points');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'TroisPoints'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const method = pilotageSimpleMethod();
   await api(page, 'methods.importDefinition', { definition: method });

@@ -51,7 +51,7 @@ const LINK_FALLBACK_LABEL = 'lien';
  * l'écran du Journal (essai `w4-1-journal-genres`).
  */
 export const ENTITY_KIND_LABELS: Record<string, string> = {
-  workspace: 'Espace',
+  workspace: 'Espace de travail',
   method: 'Méthode',
   board: 'Tableau',
   label: 'Étiquette',

@@ -23,7 +23,7 @@ export const LOCK_CALM_WAIT_MS = 5000;
 export function lockedError(info: WorkspaceInfo, reason: LockReason, sheet: RecoverySheet | null = null): PosErrorData {
   return {
     code: 'WORKSPACE_KEY_NEEDED',
-    message: `L’espace « ${info.name} » est verrouillé. Saisissez son mot de passe pour le rouvrir.`,
+    message: `L’Espace de travail « ${info.name} » est verrouillé. Saisissez son mot de passe pour le rouvrir.`,
     details: { directory: info.directory, passwordSet: true, locked: { reason, name: info.name }, ...(sheet ? { recoverySheet: sheet } : {}) },
   };
 }

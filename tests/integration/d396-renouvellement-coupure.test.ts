@@ -47,7 +47,7 @@ describe('renouvellement de la clé : échec après la bascule', () => {
     refus.actif = true;
     await expect(app.call('workspace.setPassword', { current: OLD_PW, password: NEW_PW, renewKey: true })).rejects.toMatchObject({
       code: 'INTERNAL',
-      message: expect.stringMatching(/l’espace a été fermé/),
+      message: expect.stringMatching(/L’Espace de travail a été fermé/),
       details: { keyRenewed: true },
     });
     refus.actif = false;
