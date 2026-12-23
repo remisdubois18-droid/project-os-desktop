@@ -90,7 +90,7 @@ appartiennent : « A-3 Choisir le lieu - plan.pdf ». Il ne suit pas un changeme
 
 - En réunion, seuls les gestes sur une pièce attendent le dossier. Notes, ordre du jour et journal s'enregistrent sans l'attendre, et
   une pièce garde alors son dernier état connu.
-- Le contenu d'origine reste aussi dans l'Espace de travail, rangé par empreinte. La recherche, la conversion des diapositives et « Le
+- Le contenu d'origine reste aussi dans l'Espace de travail, chiffré ([MAGASIN.md](MAGASIN.md)). La recherche, la conversion des diapositives et « Le
   recréer » s'en servent : dossier absent, le texte d'une pièce se cherche encore.
 - La marque « venu d'Internet » (D-377) est posée sur chaque pièce, au déplacement comme à l'ajout. Les types refusés sur une carte le
   restent. Une pièce de réunion garde ses règles : tout type s'ajoute, l'application n'ouvre que ceux de sa liste.
