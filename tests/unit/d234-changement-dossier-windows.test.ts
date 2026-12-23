@@ -29,7 +29,7 @@ import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, 
 import { dirname, join, relative, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { FOLDER_CHANGE } from '../../src/backend/modules/documents/folder';
+import { FOLDER_CHANGE } from '../../src/backend/shared/documents-copy';
 import type { Binding, DocumentsFolderRefusal } from '../../src/core/contracts/api/documents';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';

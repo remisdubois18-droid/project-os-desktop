@@ -1,16 +1,17 @@
 /**
- * Hôte du lecteur ONE en WebAssembly (Windows, décision D-57) : le module n'a aucun import et tourne dans un processus
- * séparé, détruit après chaque appel. Le moteur WebAssembly n'est PAS une frontière du système d'exploitation : le
- * confinement repose sur l'absence d'import dans le module (aucune fonction hôte), son plafond de mémoire écrit dans le
- * module, le délai tenu ici, le dossier privé, et — sous Node seulement (essais) — le modèle de permissions de Node ; dans
- * l'application, le processus utilitaire d'Electron n'applique pas ces options (SEC-02, docs/securite/SEC02_FUSIBLES.md).
- * Un défaut du moteur serait une évasion (docs/formats/LECTEUR_ONE.md, « Windows »).
+ * Hôte du lecteur ONE en WebAssembly (Windows, décision D-57) : le module n'a aucun import et tourne à part, dans une page ou un
+ * processus détruit après chaque appel. Le moteur WebAssembly n'est PAS une frontière du système d'exploitation : dans
+ * l'application, cette frontière est le bac à sable de la page (SAP-06, `src/main/sealed-page.ts`) ; sous Node (essais), le
+ * modèle de permissions de Node. S'y ajoutent l'absence d'import dans le module (aucune fonction hôte), son plafond de mémoire
+ * écrit dans le module et le délai (docs/formats/LECTEUR_ONE.md, « Windows »).
  * Aucun repli : un module absent, altéré ou invalide est refusé par l'appelant, jamais lu sans ces plafonds.
  */
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ONE_LIMITS } from '../../core/documents/one';
+import { checkOnePageResult, checkSealedOutcome, type OnePageInput } from '../../core/documents/sealed-readers';
+import { appIsPackaged } from '../app/packaged';
 import { readBoundedFile } from './bounded-file';
 import type { ExternalProcessResult } from './external-process';
 import { runNodeModule, type NodeProcessHost } from './node-process';
@@ -82,7 +83,7 @@ export function oneWasmModuleProblem(bytes: Uint8Array): string | null {
 }
 
 /**
- * Programme du processus hôte, écrit dans le dossier privé (même méthode que la passerelle XLSB). Entrée : octets de la
+ * Programme du processus hôte des essais sous Node, écrit dans le dossier privé (même lecture que `src/renderer/sealed/one-page.ts`). Entrée : octets de la
  * section dans `input.bin` du dossier privé ; sortie : JSON du module suivi d'une fin de ligne, comme le binaire natif ; code 0 (succès ou
  * capacités), 2 (refus structuré), 64 (appel inconnu), 66 (entrée trop grande), 70 (piège, erreur du moteur), 71 (module
  * refusé par la vérification des imports), 72 (réservation impossible). Les imports sont revérifiés avant toute
@@ -94,9 +95,7 @@ const path = require('node:path');
 const INPUT_MAX = ${ONE_LIMITS.inputBytes} + 1;
 const REQUIRED = ${JSON.stringify(ONE_WASM_EXPORTS)};
 const done = (code) => process.exit(code);
-// Équivalent de --disable-proto=throw, que le processus utilitaire d'Electron n'applique pas (SEC-02).
-delete Object.prototype.__proto__;
-// Entrée : fichier privé du dossier (un processus utilitaire d'Electron n'a pas d'entrée standard, SEC-02).
+// Entrée : fichier privé du dossier.
 async function input() {
   const file = path.join(__dirname, 'input.bin');
   const size = fs.statSync(file).size;
@@ -141,6 +140,30 @@ export interface OneWasmRun {
   timeoutMs?: number;
 }
 
+/**
+ * SAP-06 (audit du 21/12/2026) : lecture dans une page en bac à sable du processus principal (`src/main/received-file-hosts.ts`),
+ * installée par la partie locale au démarrage de l'application. Elle reçoit des octets, jamais un chemin ; son issue n'est pas
+ * sûre et elle est revérifiée ici. Absente (essais sous Node) : le processus séparé, sous le modèle de permissions de Node.
+ */
+export type OnePageReader = (input: OnePageInput, timeoutMs: number) => Promise<unknown>;
+let pageReader: OnePageReader | null = null;
+/** Installé une fois par la partie locale (`backend/process/service.ts`) ; `null` le retire. */
+export function registerOnePageReader(reader: OnePageReader | null): void {
+  pageReader = reader;
+}
+
+/** Issue de la page sous la forme rendue par un processus : mêmes codes, mêmes drapeaux, jamais un texte partiel. */
+async function runInPage(reader: OnePageReader, run: OneWasmRun): Promise<ExternalProcessResult> {
+  if (sha256(run.module) !== run.moduleSha256) throw new Error('Le module OneNote a changé.');
+  const closed = (over: Partial<ExternalProcessResult>): ExternalProcessResult => ({ code: null, stdout: '', stderr: '', timedOut: false, outputExceeded: false, ...over });
+  const outcome = checkSealedOutcome(await reader({ module: run.module, mode: run.mode, input: run.input ?? new Uint8Array(0) }, run.timeoutMs ?? ONE_LIMITS.timeoutMs));
+  if (!outcome.ok) return closed({ timedOut: outcome.reason === 'timeout' });
+  // Le retour à la ligne ajouté compte dans la borne, comme pour un processus.
+  const result = checkOnePageResult(outcome.value, ONE_LIMITS.outputBytes - 1);
+  if (!result) return closed({});
+  return closed({ code: result.code, stdout: result.output.byteLength ? `${Buffer.from(result.output).toString('utf8')}\n` : '' });
+}
+
 const ordinary = { noFollow: true, checkMtime: true };
 const refusal = (code: string): ExternalProcessResult => ({
   code: 2, stderr: '', timedOut: false, outputExceeded: false,
@@ -148,12 +171,14 @@ const refusal = (code: string): ExternalProcessResult => ({
 });
 
 /**
- * Un appel = un processus neuf, détruit à la fin : délai dépassé, sortie excessive ou piège du module sont des échecs
+ * Un appel = une page ou un processus neuf, détruit à la fin : délai dépassé, sortie excessive ou piège du module sont des échecs
  * fermés (code non nul ou drapeaux du résultat), jamais un texte partiel. Entrée de plus de 16 Mio + 1 : refus `INPUT_LIMIT`
  * sans lancer de processus.
  */
-export async function runOneWasm(run: OneWasmRun, host?: NodeProcessHost): Promise<ExternalProcessResult> {
+export async function runOneWasm(run: OneWasmRun, host?: NodeProcessHost, reader: OnePageReader | null = pageReader): Promise<ExternalProcessResult> {
   if (run.input && run.input.byteLength > ONE_LIMITS.inputBytes + 1) return refusal('INPUT_LIMIT');
+  if (reader) return runInPage(reader, run);
+  if (appIsPackaged()) throw new Error('Lecture isolée indisponible : jamais hors de la page en bac à sable (SAP-06).');
   const directory = mkdtempSync(join(tmpdir(), 'project-os-one-wasm-'));
   try {
     chmodSync(directory, 0o700);
@@ -167,10 +192,7 @@ export async function runOneWasm(run: OneWasmRun, host?: NodeProcessHost): Promi
     if (run.mode === '--read-section') writeFileSync(join(real, 'input.bin'), run.input ?? new Uint8Array(0), { flag: 'wx', mode: 0o400 });
     const env: NodeJS.ProcessEnv = { LANG: 'C.UTF-8', TZ: 'UTC' };
     if (process.platform === 'win32' && process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
-    // Processus séparé par l'hôte des processus Node (SEC-02 : `utilityProcess` dans l'application, sans le fusible
-    // RunAsNode). Les options de Node ci-dessous (modèle de permissions, mémoire) ne s'appliquent que sous Node (essais) :
-    // dans l'application, le confinement tient à l'absence d'import du module, à son plafond de mémoire, au délai et au
-    // dossier privé (docs/securite/SEC02_FUSIBLES.md).
+    // Essais sous Node : lecture du seul dossier privé, aucune écriture, ni processus enfant, ni thread, ni module natif.
     const execArgv = ['--permission', `--allow-fs-read=${real}`, '--max-old-space-size=256', '--disable-proto=throw', '--no-addons'];
     return await runNodeModule({
       modulePath: join(real, 'host.cjs'), args: [run.mode], execArgv, cwd: real, env, serviceName: 'Lecteur OneNote',

@@ -11,7 +11,7 @@
  * renommé après la transaction (`settleAsideFiles`), et le retrouve si sa suite revient.
  */
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync } from '../util/fs';
 import { join } from 'node:path';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { ensureFolderOf } from '../util/temp-files';

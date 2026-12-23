@@ -88,15 +88,13 @@ sources locales vérifiées. Les six fichiers préparés sont livrés dans
 Depuis le 2026-10-14, `npm run build` les prépare à chaque construction et le contrôle
 du paquet les exige.
 
-Exécution (revue du 2026-10-14, zone 4 ; reprise le 2026-12-11, audit SEC-02) : la conversion
-tourne dans un processus séparé lancé par `utilityProcess` d'Electron
-(`src/main/node-process-host.ts`, amorce `src/main/node-entry.ts`), sans recours à
-`ELECTRON_RUN_AS_NODE` : le fusible `RunAsNode` est **coupé**. Confinement : dossier de
-travail privé, environnement fixé, délai de 30 s et sorties bornées. Le modèle de
-permissions de Node (`--permission`) n'est appliqué que sous Node (essais) : un processus
-utilitaire d'Electron reçoit ces options mais ne les applique pas (essai du 2026-12-11 sur
-Electron 44.10.2, `git show 36ebb85d1:docs/securite/SEC02_FUSIBLES.md`). Aucun bac à sable du système (bwrap,
-AppContainer) n'est appliqué : limite consignée.
+Exécution (SAP-06, audit du 21/12/2026) : dans l'application, la conversion tourne dans une fenêtre
+cachée **en bac à sable** (`src/main/sealed-page.ts`, `src/main/received-file-hosts.ts`), sans Node, sans
+réseau et sans accès aux fichiers. Elle reçoit les octets du classeur, jamais un chemin, et rend des
+octets que la partie locale recontrôle. Délai de 30 s, mémoire plafonnée, aucun dossier de travail. Le
+moteur et `worker.mjs` ne sont servis à cette page que si leurs empreintes sont celles de l'application.
+Sous Node (essais), la même conversion tourne dans un processus séparé, sous le modèle de permissions
+de Node.
 
 Apache-2.0 permet l'intégration commerciale propriétaire sous réserve de conserver
 le texte de licence, les notices pertinentes et les indications de modifications

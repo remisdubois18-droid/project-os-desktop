@@ -4,7 +4,7 @@
  * un écran) ; le dossier réservé n'est jamais un lien ni un fichier. Aucune écriture ici pour l'état : `inspectReserved` lit,
  * et relève l'identité du dossier réservé que la liste recoupe après sa lecture (`reservedChanged`, D229-DOSSIER-RESERVE).
  */
-import { writeFileSync } from 'node:fs';
+import { writeFileSync } from '../../util/fs';
 import { join } from 'node:path';
 import type { ProjectFileDeposited } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';

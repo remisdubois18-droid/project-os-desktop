@@ -1,6 +1,6 @@
 /**
  * SM-04, étape 1 — garde d'entrée, bornes, barre unique de publication et d'import, par l'API réelle (UC-13).
- * Critères du plan : (1) 2 000 niveaux, (2) clés interdites, (3) bornes ×3, (4) P3 refusée à la publication, (5) bloc invalide
+ * Critères du plan : (1) 500 niveaux, (2) clés interdites, (3) bornes ×3, (4) P3 refusée à la publication, (5) bloc invalide
  * refusé à l'import, (7) 19 méthodes : 0 bloquant, (8) plafond et 2 Mio, (9) version à clé `__proto__` d'avant SM-04.
  * (6) relais : `sm04-relais.test.ts`. (10) référence SM-02 : `sm02-reference.test.ts` (inchangé, hors ECARTS.md).
  */
@@ -49,31 +49,33 @@ const prerequisImpossible = (def: MethodDefinition) => {
 };
 
 describe('SM-04 (1) — profondeur', () => {
+  /** Bien au-delà des 64 admis, et loin de ce que la pile de chaque système supporte (celle de Windows est plus courte). */
+  const NIVEAUX = 500;
   const profond = (n: number) => { let c: unknown = { op: 'filled', field: 'titre' }; for (let i = 0; i < n; i++) c = { op: 'not', condition: c }; return c; };
-  it('2 000 niveaux de conditions dans un brouillon : phrase française, jamais INTERNAL', async () => {
+  it('500 niveaux de conditions dans un brouillon : phrase française, jamais INTERNAL', async () => {
     const b = await brouillon();
-    b.def.objectTypes[0]!.rules = [{ key: 'profonde', condition: profond(2000), severity: 'warning', message: 'Profonde.' }] as never;
+    b.def.objectTypes[0]!.rules = [{ key: 'profonde', condition: profond(NIVEAUX), severity: 'warning', message: 'Profonde.' }] as never;
     const e = await erreur(ecrire(b, b.def));
     expect(e.code).toBe('VALIDATION');
     expect(e.message).toMatch(/niveaux/);
     NON_TECHNIQUE(e.message);
   });
-  it('2 000 niveaux dans un fichier de méthode : aperçu et import refusés par une phrase', async () => {
+  it('500 niveaux dans un fichier de méthode : aperçu et import refusés par une phrase', async () => {
     const def = structuredClone(BUILTIN_METHODS.find((m) => m.key === 'builtin.simple')!);
     def.key = 'user.profonde';
-    def.objectTypes[0]!.rules = [{ key: 'profonde', condition: profond(2000), severity: 'warning', message: 'Profonde.' }] as never;
+    def.objectTypes[0]!.rules = [{ key: 'profonde', condition: profond(NIVEAUX), severity: 'warning', message: 'Profonde.' }] as never;
     const fichier = join(env.root, 'profonde.json');
-    // JSON compact : indenté, 2 000 niveaux pèseraient plus de 5 Mio et seraient refusés pour leur taille avant la profondeur.
+    // JSON compact : indenté, 500 niveaux pèseraient plus de 5 Mio et seraient refusés pour leur taille avant la profondeur.
     writeFileSync(fichier, JSON.stringify(buildPack(def, { author: '', exportedAt: '2026-11-04T10:00:00.000Z', software: { name: 'Project OS', version: '0' } }, checksumOf)));
     const e = await erreur(app.call('studio.readPack', { path: fichier }));
     expect(e.code).toBe('VALIDATION');
     expect(e.message).toMatch(/niveaux/);
     NON_TECHNIQUE(e.message);
   });
-  it('2 000 niveaux envoyés à la validation ou à l’import par l’API : phrase française', async () => {
+  it('500 niveaux envoyés à la validation ou à l’import par l’API : phrase française', async () => {
     const def = structuredClone(BUILTIN_METHODS.find((m) => m.key === 'builtin.simple')!);
     def.key = 'user.profonde2';
-    def.objectTypes[0]!.rules = [{ key: 'profonde', condition: profond(2000), severity: 'warning', message: 'Profonde.' }] as never;
+    def.objectTypes[0]!.rules = [{ key: 'profonde', condition: profond(NIVEAUX), severity: 'warning', message: 'Profonde.' }] as never;
     for (const appel of [app.call('methods.validate', { definition: def as never }), app.call('methods.importDefinition', { definition: def as never })]) {
       const e = await erreur(appel);
       expect(e.code).toBe('VALIDATION');

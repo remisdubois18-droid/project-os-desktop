@@ -217,9 +217,10 @@ describe('pièces jointes', () => {
     await addToCard('plan.txt', 'plan');
     await move();
     await addToMeeting('ordre.txt', 'ordre');
-    const marks = pieces().filter((n) => n.endsWith(':Zone.Identifier'));
-    expect(marks).toHaveLength(2);
-    for (const m of marks) expect(readFileSync(join(folder, 'Pièces jointes', m), 'utf8')).toContain('ZoneId=3');
+    // Sous Windows, la marque est un flux du fichier : la liste du dossier ne la montre pas.
+    const posees = pieces().filter((n) => !n.endsWith(':Zone.Identifier'));
+    expect(posees).toHaveLength(2);
+    for (const n of posees) expect(readFileSync(join(folder, 'Pièces jointes', `${n}:Zone.Identifier`), 'utf8')).toContain('ZoneId=3');
   });
 
   it('coupure pendant la copie, à chaque étape : rien n’a bougé, puis le déplacement se reprend', async () => {
