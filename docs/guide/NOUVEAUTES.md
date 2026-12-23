@@ -585,6 +585,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
 - La clé de secours imprimée ouvre aussi les sauvegardes faites après sa création, même sur un ordinateur neuf. Gardez la feuille loin
   des sauvegardes : qui trouve les deux peut tout lire.
+- Les mêmes mots partout. « Espace de travail » s’écrit en entier : c’est le dossier de votre PC qui contient tous vos projets. Les huit
+  parties du menu d’un projet s’appellent des volets. « Exporter le dossier d’un projet » devient « Exporter une archive du projet (à lire) ».
+  Rien ne change dans vos données ni dans les fichiers déjà exportés. Le guide répond à « Où sont mes données ? ».
 
 ## 0.9.0
 
