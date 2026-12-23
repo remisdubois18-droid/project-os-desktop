@@ -60,6 +60,7 @@ export const BUILTIN_METHODS: readonly MethodDefinition[] = [
   phasesMethod_1_3_0,
   phasesMethod_1_0_0,
   blankMethod,
+  blankMethod_1_1_0,
   blankMethod_1_0_0,
   boardMethod_1_0_0,
   boardMethod_1_2_0,
