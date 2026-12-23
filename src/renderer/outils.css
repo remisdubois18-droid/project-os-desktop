@@ -80,3 +80,9 @@
   .timeline-late-tail { border: 1px solid CanvasText; }
   .calendar-mode .btn[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* ---------- Documents (D-516) ---------- */
+/* Documents : la colonne des gestes et des fichiers sans cadre ; un seul bouton plein. */
+.documents-list { padding: 0; border: 0; box-shadow: none; background: transparent; }
+.documents-list .btn-secondary:not(:disabled) { border-color: transparent; background: var(--surface-2); box-shadow: none; }
+.documents-list .btn-secondary:not(:disabled):hover { background: var(--sidebar-active); }

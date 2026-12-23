@@ -9,11 +9,11 @@ Rubrique **Vue d’ensemble** (partie **Portefeuille**, en tête du menu : la pa
 autres vues — **Dépendances**, **Charge partagée**, **Feuille de route**, **Priorités**, **Programmes**, **Arbitrages** — se
 choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène. La synthèse
 **Priorités par projet** vient en premier — une ligne
-par projet, cinq colonnes (Projet, Avancement, En retard, Blocages, Prochain jalon) pour repérer une décision sans
-lire douze colonnes. **Chaque valeur ouvre le projet source** sur le bon onglet.
+par projet, cinq colonnes (Projet avec son étape, Avancement avec une barre, Blocages, En retard, Prochain jalon) pour repérer
+une décision sans lire douze colonnes. Les projets qui ont le plus de blocages viennent d’abord, puis ceux qui ont le plus de retards. **Chaque valeur ouvre le projet source** sur le bon onglet.
 
-Au-dessus du tableau, une **recherche** (nom ou code de projet) et des **filtres par signal** — En retard, Éléments
-bloqués, Décisions en attente, Jalon dépassé, Dépassement de budget, Dépendances en conflit, chacun avec le nombre de
+Au-dessus du tableau, une **recherche** (nom ou code de projet) et des **filtres par signal** — Éléments bloqués, En
+retard, Décisions en attente, Jalon dépassé, Dépassement de budget, Dépendances en conflit, chacun avec le nombre de
 projets concernés ; seuls les signaux présents sur au moins un projet sont proposés — restreignent l’affichage sans rien modifier. Le compteur reste explicite (« 3 projets affichés
 sur 12 ») et **Réinitialiser**, montré dès qu’un filtre est posé, rend la liste entière. Le détail complet (méthode, étape, risques, budget,
 dépendances, activité — une ligne par projet, douze colonnes) est replié sous **Détails par projet**, dont le titre dit combien de projets sont à surveiller ou en difficulté ; la recherche
@@ -26,7 +26,7 @@ cette marque ne change pas le filtre « Dépassement de budget ».
 
 ![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
 
-**Graphique d’avancement.** Entre la barre de recherche et la synthèse, dès qu’un projet affiché a commencé (part terminée
+**Graphique d’avancement.** Sous le tableau, replié sous **Avancement par projet, en graphique**, dès qu’un projet du portefeuille a commencé (part terminée
 au-dessus de 0 %), des barres horizontales montrent la part terminée de chaque projet affiché (en pour cent) : la recherche et les filtres s’y appliquent comme à la synthèse. Un
 projet dont l’avancement est sans objet, ou qui n’a encore aucun objet de travail, n’a pas de barre (jamais « 0 % ») et
 reste nommé dans **Voir les données du graphique**, avec la raison. Aucun montant n’y figure : les projets peuvent avoir
@@ -60,7 +60,7 @@ commandé ») et écrit « — » sans marque. Le graphique d’avancement n’e
 dossier de l’Espace de travail.
 
 **Imprimer**, à côté, imprime la vue « Projets à surveiller » telle qu’elle est affichée (recherche et filtres compris, graphique
-d’avancement compris) par la fenêtre d’impression de votre système, sous le titre « Indicateurs du portefeuille » : le
+d’avancement compris, même replié) par la fenêtre d’impression de votre système, sous le titre « Indicateurs du portefeuille » : le
 menu, la barre du portefeuille et les boutons ne sortent pas.
 
 **Météo.** Dans « Détails par projet », la colonne **Météo**, juste après « Projet », montre la météo du dernier point

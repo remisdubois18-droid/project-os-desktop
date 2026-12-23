@@ -78,12 +78,17 @@ disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout f
 
 À l’ouverture d’un Espace de travail — y compris au démarrage, quand l’application rouvre le dernier Espace de travail utilisé — vous
 arrivez dans la partie **Ma journée**, sur **Mon travail** (toujours le même écran d’arrivée). Cet
-écran réunit, en une colonne, ce qui demande votre attention dans vos projets actifs. En tête,
-**À faire aujourd’hui** : les éléments en retard d’abord (marqués « En retard »), puis ceux à rendre le jour même ; juste
-dessous, **Plus tard cette semaine** donne la suite des sept jours, par date. Dans ces listes, le code du projet précède la
-référence (« SIRH · A-3 ») ; sans code, c’est le nom du projet. En dessous ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
+écran réunit ce qui demande votre attention dans vos projets actifs. En tête, la date et trois nombres au plus : ce qui
+est bloqué, en retard, à rendre aujourd’hui. Dessous, les **sept prochains jours** en cases, avec leurs échéances, leurs
+réunions et vos jours non travaillés ; cliquez un jour pour voir ce qui y tombe. Puis, en rouge avec une main, **ce qui est
+bloqué** : le projet, depuis quand, et le motif s’il a été écrit.
+
+**À faire aujourd’hui** vient ensuite : les éléments en retard, du plus ancien au plus récent, avec leur nombre de jours, puis
+ceux à rendre le jour même. Un élément bloqué n’y est pas répété. Juste dessous, **Plus tard cette semaine** donne la suite des sept jours, par date. Dans ces listes, le code du projet précède la
+référence (« SIRH · A-3 ») ; sans code, c’est le nom du projet. À droite (en dessous dans une petite fenêtre) ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
 **Décisions à prendre**, **Jalons à surveiller** et **Propositions à valider** (les propositions viennent des réunions,
-des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)). Quand rien ne demande votre attention,
+des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)). **Mes projets** ferme la colonne : pour chaque projet
+actif, les éléments terminés, une barre, les blocages et les retards. Quand rien ne demande votre attention,
 une seule phrase le dit.
 Chaque ligne citée ouvre l’élément dans son projet. Un projet qui n’a pas pu
 être lu en entier est signalé en bas de page.
@@ -100,10 +105,11 @@ projet** ; ensuite, un nouveau projet se crée depuis Portefeuille › **Projets
 
 Le bouton **Personnaliser** de « Mon travail » ouvre une section où chaque famille peut être retirée (case à cocher) ou
 réordonnée (**↑** / **↓**) ; **Enregistrer la disposition** applique, **Revenir au modèle** restaure la disposition
-fournie. « À faire aujourd’hui : en retard » et « À faire aujourd’hui : cette semaine » règlent ces deux familles,
-affichées ensemble à la place de la première des deux.
+fournie. « À faire aujourd’hui : bloqué et en retard » et « À faire aujourd’hui : cette semaine » règlent ces deux familles,
+affichées ensemble. Une famille retirée n’est plus comptée dans les cases des sept jours. « Mes projets » se retire et se déplace
+de même. **À faire aujourd’hui** reste toujours à gauche, quel que soit son rang.
 
-Quand une liste dépasse douze lignes, elle n’en affiche que douze et propose **Voir les N éléments** : un dialogue
+Une liste montre douze lignes au plus (trois pour les blocages) et propose **Voir les N éléments** : un dialogue
 liste alors **tous** les éléments de la catégorie, avec le périmètre rappelé en haut. Vous pouvez **rechercher**
 (par référence, titre ou nom de projet), **filtrer par projet**, puis **Réinitialiser les filtres**. Le total est
 toujours lisible : « 25 éléments » sans filtre, « 12 éléments affichés sur 25 » avec un filtre. Une recherche sans
@@ -261,7 +267,7 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
 
 ## Créer un premier projet
 
-1. **Nouveau projet** (en haut de « Mon travail », ou de la rubrique **Projets** de la partie **Portefeuille** ; ou **Créer mon
+1. **Nouveau projet** (en haut de la rubrique **Projets** de la partie **Portefeuille** ; ou **Créer mon
    premier projet** tant qu’aucun projet n’existe).
 2. Choisissez une méthode (**Méthode simple** est présélectionnée). Chaque méthode est présentée en une phrase ; **Voir le
    détail**, sous la méthode choisie, dit ce qu’elle contient (types d’éléments, vues, étapes). Méthodes fournies :

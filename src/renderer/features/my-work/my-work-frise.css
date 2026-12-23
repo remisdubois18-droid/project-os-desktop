@@ -1,0 +1,84 @@
+@layer apparence {
+/* « Mon travail » de l'apparence « Frise » (D-516) : elle remplace le dessin commun des cartes et des boutons (couche « apparence »). */
+
+/* Tête : on salue, on dit le jour ; le nom de la page reste écrit au-dessus, en petit. */
+.my-work-header { align-items: flex-end; margin-bottom: 12px; }
+.my-work-header h1 { margin: 0; color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
+.my-work-header .my-work-hello { margin: 0; color: var(--text); font-size: var(--size-page); font-weight: var(--weight-strong); line-height: 1.25; letter-spacing: -0.015em; }
+.my-work-header .my-work-date { margin: 2px 0 0; }
+.my-work-date::first-letter, .my-work-day-name::first-letter, .my-work-day-panel h2::first-letter, .my-work-when::first-letter { text-transform: uppercase; }
+.my-work-scope { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--surface-2); }
+.my-work-scope .btn { min-height: 28px; border-color: transparent; border-radius: 7px; background: transparent; color: var(--text-2); font-weight: var(--weight-normal); box-shadow: none; }
+.my-work-scope .btn[aria-pressed='true'] { background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); color: var(--text); font-weight: var(--weight-strong); }
+
+/* Trois nombres au plus : bloqué, en retard, à rendre aujourd'hui. */
+.my-work-summary { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 16px; font-weight: var(--weight-medium); }
+.my-work-summary > span { display: inline-flex; align-items: center; gap: 6px; }
+:is(.my-work-summary, .my-work-project-state) .is-blocked { color: var(--danger); }
+:is(.my-work-summary, .my-work-project-state) .is-late { color: var(--warning); }
+
+/* Les sept jours. */
+.my-work-week { margin-bottom: 16px; container: semaine / inline-size; }
+.my-work-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.my-work-days > li { display: grid; }
+.my-work-day { display: grid; grid-template-rows: auto auto 1fr; justify-items: start; align-content: start; gap: 1px; min-height: 92px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: transparent; color: var(--text-2); font-family: inherit; font-size: var(--size-small); text-align: left; }
+button.my-work-day { cursor: pointer; }
+.my-work-day-number { color: var(--text); font-size: var(--size-title); font-weight: var(--weight-strong); line-height: 1.2; }
+.my-work-day-parts { display: grid; margin-top: 2px; }
+.my-work-day.is-today { border-color: transparent; background: var(--primary-soft); }
+.my-work-day.is-today :is(.my-work-day-name, .my-work-day-number) { color: var(--primary); }
+.my-work-day.is-off:not(.is-today) { border-color: transparent; background: var(--surface-2); }
+.my-work-days button.my-work-day:is(:hover, [aria-expanded='true']) { border-color: var(--border-strong); }
+.my-work-day-off { color: var(--muted); }
+.my-work-day-panel { margin-top: 8px; padding: 12px 16px 4px; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.my-work-day-panel h2 { margin: 0 0 8px; font-size: var(--size-body); }
+@container semaine (max-width: 700px) {
+  .my-work-days { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .my-work-day { min-height: 0; }
+}
+
+/* Ce qui est bloqué : la seule surface rouge de l'écran. */
+.my-work-blocked { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; margin-bottom: 20px; padding: 14px 18px; border-radius: var(--radius-lg); background: var(--danger-soft); }
+.my-work-blocked-sign { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius); background: var(--danger); color: var(--surface); }
+.my-work-blocked h2 { margin: 0 0 4px; color: var(--danger); font-size: var(--size-body); }
+.my-work-blocked-line { display: grid; gap: 1px; padding: 4px 0; color: var(--text-2); }
+.my-work-blocked-line .link-button { justify-self: start; color: var(--text); font-size: var(--size-lead); font-weight: var(--weight-strong); text-align: left; }
+.my-work-blocked-line .link-button:hover { color: var(--danger); }
+.my-work-blocked-line .ref { padding: 0; background: transparent; color: var(--text-2); font-family: inherit; font-size: var(--size-small); font-weight: var(--weight-normal); }
+.my-work-blocked-reason { color: var(--text); }
+
+/* Deux colonnes : à faire, puis le reste ; une seule quand la place manque. */
+.my-work { container: travail / inline-size; }
+.my-work-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 40px; }
+.my-work-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; min-width: 0; }
+.my-work-side .cockpit-card { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.my-work-side .cockpit-card h2 { margin: 0 0 4px; font-size: var(--size-lead); }
+@container travail (min-width: 900px) {
+  .my-work-grid:has(> .my-work-main) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  .my-work-grid:not(:has(> .my-work-main)) > .my-work-side { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
+}
+
+/* Une ligne par élément, séparée par un trait ; ce qui compte (jours de retard, jour) au bout. */
+:is(.my-work-grid, .my-work-day-panel) .cockpit-list { gap: 0; }
+:is(.my-work-grid, .my-work-day-panel) .cockpit-entry { gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+:is(.my-work-grid, .my-work-day-panel) .cockpit-entry > .link-button { justify-self: start; color: var(--text); font-weight: var(--weight-medium); text-align: left; }
+:is(.my-work-grid, .my-work-day-panel) .cockpit-entry > .link-button:hover { color: var(--primary); }
+:is(.my-work-grid, .my-work-day-panel) .cockpit-entry .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+.my-work-grid .cockpit-entry:has(> :is(.my-work-late, .my-work-when)) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.my-work-grid :is(.my-work-late, .my-work-when) { position: relative; grid-area: 1 / 2 / 3 / 3; font-weight: var(--weight-medium); white-space: nowrap; }
+.my-work-late { color: var(--warning); }
+.my-work-when { color: var(--text-2); }
+
+/* Mes projets : le nom, où il en est, la barre, puis ce qui coince. */
+.my-work-projects > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.my-work-projects .link-button { justify-self: start; color: var(--text); font-weight: var(--weight-medium); text-align: left; }
+.my-work-projects .link-button:hover { color: var(--primary); }
+.my-work-projects > li > :is(.progress-line, .my-work-project-state) { grid-column: 1 / -1; }
+.my-work-project-state > span { display: inline-flex; align-items: center; gap: 4px; }
+.my-work-project-state { display: flex; gap: 12px; font-weight: var(--weight-medium); }
+
+@media (forced-colors: active) {
+  .my-work-day, .my-work-blocked { border: 1px solid CanvasText; }
+  .my-work-scope .btn[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+}

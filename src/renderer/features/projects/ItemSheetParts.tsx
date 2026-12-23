@@ -11,7 +11,9 @@ import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
 import { KanbanLabelChips } from './views/KanbanLabelChips';
 import { KanbanLabelsDialog } from './views/KanbanLabelsDialog';
-import { daysInState } from './views/use-blocked-since';
+import { blockedReason } from './views/use-blocked-since';
+
+export { blockedReason };
 
 /** Titre : un champ qui revient à la ligne quand le texte est long. Entrée enregistre (ou crée) ; un retour à la ligne collé devient une espace. */
 export function ItemTitleField({ value, onChange, onEnter, ...rest }: { id: string; value: string; onChange: (value: string) => void; onEnter: () => void; disabled: boolean; 'aria-labelledby'?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }) {
@@ -21,14 +23,6 @@ export function ItemTitleField({ value, onChange, onEnter, ...rest }: { id: stri
     onEnter();
   };
   return <textarea {...rest} className="item-title-field" form="item-form" rows={1} value={value} onChange={(e) => onChange(e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))} onKeyDown={onKeyDown} maxLength={500} required data-autofocus />;
-}
-
-/** Motif écrit au passage dans le statut actuel, s'il y en a un, et depuis combien de jours. */
-export function blockedReason(item: Pick<Item, 'id' | 'state'>, events: readonly HistoryEvent[], today: string): { text: string | null; at: string | null; days: number | null } {
-  const last = events.filter((e) => e.action === 'transitioned' && e.entityId === item.id).sort((a, b) => b.seq - a.seq)[0];
-  if (!last || last.changes[0]?.after !== item.state) return { text: null, at: null, days: null };
-  const data = last.data as { comment?: string; derogation?: { reason: string } } | null;
-  return { text: data?.comment ?? data?.derogation?.reason ?? null, at: last.at, days: daysInState([item], events, today).get(item.id) ?? null };
 }
 
 /** `events` absent (historique non lu) ou passage introuvable : le motif n'est pas connu, rien n'est affirmé. */

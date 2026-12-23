@@ -18,7 +18,9 @@ import { Button, formatDateTime } from '../../components/ui';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
 import { FoldAlerts } from '../../components/fold-alerts';
-import { ProgressChart } from './ProgressChart';
+import { anyProgress, ProgressChart } from './ProgressChart';
+import { ProgressBar } from '../../components/progress-bar';
+import './portfolio-frise.css';
 import { groupTotals, matchesGroups, NO_GROUP } from '../../../core/portfolio/programs';
 // BAO-7, étape 3 (CH-259, ajout) : colonne « Météo » de « Détails par projet » (lecture et cellule : fichier de BAO-7).
 import { PortfolioWeatherCell, usePortfolioWeather, weatherAlertsOf, type PortfolioWeatherData } from './PortfolioWeather';
@@ -36,7 +38,10 @@ function CountLink({ row, k, one, many }: { row: PortfolioProjectRow; k: 'overdu
       ind={row[k]}
       render={(items) => (
         <SourceLink projectId={row.projectId} tab={row.tabs[k]} label={`${plural(items.length, one, many)} — ouvrir le projet ${row.name}`} title={items.length ? refsTitle(row, items) : undefined} testId={k}>
-          <span className={!items.length ? '' : k === 'overdue' ? 'text-warning' : 'portfolio-alert'}>{items.length}</span>
+          <span className={`portfolio-count ${!items.length ? 'is-none' : k === 'overdue' ? 'is-late' : k === 'blocked' ? 'is-blocked' : ''}`}>
+            {items.length > 0 && k === 'blocked' && <Sign kind="blocked" />}
+            {items.length}
+          </span>
         </SourceLink>
       )}
     />
@@ -58,8 +63,9 @@ export interface PriorityFilterDef {
 const signalCount = (ind: Indicator<unknown[]>): number => (ind.applicable ? ind.value.length : 0);
 
 export const PRIORITY_FILTERS: readonly PriorityFilterDef[] = [
-  { key: 'overdue', label: 'En retard', active: (r) => signalCount(r.overdue) > 0 },
+  // Un blocage passe avant un retard (D-513).
   { key: 'blocked', label: 'Éléments bloqués', active: (r) => signalCount(r.blocked) > 0 },
+  { key: 'overdue', label: 'En retard', active: (r) => signalCount(r.overdue) > 0 },
   { key: 'pendingDecisions', label: 'Décisions en attente', active: (r) => signalCount(r.pendingDecisions) > 0 },
   { key: 'lateMilestone', label: 'Jalon dépassé', active: (r) => r.nextMilestone.applicable && r.nextMilestone.value?.late === true },
   { key: 'budgetOverrun', label: 'Dépassement de budget', active: (r) => r.budget.applicable && r.budget.value.overrun },
@@ -82,7 +88,12 @@ export function offeredPriorityFilters(rows: readonly PortfolioProjectRow[], fil
   return PRIORITY_FILTERS.filter((f) => filters.has(f.key) || rows.some(f.active));
 }
 
-/** Ligne de la synthèse : projet, avancement, retards, blocages, prochain jalon. */
+/** Projets par gravité (D-516) : blocages, puis retards ; à égalité, l'ordre reçu. La liste passée n'est pas modifiée. */
+export function bySeverity(rows: readonly PortfolioProjectRow[]): PortfolioProjectRow[] {
+  return [...rows].sort((a, b) => signalCount(b.blocked) - signalCount(a.blocked) || signalCount(b.overdue) - signalCount(a.overdue));
+}
+
+/** Ligne de la synthèse : projet et étape, avancement, blocages, retards, prochain jalon. */
 function PriorityRow({ row }: { row: PortfolioProjectRow }) {
   const open = useOpenProject();
   const decisions = row.pendingDecisions.applicable ? row.pendingDecisions.value : [];
@@ -93,9 +104,10 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
           {row.code ? `${row.code} — ` : ''}
           {row.name}
         </button>
+        {row.phase.applicable && <span className="portfolio-code">Étape : {row.phase.value.label}</span>}
         {row.status !== 'active' && <span className="portfolio-flag">{row.status === 'closed' ? 'Clôturé' : 'Archivé'}</span>}
       </th>
-      <td>
+      <td className="portfolio-progress">
         <Cell
           ind={row.progress}
           render={(p) => (
@@ -111,9 +123,7 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
             </SourceLink>
           )}
         />
-      </td>
-      <td className="portfolio-num">
-        <CountLink row={row} k="overdue" one="élément en retard" many="éléments en retard" />
+        {row.progress.applicable && row.progress.value.counted > 0 && <ProgressBar done={row.progress.value.done} counted={row.progress.value.counted} />}
       </td>
       <td className="portfolio-num">
         <CountLink row={row} k="blocked" one="élément bloqué" many="éléments bloqués" />
@@ -136,6 +146,9 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
             </SourceLink>
           )}
         </div>
+      </td>
+      <td className="portfolio-num">
+        <CountLink row={row} k="overdue" one="élément en retard" many="éléments en retard" />
       </td>
       <td>
         <Cell
@@ -333,7 +346,7 @@ export function IndicatorsPanel({
   const [direction, setDirection] = useState<string | undefined>(undefined);
   const programChoices = groupTotals(data.rows, 'program');
   const directionChoices = groupTotals(data.rows, 'direction');
-  const shown = filterProjects(data.rows, query, filters).filter((r) => matchesGroups(r, { program, direction }));
+  const shown = bySeverity(filterProjects(data.rows, query, filters).filter((r) => matchesGroups(r, { program, direction })));
   // BAO-16 (ajout) : la page lit les projets affichés par ce rappel ; la clé ne change que si la liste change.
   const shownKey = shown.map((r) => r.projectId).join(',');
   useEffect(() => {
@@ -398,8 +411,10 @@ export function IndicatorsPanel({
         <fieldset className="portfolio-filters">
           <legend className="sr-only">Filtrer par indicateur</legend>
           {offeredFilters.map((f) => (
-            <label key={f.key} className="portfolio-filter">
+            <label key={f.key} className="portfolio-filter" data-tone={f.key === 'blocked' ? 'blocked' : f.key === 'overdue' ? 'late' : undefined}>
               <input type="checkbox" checked={filters.has(f.key)} onChange={() => toggle(f.key)} data-filter={f.key} />
+              {f.key === 'blocked' && <Sign kind="blocked" />}
+              {f.key === 'overdue' && <Sign kind="late" />}
               {f.label} <span className="muted">({data.rows.filter(f.active).length})</span>
             </label>
           ))}
@@ -414,9 +429,8 @@ export function IndicatorsPanel({
           {filtering ? `${plural(shown.length, 'projet affiché', 'projets affichés')} sur ${data.rows.length}` : plural(shown.length, 'projet', 'projets')}
         </span>
       </div>
-      <ProgressChart rows={shown} all={data.rows} />
       <section aria-labelledby="portfolio-priorites-title">
-        <h2 id="portfolio-priorites-title">Priorités par projet</h2>
+        <h2 id="portfolio-priorites-title" className="sr-only">Priorités par projet</h2>
         {data.rows.length === 0 ? (
           <p className="muted">Aucun projet retenu par le filtre.</p>
         ) : shown.length === 0 ? (
@@ -429,8 +443,8 @@ export function IndicatorsPanel({
                 <tr>
                   <th scope="col">Projet</th>
                   <th scope="col">Avancement</th>
-                  <th scope="col" className="portfolio-num">En retard</th>
                   <th scope="col" className="portfolio-num">Blocages</th>
+                  <th scope="col" className="portfolio-num">En retard</th>
                   <th scope="col">Prochain jalon</th>
                 </tr>
               </thead>
@@ -443,6 +457,13 @@ export function IndicatorsPanel({
           </div>
         )}
       </section>
+      {/* D-516 : le tableau dessine déjà l'avancement ; le graphique, qui compare les projets, s'ouvre à la demande. */}
+      {shown.length > 0 && anyProgress(data.rows) && (
+        <details className="portfolio-details-panel">
+          <summary>Avancement par projet, en graphique</summary>
+          <ProgressChart rows={shown} all={data.rows} />
+        </details>
+      )}
       {shown.length > 0 && (
         <details className="portfolio-details-panel">
           <summary>

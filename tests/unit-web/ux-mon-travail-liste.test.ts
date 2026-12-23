@@ -146,7 +146,7 @@ describe('encarts tronqués : « Voir les N éléments » (C04)', () => {
     expect(html.match(/Voir les 25 éléments/g)).toHaveLength(2);
     // L'annonce textuelle du surplus (« … et N autres ») est remplacée par l'accès direct.
     expect(html).not.toContain('… et');
-    expect(html).not.toContain('autres');
+    expect(html).not.toMatch(/et \d+ autres/);
   });
 
   it('réunions de la semaine : jamais tronquées, toutes rendues, aucun bouton', () => {
