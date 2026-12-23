@@ -13,6 +13,6 @@ export function PeopleListProvider({ children }: { children: ReactNode }) {
   const base = usePeople();
   const list = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
-  const people = useMemo(() => withPeopleList(base, list.error ? null : list.data), [base, list.data, list.error]);
+  const people = useMemo(() => withPeopleList(base, list.failed ? null : list.data), [base, list.data, list.failed]);
   return <PeopleContext.Provider value={people}>{children}</PeopleContext.Provider>;
 }

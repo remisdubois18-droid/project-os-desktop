@@ -6,43 +6,29 @@
  */
 import { useState } from 'react';
 import type { DueOccurrenceRecord } from '../../../../core/contracts/api/automations';
-import type { Checklist } from '../../../../core/contracts/api/checklists';
-import type { CommentThread } from '../../../../core/contracts/api/comments';
-import type { Item } from '../../../../core/contracts/entities';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { useQuery } from '../../../api/hooks';
 import { call } from '../../../api/client';
-import { Button, Modal } from '../../../components/ui';
+import { Button, ErrorBanner, Modal } from '../../../components/ui';
 import { DUE_PREVIOUS_CLOSE, DUE_PREVIOUS_NONE, DUE_PREVIOUS_OPEN, DUE_PREVIOUS_READ_ONLY, DUE_PREVIOUS_RESTORED, previousLink } from './automation-due-messages';
 import './automation.css';
 
-interface Detail {
-  item: Item | null;
-  comments: CommentThread | null;
-  checklist: Checklist | null;
-}
-
-async function readOccurrence(_projectId: string, cardId: string): Promise<Detail> {
-  const item = await call('items.get', { id: cardId }).catch(() => null);
-  const comments = item ? await call('comment.list', { itemId: cardId }).catch(() => null) : null;
-  const checklist = item ? await call('checklist.list', { itemId: cardId }).catch(() => null) : null;
-  return { item, comments, checklist };
-}
-
-function OccurrenceBody({ projectId, o }: { projectId: string; o: DueOccurrenceRecord }) {
-  const q = useQuery(() => readOccurrence(projectId, o.cardId), [projectId, o.cardId]);
-  const d = q.data;
-  if (!d) return <p className="small muted">…</p>;
-  if (!d.item) return <p className="small muted">Cette occurrence n’a pas pu être lue.</p>;
-  const comments = (d.comments?.comments ?? []).filter((c) => c.deletedAt === null);
-  const entries = d.checklist?.entries ?? [];
+function OccurrenceBody({ o }: { o: DueOccurrenceRecord }) {
+  const item = useQuery(() => call('items.get', { id: o.cardId }), [o.cardId]);
+  // Lues à part : des commentaires ou des cases non lus (dits par l'encart de la fenêtre) ne cachent pas l'occurrence.
+  const thread = useQuery(() => call('comment.list', { itemId: o.cardId }), [o.cardId]);
+  const checklist = useQuery(() => call('checklist.list', { itemId: o.cardId }), [o.cardId]);
+  if (item.error) return <ErrorBanner error={item.error} title="Cette occurrence n’a pas pu être lue." />;
+  if (!item.data || thread.loading || checklist.loading) return <p className="small muted">…</p>;
+  const comments = (thread.data?.comments ?? []).filter((c) => c.deletedAt === null);
+  const entries = checklist.data?.entries ?? [];
   return (
     <div className="due-occurrence-body" data-testid="due-occurrence-body">
       <p className="small">
-        <strong>{d.item.title}</strong> — échéance {formatDateFr(o.dueOn)}
+        <strong>{item.data.title}</strong> — échéance {formatDateFr(o.dueOn)}
       </p>
-      {comments.length === 0 ? <p className="small muted">Aucun commentaire.</p> : (
+      {comments.length === 0 ? !thread.failed && <p className="small muted">Aucun commentaire.</p> : (
         <ul className="due-occurrence-comments">
           {comments.map((c) => (
             <li key={c.id} className="small">
@@ -66,7 +52,7 @@ function OccurrenceBody({ projectId, o }: { projectId: string; o: DueOccurrenceR
   );
 }
 
-export function DueOccurrencesDialog({ projectId, unit, occurrences, onClose }: { projectId: string; unit: RepeatUnit; occurrences: DueOccurrenceRecord[]; onClose: () => void }) {
+export function DueOccurrencesDialog({ unit, occurrences, onClose }: { unit: RepeatUnit; occurrences: DueOccurrenceRecord[]; onClose: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <Modal title={previousLink(unit)} onClose={onClose}>
@@ -83,7 +69,7 @@ export function DueOccurrencesDialog({ projectId, unit, occurrences, onClose }: 
               <Button size="sm" aria-expanded={openId === o.id} onClick={() => setOpenId(openId === o.id ? null : o.id)} aria-label={`${DUE_PREVIOUS_OPEN} : ${formatDateFr(o.dueOn)}`}>
                 {DUE_PREVIOUS_OPEN}
               </Button>
-              {openId === o.id && <OccurrenceBody projectId={projectId} o={o} />}
+              {openId === o.id && <OccurrenceBody o={o} />}
             </li>
           ))}
         </ul>

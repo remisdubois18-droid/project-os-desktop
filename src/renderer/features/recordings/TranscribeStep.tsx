@@ -43,6 +43,8 @@ export interface TranscribeViewProps {
   showEngine: boolean;
   engine: EngineView;
   choices: Choice[];
+  /** Moteur ou connexions non lus : jamais « Aucun moteur activé ». */
+  unread?: boolean;
   choiceId: string;
   language: string;
   duration: DurationNote;
@@ -94,7 +96,7 @@ export function TranscribeView(p: TranscribeViewProps) {
       )}
       {p.showEngine && <EngineStatusView view={p.engine} />}
       {p.choices.length === 0 ? (
-        <p className="small muted">Aucun moteur de transcription activé pour l’instant. La transcription reste facultative.</p>
+        <p className="small muted">{p.unread ? 'Le moteur de transcription n’a pas pu être lu.' : 'Aucun moteur de transcription activé pour l’instant. La transcription reste facultative.'}</p>
       ) : (
         <>
           <div className="recordings-row">
@@ -468,6 +470,7 @@ export function TranscribeStep({
         showEngine={showEngine && !engineQ.loading}
         engine={view}
         choices={choices}
+        unread={(engineQ.failed && !engineQ.data) || (configsQ.failed && !configsQ.data)}
         choiceId={choice?.id ?? ''}
         language={language}
         duration={duration}

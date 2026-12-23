@@ -112,7 +112,7 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
   return {
     canSet: !a.readOnly && !copy && q.data !== undefined,
     rows,
-    ready: copy || q.data !== undefined || q.error !== null,
+    ready: copy || q.data !== undefined || q.failed,
     busy: (id) => id in wanted,
     errorOf: (id) => errors[id] ?? null,
     set,

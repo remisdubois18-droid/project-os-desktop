@@ -163,15 +163,6 @@ const readMarks = (projectId: string, itemId?: string): Promise<FillMark[]> => c
 /** Dit une lecture des marques en échec, jamais « aucun champ rempli ». */
 const MarksUnread = () => <p className="small providers-error">Les champs remplis par l’assistant n’ont pas pu être lus.</p>;
 
-/** Une lecture en échec ne montre pas le formulaire : l'assistant est facultatif, la fiche reste comme sans connexion. */
-async function readConfigs(): Promise<ProviderConfig[]> {
-  try {
-    return await call('providers.list', {});
-  } catch {
-    return [];
-  }
-}
-
 /** Marques du projet, dans le panneau de l'assistant Projet ; rien si aucun champ n'a été rempli. */
 export function AssistantFillMarks({ projectId, refOf }: { projectId: string; refOf: (itemId: string) => string | null }) {
   const marks = useQuery(() => readMarks(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'item'));
@@ -203,7 +194,8 @@ export function AssistantFillMarks({ projectId, refOf }: { projectId: string; re
 export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const uid = useId();
   const { item, type, projectId } = ctx;
-  const configs = useQuery(() => readConfigs(), [projectId], () => false);
+  // Lecture en échec : pas de formulaire (l'assistant est facultatif), et l'encart de la fiche le dit.
+  const configs = useQuery(() => call('providers.list', {}), [projectId], () => false);
   const marks = useQuery(() => readMarks(projectId, item.id), [item.id, item.rev], () => false);
   const fields = fillableFields(type.fields);
   const connections = fillConnections(configs.data ?? []);

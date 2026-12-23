@@ -30,7 +30,9 @@ import { remoteKindSlot, type SourceValues } from './sources/registry';
 import { offeredSourceKinds, restDescriptorsOffered, sourceAddressHint, sourceCreateRequest } from './sources/source-choice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { loadGenerations } from '../../api/load-generations';
 import { neverChanges } from '../../api/refresh';
+import { ReadFailed } from '../../components/query-state';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { SOURCE_MASTER_LABEL, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
@@ -156,6 +158,8 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const incoming = kind === 'calendar' && calendarDirection === 'incoming';
   const [calendar, setCalendar] = useState<OutgoingCalendarConfig>(existing?.calendar && existing.calendar.direction !== 'incoming' ? existing.calendar : { calendarName: '', include: { actions: true, milestones: true, meetings: true } });
   const [error, setError] = useState<ApiError | null>(null);
+  /** Champs à synchroniser non lus : la connexion ne s'enregistre pas, elle perdrait ses correspondances. */
+  const [unread, setUnread] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
   const touched = useRef(false);
@@ -181,12 +185,18 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   }, [detail.data, typeKey, calendar.calendarName]);
 
   // Tableur : cibles du type, et correspondances existantes (modification) ou proposées.
+  const [inspections] = useState(loadGenerations);
   const inspect = async (path: string | null, sheetName?: string) => {
     if (!projectId || !typeKey) return;
+    const isLatest = inspections.start();
     setError(null);
+    // Autre type ou autre source : les champs du choix précédent ne valent plus, même si la lecture échoue.
+    if (!path) setFields(null);
     try {
       const i = await call('connectors.inspect', { projectId, typeKey, ...(incoming ? { sourceKind: 'calendar' } : {}), ...(path ? { filePath: path } : {}), ...(path && sheetName ? { sheet: sheetName } : {}) });
+      if (!isLatest()) return;
       setInspection(i);
+      setUnread(null);
       // Classeur existant : la feuille lue est retenue explicitement (l'ordre des onglets peut changer ensuite).
       if (i.file?.sheet) setSheet(i.file.sheet);
       const keep: SpreadsheetConfig | null = existing?.typeKey === typeKey && !path
@@ -194,7 +204,9 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       setFields(rowsFrom(i, keep, readable));
       if (!keep) setIdColumn(i.suggestion.idColumn);
     } catch (e) {
-      setError(toApiError(e));
+      if (!isLatest()) return;
+      if (path) setError(toApiError(e));
+      else setUnread(toApiError(e));
     }
   };
   useEffect(() => {
@@ -228,6 +240,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
     if ((kind === 'spreadsheet' || incoming) && mode === 'open') await inspect(path);
   };
 
+  const mapped = kind === 'spreadsheet' || incoming;
   const stateNotice = fields ? stateMappingNotice(fields, existing?.typeKey === typeKey ? existing.spreadsheet?.valueMappings : undefined, isSource) : null;
   const setField = (target: string, patch: Partial<FieldRow>) => setFields((all) => all?.map((f) => (f.target === target ? { ...f, ...patch } : f)) ?? null);
 
@@ -544,9 +557,10 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
         </>
       )}
 
+      {mapped && !fields && unread && <ReadFailed what="les champs à synchroniser" error={unread} onRetry={() => void inspect(null)} />}
       <ErrorBanner error={error} />
       <div className="connectors-actions">
-        <Button variant="primary" disabled={busy || !projectId || !label.trim() || !filePath} onClick={() => void submit()}>
+        <Button variant="primary" disabled={busy || !projectId || !label.trim() || !filePath || (mapped && !fields)} onClick={() => void submit()}>
           {existing ? 'Enregistrer la connexion' : 'Créer la connexion'}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={cancel}>

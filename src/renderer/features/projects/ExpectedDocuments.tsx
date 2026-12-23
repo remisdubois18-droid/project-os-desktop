@@ -225,7 +225,7 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
       }
     : undefined;
   const checking = wanted.length > 0 && !facts.data;
-  const rows = overview.loading && !overview.data ? [] : expectedDocumentRows(model, ctx.items, views, phaseKey, sources);
+  const rows = !overview.data ? [] : expectedDocumentRows(model, ctx.items, views, phaseKey, sources);
   if (rows.length === 0) return null;
   const pointLabel = (id: string) => model.phases.flatMap((p) => p.points).find((p) => p.id === id)?.label ?? 'point de validation';
   function roleLabel(key: string): string {
@@ -299,7 +299,7 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
               ) : carrier && level !== 'state' ? (
                 <span className="small" data-evidence-gaps>
                   {checking ? (
-                    'À fournir : vérification de la pièce en cours…'
+                    facts.failed ? 'À fournir : la pièce n’a pas pu être vérifiée.' : 'À fournir : vérification de la pièce en cours…'
                   ) : (
                     <>
                       À fournir : {gaps.map((g) => g.text).join(' ; ') || 'preuve non faite'}. Où : {whereToProvide(gaps.map((g) => g.kind))} —{' '}
