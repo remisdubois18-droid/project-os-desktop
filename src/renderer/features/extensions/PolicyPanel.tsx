@@ -17,7 +17,9 @@ export function PolicyPanel() {
   const toast = useToast();
   const policy = useQuery(() => call('extensions.policy'), [], (n) => n.some((x) => x.entityKind === 'extension'));
   /** Politique non lue : rien ne s'enregistre, sinon les éditeurs approuvés et le plafond seraient remplacés par du vide. */
-  const unread = !policy.data;
+  // Une relecture en échec ferme aussi le formulaire : repartir d'une politique ancienne retirerait un éditeur approuvé depuis.
+  const unread = !policy.data || policy.failed;
+  const [open, setOpen] = useState(false);
   const [require, setRequire] = useState(true);
   const [approved, setApproved] = useState<{ fingerprint: string; name: string }[]>([]);
   const [fingerprint, setFingerprint] = useState('');
@@ -54,10 +56,10 @@ export function PolicyPanel() {
     }
   };
   return (
-    <details className="card extension-policy">
+    <details className="card extension-policy" open={open || !!policy.error} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Politique de signature de l’espace</summary>
       <ErrorBanner error={error} />
-      {policy.error && <ReadFailed what="la politique des extensions" error={policy.error} onRetry={policy.reload} stale={!unread} />}
+      {policy.error && <ReadFailed what="la politique des extensions" error={policy.error} onRetry={policy.reload} stale={!!policy.data} />}
       <p className="small muted">
         La signature atteste l’identité de la clé de l’éditeur et l’intégrité du paquet ; elle n’accorde aucune permission. Par défaut, toute extension
         non signée est refusée. Si vous décochez la case, une extension non signée s’installe seulement sur votre consentement explicite et reste

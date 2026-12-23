@@ -8,6 +8,7 @@
  */
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ReadScope, ReadScopeContext, dialogOpened, dialogOpening, type ReadFailure } from '../api/read-failures';
+import { useFocusBack } from './focus-back';
 import { StatusIcon } from './icons';
 
 export const READ_FAILURES_TITLE = 'Une partie de cet écran n’a pas pu être chargée.';
@@ -37,20 +38,7 @@ export function FailuresBanner({ failures }: { failures: readonly ReadFailure[] 
   const retrying = failures.some((f) => retried.some((r) => r.source === f.source && r.error === f.error));
   const box = useRef<HTMLDivElement>(null);
 
-  // L'encart disparaît avec son bouton : le focus qu'il portait va à la zone, jamais au début de la page. Sinon, il ne bouge pas.
-  useLayoutEffect(() => {
-    const el = box.current!;
-    const zone = el.parentElement?.closest<HTMLElement>('[tabindex="-1"], main');
-    return () => {
-      if (!zone || !el.contains(document.activeElement)) return;
-      // Zone principale : focalisable le temps du saut seulement, comme par le lien d'évitement (`WorkspaceLayout`).
-      if (!zone.hasAttribute('tabindex')) {
-        zone.setAttribute('tabindex', '-1');
-        zone.addEventListener('blur', () => zone.removeAttribute('tabindex'), { once: true });
-      }
-      zone.focus({ preventScroll: true });
-    };
-  }, []);
+  useFocusBack(box);
 
   return (
     <div className="banner banner-error" data-read-failures={failures.length} ref={box}>

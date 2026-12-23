@@ -292,7 +292,8 @@ export function SessionConsole({
   const [slide, setSlide] = useState<string | null>(null);
   // État de la collecte (D-296) : relu à chaque changement des enregistrements, pendant la Tenue seulement (console montée).
   const collectionQ = useQuery(() => (meetingId ? readCollection(meetingId, projectId) : Promise.resolve(null)), [meetingId, projectId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
-  const collecte = collectionQ.data ?? null;
+  // Relecture en échec : l'ancien état (« en cours ») n'est pas gardé, il est relayé à la fenêtre publique.
+  const collecte = collectionQ.failed ? null : (collectionQ.data ?? null);
   const publicState = buildPublicState({ titre: title, running, anchor, noir, slide, collecte });
   const callPublic = (method: string, params?: unknown) => {
     window.projectOs?.invoke(method, params).catch(() => undefined);

@@ -1,4 +1,5 @@
 /** Modèle sélectionné : versions, emplacements, correspondances explicites, validation, aperçu, publication. */
+import { plural } from '../../components/text';
 import { WordHelp } from '../../components/word-help';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
@@ -308,14 +309,14 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, edi
   );
 }
 
-/** Réunions dont le compte rendu est publié (une lecture en échec est ignorée) : données de l'aperçu d'un modèle de compte rendu. */
+/** Réunions dont le compte rendu est publié, et nombre de projets non lus (dit sous la liste) : données de l'aperçu d'un modèle de compte rendu. */
 function usePublishedMeetings(enabled: boolean) {
   return useQuery(
     async () => {
-      if (!enabled) return [];
+      if (!enabled) return { rows: [], failed: 0 };
       const projects = await call('projects.list');
-      const lists = await Promise.all(projects.map((pr) => call('meetings.list', { projectId: pr.id }).then((l) => l.map((m) => ({ ...m, projectName: pr.name })))));
-      return lists.flat().filter((m) => m.minutesVersion !== null);
+      const lists = await Promise.all(projects.map((pr) => call('meetings.list', { projectId: pr.id }).then((l) => l.map((m) => ({ ...m, projectName: pr.name })), () => null)));
+      return { rows: lists.flatMap((l) => l ?? []).filter((m) => m.minutesVersion !== null), failed: lists.filter((l) => l === null).length };
     },
     [enabled],
   );
@@ -336,10 +337,10 @@ function PreviewPanel({ version, associated, minutes = false }: { version: Templ
     <section className="documents-block" aria-labelledby={`documents-preview-${version.id}`}>
       <h3 id={`documents-preview-${version.id}`}>Aperçu</h3>
       {minutes ? (
-        <FormField label="Réunion de l’aperçu" htmlFor={`documents-preview-meeting-${version.id}`} hint="Dernière version publiée du compte rendu de la réunion choisie.">
+        <FormField label="Réunion de l’aperçu" htmlFor={`documents-preview-meeting-${version.id}`} hint={meetings.data?.failed ? `Réunions non lues dans ${plural(meetings.data.failed, 'projet', 'projets')} : elles manquent dans cette liste.` : 'Dernière version publiée du compte rendu de la réunion choisie.'}>
           <select id={`documents-preview-meeting-${version.id}`} value={meetingId} onChange={(e) => setMeetingId(e.target.value)}>
-            <option value="">{meetings.loading ? 'Chargement…' : meetings.data?.length === 0 ? 'Aucune réunion avec un compte rendu publié' : 'Choisir une réunion…'}</option>
-            {(meetings.data ?? []).map((m) => (
+            <option value="">{meetings.loading ? 'Chargement…' : meetings.data && meetings.data.rows.length + meetings.data.failed === 0 ? 'Aucune réunion avec un compte rendu publié' : 'Choisir une réunion…'}</option>
+            {(meetings.data?.rows ?? []).map((m) => (
               <option key={m.item.id} value={m.item.id}>
                 {m.item.ref} — {m.item.title} ({m.projectName}, v{m.minutesVersion})
               </option>

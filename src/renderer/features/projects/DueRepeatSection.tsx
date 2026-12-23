@@ -276,7 +276,6 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
       )}
       {previous && (
         <DueOccurrencesDialog
-          projectId={projectId}
           unit={repeat?.unit ?? unit}
           occurrences={occurrences}
           onClose={() => {
