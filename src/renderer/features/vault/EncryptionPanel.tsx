@@ -131,7 +131,7 @@ export function EncryptionPanel() {
           <p>
             <Badge tone="ok">Données des projets chiffrées</Badge>{' '}
             {s.passwordSet ? <Badge tone="ok">Mot de passe choisi</Badge> : <Badge tone="warn">Sans mot de passe</Badge>}{' '}
-            <Badge tone="warn">Fichiers non chiffrés</Badge>
+            <Badge tone="warn">Certains fichiers restent lisibles</Badge>
           </p>
           {/* Audit de simplicité (S3) : le détail déjà lu à la création de l'espace est replié ici. */}
           <MoreHelp label="Ce que protège ce mot de passe">
