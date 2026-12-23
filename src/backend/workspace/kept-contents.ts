@@ -11,7 +11,7 @@ import { PosError } from '../../core/contracts/errors';
 import type { Db } from '../db/sqlite';
 import { keptAt } from '../util/kept-files';
 import { CONTENTS_DIR } from './layout';
-import { contentUse } from './stored-contents';
+import { contentUse, type KnownContents } from './stored-contents';
 
 export interface KeptContents {
   /** Taille et date d'un contenu présent et entier d'apparence ; `null` : absent. Ce qu'il contient est contrôlé à la lecture. */
@@ -43,8 +43,33 @@ export interface KeptContents {
   pathOf(sha256: string, fileName: string): string;
   /** Retire le contenu. L'appelant a vérifié que plus rien ne le cite (`contentUse`). */
   remove(sha256: string): 'removed' | 'left' | 'none';
+  /**
+   * Range chiffré ce contenu, encore en clair à ces places, puis les retire. Une place n'est retirée que si elle porte ce contenu, une fois la
+   * copie chiffrée écrite, vidée sur le disque et relue. `atCalm` mène ce dernier geste sans rendre la main, quand personne ne lit ces
+   * fichiers et que la base cite encore le contenu ; sinon elle rend faux, et rien n'a changé. `stopped`, demandé entre deux blocs, arrête tout.
+   */
+  sealExisting(sha256: string, places: readonly string[], atCalm: (gesture: () => SealedPlaces) => Promise<boolean>, stopped: () => boolean): Promise<SealedPlaces>;
+  /** Empreintes des contenus encore en clair dans le magasin. */
+  clearNames(): string[];
+  /** Fichiers du magasin que la table des contenus ne cite pas, d'avant `before` (ms) : un dépôt en cours n'en est pas un. */
+  uncited(known: KnownContents, before: number): UncitedFile[];
+  /** Retire un fichier rendu par `uncited`. */
+  removeFile(name: string): boolean;
   /** Fermeture ou verrouillage : les copies prêtées partent, plus rien n'est prêté. */
   close(): void;
+}
+
+/** Places d'un contenu maintenant chiffré : `removed` retirées, `held` encore en clair parce qu'un autre programme les retient ou qu'elles ne se lisent pas. */
+export interface SealedPlaces {
+  removed: string[];
+  held: string[];
+}
+
+/** `disputed` : une autre colonne de la base le cite, il se garde. */
+export interface UncitedFile {
+  name: string;
+  bytes: number;
+  disputed: boolean;
 }
 
 const stores = new WeakMap<Db, KeptContents>();

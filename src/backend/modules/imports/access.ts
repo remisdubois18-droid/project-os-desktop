@@ -1,6 +1,5 @@
 /** Optional Java Access reader. The common runner owns process lifetime; this module owns private copies. */
-import { accessSync, constants, existsSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { accessSync, constants, existsSync, statSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { AccessComponentIdentity, AccessReaderStatus, ImportSettings } from '../../../core/contracts/api/imports';
@@ -13,6 +12,7 @@ import { runExternal } from '../../util/external-process';
 import { readBoundedFile } from '../../util/bounded-file';
 import { runInWorkDirectory } from '../../util/files';
 import { trustedJava, type TrustedJava } from '../../util/java-runtime';
+import { temporaryFolder } from '../../util/private-dir';
 
 const ENGINE_HASH = 'e2b74b2b5bec1a0bef7673161660a6d85ed52f2815fbc51a80ed1a66ec06b6af';
 const identitySchema = z.object({ protocol: z.literal(1), engineVersion: z.literal('5.0.3'), engineSha256: z.literal(ENGINE_HASH), bridgeSha256: z.string().regex(/^[a-f0-9]{64}$/), javaMin: z.literal(21) });
@@ -98,7 +98,7 @@ export async function accessStatus(refresh = false): Promise<AccessReaderStatus>
   if (!refresh && cache?.key === key) return structuredClone(cache.status);
   // Dossier du témoin retiré avant de rendre la main (`runInWorkDirectory`, recette Windows du 2026-10-15) : un retrait
   // impossible n'efface pas l'état établi, il s'y ajoute en avertissement ; l'état mémorisé reste sans lui.
-  const { value: status, leftover } = await runInWorkDirectory(mkdtempSync(join(tmpdir(), PROBE_PREFIX)), async (directory): Promise<AccessReaderStatus> => {
+  const { value: status, leftover } = await runInWorkDirectory(temporaryFolder(PROBE_PREFIX), async (directory): Promise<AccessReaderStatus> => {
     let runtime: AccessReaderStatus['runtime'] = null;
     try {
       const version = await runExternal({ executable: java, args: ['-version'], cwd: directory, env: javaEnvironment(), timeoutMs: 5000, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 });
@@ -124,7 +124,7 @@ export async function readAccess(content: Uint8Array, extension: string, setting
   const java = status.runtime.path;
   // Copie privée de la base retirée avant de rendre la main (`runInWorkDirectory`) : retrait impossible, table lue
   // conservée avec un avertissement non bloquant, ou refus d'origine suivi de l'avertissement.
-  const { value, leftover } = await runInWorkDirectory(mkdtempSync(join(tmpdir(), READ_PREFIX)), async (directory) => {
+  const { value, leftover } = await runInWorkDirectory(temporaryFolder(READ_PREFIX), async (directory) => {
     const source = join(directory, extension === '.mdb' ? 'source.mdb' : 'source.accdb');
     writeFileSync(source, content, { mode: 0o400, flag: 'wx' });
     const classpath = privateComponent(component, directory);

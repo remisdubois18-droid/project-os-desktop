@@ -1,6 +1,6 @@
 /**
- * Dossiers privés de l'application dans le dossier temporaire du poste : aperçus PDF, copies en clair prêtées le temps d'un geste (FDP-05,
- * D-500). Jamais dans l'Espace de travail, qui peut être synchronisé.
+ * Dossiers privés de l'application dans le dossier temporaire du poste : aperçus PDF, copies en clair prêtées le temps d'un geste, dossiers de
+ * travail (FDP-05, D-500). Jamais dans l'Espace de travail, qui peut être synchronisé.
  *
  * Droits 0700 ; un dossier remplacé par un lien, ou ouvert à d'autres comptes, est refusé. Chaque dossier porte le numéro de son
  * processus : après un arrêt brutal, le lancement suivant reconnaît celui d'un processus disparu et le retire.
@@ -19,6 +19,15 @@ const PREFIXES = [PREVIEW_PREFIX, LENT_PREFIX];
 
 /** Fichier qui porte le numéro du processus propriétaire. */
 const OWNER_FILE = '.processus';
+
+/** Dossiers de travail d'un geste (`temporaryFolder`) : leur nom porte le numéro du processus, ils n'ont pas de fichier à eux. */
+const WORK_FOLDER = /^(?:project-os|pos)-[a-z0-9-]+-p(\d+)-[^-]{6}$/;
+
+/**
+ * Dossier de travail neuf, à la personne seule, dans le dossier temporaire du poste (ou `parent`). Celui qui le demande le retire ; un arrêt
+ * brutal l'en empêche, et le lancement suivant le fait. Tout dossier provisoire de la partie locale passe par ici.
+ */
+export const temporaryFolder = (prefix: `project-os-${string}-` | `pos-${string}-`, parent: string = tmpdir()): string => mkdtempSync(join(parent, `${prefix}p${process.pid}-`));
 
 /** Dossier créé au premier usage, retiré par `dispose` et au plus tard à la sortie du processus. */
 export class PrivateDir {
@@ -93,7 +102,7 @@ function mine(uid: number): boolean {
 }
 
 /**
- * Retire les dossiers privés laissés par un arrêt brutal : marque d'un processus disparu, ou aucune marque (versions d'avant). Appelé au
+ * Retire les dossiers privés laissés par un arrêt brutal : numéro d'un processus disparu, ou aucune marque (versions d'avant). Appelé au
  * lancement par le processus principal, avant la partie locale : l'application n'a qu'une instance par compte. Rend les dossiers retirés ;
  * ne lève jamais.
  */
@@ -106,13 +115,14 @@ export function cleanStalePrivateDirs(parent: string = tmpdir()): string[] {
     return removed;
   }
   for (const name of names) {
-    if (!PREFIXES.some((prefix) => name.startsWith(prefix))) continue;
+    const work = WORK_FOLDER.exec(name);
+    if (work === null && !PREFIXES.some((prefix) => name.startsWith(prefix))) continue;
     const dir = join(parent, name);
     try {
       const st = lstatSync(dir);
       // Un lien ou un dossier d'un autre compte n'est jamais parcouru.
       if (!st.isDirectory() || st.isSymbolicLink() || !mine(st.uid)) continue;
-      const owner = ownerOf(dir);
+      const owner = work === null ? ownerOf(dir) : Number(work[1]);
       if (owner !== null && processAlive(owner)) continue;
       if (removeWhatCan(dir)) removed.push(dir);
     } catch {

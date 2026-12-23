@@ -6,7 +6,7 @@
  *
  * Un chemin est jugé sur son seul texte (`locationOf`) : un raccourci du poste qui mène à un serveur est lu à sa place, comme avant.
  */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, sep } from 'node:path';
 import type { ApiResponse } from '../../core/contracts/api';
@@ -24,6 +24,7 @@ import { LINK_REFUSAL } from '../util/bounded-file';
 import { relationOf } from '../util/folder-relation';
 import { isNetworkPath } from '../util/paths';
 import { TEMP_SUFFIX, writeRefusal } from '../util/temp-files';
+import { temporaryFolder } from '../util/private-dir';
 
 /** `bring` : fichier apporté sur le poste ; `deliver` : export posé par le programme à part ; `probe` : le serveur répond-il ? ; `own` : le module s'en charge. */
 export type PathWay = 'bring' | 'deliver' | 'probe' | 'own';
@@ -127,7 +128,7 @@ export class ChosenFiles {
     const mirrors: Mirror[] = [];
     const local: Record<string, unknown> = { ...(params as Record<string, unknown>) };
     try {
-      own = mkdtempSync(join(tmpdir(), 'project-os-passage-'));
+      own = temporaryFolder('project-os-passage-');
       for (const [i, { key, path, way }] of chosen.entries()) {
         if (way === 'probe') {
           await this.ask(path, 'touch', { path }, inBatch, SHARED_FOLDER_RULES.probeMs);
