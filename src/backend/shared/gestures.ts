@@ -13,6 +13,7 @@ import { MANIFEST_FILE } from '../workspace/layout';
 import { isNetworkDirectory } from '../workspace/network';
 import { contentOf, copyChecked, copyToNew, markZone, requirePlain, stampOf, type Content } from './files-io';
 import { folderPresence, isExpected, PROBE_HOOKS, projectFolderCause, writeRefusal, type Expected } from './folder-probe';
+import { fetchChosen, lookAtTarget, whereAre } from './chosen';
 import { dropAppFile, listAppFiles, publishAppFile, readStart, setAsideAppFile, stageAppFile } from './app-files';
 import { depositNew, folderWritable, putBack } from './deposit';
 import { ensureDir, inspectDirs, isAbsent, lstatOrNull, readMarker, temporaryIn, writeMarker } from './marker';
@@ -230,6 +231,9 @@ export const GESTURES = {
   listReserved,
   depositNew,
   putBack,
+  whereAre,
+  fetchChosen,
+  lookAtTarget,
   lookAtLevels,
   readWhole,
   stage,
