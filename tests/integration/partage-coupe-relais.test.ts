@@ -33,7 +33,7 @@ const donner = (to = 'Marie', until: string | null = '2026-11-14') => call(kit.p
 const lignes = (app = kit.paul.app) => call(app, 'projectfile.relays', {});
 const retour = async (app = kit.paul.app) => {
   partage.muetA = null;
-  partage.retour();
+  await partage.revenu();
   await pendingWritesOf(app.requireSession()).settle(true);
 };
 const carnet = (directory: string) => readdirSync(join(directory, PENDING_WRITES_DIR), { recursive: true }).map(String);
@@ -106,7 +106,7 @@ it('un autre partage, qui a lui aussi son dossier réservé, à la même place :
   partage.muetA = 'depositNew';
   const don = await donner();
   partage.muetA = null;
-  partage.retour();
+  await partage.revenu();
   const ailleurs = `${kit.shared}-ailleurs`;
   renameSync(kit.shared, ailleurs);
   mkdirSync(kit.reserved, { recursive: true });
@@ -125,7 +125,7 @@ it.each([['absent', false], ['vide', true]] as const)('main reprise pendant que 
   const don = await donner();
   expect(don.filePending).toBe(true);
   Object.assign(partage, { muetA: null, faitQuandMeme: false });
-  partage.retour();
+  await partage.revenu();
   const ailleurs = `${kit.shared}-ailleurs`;
   renameSync(kit.shared, ailleurs);
   if (vide) mkdirSync(kit.shared);
