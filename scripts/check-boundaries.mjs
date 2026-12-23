@@ -57,6 +57,22 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/projectcopy/reread.ts', to: 'backend/modules/projectfile/signature.ts', names: ['verifyHeaderSignature'] },
   // Seul fichier de ce module à joindre un dossier, par le programme à part des dossiers partagés (D-490).
   { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
+  // D-485 : reprendre un projet depuis son dossier suit les règles d'un fichier de projet reçu (lecture, contrôle, création, mise à jour,
+  // signataire, prêt en cours) et rattache le dossier par le module des dossiers. Aucune de ces règles n'est recopiée.
+  { from: 'backend/modules/projectcopy/survey.ts', to: 'backend/modules/projectfile/read.ts', names: ['ReadFile'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/apply.ts', names: ['applyProjectFile'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/read.ts', names: ['ReadFile'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/relay.ts', names: ['openRelayOf'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/signers.ts', names: ['judgeSignerLabel', 'recognizeSigner'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/update.ts', names: ['checkAfterUpdate', 'planUpdate', 'writeUpdate'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfile/verify.ts', names: ['verifyProjectFile', 'Verified'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfolder/bind.ts', names: ['BoundFile'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfolder/service.ts', names: ['ProjectFolderService', 'ShownFolder'] },
+  { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/projectfolder/tracked.ts', names: ['trackedFiles', 'TrackedFile'] },
+  // D-485 : une suite préférée à celle d'ici retire de l'historique affiché les lignes de l'autre, par la même levée des protections que
+  // l'effacement définitif.
+  { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge.ts', names: ['withProtectionsLifted'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },
