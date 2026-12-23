@@ -14,7 +14,6 @@ import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
-import { launchHere } from '../../src/backend/shared/runner';
 import { wayOf } from '../../src/backend/process/chosen-files';
 import type { ApiResponse } from '../../src/core/contracts/api';
 import { GUARDED_PATH_PARAMS } from '../../src/core/contracts/path-access';
@@ -35,11 +34,10 @@ beforeEach(async () => {
   partage.racine = serveur;
 });
 afterEach(async () => {
-  muet.retour();
+  muet.retire();
   delete COPY_HOOKS.step;
   TEST_SERVERS.length = 0;
   Object.assign(SHARED_FOLDER_RULES, rules);
-  sharedFolders.useProgram(launchHere);
   retablirPartage();
   await s.client.shutdown();
   fermerPartie();
@@ -64,7 +62,8 @@ const passages = () => readdirSync(tmpdir()).filter((n) => n.startsWith('project
 
 describe('chaque chemin gardé, sur un serveur', () => {
   it('muet : refusé vite, le serveur nommé comme muet, rien touché par la partie locale', async () => {
-    Object.assign(SHARED_FOLDER_RULES, { probeMs: 150, gestureMs: 150, chunkMs: 150, unreachableForMs: 60_000 });
+    muet.attenteCourte(150);
+    Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 60_000 });
     const cles = Object.entries(GUARDED_PATH_PARAMS).flatMap(([method, keys]) => Object.entries(keys).map(([key, access]) => ({ method, key, access })));
     expect(cles.length).toBeGreaterThan(60);
     for (const { method, key, access } of cles.filter((c) => wayOf(c.method, c.key) !== 'own')) {
@@ -83,7 +82,8 @@ describe('chaque chemin gardé, sur un serveur', () => {
   });
 
   it('choisi pendant que le serveur se tait : le choix vaut encore quand il revient', async () => {
-    Object.assign(SHARED_FOLDER_RULES, { probeMs: 150, unreachableForMs: 0 });
+    muet.attenteCourte(150);
+    Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 0 });
     const note = s.make('note.txt');
     muet.muet = true;
     partage.directs = [];
@@ -123,7 +123,8 @@ describe('fichier choisi sur un serveur', () => {
   });
 
   it('coupé pendant la lecture : rien n’est importé, et l’essai suivant réussit', async () => {
-    Object.assign(SHARED_FOLDER_RULES, { probeMs: 150, chunkMs: 150, unreachableForMs: 0 });
+    muet.attenteCourte(150);
+    Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 0 });
     const note = s.make('note.txt');
     await choisir(note);
     muet.muetA = 'fetchChosen';
@@ -202,7 +203,8 @@ describe('export vers un serveur', () => {
   });
 
   it('coupé au moment de poser : l’ancien fichier reste, l’accord n’est pas consommé, l’essai suivant réussit', async () => {
-    Object.assign(SHARED_FOLDER_RULES, { probeMs: 150, gestureMs: 150, chunkMs: 150, unreachableForMs: 0 });
+    muet.attenteCourte(150);
+    Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 0 });
     const path = join(serveur, 'journal.txt');
     writeFileSync(path, 'ancien');
     await destination(path);
