@@ -18,6 +18,7 @@ const states = {
   next: opened({ hereAt: 'HIER', continuations: [{ ...copy, relation: 'next' }] }),
   several: opened({ continuations: [copy, { ...copy, fileId: 'g' }] }),
   one: opened({ continuations: [copy] }),
+  nextChanging: opened({ hereAt: 'HIER', continuations: [{ ...copy, relation: 'next', warnings: ['Supprimé'] }] }),
   stranger: opened({ strangers: [stranger] }),
   nothingMore: opened({ hereAt: 'HIER' }),
   nothing: opened({}),
@@ -86,8 +87,18 @@ describe('textes de « Ouvrir le projet d’un dossier »', () => {
     const said = Object.entries(states).filter(([key]) => key !== 'stranger').map(([, o]) => T.openedLines(o)[0]);
     expect(new Set(said).size).toBe(said.length);
     expect(T.openedLines(states.split).join(' ')).toContain('des deux côtés');
+    // Une suite qui retire quelque chose d'ici n'est pas annoncée sans perte.
+    expect(T.openedLines(states.nextChanging)[0]).not.toContain('Rien');
     // Une copie qui ne peut pas être reprise n'est pas annoncée comme telle.
     expect(T.openedLines(opened({ continuations: [{ ...copy, problems: ['Version'] }] }))[0]).toContain('Aucune copie');
     expect(T.openedLines(opened({ hereAt: 'HIER', continuations: [{ ...copy, relation: 'next', problems: ['Version'] }] }))[0]).toContain('ne peut pas être reprise');
+  });
+
+  it('une copie seule à côté d’un ordinateur inconnu reste à cocher ; sans inconnu, elle est déjà choisie', () => {
+    const next = { ...copy, relation: 'next' as const };
+    expect(T.sidesOf(opened({ hereAt: 'HIER', continuations: [next], strangers: [stranger] }))).toEqual({ sides: 1, toChoose: true, choosesHere: false });
+    expect(T.sidesOf(opened({ hereAt: 'HIER', continuations: [next] }))).toEqual({ sides: 1, toChoose: false, choosesHere: false });
+    expect(T.sidesOf(opened({ hereAt: 'HIER', strangers: [stranger] }))).toEqual({ sides: 1, toChoose: true, choosesHere: true });
+    expect(T.sidesOf(states.split)).toEqual({ sides: 2, toChoose: true, choosesHere: true });
   });
 });

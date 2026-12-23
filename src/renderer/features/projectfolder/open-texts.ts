@@ -56,7 +56,7 @@ export const NEVER_BACK = [
   'les modèles, les connexions à d’autres outils et les extensions : ils se règlent sur chaque ordinateur',
 ];
 /** Attaché à ce que la copie n'a pas : rien n'en est effacé. */
-export const STAYS_HERE = 'Resteront sur cet ordinateur, hors du projet tant que votre suite n’est pas reprise :';
+export const STAYS_HERE = 'Resteront sur cet ordinateur, hors du projet :';
 export const neverBackLead = (known: boolean): string => (known ? 'Cette copie n’apporte pas :' : 'Ne reviendront pas, parce que ce dossier ne les contient pas :');
 
 export const continuationTitle = (c: FolderContinuation, date: DateText): string => (c.setAside ? `Copie mise de côté, du ${date(c.at)}, par ${c.by}` : `Copie du ${date(c.at)}, par ${c.by}`);
@@ -75,13 +75,23 @@ export function openedLines(o: FolderOpened): string[] {
   if (o.settled) return ['Tout est à jour : ce dossier est déjà celui du projet, et il ne contient rien de plus.'];
   const usable = o.continuations.filter((c) => c.problems.length === 0);
   if (o.continuations.some((c) => c.relation === 'split')) return SPLIT_LINES;
-  if (usable.some((c) => c.relation === 'next')) return ['Le dossier contient la suite de votre projet. Rien de ce que vous avez saisi ici ne sera perdu.'];
+  const next = usable.filter((c) => c.relation === 'next');
+  if (next.some((c) => c.warnings.length + c.staysHere.length > 0)) return ['Le dossier contient la suite de votre projet. Lisez ce qu’elle change ici avant de la reprendre.'];
+  if (next.length > 0) return ['Le dossier contient la suite de votre projet. Rien de ce que vous avez saisi ici ne sera perdu.'];
   if (usable.length > 1) return ['Ce dossier contient plusieurs suites différentes du projet. Choisissez celle qui continue : les autres restent dans le dossier.'];
   if (usable.length === 1) return ['Le projet sera créé dans cet Espace de travail, à partir de cette copie.'];
   if (o.hereAt !== null && o.continuations.length > 0) return ['Le dossier contient une copie qui ne peut pas être reprise. En voici la raison.'];
   if (o.strangers.length > 0) return [];
   if (o.hereAt !== null) return ['Ce dossier ne contient rien de plus que ce que vous avez ici. Le projet continuera tel quel, dans ce dossier.'];
   return ['Aucune copie du projet ne peut être reprise dans ce dossier. Ses documents se lisent toujours.'];
+}
+/** Ce qui peut continuer. Une seule réponse et aucun inconnu : elle est déjà choisie. Sinon la personne coche, même une copie seule. */
+export function sidesOf(o: FolderOpened): { sides: number; toChoose: boolean; choosesHere: boolean } {
+  const next = o.continuations.some((c) => c.relation === 'next' && c.problems.length === 0);
+  const offerHere = o.hereAt !== null && !next && !o.settled;
+  const sides = o.continuations.length + (offerHere ? 1 : 0);
+  const toChoose = sides > 1 || o.strangers.length > 0;
+  return { sides, toChoose, choosesHere: offerHere && toChoose };
 }
 export const unreadableLine = (n: number): string => `${plural(n, 'copie est abîmée, ou vient', 'copies sont abîmées, ou viennent')} d’une personne que vous ne reconnaissez plus : laissée${n > 1 ? 's' : ''} de côté.`;
 export const MORE = 'Ce dossier contient beaucoup de copies. Elles n’ont pas toutes été regardées : il peut y en avoir de plus récentes.';

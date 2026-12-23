@@ -204,12 +204,19 @@ restent au Journal chaîné, dont rien n'est jamais retiré, mais ne comptent pl
 cette copie, « mise de côté », et peut la faire continuer. Les copies mises de côté restent tant que la personne ne les retire pas, même après un
 effacement définitif **d'un élément** du projet ; l'effacement du projet entier les retire.
 
-Ce qu'une copie ne porte jamais reste sur le poste, et l'écran le compte avant le choix : liens vers un autre projet et brouillons tirés d'un
-enregistrement (`project_rows_aside`, remis en place si la suite revient), temps, notes privées, affectations et enregistrements des éléments
-retirés. Les documents que seule cette suite connaît ne sont pas copiés : leurs fichiers restent où ils sont, et ceux de l'Espace de travail sont
-inscrits (`project_files_aside`) pour ne pas passer pour des fichiers sans propriétaire. Tout part avec l'effacement du projet.
+Ce qu'une copie ne porte jamais reste sur le poste, et l'écran le compte avant le choix : liens avec un autre projet, brouillons tirés d'un
+enregistrement et place du fichier d'un import (`project_rows_aside`, remis en place si la suite revient), temps, notes privées, affectations et
+enregistrements des éléments retirés. Les documents que seule cette suite connaît ne sont pas copiés : leurs fichiers restent où ils sont, et ceux
+de l'Espace de travail sont inscrits (`project_files_aside`) pour ne pas passer pour des fichiers sans propriétaire. Tout part avec l'effacement
+du projet.
 
-**Suppressions définitives.** Faite dans la suite reprise, elle s'applique ici : le contenu et ses traces au Journal partent. Faite ici alors que
+Une version enregistrée fait exception : les deux suites donnent le même numéro, donc le même nom, à deux versions différentes. Le fichier de celle
+qui part est renommé `files/documents/<document>/a-part/<version>` après la transaction, et reprend sa place si sa suite revient. Il n'est déplacé
+que reconnu à son contenu. Une coupure avant ce rangement est rattrapée à l'ouverture suivante de l'Espace de travail.
+
+**Suppressions définitives.** Faite dans la suite reprise, elle est rappelée avant le choix, avec le titre, puis s'applique ici : le contenu et
+ses traces au Journal partent. Ce que ce poste seul avait attaché à l'élément (notes privées, temps, enregistrements) n'est pas effacé : l'écran le
+compte, et l'effacement du projet l'emporte. Faite ici alors que
 la copie choisie contient encore l'élément, elle est rappelée avant le choix, avec le titre : il reviendra. Un projet supprimé pour de bon ici ne
 peut plus y revenir.
 

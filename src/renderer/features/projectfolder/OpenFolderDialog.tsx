@@ -247,17 +247,13 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
     );
   }
 
-  const next = opened.continuations.some((c) => c.relation === 'next' && c.problems.length === 0);
-  const offerHere = opened.hereAt !== null && !next && !opened.settled;
-  const sides = opened.continuations.length + (offerHere ? 1 : 0);
-  /** Continuer ici sans regarder la copie d'un inconnu : seulement si la personne le dit. */
-  const choosesHere = offerHere && (sides > 1 || opened.strangers.length > 0);
+  const { sides, toChoose, choosesHere } = T.sidesOf(opened);
   const canTake = picked !== null && !opened.settled && (!opened.motiveRequired || motive.trim().length >= 2);
   const side = (value: string, title: string, label: string, body: React.ReactNode, usable = true) => (
     <section key={value} className="open-folder-side" aria-label={title}>
       <h3>{title}</h3>
       {body}
-      {usable && (sides > 1 || value === HERE) && (
+      {usable && toChoose && (
         <label className="checkbox">
           <input type="radio" name={`${id}-side`} checked={picked === value} disabled={busy} onChange={() => setPicked(value)} /> {label}
         </label>
