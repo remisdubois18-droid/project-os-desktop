@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Item, Project } from '../../../core/contracts/entities';
+import type { ProjectCopyState } from '../../../core/contracts/project-copy';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -236,13 +237,22 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
   };
   const onRestoreOther = (entry: TrashEntry) =>
     void act(entry.id, () => call('trash.restore', { kind: entry.kind as 'report' | 'survey', id: entry.id }), `« ${entry.title} » restauré`);
+  /** Sort des copies mises de côté, à dire avant ; illisible, l'erreur est montrée et rien n'est supprimé. */
+  const confirmWithAside = async (projectId: string, ask: (aside: ProjectCopyState['aside']) => Promise<boolean>): Promise<boolean> => {
+    try {
+      return await ask((await call('projectcopy.state', { projectId })).aside);
+    } catch (e) {
+      setOwnError(toApiError(e));
+      return false;
+    }
+  };
   const onPurge = async (target: TrashTarget, label: string, project: Project) => {
-    const ok = await askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' });
+    const ok = await confirmWithAside(project.id, (aside) => askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label, aside), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' }));
     if (ok) await act(target.id, async () => (await call('trash.purge', { projectId: project.id, targets: [target] }), setErasedAt(new Date().toISOString())), `« ${label} » supprimé définitivement`);
   };
   const onEmpty = async (group: TrashGroup) => {
     const n = groupCount(group);
-    const ok = await askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' });
+    const ok = await confirmWithAside(group.project.id, (aside) => askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name, aside), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' }));
     if (ok) await act(`empty:${group.project.id}`, async () => (await call('trash.purge', { projectId: group.project.id, targets: groupTargets(group) }), setErasedAt(new Date().toISOString())), 'Corbeille vidée');
   };
   const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);

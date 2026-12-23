@@ -2,6 +2,7 @@
 import type { Change, HistoryEvent, LinkEnd } from '../../../core/contracts/entities';
 import type { StateCategory } from '../../../core/contracts/method';
 import { parseJson } from '../../util/json';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface EventRow {
@@ -107,6 +108,8 @@ export class HistoryService {
       where.push('entity_id = ?');
       args.push(params.entityId);
     }
+    // Suite gardée à part (D-485) : au Journal, plus dans l'historique du projet ni de ses éléments.
+    if (where.length > 0) where.push(liveEvent(this.s.db, 'events'));
     if (params.beforeSeq !== undefined && params.beforeSeq !== null) {
       where.push('seq < ?');
       args.push(params.beforeSeq);

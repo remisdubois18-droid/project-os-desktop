@@ -7,7 +7,7 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { cardfilesMigrations } from './migrations';
 import { CardFileService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
-import { attachmentReadPath } from '../../workspace/integrity';
+import { attachmentPlace } from '../../workspace/integrity';
 import { whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
 
@@ -46,7 +46,7 @@ export const cardfilesModule: BackendModule = {
    */
   replication: {
     replicatedTables: ['card_files'],
-    managedFiles: [{ table: 'card_files', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: (session, rel) => attachmentReadPath(session.db, session.info.directory, rel) }],
+    managedFiles: [{ table: 'card_files', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: attachmentPlace }],
   },
   tableScopes: { card_files: { kind: 'project', project: { column: 'project_id' } } },
   /**

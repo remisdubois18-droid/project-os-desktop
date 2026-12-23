@@ -3,7 +3,7 @@
  * l'espace ouvert), et contrôle statique des déclarations `managedFiles`, `stationFileDirs` et `stationEventKinds`.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { fileRefSchema, isSafeFileRefName, withoutInvisibleChars, type FileRef } from '../../src/core/contracts/capture';
@@ -327,7 +327,12 @@ describe('ModuleContext.files (K-21)', () => {
     const staged = await files.stage(source);
     expect(staged.fileName).toBe('plan.txt');
     expect(files.has(staged)).toBe(true);
-    expect(files.pathOf(staged).startsWith(join(a, 'files', '.contents'))).toBe(true);
+    // Prêté en clair le temps d'un geste, hors de l'Espace de travail (D-500), sous son nom.
+    const lent = await files.lend(staged, async (path) => ({ path, text: readFileSync(path, 'utf8') }));
+    expect(lent.text).toBe('contenu du plan');
+    expect(basename(lent.path)).toBe('plan.txt');
+    expect(lent.path.startsWith(a)).toBe(false);
+    expect(existsSync(lent.path)).toBe(false);
     await files.materialize(staged, 'files/documents/plan.txt');
     expect(readFileSync(join(a, 'files', 'documents', 'plan.txt'), 'utf8')).toBe('contenu du plan');
 
@@ -336,7 +341,7 @@ describe('ModuleContext.files (K-21)', () => {
     await app.call('workspace.create', { directory: b, name: 'B' });
     expect(files.has(staged)).toBe(false);
     await app.call('workspace.close', {});
-    expect(() => files.pathOf(staged)).toThrow(expect.objectContaining({ code: 'WORKSPACE_NOT_OPEN' }));
+    await expect(files.lend(staged, async () => 'lu')).rejects.toEqual(expect.objectContaining({ code: 'WORKSPACE_NOT_OPEN' }));
 
     // Temporaires d’un arrêt brutal retirés à l’ouverture (revue MC48-K-7), jamais un vrai contenu.
     const tmp = join(a, 'files', '.contents', '.pos-tmp-0123456789abcdef');

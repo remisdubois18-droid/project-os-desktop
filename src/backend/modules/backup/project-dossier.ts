@@ -62,7 +62,8 @@ import { isWithinDirectory, realPathOf, requireAbsolute } from '../../util/paths
 import { isSafeArchivePath } from '../../../core/domain/archive-paths';
 import { MANIFEST_FILE } from '../../workspace/layout';
 import { parseJson } from '../../util/json';
-import { attachmentReadPath, DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
+import { attachmentSource, DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
+import { isWhole, keptContentsOf, type KeptContents } from '../../workspace/kept-contents';
 import { stateBeforeHash } from '../../workspace/shared-documents-diagnostic';
 import type { WorkspaceSession } from '../../workspace/session';
 import { collectProject } from '../projectfile/select';
@@ -95,6 +96,8 @@ interface PlannedPiece {
   fileName: string;
   relativePath: string;
   absolutePath: string | null;
+  /** Contenu gardé par l'application (D-500) : son empreinte ; `absolutePath` est alors nul. */
+  kept?: string;
   size: number;
   sha256: string;
   entry: string;
@@ -135,6 +138,13 @@ function pieceStateBeforeCopy(root: string, rootPrefix: string, relativePath: st
     closeSync(fd);
   }
   return null;
+}
+
+/** Même relevé pour un contenu gardé par l'application, relu en entier : abîmé, il n'est pas rendu, donc jamais copié. */
+async function keptStateBeforeCopy(contents: KeptContents, sha256: string, size: number): Promise<DossierPieceState | null> {
+  const found = contents.find(sha256);
+  if (found === null) return 'missing';
+  return found.size === size && (await isWhole(contents, sha256)) ? null : 'altered';
 }
 
 /** Racine lisible (dossier partagé ou dossier de l'espace) : sinon, rien n'est prouvé absent et tout y est « non vérifié ». */
@@ -283,6 +293,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         if (!readable.has(workspaceDir)) readable.set(workspaceDir, rootReadable(workspaceDir));
         let absolutePath: string | null = null;
         let readPath = relativePath;
+        let kept: string | undefined;
         let before: DossierPieceState | null;
         try {
           // Chemin d'une pièce jointe : toujours dans l'espace, sous le dossier de son genre ; sinon jamais lu.
@@ -291,10 +302,16 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           if (!isSafeArchivePath(relativePath, 4096) || !relativePath.startsWith(`${src.prefix}${it.id}/`)) {
             throw new PosError('WORKSPACE_INVALID', 'chemin hors du dossier des pièces jointes de l’élément');
           }
-          absolutePath = attachmentReadPath(s.db, workspaceDir, relativePath);
           // Pièce rangée dans le dossier de son projet (D-485) : lue dans le contenu gardé par l'Espace de travail.
-          readPath = relative(workspaceDir, absolutePath).split(sep).join('/');
-          before = readable.get(workspaceDir) ? pieceStateBeforeCopy(workspaceDir, '', readPath, absolutePath, size) : 'unverified';
+          const source = attachmentSource(s.db, workspaceDir, relativePath);
+          if (source.kept !== undefined) {
+            kept = source.kept;
+            before = null;
+          } else {
+            absolutePath = source.path;
+            readPath = relative(workspaceDir, absolutePath).split(sep).join('/');
+            before = readable.get(workspaceDir) ? pieceStateBeforeCopy(workspaceDir, '', readPath, absolutePath, size) : 'unverified';
+          }
         } catch {
           absolutePath = null;
           before = 'unverified';
@@ -307,6 +324,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           fileName,
           relativePath: readPath,
           absolutePath,
+          ...(kept === undefined ? {} : { kept }),
           size,
           sha256: String(r.sha256),
           entry: attachmentEntryName(src.kind, itemFolders.get(it.id)!, i + 1, fileName),
@@ -377,6 +395,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   async function writeArchive(temp: string): Promise<void> {
     const writer = new StreamZipWriter(temp, password !== null ? { sink: new PosencSink(temp, new PosencEncryptor({ kind: 'dossier', password })) } : {});
     try {
+      const contents = keptContentsOf(s.db);
       const drive = async (name: string, source: EntrySource, onChunk?: (c: Buffer) => void) => {
         // Garde de production : jamais une entrée hors de la règle des noms (ASCII, sûre, sans nom réservé, longueur bornée).
         if (!isDossierEntryName(name)) throw new PosError('INTERNAL', 'Le dossier du projet n’a pas été écrit : nom d’entrée non conforme.', { entry: name });
@@ -384,7 +403,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         for (;;) {
           const r = gen.next();
           if (r.done) return r.value;
-          if (source.kind === 'file') {
+          if (source.kind !== 'buffer') {
             doneBytes += r.value.bytes;
             progress(DOSSIER_PHASES.pieces, doneBytes, totalBytes, name);
           }
@@ -396,10 +415,10 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       for (const p of allPieces) {
         // Annulation entre deux pièces : rien de partiel ne reste (le temporaire est retiré par `streamExportFile`).
         throwIfAborted(ctl);
-        if (p.before !== null || p.absolutePath === null) continue;
+        if (p.before !== null || (p.absolutePath === null && p.kept === undefined)) continue;
         // Relevé de nouveau juste avant la copie : une pièce retirée, changée ou devenue un lien depuis le premier relevé est dite,
         // sans refus de l'export et sans entrée écrite.
-        const again = pieceStateBeforeCopy(p.root, p.rootPrefix, p.relativePath, p.absolutePath, p.size);
+        const again = p.kept === undefined ? pieceStateBeforeCopy(p.root, p.rootPrefix, p.relativePath, p.absolutePath!, p.size) : await keptStateBeforeCopy(contents!, p.kept, p.size);
         if (again !== null) {
           p.state = again;
           doneBytes += p.size;
@@ -407,7 +426,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         }
         const hash = createHash('sha256');
         try {
-          await drive(p.entry, { kind: 'file', path: p.absolutePath, size: p.size }, (c) => hash.update(c));
+          const source: EntrySource = p.kept === undefined ? { kind: 'file', path: p.absolutePath!, size: p.size } : { kind: 'blocks', size: p.size, read: () => contents!.blocks(p.kept!) };
+          await drive(p.entry, source, (c) => hash.update(c));
         } catch (e) {
           // Panne de la destination (disque plein, clé retirée) : l'erreur reste celle de l'écriture, dite plus bas.
           if (!isPieceReadError(e)) throw e;
