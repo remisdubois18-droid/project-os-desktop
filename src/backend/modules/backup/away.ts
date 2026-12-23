@@ -182,7 +182,9 @@ export class AwayPlaces {
    * s'y trouve déjà. `numbered` : un nom pris devient « (2) ». `action` : « préparer la sauvegarde ».
    */
   async toFile<T>(chosen: string, opts: { ctl: RunControl; isClosed: () => boolean; what: string; inside: InsideRefusal; action: string; numbered?: boolean }, make: (to: Destination) => Promise<T>): Promise<T> {
+    // Sur le poste : tout de suite, sans même une attente. L'instantané d'une sauvegarde est celui de l'instant où elle est demandée.
     const path = resolve(chosen);
+    if (!this.isAway(path)) return make({ path: chosen });
     const failure = `${opts.what} n’a pas pu y être écrite en entier. Ce qui s’y trouvait déjà est intact.`;
     const stop = stopping(opts.ctl, opts.isClosed);
     try {
@@ -222,6 +224,7 @@ export class AwayPlaces {
   /** Mène `make` avec un dossier à remplir ; sur un serveur, le dossier est fini sur le poste puis posé entier. */
   async toTree<T>(chosen: string, opts: { ctl: RunControl; isClosed: () => boolean; what: string; inside: InsideRefusal }, make: (to: TreeDestination) => Promise<T>): Promise<T> {
     const path = resolve(chosen);
+    if (!this.isAway(path)) return make({ path: chosen });
     const failure = `${opts.what} n’a pas pu y être écrit. Rien n’y a été gardé.`;
     const stop = stopping(opts.ctl, opts.isClosed);
     try {
@@ -263,6 +266,7 @@ export class AwayPlaces {
   /** Mène `read` sur le fichier choisi, ou sur sa copie apportée du serveur. */
   async fromFile<T>(chosen: string, opts: { ctl?: RunControl | undefined; isClosed?: () => boolean }, read: (path: string) => Promise<T>): Promise<T> {
     const path = resolve(chosen);
+    if (!this.isAway(path)) return read(chosen);
     const stop = stopping(opts.ctl, opts.isClosed ?? (() => false));
     try {
       const failure = 'Ce fichier n’a pas pu être lu. Rien n’a été modifié.';

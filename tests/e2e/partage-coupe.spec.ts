@@ -3,7 +3,7 @@
  * dossiers partagés : comme sur un vrai serveur muet, ils ne répondent plus et l'ordre de s'arrêter ne les finit pas. La personne travaille
  * ailleurs, ferme et relance l'application ; au retour, le dossier est de nouveau joignable.
  */
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
@@ -11,6 +11,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { serveurMuet } from './helpers/serveur-muet';
 
 test.skip(process.platform === 'win32', 'Geler un programme passe par SIGSTOP, absent de Windows ; le vrai partage Windows a son passage à part (tests/reseau).');
 
@@ -24,40 +25,6 @@ async function api<T = any>(page: Page, method: string, params: unknown = {}): P
     },
     [method, params] as [string, unknown],
   ) as Promise<T>;
-}
-
-/** Gèle tout programme des dossiers partagés, présent ou à venir, jusqu'à `retour`. */
-function serveurMuet(app: ElectronApplication) {
-  const geles = new Set<number>();
-  const gele = async () => {
-    const pids = await app.evaluate(({ app: a }) => a.getAppMetrics().filter((m) => m.name === 'Dossiers partagés' || m.serviceName === 'Dossiers partagés').map((m) => m.pid)).catch(() => []);
-    for (const pid of pids) {
-      if (geles.has(pid)) continue;
-      process.kill(pid, 'SIGSTOP');
-      geles.add(pid);
-    }
-  };
-  let muet = true;
-  const veille = (async () => {
-    while (muet) {
-      await gele();
-      await new Promise((done) => setTimeout(done, 20));
-    }
-  })();
-  return {
-    geles,
-    retour: async () => {
-      muet = false;
-      await veille;
-      for (const pid of geles) {
-        try {
-          process.kill(pid, 'SIGCONT');
-        } catch {
-          /* fini */
-        }
-      }
-    },
-  };
 }
 
 const card = (page: Page) => page.getByTestId('project-folder');

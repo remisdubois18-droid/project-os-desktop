@@ -27,6 +27,7 @@ import { registerNodeProcessHost, type NodeChild, type NodeProcessHost } from '.
 import { registerOnePageReader } from '../util/one-wasm-host';
 import { registerPdfPageReader } from '../util/pdf-text';
 import { registerXlsbPageConverter } from '../modules/documents/xlsb';
+import { TEST_SERVERS } from '../shared/location';
 import { projectFoldersOf } from '../workspace/project-folders';
 import { documentsFolderOf } from '../workspace/integrity';
 import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeMessage, NodeOut, SettingsPatch } from './protocol';
@@ -164,6 +165,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
         });
     app = built;
     // Méthodes servies par le principal : appelées ici comme les autres (lot atomique, gardes, filtres compris), puis relayées.
+    if (!init.packaged) TEST_SERVERS.push(...(init.e2eServers ?? []));
     grants = new PathGrants({ freeRoots: init.packaged ? null : (init.e2eChosenRoots ?? null), away: (path) => chosen.isAway(path) });
     const host: HandlerTable = {};
     // Chemin rendu par une fenêtre du système (ou une confirmation) : noté comme accord avant d'être rendu à l'écran.
