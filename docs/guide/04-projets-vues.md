@@ -69,7 +69,9 @@ long texte aussi pendant une pause de frappe. En bas de la fiche, une phrase dit
 
 Les champs calculés (par exemple une durée) s’affichent en lecture seule.
 
-Le responsable et l’échéance sont juste sous le titre. La barre de mise en forme de la description apparaît quand vous
+Sous le titre, une ligne donne le **statut** et les changements possibles. Si l’élément est bloqué, **Ce qui bloque** reprend le
+motif écrit à ce moment-là et dit depuis quand. Viennent ensuite les informations courtes, chacune dans une case : responsable,
+échéance (avec les jours de retard), priorité, début, étape, étiquettes. Changez une valeur directement dans sa case. La barre de mise en forme de la description apparaît quand vous
 écrivez dedans. Dans la colonne de droite, les gestes plus rares (copier l’élément, le garder comme modèle, ajouter un
 sous-élément, automatismes, répétition) sont sous **Plus d’options**. À la création, rien n’est enregistré avant **Créer** ;
 sous un **Créer** grisé, la raison est écrite (« Donnez un titre »). Après **Supprimer**, la notification propose
@@ -160,7 +162,7 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 ![Calendrier](images/06-calendrier.webp)
 
 Quand une transition est interdite par la méthode, l’application **explique pourquoi** (par exemple « Le champ
-« Décideur » doit être renseigné. ») au lieu de l’appliquer. Ces règles se jouent dans la fiche de la carte, cadre « Statut ».
+« Décideur » doit être renseigné. ») au lieu de l’appliquer. Ces règles se jouent dans la fiche de la carte, sur la ligne du statut.
 
 ![Transition bloquée expliquée](images/07-transition-bloquee.webp)
 
@@ -377,7 +379,14 @@ est inactif, avec sa raison, quand aucune carte de la colonne n’en a. Les acce
 Trois aides du **tableau Kanban**, pensées pour une personne seule qui suit ses cartes : des étiquettes colorées, un filtre
 pour ne voir qu’une partie des cartes, et une limite de cartes par colonne. Elles se règlent sans quitter le tableau.
 
-**Étiquettes.** Sur chaque carte, le bouton **Étiquettes** ouvre la fenêtre « A-3 — Étiquettes » : on y **pose** ou on
+**Lire une carte.** De haut en bas : un bandeau rouge si elle est bloquée, ses étiquettes, son titre, sa date (en jaune, le nombre
+de jours de retard), puis des compteurs : cases cochées, commentaires, pièces jointes. À droite, les initiales du responsable :
+un clic ouvre la liste des personnes et change le responsable, sans ouvrir la fiche. Un clic ailleurs sur la carte ouvre sa fiche.
+
+**Voir les cartes d’une personne.** Au-dessus du tableau, « Voir les cartes de » montre les personnes du projet. Un clic ne garde
+que leurs cartes ; un second clic les remet toutes.
+
+**Étiquettes.** Sur chaque carte, au survol ou au clavier, le bouton **Étiquettes** (une étiquette dessinée) ouvre la fenêtre « A-3 — Étiquettes » : on y **pose** ou on
 **enlève** une étiquette du projet (case à cocher), on en **crée** une (un nom de 40 signes au plus, une couleur choisie parmi
 huit : Bleu, Vert, Jaune, Orange, Rouge, Violet, Rose, Gris), on la **renomme**, on la **recolore**, on la **retire**. La
 fenêtre dit sur combien de cartes une étiquette est posée avant de la retirer ; retirer une étiquette l’enlève de ces cartes
@@ -452,7 +461,7 @@ Kanban.
 ### Commentaires et pièces jointes d’une carte
 
 Dans la fiche d’une carte, deux blocs gardent ce qu’il faut savoir : des **commentaires** et des **pièces jointes**. Sur la carte
-du tableau, un mot dit combien il y en a : « 3 commentaires », « 2 pièces jointes » (rien quand il n’y en a pas).
+du tableau, une icône et un nombre disent combien il y en a (rien quand il n’y en a pas).
 
 **Commentaires.** Écrivez dans « Votre commentaire », puis **Publier** (ou Ctrl + Entrée). Un commentaire est du
 **texte simple** de 2 000 signes au plus, 500 par carte : les retours à la ligne sont gardés, aucune mise en forme
@@ -499,7 +508,7 @@ Une **action** (une carte qui suit un type d'action) peut porter **plusieurs lis
 - **Une liste** se renomme (bouton **Renommer**, Entrée enregistre, Échap annule), se monte, se descend et se retire. **Retirer une liste retire aussi ses cases** : une confirmation dit combien. Leur texte reste lisible dans le Journal.
 - **Une case** se coche, se renomme, se monte, se descend et se retire, **dans sa liste** : il n'y a pas de glisser d'une liste à l'autre (retirez la case, puis recréez-la dans l'autre liste).
 - **Les cartes qui avaient déjà des cases** les retrouvent dans une liste nommée « Liste à cocher », que vous pouvez renommer ou retirer. Une première case ajoutée à une carte sans liste crée cette liste.
-- **Le tableau.** La carte du tableau affiche **« Cases 2/5 »** (toutes les listes additionnées) quand elle a au moins
+- **Le tableau.** La carte du tableau affiche une case cochée et **2/5** (toutes les listes additionnées) quand elle a au moins
   une case, rien sinon. C'est un **repère** : cocher toutes les cases **ne termine pas la carte** et ne change ni son
   étape, ni la marque « Terminé », ni le cockpit, le tableau de bord, le portefeuille ou les rappels (le Kanban ne fait
   jamais avancer le projet).
@@ -514,7 +523,7 @@ Une **action** (une carte qui suit un type d'action) peut porter **plusieurs lis
 Sous chaque case de la fiche, deux champs facultatifs : **Responsable** (un nom, comme pour une carte : la liste des personnes de l'équipe est proposée, une saisie libre reste permise) et **Pour le** (une date, **sans heure**). Ils s'enregistrent **quand vous quittez le champ** : il n'y a pas de bouton par case, et une erreur (date qui n'existe pas, nom trop long) est dite en français sous la liste. Dans un champ de date, Tab passe d'un morceau de la date au suivant : quittez le champ pour enregistrer.
 
 - **« En retard ».** Une case **non cochée** dont la date est passée affiche **En retard**, écrit en mots (jamais la couleur seule). Une case cochée garde sa date, sans « En retard ». Le jour même n'est pas en retard. Le calcul se fait sur votre poste avec la date du jour : le serveur ne connaît pas « aujourd'hui ».
-- **Sur le tableau.** La carte affiche **« 1 case en retard »** (« 2 cases en retard »…) à côté de « Cases 2/5 », sauf si la carte est marquée « Terminé ». C'est un repère : **les rappels du projet, le cockpit et le tableau de bord ne changent pas**. Les échéances des cases n'entrent **pas** (encore) dans le centre de rappels du Kanban ; elles pourront y entrer plus tard.
+- **Sur le tableau.** La carte affiche **« 1 case en retard »** (« 2 cases en retard »…) à côté de ce compte, sauf si la carte est marquée « Terminé ». C'est un repère : **les rappels du projet, le cockpit et le tableau de bord ne changent pas**. Les échéances des cases n'entrent **pas** (encore) dans le centre de rappels du Kanban ; elles pourront y entrer plus tard.
 - **Journal.** « Responsable de case changé sur A-4 », « Échéance de case changée sur A-4 » : le résumé **ne cite ni le nom ni la date** ; l'ancienne et la nouvelle valeur sont dans le détail de l'événement.
 - **Mise à jour.** Ces champs s'ajoutent par une **migration à sens unique** (comme les listes) : les fichiers de projet déjà déposés sont à refaire.
 
@@ -611,7 +620,7 @@ carte reste dans le projet, et on peut toujours la **restaurer**. Il n’y a pas
 carte la range hors du tableau et des autres vues ; elle reste dans le projet et ne change ni son avancement ni ses rappels. Pour la
 retirer du projet, utilisez Supprimer. »
 
-- **Où.** Un bouton **Archiver** (texte visible) à la fin de chaque carte du tableau, après « Étiquettes » dans l’ordre de tabulation, et
+- **Où.** Un bouton **Archiver** (une boîte dessinée, au survol de la carte ou au clavier) en haut de chaque carte du tableau, après « Étiquettes » dans l’ordre de tabulation, et
   une section **Archiver** dans la fiche de la carte. Son nom lu par un lecteur d’écran cite la référence et le titre en entier.
 - **Après l’archivage.** La carte quitte le tableau (« 2 sur 5 », la limite de cartes et les décomptes ne la comptent plus) et un message
   **« Carte archivée · Annuler »** s’affiche : c’est une région d’état annoncée aux lecteurs d’écran, qui reste jusqu’à ce que vous la fermiez

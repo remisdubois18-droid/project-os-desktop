@@ -81,7 +81,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(listRow).toContainText('À faire');
   await ongletProjet(page, 'Kanban');
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
-  await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'En cours', exact: true }).click();
+  await dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'En cours', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -280,7 +280,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   await expect(dialog).toContainText('A-1');
 
   // 2. Le bouton de la transition « Fait » s'atteint à Tab dans la fiche et s'active à Entrée.
-  const toDone = dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Fait', exact: true });
+  const toDone = dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Fait', exact: true });
   await tabUntilFocused(page, toDone);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: /» : Fait \(A-1\)/ })).toBeVisible();

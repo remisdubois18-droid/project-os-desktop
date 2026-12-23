@@ -173,7 +173,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await shot(page, 'klibre-fiche-apres-glisser-etape-inchangee');
 
   // 4. Dans l'autre sens : changer l'étape dans le volet « Statut » ne déplace pas la carte, qui garde sa colonne et sa place.
-  await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'En cours', exact: true }).click();
+  await dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'En cours', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

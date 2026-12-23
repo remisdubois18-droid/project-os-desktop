@@ -11,11 +11,16 @@ import type { LabelRecord } from '../../../../core/domain/labels';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
+import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
+import { shortDay } from '../../../components/dates';
+import { Sign } from '../../../components/icons';
 import { OverdueTag } from '../../../components/overdue';
+import { plural } from '../../../components/text';
 import { dateOf, roleOf } from './common';
 import { KanbanArchiveButton } from './KanbanArchivePanel';
 import { KanbanCardBadges } from './KanbanCardBadges';
 import { KanbanCardChoice } from './KanbanCardChoice';
+import { KanbanCardPerson } from './KanbanCardPerson';
 import { DoneMark, KanbanDoneBox, type DoneBoxHandlers } from './KanbanDoneBox';
 import { KanbanLabelChips, KanbanLabelsButton } from './KanbanLabelChips';
 import { ModuleCellView } from './module-columns';
@@ -29,6 +34,10 @@ export interface KanbanCardProps {
   stateLabels: Readonly<Record<string, string>>;
   dragging: boolean;
   overdue: boolean;
+  /** Statut qui bloque (Frise) : son nom, et depuis combien de jours si on le sait. */
+  blocked?: { label: string; days: number | null } | undefined;
+  /** Jour du poste : jours de retard, et année écrite seulement si elle diffère. */
+  today: string;
   /** Échéance dépassée d'une carte sans étapes (TL1) : une indication du tableau, absente d'une carte cochée « Terminé ». */
   datePassed?: boolean | undefined;
   /** Trait d'insertion porté par cette carte : avant elle, ou après la dernière. */
@@ -44,6 +53,8 @@ export interface KanbanCardProps {
   /** Étiquettes de la carte (D2a) et ouverture de la fenêtre « Étiquettes » : absent en lecture seule. */
   labels?: readonly LabelRecord[];
   onLabels?: (() => void) | undefined;
+  /** Change le responsable ; absent : lecture seule, ou type sans responsable. */
+  onAssign?: ((name: string | null) => void) | undefined;
   /** Compteurs de la carte (D2B) : commentaires ; absent ou à zéro, rien n'est affiché. */
   counts?: CardCount | undefined;
   /**
@@ -57,7 +68,7 @@ export interface KanbanCardProps {
   choice?: { checked: boolean; onChange: () => void } | undefined;
 }
 
-export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, counts, done, archive, choice }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
@@ -69,7 +80,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
   const stepId = `kanban-step-${i.id}`;
   return (
     <li
-      className={`kanban-card ${dragging ? 'dragging' : ''}${overdue ? ' is-overdue' : ''}${dropSpot ? ` drop-${dropSpot}` : ''}${choice ? ` choosing${choice.checked ? ' is-chosen' : ''}` : ''}`}
+      className={`kanban-card ${dragging ? 'dragging' : ''}${overdue ? ' is-overdue' : ''}${blocked ? ' is-blocked' : ''}${dropSpot ? ` drop-${dropSpot}` : ''}${choice ? ` choosing${choice.checked ? ' is-chosen' : ''}` : ''}`}
       data-drop={dropSpot}
       draggable={!readOnly && !choice}
       data-item-ref={i.ref}
@@ -79,12 +90,14 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
       onDragEnd={onDragEnd}
       onKeyDown={onKeyDown}
       onClick={(e) => {
-        // D-376 : un clic sur la carte hors de ses commandes lui donne le focus (son bouton d'ouverture), pour que
-        // Alt + flèches la déplace ensuite au clavier ; un clic sur le titre l'ouvre, comme avant.
+        // D-514 (Frise) : un clic n'importe où sur la carte l'ouvre. Son bouton prend d'abord le focus : la fiche le lui rend en se
+        // fermant, et Alt + flèches la déplace ensuite au clavier (D-376).
         // Une commande de la carte (titre, case, étiquettes…) garde son geste ; la colonne autour ne compte pas.
-        const hit = (e.target as HTMLElement).closest('button, a, input, select, textarea, label, summary, [tabindex]');
+        const hit = (e.target as HTMLElement).closest('button, a, input, select, textarea, label, summary, [tabindex], [role="menu"]');
         if (hit && e.currentTarget.contains(hit)) return;
         e.currentTarget.querySelector<HTMLButtonElement>('.kanban-card-open')?.focus();
+        if (choice) choice.onChange();
+        else onOpen();
       }}
     >
       {done && (done.box || done.isDone) && (
@@ -94,8 +107,16 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
           {done.box?.error && <p className="kanban-done-error small">{done.box.error}</p>}
         </div>
       )}
+      {blocked && (
+        <p className="kanban-card-blocked">
+          <Sign kind="blocked" />
+          {blocked.label}
+          {blocked.days !== null && (blocked.days === 0 ? ' aujourd’hui' : ` depuis ${plural(blocked.days, 'jour', 'jours')}`)}
+        </p>
+      )}
+      <KanbanLabelChips labels={labels} />
       <button type="button" className="kanban-card-open" onClick={onOpen} {...(step ? { 'aria-describedby': stepId } : {})}>
-        <span className="ref">{i.ref}</span>
+        <span className="ref sr-only">{i.ref}</span>{' '}
         <span className="kanban-card-title">{i.title}</span>
       </button>
       {choice && <KanbanCardChoice itemRef={i.ref} title={i.title} checked={choice.checked} onChange={choice.onChange} />}
@@ -105,17 +126,21 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
             {step}
           </span>
         )}
-        {assignee ? <span>{String(assignee)}</span> : null}
-        {/* UI-N04 (C5) : « Échéance » lu, mais pas affiché (la date seule tient sur la ligne de la personne). */}
+        {/* Une seule pastille pour la date : le retard en jours, sinon le jour. La date entière et « En retard » sont lus. */}
         {due ? (
-          <span title="Échéance">
-            <span className="sr-only">Échéance </span>
-            {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}
+          <span className={`kanban-card-due${overdue && !blocked ? ' is-late' : ''}`} title={`Échéance ${formatDateFr(due)}`}>
+            <Sign kind="late" />
+            <span aria-hidden="true">{overdue && !blocked ? `${dayNumber(today) - dayNumber(due)} j de retard` : due.slice(0, 4) === today.slice(0, 4) ? shortDay(due) : formatDateFr(due)}</span>
+            <span className="sr-only">Échéance {formatDateFr(due)}</span>
           </span>
         ) : null}
-        {overdue ? <OverdueTag compact /> : null}
+        {overdue ? (
+          <span className="sr-only">
+            <OverdueTag compact />
+          </span>
+        ) : null}
         {datePassed ? (
-          <span className="badge badge-danger" data-date-passed="true">
+          <span className="badge badge-late" data-date-passed="true">
             {DATE_PASSED}
           </span>
         ) : null}
@@ -124,16 +149,12 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />
         ))}
         <KanbanCardBadges itemRef={i.ref} counts={counts} hasDescription={hasDescription} hideLate={done?.isDone === true} />
+        <KanbanCardPerson itemRef={i.ref} name={assignee ? String(assignee) : null} onChoose={type?.roles?.assignee ? onAssign : undefined} />
       </div>
-      {(labels.length > 0 || onLabels || archive) && (
-        <div className="kanban-card-labels">
-          <KanbanLabelChips labels={labels} />
-          {(onLabels || archive) && (
-            <div className="kanban-card-actions">
-              {onLabels && <KanbanLabelsButton itemRef={i.ref} hasLabels={labels.length > 0} onClick={onLabels} />}
-              {archive && <KanbanArchiveButton itemRef={i.ref} title={i.title} busy={archive.busy} onClick={archive.onArchive} />}
-            </div>
-          )}
+      {(onLabels || archive) && (
+        <div className="kanban-card-actions">
+          {onLabels && <KanbanLabelsButton itemRef={i.ref} hasLabels={labels.length > 0} onClick={onLabels} />}
+          {archive && <KanbanArchiveButton itemRef={i.ref} title={i.title} busy={archive.busy} onClick={archive.onArchive} />}
         </div>
       )}
     </li>
