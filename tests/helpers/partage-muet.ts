@@ -1,17 +1,30 @@
 /**
  * Serveur muet, sans réseau : les gestes qui visent `racine` ne reçoivent plus de réponse, et le programme qui les portait ne finit qu'au
  * retour du serveur (`retour`). `delaiMs` : serveur lent. À poser par `sharedFolders.useProgram(partage.launch)` ; `testEnv().cleanup()`
- * arrête les programmes, et `sharedFolders.useProgram(launchHere)` remet l'ordinaire.
+ * arrête les programmes, et `retire()` (ou `sharedFolders.useProgram(launchHere)`) remet l'ordinaire.
  */
 import { inspect } from 'node:util';
 import type { GestureName } from '../../src/backend/shared/gestures';
+import { sharedFolders } from '../../src/backend/shared/folders';
 import { launchHere, type Launch } from '../../src/backend/shared/runner';
+
+/** Seul point par lequel un geste part, contrôles compris : c'est là que son attente est fixée. */
+type Envoi = { send: (at: unknown, name: GestureName, args: unknown, limit: number, signal?: AbortSignal) => unknown };
+const envoi = sharedFolders as unknown as Envoi;
+const envoiOrdinaire = envoi.send;
 
 export class PartageMuet {
   muet = false;
   delaiMs = 0;
   /** Le serveur se tait à ce geste. */
   muetA: GestureName | null = null;
+  /** Ce seul geste reste sans réponse ; les autres en reçoivent une. */
+  muetSi: ((geste: string) => boolean) | null = null;
+  /** Ce geste-là va quand même au bout : le serveur l'a fait, seule sa réponse manque. */
+  faitQuandMeme = false;
+  /** Le serveur répond, mais refuse ce geste (fichier tenu par un logiciel). */
+  refus: ((geste: string) => boolean) | null = null;
+  codeRefus = 'EBUSY';
   /** Gestes demandés sur ce partage, dans l'ordre. */
   readonly gestes: string[] = [];
   lances = 0;
@@ -19,19 +32,46 @@ export class PartageMuet {
 
   constructor(private readonly racine: string) {}
 
+  private vise(args: unknown): boolean {
+    return inspect(args, { depth: 6, maxStringLength: null }).includes(this.racine);
+  }
+
+  /**
+   * Attente courte (`ms`) pour le seul geste qui restera sans réponse. Les autres gardent l'attente ordinaire : sur une machine chargée, un
+   * geste qui répond en retard n'est pas pris pour un silence.
+   */
+  attenteCourte(ms: number): void {
+    envoi.send = (at, name, args, limit, signal) => {
+      const muet = (this.muet || name === this.muetA) && this.vise(args);
+      return envoiOrdinaire.call(sharedFolders, at, name, args, muet ? Math.min(limit, ms) : limit, signal);
+    };
+  }
+
+  /** Fin de l'essai : le serveur revient, les gestes repassent par l'ordinaire. */
+  retire(): void {
+    this.retour();
+    envoi.send = envoiOrdinaire;
+    sharedFolders.useProgram(launchHere);
+  }
+
   readonly launch: Launch = (events) => {
     this.lances += 1;
     let bloque = false;
     const vrai = launchHere({
       message: (m) => (bloque ? undefined : events.message(m)),
-      ended: (e) => (bloque ? void this.fins.push(() => events.ended(e)) : events.ended(e)),
+      ended: (e) => (bloque && this.muet ? void this.fins.push(() => events.ended(e)) : events.ended(e)),
     });
     return {
       send: (m) => {
-        const ici = 'do' in m && inspect(m.args, { depth: 6, maxStringLength: null }).includes(this.racine);
+        const ici = 'do' in m && this.vise(m.args);
         if (ici) this.gestes.push(m.do);
         if (ici && m.do === this.muetA) this.muet = true;
-        if (ici && this.muet) bloque = true;
+        if (ici && 'do' in m && this.muetSi?.(m.do)) return;
+        if (ici && this.muet) {
+          bloque = true;
+          if (this.faitQuandMeme) vrai.send(m);
+        }
+        else if (ici && 'do' in m && this.refus?.(m.do)) events.message({ id: m.id, error: { message: 'tenu', code: this.codeRefus } });
         else if (ici && this.delaiMs > 0) setTimeout(() => vrai.send(m), this.delaiMs);
         else vrai.send(m);
       },

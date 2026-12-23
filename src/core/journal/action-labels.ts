@@ -88,6 +88,8 @@ export const ACTION_LABELS: Record<string, string> = {
   key_file_recreated: 'Fichier de clé de l’espace recréé',
   // D-420 (DATA-N04) : fichiers que plus rien ne cite, mis de côté hors des sauvegardes (nombre et dossier dans les données).
   orphan_files_set_aside: 'Fichiers sans propriétaire mis de côté',
+  // D-499 : écriture coupée sur un dossier partagé, que Project OS n'a pas pu remettre en ordre seul (fichiers dans le résumé).
+  shared_write_left: 'Enregistrement coupé dans un dossier partagé',
   // D-461 : dossier des fichiers mis de côté vidé à la demande de la personne (nombre et taille dans les données).
   set_aside_emptied: 'Fichiers mis de côté supprimés',
   // Chiffrement de l'espace (D-315).
