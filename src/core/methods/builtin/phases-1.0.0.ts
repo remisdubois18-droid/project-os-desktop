@@ -1,7 +1,7 @@
 /**
  * Méthode fournie « par phases », version 1.0.0 — FIGÉE. Ne jamais modifier ce fichier : des espaces
  * existants contiennent cette version (empreinte vérifiée par tests/unit/builtin-frozen.test.ts).
- * Exemple générique de cycle de vie (Cadrage → Réalisation → Clôture) ; aucune règle Exempleville.
+ * Exemple générique de cycle de vie (Cadrage → Réalisation → Clôture) ; aucune règle propre à une organisation.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 
