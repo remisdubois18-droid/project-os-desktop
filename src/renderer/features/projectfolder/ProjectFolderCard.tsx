@@ -3,12 +3,14 @@
  * fichier à retrouver. Lire l'état n'écrit jamais dans le dossier ; « Réessayer » refait l'essai d'écriture.
  */
 import { useEffect, useState } from 'react';
+import type { FolderProject } from '../../../core/contracts/project-copy';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_STATUS_LABELS, type ProjectFolderFileIssue, type ProjectFolderState, type ProjectFolderStatus } from '../../../core/contracts/project-folder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import { OpenFolderDialog } from './OpenFolderDialog';
 import { ProjectCopyPart } from './ProjectCopyPart';
 import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING } from './texts';
 
@@ -22,6 +24,8 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
   const issues = useQuery(() => call('projectfolder.issues', { projectId }), [projectId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  /** Dossier à ouvrir avec ses copies : `found`, déjà montré ; sinon la fenêtre le demande. */
+  const [opening, setOpening] = useState<{ found: FolderProject | null } | null>(null);
   const { reload } = q;
   useEffect(() => {
     if (!busy && !q.data?.move?.running) return;
@@ -48,7 +52,10 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
     }
   };
 
-  /** Rattache un dossier qui porte la fiche de ce projet ; s'il sert ailleurs, seulement après un accord. */
+  /**
+   * Rattache un dossier qui porte la fiche de ce projet. S'il a servi ailleurs, ses copies sont d'abord comparées à ce qui est ici ; un
+   * dossier sans copie lisible est repris après un simple accord.
+   */
   const attach = async (folderPath: string): Promise<ProjectFolderState | null> => {
     try {
       return await call('projectfolder.relocate', { projectId, folderPath });
@@ -56,6 +63,11 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
       const refusal = toApiError(e);
       const { reason } = (refusal.details ?? {}) as { reason?: string };
       if (refusal.code !== 'CONFLICT' || (reason !== 'otherWorkspace' && reason !== 'otherFolder')) throw e;
+      const found = await call('projectcopy.look', { folderPath });
+      if (found.keyProblem === null) {
+        setOpening({ found });
+        return null;
+      }
       if (!(await askConfirm({ title: 'Reprendre ce dossier ?', message: refusal.message, confirmLabel: 'Reprendre ce dossier', cancelLabel: 'Annuler' }))) return null;
       return call('projectfolder.relocate', { projectId, folderPath, takeOver: true });
     }
@@ -259,8 +271,20 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
               )}
             </p>
           )}
-          {s.folder !== null && s.status !== 'toConfirm' && <ProjectCopyPart projectId={projectId} />}
+          {s.folder !== null && s.status !== 'toConfirm' && <ProjectCopyPart projectId={projectId} onCompare={() => setOpening({ found: null })} />}
         </>
+      )}
+      {opening && (
+        <OpenFolderDialog
+          initial={opening.found}
+          startAt={s?.folder ?? undefined}
+          onClose={() => setOpening(null)}
+          onOpenProject={() => setOpening(null)}
+          onTaken={() => {
+            reload();
+            issues.reload();
+          }}
+        />
       )}
     </section>
   );
