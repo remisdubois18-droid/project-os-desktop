@@ -7,7 +7,7 @@
 import { lstat, mkdir, readdir, realpath, rmdir, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, type MarkerReading, type ProjectFolderCause, type ProjectFolderDir, type ProjectFolderMarker } from '../../core/contracts/project-folder';
-import { writeZoneMark } from '../util/zone-mark';
+import { readZoneId, writeZoneMark } from '../util/zone-mark';
 import { sweepLeftovers, temporaryFor, TEMP_SUFFIX } from '../util/temp-files';
 import { MANIFEST_FILE } from '../workspace/layout';
 import { isNetworkDirectory } from '../workspace/network';
@@ -226,6 +226,8 @@ export const GESTURES = {
   remove,
   /** Marque « venu d'Internet » sur un fichier que la personne va ouvrir ; `false` : le dossier ne la garde pas. */
   markOrigin: async ({ path, zone }: { path: string; zone: number }): Promise<boolean> => writeZoneMark(path, zone),
+  /** Marque « venu d'Internet » d'un fichier que la personne a choisi ; `null` : aucune. */
+  readOrigin: async ({ path }: { path: string }): Promise<number | null> => readZoneId(path),
   leaveFolder,
   writable: folderWritable,
   reserved: lookAtReserved,

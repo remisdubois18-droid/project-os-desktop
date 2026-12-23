@@ -11,7 +11,7 @@ vi.mock('node:fs/promises', async (o) => (await import('../helpers/partage-coupe
 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sharedFolders } from '../../src/backend/shared/folders';
-import { POSIX_MOUNTS } from '../../src/backend/shared/location';
+import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { launchHere } from '../../src/backend/shared/runner';
 import type { Binding } from '../../src/core/contracts/api/documents';
@@ -21,8 +21,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 import { partage, retablirPartage } from '../helpers/partage-coupe';
 import { PartageMuet } from '../helpers/partage-muet';
 
-/** Deux serveurs : chacun son emplacement. */
-const SERVEURS = /^.*\/partage\/[^/]+/;
 const regles = { ...SHARED_FOLDER_RULES };
 let env: TestEnv;
 let app: BackendApp;
@@ -36,13 +34,13 @@ const produire = (title: string) => app.call('documents.generate', { projectId, 
 const fichiers = (dir: string) => (readdirSync(dir, { recursive: true }) as string[]).filter((f) => /\.odt$/.test(f)).sort();
 
 beforeEach(async () => {
-  POSIX_MOUNTS.unshift(SERVEURS);
   env = testEnv();
   app = env.makeApp();
   partage.racine = join(env.root, 'partage');
   [a, b] = [join(partage.racine, 'a'), join(partage.racine, 'b')];
   mkdirSync(a, { recursive: true });
   mkdirSync(b);
+  TEST_SERVERS.push(a, b);
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   await app.call('methods.importDefinition', { definition: noteMethod() });
   projectId = (await app.call('projects.create', { name: 'P', code: 'P', methodKey: NOTE_METHOD_KEY })).id;
@@ -53,7 +51,7 @@ beforeEach(async () => {
   await produire('Premier');
 });
 afterEach(() => {
-  POSIX_MOUNTS.splice(POSIX_MOUNTS.indexOf(SERVEURS), 1);
+  TEST_SERVERS.length = 0;
   Object.assign(SHARED_FOLDER_RULES, regles);
   retablirPartage();
   env.cleanup();
@@ -87,7 +85,7 @@ describe('changement du dossier des documents', () => {
     muet.muetA = 'copyDocuments';
     const e = await refus(regler(b));
     // Sous Windows, les deux dossiers de l'essai sont sur le même disque : les deux se taisent, et le premier est nommé.
-    expect(e?.message).toBe(`Le dossier des documents « ${process.platform === 'win32' ? a : qui()} » est injoignable : il ne répond plus (serveur ou lecteur réseau coupé ?). Le réglage n’a pas été modifié. Rétablissez l’accès, puis réessayez.`);
+    expect(e?.message).toBe(`Le dossier des documents « ${qui()} » est injoignable : il ne répond plus (serveur ou lecteur réseau coupé ?). Le réglage n’a pas été modifié. Rétablissez l’accès, puis réessayez.`);
     muet.muetA = null;
     muet.retour();
     expect(await regle()).toBe(a);
