@@ -15,7 +15,10 @@ import { BACKUP_MANIFEST_ENTRY } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import type { Db } from '../../db/sqlite';
 import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
-import { makeWritable, requireConfinedPath, TEMP_SUFFIX } from '../../util/files';
+import { makeWritable, removeQuietly, requireConfinedPath, TEMP_SUFFIX } from '../../util/files';
+import { presentSync } from '../../util/temp-files';
+import { keptDocument } from '../../workspace/document-contents';
+import { keptContentsOf } from '../../workspace/kept-contents';
 import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, setDamagedFiles, requiredFiles, writeDeclaredLost, type FileProblem, type FileProblemKind } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { openArchiveSource, readManifestEntry } from './archive';
@@ -78,7 +81,9 @@ function labelOf(db: Db, p: FileProblem): Label {
  * relève alors de ce dossier, et ils ne s'écrivent plus dans l'espace).
  */
 const current = (db: Db): readonly FileProblem[] =>
-  documentsFolderOf(db) === null ? damagedFilesOf(db) : damagedFilesOf(db).filter((p) => !p.path.startsWith(DOCUMENTS_FILES_PREFIX));
+  documentsFolderOf(db) === null ? damagedFilesOf(db) : damagedFilesOf(db).filter((p) => !p.path.startsWith(DOCUMENTS_FILES_PREFIX) || inStore(db, p));
+/** Document que l'Espace de travail garde dans son magasin (D-500), même abîmé. */
+const inStore = (db: Db, p: FileProblem): boolean => p.sha256 !== null && p.table.startsWith('document_') && keptDocument(db, { rel: p.path, sha256: p.sha256 }) !== null;
 
 /** Versions immuables (documents, modèles) en lecture seule ; les autres pièces restent modifiables pour pouvoir être retirées (Windows). */
 const modeOf = (table: string): number => (table === 'document_versions' || table === 'document_template_versions' ? 0o444 : 0o644);
@@ -166,6 +171,8 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
   const label = describe(db, expected);
   // Cible dans le dossier de l'espace, chemin relu de la base (déjà validé par le relevé : `files/…`, sans « .. » ni « : »).
   const target = join(directory, ...expected.path.split('/'));
+  // Un document va dans le magasin : la copie se prépare hors de l'Espace de travail, où rien ne doit rester en clair.
+  const contents = expected.table.startsWith('document_') && expected.sha256 !== null ? keptContentsOf(db) : null;
   try {
     if (lstatSync(target).isDirectory()) throw new PosError('VALIDATION', `Un dossier a pris la place de la pièce « ${label.title} » : retirez-le, puis réessayez. Rien n’a été remplacé.`, { path: expected.path });
   } catch (e) {
@@ -179,15 +186,12 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
   const probe = join(dirname(target), `.remplacement${TEMP_SUFFIX}`);
   requireConfinedPath(probe, directory);
   session.requireLockOwned();
-  mkdirSync(dirname(target), { recursive: true });
-  requireConfinedPath(probe, directory);
-  const staged = new Staged(target, limit, tooLong);
-  try {
-    if (input.from === 'file') await copyFromFile(input.source, staged, limit, tooLong);
-    else if (!(await copyFromBackup(input, expected, staged, limit, tooLong))) throw notTheSameFile(label.title, 'backup');
-    const sha256 = staged.finish();
-    const same = entries.every((e) => (e.size === null || e.size === staged.size) && (e.sha256 === null || e.sha256 === sha256));
-    if (!same) throw notTheSameFile(label.title, input.from);
+  if (contents === null) {
+    mkdirSync(dirname(target), { recursive: true });
+    requireConfinedPath(probe, directory);
+  }
+  const staged = new Staged(contents === null ? target : join(contents.privateDir(), 'piece'), limit, tooLong);
+  const placeInWorkspace = (): void => {
     // Juste avant de poser : le dossier réel est toujours sous le dossier réel de l'espace (course avec un lien posé entre-temps).
     requireConfinedPath(staged.path, directory);
     const realRoot = realpathSync(directory);
@@ -202,19 +206,36 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
     renameSync(staged.path, target);
+    try {
+      chmodSync(target, modeOf(expected.table));
+    } catch {
+      /* droits : sans effet sur le contrôle d'empreinte ci-dessous */
+    }
+  };
+  try {
+    if (input.from === 'file') await copyFromFile(input.source, staged, limit, tooLong);
+    else if (!(await copyFromBackup(input, expected, staged, limit, tooLong))) throw notTheSameFile(label.title, 'backup');
+    const sha256 = staged.finish();
+    const same = entries.every((e) => (e.size === null || e.size === staged.size) && (e.sha256 === null || e.sha256 === sha256));
+    if (!same) throw notTheSameFile(label.title, input.from);
+    if (contents === null) placeInWorkspace();
+    else {
+      session.requireLockOwned();
+      contents.put({ sha256, size: staged.size }, { path: staged.path });
+      staged.discard();
+      // Le fichier abîmé resté en clair à l'ancienne place est remplacé, lui aussi.
+      if (presentSync(target)) removeQuietly(target);
+    }
   } catch (e) {
     staged.discard();
     throw e;
   }
-  try {
-    chmodSync(target, modeOf(expected.table));
-  } catch {
-    /* droits : sans effet sur le contrôle d'empreinte ci-dessous */
-  }
   // Contrôle après coup, comme à l'ouverture : la pièce ne sort de la liste que si elle est désormais conforme.
-  const still = entries.some((e) => checkFileOnDisk(directory, e) !== null);
+  const still = entries.some((e) => checkFileOnDisk(db, directory, e) !== null);
   if (still) throw new PosError('INTERNAL', `La pièce « ${label.title} » a été copiée mais ne passe pas le contrôle : elle reste dans la liste.`, { path: expected.path });
-  setDamagedFiles(db, damagedFilesOf(db).filter((p) => p.path !== expected.path));
+  // Dans le magasin, un même contenu sert à plusieurs versions : toutes sont réparées.
+  const repaired = (p: FileProblem) => p.path === expected.path || (contents !== null && p.sha256 === expected.sha256 && checkFileOnDisk(db, directory, p) === null);
+  setDamagedFiles(db, damagedFilesOf(db).filter((p) => !repaired(p)));
   session.tx(() =>
     session.record({
       projectId: null,
@@ -268,7 +289,7 @@ export function declareFileLost(session: WorkspaceSession, path: string): { decl
   }
   // Liste relevée plus tôt : la pièce a pu être remise à sa place entre-temps. Conforme : retirée de la liste, rien n'est déclaré.
   const directory = session.info.directory;
-  if (entries.every((e) => checkFileOnDisk(directory, e) === null)) {
+  if (entries.every((e) => checkFileOnDisk(db, directory, e) === null)) {
     setDamagedFiles(db, damagedFilesOf(db).filter((p) => p.path !== expected.path));
     throw new PosError('CONFLICT', `La pièce « ${label.title} » est de nouveau à sa place et conforme : elle n’a pas été déclarée perdue et sort de la liste.`, { path, recovered: true });
   }

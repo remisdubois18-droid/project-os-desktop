@@ -9,6 +9,7 @@ import { MOTIF_LECTEUR_ONE, lecteurOnePret } from '../helpers/exigence-composant
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(async ([method, params]) => {
@@ -74,7 +75,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     const docs = await api<{ item: { id: string } }[]>(page, 'documents.list', { projectId: project.id });
     expect(docs).toHaveLength(1);
     const saved = await api<DocumentDetail>(page, 'documents.get', { documentId: docs[0]!.item.id });
-    expect(readFileSync(saved.versions[0]!.absolutePath)).toEqual(original);
+    expect(readFileSync(await versionLue(page, saved.versions[0]!))).toEqual(original);
     expect(readFileSync(source)).toEqual(original);
     await app.close();
     ({ app, page } = await launch(s));
@@ -83,7 +84,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     await page.getByLabel('Rechercher (titre, statut, texte)').fill('Deuxième page');
     await expect(page.locator('.documents-row[data-item-ref="N-1"]')).toBeVisible();
     const reopened = await api<DocumentDetail>(page, 'documents.get', { documentId: saved.item.id });
-    expect(readFileSync(reopened.versions[0]!.absolutePath)).toEqual(original);
+    expect(readFileSync(await versionLue(page, reopened.versions[0]!))).toEqual(original);
     expect(reopened.versions[0]!.note).toBe(saved.versions[0]!.note);
   } finally { await app.close(); }
 });

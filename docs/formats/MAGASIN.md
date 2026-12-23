@@ -8,7 +8,8 @@ Format des fichiers de `files/.contents/` (D-500). Choix et mesures : [MAGASIN_C
 - 32 octets tirés au sort, et un identifiant, dans la ligne `cle_du_magasin` de `workspace_meta`. Tirés par la migration
   `core.0023_stored_contents`, donc avant le premier fichier chiffré.
 - Jamais dans un export, un fichier de projet ou la copie d'un projet (`isSecretRow`). Présente dans une sauvegarde complète.
-- Indépendante du mot de passe, de la clé de la base et de la clé de secours : les changer ne touche à aucun fichier.
+- Indépendante du mot de passe, de la clé de la base et de la clé de secours : les changer ne touche à aucun fichier. Une
+  sauvegarde d'avant ce changement porte donc la même clé, et ouvre encore les fichiers à qui a accès au dossier.
 - Absente, elle n'est jamais remplacée par une neuve : l'erreur est dite, et la sauvegarde est le recours.
 - Espace de travail sans mot de passe : la base est en clair, la clé s'y lit.
 
@@ -51,7 +52,20 @@ Ce qui se voit sans la clé : le nombre de fichiers, leur taille et leur date.
 - Dans une sauvegarde, qui est elle-même chiffrée, un contenu cité est écrit sous `files/.contents/<empreinte>`, comme avant. Il est relu en
   entier d'abord : abîmé, il reste à sa place, la sauvegarde se fait sans lui, nomme la pièce à l'écran et en note le nombre au Journal.
 
+## Versions, modèles et fichiers d'origine des documents
+
+- La base garde le chemin d'avant (`relative_path`). C'est le nom du fichier dans une sauvegarde et dans le dossier commun. Dans l'Espace
+  de travail, le fichier est lu dans le magasin par son empreinte (`keptDocument`, `workspace/document-contents.ts`), sinon en clair à ce chemin.
+- Le code qui lit un fichier reçoit `files/.contents/<empreinte>/<nom>`. Ce chemin n'existe pas sur le disque : seul `util/fs.ts` sait le
+  lire, bloc par bloc, et refuse d'y écrire. `node:fs` et un programme extérieur ne voient rien. Pour eux : `realFileToOpen` (copie
+  gardée jusqu'à la fermeture) ou `withRealFile` (copie retirée après usage).
+- Dossier commun réglé (D-33) : les nouveaux fichiers des projets sans dossier propre, et les modèles, y vont en clair.
+- `keepContent` range un contenu dans la transaction qui le cite. Annulée, elle ne laisse que ce qui était déjà là.
+
 ## À qui sert un contenu
 
-`stored_contents` : empreinte, usage, propriétaire, taille. Des déclencheurs des tables `card_files` et `meeting_attachments` la tiennent.
+`stored_contents` : empreinte, usage, propriétaire, taille. Des déclencheurs des tables `card_files`,
+`meeting_attachments`, `document_versions`, `document_template_versions` et `project_files_aside` (fichiers d'une suite mise de côté à la
+reprise d'un projet) la tiennent. L'empreinte d'un fichier d'origine n'est que dans
+l'événement de son import : c'est lui qui le cite, tant que la version existe.
 Un contenu n'est retiré que si cette table et toutes les colonnes d'empreinte de la base ne le citent plus.

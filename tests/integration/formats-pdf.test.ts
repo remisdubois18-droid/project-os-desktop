@@ -15,6 +15,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { redirectTmp } from '../fixtures/formats/private-tmp';
+import { sansCopiesPretees } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -91,7 +92,7 @@ describe('FMT-4 : export PDF par le convertisseur (simulé)', () => {
     expect(run.args).toEqual(expect.arrayContaining(['--headless', '--norestore', '--nolockcheck', '--convert-to', 'pdf']));
     expect(run.profile).toContain('<prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop>');
     expect(run.profile).toContain('<prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop>');
-    expect(readdirSync(temp)).toEqual([]);
+    expect(sansCopiesPretees(temp)).toEqual([]);
     expect(readFileSync(join(CORPUS_DIR, source)).equals(before)).toBe(true);
     // Fichier dérivé : aucune nouvelle version.
     expect((await app.call('documents.get', { documentId })).versions).toHaveLength(1);
@@ -128,7 +129,7 @@ describe('FMT-4 : export PDF par le convertisseur (simulé)', () => {
     expect(existsSync(target)).toBe(false);
     // Non-vacuité (MC36-L-2 e) : la conversion a bien travaillé dans le dossier temporaire de l'essai, puis l'a vidé.
     expect(launches().at(-1)!.inputs[0]!.startsWith(temp)).toBe(true);
-    expect(readdirSync(temp)).toEqual([]);
+    expect(sansCopiesPretees(temp)).toEqual([]);
   });
 
   it('délai dépassé : conversion arrêtée, message clair, rien d’écrit, dossier temporaire supprimé', async () => {
@@ -140,7 +141,7 @@ describe('FMT-4 : export PDF par le convertisseur (simulé)', () => {
     await expect(app.call('documents.exportPdf', { documentId, targetPath: target })).rejects.toMatchObject({ code: 'INTERNAL', message: expect.stringContaining('dans le délai de 2 s ; elle a été arrêtée') });
     expect(existsSync(target)).toBe(false);
     expect(launches().at(-1)!.inputs[0]!.startsWith(temp)).toBe(true);
-    expect(readdirSync(temp)).toEqual([]);
+    expect(sansCopiesPretees(temp)).toEqual([]);
   }, 30_000);
 });
 

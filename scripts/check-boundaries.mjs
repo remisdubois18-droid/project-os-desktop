@@ -134,8 +134,6 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/projectfolder/service.ts', to: 'node:fs/promises', names: ['mkdir', 'mkdtemp', 'rm', 'writeFile'] },
   // Texte du programme écrit dans un dossier provisoire du poste, qui n'y lit et n'y pose que ses propres fichiers (sources et essais).
   { from: 'backend/modules/documents/xlsb.ts', to: 'node:fs', names: ['readFileSync', 'writeFileSync'] },
-  // Destination d'un fichier repris de Microsoft 365 : posée sur le poste, puis à sa place par le programme à part (`process/chosen-files.ts`).
-  { from: 'backend/modules/connectors/microsoft/service-suite.ts', to: 'node:fs', names: ['existsSync', 'readFileSync', 'statSync'] },
   // Sauvegardes : elles lisent encore elles-mêmes le dossier des documents, après l'avoir essayé (docs/conception/DOSSIER_PARTAGE_ACCES.md).
   {
     from: 'backend/modules/backup/archive.ts',

@@ -3,7 +3,7 @@
  * réglage du poste (hors espace). Backend réel sur dossiers temporaires ; le « deuxième poste » est une autre application
  * (autres réglages) sur une copie de l'espace, qui pointe le même dossier partagé.
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -14,6 +14,8 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { canShowItemInFolder } from '../../src/main/shell-handlers';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -82,7 +84,7 @@ describe('génération, version et relecture dans le dossier partagé', () => {
     expect(existsSync(g.version.absolutePath)).toBe(true);
     expect(g.document.workingPath!.startsWith(shared)).toBe(true);
     expect(existsSync(join(localDocuments(), id))).toBe(false);
-    expect(readdirSync(localDocuments())).toEqual(['modeles']); // seule la copie locale du modèle d'avant le réglage subsiste
+    expect(existsSync(localDocuments())).toBe(false); // le modèle d'avant le réglage reste dans le magasin chiffré de l'espace
 
     // Nouvelle version (import) puis relecture : empreintes conformes, aperçu lisible, ouverture dans le dossier réglé.
     const source = join(CORPUS_DIR, 'texte', 'note.odt');
@@ -94,7 +96,7 @@ describe('génération, version et relecture dans le dossier partagé', () => {
     }
     expect((await app.call('documents.pathToOpen', { documentId: id })).path.startsWith(shared)).toBe(true);
     expect((await app.call('documents.previewFile', { documentId: id })).paragraphs.length).toBeGreaterThan(0);
-    expect((await app.call('documents.getFolder', {})).notInBackups).toBe(3); // 2 versions + 1 fichier de modèle
+    expect((await app.call('documents.getFolder', {})).notInBackups).toBe(2); // 2 versions ; le modèle d'avant le réglage est aussi dans l'espace
   });
 
   it('copie vérifiée des documents existants, sans rien écraser ni supprimer', async () => {
@@ -105,7 +107,8 @@ describe('génération, version et relecture dans le dossier partagé', () => {
     expect(set.copied).toBeGreaterThanOrEqual(2); // version + copie de travail (et modèle)
     expect(set.missing).toBe(0);
     const moved = (await app.call('documents.get', { documentId: g.document.item.id })).versions[0]!;
-    expect(moved.absolutePath.startsWith(shared)).toBe(true);
+    // En clair dans le dossier commun, que d'autres postes lisent ; ce poste-ci lit toujours son contenu gardé.
+    expect(readFileSync(join(shared, ...moved.relativePath.split('/').slice(2)))).toEqual(bytes);
     expect(readFileSync(moved.absolutePath)).toEqual(bytes);
     expect(moved.intact).toBe(true);
     // Les anciennes copies restent (limite écrite) ; un second réglage identique ne copie plus rien.
@@ -162,7 +165,7 @@ describe('dossier injoignable', () => {
     const refused = await codeOf(app.call('documents.generate', { projectId, templateId, title: 'Pendant coupure' }));
     expect(refused).toMatch(/^NOT_FOUND: .*injoignable/);
     expect(await codeOf(app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: writeDocx(join(env.root, 's.docx')), title: 'Import' }))).toMatch(/injoignable/);
-    expect(readdirSync(localDocuments())).toEqual(['modeles']);
+    expect(existsSync(localDocuments())).toBe(false);
     expect(existsSync(shared)).toBe(false);
     expect(await app.call('documents.list', { projectId })).toHaveLength(1);
 
@@ -175,8 +178,9 @@ describe('dossier injoignable', () => {
 
   it('sans réglage, un fichier de document manquant dans l’espace : l’espace s’ouvre et le nomme dans « Fichiers à vérifier » (D-372)', async () => {
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Local' });
+    const file = surDisque(app, g.version.absolutePath);
     await app.call('workspace.close', {});
-    rmSync(g.version.absolutePath);
+    rmSync(file);
     expect(await codeOf(app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir }))).toBe('OK');
     const toCheck = await app.call('backup.filesToCheck');
     expect(toCheck).toHaveLength(1);
@@ -207,10 +211,10 @@ describe('deux postes sur le même dossier', () => {
     expect(set.alreadyThere).toBeGreaterThan(0);
     expect(set.missing).toBe(0);
     expect(new AppSettingsStore(join(env.root, 'reglages-b')).get().documentsFolders[workspaceId]).toBe(shared);
-    // La copie locale inutilisée subsiste ; le poste B lit le dossier partagé.
+    // La copie locale inutilisée subsiste ; le poste B a aussi la version dans son magasin.
     expect(readdirSync(localDocuments(dirB))).toContain(id);
     const v = (await appB.call('documents.get', { documentId: id })).versions[0]!;
-    expect(v.absolutePath.startsWith(shared)).toBe(true);
+    expect(existsSync(join(shared, ...v.relativePath.split('/').slice(2)))).toBe(true);
     expect(v.intact).toBe(true);
     appB.dispose();
   });
@@ -222,7 +226,7 @@ describe('deux postes sur le même dossier', () => {
     await app.call('workspace.close', {});
     const dirB = join(env.root, 'poste-b', 'ws');
     cpSync(dir, dirB, { recursive: true, filter: (src) => !src.endsWith('.project-os.lock') });
-    expect(readdirSync(localDocuments(dirB))).toEqual(['modeles']); // aucun fichier de document, seulement l'ancien modèle
+    expect(existsSync(localDocuments(dirB))).toBe(false); // aucun fichier de document, seulement l'ancien modèle, chiffré
 
     const without = env.makeApp({ settingsDir: join(env.root, 'reglages-sans') });
     expect(await codeOf(without.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dirB }))).toMatch(/^WORKSPACE_INVALID: .*absent/);

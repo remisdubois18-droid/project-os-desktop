@@ -3,7 +3,7 @@
  * fichier conservé à l'identique), texte cherchable et aperçu (`documents.previewFile`) ; format non lu : aperçu refusé
  * avec une explication ; aucun modèle possible pour ces formats.
  */
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -18,6 +18,7 @@ import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lecteurOnePret } from '../helpers/exigence-composants.mjs';
+import { copyFileSync, readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;
