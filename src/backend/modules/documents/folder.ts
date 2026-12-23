@@ -382,7 +382,7 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     // disque système (disque USB dédié `E:\`) ou d'un partage reste acceptée, comme avant (même règle que `checkNewStationFolder`).
     refuseBroadFolder(target, 'le dossier des documents', UNCHANGED, { allowRoot: true, real });
     if (relationOf(target, workspaceDir) !== 'apart' || relationOf(real, realPathOf(workspaceDir)) !== 'apart') {
-      throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’espace (et ne pas le contenir). Choisissez un autre dossier.', { path: target });
+      throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’Espace de travail (et ne pas le contenir). Choisissez un autre dossier.', { path: target });
     }
     const reason = await probeFolder(target);
     if (reason !== null) throw new PosError('VALIDATION', `${reason} ${UNCHANGED}`, { folder: target });

@@ -183,7 +183,7 @@ export function reachesOutside(activeContent: readonly string[]): boolean {
  */
 export function activeContentOfReceived(root: string, path: string): string[] {
   if (!isAbsolute(path) || !isWithinDirectory(root, path, { strict: true })) {
-    throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert peuvent être préparés pour l’ouverture.');
+    throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’Espace de travail ouvert peuvent être préparés pour l’ouverture.');
   }
   return activeContentOf(path);
 }

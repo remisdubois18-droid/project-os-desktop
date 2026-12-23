@@ -217,7 +217,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       }
     }
     if (kind === 'calendar' && remote?.kind !== 'caldav' && ext !== '.ics') issues.push('L’agenda est un fichier iCalendar (extension .ics).');
-    if (!remote && !kept && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
+    if (!remote && !kept && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’Espace de travail (celui-ci est géré par Project OS).');
     const same = this.s.db
       .all<{ id: string; label: string; file_path: string; transport: string; remote: string | null }>('SELECT id, label, file_path, transport, remote FROM connector_connections WHERE archived_at IS NULL')
       // Même fichier : chacun « dans » l'autre, selon la règle commune (chemin réel, casse sous Windows) ; même adresse
