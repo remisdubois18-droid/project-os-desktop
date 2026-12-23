@@ -177,13 +177,17 @@ export interface ProjectCopyState {
 
 /* ------------------------------------------------------------------ Reprendre un projet depuis son dossier */
 
-/** Ce que la personne donne pour ouvrir un dossier que cet Espace de travail n'ouvre pas seul. Jamais gardé, ni écrit nulle part. */
-export const folderProofSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('password'), password: z.string().min(1).max(1024) }),
+/**
+ * Ce que la personne donne pour ouvrir un dossier que cet Espace de travail n'ouvre pas seul : l'un ou l'autre, jamais gardé ni écrit nulle
+ * part. Paramètres de premier niveau, sous ces noms : c'est ce qui les tient hors de tout journal (`SECRET_PARAM`).
+ */
+export const folderProofShape = {
+  /** Mot de passe du projet. */
+  password: z.string().min(1).max(1024).optional(),
   /** Mots de la feuille de secours de l'Espace de travail qui tenait le projet. */
-  z.strictObject({ kind: z.literal('recovery'), words: z.string().min(1).max(2048) }),
-]);
-export type FolderProof = z.infer<typeof folderProofSchema>;
+  passphrase: z.string().min(1).max(2048).optional(),
+};
+export type FolderProof = z.infer<z.ZodObject<typeof folderProofShape>>;
 
 /** Projet d'un dossier montré, d'après sa fiche et ses fichiers en clair : rien n'est encore déchiffré. */
 export interface FolderProject {

@@ -362,7 +362,7 @@ export class ProjectFolderService {
       if (refused !== null && 'refused' in refused) throw refuseCause(refused.refused, folder);
       if (refused !== null) throw refuse('subfolder', `Dans ce dossier, « ${refused.blocked} » est un fichier ou un lien. Renommez-le, puis réessayez.`, { folder });
       this.access.requireOwned();
-      const put = await this.shown(folder, 'putMarker', { folder, marker, replacing: expected?.folderId ?? null }, true);
+      const put = await this.shown(folder, 'putMarker', { folder, marker, replacing: expected && { folderId: expected.folderId, workspaceId: expected.workspaceId } }, true);
       if (put === 'changed') throw refuse('markerPresent', 'La fiche de ce dossier vient de changer. Recommencez.', { folder }, 'CONFLICT');
       if (put === 'unreadable') throw new Error('fiche relue différente');
     } catch (e) {

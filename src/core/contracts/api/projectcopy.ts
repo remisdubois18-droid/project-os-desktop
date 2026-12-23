@@ -3,13 +3,13 @@
  * `src/core/contracts/project-copy.ts`. Propre au poste : jamais dans le fichier d'un projet, ni au Journal.
  */
 import { z } from 'zod';
-import { folderChoiceSchema, folderProofSchema, type FolderOpened, type FolderProject, type FolderTaken, type ProjectCopyState } from '../project-copy';
+import { folderChoiceSchema, folderProofShape, type FolderOpened, type FolderProject, type FolderTaken, type ProjectCopyState } from '../project-copy';
 import { idSchema, type ModuleApi } from './common';
 
 const project = z.strictObject({ projectId: idSchema });
 const shown = z.strictObject({ folderPath: z.string().min(1).max(4096) });
 const opened = shown.extend({
-  proof: folderProofSchema.nullable(),
+  ...folderProofShape,
   /** Signataires inconnus que la personne vient de reconnaître (« C'est bien cette personne »). */
   accepted: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(40),
 });

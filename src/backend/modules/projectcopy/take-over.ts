@@ -69,9 +69,8 @@ export interface TakeOverHost {
   account: string;
 }
 
-export interface OpenParams {
+export interface OpenParams extends FolderProof {
   folderPath: string;
-  proof: FolderProof | null;
   accepted: readonly string[];
 }
 export interface TakeParams extends OpenParams {
@@ -128,7 +127,7 @@ export class ProjectTakeOver {
     return this.describe(shown, found, holder);
   }
 
-  async open({ folderPath, proof, accepted }: OpenParams): Promise<FolderOpened> {
+  async open({ folderPath, accepted, ...proof }: OpenParams): Promise<FolderOpened> {
     const shown = await this.folders.show(folderPath);
     return this.reach(shown, async (dir) => {
       const { file, project } = await this.keyOrRefuse(dir, shown);
@@ -303,7 +302,7 @@ export class ProjectTakeOver {
     if (this.s.handedBack(projectId)) throw refuse(PROJECT_FILE_PHRASES.handed_back_update);
   }
 
-  private async taking(projectId: string, { folderPath, proof, accepted, choice, seen, motive }: TakeParams): Promise<FolderTaken> {
+  private async taking(projectId: string, { folderPath, accepted, choice, seen, motive, ...proof }: TakeParams): Promise<FolderTaken> {
     const shown = await this.folders.show(folderPath);
     if (shown.marker.projectId !== projectId) throw changed();
     const reason = this.holds(shown) ? null : motiveOf(motive);
@@ -570,7 +569,11 @@ class Taking {
     // Fiche déjà à ce nom : rien ne commence, et une reprise coupée avant celle-ci reste notée tant qu'aucune n'est allée au bout.
     const starts = !this.by.named(this.shown);
     if (starts) this.by.noteTake(folderId, true);
-    const putBack = await this.by.claim(this.shown, name);
+    const putBack = await this.by.claim(this.shown, name).catch((e: unknown) => {
+      // Un autre vient de poser sa fiche : la nôtre n'a jamais été écrite. Tout autre échec laisse un doute, et la note.
+      if (starts && PosError.is(e) && (e.details as { reason?: unknown } | undefined)?.reason === 'markerPresent') this.by.noteTake(folderId, false);
+      throw e;
+    });
     this.back.push(async () => {
       await putBack();
       if (starts) this.by.noteTake(folderId, false);

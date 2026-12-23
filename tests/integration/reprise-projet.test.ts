@@ -12,8 +12,9 @@ import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
 import { keyFileWithPassword, parseKeyFile, serializeKeyFile } from '../../src/backend/modules/projectcopy/key-file';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
+import { projectFolderService } from '../../src/backend/modules/projectfolder';
 import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
-import { ASIDE_TABLE, settleAsideFiles } from '../../src/backend/workspace/aside-events';
+import { ASIDE_TABLE, hasHeldFiles, liveEvent, settleAsideFiles } from '../../src/backend/workspace/aside-events';
 import { findOrphanFiles } from '../../src/backend/workspace/orphan-files';
 import { parseProjectCopyName, projectKeyFileName, type FolderChoice, type FolderOpened, type FolderProof, type FolderTaken } from '../../src/core/contracts/project-copy';
 import { PROJECT_FOLDER_MARKER } from '../../src/core/contracts/project-folder';
@@ -53,7 +54,7 @@ const deposit = async (x: Station, projectId: string) => {
   return state;
 };
 const copies = (path = folder) => readdirSync(join(path, '.project-os')).filter((n) => parseProjectCopyName(n) !== null).sort();
-const open = (x: Station, proof: FolderProof | null, accepted: string[] = [], folderPath = folder): Promise<FolderOpened> => call(x, 'projectcopy.open', { folderPath, proof, accepted });
+const open = (x: Station, proof: FolderProof | null, accepted: string[] = [], folderPath = folder): Promise<FolderOpened> => call(x, 'projectcopy.open', { folderPath, ...proof, accepted });
 /** Ouvre, reconnaît tous les signataires montrés, et ouvre de nouveau : le parcours de l'écran. */
 async function openAll(x: Station, proof: FolderProof | null): Promise<{ opened: FolderOpened; accepted: string[] }> {
   const accepted: string[] = [];
@@ -70,7 +71,7 @@ async function take(x: Station, proof: FolderProof | null, pick: 'here' | ((o: F
     const c = opened.continuations[pick(opened)]!;
     choice = { kind: 'copy', fileId: c.fileId, bodySha256: c.bodySha256, relation: c.relation };
   }
-  return call(x, 'projectcopy.take', { folderPath: folder, proof, accepted, choice, seen: opened.continuations.map((c) => c.fileId), motive });
+  return call(x, 'projectcopy.take', { folderPath: folder, ...proof, accepted, choice, seen: opened.continuations.map((c) => c.fileId), motive });
 }
 const refusal = (work: Promise<unknown>) => work.then(() => null, (e: unknown) => e as { code: string; message: string; details?: Record<string, unknown> });
 /** Tout ce que le projet contient, table par table, dans un ordre stable. */
@@ -116,7 +117,7 @@ describe('ordinateur neuf', () => {
     const b = await station('Bob');
     const looked = await call(b, 'projectcopy.look', { folderPath: folder });
     expect(looked).toMatchObject({ projectId, projectName: 'Déménagement', mine: false, here: 'absent', opens: false, proofs: { password: false, recovery: true }, keyProblem: null });
-    const proof: FolderProof = { kind: 'recovery', words };
+    const proof: FolderProof = { passphrase: words };
     const first = await open(b, proof);
     expect(first).toMatchObject({ continuations: [], strangers: [{ name: 'Alice' }], motiveRequired: true });
     const empty = spaceFingerprint(b.app.requireSession().db);
@@ -159,12 +160,12 @@ describe('ordinateur neuf', () => {
     const before = spaceFingerprint(b.app.requireSession().db);
     const disk = readdirSync(join(folder, '.project-os'));
     expect(await refusal(open(b, null))).toMatchObject({ code: 'VALIDATION', details: { proof: 'needed' } });
-    expect(await refusal(open(b, { kind: 'password', password: 'pas-le-bon-du-tout' }))).toMatchObject({ code: 'VALIDATION', details: { proof: 'password' } });
-    expect(await refusal(open(b, { kind: 'recovery', words: other }))).toMatchObject({ code: 'VALIDATION', details: { proof: 'recovery' } });
-    expect(await refusal(open(b, { kind: 'recovery', words: 'des mots au hasard' }))).toMatchObject({ code: 'VALIDATION' });
+    expect(await refusal(open(b, { password: 'pas-le-bon-du-tout' }))).toMatchObject({ code: 'VALIDATION', details: { proof: 'password' } });
+    expect(await refusal(open(b, { passphrase: other }))).toMatchObject({ code: 'VALIDATION', details: { proof: 'recovery' } });
+    expect(await refusal(open(b, { passphrase: 'des mots au hasard' }))).toMatchObject({ code: 'VALIDATION' });
     expect(spaceFingerprint(b.app.requireSession().db)).toBe(before);
     expect(readdirSync(join(folder, '.project-os'))).toEqual(disk);
-    expect(await take(b, { kind: 'password', password: PROJECT_PW })).toMatchObject({ mode: 'created' });
+    expect(await take(b, { password: PROJECT_PW })).toMatchObject({ mode: 'created' });
     expect(await call(b, 'projectcopy.look', { folderPath: folder })).toMatchObject({ mine: true, here: 'present', opens: true });
   });
 });
@@ -173,7 +174,7 @@ describe('deux postes', () => {
   let a: Station;
   let b: Station;
   let projectId: string;
-  const proof: FolderProof = { kind: 'password', password: PROJECT_PW };
+  const proof: FolderProof = { password: PROJECT_PW };
 
   beforeEach(async () => {
     a = await station('Alice', true);
@@ -292,11 +293,31 @@ describe('deux postes', () => {
     const { opened, accepted } = await openAll(b, proof);
     const c = opened.continuations[0]!;
     renameSync(folder, `${folder}-parti`);
-    const params = { folderPath: folder, proof, accepted, choice: { kind: 'copy', fileId: c.fileId, bodySha256: c.bodySha256, relation: c.relation }, seen: [], motive: 'Essai' };
+    const params = { folderPath: folder, ...proof, accepted, choice: { kind: 'copy', fileId: c.fileId, bodySha256: c.bodySha256, relation: c.relation }, seen: [], motive: 'Essai' };
     expect(await refusal(call(b, 'projectcopy.take', params))).toMatchObject({ code: 'NOT_FOUND' });
     expect(spaceFingerprint(b.app.requireSession().db)).toBe(before);
     renameSync(`${folder}-parti`, folder);
     expect(await call(b, 'projectcopy.take', params)).toMatchObject({ mode: 'created' });
+  });
+
+  it('un autre poste prend le dossier entre le choix et la reprise : sa fiche reste, rien n’est repris ici', async () => {
+    const c = await station('Chloé');
+    const markerOf = () => JSON.parse(readFileSync(join(folder, PROJECT_FOLDER_MARKER), 'utf8')) as { workspaceId: string };
+    const before = spaceFingerprint(b.app.requireSession().db);
+    // Le dossier est contrôlé par Bob, et sa fiche pas encore remplacée : Chloé va au bout de sa reprise à ce moment.
+    let theirs: Promise<FolderTaken> | null = null;
+    const { claim } = projectFolderService(b.app.requireSession());
+    projectFolderService(b.app.requireSession()).claim = async function (...args) {
+      theirs ??= take(c, proof);
+      await theirs;
+      return claim.apply(this, args);
+    };
+    expect(await refusal(take(b, proof))).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('La fiche de ce dossier vient de changer. Recommencez.') });
+    expect(await theirs).toMatchObject({ mode: 'created' });
+    expect(markerOf().workspaceId).toBe(c.app.requireSession().info.id);
+    expect(spaceFingerprint(b.app.requireSession().db)).toBe(before);
+    await work(c, projectId, 'Par Chloé');
+    await deposit(c, projectId);
   });
 
   it('écriture coupée après la fiche : le dossier et l’Espace de travail reviennent à leur état d’avant', async () => {
@@ -328,7 +349,7 @@ describe('deux postes', () => {
     db.run("DELETE FROM project_relays WHERE id = 'r'");
     await call(a, 'projects.delete', { id: projectId, rev: (await call(a, 'projects.get', { id: projectId })).project.rev });
     expect(await call(a, 'projectcopy.look', { folderPath: folder })).toMatchObject({ here: 'trash' });
-    const params = { folderPath: folder, proof: null, accepted: [], choice: { kind: 'here' }, seen: [], motive: 'Essai' };
+    const params = { folderPath: folder, accepted: [], choice: { kind: 'here' }, seen: [], motive: 'Essai' };
     expect(await refusal(call(a, 'projectcopy.take', params))).toMatchObject({ code: 'CONFLICT', details: { reason: 'held' } });
   });
 
@@ -366,7 +387,7 @@ describe('ce que l’autre suite n’a pas', () => {
   let projectId: string;
   /** Élément connu des deux suites. */
   let common: string;
-  const proof: FolderProof = { kind: 'password', password: PROJECT_PW };
+  const proof: FolderProof = { password: PROJECT_PW };
   const erase = async (x: Station, id: string) => {
     await call(x, 'items.delete', { id, rev: (await call(x, 'items.get', { id })).rev });
     await call(x, 'trash.purge', { projectId, targets: [{ kind: 'item', id }] });
@@ -496,7 +517,7 @@ describe('ce que l’autre suite n’a pas', () => {
     await deposit(b, projectId);
     const opened = await open(a, null);
     expect(opened).toMatchObject({ continuations: [], strangers: [{ name: 'Bob' }] });
-    const go = (without: string[]) => call(a, 'projectcopy.take', { folderPath: folder, proof: null, accepted: [], choice: { kind: 'here', without }, seen: [], motive: 'Essai' });
+    const go = (without: string[]) => call(a, 'projectcopy.take', { folderPath: folder, accepted: [], choice: { kind: 'here', without }, seen: [], motive: 'Essai' });
     expect(await refusal(go([]))).toMatchObject({ code: 'CONFLICT', details: { reason: 'stranger' } });
     expect(await go([opened.strangers[0]!.fingerprint])).toMatchObject({ mode: 'here' });
   });
@@ -532,7 +553,7 @@ describe('ce que l’autre suite n’a pas', () => {
     await eraseProject(a);
     // L'effacement a retiré du dossier ce qui était à Alice, pas la copie de Bob.
     expect(await call(a, 'projectcopy.look', { folderPath: folder })).toMatchObject({ here: 'erased' });
-    const params = { folderPath: folder, proof, accepted: [], choice: { kind: 'here', without: [] }, seen: [], motive: 'Essai' };
+    const params = { folderPath: folder, ...proof, accepted: [], choice: { kind: 'here', without: [] }, seen: [], motive: 'Essai' };
     expect(await refusal(call(a, 'projectcopy.take', params))).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('supprimé pour de bon'), details: { reason: 'held' } });
   });
 
@@ -679,7 +700,12 @@ describe('ce que l’autre suite n’a pas', () => {
     expect(await refusal(newVersion(a, id, 'Deux, après Bob'))).toMatchObject({ code: 'CONFLICT' });
     expect(readFileSync(origin, 'utf8')).toBe('Deux d’Alice');
     const { db, info } = a.app.requireSession();
+    settleAsideFiles(db, info.directory, () => {
+      throw new Error('fichier retenu');
+    });
+    expect(hasHeldFiles(db)).toBe(true);
     settleAsideFiles(db, info.directory);
+    expect(hasHeldFiles(db)).toBe(false);
     await newVersion(a, id, 'Deux, après Bob');
     expect(readFileSync(kept, 'utf8')).toBe('Deux d’Alice');
     expect(readFileSync(origin, 'utf8')).toBe('Deux, après Bob');
@@ -721,6 +747,9 @@ describe('ce que l’autre suite n’a pas', () => {
     await work(b, projectId, 'Encore Bob');
     await deposit(b, projectId);
     await take(a, null);
+    // Rien à refaire : ce fichier n'est pas relu à chaque passage.
+    expect(existsSync(at)).toBe(true);
+    expect(hasHeldFiles(a.app.requireSession().db)).toBe(false);
     expect(await mineAgain()).toMatchObject({ versionsLeft: 0 });
     expect(await refusal(backUp(a, 'abimee'))).not.toBeNull();
   });
@@ -823,6 +852,18 @@ describe('ce que l’autre suite n’a pas', () => {
     db.run("INSERT INTO project_takes_begun (folder_id, begun_at) VALUES (?, '2026-12-22T10:00:00.000Z')", folderId);
     await fail();
     expect(await call(a, 'projectcopy.look', { folderPath: folder })).toMatchObject({ mine: false, begun: true });
+  });
+
+  it('Journal lu sans condition tant que rien n’est à part, et de nouveau quand tout est revenu', async () => {
+    const { db } = a.app.requireSession();
+    expect(liveEvent(db, 'events')).toBe('1');
+    await work(a, projectId, 'Encore Alice');
+    await work(b, projectId, 'Encore Bob');
+    await deposit(b, projectId);
+    await take(a, null);
+    expect(liveEvent(db, 'events')).toContain(ASIDE_TABLE);
+    db.run(`DELETE FROM ${ASIDE_TABLE}`);
+    expect(liveEvent(db, 'events')).toBe('1');
   });
 
   it('reprise par la même personne, sur un autre ordinateur : dite « depuis son dossier »', async () => {

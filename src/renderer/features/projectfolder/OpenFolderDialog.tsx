@@ -84,10 +84,10 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
       if (folderPath !== null) show(await call('projectcopy.look', { folderPath }));
     });
 
-  const proof = (): FolderProof | null => (project!.opens ? null : words ? { kind: 'recovery', words: words.join(' ') } : { kind: 'password', password });
+  const proof = (): FolderProof => (project!.opens ? {} : words ? { passphrase: words.join(' ') } : { password });
   const open = (known: string[]) =>
     run(async () => {
-      const found = await call('projectcopy.open', { folderPath: project!.folder, proof: proof(), accepted: known });
+      const found = await call('projectcopy.open', { folderPath: project!.folder, ...proof(), accepted: known });
       setAccepted(known);
       setOpened(found);
       const usable = found.continuations.filter((c) => c.problems.length === 0);
@@ -100,7 +100,7 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
       const copy = opened!.continuations.find((c) => c.fileId === picked);
       const choice: FolderChoice = copy ? { kind: 'copy', fileId: copy.fileId, bodySha256: copy.bodySha256, relation: copy.relation } : { kind: 'here', without: opened!.strangers.map((s) => s.fingerprint) };
       const seen = opened!.continuations.map((c) => c.fileId);
-      const done = await call('projectcopy.take', { folderPath: project!.folder, proof: proof(), accepted, choice, seen, ...(opened!.motiveRequired ? { motive } : {}) });
+      const done = await call('projectcopy.take', { folderPath: project!.folder, ...proof(), accepted, choice, seen, ...(opened!.motiveRequired ? { motive } : {}) });
       forget();
       setTaken(done);
       onTaken?.();
