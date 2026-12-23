@@ -69,7 +69,8 @@ it('don dont le fichier était bien passé : un seul fichier, ligne complétée'
 it('main reprise avant le retour : le fichier passé entre-temps est retiré, un nouveau don part normalement', async () => {
   Object.assign(partage, { muetA: 'depositNew', faitQuandMeme: true });
   const premier = await donner();
-  expect(kit.files()).toEqual([premier.fileName]);
+  // L'application n'attend plus le geste, qui finit de son côté : il peut lui rester son fichier provisoire à retirer.
+  await expect.poll(() => kit.files(), { timeout: 5_000 }).toContain(premier.fileName);
   await call(kit.paul.app, 'projectfile.reclaim', { projectId: kit.seed.projectId, motive: 'Le dossier ne répond plus' });
   await retour();
   expect(kit.files()).toEqual([]);
