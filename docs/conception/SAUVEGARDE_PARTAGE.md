@@ -1,10 +1,12 @@
 # Sauvegarder vers un dossier partagé sans bloquer l'application
 
+État : mis en œuvre le 23/12/2026 (`backup/away.ts`, `shared/backup-files.ts`, `shared/place.ts`, `workspace/shared-pieces.ts`).
+
 Page de choix du chantier `sauvegarde-partage` (23/12/2026). Elle prolonge `DOSSIER_PARTAGE_ACCES.md`, dont les règles restent valables.
 Les choix sont des **propositions** relues par la coordination ; rien ici n'est une décision du propriétaire. Aucun ne change le format
 d'une sauvegarde : tous peuvent être repris plus tard.
 
-## Le problème
+## Le problème de départ
 
 **[vérifié dans le code]** Une sauvegarde, un contrôle, une restauration, un dossier de projet exporté et le ménage des anciennes copies
 touchent eux-mêmes le dossier partagé. Un essai de 5 s précède le geste, mais un serveur qui se tait **pendant** le geste fige toute la partie
@@ -93,4 +95,8 @@ Annuler, fermer ou verrouiller n'attend pas le partage : le geste est abandonné
 
 - Les copies d'avant une mise à jour et d'avant un effacement sont écrites dans l'Espace de travail. Elles ne sont sur un partage que si
   l'Espace de travail y est lui-même, ce qui reste signalé et déconseillé.
+- Un partage que le système ne présente pas comme tel (sous Linux : montage FUSE, comme `sshfs`) est traité comme un disque du poste.
+- Un raccourci du poste qui mène à un serveur est jugé sur son seul texte : il est traité comme le poste.
+- Une copie programmée arrivée entière, dont la réponse s'est perdue juste avant un arrêt de l'application, reste sur le partage sans être
+  suivie : elle se restaure, mais la rotation ne la retirera jamais.
 - Restaurer **vers** un partage (choisir le dossier du nouvel espace sur un serveur) reste direct, pour la même raison.
