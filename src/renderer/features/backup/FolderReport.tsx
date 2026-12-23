@@ -41,6 +41,20 @@ export function FolderReport({ folders, others }: { folders: readonly ProjectFol
   );
 }
 
+/** Originaux de pièces jointes abîmés : la sauvegarde s'est faite sans eux (D-500). */
+export function DamagedOriginals({ names }: { names: readonly string[] }) {
+  if (names.length === 0) return null;
+  const one = names.length === 1;
+  return (
+    <div className="banner banner-warning" data-testid="backup-damaged-originals">
+      <p>
+        {one ? 'L’original gardé par Project OS est abîmé pour cette pièce jointe' : 'Les originaux gardés par Project OS sont abîmés pour ces pièces jointes'} : {namesOf(names)}. {one ? 'Il n’est' : 'Ils ne sont'} pas dans cette sauvegarde ; le
+        reste y est. Pour réparer, ajoutez de nouveau {one ? 'ce fichier au même endroit' : 'ces fichiers aux mêmes endroits'}.
+      </p>
+    </div>
+  );
+}
+
 /** Sauvegardes programmées gardées en plus du nombre choisi : sans elles, des fichiers d'un projet n'auraient plus aucune copie. */
 export function HeldCopies({ copies }: { copies: NonNullable<ScheduleView['heldCopies']> }) {
   return (

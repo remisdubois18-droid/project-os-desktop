@@ -8,11 +8,11 @@
  * - à l'échec d'une écriture (`stoppedAtSizeLimit`) : Windows rend « disque plein » quand un fichier atteint la limite du
  *   FAT32, alors qu'il reste de la place. La taille atteinte et la place libre font la différence.
  */
-import { closeSync, ftruncateSync, openSync, readSync, rmSync, statfsSync, statSync } from 'node:fs';
+import { closeSync, ftruncateSync, openSync, rmSync, statfsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { FILE_TOO_BIG_FOR_SUPPORT } from '../../../core/backup/errors';
-import { CHUNK, storedWithoutCompression } from './stream-zip';
+import { readChunks, storedWithoutCompression, type EntrySource } from './stream-zip';
 
 /** Plus grande taille d'un fichier sur un support FAT32 (4 Gio moins un octet). */
 export const FAT32_MAX_FILE_BYTES = 2 ** 32 - 1;
@@ -67,14 +67,9 @@ export function supportLimitedTo4Go(dir: string, probe: SupportProbe = SYSTEM): 
 }
 
 /** Le premier bloc du fichier dit s'il sera copié tel quel dans la sauvegarde (même règle que l'écriture). */
-function copiedAsIs(path: string): boolean {
-  const fd = openSync(path, 'r');
-  try {
-    const buf = Buffer.allocUnsafe(CHUNK);
-    return storedWithoutCompression(buf.subarray(0, readSync(fd, buf, 0, buf.length, 0)));
-  } finally {
-    closeSync(fd);
-  }
+function copiedAsIs(source: EntrySource): boolean {
+  for (const first of readChunks(source)) return storedWithoutCompression(first);
+  return false;
 }
 
 /**
@@ -82,12 +77,12 @@ function copiedAsIs(path: string): boolean {
  * support. Le support est interrogé d'abord : sur un disque ordinaire, aucun fichier n'est lu. Sinon les plus gros fichiers sont lus
  * en premier, la main est rendue après chacun, et la lecture s'arrête dès que la réponse est connue.
  */
-export function* refuseTooBigForSupport(dir: string, files: readonly { abs: string; size: number }[], probe: SupportProbe = SYSTEM): Generator<void, void, void> {
+export function* refuseTooBigForSupport(dir: string, files: readonly { source: EntrySource; size: number }[], probe: SupportProbe = SYSTEM): Generator<void, void, void> {
   let possible = files.reduce((n, f) => n + f.size, 0);
   if (possible <= FAT32_MAX_FILE_BYTES || !supportLimitedTo4Go(dir, probe)) return;
   let certain = 0;
   for (const f of [...files].sort((x, y) => y.size - x.size)) {
-    if (copiedAsIs(f.abs)) certain += f.size;
+    if (copiedAsIs(f.source)) certain += f.size;
     else possible -= f.size;
     if (certain > FAT32_MAX_FILE_BYTES) {
       throw new PosError('VALIDATION', `La sauvegarde n’a pas été commencée. ${FILE_TOO_BIG_FOR_SUPPORT}`, { code: 'EFBIG', atLeast: certain });

@@ -5,7 +5,7 @@
  *   conversion vers le format OOXML de la même famille ; le fichier converti suit ensuite le chemin ordinaire (adaptateur,
  *   budget de nœuds, contenu actif, métadonnées), comme un fichier importé : le résultat du convertisseur n'est jamais cru.
  */
-import { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from '../../util/fs';
+import { closeSync, lstatSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -25,7 +25,7 @@ import type { DocumentService } from './service';
 import { slideNotes } from './pptx';
 import { withOutboundSource } from './pptx-outbound';
 import { LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
-import { removeTreeSync } from '../../util/files';
+import { PREVIEW_PREFIX, PrivateDir } from '../../util/private-dir';
 
 const WHAT = 'Export PDF';
 
@@ -36,100 +36,22 @@ const WHAT = 'Export PDF';
  * refusé ; un aperçu de la même version remplace le précédent (jamais en suivant un lien). Le dossier est vidé quand la
  * session de l'espace est libérée (`dispose`, L-12 faite par la coordination) et, au plus tard, à la sortie du processus.
  * Après un arrêt brutal, le dossier resté en place (PDF du document en clair) est retiré au lancement suivant
- * (`cleanStalePreviews`, FDP-05) : chaque dossier porte le numéro de son processus ; celui d'un processus disparu, ou
- * sans numéro (version d'avant), est retiré.
+ * (`util/private-dir.ts`, FDP-05).
  * Le magasin libéré ne s'écrit plus jamais (V-07) : une conversion qui finit après la fermeture, le verrouillage ou le
  * changement d'espace ne recrée pas de dossier ; son résultat est abandonné et l'appel le dit.
  */
-export const PREVIEW_PREFIX = 'project-os-apercus-';
-
-/**
- * Retire du dossier temporaire du système les dossiers d'aperçus laissés par un arrêt brutal (FDP-05, audit du 21/12/2026) :
- * marqueur d'un processus disparu, ou aucun marqueur (versions d'avant). Appelé au lancement par le processus principal,
- * avant la partie locale : l'application n'a qu'une instance par compte, aucun aperçu n'est en cours. Le dossier d'un
- * autre compte n'est pas lisible et reste en place. Rend les dossiers retirés ; ne lève jamais.
- */
-export function cleanStalePreviews(parent: string = tmpdir()): string[] {
-  const removed: string[] = [];
-  let names: string[];
-  try {
-    names = readdirSync(parent);
-  } catch {
-    return removed;
-  }
-  const uid = typeof process.getuid === 'function' ? process.getuid() : null;
-  for (const name of names) {
-    if (!name.startsWith(PREVIEW_PREFIX)) continue;
-    const dir = join(parent, name);
-    try {
-      const st = lstatSync(dir);
-      // Un lien ou un dossier d'un autre compte n'est jamais parcouru.
-      if (!st.isDirectory() || st.isSymbolicLink() || (uid !== null && st.uid !== uid)) continue;
-      const owner = previewOwner(dir);
-      if (owner !== null && processAlive(owner)) continue;
-      removeTreeSync(dir);
-      removed.push(dir);
-    } catch {
-      /* dossier retenu (antivirus, visionneuse ouverte) : repris au lancement suivant */
-    }
-  }
-  return removed;
-}
-
-/** Fichier qui porte le numéro du processus propriétaire d'un dossier d'aperçus. */
-const PREVIEW_OWNER_FILE = '.processus';
-
-/** Numéro du processus noté dans le dossier, ou `null` (aucun marqueur, marqueur illisible). */
-function previewOwner(dir: string): number | null {
-  try {
-    const pid = Number(readFileSync(join(dir, PREVIEW_OWNER_FILE), 'utf8').trim());
-    return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Processus vivant (signal 0 : rien n'est envoyé) ; un refus de droits veut dire qu'il existe. */
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
 export class PreviewStore {
-  private dir: string | null = null;
-  private disposed = false;
-  private readonly onExit = () => this.dispose();
+  private readonly dir = new PrivateDir(PREVIEW_PREFIX, 'Aperçu fidèle', 'des aperçus');
 
   /** Refus si l'espace de ces aperçus est fermé, verrouillé ou remplacé : à appeler après toute attente (V-07). */
   assertOpen(what: string): void {
-    if (this.disposed) throw new PosError('CONFLICT', `${what} : l’espace n’est plus ouvert. Rien n’a été gardé ; rouvrez l’espace puis recommencez.`);
-  }
-
-  /** Dossier privé, créé à la première écriture, contrôlé à chaque écriture. */
-  private privateDir(): string {
-    if (!this.dir) {
-      this.dir = mkdtempSync(join(tmpdir(), PREVIEW_PREFIX));
-      chmodSync(this.dir, 0o700);
-      process.once('exit', this.onExit);
-      // Marqueur du processus : après un arrêt brutal, le lancement suivant reconnaît ce dossier abandonné (FDP-05).
-      writeFileSync(join(this.dir, PREVIEW_OWNER_FILE), String(process.pid), { flag: 'wx', mode: 0o600 });
-    }
-    const st = lstatSync(this.dir);
-    const uid = typeof process.getuid === 'function' ? process.getuid() : null;
-    if (!st.isDirectory() || st.isSymbolicLink() || (uid !== null && st.uid !== uid) || (process.platform !== 'win32' && (st.mode & 0o077) !== 0)) {
-      throw new PosError('VALIDATION', 'Aperçu fidèle : le dossier privé des aperçus a été remplacé ou ouvert à d’autres comptes ; rien n’y a été écrit.', { dir: this.dir });
-    }
-    return this.dir;
+    this.dir.assertOpen(what);
   }
 
   /** Écrit un aperçu (0600) ; un fichier ou un lien déjà présent sous ce nom est retiré d'abord, jamais suivi. */
   write(name: string, data: Uint8Array): string {
     this.assertOpen('Aperçu');
-    const target = join(this.privateDir(), name);
+    const target = join(this.dir.path(), name);
     try {
       if (lstatSync(target, { throwIfNoEntry: false })) unlinkSync(target);
       const fd = openSync(target, 'wx', 0o600);
@@ -146,20 +68,11 @@ export class PreviewStore {
 
   /** Dossier des aperçus de la session (essais) ; `null` avant le premier aperçu. */
   get directory(): string | null {
-    return this.dir;
+    return this.dir.directory;
   }
 
-  /** Vide et retire le dossier des aperçus ; plus aucune écriture ensuite. */
   dispose(): void {
-    this.disposed = true;
-    process.removeListener('exit', this.onExit);
-    if (!this.dir) return;
-    try {
-      rmSync(this.dir, { recursive: true, force: true });
-    } catch {
-      /* laissé au nettoyage du dossier temporaire du système */
-    }
-    this.dir = null;
+    this.dir.dispose();
   }
 }
 

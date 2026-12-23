@@ -180,3 +180,61 @@ test('M2R1-N-2 : « déjà accordée » et « Reconduire » affichent « origine
   await expect(dialog.getByLabel('Accords à reconduire')).toContainText(`Reconduire « network.hosts » — ${attendu}`);
   await app.close();
 });
+
+test('FDP-12 : une extension qui lit et envoie ne lit qu’un seul projet à la fois ; un autre projet demande un nouvel accord', async () => {
+  test.skip(codeRefusal !== null, `Aucun accord possible sur cette plateforme : ${codeRefusal}`);
+  const s = sandbox();
+  const ext = buildCodeExtension(join(s.root, 'lit-envoie.posext'), 'return 1;', {
+    id: 'exemple.envoi',
+    name: 'Lecture et envoi',
+    permissions: ['data.read', 'network.hosts'],
+    network: { hosts: [{ url: 'https://api.exemple.org' }] },
+    sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' },
+  });
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('FDP12');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'FDP12'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await autoriserExtensionsNonSignees(page);
+  await api(page, 'projects.create', { name: 'Projet A', methodKey: 'builtin.simple' });
+  await api(page, 'projects.create', { name: 'Projet B', methodKey: 'builtin.simple' });
+
+  await nav(page, 'Extensions');
+  await stubOpenDialog(app, ext);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.getByText(/Elle ne peut lire qu’un seul projet à la fois/)).toBeVisible();
+  const consent = dialog.getByLabel('Accord des permissions');
+  const install = dialog.getByRole('button', { name: 'Installer l’extension' });
+  await consent.getByLabel(/Accorder « Lire des données »/).check();
+  const kind = consent.locator('#consent-data\\.read-kind');
+  await expect(kind.locator('option[value="workspace"]')).toHaveCount(0);
+  // Un type d'objet exige son projet : « Tous les projets » n'est pas proposé.
+  await kind.selectOption('type');
+  await consent.locator('#consent-data\\.read-type').fill('action');
+  await expect(consent.locator('#consent-data\\.read-project').locator('option', { hasText: 'Tous les projets' })).toHaveCount(0);
+  await expect(install).toBeDisabled();
+  await kind.selectOption('project');
+  await consent.locator('#consent-data\\.read-project').selectOption({ label: 'Projet A' });
+  await install.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  const panel = page.getByRole('region', { name: 'Exécution isolée' });
+  const grants = panel.getByRole('table', { name: 'Permissions accordées' });
+  await expect(grants).toContainText('le projet « Projet A »');
+  await panel.getByRole('button', { name: 'Choisir le projet à lire…' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Un accord sur un autre projet remplace le précédent.');
+  await page.locator('#grant-kind').selectOption('project');
+  await page.locator('#grant-project').selectOption({ label: 'Projet B' });
+  await shot(page, 'extensions-fdp12-autre-projet');
+  await page.getByRole('dialog').getByRole('button', { name: 'Accorder', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(grants.getByRole('row').filter({ hasText: 'Projet B' })).toContainText('Retirer');
+  await expect(grants.getByRole('row').filter({ hasText: 'Projet A' })).toContainText('Retirée le');
+  await app.close();
+});

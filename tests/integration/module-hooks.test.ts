@@ -301,9 +301,12 @@ describe('mise à jour du logiciel', () => {
     roots.push(root);
     const dir = join(root, 'ws', 'ancien');
     const { coreModule } = await import('../../src/backend/modules/core');
-    // Version « précédente » : le noyau ne connaît que sa première migration.
+    // Version « précédente » : le noyau ne connaît que sa première migration, et les modules pas encore celles qui s'appuient sur une table
+    // du noyau venue plus tard (`stored_contents`, D-500).
     const oldCore: BackendModule = { ...coreModule, migrations: coreModule.migrations.slice(0, 1) };
-    const oldApp = makeApp(root, [oldCore, ...BACKEND_MODULES.filter((m) => m.id !== 'core')]);
+    const needNewerCore = ['cardfiles.0002_contents', 'meetings.0013_contents'];
+    const older = (m: BackendModule): BackendModule => (m.migrations?.some((x) => needNewerCore.includes(x.id)) ? { ...m, migrations: m.migrations.filter((x) => !needNewerCore.includes(x.id)) } : m);
+    const oldApp = makeApp(root, [oldCore, ...BACKEND_MODULES.filter((m) => m.id !== 'core').map(older)]);
     await oldApp.call('workspace.create', { directory: dir, name: 'Ancien' });
     const p = await oldApp.call('projects.create', { name: 'Existant', methodKey: 'builtin.simple', methodVersion: '1.0.0' });
     oldApp.dispose();
@@ -312,6 +315,7 @@ describe('mise à jour du logiciel', () => {
     await newApp.call('workspace.open', { directory: dir });
     const db = newApp.requireSession().db;
     expect(db.get(`SELECT id FROM _migrations WHERE id = 'core.0002_project_migrations'`)).toBeDefined();
+    for (const id of needNewerCore) expect(db.get('SELECT id FROM _migrations WHERE id = ?', id), id).toBeDefined();
     expect((await newApp.call('projects.list')).map((x) => x.name)).toEqual(['Existant']);
     // La nouvelle fonctionnalité est utilisable sur les données anciennes.
     await expect(newApp.call('projects.migrate', { id: p.id, rev: p.rev, toVersion: '1.2.0' })).resolves.toBeTruthy();

@@ -331,6 +331,8 @@ export interface BackupInfo {
   projectFolders?: ProjectFolderBackupReport[];
   /** Avec `projectFolders` : nombre des autres projets, dont tous les fichiers y sont ; 0 aussi quand on ne peut pas l'affirmer. */
   otherProjects?: number;
+  /** Pièces jointes dont l'original gardé par l'application est abîmé : il n'est pas dans cette sauvegarde (D-500). */
+  damagedOriginals?: string[];
 }
 
 export interface BackupInspection extends BackupInfo {

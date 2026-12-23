@@ -21,12 +21,15 @@ const TECHNICAL = /^(id|key|ref|seq|changes_key)$|(_id|_ids|sha256|_key|checksum
 export const UNSCANNED_TABLES: ReadonlySet<string> = new Set([
   '_migrations',
   'event_chain',
+  'stored_contents',
   'survey_ballot_answers',
   'survey_ballot_counts',
   'ui_preferences',
   'activity_seen',
   'project_copy_keys',
   'project_copy_own_signatures',
+  'project_events_aside',
+  'project_takes_begun',
 ]);
 
 export function scanTables(db: Db): ScanTable[] {

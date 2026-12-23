@@ -168,9 +168,9 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
     for (const n of NOUVEAUX) expect(catalogue.filter((x) => x === n), n).toHaveLength(1);
   });
 
-  it('les dix de la bibliothèque sont à la fin, dans l’ordre, avec l’idée de leur source ; jamais installées d’office (Q-STU-6)', () => {
+  it('les dix de la bibliothèque se suivent, dans l’ordre, juste avant les dix de la suite de STU-08, avec l’idée de leur source ; jamais installées d’office (Q-STU-6)', () => {
     const dix = ONZE.filter(([k]) => k.startsWith('pret.'));
-    expect(METHOD_LIBRARY.slice(-10).map((e) => id(e.definition))).toEqual(dix.map(([k, , , , v]) => `${k}@${v}`));
+    expect(METHOD_LIBRARY.slice(-20, -10).map((e) => id(e.definition))).toEqual(dix.map(([k, , , , v]) => `${k}@${v}`));
     for (const [k, , , vSrc, vNouv] of dix) {
       const s = METHOD_LIBRARY.find((e) => id(e.definition) === `${k}@${vSrc}`)!;
       const n = METHOD_LIBRARY.find((e) => id(e.definition) === `${k}@${vNouv}`)!;
@@ -195,8 +195,9 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
   });
 
   it('aucune version plus ancienne n’est éligible : le motif est l’absence de type réserve', () => {
-    // builtin.phases 1.5.0, 1.6.0, 1.7.0, 1.8.0, 1.9.0, 1.10.0, 1.11.0 et 1.12.0 (audit du 2026-12-11, D-362, D-386, D-393, D-443, STU-08) reprennent le type « Réserve » de la 1.4.0 : ni anciennes, ni de ce lot.
-    const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)) && id(d) !== 'builtin.phases@1.5.0' && id(d) !== 'builtin.phases@1.6.0' && id(d) !== 'builtin.phases@1.7.0' && id(d) !== 'builtin.phases@1.8.0' && id(d) !== 'builtin.phases@1.9.0' && id(d) !== 'builtin.phases@1.10.0' && id(d) !== 'builtin.phases@1.11.0' && id(d) !== 'builtin.phases@1.12.0');
+    // builtin.phases 1.5.0, 1.6.0, 1.7.0, 1.8.0, 1.9.0, 1.10.0, 1.11.0 et 1.12.0 (audit du 2026-12-11, D-362, D-386, D-393, D-443, STU-08) reprennent le type « Réserve » de la 1.4.0 : ni anciennes, ni de ce lot. De même les dix dernières de la bibliothèque (suite de STU-08), recopiées des 2.3.0 et 1.3.0.
+    const suivantes = new Set(METHOD_LIBRARY.slice(-10).map((e) => id(e.definition)));
+    const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)) && !suivantes.has(id(d)) && id(d) !== 'builtin.phases@1.5.0' && id(d) !== 'builtin.phases@1.6.0' && id(d) !== 'builtin.phases@1.7.0' && id(d) !== 'builtin.phases@1.8.0' && id(d) !== 'builtin.phases@1.9.0' && id(d) !== 'builtin.phases@1.10.0' && id(d) !== 'builtin.phases@1.11.0' && id(d) !== 'builtin.phases@1.12.0');
     expect(anciennes.length).toBeGreaterThan(40);
     for (const d of anciennes) {
       const t = followTypes(d);

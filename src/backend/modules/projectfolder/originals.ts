@@ -10,6 +10,7 @@ import type { GestureArgs, GestureName, GestureResult, Under } from '../../share
 import { locationOf } from '../../shared/location';
 import { relationOf } from '../../util/folder-relation';
 import { documentsFolderOf, sharedDocumentPath } from '../../workspace/integrity';
+import { isWhole, keptContentsOf, keptSha } from '../../workspace/kept-contents';
 import { withPassage } from '../../workspace/passage';
 import type { FolderAccess } from './access';
 
@@ -46,7 +47,10 @@ export class Originals {
     return folder === null ? readdir(dir) : this.ask(folder, 'names', { dir });
   }
 
+  /** `rel` : un fichier, ou un contenu gardé par l'application (`keptName`). */
   content(rel: string): Promise<Content | null> {
+    const kept = keptSha(rel);
+    if (kept !== null) return this.keptContent(kept);
     const path = this.path(rel);
     const folder = this.commonFolder(path);
     return folder === null ? contentOf(path) : this.ask(folder, 'content', this.under(folder, path));
@@ -62,8 +66,17 @@ export class Originals {
     return new Map(rels.map((rel, i) => [rel, known.has(paths[i]!) ? known.get(paths[i]!)! : stampSync(paths[i]!)]));
   }
 
+  /** Relu en entier ; `null` : absent ou abîmé. */
+  private async keptContent(sha256: string): Promise<Content | null> {
+    const contents = keptContentsOf(this.access.s.db);
+    const found = contents?.find(sha256) ?? null;
+    return found !== null && (await isWhole(contents!, sha256)) ? { sha256, ...found, stamp: '' } : null;
+  }
+
   /** Rend le fichier lisible sur le disque du poste le temps de `use`. L'identité rendue est toujours celle de l'original. */
   async lend(rel: string, use: (source: string) => Promise<Content | null>): Promise<Content | null> {
+    const kept = keptSha(rel);
+    if (kept !== null) return keptContentsOf(this.access.s.db)?.lend({ sha256: kept, fileName: 'original' }, use) ?? null;
     const path = this.path(rel);
     const folder = this.commonFolder(path);
     if (folder === null) return use(path);

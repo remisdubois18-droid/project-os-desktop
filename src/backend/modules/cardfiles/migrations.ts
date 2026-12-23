@@ -1,4 +1,5 @@
 /** Schéma du module Pièces jointes de carte. Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import { citationTriggers } from '../../workspace/stored-contents';
 import type { Migration } from '../../db/migrations';
 
 export const cardfilesMigrations: Migration[] = [
@@ -24,6 +25,13 @@ export const cardfilesMigrations: Migration[] = [
         CREATE INDEX card_files_project ON card_files (project_id);
         CREATE INDEX card_files_sha256 ON card_files (sha256);
       `);
+    },
+  },
+  {
+    id: 'cardfiles.0002_contents',
+    description: 'Contenu d’origine de chaque pièce jointe cité dans la table des contenus (D-500)',
+    up(db) {
+      db.exec(citationTriggers('card_files', 'cardfile'));
     },
   },
 ];

@@ -14,6 +14,7 @@ import { isStationHistory, stationDataOf } from './station-data';
 import type { BackendModule, ProjectPath, TableScope } from '../types';
 import { isBinaryType, primaryKeyOf, readSchema, type Schema, type TableInfo } from './schema-info';
 import { RELAY_TABLE } from './relay';
+import { asideEvents } from '../../workspace/aside-events';
 
 /* ------------------------------------------------------------------ Classement des tables ------------------- */
 
@@ -376,6 +377,7 @@ export function planProject(db: Db, modules: readonly BackendModule[], projectId
 
   const stationColumns = new Set(modules.flatMap((m) => (m.replication?.stationColumns ?? []).map((c) => `${c.table}.${c.column}`)));
   const eventKinds = new Set(stationDataOf(modules).eventKinds);
+  const aside = asideEvents(db, projectId);
   // Citations d'enregistrement : connues avant la première ligne, les événements qui les répètent sont lus dans n'importe quel ordre.
   const recordingProposals = recordingProposalIds(db);
   const replacements = new Map<string, string>();
@@ -428,7 +430,7 @@ export function planProject(db: Db, modules: readonly BackendModule[], projectId
     },
     values({ name, columns }, r) {
       if (name === 'events') {
-        if (isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds)) return null;
+        if (isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds) || aside.has(String(r.id))) return null;
         r.data = withoutForeignLink(r.data, projectId);
         if (quoted.has(String(r.entity_id))) {
           r.changes = scrub(r.changes, '[]');

@@ -76,6 +76,12 @@ fonctionne sans réseau.
   par un fichier…** (une copie du fichier d’origine). Le remplacement n’est accepté que si l’empreinte est exactement
   celle enregistrée ; sinon rien ne change. Chaque remplacement est inscrit au journal. Tant qu’une pièce est signalée,
   la sauvegarde de l’espace est refusée (une pièce abîmée n’est jamais enregistrée comme bonne).
+- **Originaux des pièces jointes.** L’application garde pour elle l’original de chaque pièce ajoutée, **chiffré**, pour pouvoir
+  le remettre. La pièce elle-même reste lisible à sa place, et Word peut l’ouvrir. Quand un autre programme doit lire
+  l’original, il en reçoit une copie dans le dossier temporaire de ce poste, retirée à la fin du geste. Un original abîmé n’empêche
+  pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Deux limites : les originaux d’avant cette
+  version, ou venus d’une sauvegarde restaurée, ne sont pas encore chiffrés ; dans un espace **sans mot de passe**, la clé
+  se lit dans l’espace, et ces fichiers ne sont protégés que par les droits du dossier.
 - **Ouverture rapide, quel que soit le volume.** À l’ouverture, l’application regarde seulement si chaque
   fichier est là et a la bonne taille ; leur contenu est relu **ensuite, en arrière-plan** (une ligne discrète
   « Vérification des fichiers conservés en arrière-plan » en tête de l’écran), sauf pour les fichiers que ce poste a
