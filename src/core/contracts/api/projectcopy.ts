@@ -7,6 +7,7 @@ import { folderChoiceSchema, folderProofShape, type FolderOpened, type FolderPro
 import { idSchema, type ModuleApi } from './common';
 
 const project = z.strictObject({ projectId: idSchema });
+const newPassword = project.extend({ password: z.string().min(1).max(1024).nullable() });
 const shown = z.strictObject({ folderPath: z.string().min(1).max(4096) });
 const opened = shown.extend({
   ...folderProofShape,
@@ -29,6 +30,10 @@ export const projectcopyParams = {
   'projectcopy.restoreKey': project,
   /** Retire, après l'accord de la personne, les clés et copies laissées par d'anciens rattachements. Refusé tant que la copie n'est pas à jour. */
   'projectcopy.clearFormer': project,
+  /** « Partager ce projet… » : mot de passe du projet choisi, changé, ou retiré (`null`). Jamais gardé, ni au Journal. */
+  'projectcopy.setPassword': newPassword,
+  /** « Changer la clé du projet » : les copies à venir se ferment avec elle, et une nouvelle est déposée. `password` : le nouveau, ou aucun. */
+  'projectcopy.changeKey': newPassword,
   /** Dossier montré par la personne : à quel projet il est, et comment il s'ouvre. Rien n'est déchiffré ni écrit. */
   'projectcopy.look': shown,
   /** Ouvre ce dossier avec la preuve donnée, et relit ses copies. N'écrit rien, ni dans la base ni dans le dossier. */
@@ -50,6 +55,8 @@ export interface ProjectcopyResults {
   'projectcopy.adoptKey': ProjectCopyState;
   'projectcopy.restoreKey': ProjectCopyState;
   'projectcopy.clearFormer': ProjectCopyState;
+  'projectcopy.setPassword': ProjectCopyState;
+  'projectcopy.changeKey': ProjectCopyState;
   'projectcopy.look': FolderProject;
   'projectcopy.open': FolderOpened;
   'projectcopy.take': FolderTaken;
