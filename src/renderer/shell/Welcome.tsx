@@ -475,7 +475,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const desktop = info.data?.desktop ?? false;
   /** Liste des espaces récents lue (ou illisible) : l'écran peut choisir son chemin principal. */
-  const recentDone = recentLoaded || !!recent.error;
+  const recentDone = recentLoaded || recent.failed;
   const recentList = recent.data ?? [];
   const hasRecent = recentList.length > 0;
   /** Une question en cours (mot de passe, protection, dossier des documents, reprise d'un verrou) : elle seule est montrée. */
@@ -934,7 +934,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       )}
       {recentDone && others}
       {/* « À l'identique » proposé seulement sur un poste réellement sans espace : liste lue et vide, aucune question en cours. */}
-      {restoring && <RestoreBackupDialog freshStation={!hasRecent && !prompting && !recent.error && !startupDirectory} onClose={() => setRestoring(false)} />}
+      {restoring && <RestoreBackupDialog freshStation={!hasRecent && !prompting && !recent.failed && !startupDirectory} onClose={() => setRestoring(false)} />}
       <footer className="welcome-footer muted">
         {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne · nom de produit provisoire`}
       </footer>

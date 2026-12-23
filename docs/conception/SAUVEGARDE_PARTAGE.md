@@ -47,8 +47,8 @@ le programme à part, puisque même cette question peut figer.
 ## 2. Le disque du poste est trop plein
 
 Contrôle en deux temps, avant d'écrire : la taille de la base pour l'instantané, puis la taille totale de l'archive. Il faut cette place, plus la
-marge déjà utilisée ailleurs. Refus : « Il manque de la place sur ce poste pour préparer la sauvegarde : il faut 2,1 Go, il reste 800 Mo. » La
-sauvegarde précédente n'est pas touchée. Une sauvegarde programmée le dit de la même façon, et réessaie comme pour une autre panne.
+marge déjà utilisée ailleurs. Refus : « Il manque de la place sur ce poste pour préparer la sauvegarde : il faut 2,1 Go, il reste 800 Mo. » Il
+propose deux issues : libérer de la place, ou choisir un disque branché à ce poste. La sauvegarde précédente n'est pas touchée. Une sauvegarde programmée le dit de la même façon, et réessaie comme pour une autre panne.
 
 Lire une sauvegarde depuis un partage (question 4) demande la même place, et se refuse de la même façon.
 
@@ -95,6 +95,9 @@ programme la tient ouverte, trois passages attendent de pouvoir la lire. Une sau
 dossier est resté tel quel, ou contient le nouveau fichier, entier », car personne ne peut alors le savoir.
 
 Annuler, fermer ou verrouiller n'attend pas le partage : le geste est abandonné tout de suite, le programme s'arrête de son côté.
+
+L'écran des sauvegardes n'attend un emplacement que 0,8 s. Le premier lancement du programme à part, qu'un antivirus peut ralentir, a son
+propre délai (3 s au plus) : un disque branché n'est pas dit injoignable parce que ce programme démarre.
 
 ## Limites
 

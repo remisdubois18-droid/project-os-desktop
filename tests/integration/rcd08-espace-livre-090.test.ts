@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { CONTENTS_KEY_META } from '../../src/backend/workspace/contents-key';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { DOCUMENT_USES } from '../../src/backend/workspace/document-contents';
 import { workspacePaths } from '../../src/backend/workspace/layout';
 import { PENDING_WRITES_KEY_META } from '../../src/backend/workspace/pending-writes-key';
 import { AUTO_BACKUP_DIR } from '../../src/core/backup/format';
@@ -139,9 +140,16 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
     }
     expect(colonnesRetirees).toEqual(COLONNES_RETIREES);
     // Ajouts admis, chacun borné : le compte du poste seul ; les clés du carnet et du magasin seules ; des méthodes fournies seulement.
-    // D-500 : la table des contenus dit exactement ce que disent les colonnes des pièces jointes, des versions et des modèles.
-    const cites = ([['card_files', 'cardfile'], ['meeting_attachments', 'meetingfile'], ['document_versions', 'document_version'], ['document_template_versions', 'template_version']] as const).flatMap(([t, use]) => apres.lignes[t]!.map((r) => [r.sha256, use, r.id, r.size].join(' ')));
-    expect(cites.length).toBeGreaterThan(0);
+    // D-500 : la table des contenus dit exactement ce que disent les colonnes des pièces jointes, des versions et des modèles, et, pour un
+    // fichier d'origine, l'événement de son import.
+    const cites = ([['card_files', 'cardfile'], ['meeting_attachments', 'meetingfile'], ['document_versions', DOCUMENT_USES.version], ['document_template_versions', DOCUMENT_USES.template]] as const).flatMap(([t, use]) => apres.lignes[t]!.map((r) => [r.sha256, use, r.id, r.size].join(' ')));
+    expect(cites.length).toBeGreaterThan(avant.lignes.document_versions!.length);
+    const versions = new Set(apres.lignes.document_versions!.map((r) => r.id));
+    for (const { action, data } of apres.lignes.events!) {
+      if (action !== 'documents.imported' && action !== 'documents.version_imported') continue;
+      const { original } = JSON.parse(String(data)) as { original?: { sha256: string; versionId: string; size: number } };
+      if (original && versions.has(original.versionId)) cites.push([original.sha256, DOCUMENT_USES.original, original.versionId, original.size].join(' '));
+    }
     expect(apres.lignes.stored_contents!.map((r) => [r.sha256, r.use, r.owner_id, r.size].join(' ')).sort()).toEqual(cites.sort());
     expect(apres.lignes.actors!.length).toBe(avant.lignes.actors!.length + 1);
     const reglagesDAvant = new Set(avant.lignes.workspace_meta!.map((r) => r.key));

@@ -257,6 +257,8 @@ export const GESTURES = {
   publishAppFile,
   dropAppFile,
   setAsideAppFile,
+  /** Le programme est lancé et répond ; aucun disque n'est touché. */
+  ready: async (): Promise<null> => null,
   lookAtPlace,
   depositWhole,
   depositTree,

@@ -5,35 +5,15 @@
  * en attente », une fiche sans aucun bouton de statut, une clôture qui disparaissait, sans aucun bandeau. Attendu : chaque endroit
  * dit « Impossible de lire … » avec la raison, et « Réessayer » relit une fois la panne passée.
  */
-import { expect, test, type ElectronApplication } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { appelPont as api } from './helpers/pont';
 import { tousLesProjets } from './helpers/projets-filtre';
 import { fermerFiche } from './helpers/fiche';
-
-/** Pannes simulées : les méthodes listées échouent tant qu'elles sont dans `__pannes` (processus principal). */
-async function installerPannes(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ ipcMain }, channel) => {
-    const g = globalThis as unknown as { __pannes: string[] };
-    g.__pannes = [];
-    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers;
-    const original = handlers.get(channel);
-    if (!original) throw new Error('canal du pont introuvable');
-    ipcMain.removeHandler(channel);
-    ipcMain.handle(channel, (event, payload: { method?: string }) => {
-      if (g.__pannes.includes(String(payload?.method))) return { ok: false, error: { code: 'INTERNAL', message: 'Panne de lecture simulée.' } };
-      return original(event, payload);
-    });
-  }, IPC_INVOKE_CHANNEL);
-}
-const pannes = (app: ElectronApplication, methods: string[]) =>
-  app.evaluate((_e, m) => {
-    (globalThis as unknown as { __pannes: string[] }).__pannes = m;
-  }, methods);
+import { installerPannes, pannes } from './helpers/pannes';
 
 test('RCI-03 : une lecture en échec est dite, avec « Réessayer », jamais montrée comme un état vide', async () => {
   const s = sandbox();
