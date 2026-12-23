@@ -4,6 +4,7 @@ import type { AppEventMap, AppEventName, ProjectOsBridge } from '../../core/cont
 import type { ErrorCode, Issue } from '../../core/contracts/errors';
 import { pathNotChosenOf } from '../../core/contracts/path-access';
 import { translateValidationMessage } from './issue-text';
+import { forgetSharedReads, throughSharedReads } from './shared-reads';
 
 declare global {
   interface Window {
@@ -208,7 +209,7 @@ export const PATH_DECLINED_MESSAGE = 'Rien n’a été lu ni écrit : cet emplac
 
 async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean, batch?: string, mayAskVault = true, pathAsks = 3): Promise<ApiResult<M>> {
   const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const r = (await watched(method, args[0], batch)) as Awaited<ReturnType<ProjectOsBridge['invoke']>>;
+  const r = (await throughSharedReads(method, args[0], batch, () => watched(method, args[0], batch))) as Awaited<ReturnType<ProjectOsBridge['invoke']>>;
   if (!r.ok) {
     // Chemin hors de l'espace non choisi dans une fenêtre du système (SEC-N11, D-425) : le processus principal demande à la
     // personne de l'autoriser (chemin complet montré) ; autorisé, l'appel est rejoué ; au plus un rejeu par chemin de l'appel.
@@ -242,9 +243,19 @@ async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLen
   return r.data as ApiResult<M>;
 }
 
+/** Ponts où l'oubli des lectures partagées est inscrit. */
+const warned = new WeakSet<ProjectOsBridge>();
+
 export function onAppEvent<E extends AppEventName>(event: E, listener: (payload: AppEventMap[E]) => void): () => void {
-  if (!window.projectOs) return () => undefined;
-  return window.projectOs.on(event, listener);
+  const b = window.projectOs;
+  if (!b) return () => undefined;
+  // Inscrit avant tout écran, donc prévenu avant lui : une relecture ne rejoint jamais une lecture partie avant le changement.
+  if (event === 'data.changed' && !warned.has(b)) {
+    warned.add(b);
+    b.on('data.changed', forgetSharedReads);
+    b.on('workspace.changed', forgetSharedReads);
+  }
+  return b.on(event, listener);
 }
 
 export function platform(): string {

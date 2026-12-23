@@ -26,6 +26,7 @@ import {
 } from '../../../core/studio/deliverable-editing';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Button } from '../../components/ui';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultatif' } as const;
@@ -38,7 +39,7 @@ export function StepDeliverables({ def, stepKey, onChange }: { def: MethodDefini
   const [notice, setNotice] = useState<string | null>(null);
   const [newCategory, setNewCategory] = useState('');
   // Modèles de document de la méthode (module Documents) : le lien d'un modèle à un document attendu n'est jamais dans la définition.
-  const templates = useQuery(() => call('documents.listTemplates', { methodKey: def.key }), [def.key]);
+  const templates = useQuery(() => call('documents.listTemplates', { methodKey: def.key }), [def.key], exceptProjectContent);
   const documents = deliverablesAt(def, stepKey);
   const categories = def.deliverableCategories ?? [];
   const types = documentTypes(def);
