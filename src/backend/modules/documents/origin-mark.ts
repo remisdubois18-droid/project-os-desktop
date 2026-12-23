@@ -107,12 +107,6 @@ function generatedTemplatesZone(db: Db, documentId: string): number {
   return zone;
 }
 
-/** Pose la marque sur le fichier à ouvrir quand la zone retenue la demande (Windows seulement). Rend vrai si posée. */
-export function markForOpening(db: Db, documentId: string, path: string, io: ZoneMarkIo = zoneMarkIo): boolean {
-  const zone = openingZone(db, documentId);
-  return zone >= PROTECTED_ZONE_MIN ? writeZoneMark(path, zone, io) : false;
-}
-
 /** Messages de contenu actif qui disent un accès hors du poste (modèle ou image liés, liaisons, connexions…). */
 const EXTERNAL_ACCESS = /^(Ressource externe|Objet lié|Liaison DDE|Liaison OLE|Connexion de données|Formule qui lit une source externe|Modèle de données|Instance XForms|Formulaire lié|Bibliothèque de macros liée)/;
 /** Partie que l'inspection n'a pas pu lire : son contenu actif n'est pas vérifiable. */

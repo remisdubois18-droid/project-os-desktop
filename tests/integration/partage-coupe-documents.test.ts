@@ -2,7 +2,7 @@
  * Dossier des documents coupé (chantier `partage-coupe`, étape 3) : le message dit ce qui se passe, l'ancien contenu reste, le nouvel
  * essai réussit après le retour. Partage simulé par `helpers/partage-coupe` ; les vraies coupures sont dans `tests/reseau/`.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,8 +16,10 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { partage, retablirPartage } from '../helpers/partage-coupe';
+import { zoneMarkIo } from '../../src/backend/util/zone-mark';
 
 const NOTE = join(CORPUS_DIR, 'texte', 'note.odt');
+const plateforme = zoneMarkIo.platform;
 let env: TestEnv;
 let app: BackendApp;
 let shared: string;
@@ -42,6 +44,7 @@ beforeEach(async () => {
   partage.racine = shared;
 });
 afterEach(() => {
+  zoneMarkIo.platform = plateforme;
   retablirPartage();
   env.cleanup();
 });
@@ -147,5 +150,20 @@ describe('dossier des documents coupé', () => {
     await app.call('projects.columnValues', { projectId, keys: ['documents.review'] });
     await app.call('documents.importTemplate', { sourcePath: NOTE, name: 'Autre', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
     expect(partage.directs).toEqual([]);
+  });
+
+  it('ouvrir un document reçu sous Windows : la marque « venu d’Internet » est écrite sur le fichier, jamais publiée comme un fichier', async () => {
+    zoneMarkIo.platform = 'win32';
+    const recu = join(env.root, 'reçu.odt');
+    copyFileSync(NOTE, recu);
+    writeFileSync(`${recu}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n');
+    const doc = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: recu, title: 'Reçu' });
+    Object.assign(partage, { appels: [], directs: [] });
+    const { path, protectedView } = await app.call('documents.pathToOpen', { documentId: doc.item.id });
+    expect(protectedView).toBe(true);
+    expect(partage.directs).toEqual([]);
+    expect(readFileSync(`${path}:Zone.Identifier`, 'utf8')).toContain('ZoneId=3');
+    // Sous Windows, un flux ne se pose ni par un renommage ni par un lien.
+    expect(partage.appels.filter((a) => /^(rename|link)/.test(a))).toEqual([]);
   });
 });
