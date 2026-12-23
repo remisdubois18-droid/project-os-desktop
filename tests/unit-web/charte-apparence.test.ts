@@ -19,7 +19,7 @@ const sheets = files.filter((f) => f.endsWith('.css')).map((f) => ({ f, css: bar
 
 /** Feuilles rangées dans leur couche par `couches.css` : elles n'écrivent pas la couche elles-mêmes. */
 const LAYERED_BY_IMPORT: Readonly<Record<string, string>> = {
-  'jetons.css': 'jetons', 'styles.css': 'base', 'apparence.css': 'apparence', 'accessibilite.css': 'accessibilite', 'cadre.css': 'accessibilite', 'outils.css': 'accessibilite',
+  'jetons.css': 'jetons', 'styles.css': 'base', 'apparence.css': 'apparence', 'accessibilite.css': 'accessibilite', 'cadre.css': 'accessibilite', 'outils.css': 'accessibilite', 'reglages.css': 'accessibilite',
 };
 
 /** Blocs de premier niveau d'une feuille : l'en-tête de chaque bloc et les instructions sans bloc. */
