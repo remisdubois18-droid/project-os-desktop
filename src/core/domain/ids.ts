@@ -20,6 +20,26 @@ let lastCounter = 0;
  * dans une même milliseconde). Le rejeu n'appelle pas cette fonction : il reprend les identifiants imposés.
  */
 export function newId(now: number = Date.now()): string {
+  if (replay !== null && replay.at < replay.ids.length) return replay.ids[replay.at++]!;
+  const id = freshId(now);
+  if (replay !== null) replay.at = replay.ids.push(id);
+  return id;
+}
+
+/** Identifiants d'un geste mené deux fois (`backend/shared/share-run.ts`) : ceux de la première fois resservent, dans le même ordre. */
+let replay: { ids: string[]; at: number } | null = null;
+/** Mène `work`, synchrone : les identifiants qu'il demande sont ceux d'`ids`, puis des neufs, ajoutés à `ids`. */
+export function withIds<T>(ids: string[], work: () => T): T {
+  const before = replay;
+  replay = { ids, at: 0 };
+  try {
+    return work();
+  } finally {
+    replay = before;
+  }
+}
+
+function freshId(now: number): string {
   const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
   const randomCounter = ((bytes[6]! << 8) | bytes[7]!) & COUNTER_START_MAX;

@@ -12,6 +12,7 @@ import type { RecordingSummary, SendPreview, TranscriptionProgress } from '../..
 import { VOICE_NOT_MASKED } from '../../../core/providers/anonymize-voice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { ProcessingPlace } from '../../components/processing-place';
 import { decodeAudioToWav } from './decodeAudio';
@@ -278,9 +279,9 @@ export function TranscribeStep({
   showEngine: boolean;
   onChanged: () => void;
 }) {
-  const engineQ = useQuery(() => call('providers.localEngine', {}), []);
+  const engineQ = useQuery(() => call('providers.localEngine', {}), [], exceptProjectContent);
   useOnModelInstalled(engineQ.reload);
-  const configsQ = useQuery(() => call('providers.list', undefined), []);
+  const configsQ = useQuery(() => call('providers.list', undefined), [], exceptProjectContent);
   const measuresQ = useQuery(() => call('recordings.measures', {}), []);
   const online = (configsQ.data ?? []).filter((c) => c.enabled && c.capability === 'transcription' && !c.embedded);
   // Lecture de l'état en échec : une connexion du moteur du poste déjà activée, visible dans la liste des fournisseurs, suffit
