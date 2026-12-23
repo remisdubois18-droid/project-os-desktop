@@ -307,4 +307,17 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0014_envoi_contenu',
+    description: 'Connecteurs (audit du 21/12/2026, chantier accord-envoi) : empreinte du contenu d’un envoi, sans l’heure de son aperçu, gardée dans la trace',
+    up(db) {
+      db.exec(`
+        -- Empreinte de ce qui est envoyé (compte, destinataires, objet, texte, pièce, heures d'une invitation), jamais le
+        -- contenu : deux aperçus du même envoi, à deux minutes différentes, ont la même. NULL : toute ligne d'avant. Colonnes
+        -- ajoutées, aucune ligne réécrite, déclencheurs inchangés (trace non modifiable).
+        ALTER TABLE connector_mail_sends ADD COLUMN content_sha256 TEXT;
+        ALTER TABLE connector_m365_sends ADD COLUMN content_sha256 TEXT;
+      `);
+    },
+  },
 ];

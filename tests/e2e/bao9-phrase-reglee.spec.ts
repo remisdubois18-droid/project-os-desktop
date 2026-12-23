@@ -36,11 +36,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   );
 }
 
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 async function connectM365(app: ElectronApplication, page: Page, sim: SimulatedM365) {
   const panel = page.locator('[data-m365-panel]');
   await nouvelleConnexion(page, 'microsoft');
@@ -152,7 +147,6 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     // 4. Envoi par la messagerie du projet du texte prérempli, non modifié : reçu tel quel.
     await smtpPanel.getByLabel('Destinataires').fill('alice@exemple.test');
     await smtpPanel.getByLabel('Format de la pièce jointe').selectOption('html');
-    await awayFromMinuteEnd();
     await smtpPanel.getByRole('button', { name: 'Voir le message exact' }).click();
     const preview = smtpPanel.getByLabel('Message exact');
     await expect(preview.locator('[data-send-mail-readable] pre')).toContainText('Bonjour à l’équipe P-12 — Refonte');

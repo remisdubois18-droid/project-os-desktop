@@ -45,12 +45,6 @@ async function createSpace(page: Page, folder: string, name: string) {
   await ensureTestVault(page);
 }
 
-/** Un accord ne vaut que dans la minute de son aperçu (règle du produit) : pas d'aperçu dans les 15 dernières secondes. */
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 async function openCommunications(page: Page, projectName: string) {
   await ouvrirProjet(page, projectName);
   await ongletProjet(page, 'Communications');
@@ -98,7 +92,6 @@ test('envoi par la messagerie du projet : sans compte, la boîte le dit ; aperç
     await expect(box).toContainText('Envoi par : Messagerie du projet — Boîte du projet (projet@exemple.test)');
     await expect(box.getByRole('button', { name: 'Voir le message exact' })).toBeDisabled();
     await box.getByLabel('Destinataires').fill('alice@exemple.test, bruno@exemple.test');
-    await awayFromMinuteEnd();
     await box.getByRole('button', { name: 'Voir le message exact' }).click();
     const preview = box.getByLabel('Message exact');
     await expect(preview).toContainText('2 destinataires : alice@exemple.test, bruno@exemple.test');
@@ -114,7 +107,6 @@ test('envoi par la messagerie du projet : sans compte, la boîte le dit ; aperç
     await expect(box.getByRole('button', { name: 'Voir le message exact' })).toBeEnabled();
     await expect(box.getByLabel('Message exact')).toHaveCount(0);
     expect(mail.smtpLog).toEqual([]);
-    await awayFromMinuteEnd();
     await box.getByRole('button', { name: 'Voir le message exact' }).click();
     await expect(preview.getByLabel('J’accepte que ce message soit envoyé à ces destinataires.')).not.toBeChecked();
     const shown = await shownMessage(box);
@@ -191,7 +183,6 @@ test('envoi par Outlook : communication de compte rendu, sans pièce puis avec l
 
     // Sans pièce jointe.
     await box.getByLabel('Destinataires').fill('alice@exemple.test');
-    await awayFromMinuteEnd();
     await box.getByRole('button', { name: 'Voir le message exact' }).click();
     const plain = box.getByLabel('Message exact');
     await expect(plain).toContainText('sans pièce jointe');
@@ -211,7 +202,6 @@ test('envoi par Outlook : communication de compte rendu, sans pièce puis avec l
     await expect(box.getByLabel('Format de la pièce jointe')).toHaveValue('docx');
     await box.getByLabel('Format de la pièce jointe').selectOption('html');
     await box.getByLabel('Destinataires').fill('alice@exemple.test, bruno@exemple.test');
-    await awayFromMinuteEnd();
     await box.getByRole('button', { name: 'Voir le message exact' }).click();
     const withPiece = box.getByLabel('Message exact');
     await expect(withPiece.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);

@@ -11,7 +11,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { debutDeMinute } from '../helpers/minute';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { createServer, type AddressInfo } from 'node:net';
 import { IMAP_MAX_RESPONSE_BYTES, MAIL_MAX_BYTES, imapClientOptions, imapList, imapProbe } from '../../src/backend/modules/connectors/mail-wire';
@@ -21,7 +20,7 @@ let env: TestEnv;
 let app: BackendApp;
 let wsDir: string;
 let projectId: string;
-/** Horloge de l'application fixée par un essai (MC14-M-2) ; sinon l'heure réelle, ramenée au début de la minute. */
+/** Horloge de l'application fixée par un essai (MC14-M-2) ; sinon l'heure réelle. */
 let clockAt: string | undefined;
 
 const MESSAGES = [
@@ -57,8 +56,7 @@ beforeEach(async () => {
   mail.mode = {};
   env = testEnv();
   clockAt = undefined;
-  const heure = debutDeMinute();
-  app = env.makeApp({ clock: () => (clockAt ? new Date(clockAt) : heure()) });
+  app = env.makeApp({ clock: () => new Date(clockAt ?? Date.now()) });
   wsDir = join(env.workspacesDir, 'ws');
   await app.call('workspace.create', { directory: wsDir, name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
@@ -499,7 +497,7 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     expect((await app.call('connectors.mailSends', { id: a.id }))[0]).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/^Issue inconnue/) });
     mail.mode = {};
     // Rejeu du même accord : refusé, avec la raison exacte et la durée réelle (minute suivante de l'aperçu).
-    const consumed = /^Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue[\s\S]*demandez un nouvel accord : revoyez l’aperçu à partir de 12:16, heure du poste \(avant, l’aperçu redonne ce même accord\)[\s\S]*Rien n’a été envoyé\.$/;
+    const consumed = /^Accord déjà consommé : cet envoi a déjà été tenté et son issue est inconnue[\s\S]*revoyez l’aperçu à partir de 12:16, heure du poste \(avant, l’envoi serait encore refusé\)[\s\S]*Rien n’a été envoyé\.$/;
     await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(consumed) });
     // Nouvel aperçu dans la même minute : même accord, même refus.
     clockAt = '2026-10-01T10:15:55.000Z';
@@ -661,7 +659,7 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     const store = new MemorySecretStore();
     env.cleanup();
     env = testEnv();
-    app = env.makeApp({ secrets: store, clock: debutDeMinute() });
+    app = env.makeApp({ secrets: store });
     wsDir = join(env.workspacesDir, 'ws');
     await app.call('workspace.create', { directory: wsDir, name: 'WS' });
     projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
@@ -702,11 +700,15 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     try {
       await app2.call('workspace.open', { directory: wsDir });
       clockAt = '2026-10-01T10:15:50.000Z';
+      // L'accord donné avant le redémarrage ne vaut plus ; l'aperçu refait dans la même minute redonne la même empreinte.
+      await expect(app2.call('connectors.mailSend', { ...sent, fingerprint: ps.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/^Cet aperçu n’est plus valable/) });
+      expect((await app2.call('connectors.mailPreviewSend', unknown)).fingerprint).toBe(pu.fingerprint);
+      expect((await app2.call('connectors.mailPreviewSend', sent)).fingerprint).toBe(ps.fingerprint);
       await expect(app2.call('connectors.mailSend', { ...unknown, fingerprint: pu.fingerprint, consent: true })).rejects.toMatchObject({
-        message: expect.stringMatching(/^Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue[\s\S]*à partir de 12:16, heure du poste \(avant/),
+        message: expect.stringMatching(/^Accord déjà consommé : cet envoi a déjà été tenté et son issue est inconnue[\s\S]*à partir de 12:16, heure du poste \(avant/),
       });
       await expect(app2.call('connectors.mailSend', { ...sent, fingerprint: ps.fingerprint, consent: true })).rejects.toMatchObject({
-        message: expect.stringMatching(/^Ce message vient d’être envoyé avec cet accord[\s\S]*à partir de 12:16, heure du poste\. Rien n’a été envoyé\.$/),
+        message: expect.stringMatching(/^Ce message vient d’être envoyé : un accord ne sert qu’une fois[\s\S]*à partir de 12:16, heure du poste\. Rien n’a été envoyé\.$/),
       });
       expect(mail.received).toHaveLength(2);
     } finally {

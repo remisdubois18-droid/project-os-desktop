@@ -27,12 +27,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   );
 }
 
-/** Un accord ne vaut que dans la minute de son aperçu (règle du produit) : pas d'aperçu dans les 15 dernières secondes. */
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 test('invitation par la messagerie du projet : aperçu exact, accord, invitation iCalendar reçue, trace « invitation »', async () => {
   const mail = await startSimulatedMail();
   const s = sandbox();
@@ -74,7 +68,6 @@ test('invitation par la messagerie du projet : aperçu exact, accord, invitation
     await panel.getByLabel('Fin').fill('15:30');
     await panel.getByLabel('Lieu').fill('Salle 2');
     await panel.getByLabel('Texte de l’invitation').fill('Ordre du jour : avancement.');
-    await awayFromMinuteEnd();
     await panel.getByRole('button', { name: 'Voir l’invitation exacte' }).click();
     const preview = panel.getByLabel('Message exact');
     await expect(preview).toContainText('2 destinataires : alice@exemple.test, bruno@exemple.test');

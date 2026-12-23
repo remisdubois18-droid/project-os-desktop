@@ -335,7 +335,11 @@ le **message exact**, pièce nommée (nom, version, taille, empreinte) ; rien ne
 sur la pièce : si le compte rendu est republié entre l’aperçu et l’envoi, l’envoi est refusé et il faut revoir le message.
 La réunion doit être une réunion du projet de la messagerie. Limites : la liste des envois de la messagerie ne nomme pas
 la pièce (le Journal du projet, lui, garde son nom, sa version, son format et son empreinte, jamais son contenu) ; le même
-texte renvoyé dans la minute aux mêmes destinataires est refusé, même avec une autre pièce.
+texte aux mêmes destinataires avec la même pièce est refusé si l’aperçu date d’avant le dernier envoi.
+
+**Le temps de relire.** L’aperçu d’un courriel, d’une invitation ou d’un dépôt dans Microsoft 365 sert pendant dix minutes, tant que
+Project OS reste ouvert. Il ne sert que pour un envoi. Toute modification depuis l’aperçu l’annule : texte, destinataires, objet, pièce
+jointe, compte ou dossier.
 
 **Envois de la réunion.** Sous les panneaux d’envoi, le bloc **Envois** de l’écran d’une
 réunion réunit en une seule liste tous les envois rattachés à la réunion, par la messagerie du projet comme par Outlook
