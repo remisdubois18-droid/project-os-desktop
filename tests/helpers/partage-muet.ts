@@ -6,6 +6,7 @@
 import { inspect } from 'node:util';
 import type { GestureName } from '../../src/backend/shared/gestures';
 import { sharedFolders } from '../../src/backend/shared/folders';
+import { locationOf } from '../../src/backend/shared/location';
 import { launchHere, type Launch } from '../../src/backend/shared/runner';
 
 /** Seul point par lequel un geste part, contrôles compris : c'est là que son attente est fixée. */
@@ -87,5 +88,11 @@ export class PartageMuet {
   retour(): void {
     this.muet = false;
     for (const fin of this.fins.splice(0)) fin();
+  }
+
+  /** Le même, une fois le dernier ordre de ces programmes fini : le produit n'y remet rien en ordre avant, et l'essai n'y regarde pas. */
+  async revenu(): Promise<void> {
+    this.retour();
+    while (!sharedFolders.settled(locationOf(this.racine))) await new Promise((fait) => setTimeout(fait, 5));
   }
 }
