@@ -29,7 +29,7 @@ import {
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import type { SecretStore } from '../../app/secrets';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
-import { droppedEvents, hasHeldFiles, hasKeptAside, liveEvent, settleAsideFiles } from '../../workspace/aside-events';
+import { asideFolders, asideHasLeft, asideIsIn, droppedEvents, hasHeldFiles, liveEvent, settleAsideFiles } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readOwnSigner } from '../projectfile/signature';
 import { isStationHistory, stationDataOf } from '../projectfile/station-data';
@@ -96,6 +96,7 @@ interface CopyRow {
 }
 interface CopyFolderRow {
   folder_id: string;
+  folder: string;
   head_event: string | null;
   copy_at: string | null;
   waiting: ProjectFolderCause | ProjectCopyWait | null;
@@ -306,6 +307,7 @@ export class ProjectCopies {
    */
   taken(target: StoreTarget, tags: readonly string[], seen: readonly string[]): void {
     this.know(target);
+    asideIsIn(this.s.db, target.project_id, target.folder_id);
     this.s.db.run('DELETE FROM project_copies WHERE folder_id = ?', target.folder_id);
     this.s.db.run(
       "UPDATE project_copy_folders SET head_event = NULL, copy_at = NULL, waiting = NULL, waiting_since = NULL, lost_at = NULL, others = '[]', holder = NULL, inherited = ?, seen = ? WHERE folder_id = ?",
@@ -380,8 +382,10 @@ export class ProjectCopies {
     // Un fichier étranger occupe la place : la base a déjà la clé, la copie se fait quand même, et l'écran dit ce qui manque pour la rouvrir ailleurs.
     const ring = this.keys.ring(projectId);
     if (!ring) return 'key';
+    let staying = false;
     const entered = await this.files.enter(folder, true, async (dir) => {
       check();
+      staying = await this.sweepAside(dir, folder, ring, check);
       let last = await this.look(dir, folder, ring, check);
       if (last !== null && last.head_event === this.headOf(projectId)) {
         if (!asked || (await this.stillWhole(dir, last, ring, check))) {
@@ -395,7 +399,37 @@ export class ProjectCopies {
       await this.deposit(dir, folder, ring, last, check);
       await this.passed(dir, folderId, true, check);
     }, signal);
-    return 'waiting' in entered ? entered.waiting : null;
+    if ('waiting' in entered) return entered.waiting;
+    return staying ? 'asideStays' : null;
+  }
+
+  /**
+   * Suites mises de côté avant une suppression définitive : leurs copies partent. `true` : il en reste, tenue par un autre programme ou hors
+   * de ce que le dossier a pu montrer.
+   */
+  private async sweepAside(dir: AppDir, folder: FolderRow, ring: ProjectKeyring, check: () => void): Promise<boolean> {
+    const dropped = droppedEvents(this.s.db, folder.project_id);
+    if (dropped.size === 0) return false;
+    const listed = await dir.list();
+    let staying = listed.more;
+    for (const name of listed.names) {
+      const copy = parseProjectCopyName(name);
+      if (copy === null) continue;
+      check();
+      const seen = await this.peek(dir, copy.fileId, name, folder, ring);
+      if (seen === null || seen === 'former' || !dropped.has(seen.head)) continue;
+      try {
+        await dir.remove(name, null);
+      } catch {
+        check();
+        staying = true;
+      }
+    }
+    if (!staying) {
+      await dir.confirm();
+      await this.access.write(() => asideHasLeft(this.s.db, folder.folder_id, dropped));
+    }
+    return staying;
   }
 
   /** Fabrique, pose, relit, inscrit, puis retire les plus anciennes. */
@@ -568,7 +602,6 @@ export class ProjectCopies {
     }
 
     const others: OtherProjectCopy[] = [];
-    const dropped = droppedEvents(this.s.db, folder.project_id);
     let peeks = 0;
     for (const [fileId, name] of present) {
       if (known.has(fileId)) continue;
@@ -576,8 +609,6 @@ export class ProjectCopies {
       if (++peeks > PEEKS_MAX) break;
       const seen = await this.peek(dir, fileId, name, folder, ring);
       if (seen === 'former') former += 1;
-      // Suite mise de côté avant une suppression définitive. Tenue par un autre programme, sa copie partira au prochain passage.
-      else if (seen !== null && dropped.has(seen.head)) await dir.remove(name, null).catch(() => check());
       else if (seen !== null && !this.knows(seen.head)) others.push({ fileId, at: seen.at, by: seen.by });
     }
     others.sort((a, b) => b.at.localeCompare(a.at));
@@ -746,10 +777,11 @@ export class ProjectCopies {
   state(projectId: string): ProjectCopyState {
     this.s.projects.get(projectId);
     const folder = this.access.row(projectId);
-    const none: ProjectCopyState = { projectId, status: 'none', copyAt: null, waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false, keptAside: hasKeptAside(this.s.db, projectId) };
+    const none: ProjectCopyState = { projectId, status: 'none', copyAt: null, waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false, aside: { leaves: false, stays: [] } };
+    const row = folder && this.folderRow(folder.folder_id);
+    none.aside = this.aside(projectId, folder !== null && row?.waiting !== 'otherFolder' ? folder.folder_id : null);
     if (!folder) return none;
     const running = this.running.has(projectId);
-    const row = this.folderRow(folder.folder_id);
     const behind = this.behind(projectId);
     const since = behind ? this.behindSince(projectId, row?.head_event ?? null, folder.chosen_at) : null;
     const late = since !== null && Date.parse(this.s.now()) - Date.parse(since) >= COPY_TIMES.lateMs;
@@ -768,8 +800,15 @@ export class ProjectCopies {
       holder: holder && { account: holder.account, sameAccount: holder.account === this.host.account, at: holder.at },
       formerFiles: row.former_files,
       running,
-      keptAside: none.keptAside,
+      aside: none.aside,
     };
+  }
+
+  /** Copies mises de côté : dans le dossier `current`, elles partiraient avec une suppression définitive ; ailleurs, rien ne les y retire. */
+  private aside(projectId: string, current: string | null): ProjectCopyState['aside'] {
+    const folders = asideFolders(this.s.db, projectId);
+    const stays = folders.filter((id) => id !== current).flatMap((id) => this.folderRow(id)?.folder ?? []);
+    return { leaves: current !== null && folders.includes(current), stays };
   }
 
   /** Date du premier changement qui n'est pas dans la dernière copie. */

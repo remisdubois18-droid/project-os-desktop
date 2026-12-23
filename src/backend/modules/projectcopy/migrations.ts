@@ -95,8 +95,11 @@ export const projectcopyMigrations: Migration[] = [
           -- Empreinte de son contenu tel qu'une copie le porte, pour reconnaître le sien dans la copie gardée.
           content_sha256 TEXT NOT NULL,
           set_aside_at TEXT NOT NULL,
-          -- 1 : un élément a été supprimé pour de bon depuis. Les copies de cette suite quittent le dossier, elle ne se reprend plus.
-          dropped INTEGER NOT NULL DEFAULT 0 CHECK (dropped IN (0, 1))
+          -- Dossier où sa copie est gardée.
+          folder_id TEXT,
+          -- Quelque chose a été supprimé pour de bon depuis. 1 : les copies de cette suite doivent quitter le dossier, elle ne se reprend
+          -- plus ; 2 : elles l'ont quitté. Une copie posée plus tard par un poste qui suit encore cette suite est la sienne : elle reste.
+          dropped INTEGER NOT NULL DEFAULT 0 CHECK (dropped IN (0, 1, 2))
         );
         CREATE INDEX idx_project_events_aside_project ON project_events_aside (of_project);
 
