@@ -5,12 +5,12 @@
  * avec un délai, une mémoire et une sortie bornés. Un échec ne refuse jamais le document : il est gardé sans texte cherchable et
  * la note de sa version le dit.
  */
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync, statSync } from './fs';
 import { join } from 'node:path';
 import { checkPdfTextResult } from '../../core/documents/pdf-text-extract';
 import { appIsPackaged } from '../app/packaged';
 import { nodeProcessHost, runNodeModule, type NodeProcessHost } from './node-process';
+import { temporaryFolder } from './private-dir';
 
 /** Taille au-delà de laquelle un PDF n'est pas lu (même capacité que les autres lecteurs, `READ_TOOL_MAX_BYTES`). */
 export const PDF_TEXT_MAX_BYTES = 50 * 1024 * 1024;
@@ -90,7 +90,7 @@ export async function readPdfText(file: string, host: NodeProcessHost = nodeProc
   }
   // Application installée : jamais hors de la page en bac à sable (SAP-06).
   if (appIsPackaged()) return { text: '', note: PDF_TEXT_NOTES.unreadable };
-  const directory = mkdtempSync(join(tmpdir(), 'project-os-pdf-text-'));
+  const directory = temporaryFolder('project-os-pdf-text-');
   try {
     const real = realpathSync.native(directory);
     const input = join(real, 'input.pdf');

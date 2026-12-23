@@ -11,7 +11,7 @@ import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { writeFileAtomic } from '../../util/files';
-import { freshTemporary, presentSync, writeRefusal } from '../../util/temp-files';
+import { presentSync, writeRefusal } from '../../util/temp-files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { adapterFor } from './adapters';
@@ -28,6 +28,7 @@ import { type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, ty
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 import { projectFoldersOf } from '../../workspace/project-folders';
+import { keptDocument, originalRel } from '../../workspace/document-contents';
 import { setAsideUncitedVersion } from '../../workspace/orphan-files';
 
 /** Fichier du dossier d'un projet : là, ou vraiment absent. Un serveur qui tombe est un refus, jamais une absence (`existsSync` confond les deux). */
@@ -74,7 +75,7 @@ export abstract class DocumentVersions extends DocumentRendering {
   }
 
   protected toVersion(r: VersionRow): DocumentVersion {
-    const path = this.abs(r.relative_path);
+    const path = this.contentPath(r);
     return {
       id: r.id,
       documentId: r.document_id,
@@ -380,7 +381,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (isOne && (converted || !oneBeyondReader(sourcePath))) throw oneRefusal();
     // D234-IMPORT-DOCUMENT-SANS-LIEN : source choisie sous une racine (par le texte ou le chemin réel), copiée sur le descripteur
     // contrôlé, jamais lue à travers un lien ni un second nom (`stageChosenImport`) ; hors des racines (`null`), rien ne change.
-    const newTemp = (): string => freshTemporary(this.absWrite('files/documents'), '.import-');
+    const newTemp = (): string => this.provisional('files/documents', '.import-');
     const notRead = () => new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
     if (isOne) {
       let staged = this.stageChosenImport(sourcePath, newTemp, false);
@@ -493,6 +494,26 @@ export abstract class DocumentVersions extends DocumentRendering {
     });
   }
 
+  /** Dossiers où une version de ce document s'écrit : aucun n'est un lien. */
+  protected assertPlaceOfVersions(details: DetailsRow): void {
+    if (!this.stores(details.project_id)) this.assertFolderInPlace(details.document_id, `files/documents/${details.document_id}/versions`);
+    else if (this.projectPlace(details.working_path) === null) this.assertFolderInPlace(details.document_id, `files/documents/${details.document_id}`);
+  }
+
+  /** Écrit le fichier d'une version : dans le magasin, ou en clair dans le dossier commun. Rend le chemin par lequel le relire. */
+  private writeVersionFile({ relativePath, content, stored }: VersionPlan, details: DetailsRow, written: string[]): string {
+    if (this.stores(details.project_id)) {
+      this.keep(content, stored);
+      return this.contentPath({ relative_path: relativePath, sha256: stored.sha256 });
+    }
+    const target = this.absWrite(relativePath);
+    this.setAsideLeftVersion(relativePath, target);
+    if (Buffer.isBuffer(content)) writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
+    else publishVersionFile(content, target);
+    written.push(target);
+    return target;
+  }
+
   /**
    * Écrit une version décidée : fichier de version, puis copie de travail (sauf relevé `external`, dont la copie est la
    * source) et sa base, puis la ligne. `oneUndo` (import d'un `.one`) : la copie de travail précédente est d'abord
@@ -501,15 +522,11 @@ export abstract class DocumentVersions extends DocumentRendering {
    */
   protected writeVersion(plan: VersionPlan, details: DetailsRow, written: string[], oneUndo?: { undo: (() => void)[]; discard: string[] }): void {
     // Rien n'est écrit à travers un lien de dossier (version, copie de travail ; D229-COPIES-SANS-LIEN (4)).
-    this.assertFolderInPlace(details.document_id, dirname(plan.relativePath));
+    this.assertPlaceOfVersions(details);
     // Dossier du projet (D-485) : refus avant d'écrire quoi que ce soit.
     if (plan.source !== 'external') this.requireProjectCopy(details, written);
-    const target = this.absWrite(plan.relativePath);
-    this.setAsideLeftVersion(plan.relativePath, target);
     const { content, stored } = plan;
-    if (Buffer.isBuffer(content)) writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
-    else publishVersionFile(content, target);
-    written.push(target);
+    const target = this.writeVersionFile(plan, details, written);
     if (plan.source !== 'external') {
       const workingPath = this.absWrite(details.working_path);
       if (oneUndo) {
@@ -602,10 +619,7 @@ export abstract class DocumentVersions extends DocumentRendering {
 
   /** Dossier des originaux gardés d'un document ; manifeste et fichier d'une version (identifiant immuable). */
   protected originalPaths(documentId: string, versionId: string): { dir: string; file: (name: string) => string } {
-    const dir = `files/documents/${documentId}/originals`;
-    // Nom sur le disque court et sûr (`original.<ext>`, extension bornée) : le nom d'origine n'est gardé que dans le manifeste
-    // (relecture, point 6 : chemin trop long sous Windows, nom portant « \ »).
-    return { dir, file: (name) => `${dir}/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(name)) ? extname(name).toLowerCase() : ''}` };
+    return { dir: `files/documents/${documentId}/originals`, file: (name) => originalRel(documentId, versionId, name) };
   }
 
   /**
@@ -614,24 +628,27 @@ export abstract class DocumentVersions extends DocumentRendering {
    * contrôlée qu'il a faite sous une racine, ou le fichier choisi ailleurs (même règle que l'import).
    */
   protected stageOriginal(source: string): KeptOriginal {
-    const temp = freshTemporary(this.absWrite('files/documents'), '.original-');
+    const temp = this.provisional('files/documents', '.original-');
     const copied = copyToNewFile(source, temp, 'le document n’a pas été importé', { noFollow: true });
     if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Le fichier d’origine est introuvable ou illisible : rien n’a été importé.', { path: source });
     return { path: temp, ...copied, fileName: basename(source) };
   }
 
   /**
-   * Range l'original d'une version, dans la transaction de la version (R-41 : jamais remplacé) : fichier publié en lecture seule
-   * sous `originals/<version>/original.<ext>`. Rien n'est écrit à travers un lien de dossier ; le fichier est retiré par l'appelant si
+   * Range l'original d'une version, dans la transaction de la version (R-41 : jamais remplacé) : dans le magasin (D-500), ou, avec un
+   * dossier commun, fichier publié en lecture seule sous `originals/<version>/original.<ext>`. Rien n'est écrit à travers un lien de dossier ; le fichier est retiré par l'appelant si
    * la transaction échoue (`written`). Rend l'ancre à porter dans les données de l'événement d'import (relance 1, point 3) : nom
    * d'origine, taille et empreinte, gardés **en base** (historique en ajout seul), jamais sur le disque seul.
    */
   protected keepOriginal(documentId: string, versionId: string, original: KeptOriginal, written: string[]): OriginalAnchor {
-    const relative = this.originalPaths(documentId, versionId).file(original.fileName);
-    this.assertFolderInPlace(documentId, dirname(relative));
-    const target = this.absWrite(relative);
-    publishVersionFile(original, target);
-    written.push(target);
+    if (this.stores(this.details(documentId)?.project_id ?? null)) this.keep(original, original);
+    else {
+      const relative = this.originalPaths(documentId, versionId).file(original.fileName);
+      this.assertFolderInPlace(documentId, dirname(relative));
+      const target = this.absWrite(relative);
+      publishVersionFile(original, target);
+      written.push(target);
+    }
     return { versionId, fileName: original.fileName, size: original.size, sha256: original.sha256 };
   }
 
@@ -663,10 +680,12 @@ export abstract class DocumentVersions extends DocumentRendering {
     const anchor = this.originalAnchor(documentId, versionId);
     if (!anchor) return null;
     const at = this.originalPaths(documentId, versionId);
+    const kept = keptDocument(this.s.db, { rel: at.file(anchor.fileName), sha256: anchor.sha256 });
+    if (kept !== null) return { path: kept, fileName: anchor.fileName, size: anchor.size, sha256: anchor.sha256 };
     if (this.copyLink(at.dir) !== null) return null;
     const relative = at.file(anchor.fileName);
     if (this.copyLink(dirname(relative)) !== null) return null;
-    const path = this.abs(relative);
+    const path = this.contentPath({ relative_path: relative, sha256: anchor.sha256 });
     const f = lstatSync(path, { throwIfNoEntry: false });
     if (!f?.isFile() || f.size !== anchor.size) return null;
     return { path, fileName: anchor.fileName, size: anchor.size, sha256: anchor.sha256 };
@@ -845,7 +864,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (versionId) {
       const r = rows.find((x) => x.id === versionId);
       if (!r) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId });
-      const path = this.abs(r.relative_path);
+      const path = this.contentPath(r);
       // Contrôle avant ouverture, aperçu ou export (`versionFile`) : octets relus, jamais une empreinte mémorisée.
       const check = this.checkFile(path, r, false);
       if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, check);
@@ -863,7 +882,9 @@ export abstract class DocumentVersions extends DocumentRendering {
     // D229-COPIES-SANS-LIEN, décision (3) d'ORCH) : le retirer rendrait toutes les versions introuvables ; ouverture
     // refusée, lien gardé. Limite dite : le bandeau de la copie montrée absente (« recréée à la prochaine ouverture ») est
     // alors inexact.
-    this.assertFolderInPlace(documentId, dirname(latest.relative_path), true);
+    // Version dans le magasin : seul le dossier de la copie de travail compte.
+    if (this.contentPath(latest) === this.abs(latest.relative_path)) this.assertFolderInPlace(documentId, dirname(latest.relative_path), true);
+    else if (!projectFoldersOf(this.s.db)?.hasFolder(c.project.id)) this.assertFolderInPlace(documentId, `files/documents/${documentId}`, true);
     const inProject = this.projectCopyToOpen(c.details, latest);
     if (inProject !== null) return { path: inProject, readOnly: false };
     // Copie seule remplacée par un lien (décision (B)) : traitée comme absente ; le lien lui-même est retiré, jamais ce

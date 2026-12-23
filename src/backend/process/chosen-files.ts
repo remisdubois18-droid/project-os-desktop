@@ -6,9 +6,8 @@
  *
  * Un chemin est jugé sur son seul texte (`locationOf`) : un raccourci du poste qui mène à un serveur est lu à sa place, comme avant.
  */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, sep } from 'node:path';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import type { ApiResponse } from '../../core/contracts/api';
 import { RECORDING_MAX_BYTES } from '../../core/contracts/api/recordings';
 import { PosError } from '../../core/contracts/errors';
@@ -19,19 +18,21 @@ import { stampSync } from '../shared/files-io';
 import { sharedFolders, silence, wentSilent } from '../shared/folders';
 import type { GestureArgs, GestureName, GestureResult } from '../shared/gestures';
 import { locationOf } from '../shared/location';
+import { isAwayFrom, onPaths } from '../shared/station';
 import { SHARED_FOLDER_RULES } from '../shared/rules';
 import { LINK_REFUSAL } from '../util/bounded-file';
 import { relationOf } from '../util/folder-relation';
 import { isNetworkPath } from '../util/paths';
 import { TEMP_SUFFIX, writeRefusal } from '../util/temp-files';
+import { temporaryFolder } from '../util/private-dir';
 
 /** `bring` : fichier apporté sur le poste ; `deliver` : export posé par le programme à part ; `probe` : le serveur répond-il ? ; `own` : le module s'en charge. */
 export type PathWay = 'bring' | 'deliver' | 'probe' | 'own';
 
 /**
  * Un fichier choisi est apporté, un export est posé. Autrement : le module mène lui-même ses accès par le programme à part (`own`), ou
- * l'accès reste direct et le serveur est seulement essayé juste avant (`probe`) : archives entières, qui prendraient deux fois leur place
- * sur le poste, fichiers d'échange gardés d'une fois sur l'autre, dossiers parcourus.
+ * l'accès reste direct et le serveur est seulement essayé juste avant (`probe`) : fichiers d'échange gardés d'une fois sur l'autre,
+ * dossiers parcourus.
  */
 const WAYS: Readonly<Record<string, PathWay>> = {
   'documents.setFolder.folderPath': 'own',
@@ -46,15 +47,15 @@ const WAYS: Readonly<Record<string, PathWay>> = {
   'projectcopy.take.folderPath': 'own',
   'workspace.open.documentsFolderPath': 'own',
   'workspace.openWithRecovery.documentsFolderPath': 'own',
-  'backup.scheduleSet.destination': 'probe',
-  'backup.create.destination': 'probe',
-  'backup.inspect.path': 'probe',
-  'backup.restore.path': 'probe',
-  'backup.restore.documentsFolderPath': 'probe',
-  'backup.exportProjectDossier.destination': 'probe',
-  'backup.verifyProjectDossier.path': 'probe',
-  'backup.verifyProjectDossier.destination': 'probe',
-  'backup.replaceDamagedFile.source': 'probe',
+  'backup.scheduleSet.destination': 'own',
+  'backup.create.destination': 'own',
+  'backup.inspect.path': 'own',
+  'backup.restore.path': 'own',
+  'backup.restore.documentsFolderPath': 'own',
+  'backup.exportProjectDossier.destination': 'own',
+  'backup.verifyProjectDossier.path': 'own',
+  'backup.verifyProjectDossier.destination': 'own',
+  'backup.replaceDamagedFile.source': 'own',
   'connectors.inspect.filePath': 'probe',
   'connectors.create.filePath': 'probe',
   'connectors.update.filePath': 'probe',
@@ -99,9 +100,7 @@ export class ChosenFiles {
 
   /** Le chemin est sur un autre disque que ceux du poste, ou sur un serveur. Texte seul. */
   isAway(path: unknown): path is string {
-    if (typeof path !== 'string' || !(isAbsolute(path) || isNetworkPath(path))) return false;
-    const at = locationOf(path);
-    return ![...this.ownFolders(), homedir(), tmpdir()].some((own) => own !== null && locationOf(own) === at);
+    return typeof path === 'string' && isAwayFrom(path, this.ownFolders());
   }
 
   /** Chemins réels que la garde doit connaître ; `null` : aucun n'est ailleurs que sur le poste, rien n'est à attendre. */
@@ -127,7 +126,7 @@ export class ChosenFiles {
     const mirrors: Mirror[] = [];
     const local: Record<string, unknown> = { ...(params as Record<string, unknown>) };
     try {
-      own = mkdtempSync(join(tmpdir(), 'project-os-passage-'));
+      own = temporaryFolder('project-os-passage-');
       for (const [i, { key, path, way }] of chosen.entries()) {
         if (way === 'probe') {
           await this.ask(path, 'touch', { path }, inBatch, SHARED_FOLDER_RULES.probeMs);
@@ -255,17 +254,4 @@ function readByModule(method: string, path: string, { documentsDir, projectFolde
   const under = (folder: string | null) => folder !== null && relationOf(path, folder) === 'inside';
   if (method.startsWith('projectfile.')) return under(documentsDir);
   return method.startsWith('documents.') && (under(documentsDir) || projectFolders.some(under));
-}
-
-/** La réponse, dont chaque texte porte le chemin choisi au lieu de son image. */
-function onPaths(response: ApiResponse, back: readonly [string, string][]): ApiResponse {
-  if (back.length === 0) return response;
-  const given = (text: string): string => back.reduce((t, [local, chosen]) => t.split(`${local}${sep}`).join(chosen.endsWith(sep) ? chosen : `${chosen}${sep}`).split(local).join(chosen), text);
-  const walk = (value: unknown): unknown => {
-    if (typeof value === 'string') return given(value);
-    if (Array.isArray(value)) return value.map(walk);
-    if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value;
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v)]));
-  };
-  return walk(response) as ApiResponse;
 }

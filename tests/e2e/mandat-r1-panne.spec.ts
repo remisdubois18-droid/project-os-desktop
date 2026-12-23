@@ -15,6 +15,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { deplierOutilsReunion } from './helpers/blocs-replies';
+import { ouvrirEcranPublic } from './helpers/ecran-public';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -73,10 +74,7 @@ async function couperMicro(page: Page) {
 }
 
 async function projeter(app: ElectronApplication, r1: Locator): Promise<Page> {
-  const opened = app.waitForEvent('window');
-  await r1.locator('[data-public-start]').click();
-  const pub = await opened;
-  await pub.waitForLoadState('domcontentloaded');
+  const pub = await ouvrirEcranPublic(app, () => r1.locator('[data-public-start]').click());
   await expect(pub.locator('#titre')).toHaveText('Budget');
   return pub;
 }

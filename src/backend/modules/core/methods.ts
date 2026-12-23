@@ -32,7 +32,8 @@ import { simulateMethod } from '../../../core/studio/simulation';
 import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { ARCHIVED_NAME_TAKEN, restoreTarget, RESTORE_OTHER_METHOD, RESTORE_VERSION_CHANGED } from '../../../core/studio/versions';
 import { checksumOf, sha256 } from '../../util/hash';
-import { resolveDocumentPath } from '../../workspace/integrity';
+import { documentPath } from '../../workspace/integrity';
+import { isAltered } from '../../workspace/kept-contents';
 import { logTech } from '../../app/tech-log';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -799,7 +800,7 @@ export class MethodService {
       const index = deliverables.findIndex((d) => d.id === r.deliverableId && d.typeKey === r.typeKey);
       if (index < 0) continue; // lien vers un document que cette version n'attend plus : rien à contrôler
       const rel = r.relativePath;
-      const path = resolveDocumentPath(this.s.db, this.s.info.directory, rel);
+      const path = documentPath(this.s.db, this.s.info.directory, { rel, sha256: r.sha256 });
       const where = `Le modèle « ${r.name} » du document attendu « ${deliverables[index]!.label} »`;
       let bytes: Buffer | null = null;
       try {
@@ -810,7 +811,7 @@ export class MethodService {
           issues.push({ path: `deliverables[${index}]`, message: `${where} n’a pas pu être contrôlé : le dossier des documents ne répond pas. Rétablissez l’accès, puis réessayez.` });
           continue;
         }
-        bytes = null;
+        bytes = isAltered(e) ? Buffer.alloc(0) : null;
       }
       if (bytes === null) {
         issues.push({ path: `deliverables[${index}]`, message: `${where} est introuvable : son fichier a disparu. Importez-le de nouveau dans « Modèles de documents » avant de publier.` });

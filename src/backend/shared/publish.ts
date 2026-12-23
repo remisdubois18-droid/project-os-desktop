@@ -39,11 +39,15 @@ export interface OurMark {
 }
 const markOf = (st: BigIntStats): OurMark => ({ ino: String(st.ino), mtime: String(st.mtimeMs) });
 
+/** Sous Windows, `mkdir` rend le premier dossier créé avec le préfixe « \\?\ », qu'aucun autre chemin ne porte ici : gardé, ce dossier ne serait pas reconnu. */
+const plainPath = (path: string): string => path.replace(/^\\\\\?\\(UNC\\)?/i, (_prefix, unc?: string) => (unc === undefined ? '' : '\\\\'));
+
 /** Copie un fichier du poste sous son nom provisoire, vidé sur le disque et relu. `made` : premier dossier créé. */
 export async function stage({ source, target, temp, dirs, sha256 }: { source: string; target: string; temp: string; dirs: SeenDirs; sha256: string }, tick: Tick): Promise<'changed' | { made: string | null; mark: OurMark }> {
   if (!(await sameDirs(dirs))) return 'changed';
   tick.alive();
-  const made = (await mkdir(dirname(target), { recursive: true })) ?? null;
+  const first = await mkdir(dirname(target), { recursive: true });
+  const made = first === undefined ? null : plainPath(first);
   await mkdir(dirname(temp), { recursive: true });
   sweepLeftovers(dirname(temp));
   tick.alive();

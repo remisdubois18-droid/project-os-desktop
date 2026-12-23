@@ -4,7 +4,7 @@
  * dossier de réglages (autre profil local).
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -62,6 +62,15 @@ function makeApp(r: string, installation: string, modules: BackendModule[] = BAC
   });
   apps.push(app);
   return app;
+}
+
+/** Un contenu en clair dans le magasin, d'avant D-500, que la base cite : sans citation, il ne part pas dans la sauvegarde. */
+function rangerCite(app: BackendApp, store: string): string {
+  const sha = createHash('sha256').update('contenu rangé').digest('hex');
+  writeFileSync(join(store, sha), 'contenu rangé', { mode: 0o400 });
+  const { db } = app.requireSession();
+  db.run("INSERT INTO stored_contents (sha256, use, owner_id, size) VALUES (?, 'essai', 'x', ?)", sha, Buffer.byteLength('contenu rangé'));
+  return sha;
 }
 
 /** Espace peuplé : projets, objets (champs, états, révisions, suppression), liens, propositions, brouillon, fichier. */
@@ -264,8 +273,7 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     await app.call('workspace.create', { directory: source, name: 'Magasin' });
     const store = join(source, 'files', '.contents');
     mkdirSync(store, { recursive: true, mode: 0o700 });
-    const sha = 'b'.repeat(64);
-    writeFileSync(join(store, sha), 'contenu rangé', { mode: 0o400 });
+    const sha = rangerCite(app, store);
     writeFileSync(join(source, 'files', 'note.txt'), 'note');
     const archive = join(r, 'sorties', 'magasin.posbackup');
     mkdirSync(join(r, 'sorties'), { recursive: true });
@@ -290,7 +298,7 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
       const avec = join(r, 'espaces', 'avec');
       await app.call('workspace.create', { directory: avec, name: 'Avec magasin' });
       mkdirSync(join(avec, 'files', '.contents'), { recursive: true, mode: 0o700 });
-      writeFileSync(join(avec, 'files', '.contents', 'c'.repeat(64)), 'contenu rangé', { mode: 0o400 });
+      rangerCite(app, join(avec, 'files', '.contents'));
       writeFileSync(join(avec, 'files', '-tot.txt'), 'avant le magasin');
       writeFileSync(join(avec, 'files', '.DS_Store'), 'Finder');
       mkdirSync(join(r, 'sorties'), { recursive: true });

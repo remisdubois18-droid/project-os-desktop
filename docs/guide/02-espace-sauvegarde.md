@@ -92,13 +92,23 @@ fonctionne sans réseau.
   sauvegarde…** (choisir un fichier `.posbackup` et son mot de passe ; seule cette pièce en est extraite) ou **Remplacer
   par un fichier…** (une copie du fichier d’origine). Le remplacement n’est accepté que si l’empreinte est exactement
   celle enregistrée ; sinon rien ne change. Chaque remplacement est inscrit au journal. Tant qu’une pièce est signalée,
-  la sauvegarde de l’Espace de travail est refusée (une pièce abîmée n’est jamais enregistrée comme bonne).
-- **Originaux des pièces jointes.** L’application garde pour elle l’original de chaque pièce ajoutée, **chiffré**, pour pouvoir
-  le remettre. La pièce elle-même reste lisible à sa place, et Word peut l’ouvrir. Quand un autre programme doit lire
-  l’original, il en reçoit une copie dans le dossier temporaire de ce poste, retirée à la fin du geste. Un original abîmé n’empêche
-  pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Deux limites : les originaux d’avant cette
-  version, ou venus d’une sauvegarde restaurée, ne sont pas encore chiffrés ; dans un Espace de travail **sans mot de passe**, la clé
-  se lit dans l’Espace de travail, et ces fichiers ne sont protégés que par les droits du dossier.
+  la sauvegarde de l’espace est refusée (une pièce abîmée n’est jamais enregistrée comme bonne).
+- **Fichiers gardés, chiffrés.** L’application garde pour elle l’original de chaque pièce jointe, chaque version enregistrée d’un
+  document et les fichiers des modèles. Ils sont **chiffrés**, et leur nom ne dit rien. La pièce et le document en cours restent
+  lisibles à leur place, et Word peut les ouvrir. **Consulter** une ancienne version en ouvre une copie en lecture seule, dans
+  le dossier temporaire de ce poste ; elle part à la fermeture de l’espace. Un original de pièce abîmé n’empêche
+  pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Les fichiers d’avant
+  cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’espace.
+  Vous pouvez travailler ou fermer pendant ce temps : le reste se fait à l’ouverture suivante. Le journal le note à la fin, avec le
+  nombre de fichiers. Quatre limites :
+  - un ancien fichier modifié ou abîmé reste tel quel, à sa place, et paraît dans « Fichiers à vérifier » ;
+  - avec un dossier des documents commun, les versions qui y sont rangées restent lisibles par toute personne qui a accès à ce dossier ;
+  - dans un espace **sans mot de passe**, la clé se lit dans l’espace : ces fichiers ne sont protégés que par les droits du dossier ;
+  - effacer un ancien fichier ne nettoie pas le disque : seul le chiffrement du disque (BitLocker) couvre les traces qui restent.
+- **Fichiers gardés sans usage.** Un fichier gardé que plus rien ne cite n’est jamais supprimé tout seul. Cela arrive après un arrêt brutal,
+  ou quand le dossier de l’espace a été remis à un état plus ancien, par OneDrive par exemple : le travail fait depuis est encore là. La page **Sauvegarde**,
+  sous **Autres gestes**, en montre le nombre et la taille après un jour. **Supprimer…** les efface **définitivement**, après une confirmation :
+  ils ne sont dans aucune sauvegarde. Un fichier qu’une donnée de l’espace cite encore est gardé, et l’écran le dit.
 - **Ouverture rapide, quel que soit le volume.** À l’ouverture, l’application regarde seulement si chaque
   fichier est là et a la bonne taille ; leur contenu est relu **ensuite, en arrière-plan** (une ligne discrète
   « Vérification des fichiers conservés en arrière-plan » en tête de l’écran), sauf pour les fichiers que ce poste a
@@ -167,12 +177,30 @@ Si le poste ouvre l’Espace de travail sans rien demander (**Se souvenir sur ce
 **La refaire ou la retirer.** Au même endroit : **Refaire la feuille…** ou **Retirer la clé de secours…**, mot de passe exigé.
 L’ancienne feuille ouvre encore les anciennes copies du fichier de clé, tant que la clé des données n’est pas renouvelée : cochez
 **Renouveler aussi la clé des données** si la feuille a pu être vue ou perdue. Les anciennes sauvegardes et les anciennes copies du
-dossier s’ouvrent toujours avec l’ancienne feuille, même après. Un projet rangé dans son propre dossier a sa clé à lui : si la feuille a été vue par
-quelqu’un qui a accès à ce dossier, changez aussi la clé du projet ([Partager un projet](08-documents-modeles.md#partager-un-projet)).
+dossier de l’espace s’ouvrent toujours avec l’ancienne feuille, même après.
 
 **Bon à savoir.** Un Espace de travail qui a une clé de secours ne s’ouvre plus avec une version de Project OS antérieure à la 0.9.1 : elle
 demande de mettre le logiciel à jour et ne modifie rien. Si la clé de secours est modifiée hors de l’application, celle-ci refuse la
 modification, remet la bonne et vous le dit.
+
+## Renouveler la clé des projets
+
+Une personne a pu garder une ancienne sauvegarde, avec son mot de passe ou sa feuille ? Elle ouvre encore les projets dont elle voit le dossier.
+Pour lui fermer la suite :
+
+1. Dans **Paramètres > Coffre à mots de passe**, changez le mot de passe et cochez **Renouveler aussi la clé**. La même case existe quand vous
+   refaites ou retirez la feuille de secours. Si la feuille a pu être vue, refaites-la : la case seule la laisse valable.
+2. L’écran nomme les projets qui **perdront leur mot de passe**. Choisissez-en ensuite un nouveau dans leur Fiche projet, ou cliquez
+   **Je ne le partage plus**.
+3. Suivez l’avancement au même endroit : « Clé changée dans 3 dossiers sur 5 ». Un dossier absent est nommé, et se met à jour à son retour.
+4. **Faites une sauvegarde juste après** : celles d’avant n’ouvriront plus seules ces dossiers.
+
+**Ce que ce geste ne reprend pas.** Les copies déjà faites restent lisibles pour cette personne. Les documents, comptes rendus et pièces jointes
+aussi : retirez-lui l’accès au dossier. Si un collègue a repris un projet, c’est à lui de changer sa clé ; l’écran vous le nomme.
+
+**Retour à une sauvegarde d’avant.** Vos dossiers demandent alors la feuille de secours du moment, ou le mot de passe du projet. Sans l’un des deux,
+**Retrouver le dossier…** vous rend les documents, mais pas les changements faits depuis la sauvegarde. Repris, un projet partagé attend un nouveau mot de passe. Ensuite,
+renouvelez de nouveau la clé.
 
 ## Sauvegarder
 
@@ -218,6 +246,11 @@ La carte **Sauvegarde programmée** est en haut de l’écran **Sauvegarde et re
 (sauvegarder, vérifier, restaurer, exporter). Elle écrit d’elle-même une copie chiffrée de l’Espace de travail dans le dossier
 choisi (clé USB, disque externe), **tant que l’application est ouverte**. Hors de l’application de bureau, rien ne se
 lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
+
+**Sur un dossier partagé.** La copie est d’abord préparée sur cet ordinateur, puis envoyée : il faut donc la place d’une
+sauvegarde sur le disque de l’ordinateur, et l’écran dit s’il en manque. Si le serveur ne répond plus, l’envoi s’arrête et
+l’écran le dit. Vous pouvez continuer à travailler, et la sauvegarde précédente reste intacte. Il en va de même quand vous
+vérifiez ou restaurez une sauvegarde rangée là.
 
 **Régler**
 

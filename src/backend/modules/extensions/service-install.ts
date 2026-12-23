@@ -2,8 +2,7 @@
  * Extensions — inspection, installation, désactivation, désinstallation, politique et accords (US-053).
  */
 import { parseGrantScope } from './grant-scope';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { ExtensionContributionDecl, ExtensionDetail, ExtensionFinding, ExtensionInspection, ExtensionGrant, ExtensionGrantHost, ExtensionScope, ExtensionManifest, ExtensionPermissionRequest, ExtensionPolicy, ExtensionSignatureInfo, InstalledContribution } from '../../../core/contracts/api/extensions';
 import type { PackPreview } from '../../../core/contracts/api/studio';
@@ -27,6 +26,7 @@ import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-ho
 import { verifyExtensionSignature } from './signature';
 import { type Analysis, type CheckedGrant, type ContributionRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantInput, type GrantRow, addMinutes, canonicalScope, message, storedForm, storedSignature } from './service-support';
 import { ExtensionServiceBase } from './service-base';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Motif tracé d'un accord de lecture retiré (FDP-12). */
 const READ_REPLACED = 'une extension reliée au réseau ne lit qu’un seul projet à la fois';
@@ -91,7 +91,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
 
   /** Inspection complète ; l'appelant supprime `tmp`. */
   protected async analyze(path: string): Promise<Analysis> {
-    const tmp = mkdtempSync(join(tmpdir(), 'pos-extension-'));
+    const tmp = temporaryFolder('pos-extension-');
     try {
       const archive = this.readArchive(path, tmp);
       const { manifest, findings: manifestFindings } = parseManifest(archive.manifestText);

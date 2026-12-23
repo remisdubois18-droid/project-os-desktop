@@ -3,7 +3,7 @@
  * Par l'API réelle : création (version 1), nouvelle version (`baseVersion` exigée), relecture, refus nommés en français,
  * aucune écriture après un refus, projet non modifiable, libellés du Journal, texte de recherche.
  */
-import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
+import { writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -12,6 +12,8 @@ import { DIAGRAM_LIMITS, parseDiagramBytes } from '../../src/core/diagrams';
 import { PROGRAM_EXTENSIONS } from '../../src/core/documents/program-files';
 import { sampleMindmap, sampleProcedure } from '../fixtures/schemas/models';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -224,7 +226,8 @@ describe('SCHEMAS T0 — le service refuse lui-même un projet non modifiable (s
 });
 
 describe('SCHEMAS T0 — lecture d’un fichier hostile', () => {
-  const tamper = (path: string, bytes: Buffer | string) => {
+  const tamper = (shown: string, bytes: Buffer | string) => {
+    const path = surDisque(app, shown);
     chmodSync(path, 0o644);
     writeFileSync(path, bytes);
   };

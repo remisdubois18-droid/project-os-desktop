@@ -6,8 +6,7 @@
  * écrit dans le module et le délai (docs/formats/LECTEUR_ONE.md, « Windows »).
  * Aucun repli : un module absent, altéré ou invalide est refusé par l'appelant, jamais lu sans ces plafonds.
  */
-import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ONE_LIMITS } from '../../core/documents/one';
 import { checkOnePageResult, checkSealedOutcome, type OnePageInput } from '../../core/documents/sealed-readers';
@@ -16,6 +15,7 @@ import { readBoundedFile } from './bounded-file';
 import type { ExternalProcessResult } from './external-process';
 import { runNodeModule, type NodeProcessHost } from './node-process';
 import { sha256 } from './hash';
+import { temporaryFolder } from './private-dir';
 
 /** Plafond de mémoire du module, en pages WebAssembly de 64 Kio (512 Mio, comme `--max-memory` de build.mjs). */
 export const ONE_WASM_MAX_PAGES = ONE_LIMITS.memoryBytes / 65_536;
@@ -179,7 +179,7 @@ export async function runOneWasm(run: OneWasmRun, host?: NodeProcessHost, reader
   if (run.input && run.input.byteLength > ONE_LIMITS.inputBytes + 1) return refusal('INPUT_LIMIT');
   if (reader) return runInPage(reader, run);
   if (appIsPackaged()) throw new Error('Lecture isolée indisponible : jamais hors de la page en bac à sable (SAP-06).');
-  const directory = mkdtempSync(join(tmpdir(), 'project-os-one-wasm-'));
+  const directory = temporaryFolder('project-os-one-wasm-');
   try {
     chmodSync(directory, 0o700);
     // Chemin réel (noms longs sous Windows) : le modèle de permissions de Node compare les chemins tels quels.

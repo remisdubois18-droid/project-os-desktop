@@ -30,8 +30,7 @@
  */
 import { parseGrantScope } from './grant-scope';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ExtensionContributionDecl, ExtensionCallRecord, ExtensionAppliedWrites, ExtensionPanelPlacement, ExtensionPanelView, ExtensionManifest, ExtensionRunOutcome, ExtensionRunRecord, IsolationReport } from '../../../core/contracts/api/extensions';
 import { PosError } from '../../../core/contracts/errors';
@@ -55,6 +54,7 @@ import { parseGrantHosts } from './grant-hosts';
 import { codeRuleFor } from './code-rule';
 import { type CallRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantRow, type PanelEntry, type RunRow, addMinutes, message, safeRunMessage, storedSignature, technicalDetail } from './service-support';
 import { ExtensionInstall } from './service-install';
+import { temporaryFolder } from '../../util/private-dir';
 
 
 export class ExtensionService extends ExtensionInstall {
@@ -74,7 +74,7 @@ export class ExtensionService extends ExtensionInstall {
       throw altered();
     }
     if (sha256(bytes) !== v.sha256) throw altered();
-    const tmp = mkdtempSync(join(tmpdir(), 'pos-extension-run-'));
+    const tmp = temporaryFolder('pos-extension-run-');
     try {
       const copy = join(tmp, 'archive.zip');
       writeFileSync(copy, bytes);
@@ -597,7 +597,7 @@ export class ExtensionService extends ExtensionInstall {
       example: EXTENSION_PATH_EXAMPLE,
     });
 
-    const tmp = mkdtempSync(join(tmpdir(), 'pos-extension-new-'));
+    const tmp = temporaryFolder('pos-extension-new-');
     try {
       const contributions: ExtensionContributionDecl[] = [];
       const payload: { name: string; path: string }[] = [];

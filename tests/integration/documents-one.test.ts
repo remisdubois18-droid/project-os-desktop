@@ -1,5 +1,5 @@
 /** Courses API contrôlées ; les témoins avec moteur réel sont séparés des doubles de panne. */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -10,6 +10,7 @@ import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { MOTIF_LECTEUR_ONE, lecteurOnePret } from '../helpers/exigence-composants.mjs';
 import type { OneReadSuccess } from '../../src/core/documents/one';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv, app: BackendApp, projectId: string, sourcePath: string;
 const params = () => ({ projectId, typeKey: 'note', sourcePath, title: 'Note de test' });

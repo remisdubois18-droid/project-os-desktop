@@ -23,7 +23,8 @@ import { PosError } from '../../../core/contracts/errors';
 import { streamExportFile, type ExportTarget, type ExportWritten } from '../../util/export-target';
 import { parseJson } from '../../util/json';
 import { buildExportAnonymizer, type ExportAnonymizer } from './anonymize';
-import { listManagedFiles } from './archive';
+import { isWhole, keptContentsOf } from '../../workspace/kept-contents';
+import { listManagedFiles, storedDocuments } from './archive';
 import { PosencEncryptor, PosencSink, type PosencKind } from './crypto';
 import { throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { readRangeChunks } from './stream-zip';
@@ -73,7 +74,7 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
  * `event_chain` (D-397) : empreintes du Journal. Celle du contenu d'une ligne effacée définitivement (D-326) permettrait de confirmer
  * un contenu deviné, celles des lignes renommées par l'anonymisation de retrouver les noms : jamais dans un export.
  */
-export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'ui_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain', 'stored_contents', 'trash_pending_files', 'retention_rule', 'retention_announcements', 'retention_holds', 'retention_reports', 'project_folders', 'project_folder_asides', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces', 'project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders', 'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'ui_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain', 'stored_contents', 'trash_pending_files', 'retention_rule', 'retention_announcements', 'retention_holds', 'retention_reports', 'project_folders', 'project_folder_asides', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces', 'project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders', 'project_copy_versions', 'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 
@@ -545,6 +546,12 @@ export async function exportData(
       throwIfAborted(ctl);
     }
     files.push({ path: f.rel, size: f.size, sha256: h.digest('hex') });
+  }
+  // Documents gardés chiffrés (D-500) : même inventaire, sous le nom que la base leur donne. Abîmé, un fichier n'y est pas.
+  const contents = keptContentsOf(s.db);
+  for (const d of contents === null ? [] : storedDocuments(s.db)) {
+    throwIfAborted(ctl);
+    if (await isWhole(contents!, d.sha256)) files.push({ path: d.rel, size: contents!.find(d.sha256)!.size, sha256: d.sha256 });
   }
   // EC-61 bis : l'annuaire des pseudonymes exige le balayage complet des données lues — les sections
   // sont alors matérialisées (volume des données, jamais le document sérialisé).

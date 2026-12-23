@@ -10,6 +10,7 @@ import { makeWritable, publishWithoutReplace, renameWithRetrySync } from '../../
 import { ensureFolderOf, freshTemporary, presentSync, writeRefusal } from '../../util/temp-files';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
 import { COPY_PLACE, samePlace } from '../../util/place';
+import { isAltered } from '../../workspace/kept-contents';
 import { MOUNT_ADVICE } from '../../workspace/mount-port';
 import { ADAPTERS } from './adapters';
 import { CONVERTED_PIECES } from './conversions';
@@ -246,6 +247,7 @@ export function copyCheckedTo(
   const temp = tempBeside(target);
   let cause: unknown;
   const copied = copyToNewFile(source, temp, what, { maxBytes: expected.size, unread: (e) => (cause = e) });
+  if (copied === 'unreadable' && isAltered(cause)) throw refuse.altered();
   if (copied === 'absent' || copied === 'unreadable') throw refuse.missing(copied, cause);
   if (copied === 'longer' || copied.size !== expected.size || copied.sha256 !== expected.sha256) {
     removeTemp(temp);

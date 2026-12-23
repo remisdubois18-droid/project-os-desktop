@@ -17,6 +17,7 @@ import { readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -176,7 +177,7 @@ test('mandat-doc-h2 — deux versions quelconques comparées, puis V2 et V3 fusi
   expect(detail.versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6]);
   expect(detail.versions[5]!.merged).toEqual({ versions: [2, 3], common: 1 });
   expect(detail.versions.slice(0, 4).map((v) => v.sha256)).toEqual(before.versions.map((v) => v.sha256));
-  const xml6 = readPart(detail.versions[5]!.absolutePath);
+  const xml6 = readPart(await versionLue(page, detail.versions[5]!));
   for (const t of ['prononcée avec une réserve', '14/10/2031', 'Marie Martin', 'Bulletin de décembre corrigé', 'Virement de novembre en retard']) expect(xml6).toContain(t);
   expect(xml6).not.toContain('15/10/2031');
   expect(xml6).not.toContain('(relu)');

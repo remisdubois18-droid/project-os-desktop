@@ -24,6 +24,7 @@ import { STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -174,10 +175,10 @@ test('diaporama d’un point avec notes, frise, graphique et photo : diffusé, p
   await expect(editor).toHaveAttribute('data-native-version', '2');
   const after = await api<Detail>(page, 'documents.get', { documentId: edition.documentId });
   expect(after.versions.map((v) => v.version)).toEqual([1, 2]);
-  const v2notes = readZipPart(after.versions[1]!.absolutePath, `ppt/notesSlides/notesSlide${meteo}.xml`);
+  const v2notes = readZipPart(await versionLue(page, after.versions[1]!), `ppt/notesSlides/notesSlide${meteo}.xml`);
   expect(v2notes).toContain('Insister sur la livraison de juillet');
   expect(v2notes).toContain('Demander l’arbitrage du comité');
-  expect(sha(after.versions[0]!.absolutePath)).toBe(diffused);
+  expect(sha(await versionLue(page, after.versions[0]!))).toBe(diffused);
   expect(erreurs).toEqual([]);
   await app.close();
 });

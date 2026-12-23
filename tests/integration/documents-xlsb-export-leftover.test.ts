@@ -22,9 +22,11 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 const fault = vi.hoisted(() => ({ remaining: 0, calls: 0, libcxx: 0 }));
 vi.mock('node:fs', async (importOriginal) => {
@@ -140,8 +142,9 @@ describe('export XLSB par l’API : avertissement d’un dossier de travail rest
     const document = await importDocument(), destination = join(env.root, 'existing.xlsb'); writeFileSync(destination, 'keep');
     fault.remaining = 1000;
     const { error } = await heldExport(document.item.id, async () => {
-      chmodSync(document.versions[0]!.absolutePath, 0o600);
-      writeFileSync(document.versions[0]!.absolutePath, 'modified source');
+      const kept = surDisque(app, document.versions[0]!.absolutePath);
+      chmodSync(kept, 0o600);
+      writeFileSync(kept, 'modified source');
     }, { targetPath: destination, overwrite: true });
     expectNoticeAfter(error, 'WORKSPACE_INVALID', 'Le fichier de la version 1 a été altéré sur le disque : il ne correspond plus à son empreinte.');
     expect(readFileSync(destination, 'utf8')).toBe('keep');

@@ -3,7 +3,7 @@
  * fenêtres rendront. Un espace et un projet sont créés. À fermer par `fermerPartie` après chaque essai et `retirerPartie` à la fin.
  */
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MessageChannel, type MessagePort } from 'node:worker_threads';
@@ -48,7 +48,8 @@ interface Dialogs {
 }
 
 export async function partieServie(opts: { chosenRoots?: string[]; packaged?: boolean } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'pos-sec-n11-'));
+  // Chemin réel : le dossier provisoire de Windows peut porter un nom court (`RUNNER~1`), qu'un « serveur » d'essai ne reconnaîtrait plus.
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'pos-sec-n11-')));
   roots.push(root);
   const outside = join(root, 'ailleurs');
   mkdirSync(outside, { recursive: true });

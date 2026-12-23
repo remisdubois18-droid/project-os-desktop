@@ -12,7 +12,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -23,6 +23,8 @@ import { methodePV } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { estLibreOffice, exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { pathToFileURL } from 'node:url';
+import { copyFileSync, existsSync, readFileSync } from '../../src/backend/util/fs';
+import { originalSurDisque, surDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -132,7 +134,7 @@ describe('Relevé de préservation sur la ligne d’une version (S14-b)', () => 
   it('panne — fichier de version altéré sur le disque : relevé refusé avec le motif, rien d’écrit', async () => {
     const d1 = await importFile('Note', writeWordLikeDocx(join(env.root, 'note.docx')));
     const d2 = await app.call('documents.importVersion', { documentId: d1.item.id, sourcePath: writeWordLikeDocx(join(env.root, 'note.docx'), { title: 'Autre' }) });
-    const path = d2.versions[0]!.absolutePath;
+    const path = surDisque(app, d2.versions[0]!.absolutePath);
     chmodSync(path, 0o644);
     writeFileSync(path, 'altéré');
     const r = await app.call('documents.versionChanges', { documentId: d1.item.id, versionId: d2.versions[1]!.id });
@@ -206,8 +208,7 @@ describe.skipIf(!available)('Original gardé d’un .doc importé par conversion
     await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: there })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(readFileSync(there, 'utf8')).toBe('déjà là');
     // Original altéré sur le disque (même taille) : empreinte relue, refus, rien d'écrit.
-    const originals = join(wsDir, 'files', 'documents', d1.item.id, 'originals', v1.id);
-    const kept = join(originals, readdirSync(originals)[0]!);
+    const kept = originalSurDisque(app, v1.id);
     const bytes = readFileSync(kept);
     bytes[bytes.length - 1] = (bytes[bytes.length - 1]! ^ 0xff) & 0xff;
     chmodSync(kept, 0o644);
@@ -222,18 +223,19 @@ describe.skipIf(!available)('Original gardé d’un .doc importé par conversion
     const v1 = d1.versions[0]!;
     mkdirSync(join(env.root, 'export'), { recursive: true });
     // Remplacement complet du fichier gardé (autres octets, même taille) : rien sur le disque ne peut le faire passer pour l'original.
-    const dir1 = join(wsDir, 'files', 'documents', d1.item.id, 'originals', v1.id);
-    const kept = join(dir1, readdirSync(dir1)[0]!);
-    const size = readFileSync(kept).length;
+    const kept = originalSurDisque(app, v1.id);
+    const { size } = v1.original!;
+    const sealed = readFileSync(kept).length;
     chmodSync(kept, 0o644);
-    writeFileSync(kept, Buffer.alloc(size, 0x41));
+    writeFileSync(kept, Buffer.alloc(sealed, 0x41));
     expect((await app.call('documents.get', { documentId: d1.item.id })).versions[0]!.original).toEqual({ fileName: 'cr.doc', size });
     const out = join(env.root, 'export', 'remplace.doc');
     await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: out })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
     expect(existsSync(out)).toBe(false);
-    // Fichier taille changée : plus montré comme original (ancre : taille enregistrée à l'import).
-    writeFileSync(kept, Buffer.alloc(size + 1, 0x41));
-    expect((await app.call('documents.get', { documentId: d1.item.id })).versions[0]!.original).toBeUndefined();
+    // Fichier taille changée : l'original reste connu par ce que la base en dit, et reste refusé.
+    writeFileSync(kept, Buffer.alloc(sealed + 1, 0x41));
+    expect((await app.call('documents.get', { documentId: d1.item.id })).versions[0]!.original).toEqual({ fileName: 'cr.doc', size });
+    await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: out })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
     // Original et ancien manifeste posés à la main pour une version importée d'un DOCX : aucune ancre en base, jamais montré.
     const plain = await importFile('Autre', writeWordLikeDocx(join(env.root, 'autre.docx')));
     const p1 = plain.versions[0]!;

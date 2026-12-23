@@ -18,6 +18,7 @@ import { makePdf, makeTruncatedPdf } from '../fixtures/visionneuse/pdf-builder';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
+import { contenusGardes } from './helpers/magasin';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { absenceDeConvertisseurImpossible, OFFICE_DU_POSTE, officeDuPoste } from './helpers/office-poste';
@@ -398,8 +399,10 @@ test('PDF abîmé, versions et copie de travail : message clair, aucune page de 
   const copie = join(f.dir, 'copie.pdf');
   const altere = join(f.dir, 'altere.pdf');
   writeFileSync(copie, makePdf(2));
-  writeFileSync(altere, makePdf(2));
-  const ids = await importFiles(page, projectId, [['abime', broken], ['rapport', f.pdf], ['copie', copie], ['altere', altere]]);
+  writeFileSync(altere, makePdf(3));
+  const ids = await importFiles(page, projectId, [['abime', broken], ['rapport', f.pdf], ['copie', copie]]);
+  const autres = contenusGardes(join(s.workspaces, 'Visionneuse'));
+  await importFiles(page, projectId, [['altere', altere]]);
   await openDocumentsTab(page);
 
   await row(page, 'abime').click();
@@ -443,8 +446,8 @@ test('PDF abîmé, versions et copie de travail : message clair, aucune page de 
   await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
 
   // Version altérée sur le disque : badge « fichier altéré », « Voir » inactif (et « Voir dans l’application » absent).
-  const altered = await api<DocumentDetail>(page, 'documents.get', { documentId: ids['altere'] });
-  const abs = join(s.workspaces, 'Visionneuse', ...altered.versions[0]!.relativePath.split('/'));
+  const [abs, ...reste] = contenusGardes(join(s.workspaces, 'Visionneuse')).filter((f) => !autres.includes(f)) as [string];
+  expect(reste).toEqual([]);
   chmodSync(abs, 0o644);
   writeFileSync(abs, makePdf(4));
   await row(page, 'abime').click();

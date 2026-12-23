@@ -8,8 +8,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { FolderAccess } from '../../src/backend/modules/projectfolder/access';
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
+import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
 import { PROJECT_FOLDER_MARKER, type ProjectFolderMarker } from '../../src/core/contracts/project-folder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -480,6 +482,22 @@ describe('sauvegarde, restauration, effacement', () => {
     renameSync(`${folder}-parti`, folder);
     await reopen();
     await expect.poll(() => tree(folder)).toEqual({});
+  });
+
+  it('effacement, dossier revenu entre deux retraits : la fiche attend, et le document part aussi', async () => {
+    writeFileSync(await pathOf(a), 'modifié à la main');
+    renameSync(folder, `${folder}-parti`);
+    const access = projectFoldersOf(app.requireSession().db) as FolderAccess;
+    const real = access.contact.bind(access);
+    // Absent au premier retrait, revenu juste après.
+    access.contact = async (...args: Parameters<FolderAccess['contact']>) => {
+      const cause = await real(...args);
+      if (cause !== null && existsSync(`${folder}-parti`)) renameSync(`${folder}-parti`, folder);
+      return cause;
+    };
+    await erase();
+    await access.finishRemovals();
+    expect(tree(folder)).toEqual({});
   });
 
   it('élément effacé de la corbeille : son fichier quitte le dossier, les autres restent', async () => {

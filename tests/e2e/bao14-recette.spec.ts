@@ -14,6 +14,7 @@ import { readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -232,7 +233,7 @@ test('Procès-verbal d’une campagne : bouton par campagne, fenêtre de génér
   expect(list.map((d) => d.item.title)).toEqual(['PV recette paie']);
   const doc = await api<Doc>(page, 'documents.get', { documentId: list[0]!.item.id });
   expect(doc.versions).toHaveLength(1);
-  const xml = readPart(doc.versions[0]!.absolutePath);
+  const xml = readPart(await versionLue(page, doc.versions[0]!));
   expect(xml).toContain('Exécution du calcul du net');
   expect(xml).not.toContain('Exécution du solde des congés');
   // Version 2 du modèle (BAO-14 M5) : liste « Réserves » de la campagne 1 seulement.

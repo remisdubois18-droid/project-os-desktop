@@ -14,6 +14,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -147,7 +148,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
   const detail = await api<{ item: { fields: Record<string, string> }; versions: { absolutePath: string; report: { notices?: string[]; carryOver?: { kind: string; source: { documentId: string } } } }[] }>(page, 'documents.get', { documentId: list[0]!.item.id });
   expect(detail.item.fields).toMatchObject({ redacteur: 'Rémi', auteur: 'Alice', resume: 'Résumé de l’an dernier' });
   expect(detail.item.fields.niveau).toBe('bas');
-  expect(readPart(detail.versions[0]!.absolutePath)).toContain('Rémi');
+  expect(readPart(await versionLue(page, detail.versions[0]!))).toContain('Rémi');
   const report = detail.versions[0]!.report;
   expect(report.carryOver).toMatchObject({ kind: 'other_project', source: { documentId: source } });
   const notice = (report.notices ?? []).find((n) => n.includes('autre projet'))!;

@@ -1,6 +1,6 @@
 /** Contrôles non destructifs avant de servir un espace ou déclarer une sauvegarde intègre. */
 import { createHash } from 'node:crypto';
-import { closeSync, lstatSync, openSync, readSync } from '../util/fs';
+import { closeSync, isMissingFact, lstatSync, openSync, readSync, type Stats } from '../util/fs';
 import { isAbsolute, join, relative as pathRelative, sep } from 'node:path';
 import { SHA256_HEX } from '../../core/contracts/capture';
 import { PosError } from '../../core/contracts/errors';
@@ -8,7 +8,8 @@ import { quoteIdent, type Db } from '../db/sqlite';
 import { cardFileName } from '../../core/domain/card-notes';
 import { UUID_PATTERN } from '../../core/domain/ids';
 import { CORE_JSON_COLUMNS, invalidJsonCondition, jsonGuarded } from './json-guards';
-import { keptContentsOf } from './kept-contents';
+import { documentContents, keptDocument, type DocumentContent } from './document-contents';
+import { isAltered, isUnreadable, keptContentsOf } from './kept-contents';
 import { projectFoldersOf } from './project-folders';
 
 export interface RequiredFile { path: string; sha256: string | null; size: number | null; table: string }
@@ -58,7 +59,7 @@ export function reinstateRecoveredFiles(db: Db, directory: string): LostFile[] {
   if (lost.length === 0) return [];
   const back = lost.filter((f) => {
     try {
-      return checkFileOnDisk(directory, f) === null;
+      return checkFileOnDisk(db, directory, f) === null;
     } catch {
       return false;
     }
@@ -86,11 +87,14 @@ export function attachDocumentsFolder(db: Db, folder: string | null): void {
 export const documentsFolderOf = (db: Db): string | null => documentsFolders.get(db) ?? null;
 /**
  * Fichiers de documents à ne pas exiger dans le dossier de l'espace : `true` = tous (dossier réglé ailleurs sur ce poste,
- * leur contrôle relève du dossier réglé), ou la liste exacte des chemins notés dans une sauvegarde.
+ * leur contrôle relève du dossier réglé), sauf ceux que l'Espace de travail garde dans son magasin ; ou la liste exacte des chemins notés dans une sauvegarde.
  */
 export type SkippedDocuments = boolean | ReadonlySet<string>;
-const isSkipped = (file: RequiredFile, skip: SkippedDocuments | undefined): boolean =>
-  !!skip && DOCUMENT_TABLES.includes(file.table) && file.path.startsWith(DOCUMENTS_FILES_PREFIX) && (skip === true || (skip as ReadonlySet<string>).has(file.path));
+const isSkipped = (db: Db, file: RequiredFile, skip: SkippedDocuments | undefined): boolean =>
+  !!skip && DOCUMENT_TABLES.includes(file.table) && file.path.startsWith(DOCUMENTS_FILES_PREFIX) && (skip === true ? keptFile(db, file) === null : (skip as ReadonlySet<string>).has(file.path));
+/** Un document rangé dans le magasin (D-500) : par quel chemin le lire. `null` : le fichier est à sa place, en clair. */
+const keptFile = (db: Db, file: RequiredFile): string | null =>
+  DOCUMENT_TABLES.includes(file.table) && file.sha256 !== null ? keptDocument(db, { rel: file.path, sha256: file.sha256 }) : null;
 const invalid = (message: string, details: unknown) => new PosError('WORKSPACE_INVALID',
   `${message} Les données originales ont été conservées. Faites une copie du dossier de l’Espace de travail pour sa récupération ; cette copie ne constitue pas une sauvegarde validée.`, details);
 const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((r) => r.name));
@@ -105,6 +109,36 @@ export function resolveDocumentPath(db: Db, workspaceDir: string, relative: stri
   return own === null ? sharedDocumentPath(db, workspaceDir, relative) : confined(own.root, own.path, relative);
 }
 
+/** Place d'un chemin relatif dans l'Espace de travail lui-même, quels que soient les dossiers réglés. */
+export const insideWorkspace = (workspaceDir: string, relative: string): string => confined(workspaceDir, join(workspaceDir, ...relative.split('/')), relative);
+
+/**
+ * Où lire le fichier d'une version, d'un modèle ou d'un fichier d'origine : dans le magasin (D-500), sinon en clair à sa place. Un Espace
+ * de travail restauré a ces fichiers chez lui, même avec un dossier commun réglé sur ce poste : lus là quand le dossier commun ne les a pas.
+ */
+export function documentPath(db: Db, workspaceDir: string, content: DocumentContent): string {
+  const kept = keptDocument(db, content);
+  if (kept !== null) return kept;
+  const place = resolveDocumentPath(db, workspaceDir, content.rel);
+  if (documentsFolderOf(db) === null) return place;
+  const local = insideWorkspace(workspaceDir, content.rel);
+  if (local === place || !lstatSync(local, { throwIfNoEntry: false })?.isFile()) return place;
+  try {
+    return lstatSync(place, { throwIfNoEntry: false })?.isFile() ? place : local;
+  } catch (e) {
+    if (isMissingFact(e)) throw e;
+    return place;
+  }
+}
+
+/** `path`, ou, s'il désigne la place d'avant d'un document que le passage au chiffré vient de ranger, le chemin qui le lit dans le magasin. */
+export function placeNow(db: Db, workspaceDir: string, path: string): string {
+  const rel = pathRelative(workspaceDir, path).split(sep).join('/');
+  if (!rel.startsWith(DOCUMENTS_FILES_PREFIX) || lstatSync(path, { throwIfNoEntry: false }) !== undefined) return path;
+  const content = documentContents(db).find((c) => c.rel === rel);
+  return (content && keptDocument(db, content)) ?? path;
+}
+
 /** Fichier à lire, ou contenu gardé par l'application, qui se lit par `KeptContents`. */
 export type AttachmentSource = { path: string; kept?: undefined } | { kept: string; path?: undefined };
 
@@ -113,7 +147,7 @@ export type AttachmentSource = { path: string; kept?: undefined } | { kept: stri
  * (D-485), le contenu gardé par empreinte dans l'Espace de travail, sans dépendre d'un serveur ; à défaut, le fichier du dossier.
  */
 export function attachmentSource(db: Db, workspaceDir: string, relative: string): AttachmentSource {
-  const inside = confined(workspaceDir, join(workspaceDir, ...relative.split('/')), relative);
+  const inside = insideWorkspace(workspaceDir, relative);
   const folders = projectFoldersOf(db);
   const place = folders?.placeOf(relative) ?? null;
   if (place === null) return { path: inside };
@@ -134,7 +168,7 @@ export function sharedDocumentPath(db: Db, workspaceDir: string, relative: strin
   if (folder !== null && (relative === DOCUMENTS_FILES_PREFIX.slice(0, -1) || relative.startsWith(DOCUMENTS_FILES_PREFIX))) {
     return confined(folder, join(folder, ...relative.slice(DOCUMENTS_FILES_PREFIX.length - 1).split('/').filter(Boolean)), relative);
   }
-  return confined(workspaceDir, join(workspaceDir, ...relative.split('/')), relative);
+  return insideWorkspace(workspaceDir, relative);
 }
 
 /**
@@ -209,7 +243,7 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
       }
       const bytes = row.size === null ? null : Number(row.size);
       const file: RequiredFile = { path: rel, sha256: row.sha256, size: bytes, table: d.table };
-      if (!isSkipped(file, skipDocuments) && !lost.has(lostKey(file))) out.push(file);
+      if (!isSkipped(db, file, skipDocuments) && !lost.has(lostKey(file))) out.push(file);
     }
   }
   return out;
@@ -273,24 +307,43 @@ function hashFile(path: string, size: number): { size: number; sha256: string } 
   return { size, sha256: hash.digest('hex') };
 }
 
-/** État d'un fichier conservé sur le disque : élément refusé, ou taille et empreinte lues. */
-type DiskState = { kind: 'missing' | 'link' | 'not_file' | 'unreadable' } | { kind: 'file'; size: number; sha256: string };
+/** Fichier conservé regardé sans être lu : élément refusé, ou par quel chemin le lire et ses attributs. */
+export type LookedFile = { kind: FileProblemKind } | { kind: 'file'; path: string; st: Stats };
 
 /**
- * Lecture d'un fichier conservé sans suivre de lien dans son chemin. Accès refusé ou fichier retenu : `unreadable` ; une
- * autre erreur du système remonte telle quelle.
+ * Regarde un fichier conservé, dans le magasin ou à sa place, sans suivre de lien dans son chemin. Accès refusé ou fichier retenu :
+ * `unreadable` ; une autre erreur du système remonte telle quelle.
  */
-function diskStateOf(directory: string, relative: string): DiskState {
+export function lookAtFile(db: Db, directory: string, file: RequiredFile): LookedFile {
+  return readingState(() => {
+    const kept = keptFile(db, file);
+    return kept !== null ? { kind: 'file', path: kept, st: lstatSync(kept) } : lookInPlace(directory, file.path);
+  });
+}
+/** Le même regard, à sa place seulement : le magasin n'est pas consulté. */
+function lookInPlace(directory: string, rel: string): LookedFile {
   let path = directory;
+  for (const segment of rel.split('/')) {
+    path = join(path, segment);
+    if (lstatSync(path).isSymbolicLink()) return { kind: 'link' };
+  }
+  const st = lstatSync(path);
+  return st.isFile() ? { kind: 'file', path, st } : { kind: 'not_file' };
+}
+
+/** État d'un fichier conservé sur le disque : élément refusé, ou taille et empreinte lues. */
+type DiskState = { kind: FileProblemKind } | { kind: 'file'; size: number; sha256: string };
+const diskStateOf = (db: Db, directory: string, file: RequiredFile): DiskState => stateOf(lookAtFile(db, directory, file));
+function stateOf(looked: LookedFile): DiskState {
+  return looked.kind !== 'file' ? looked : readingState(() => ({ kind: 'file', ...hashFile(looked.path, looked.st.size) }));
+}
+
+function readingState<T>(read: () => T): T | { kind: FileProblemKind } {
   try {
-    for (const segment of relative.split('/')) {
-      path = join(path, segment);
-      if (lstatSync(path).isSymbolicLink()) return { kind: 'link' };
-    }
-    const st = lstatSync(path);
-    if (!st.isFile()) return { kind: 'not_file' };
-    return { kind: 'file', ...hashFile(path, st.size) };
+    return read();
   } catch (e) {
+    if (isAltered(e)) return { kind: 'altered' };
+    if (isUnreadable(e)) return { kind: 'unreadable' };
     const code = (e as NodeJS.ErrnoException).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return { kind: 'missing' };
     if (code === 'EACCES' || code === 'EPERM' || code === 'EBUSY' || code === 'EIO') return { kind: 'unreadable' };
@@ -304,8 +357,13 @@ function problemOf(file: RequiredFile, state: DiskState): FileProblemKind | null
 }
 
 /** Contrôle d'un seul fichier conservé (après son remplacement) : `null` s'il est conforme. */
-export function checkFileOnDisk(directory: string, file: RequiredFile): FileProblemKind | null {
-  return problemOf(file, diskStateOf(directory, file.path));
+export function checkFileOnDisk(db: Db, directory: string, file: RequiredFile): FileProblemKind | null {
+  return problemOf(file, diskStateOf(db, directory, file));
+}
+
+/** Contrôle du seul fichier en clair de cette place, sans regarder dans le magasin. */
+export function checkFileInPlace(directory: string, file: RequiredFile): FileProblemKind | null {
+  return problemOf(file, stateOf(readingState(() => lookInPlace(directory, file.path))));
 }
 
 /**
@@ -319,7 +377,7 @@ export function inspectFilesOnDisk(db: Db, directory: string, skipDocuments?: Sk
   for (const file of required) {
     let state = states.get(file.path);
     if (!state) {
-      state = diskStateOf(directory, file.path);
+      state = diskStateOf(db, directory, file);
       states.set(file.path, state);
     }
     const problem = problemOf(file, state);

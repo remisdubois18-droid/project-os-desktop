@@ -64,6 +64,8 @@ export interface BackendInit {
    * leurs appels. Absent ou `null` en usage normal : seuls les chemins choisis passent.
    */
   e2eChosenRoots?: string[] | null;
+  /** Aiguillage d'essai (sources seulement, ignoré si `packaged`) : dossiers du poste qui jouent un serveur de fichiers (`TEST_SERVERS`). */
+  e2eServers?: string[] | null;
 }
 
 /**
