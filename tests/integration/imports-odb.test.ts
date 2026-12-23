@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createServer, connect } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { confinedWitness, productionLimits } from '../fixtures/imports/odb/quali
 import { createOdbReader } from '../../src/backend/modules/imports/odb';
 import * as odbReader from '../../src/backend/modules/imports/odb';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { contenusGardes, octetsImportes } from '../helpers/magasin';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 
@@ -254,7 +255,7 @@ describe.skipIf(!realOdbTests)('ODB through the guarded import API', () => {
     expect(elodie.fields).not.toHaveProperty('description');
     expect(items.find((i) => i.title === 'Zoë 测试')!.fields.description).toBe('texte');
     expect(readFileSync(p.sourcePath)).toEqual(original);
-    expect(readFileSync(join(app.requireSession().info.directory, batch.storedPath!))).toEqual(original);
+    expect(octetsImportes(app, batch.id)).toEqual(original);
     const history = app.requireSession().db.get<{ data: string }>("SELECT data FROM events WHERE entity_kind = 'import' AND entity_id = ?", batch.id);
     expect(JSON.parse(history!.data).odb).toEqual(preview.source.odb);
     await app.call('imports.revert', { id: batch.id, reason: 'Retour arrière ODB fictif' });
@@ -278,13 +279,13 @@ describe.skipIf(!realOdbTests)('ODB through the guarded import API', () => {
     expect(await app.call('imports.list', { projectId })).toEqual([]);
   }, 60_000);
   it('a failure after item writes rolls back the source, event and batch', async () => {
-    const p = params(), preview = await app.call('imports.preview', p), session = app.requireSession();
+    const p = params(), preview = await app.call('imports.preview', p), session = app.requireSession(), kept = contenusGardes(app);
     const record = session.record.bind(session);
     vi.spyOn(session, 'record').mockImplementation((event) => { if (event.entityKind === 'import') throw new Error('Fictive late ODB failure'); return record(event); });
     await expect(app.call('imports.execute', { ...p, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'INTERNAL' });
     expect(await app.call('items.list', { projectId })).toEqual([]);
     expect(await app.call('imports.list', { projectId })).toEqual([]);
-    const directory = join(session.info.directory, 'files/imports');
-    expect(existsSync(directory) ? readdirSync(directory) : []).toEqual([]);
+    expect(existsSync(join(session.info.directory, 'files', 'imports'))).toBe(false);
+    expect(contenusGardes(app)).toEqual(kept);
   }, 60_000);
 });

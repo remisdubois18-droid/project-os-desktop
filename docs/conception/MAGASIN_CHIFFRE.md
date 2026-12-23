@@ -118,8 +118,8 @@ dans la copie d'un projet : la liste des lignes secrètes (`isSecretRow`) la rec
 **Limites** :
 
 - Base perdue, magasin illisible. Les recours sont la sauvegarde et, pour un projet avec dossier, sa copie déposée.
-- **Espace de travail sans mot de passe** : la base est en clair, la clé s'y lit donc aussi. Ses fichiers ne sont protégés que par les droits
-  du dossier. Le guide le dira.
+- **Espace de travail sans mot de passe** : la base est chiffrée aussi, mais sa clé est gardée sur ce poste : qui ouvre la session lit ces
+  fichiers. Le guide le dit.
 
 **Ce qui reste en clair, et pourquoi** :
 
