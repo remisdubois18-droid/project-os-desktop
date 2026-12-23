@@ -64,6 +64,8 @@ Choisissez le projet dans la liste, lisez l’avertissement, puis **Enregistrer 
   Windows. Si l’autre personne n’a pas le droit de lire le fichier dans le dossier partagé, sa liste le dit (« Illisible sur ce poste »).
 - Un fichier provisoire (nom en `.project-os-tmp`) laissé par une coupure n’empêche pas d’enregistrer de nouveau. L’ordinateur
   qui l’a laissé le retire à son prochain enregistrement dans ce dossier. Il ne touche jamais à celui d’un autre ordinateur.
+- **Dossier coupé pendant que vous donnez ou rendez un projet** : le projet est donné, avec la mention « Fichier en attente ». Le fichier
+  part tout seul quand le dossier répond, Project OS ouvert sur cet espace. Vous pouvez reprendre la main avant : rien n’est envoyé.
 - **Conséquence au portefeuille** : l’enregistrement est inscrit à l’historique comme une action propre à ce poste, et il
   devient la **dernière activité** du projet dans le portefeuille.
 

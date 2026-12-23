@@ -4,7 +4,7 @@
  * encore (ancêtre existant le plus proche) ; casse ignorée sous Windows ; un dossier nommé « ..x » n'est pas un parent.
  * Règle unique pour la sauvegarde, l'ouverture de fichiers et les connecteurs.
  */
-import { realpathSync } from 'node:fs';
+import { realpathSync } from './fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 
