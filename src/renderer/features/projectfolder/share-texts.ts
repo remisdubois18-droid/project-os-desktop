@@ -25,7 +25,7 @@ export const KEY_LINES = [
   'Les copies déjà faites, et ce que cette personne a lu ou copié, restent lisibles pour elle. Rien ne peut le reprendre.',
   'Les documents du dossier restent lisibles par toute personne qui y a accès : retirez-lui aussi cet accès.',
   'Votre Espace de travail ouvre toujours le projet, comme sa feuille de secours s’il en a une.',
-  'Une personne qui garde une ancienne sauvegarde de cet espace, avec son mot de passe ou sa feuille de secours, ouvre encore ce projet. Pour elle, seul l’accès au dossier compte.',
+  'Une ancienne sauvegarde de cet Espace de travail ouvre encore ce projet, avec son mot de passe ou sa feuille de secours. Pour la personne qui la garde, seul l’accès au dossier compte.',
 ];
 export const KEY_PASSWORD = 'Si vous partagez encore ce projet, choisissez un mot de passe qui n’a jamais servi pour lui. Sinon, laissez vide.';
 
