@@ -171,7 +171,7 @@ export type SecretPasswordUse = 'fichier' | 'coffre' | 'projet';
  */
 export function secretPasswordProblem(password: string, use: SecretPasswordUse): string | null {
   if (password.length < WORKSPACE_PASSWORD_MIN) {
-    if (use === 'projet') return `Le mot de passe du projet fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’espace. Une phrase de quatre mots convient bien.`;
+    if (use === 'projet') return `Le mot de passe du projet fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’Espace de travail. Une phrase de quatre mots convient bien.`;
     return use === 'coffre'
       ? `Le mot de passe du coffre fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’Espace de travail : il est la seule protection du coffre, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`
       : `Le mot de passe fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’Espace de travail : sans lui le fichier est illisible, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`;

@@ -599,10 +599,10 @@ Ne rangez rien dans `.project-os` et n’en retirez rien : ce dossier est réser
 Un collègue doit pouvoir ouvrir ce projet sur son ordinateur ? Il lui faut l’accès au dossier et un mot de passe.
 
 1. Dans la **Fiche projet**, carte **Dossier du projet**, cliquez **Partager ce projet…**.
-2. Choisissez un mot de passe, avec la même règle que celui de votre espace, et confirmez-le. Le dossier doit être joignable.
+2. Choisissez un mot de passe, avec la même règle que celui de votre Espace de travail, et confirmez-le. Le dossier doit être joignable.
 3. Donnez-le de vive voix, jamais dans le dossier. Project OS ne le garde pas et ne pourra pas vous le redire : oublié, choisissez-en un autre.
 
-Votre collègue choisit alors **Ouvrir le projet d’un dossier…** (point suivant). Un seul espace à la fois tient le projet : s’il le reprend, le
+Votre collègue choisit alors **Ouvrir le projet d’un dossier…** (point suivant). Un seul Espace de travail à la fois tient le projet : s’il le reprend, le
 vôtre n’y dépose plus de copie.
 
 **Un mot de passe donné ne se reprend pas.** Le changer ou le retirer n’écarte pas une personne qui l’a eu : elle a pu garder de quoi ouvrir aussi
@@ -613,7 +613,7 @@ les copies suivantes. Pour l’écarter :
 2. Faites retirer à cette personne l’accès au dossier.
 
 Les copies faites ensuite ne s’ouvrent plus avec l’ancien mot de passe. Les copies déjà faites, et ce qu’elle a lu ou copié, restent lisibles pour
-elle. Votre espace et sa feuille de secours ouvrent toujours le projet. Une personne qui garde une ancienne sauvegarde de votre espace, avec son mot
+elle. Votre Espace de travail et sa feuille de secours ouvrent toujours le projet. Une personne qui garde une ancienne sauvegarde de votre Espace de travail, avec son mot
 de passe ou sa feuille de secours, ouvre encore ce projet. Pour elle, seul l’accès au dossier compte.
 
 **Des copies « faites avec une autre clé », à l’ouverture d’un dossier.** L’ancienne clé du projet a pu être remise dans le dossier. Il peut manquer des changements récents. Demandez à la personne qui tenait le projet. Si vous le reprenez, changez ensuite sa clé.
