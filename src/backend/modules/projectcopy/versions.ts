@@ -482,7 +482,7 @@ class Pass {
       return this.deposit(w);
     }
     if (here || (await this.fromFormer(w))) return this.deposit(w);
-    // Abîmée ici et absente du dossier. Ou encore en clair, le temps du passage qui suit l'ouverture, Sinon la version n'est
+    // Abîmée ici et absente du dossier. Ou encore en clair, le temps du passage qui suit l'ouverture. Sinon la version n'est
     // nulle part ici : restée sur l'autre ordinateur, ou dans le dossier des documents commun (D-33), que cette application ne copie pas.
     if (this.contents.holds(w.sha256)) this.known.unfit.add(w.owner);
     else if (existsSync(insideWorkspace(this.s.info.directory, w.rel))) this.later = true;

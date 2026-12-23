@@ -28,11 +28,11 @@ import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { plural } from '../../../core/domain/text';
 import { groupDocumentVersions, normalizeLabel, reportCsv, externalMatchNote } from '../../../core/imports';
-import { writeFileAtomic } from '../../util/files';
+import { keepContent } from '../../workspace/keep-content';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { parseJson } from '../../util/json';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
-import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, OUTCOME_OF_STATUS, type PreparedDatabase, type RowRecord, keyOfRow, planKeysOf, referenceOf, removeQuietly, safeFileName, withLeftoverNotice } from './service-support';
+import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, OUTCOME_OF_STATUS, type PreparedDatabase, type RowRecord, keyOfRow, planKeysOf, referenceOf, safeFileName, withLeftoverNotice } from './service-support';
 import { ImportSources } from './service-sources';
 import { linksText, writeImportLinks, type ImportLinksWritten } from './links';
 
@@ -95,20 +95,30 @@ export class ImportService extends ImportSources {
     const { source } = a.preview;
     const params = this.applyParamsOf(a, p.target, batchId, decisionConfirmation);
     const relativePath = `files/imports/${batchId}/${safeFileName(source.fileName)}`;
-    const absolute = join(this.s.info.directory, relativePath);
-    writeFileAtomic(absolute, a.content, { readOnly: true, failure: 'L’écriture du fichier a échoué ; rien n’a été enregistré.' });
-    try {
-      // Détail de l'historique propre au poste importateur (diagnostics du lecteur de base) : ne voyage pas.
-      const extra = source.access ? { access: source.access } : source.odb ? { odb: source.odb } : undefined;
-      this.s.atInstant(at, () => this.asImport(batchId, () => this.s.tx(() => this.applyBatch(params, relativePath, extra, a.context, planKeysOf(a.plan)))));
-    } catch (e) {
-      removeQuietly(join(absolute, '..'));
-      throw e;
-    }
+    // Détail de l'historique propre au poste importateur (diagnostics du lecteur de base) : ne voyage pas.
+    const extra = source.access ? { access: source.access } : source.odb ? { odb: source.odb } : undefined;
+    this.s.atInstant(at, () =>
+      this.asImport(batchId, () =>
+        this.s.tx(() => {
+          this.keepSource(a.content, source);
+          this.applyBatch(params, relativePath, extra, a.context, planKeysOf(a.plan));
+        }),
+      ),
+    );
     return this.get(batchId);
   }
 
 
+
+  /** Le fichier importé, chiffré, dans le magasin (D-500). `stored_path` n'est plus que son nom. */
+  private keepSource(content: Uint8Array, source: { sha256: string; size: number }): void {
+    try {
+      keepContent(this.s, { sha256: source.sha256, size: source.size }, { bytes: Buffer.from(content.buffer, content.byteOffset, content.byteLength) });
+    } catch (e) {
+      if (PosError.is(e)) throw e;
+      throw new PosError('INTERNAL', 'L’écriture du fichier a échoué ; rien n’a été enregistré.', { message: e instanceof Error ? e.message : String(e) });
+    }
+  }
 
   /** Plan confirmé converti en lot à appliquer (`ImportApplyParams`) : ni chemin, ni octet du fichier source. */
   private applyParamsOf(a: Analysis, target: ImportTarget, batchId: string, decisionConfirmation: { count: number; confirmedBy: string; confirmedAt: string } | null): ImportApplyParams {

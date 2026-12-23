@@ -7,13 +7,14 @@
  * jamais dans l'historique ni dans l'espace ; secret absent ou partiel : aucune requête ; redirection jamais suivie.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { unpackKeyToken } from '../../src/core/connectors/key-token';
 import { originOf } from '../../src/core/providers/endpoint';
 import { bindSecret, rawSecret } from '../../src/core/providers/secret-binding';
 import { sourceCreateRequest, type SourceCreateInput } from '../../src/renderer/features/connectors/sources/source-choice';
 import { BOARD, LIST_DONE, LIST_TODO, OTHER_BOARD, TRELLO_KEY, TRELLO_TOKEN, startSimulatedTrello, trelloAuthorization, trelloCards, type SimulatedTrello } from '../fixtures/conn-jt2/trello-server';
+import { octetsDe } from '../helpers/lire-fichier';
 import { useGuardEnvironment } from './connectors-usage-guard-commun';
 
 const g = useGuardEnvironment();
@@ -59,7 +60,7 @@ async function everythingKept(id: string): Promise<string> {
 function filesUnder(dir: string): Buffer[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
-    return statSync(p).isDirectory() ? filesUnder(p) : [readFileSync(p)];
+    return statSync(p).isDirectory() ? filesUnder(p) : [octetsDe(p)];
   });
 }
 

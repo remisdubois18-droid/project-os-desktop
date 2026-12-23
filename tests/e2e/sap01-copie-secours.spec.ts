@@ -5,12 +5,13 @@
  * Une copie laissée en clair par une version précédente est reprise dans la base, puis effacée du stockage du navigateur.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { launch, reglagesDuPoste, sandbox, shot } from './app';
 import { nouveauProjet, ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { octetsDe } from '../helpers/lire-fichier';
 
 /** Stockage du navigateur, vu depuis la page (types du navigateur absents des essais). */
 type LocalStore = { setItem(key: string, value: string): void; getItem(key: string): string | null };
@@ -35,7 +36,7 @@ function filesContaining(dir: string, mark: string): string[] {
       if (!st) continue;
       if (st.isDirectory()) walk(p);
       else if (st.isFile()) {
-        const b = readFileSync(p);
+        const b = octetsDe(p);
         if (b.includes(Buffer.from(mark, 'utf8')) || b.includes(utf16)) out.push(p);
       }
     }

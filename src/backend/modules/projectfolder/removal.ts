@@ -38,7 +38,7 @@ export interface Cleared {
 /** Le dossier peut répondre plus tard ; pour les autres causes, il n'y a plus rien que l'on puisse y retirer. */
 export const mayComeBack = (cause: ProjectFolderCause): boolean => ['otherStation', 'location', 'noAnswer', 'notChecked', 'noAccess', 'noWrite', 'notAFolder', 'full'].includes(cause);
 
-/** `inUse` : ce nom est de nouveau celui d'un fichier suivi, il est laissé. `whole` : retire aussi la fiche et les sous-dossiers vides  (`keepMarker` : sauf la fiche, dont un autre retrait a encore besoin) ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (un compte rendu se réécrit depuis Project OS). */
+/** `inUse` : ce nom est de nouveau celui d'un fichier suivi, il est laissé. `whole` : retire aussi la fiche et les sous-dossiers vides (`keepMarker` : sauf la fiche, dont un autre retrait a encore besoin) ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (un compte rendu se réécrit depuis Project OS). */
 export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false, inUse: (f: PlacedFile) => boolean = () => false, keepMarker = false): Promise<Cleared> {
   const cause = await access.contact(target, false);
   const out: Cleared = { cause, left: [], again: [], edited: [], copiesLeft: 0, others: 0 };

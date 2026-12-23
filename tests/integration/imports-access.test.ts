@@ -1,10 +1,11 @@
-import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type TestContext } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import * as accessReader from '../../src/backend/modules/imports/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { contenusGardes, octetsImportes } from '../helpers/magasin';
 const fixtures = resolve('tests/fixtures/imports/access');
 let env: TestEnv, app: BackendApp, projectId: string;
 let closeWorkspace: (() => void) | undefined;
@@ -85,7 +86,7 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     expect(items.find((i) => i.title === 'Été 漢字 😀')).toMatchObject({ fields: { debut: '2024-02-29', description: 'Deux lignes\nFictives', access_montant: 1234.5678, access_actif: true, access_octet: 255, access_precis: '12345678901234567890.12345678' }, origin: { kind: 'import' } });
     expect(items.find((i) => i.title === 'Note absente')).toMatchObject({ fields: { access_montant: 0, access_actif: false, access_octet: 128 } });
     expect(readFileSync(p.sourcePath)).toEqual(original);
-    expect(readFileSync(join(app.requireSession().info.directory, batch.storedPath!))).toEqual(original);
+    expect(octetsImportes(app, batch.id)).toEqual(original);
     const history = app.requireSession().db.get<{ data: string }>("SELECT data FROM events WHERE entity_kind = 'import' AND entity_id = ?", batch.id);
     expect(JSON.parse(history!.data).access).toMatchObject(preview.source.access!);
     await app.call('imports.revert', { id: batch.id, reason: 'Retour arrière du témoin Access' });
@@ -169,12 +170,12 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     expect(await app.call('items.list', { projectId })).toEqual([]);
     expect(await app.call('imports.list', { projectId })).toEqual([]);
     const isolatedNull = { ...p, settings: { ...p.settings, decisions: { '0': 'skip' as const, '2': 'skip' as const } } };
-    const isolated = await app.call('imports.preview', isolatedNull);
+    const isolated = await app.call('imports.preview', isolatedNull), kept = contenusGardes(app);
     await expect(app.call('imports.execute', { ...isolatedNull, fingerprint: isolated.fingerprint })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(await app.call('items.list', { projectId })).toEqual([]);
     expect(await app.call('imports.list', { projectId })).toEqual([]);
-    const files = join(app.requireSession().info.directory, 'files', 'imports');
-    expect(existsSync(files) ? readdirSync(files) : []).toEqual([]);
+    expect(existsSync(join(app.requireSession().info.directory, 'files', 'imports'))).toBe(false);
+    expect(contenusGardes(app)).toEqual(kept);
     // Normal import policy still permits the two valid rows, with the invalid one reported explicitly.
     const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
     expect(batch.counts).toMatchObject({ created: 2, error: 1 });
@@ -259,7 +260,7 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     expect(await app.call('items.list', { projectId })).toEqual([]);
   });
   it('late failure rolls back items, history, batch and retained source together', async () => {
-    const p = params('V2010.accdb'), preview = await app.call('imports.preview', p), session = app.requireSession();
+    const p = params('V2010.accdb'), preview = await app.call('imports.preview', p), session = app.requireSession(), kept = contenusGardes(app);
     const record = session.record.bind(session);
     vi.spyOn(session, 'record').mockImplementation((event) => {
       if (event.entityKind === 'import') throw new Error('Panne fictive après les écritures du lot');
@@ -267,8 +268,8 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     });
     await expect(app.call('imports.execute', { ...p, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'INTERNAL' });
     expect(await app.call('items.list', { projectId })).toEqual([]); expect(await app.call('imports.list', { projectId })).toEqual([]);
-    const imports = join(session.info.directory, 'files', 'imports');
-    expect(existsSync(imports) ? readdirSync(imports) : []).toEqual([]);
+    expect(existsSync(join(session.info.directory, 'files', 'imports'))).toBe(false);
+    expect(contenusGardes(app)).toEqual(kept);
   });
   it('a workspace closed while the actual reader runs cannot receive results or writes', async () => {
     const original = accessReader.readAccess;

@@ -2,9 +2,12 @@
 import { lstatSync, rmSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
+import { PARTIAL_SUFFIX } from '../../util/files';
+import { removeUnusedContent } from '../../workspace/kept-contents';
+import { contentUse } from '../../workspace/stored-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 
-type Pending = { recording_id: string; run_id: string | null; file_path: string; project_id: string };
+type Pending = { recording_id: string; run_id: string | null; file_path: string; sha256: string; project_id: string };
 
 /** Ne jamais suivre un chemin de base altéré, ni un lien qui mènerait hors du magasin audio. */
 function audioPath(directory: string, filePath: string): string {
@@ -28,12 +31,17 @@ function audioPath(directory: string, filePath: string): string {
 }
 
 export function retryAudioPurges(s: WorkspaceSession): void {
-  const pending = s.db.all<Pending>(`SELECT p.recording_id, p.run_id, r.file_path, r.project_id
+  const pending = s.db.all<Pending>(`SELECT p.recording_id, p.run_id, r.file_path, r.sha256, r.project_id
     FROM recording_audio_purges p JOIN recordings r ON r.id = p.recording_id WHERE p.completed_at IS NULL ORDER BY p.requested_at, p.recording_id`);
   for (const row of pending) {
     let failure: string | null = null;
+    let stillUsed = false;
     try {
-      rmSync(audioPath(s.info.directory, row.file_path), { force: true });
+      // En clair, d'avant D-500 ; son en cours d'enregistrement resté après son rangement ; puis le son gardé.
+      const place = audioPath(s.info.directory, row.file_path);
+      for (const path of [place, `${place}${PARTIAL_SUFFIX}`]) rmSync(path, { force: true });
+      stillUsed = contentUse(s.db, row.sha256) !== 'free';
+      if (removeUnusedContent(s.db, row.sha256) === 'left') failure = 'EBUSY';
     } catch (e) {
       // Le code suffit pour diagnostiquer ; aucun chemin personnel dans l'historique.
       failure = typeof (e as NodeJS.ErrnoException).code === 'string' ? (e as NodeJS.ErrnoException).code! : 'IO_ERROR';
@@ -43,8 +51,10 @@ export function retryAudioPurges(s: WorkspaceSession): void {
       s.record({ projectId: row.project_id, entityKind: 'recording_retention', entityId: row.recording_id,
         action: failure ? 'purge_failed' : 'purged',
         data: { ref: 'Enregistrement', summary: failure
-          ? `Suppression physique audio en attente (${failure}) ; nouvel essai à l’ouverture de l’Espace de travail ou à l’application d’une règle`
-          : 'Fichier audio supprimé du poste (ou déjà absent) ; les sauvegardes déjà faites ne sont pas modifiées',
+          ? `Suppression physique audio en attente (${failure}) ; nouvel essai à l’ouverture de l’espace ou à l’application d’une règle`
+          : stillUsed
+            ? 'Son retiré de cet enregistrement ; le même fichier sert encore ailleurs dans l’Espace de travail et y reste'
+            : 'Fichier audio supprimé du poste (ou déjà absent) ; les sauvegardes déjà faites ne sont pas modifiées',
           recordingId: row.recording_id, runId: row.run_id, ...(failure ? { cause: failure } : {}) },
       });
       if (row.run_id) {

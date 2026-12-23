@@ -42,12 +42,12 @@ robustesse : une **phrase de quatre mots** sans lien entre eux (« girafe cartab
 retenir et la plus difficile à deviner. À côté de la case **Se souvenir sur ce poste**, l’écran dit comment la clé de
 l’Espace de travail serait gardée (protégée par votre compte Windows) ; sur un poste qui ne sait pas la protéger, la case est désactivée et le mot de passe est demandé à chaque ouverture. Après trois essais manqués du mot
 de passe, l’ouverture impose une attente qui s’allonge à chaque nouvel échec. Ce mot de passe chiffre les données de vos projets (projets,
-actions, décisions, notes, journal). Il **ne chiffre pas les fichiers** rangés dans le dossier de l’Espace de travail : documents
-importés et leurs versions, enregistrements des réunions, fichiers échangés ou exportés restent lisibles par qui ouvre ce
-dossier. Pour eux, activez le chiffrement du disque de Windows et ne rangez pas l’Espace de travail dans un dossier
-synchronisé. Un Espace de travail créé avant cette protection n’est protégé qu’avec votre accord : à son
-ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un Espace de travail
-déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’Espace de travail apparaît
+actions, décisions, notes, journal). Il **ne chiffre pas tous les fichiers** du dossier de l’espace : les
+documents en cours, les pièces jointes et les fichiers échangés ou exportés restent lisibles par qui ouvre ce dossier. Les anciennes
+versions, le son des réunions et les fichiers importés sont chiffrés. Pour les autres, activez le chiffrement du disque de Windows et ne rangez pas l’espace dans un dossier
+synchronisé. Un espace créé avant que Project OS ne protège les espaces n’est protégé qu’avec votre accord : à son
+ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un espace
+déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’espace apparaît
 en haut de la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir
 ci-dessous). L’Espace de travail
 est détaillé au [chapitre 2](02-espace-sauvegarde.md).

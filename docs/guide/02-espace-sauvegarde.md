@@ -94,14 +94,17 @@ fonctionne sans réseau.
   celle enregistrée ; sinon rien ne change. Chaque remplacement est inscrit au journal. Tant qu’une pièce est signalée,
   la sauvegarde de l’Espace de travail est refusée (une pièce abîmée n’est jamais enregistrée comme bonne).
 - **Fichiers gardés, chiffrés.** L’application garde pour elle l’original de chaque pièce jointe, chaque version enregistrée d’un
-  document et les fichiers des modèles. Ils sont **chiffrés**, et leur nom ne dit rien. La pièce et le document en cours restent
+  document, les fichiers des modèles, le son des réunions et le fichier de chaque import. Ils sont **chiffrés**, et leur nom ne dit rien. La pièce et le document en cours restent
   lisibles à leur place, et Word peut les ouvrir. **Consulter** une ancienne version en ouvre une copie en lecture seule, dans
-  le dossier temporaire de ce poste ; elle part à la fermeture de l’Espace de travail. Un original de pièce abîmé n’empêche
-  pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Les fichiers d’avant
-  cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’Espace de travail.
+  le dossier temporaire de ce poste ; elle part à la fermeture de l’espace. Un original de pièce abîmé n’empêche
+  pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Le son est chiffré
+  dès l’enregistrement, morceau par morceau : après un arrêt brutal, vous pouvez garder ce qui était écrit. Si le disque
+  a abîmé un morceau, lui seul manque, et la fiche du son le dit. Les fichiers d’avant
+  cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’espace.
   Vous pouvez travailler ou fermer pendant ce temps : le reste se fait à l’ouverture suivante. Le journal le note à la fin, avec le
-  nombre de fichiers. Quatre limites :
+  nombre de fichiers. Cinq limites :
   - un ancien fichier modifié ou abîmé reste tel quel, à sa place, et paraît dans « Fichiers à vérifier » ;
+  - un enregistrement interrompu avant cette version reste lisible sur le disque tant que vous n’avez pas choisi de le conserver ou de le supprimer ;
   - avec un dossier des documents commun, les versions qui y sont rangées restent lisibles par toute personne qui a accès à ce dossier ;
   - dans un Espace de travail **sans mot de passe**, la clé est gardée sur ce poste : toute personne qui ouvre votre session peut lire ces fichiers ;
   - effacer un ancien fichier ne nettoie pas le disque : seul le chiffrement du disque (BitLocker) couvre les traces qui restent.

@@ -18,6 +18,7 @@ import { scheduledCopies, stampOf } from '../../src/backend/modules/backup/erase
 import type { ScheduleEntry } from '../../src/backend/modules/backup/schedule-store';
 import { erasedCopiesSentences } from '../../src/core/backup/erased-copies';
 import { RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_JUSTIFICATION } from '../../src/core/recordings/retention';
+import { octetsDuSon } from '../helpers/magasin';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
 const VTT = join(__dirname, '..', 'fixtures', 'mandat-r1-sources', 'copil-partenaire.vtt');
@@ -144,13 +145,12 @@ describe('date d’effacement prévue, puis effacement à l’échéance', () =>
     expect(txt.audioRetention).toBeNull();
     expect(txt.transcripts[0]!.retention).toEqual({ dueAt: new Date(Date.parse(txt.transcripts[0]!.createdAt) + 365 * DAY).toISOString(), days: 365, automatic: true });
     expect((await app.call('recordings.transcript', { id: txt.transcripts[0]!.id })).retention).toMatchObject({ days: 365, automatic: true });
-    const file = join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`);
-    expect(existsSync(file)).toBe(true);
+    expect(octetsDuSon(app, rec.id)).not.toBeNull();
 
     // La veille de l'échéance : rien n'est effacé.
     now = new Date(Date.parse(due) - DAY);
     await reopen();
-    expect(existsSync(file)).toBe(true);
+    expect(octetsDuSon(app, rec.id)).not.toBeNull();
     // Le lendemain : son et texte effacés à l'ouverture, l'échéance disparaît.
     now = new Date(Date.parse(due) + DAY);
     await reopen();
@@ -159,7 +159,7 @@ describe('date d’effacement prévue, puis effacement à l’échéance', () =>
     expect(a.audioDeletedAt).not.toBeNull();
     expect(a.audioDeletedBy).toBe('retention');
     expect(a.audioRetention).toBeNull();
-    expect(existsSync(file)).toBe(false);
+    expect(octetsDuSon(app, rec.id)).toBeNull();
     const t = await app.call('recordings.transcript', { id: txt.transcripts[0]!.id });
     expect(t.deletedAt).not.toBeNull();
     expect(t.text).toBe('');

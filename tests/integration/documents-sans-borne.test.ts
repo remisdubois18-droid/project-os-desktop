@@ -38,6 +38,7 @@ import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { ecrireAuMilieu } from '../helpers/lire-fichier';
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from '../../src/backend/util/fs';
 import { surDisque } from '../helpers/magasin';
 
@@ -309,12 +310,7 @@ describe('(2) pathToOpen contrôle l’empreinte d’un grand document', () => {
     expect(existsSync(working)).toBe(false);
 
     // Octet rétabli : la copie de travail est recréée, octet pour octet.
-    const fd2 = openSync(kept, 'r+');
-    try {
-      writeSync(fd2, last, 0, 1, size - 1);
-    } finally {
-      closeSync(fd2);
-    }
+    ecrireAuMilieu(kept, last, size - 1);
     const pic = await picPendant(async () => {
       expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toMatchObject({ path: working, readOnly: false, protectedView: false });
     });

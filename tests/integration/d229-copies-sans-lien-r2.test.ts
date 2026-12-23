@@ -3,8 +3,6 @@
  * (décision du propriétaire du 2026-11-15, point 8, option (a) : aucun lien suivi pour une copie de travail).
  * - (1) import d'un modèle anonymisé : un lien à la place du temporaire « .anon » est retiré lui-même ; le fichier visé
  *   n'est jamais écrit ni rendu inscriptible (avant : le lien restait, la copie anonymisée était écrite à travers lui) ;
- * - (2) imports : le dossier d'un lot est retiré par `removeTreeSync`, qui ne parcourt jamais un dossier d'un autre volume
- *   (montage de volume imité par les appareils, comme `files-remove-tree-montage.test.ts`) ;
  * - (3) dossier du document (ou son dossier « versions ») remplacé par un lien : l'ouverture est refusée, le lien n'est
  *   pas retiré (toutes les versions sont derrière lui) ;
  * - (4) dossiers où le relevé ou la publication d'une version écrivent (`versions/`, dossier du document ; la réception
@@ -29,7 +27,6 @@ import { PosError } from '../../src/core/contracts/errors';
 import { COPY_PLACE } from '../../src/backend/util/place';
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import { READ_TOOL_MAX_BYTES } from '../../src/backend/modules/documents/package';
-import { ImportService } from '../../src/backend/modules/imports/service';
 import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
 import { removeTreeSync, TEMP_SUFFIX } from '../../src/backend/util/files';
 import { sha256 } from '../../src/backend/util/hash';
@@ -545,46 +542,6 @@ describe('(6) double du texte sous l’extension de la copie : seulement pour un
     expect(doubles('.fodg')).toHaveLength(1);
     expect(existsSync(doubles('.fodg')[0]!)).toBe(false);
     expect(versionsOf(d.item.id)[2]!.content_text).toContain('Salle Z');
-  });
-});
-
-describe('(2) imports : dossier d’un lot retiré après un échec, sans parcourir un autre volume', () => {
-  const SETTINGS = { mapping: ['externalKey', 'title'], externalSource: 'jira' };
-  beforeEach(async () => {
-    hook.mounts.clear();
-    env = testEnv();
-    app = env.makeApp();
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
-    projectId = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
-  });
-  afterEach(teardown);
-
-  it('dossier d’un autre volume dans le dossier du lot (montage imité par les appareils) : rien n’y est retiré, le reste du lot oui', async () => {
-    const sourcePath = join(env.root, 'tickets.csv');
-    writeFileSync(sourcePath, 'Clé;Titre\nPRJ-1;Premier ticket\n', 'utf8');
-    const preview = await app.call('imports.preview', { target: { projectId }, sourcePath, typeKey: 'action', settings: SETTINGS });
-    const directory = app.requireSession().info.directory;
-    let mounted = '';
-    let mountedMode = -1;
-    let stored = '';
-    vi.spyOn(ImportService.prototype as unknown as { applyBatch: (p: unknown, storedPath: string | null) => void }, 'applyBatch').mockImplementation((_p, storedPath) => {
-      stored = join(directory, storedPath!);
-      mounted = join(dirname(stored), 'volume-monte');
-      mkdirSync(mounted);
-      writeFileSync(join(mounted, 'donnee.txt'), 'octets d’un autre volume');
-      chmodSync(join(mounted, 'donnee.txt'), 0o444);
-      mountedMode = statSync(mounted).mode & 0o777;
-      hook.mounts.add(mounted);
-      throw new PosError('CONFLICT', 'Échec simulé du lot.');
-    });
-    const before = () => [readFileSync(join(mounted, 'donnee.txt'), 'utf8'), statSync(join(mounted, 'donnee.txt')).mode & 0o777];
-    const e = await rejection(app.call('imports.execute', { target: { projectId }, sourcePath, typeKey: 'action', settings: SETTINGS, fingerprint: preview.fingerprint }));
-    expect(e).toMatchObject({ code: 'CONFLICT', message: 'Échec simulé du lot.' });
-    hook.mounts.clear();
-    // Retrait arrêté au dossier de l'autre volume (EXDEV, sans conséquence) : ce qui le précède est retiré, lui jamais.
-    expect(before()).toEqual(['octets d’un autre volume', 0o444]);
-    // Mode du dossier relevé avant et après (sous Windows, un dossier n'a que l'attribut « lecture seule »).
-    expect(statSync(mounted).mode & 0o777).toBe(mountedMode);
   });
 });
 

@@ -9,7 +9,7 @@
  * (e) transcription simulée avec « Ne pas garder le son » : « Son supprimé après la transcription », le texte reste.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
@@ -20,6 +20,7 @@ import { rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
 import { deplierOutilsReunion } from './helpers/blocs-replies';
+import { contenusGardes } from './helpers/magasin';
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 
@@ -240,8 +241,7 @@ test('(e) transcription simulée avec « Ne pas garder le son » : le son est su
     await expect(card).toContainText('Son supprimé après la transcription');
     await expect(card).not.toContainText('Audio supprimé (conservation)');
     await expect(card.locator('[data-transcript-text]')).not.toBeEmpty();
-    const dir = join(wsDir, 'files', 'recordings', meeting.id);
-    expect(existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.wav')) : []).toEqual([]);
+    expect(contenusGardes(wsDir)).toEqual([]);
     const rec = (await api<{ audioDeletedBy: string | null }[]>(page, 'recordings.list', { meetingId: meeting.id }))[0]!;
     expect(rec.audioDeletedBy).toBe('after_transcription');
     await card.scrollIntoViewIfNeeded();

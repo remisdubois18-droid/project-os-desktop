@@ -29,7 +29,7 @@ import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failur
 import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/shared-documents-diagnostic';
 import { attachBackupControl, detachProjectFolders, projectFoldersOf, type FolderBackup } from '../../workspace/project-folders';
 import { orphanPaths } from '../../workspace/orphan-files';
-import { DOCUMENT_USES, documentContents, keptDocument } from '../../workspace/document-contents';
+import { DOCUMENT_USES, documentContents, keptDocument, STATION_USES, stationContents, type DocumentContent } from '../../workspace/document-contents';
 import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_BASE_FORMAT_VERSION,
@@ -256,15 +256,15 @@ const fromKept = (contents: KeptContents, rel: string, sha256: string, { size, m
 
 /**
  * Empreintes des contenus que la base cite (D-500), relevées dans le même pas que l'instantané. Base d'avant : aucune, tout est en clair.
- * Sans ceux des documents, qui partent sous leur propre nom (`keptDocuments`). Ceux que seule une autre colonne cite sont gardés par prudence :
+ * Sans ceux des documents, des sons et des imports, qui partent sous leur propre nom (`keptDocuments`). Ceux que seule une autre colonne cite sont gardés par prudence :
  * ils partent aussi.
  */
 const citedContents = (db: Db, contents: KeptContents): string[] => {
-  const documents = Object.values(DOCUMENT_USES);
+  const named = [...Object.values(DOCUMENT_USES), ...Object.values(STATION_USES)];
   if (!tableExists(db, STORED_CONTENTS_TABLE)) return [];
   const disputed = [...knownContents(db).disputed].filter((sha256) => contents.holds(sha256));
   return db
-    .all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} WHERE use NOT IN (${documents.map(() => '?').join(', ')}) ORDER BY sha256`, ...documents)
+    .all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} WHERE use NOT IN (${named.map(() => '?').join(', ')}) ORDER BY sha256`, ...named)
     .map((r) => r.sha256)
     .filter((sha256) => SHA256_HEX.test(sha256))
     .concat(disputed);
@@ -293,16 +293,16 @@ function* keptFiles(contents: KeptContents, cited: readonly string[], whole: Rea
   return { files, damaged };
 }
 
-/** Fichiers des documents que l'Espace de travail garde dans son magasin (D-500) : versions, modèles, fichiers d'origine. */
+/** Fichiers que l'Espace de travail garde dans son magasin (D-500) sous leur nom : versions, modèles, fichiers d'origine, sons, imports. */
 export function storedDocuments(db: Db): KeptDocumentFile[] {
-  const byRel = new Map(documentContents(db).filter((d) => isSafeEntryPath(d.rel) && keptDocument(db, d) !== null).map((d) => [d.rel, d]));
+  const byRel = new Map([...documentContents(db), ...stationContents(db)].filter((d) => isSafeEntryPath(d.rel) && keptDocument(db, d) !== null).map((d) => [d.rel, d]));
   return [...byRel.values()];
 }
-type KeptDocumentFile = ReturnType<typeof documentContents>[number];
+type KeptDocumentFile = DocumentContent & { original?: boolean };
 
 /**
- * Les mêmes, à écrire dans l'archive sous leur nom d'avant, `files/documents/…` : une sauvegarde garde la même forme, où que ses fichiers
- * soient rangés. Relus d'abord en entier. Un fichier d'origine abîmé reste à sa place, dans `damaged` ; une version ou un modèle abîmé
+ * Les mêmes, à écrire dans l'archive sous leur nom d'avant (`files/documents/…`, `files/recordings/…`, `files/imports/…`) : une sauvegarde garde la même forme, où que ses fichiers
+ * soient rangés. Relus d'abord en entier. Un fichier d'origine abîmé reste à sa place, dans `damaged` ; un autre fichier abîmé
  * arrête la sauvegarde s'il est exigé (`required`), comme un fichier en clair.
  */
 function* keptDocuments(contents: KeptContents, documents: readonly KeptDocumentFile[], required: readonly RequiredFile[], whole: ReadonlySet<string>): Generator<void, { files: ArchivedFile[]; damaged: string[] }> {

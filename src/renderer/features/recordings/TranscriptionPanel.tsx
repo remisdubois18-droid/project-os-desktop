@@ -103,6 +103,8 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       await call('recordings.importAudio', { meetingId, sourcePath: path });
     });
   const captureSeconds = (recId: string) => s.captures.find((c) => c.recordingId === recId)?.seconds ?? null;
+  /** Partie du son que le disque ne rend plus, après une capture interrompue puis gardée. */
+  const lost = (recId: string) => s.captures.find((c) => c.recordingId === recId && c.status === 'recovered')?.note ?? null;
   const canImport = ready && ctx.editable && !projectClosed && !busy;
   // Test du micro (r3-micro ; D-304) : sans accord, rien n'est enregistré ; indisponible pendant une capture, et dit pourquoi.
   const micTestBlocked = micTestUnavailableReason({ projectClosed, editable: ctx.editable, captures: s.captures });
@@ -164,7 +166,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
         ) : (
           <ul className="recordings-list">
             {s.recordings.map((r) => (
-              <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} compact access={access} captureSeconds={captureSeconds(r.id)} />
+              <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} compact access={access} captureSeconds={captureSeconds(r.id)} lost={lost(r.id)} />
             ))}
           </ul>
         )}

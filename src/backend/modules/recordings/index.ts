@@ -1,8 +1,8 @@
 /**
  * Module backend « recordings » — responsable : Chantier M — Fournisseurs (UC-30, UC-31).
  * Migrations : identifiants `recordings.NNNN_nom`. Méthodes d'API : `recordings.*` (contrat :
- * src/core/contracts/api/recordings.ts). Fichiers audio : `files/recordings/<réunion>/`, copiés par `copyFileAtomic`
- * (`src/backend/util/files.ts`, coordination). Envoi à un moteur externe : méthode `providers.*` appelée par le
+ * src/core/contracts/api/recordings.ts). Sons : dans le magasin chiffré (`workspace/kept-contents.ts`, D-500) ;
+ * en cours d'enregistrement, sous `files/recordings/<réunion>/`, chiffrés aussi. Envoi à un moteur externe : méthode `providers.*` appelée par le
  * dispatcher (`ctx.app.call`), jamais un second client dans ce module ; la réunion est lue par `meetings.get`.
  */
 import type { RecordingsApi } from '../../../core/contracts/api';

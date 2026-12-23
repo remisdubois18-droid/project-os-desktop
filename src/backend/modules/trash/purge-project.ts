@@ -108,6 +108,8 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
           }
         }
       }
+      const imports = byTable.get('import_batches');
+      if (imports) for (const { sha } of db.all<{ sha: string | null }>(`SELECT DISTINCT t.file_sha256 AS sha FROM ${imports.from}`, ...imports.params)) if (sha !== null) contents.add(sha);
       const owned: PurgeOwned[] = [];
       for (let i = 0; i < known.length; i += CHUNK) {
         const part = known.slice(i, i + CHUNK);

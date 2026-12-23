@@ -24,6 +24,7 @@ import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { partage, retablirPartage } from '../helpers/partage-coupe';
+import { ecrireFichier } from '../helpers/lire-fichier';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -389,7 +390,7 @@ describe('agenda ICS', () => {
     expect(lines.slice(start, start + 6)).toEqual(expect.arrayContaining(['SEQUENCE:1', 'DTSTART;VALUE=DATE:20261018']));
     expect(lines.filter((l) => l.startsWith(`UID:${a1.id}`))).toHaveLength(1);
     // Modifié hors de Project OS : signalé, remplacé à la confirmation (Project OS maître).
-    writeFileSync(ics, 'autre contenu');
+    ecrireFichier(ics, 'autre contenu');
     const d = await analyse(c.id);
     expect(d.file.changedOutside).toBe(true);
     expect(d.warnings[0]).toMatch(/modifié hors de Project OS/);
