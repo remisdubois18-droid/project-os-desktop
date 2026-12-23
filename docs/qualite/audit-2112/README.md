@@ -91,6 +91,8 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `qualite-code-2` | Qualité du code, suite | RCI-04, 06 à 11 ; RCD-06, 11, 14, 15, 20 ; FSE-05 ; en trois tranches | Opus 5.6, élevé | Retrait de code et lectures communes à tous les écrans |
 | `restes-securite` | Restes de l'audit : sécurité et essais jamais joués | V-21 (empreintes de Java et du moteur de transcription, WebRTC en TCP) ; FDP-12 en proposition ; EFC-04 | Opus 5.6, élevé | Sécurité de ce qui est lancé sur le poste |
 | `documents-types` | Restes de l'audit : documents types utiles dès la première fois | NOV-01 point 5, STU-08 pour la Méthode par phases, deux textes de V-21 | Opus 5.6, moyen | Règles métier et méthode fournie, sans changement de structure |
+| `lectures-en-echec` | Reste de RCI-03 | Une lecture en échec se voit toujours, avec « Réessayer » | Opus 5.6, moyen | Beaucoup d'écrans, une réponse commune, sans changement de données |
+| `lecture-isolee` | Reste de SAP-06 | OneNote et Excel binaire lus à part, dans un bac à sable (fil ouvert par le coordinateur du projet le 23/12) | Opus 5.6, élevé | Fichiers reçus de l'extérieur |
 
 Fichiers séparés entre ces chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
 `fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
@@ -118,6 +120,7 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `restes-securite`, `documents-types` | un fil chacun | 20 h 03 | 0633c681a |
 | `partage-coupe` | un fil | 20 h 20 | c8f3b2d6c |
 | `sauvegarde-ensemble` | un fil | 20 h 48 | 78890c78e |
+| `mots-finaux`, lecture isolée des fichiers reçus | un fil chacun | 23/12, 3 h 01 | 6cbdd919c |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
@@ -142,6 +145,7 @@ Tranches de la section 10 de l'étude, dans l'ordre prévu :
 | `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` étape C dans `main` | Opus 5.6, élevé |
 | `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé, `partage-coupe` et `sauvegarde-ensemble` | Opus 5.6, élevé |
 | `reprise-projet` | Reprendre un projet depuis son dossier (6), mot de passe d'un projet | `etat-depose`, demandes A et B | Opus 5.6, élevé |
+| `cle-des-projets` | Renouveler la clé des projets : une ancienne sauvegarde n'ouvre plus les copies à venir (limite de D-505) | Demande 217 dans `main` | Opus 5.6, élevé |
 | `mots-finaux` (seconde demande de `mots-messages`) | « Espace de travail », « volets », nom de l'export (1) ; puis guide, RGPD et exploitation (10) | Tout ce qui précède | Opus 5.6, moyen |
 
 Puis l'essai avec le propriétaire, sur un de ses projets et son lecteur réseau (question 8). Fils ouverts le 22/12/2026 à 18 h 02
