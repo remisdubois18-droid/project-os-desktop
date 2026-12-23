@@ -149,7 +149,7 @@ describe('aucun caractère invisible brut (B1)', () => {
   it('passage du lot D dans schedule.ts (du commentaire de la règle à la fin de `scheduledFileName`)', () => {
     const source = readFileSync('src/backend/modules/backup/schedule.ts', 'utf8');
     const start = source.lastIndexOf('/**', source.indexOf('(lot D, D-274, CH-245)'));
-    const end = source.indexOf('/* ------------------------------------------------------------------ rotation');
+    const end = source.indexOf('/* ------------------------------------------------------------------ passage programmé');
     expect(start).toBeGreaterThan(0);
     expect(end).toBeGreaterThan(start);
     expect(rawInvisibles(source.slice(start, end))).toEqual([]);

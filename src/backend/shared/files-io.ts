@@ -17,6 +17,8 @@ import { codeOf, dirsTo, isAbsent, lstatOrNull } from './marker';
 import { NO_TICK, type Tick } from './tick';
 
 const CHUNK = 1024 * 1024;
+/** Écrit pour de bon tous les 32 Mo : un seul vidage à la fin d'un gros fichier durerait assez pour faire croire le serveur muet. */
+const FLUSH_EVERY = 32 * CHUNK;
 
 /** Point d'injection des essais (coupure à une étape précise) ; le produit ne le change jamais. */
 export const COPY_HOOKS: { step?: ((name: string, path: string) => void | Promise<void>) | undefined } = {};
@@ -78,7 +80,7 @@ async function readThrough(path: string, use: (chunk: Buffer) => Promise<void>, 
       size += bytesRead;
       hash.update(buffer.subarray(0, bytesRead));
       await use(buffer.subarray(0, bytesRead));
-      tick.alive();
+      tick.alive(bytesRead);
     }
     return { size, sha256: hash.digest('hex'), mtime: new Date(Number(st.mtimeMs)), stamp: stampOf(st) };
   } finally {
@@ -101,11 +103,16 @@ export const contentOf = (path: string, tick: Tick = NO_TICK): Promise<Content |
 export async function copyToNew(source: string, target: string, tick: Tick = NO_TICK, maxBytes = Infinity): Promise<Content | null> {
   const output = await open(target, 'wx');
   let copied: Content | null = null;
+  let pending = 0;
   try {
     try {
       copied = await readThrough(source, async (chunk) => {
         let written = 0;
         while (written < chunk.length) written += (await output.write(chunk, written, chunk.length - written)).bytesWritten;
+        pending += written;
+        if (pending < FLUSH_EVERY) return;
+        await output.sync();
+        pending = 0;
       }, tick, maxBytes);
       await output.sync();
     } finally {
