@@ -20,7 +20,7 @@ const GIO = 1024 ** 3;
 const machine = (plateforme: NodeJS.Platform, extra: Partial<Machine> = {}): Machine => ({ plateforme, coeurs: 4, memoire: 16 * GIO, env: {}, ...extra });
 
 /**
- * Configuration d'avant le profil (`vitest.config.mts` au commit 0608cca2), écrite en dur : la référence de « strictement
+ * Configuration d'avant le profil (`vitest.config.mts` au commit 75b89523), écrite en dur : la référence de « strictement
  * inchangé ». Ne jamais la dériver des constantes du profil.
  */
 function configHistorique(plateforme: NodeJS.Platform) {

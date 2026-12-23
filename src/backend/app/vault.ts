@@ -180,7 +180,7 @@ function parseVaultPayload(text: string, path: string): VaultPayload {
  * JSON `{ version: 1, secrets }`. États : absent, verrouillé, déverrouillé. `available()` rend vrai dès que
  * le fichier existe — un coffre déclaré peut garder des secrets, le verrouillage se paie par l'erreur
  * dédiée `vaultLockedError` sur chaque opération (déverrouillage paresseux ; `SecretStore.available`,
- * contrat CH-87). Depuis `641c5bed` (décision 4C), le contenu déchiffré est gardé en mémoire tant que le coffre
+ * contrat CH-87). Depuis `c00c0f10` (décision 4C), le contenu déchiffré est gardé en mémoire tant que le coffre
  * est déverrouillé, avec l'empreinte SHA-256 des octets du fichier dont il vient : chaque accès relit le fichier en
  * entier, sans dérivation (coût proportionnel à sa taille, voir `fileDigest`), et compare l'empreinte ; un fichier
  * modifié ailleurs, altéré sur place ou remplacé est relu, seule l'écriture redérive, `lock()` oublie mot de passe et

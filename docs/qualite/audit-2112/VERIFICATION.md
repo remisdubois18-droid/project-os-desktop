@@ -2,8 +2,8 @@
 
 Chantier `verification-corrections`, le 22/12/2026. Lecture seule : aucun code du produit n'a été changé.
 
-- **Révision** : tous les résultats sont établis sur `main` à `5b9b6e156` (demande 177 comprise). La demande 179, arrivée pendant le
-  contrôle (`c931d5677`), ne change que des essais et de la documentation : le produit est le même.
+- **Révision** : tous les résultats sont établis sur `main` à `8bc0d9a7a` (demande 177 comprise). La demande 179, arrivée pendant le
+  contrôle (`c8931f1bf`), ne change que des essais et de la documentation : le produit est le même.
 - **Machine** : Linux, application construite et lancée. Rien n'a été essayé sur un vrai Windows.
 - **Qui** : `chiffrement`, `fiabilite` et `fichiers-recus` contrôlés directement ; les neuf autres chantiers par quatre lectures séparées
   (Opus 5.6). Le constat « non réglé » et les défauts V-01 à V-11, V-13 et V-15 ont été refaits ensuite, sauf la partie écran de V-05.
@@ -95,7 +95,7 @@ Les 15 constats majeurs :
 | Constat | État | Preuve | Reste à faire |
 |---|---|---|---|
 | EFC-01 (majeur) | réglé en partie | `scripts/ci/construction-reproductible.mjs` lancé : 3 constructions identiques (362 fichiers), idem en CI. Mutation de `vite.config.mts` : rouge ; mutation de la date : `efc01-construction-reproductible.test.ts` rouge. `efc01-fabrication-flux.test.ts` vert. | Flux `fabrication-installateur.yml` actif mais 0 passage, donc 0 attestation, 0 étiquette v*. Premier essai prévu avant la première remise (D-474, demande 152). Le `.exe` lui-même n'est pas reproductible (limite écrite). |
-| EFC-02 | réglé en partie | `efc02-attentes-fixes.test.ts` 4/4 ; registre des parcours instables et fumée en place (fumée verte sur `main`). « Parcours d'écran » complet vert sur f1a48808f et b9e43d578 (même contenu que `main`). | La recette Windows reste rouge : V-23. Elle n'est pas obligatoire (D-474). |
+| EFC-02 | réglé en partie | `efc02-attentes-fixes.test.ts` 4/4 ; registre des parcours instables et fumée en place (fumée verte sur `main`). « Parcours d'écran » complet vert sur 3369dbb86 et 51a1c2fcb (même contenu que `main`). | La recette Windows reste rouge : V-23. Elle n'est pas obligatoire (D-474). |
 | EFC-03 | réglé en partie | `merge_group` dans `verifications.yml` et `securite.yml`. API : `main` `protected:false`, aucune règle. | Geste du propriétaire : protéger `main`. |
 | EFC-04 | réglé en partie | Lecteur .mpp exigé et exécuté en CI (12/12), plafond des essais ignorés vert. | Jamais exécutés dans le contrôle bloquant : ODB (24), droits Windows (38 + 5), Java livré (4), OneNote natif (9). Prévu (limites de la demande 152). |
 | EFC-05 | réglé en partie | Electron 44.13.3, dernière de sa branche. `check-audit.mjs` conforme, une exception datée. `.github/SECURITY.md` présent. | API : alertes Dependabot désactivées, signalement privé désactivé. Gestes du propriétaire. Pas de contrôle périodique (D-365, D-474). |
@@ -443,7 +443,7 @@ cette même demande ; 15 sur 15 avec LibreOffice ; transcription réelle réussi
 - **Deux ordinateurs** : les postes sont simulés sur la même machine.
 - **Lecteur d'écran**, thème sombre, autres tailles d'écran que celles citées.
 - **Demande 178** (enregistrement automatique de la fiche) : non évaluée.
-- La suite complète n'a pas été relancée ici, comme demandé. Sur GitHub, les contrôles de `5b9b6e156` sont verts.
+- La suite complète n'a pas été relancée ici, comme demandé. Sur GitHub, les contrôles de `8bc0d9a7a` sont verts.
 
 ## Essais ajoutés
 

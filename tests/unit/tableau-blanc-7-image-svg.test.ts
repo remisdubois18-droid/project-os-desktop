@@ -74,7 +74,7 @@ function assertStrictSvgWithImages(svg: string): void {
 }
 
 describe('TB-7 — SVG d’un tableau blanc sans image : inchangé, octet pour octet', () => {
-  // Empreintes relevées sur la tête `49b297d88` (avant TB-7).
+  // Empreintes relevées sur la tête `4a8039523` (avant TB-7).
   // Le texte d’exemple a changé (D-512) : empreintes relevées de nouveau sur cette même tête, avec le nouveau texte.
   it('SVG et plan du tableau d’exemple et du tableau hostile', () => {
     expect(sha(whiteboardSvg(sampleWhiteboard(), { title: 'Atelier' }).svg)).toBe('b347cc55a86637894b0c044e3c6b9840859d87c7d85902f8a5fc3123ae394d1f');

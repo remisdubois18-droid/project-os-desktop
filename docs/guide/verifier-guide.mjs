@@ -165,7 +165,7 @@ const citationsCode = [
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="all">Tous les modèles', null, 'Tous les modèles'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="none">Sans méthode', null, 'Sans méthode'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<FormField label="Afficher" htmlFor="documents-filter"', null, 'Afficher'],
-  // Destination « Bibliothèque générique de l’Espace de travail » du dialogue Copier… (MC46-S-1, extrait retiré à tort par 25db282).
+  // Destination « Bibliothèque générique de l’Espace de travail » du dialogue Copier… (MC46-S-1, extrait retiré à tort par 2f2650b).
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplateView.tsx', "setTarget('library')} /> Bibliothèque générique de l’Espace de travail", null, '**Copier…** propose aussi la destination « Bibliothèque générique de l’Espace de travail »'],
   // Bouton du pied de l'aperçu d'un modèle fourni.
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'onClick={() => void add(open.key)}> Ajouter à mes modèles', null, 'Ajouter à mes modèles'],

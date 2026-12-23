@@ -15,8 +15,8 @@
  *
  * Ce plafond ne garantit pas, à lui seul, que l'étape « Unit and integration tests » de la recette Windows
  * (`.github/workflows/recette-windows.yml`) finisse et imprime le résumé de Vitest. Sa durée de base a été mesurée sous le
- * profil lent à 57 min (run 38900323237, `11e181eb` ; journal relu : aucun délai dépassé) puis 67 min (run 38912913209,
- * `a3ec42d1` ; journal non relu : absence de blocage supposée). Avec l'ancien délai de 70 min, un seul essai qui
+ * profil lent à 57 min (run 38900323237, `bf832022` ; journal relu : aucun délai dépassé) puis 67 min (run 38912913209,
+ * `970af622` ; journal non relu : absence de blocage supposée). Avec l'ancien délai de 70 min, un seul essai qui
  * atteignait le plafond tard pouvait faire couper l'étape sans résumé. Délai porté à 110 min (67 + deux plafonds + marge
  * pour les essais ajoutés depuis ; tâche à 150 min) — relecture croisée du 2026-10-16.
  * `profil-essais.test.ts` ne vérifie que le calcul 2 × plafond < délai de l'étape, sans la durée de base.

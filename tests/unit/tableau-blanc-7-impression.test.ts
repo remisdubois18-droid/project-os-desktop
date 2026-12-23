@@ -18,7 +18,7 @@ const board = () => checkWhiteboard({ ...sampleWhiteboard(), schemaVersion: 3, i
 const cspOf = (html: string) => /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)![1]!;
 
 describe('TB-7 — document sans image : à l’octet près comme avant', () => {
-  // Empreintes de `schemas-t0-print-figures` (relevées avant tout ajout à `print-html.ts`) et de la tête `49b297d88`.
+  // Empreintes de `schemas-t0-print-figures` (relevées avant tout ajout à `print-html.ts`) et de la tête `4a8039523`.
   // Le texte d’exemple a changé (D-512) : empreintes relevées de nouveau sur cette même tête, avec le nouveau texte.
   it.each([
     ['document à deux tables', PLAIN, 'ab68f547e267391714d93863e0d4f144c7b80db4d3566c3eedec0b24cb3a97b1'],

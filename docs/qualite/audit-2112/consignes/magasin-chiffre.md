@@ -15,7 +15,7 @@ Tranche 9 de l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` (partie 
 
 ## Où en est le code au lancement (23/12/2026)
 
-- Dans `main` (da50abd3d) : clé d'un projet et format des fichiers chiffrés (197 et 204, D-492 et D-498, `docs/formats/CLE_ET_COPIE_DU_PROJET.md`). Le genre `version` y est déjà prévu pour l'ancienne version d'un document. Dossiers partagés atteints par un programme à part (200, D-496). Sauvegarde de l'ensemble, contenu identique écrit une fois (202, D-497). Contrat des documents et lecture Word découpés (206).
+- Dans `main` (a9d2b068d) : clé d'un projet et format des fichiers chiffrés (197 et 204, D-492 et D-498, `docs/formats/CLE_ET_COPIE_DU_PROJET.md`). Le genre `version` y est déjà prévu pour l'ancienne version d'un document. Dossiers partagés atteints par un programme à part (200, D-496). Sauvegarde de l'ensemble, contenu identique écrit une fois (202, D-497). Contrat des documents et lecture Word découpés (206).
 - La deuxième demande de `partage-coupe` (D-499) arrive. Elle fait passer tous les accès disque des services de documents par `src/backend/util/` et une vue tenue sur le poste, et garde l'ancien contenu d'un fichier remplacé dans un carnet chiffré. C'est là que la lecture à travers le chiffrement a le plus de chances de se poser une seule fois : lis son code avant de choisir. Copie à lire : `/mnt/project-files/audit-2112/partage-coupe/ordre3.bundle`, ou sa branche dès qu'elle est envoyée.
 - L'étape 1 se fait tout de suite. **L'étape 2 attend que cette demande soit dans `main`**, car elle touche les mêmes fichiers.
 - `reprise-projet` est ouvert en même temps : il lit la copie et la clé d'un projet, et ne touche pas aux versions des documents.
