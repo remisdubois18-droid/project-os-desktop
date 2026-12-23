@@ -465,7 +465,7 @@ export function NewProjectWizard({
   }, [methods.data, initialMethod]);
   const [name, setName] = useState(fromRequest?.name ?? '');
   // FUN-N24 : avertissement (jamais un refus) quand un projet de l'espace porte déjà ce nom, actif, clôturé ou archivé.
-  const existingProjects = useQuery(() => call('projects.list', { status: ['active', 'closed', 'archived'] }).catch(() => []), []);
+  const existingProjects = useQuery(() => call('projects.list', { status: ['active', 'closed', 'archived'] }), []);
   const homonyms = sameNameProjects(name, existingProjects.data ?? []);
   const [code, setCode] = useState('');
   const [description, setDescription] = useState(fromRequest?.description ?? '');
@@ -500,24 +500,26 @@ export function NewProjectWizard({
   const selectedKey = methodKey ?? recommended?.key ?? null;
   const versions = (methods.data ?? []).filter((m) => m.key === selectedKey && m.status === 'published').sort((a, b) => compareSemver(b.version, a.version));
   const selectedVersion = version ?? versions[0]?.version ?? null;
-  const record = useQuery(
+  const read = useQuery(
     () => (selectedKey && selectedVersion ? call('methods.get', { key: selectedKey, version: selectedVersion }) : Promise.resolve(undefined)),
     [selectedKey, selectedVersion],
     exceptProjectContent,
   );
+  /** Méthode choisie, une fois lue ; jamais la précédente, que `useQuery` garde pendant la lecture ou après un échec. */
+  const chosen = read.data?.key === selectedKey && read.data?.version === selectedVersion ? read.data : undefined;
   const fieldIssues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
-  const projectFields = record.data?.definition.projectFields ?? [];
+  const projectFields = chosen?.definition.projectFields ?? [];
   /** ERG-08 : un champ replié porte une erreur : le bloc se montre. */
   const foldedError = projectFields.some((f) => !isKeyField(f) && fieldIssues.has(`fields.${f.key}`));
   // Requis exacts de la méthode choisie (UI-07) : mêmes valeurs que `projects.create` — défauts de la
   // définition puis saisie, puis formules — et même règle `missingRequired`. Prévision d'écran seulement :
   // la validation du noyau reste l'autorité à la création.
   const requiredMissing = useMemo(() => {
-    if (!record.data) return [];
-    const defs = record.data.definition.projectFields;
+    if (!chosen) return [];
+    const defs = chosen.definition.projectFields;
     const values = applyFormulas(defs, initialFieldValues(defs, fields).values, name);
     return missingRequired(defs, values);
-  }, [record.data, fields, name]);
+  }, [chosen, fields, name]);
 
   // Garde de sortie (UI-02) : diff effectif — nom, code, description ou un champ de la fiche projet renseigné.
   const dirty =
@@ -530,11 +532,11 @@ export function NewProjectWizard({
   const [confirmExit, setConfirmExit] = useState(false);
   /** « Créer le projet et fermer » proposé seulement à l'étape des informations, formulaire valide (UI-02) —
    *  tous les champs obligatoires de la méthode choisie renseignés, pas seulement le nom (UI-07). */
-  const starters = useMemo(() => (record.data ? starterItems(record.data.definition) : []), [record.data]);
+  const starters = useMemo(() => (chosen ? starterItems(chosen.definition) : []), [chosen]);
   const totalSteps = starters.length > 0 ? 3 : 2;
   // « Créer le projet et fermer » (garde de sortie) sauterait l'étape des éléments de départ : non proposé si la méthode
   // en a (stu-T7) ; la garde ne propose alors que de rester ou d'abandonner.
-  const canSave = step === 2 && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0 && starters.length === 0;
+  const canSave = step === 2 && chosen !== undefined && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0 && starters.length === 0;
   const createAndClose = async () => (await create()) !== null;
   useDirtyGuard(() => !createdOk.current && dirty, canSave ? createAndClose : undefined);
   const requestClose = () => {
@@ -587,7 +589,7 @@ export function NewProjectWizard({
     const id = await create();
     if (!id) return;
     // Définition figée au moment de la création : celle de la version du projet, même si une autre est publiée ensuite.
-    if (starters.length > 0 && record.data) setStartedProject({ id, definition: record.data.definition });
+    if (starters.length > 0 && chosen) setStartedProject({ id, definition: chosen.definition });
     else onCreated(id);
   };
 
@@ -650,10 +652,10 @@ export function NewProjectWizard({
   // sont retirés dès que la version choisie est lue).
   const prunedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!record.data || !selectedKey || prunedFor.current === `${selectedKey}@${selectedVersion}`) return;
+    if (!chosen || !selectedKey || prunedFor.current === `${selectedKey}@${selectedVersion}`) return;
     prunedFor.current = `${selectedKey}@${selectedVersion}`;
-    const known = new Set(record.data.definition.projectFields.map((f) => f.key));
-    const proposals = fromRequest?.fields?.(record.data.definition.projectFields) ?? {};
+    const known = new Set(chosen.definition.projectFields.map((f) => f.key));
+    const proposals = fromRequest?.fields?.(chosen.definition.projectFields) ?? {};
     const previous = suggested.current;
     suggested.current = proposals;
     // Une valeur encore égale à la proposition précédente est remplacée par celle de la nouvelle méthode ; une saisie est gardée.
@@ -661,7 +663,7 @@ export function NewProjectWizard({
       ...proposals,
       ...Object.fromEntries(Object.entries(fs).filter(([k, v]) => known.has(k) && fieldDiffers(previous[k], v))),
     }));
-  }, [record.data, selectedKey, selectedVersion, fromRequest]);
+  }, [chosen, selectedKey, selectedVersion, fromRequest]);
 
   if (startedProject) {
     return <StarterItemsStep def={startedProject.definition} projectId={startedProject.id} onDone={() => onCreated(startedProject.id)} />;
@@ -688,7 +690,7 @@ export function NewProjectWizard({
             </span>
             <Button onClick={requestClose}>Annuler</Button>
             <Button onClick={() => setStep(1)}>Retour</Button>
-            <Button variant="primary" type="submit" form="new-project-form" disabled={busy || !name.trim()} aria-describedby={name.trim() ? undefined : 'np-name-hint'}>
+            <Button variant="primary" type="submit" form="new-project-form" disabled={busy || !name.trim() || !chosen} aria-describedby={name.trim() ? undefined : 'np-name-hint'}>
               Créer le projet
             </Button>
           </>
@@ -726,7 +728,7 @@ export function NewProjectWizard({
                 </span>
               </label>
               {/* Hors du libellé du bouton radio : le détail déplié n'entre pas dans son nom lu. */}
-              {m.key === selectedKey && !libraryPick && <MethodSummary definition={record.data?.definition} rest={firstSentence(m.description).rest} />}
+              {m.key === selectedKey && !libraryPick && <MethodSummary definition={chosen?.definition} rest={firstSentence(m.description).rest} />}
             </Fragment>
           ))}
         </fieldset>
@@ -760,10 +762,12 @@ export function NewProjectWizard({
       {step === 2 && (
         <form id="new-project-form" onSubmit={submit}>
           <ErrorBanner error={error} />
-          <p className="muted">
-            Méthode : <strong>{record.data?.name}</strong>
-            {requiredFieldsSentence(record.data) ? `. ${requiredFieldsSentence(record.data)}` : '.'}
-          </p>
+          {chosen && (
+            <p className="muted">
+              Méthode : <strong>{chosen.name}</strong>
+              {requiredFieldsSentence(chosen) ? `. ${requiredFieldsSentence(chosen)}` : '.'}
+            </p>
+          )}
           <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')} hint={name.trim() ? undefined : 'Donnez un nom au projet pour pouvoir le créer.'}>
             <input id="np-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus aria-describedby={homonyms.length > 0 ? 'np-name-homonym' : undefined} />
           </FormField>

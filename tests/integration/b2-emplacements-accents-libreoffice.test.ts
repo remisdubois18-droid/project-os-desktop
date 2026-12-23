@@ -64,7 +64,7 @@ describe.skipIf(!available)(`LibreOffice réel : ${available ? status?.path : (o
     await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
     await app.call('items.create', { projectId, typeKey: 'action', title: 'Recenser les besoins', fields: { echeance: '2026-10-15' } });
     const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Rédaction accentuée', fields: {} });
-    const text = pdfText(g.version.absolutePath).replace(/\s+/g, ' ');
+    const text = pdfText(g.document.workingPath!).replace(/\s+/g, ' ');
     expect(text).toContain('Refonte intranet');
     expect(text).toContain('Moderniser intranet');
     expect(text).toContain('Rédaction accentuée');

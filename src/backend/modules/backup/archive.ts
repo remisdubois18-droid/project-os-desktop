@@ -29,7 +29,8 @@ import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failur
 import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/shared-documents-diagnostic';
 import { attachBackupControl, detachProjectFolders, projectFoldersOf, type FolderBackup } from '../../workspace/project-folders';
 import { orphanPaths } from '../../workspace/orphan-files';
-import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
+import { DOCUMENT_USES, documentContents, keptDocument } from '../../workspace/document-contents';
+import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_BASE_FORMAT_VERSION,
   BACKUP_FORMAT,
@@ -252,9 +253,16 @@ type ArchivedFile = { rel: string; source: EntrySource; size: number; mtime: Dat
 const fromDisk = (rel: string, path: string, { size, mtime }: { size: number; mtime: Date }): ArchivedFile => ({ rel, source: { kind: 'file', path, size }, size, mtime });
 const fromKept = (contents: KeptContents, rel: string, sha256: string, { size, mtime }: { size: number; mtime: Date }): ArchivedFile => ({ rel, source: { kind: 'blocks', size, read: () => contents.blocks(sha256) }, size, mtime, sha256 });
 
-/** Empreintes des contenus que la base cite (D-500), relevées dans le même pas que l'instantané. Base d'avant : aucune, tout est en clair. */
-const citedContents = (db: Db): string[] =>
-  tableExists(db, STORED_CONTENTS_TABLE) ? db.all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} ORDER BY sha256`).map((r) => r.sha256).filter((sha256) => SHA256_HEX.test(sha256)) : [];
+/**
+ * Empreintes des contenus que la base cite (D-500), relevées dans le même pas que l'instantané. Base d'avant : aucune, tout est en clair.
+ * Sans ceux des documents, qui partent sous leur propre nom (`keptDocuments`).
+ */
+const citedContents = (db: Db): string[] => {
+  const documents = Object.values(DOCUMENT_USES);
+  return tableExists(db, STORED_CONTENTS_TABLE)
+    ? db.all<{ sha256: string }>(`SELECT DISTINCT sha256 FROM ${STORED_CONTENTS_TABLE} WHERE use NOT IN (${documents.map(() => '?').join(', ')}) ORDER BY sha256`, ...documents).map((r) => r.sha256).filter((sha256) => SHA256_HEX.test(sha256))
+    : [];
+};
 
 /**
  * Contenus cités, sous le nom d'avant : `files/.contents/<empreinte>`. Ils sont écrits en clair dans l'archive, elle-même chiffrée : le
@@ -274,6 +282,40 @@ function* keptFiles(contents: KeptContents, cited: readonly string[], whole: Rea
       if (isAltered(e)) damaged.push(sha256);
       // Absent : la pièce elle-même est contrôlée à part.
       else if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
+    }
+  }
+  return { files, damaged };
+}
+
+/** Fichiers des documents que l'Espace de travail garde dans son magasin (D-500) : versions, modèles, fichiers d'origine. */
+export function storedDocuments(db: Db): KeptDocumentFile[] {
+  const byRel = new Map(documentContents(db).filter((d) => isSafeEntryPath(d.rel) && keptDocument(db, d) !== null).map((d) => [d.rel, d]));
+  return [...byRel.values()];
+}
+type KeptDocumentFile = ReturnType<typeof documentContents>[number];
+
+/**
+ * Les mêmes, à écrire dans l'archive sous leur nom d'avant, `files/documents/…` : une sauvegarde garde la même forme, où que ses fichiers
+ * soient rangés. Relus d'abord en entier. Un fichier d'origine abîmé reste à sa place, dans `damaged` ; une version ou un modèle abîmé
+ * arrête la sauvegarde s'il est exigé (`required`), comme un fichier en clair.
+ */
+function* keptDocuments(contents: KeptContents, documents: readonly KeptDocumentFile[], required: readonly RequiredFile[], whole: ReadonlySet<string>): Generator<void, { files: ArchivedFile[]; damaged: string[] }> {
+  const files: ArchivedFile[] = [];
+  const damaged: string[] = [];
+  // Un même contenu sert souvent à plusieurs versions : relu une fois.
+  const read = new Set(whole);
+  for (const { rel, sha256, original } of documents) {
+    try {
+      if (!read.has(sha256)) for (const _ of contents.blocks(sha256)) yield;
+      read.add(sha256);
+      const found = contents.find(sha256);
+      if (found !== null) files.push(fromKept(contents, rel, sha256, found));
+    } catch (e) {
+      const file = required.find((f) => f.path === rel);
+      if (isAltered(e) && file !== undefined) throw fileProblemError({ ...file, problem: 'altered' });
+      if (isAltered(e) && original) damaged.push(sha256);
+      // Déclaré perdu, ou absent : `requireFileInventory` le dira s'il est exigé.
+      else if (!isAltered(e) && (!PosError.is(e) || e.code !== 'NOT_FOUND')) throw e;
     }
   }
   return { files, damaged };
@@ -437,7 +479,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     const contents = keptContentsOf(input.db);
     const cited = contents === null ? [] : citedContents(input.db);
     // Un contenu cité, chiffré ou en clair, est lu à travers le magasin : jamais une copie abîmée prise telle quelle.
-    const throughStore = new Set(cited.map(keptName));
+    const documents = contents === null ? [] : storedDocuments(input.db);
+    const throughStore = new Set([...cited.map(keptName), ...documents.map((d) => d.rel)]);
     const others: ArchivedFile[] = [
       ...listManagedFiles(input.directory, orphans).filter((f) => !inFolders.has(f.rel) && !throughStore.has(f.rel)).map((f) => fromDisk(f.rel, f.abs, statSync(f.abs))),
       ...(folders?.files.map((f) => (f.kept === undefined ? fromDisk(f.rel, f.abs, f) : fromKept(contents!, f.rel, f.kept, f))) ?? []),
@@ -450,6 +493,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Documents rangés dans le dossier partagé de l'entreprise (P4B) : sauvegardés par l'entreprise, non inclus ici.
     // Leurs chemins sont notés dans l'instantané (empreinte du manifeste) pour que la restauration sache ce qui manque.
     const sharedFolder = documentsFolderOf(input.db);
+    let outside: string[] = [];
     // Instantané d'une base chiffrée : chiffré avec la même clé (D-315), jamais en clair sur le disque.
     const marking = input.db.openWithSameKey(snapshot);
     try {
@@ -457,10 +501,10 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       // serviraient du même dossier. Un dossier encore en place se reprend par « Retrouver le dossier… ».
       detachProjectFolders(marking, folders?.projects ?? [], now.toISOString());
       // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
-      const shared = sharedFolder === null ? [] : [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path))].sort();
-      if (shared.length > 0) {
-        marking.run('INSERT OR REPLACE INTO workspace_meta (key, value) VALUES (?, ?)', EXCLUDED_DOCUMENTS_META, JSON.stringify(shared));
-        progress(sharedDocumentsMessage(shared.length), 0, 0, null);
+      if (sharedFolder !== null) outside = [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && !throughStore.has(f.path)).map((f) => f.path))].sort();
+      if (outside.length > 0) {
+        marking.run('INSERT OR REPLACE INTO workspace_meta (key, value) VALUES (?, ?)', EXCLUDED_DOCUMENTS_META, JSON.stringify(outside));
+        progress(sharedDocumentsMessage(outside.length), 0, 0, null);
       } else {
         marking.run('DELETE FROM workspace_meta WHERE key = ?', EXCLUDED_DOCUMENTS_META);
       }
@@ -471,7 +515,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     try {
       quickCheck(snap);
       requireDataIntegrity(snap, { fullJson: true });
-      required = requiredFiles(snap, sharedFolder !== null);
+      required = requiredFiles(snap, new Set(outside));
       meta = readMeta(snap);
       migrations = readMigrations(snap);
       summary = summarize(snap, others.length);
@@ -494,9 +538,12 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     const wsManifest = ManifestSchema.parse(JSON.parse(wsManifestRaw.toString('utf8')));
     yield;
 
-    progress('Contrôle des originaux des pièces jointes', 0, 0, null);
-    const kept = contents === null ? { files: [], damaged: [] } : yield* keptFiles(contents, cited, new Set(folders?.files.flatMap((f) => f.kept ?? [])));
-    const files: ArchivedFile[] = [...kept.files, ...others];
+    progress('Contrôle des fichiers gardés par l’application', 0, 0, null);
+    const whole = new Set(folders?.files.flatMap((f) => f.kept ?? []));
+    const kept = contents === null ? { files: [], damaged: [] } : yield* keptFiles(contents, cited, whole);
+    const versions = contents === null ? { files: [], damaged: [] } : yield* keptDocuments(contents, documents, required, new Set([...whole, ...kept.files.map((f) => f.sha256!)]));
+    const damaged = [...new Set([...kept.damaged, ...versions.damaged])];
+    const files: ArchivedFile[] = [...kept.files, ...versions.files, ...others];
     summary = { ...summary, files: files.length };
 
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
@@ -601,7 +648,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         reread.close();
       }
       const published = input.publish ? input.publish(zipPath, destination) : (renameWithRetrySync(zipPath, destination), destination);
-      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged: kept.damaged });
+      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged });
       return toInfo(published, manifest, enc !== null);
     } finally {
       writer.close();

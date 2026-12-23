@@ -26,6 +26,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -128,8 +129,8 @@ test('diaporama d’un point : note gardée avec le point, diffusé, réordonné
   expect(titles(v2)).toEqual(['Météo', 'Météo', start[0], ...start.slice(2, -1)]);
   expect(v2.slides![1]!.notes.map((p) => p.text)).toEqual(['Insister sur la livraison de juin']);
   const afterV2 = await api<Detail>(page, 'documents.get', { documentId: edition.documentId });
-  expect(slideNotes(afterV2.versions[1]!.absolutePath).slice(0, 2)).toEqual(['Insister sur la livraison de juin', 'Insister sur la livraison de juin']);
-  expect(sha(afterV2.versions[0]!.absolutePath)).toBe(diffused);
+  expect(slideNotes(await versionLue(page, afterV2.versions[1]!)).slice(0, 2)).toEqual(['Insister sur la livraison de juin', 'Insister sur la livraison de juin']);
+  expect(sha(await versionLue(page, afterV2.versions[0]!))).toBe(diffused);
 
   // Panne : seconde modification (retrait de la copie) ; Marie enregistre une version 3 pendant ce temps.
   await editor.getByTestId('native-start').click();
@@ -146,7 +147,7 @@ test('diaporama d’un point : note gardée avec le point, diffusé, réordonné
   expect(titles(v4)).toEqual(['Météo', start[0], ...start.slice(2, -1)]);
   const v3 = await api<Detail>(page, 'documents.get', { documentId: edition.documentId });
   expect(v3.versions.map((v) => v.version)).toEqual([1, 2, 3, 4]);
-  expect(sha(v3.versions[0]!.absolutePath)).toBe(diffused);
+  expect(sha(await versionLue(page, v3.versions[0]!))).toBe(diffused);
   const still = (await api<Got>(page, 'report.get', { id: point.id })).annex!.editions;
   expect(still.map((e) => [e.documentId, e.version, e.sha256])).toEqual([[edition.documentId, 1, diffused]]);
 

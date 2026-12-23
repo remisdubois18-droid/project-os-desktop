@@ -10,11 +10,14 @@
  * L'erreur est écrite au journal technique du poste (`techlog.note`) : classe et endroits du code seulement, jamais le message
  * (`core/domain/error-trace.ts`). Écrire ne fait jamais échouer l'écran de repli.
  *
+ * Chaque barrière porte aussi l'encart commun des lectures en échec (reste de RCI-03, `read-failures.tsx`).
+ *
  * Volontairement sans les composants de `ui.tsx` (`Button`) : `Modal` y importe cette barrière.
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { errorNameOf, stackFramesOf } from '../../core/domain/error-trace';
 import type {} from '../api/client'; // déclaration de `window.projectOs`
+import { DialogReadZone, ReadZone } from './read-failures';
 
 export type ErrorBoundaryLevel = 'window' | 'screen' | 'dialog';
 
@@ -102,7 +105,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   override render(): ReactNode {
     const { level, children } = this.props;
-    if (!this.state.failed) return <ErrorBoundaryContent key={this.state.attempt}>{children}</ErrorBoundaryContent>;
+    if (!this.state.failed) return <ErrorBoundaryContent key={this.state.attempt} zone={level === 'dialog' && !this.props.frame ? 'dialog' : this.props.frame ? 'around-dialog' : 'page'}>{children}</ErrorBoundaryContent>;
     const text = ERROR_BOUNDARY_TEXT[level];
     const Title = level === 'window' ? 'h1' : 'h2';
     const panel = (
@@ -125,7 +128,11 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 }
 
-/** Enveloppe neutre : sa clé change à chaque essai, pour remonter le contenu à neuf. */
-function ErrorBoundaryContent({ children }: { children: ReactNode }) {
-  return <>{children}</>;
+/**
+ * Contenu protégé : sa clé change à chaque essai, pour le remonter à neuf. Il porte aussi l'encart commun des lectures en échec
+ * (`read-failures.tsx`) : une barrière d'erreur et cet encart couvrent les mêmes zones de l'écran.
+ */
+function ErrorBoundaryContent({ zone, children }: { zone: 'page' | 'dialog' | 'around-dialog'; children: ReactNode }) {
+  if (zone === 'dialog') return <DialogReadZone>{children}</DialogReadZone>;
+  return <ReadZone awaitsDialog={zone === 'around-dialog'}>{children}</ReadZone>;
 }

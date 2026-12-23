@@ -74,11 +74,11 @@ async function origin(titles: string[], opts: { sharedFolder?: boolean } = {}) {
   workspaceId = (await app.call('workspace.create', { directory: dir, name: 'Interventions réseau' })).id;
   await app.call('methods.importDefinition', { definition: noteMethod() });
   projectId = (await app.call('projects.create', { name: 'École des Tilleuls', code: 'ECT', methodKey: NOTE_METHOD_KEY })).id;
+  if (opts.sharedFolder !== false) await app.call('documents.setFolder', { folderPath: shared });
   const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
   await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
   await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
   templateId = t.id;
-  if (opts.sharedFolder !== false) await app.call('documents.setFolder', { folderPath: shared });
   files = new Map();
   for (const title of titles) {
     const g = await app.call('documents.generate', { projectId, templateId, title });

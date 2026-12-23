@@ -112,5 +112,5 @@ export function useArchiveState(a: { projectId: string; viewKey?: string | undef
     [projectId, viewKey],
   );
 
-  return { canWrite: !a.readOnly && !skip && q.data !== undefined, intakeId: shown?.intakeColumnId ?? null, cards, columns, archivedCards, archivedColumns, hidden, ready: skip || q.data !== undefined || q.error !== null, failed: q.error !== null && q.data === undefined, archive, restore, archiveColumn, restoreColumn, archiveColumnCards, moveAllCards, setIntake, reload: q.reload };
+  return { canWrite: !a.readOnly && !skip && q.data !== undefined, intakeId: shown?.intakeColumnId ?? null, cards, columns, archivedCards, archivedColumns, hidden, ready: skip || q.data !== undefined || q.failed, failed: q.failed && q.data === undefined, archive, restore, archiveColumn, restoreColumn, archiveColumnCards, moveAllCards, setIntake, reload: q.reload };
 }

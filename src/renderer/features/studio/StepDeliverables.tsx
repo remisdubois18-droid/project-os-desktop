@@ -139,8 +139,8 @@ export function StepDeliverables({ def, stepKey, onChange }: { def: MethodDefini
               )}
               <label className="studio-inline-label">
                 Modèle de document{' '}
-                <select aria-label={`Modèle de document du document « ${d.label} »`} value={linkedTemplate(templates.data ?? [], d.id)?.id ?? ''} onChange={(e) => link(d, e.target.value)}>
-                  <option value="">Aucun</option>
+                <select aria-label={`Modèle de document du document « ${d.label} »`} value={linkedTemplate(templates.data ?? [], d.id)?.id ?? ''} disabled={!templates.data} onChange={(e) => link(d, e.target.value)}>
+                  <option value="">{templates.failed && !templates.data ? 'Non lu' : 'Aucun'}</option>
                   {templateChoices(templates.data ?? [], { methodKey: def.key, typeKey: d.typeKey }).map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}

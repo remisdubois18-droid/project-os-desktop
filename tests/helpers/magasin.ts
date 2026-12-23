@@ -1,12 +1,14 @@
 /** Magasin des contenus gardés (D-500), avec une clé tirée pour l'essai. */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { closeSync, openSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { WorkspaceContentStore } from '../../src/backend/content-store/store';
-import { sealStored, storedName } from '../../src/backend/content-store/sealed-content';
+import { sealStored, sourceBytes, storedName } from '../../src/backend/content-store/sealed-content';
 import type { BackendModule } from '../../src/backend/modules/types';
 import type { Db } from '../../src/backend/db/sqlite';
+import { readFileSync } from '../../src/backend/util/fs';
 import { contentsKeyOf, type ContentsKey } from '../../src/backend/workspace/contents-key';
+import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 
 const KEY: ContentsKey = { keyId: randomUUID(), key: randomBytes(32) };
 
@@ -26,7 +28,7 @@ export function poserPiege(contents: string, body: string): string[] {
   writeFileSync(clear, body);
   const fd = openSync(clear, 'r');
   try {
-    writeFileSync(sealed, Buffer.concat([...sealStored(KEY, { sha256, size: Buffer.byteLength(body) }, fd)]));
+    writeFileSync(sealed, Buffer.concat([...sealStored(KEY, { sha256, size: Buffer.byteLength(body) }, sourceBytes(fd))]));
   } finally {
     closeSync(fd);
   }
@@ -35,3 +37,61 @@ export function poserPiege(contents: string, body: string): string[] {
 
 /** Contenu lu à travers le magasin. */
 export const lire = (store: { blocks(sha256: string): Iterable<Buffer> }, { sha256 }: { sha256: string }): string => Buffer.concat([...store.blocks(sha256)]).toString('utf8');
+
+type Application = { requireSession(): { db: unknown; info: { directory: string } } };
+
+/** Fichier du disque derrière ce chemin : le fichier chiffré si l'application garde ce contenu, sinon le fichier lui-même. */
+export function surDisque(app: Application, path: string): string {
+  const sha256 = /[\\/]\.contents[\\/]([0-9a-f]{64})[\\/]/.exec(path)?.[1];
+  return sha256 === undefined ? path : fichierGarde(app.requireSession(), sha256);
+}
+
+/** Le même, d'après le chemin que la base cite pour une version ou un modèle de document. */
+export function versionSurDisque(app: Application, relativePath: string): string {
+  const s = app.requireSession();
+  const row = (s.db as Db).get<{ sha256: string }>(
+    'SELECT sha256 FROM document_versions WHERE relative_path = ? UNION SELECT sha256 FROM document_template_versions WHERE relative_path = ?',
+    relativePath,
+    relativePath,
+  );
+  const garde = row && fichierGarde(s, row.sha256);
+  return garde !== undefined && existsSync(garde) ? garde : join(s.info.directory, ...relativePath.split('/'));
+}
+
+/** Remet cette version en clair à sa place d'avant, comme un Espace de travail qui date d'avant D-500 ou qui vient d'une sauvegarde. */
+export function remettreEnClair(app: Application, relativePath: string): string {
+  const bytes = octetsDeVersion(app, relativePath);
+  const sealed = versionSurDisque(app, relativePath);
+  const clear = join(app.requireSession().info.directory, ...relativePath.split('/'));
+  mkdirSync(dirname(clear), { recursive: true });
+  writeFileSync(clear, bytes, { mode: 0o444 });
+  if (sealed !== clear) rmSync(sealed, { force: true });
+  return clear;
+}
+
+/** Ce qui reste dans ce dossier temporaire, sans le dossier privé des copies prêtées : il part à la fermeture, et doit être vide d'ici là. */
+export const sansCopiesPretees = (dir: string): string[] => readdirSync(dir).filter((name) => !name.startsWith('project-os-copies-') || readdirSync(join(dir, name)).some((copy) => copy.startsWith('copie-')));
+
+/** Octets d'une version ou d'un modèle, tels que l'application les lit. */
+export function octetsDeVersion(app: Application, relativePath: string): Buffer {
+  const s = app.requireSession();
+  const { sha256 } = (s.db as Db).get<{ sha256: string }>('SELECT sha256 FROM document_versions WHERE relative_path = ? UNION SELECT sha256 FROM document_template_versions WHERE relative_path = ?', relativePath, relativePath)!;
+  const kept = keptContentsOf(s.db as Db)!;
+  return readFileSync(kept.holds(sha256) ? kept.pathOf(sha256, 'version') : join(s.info.directory, ...relativePath.split('/')));
+}
+
+/** Le même en texte, ou `null` si son contenu n'est pas sur ce poste. */
+export function lireVersion(app: Application, relativePath: string): string | null {
+  try {
+    return octetsDeVersion(app, relativePath).toString('utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
+  }
+}
+
+/** Fichier chiffré du fichier d'origine gardé avec cette version importée. */
+export function originalSurDisque(app: Application, versionId: string): string {
+  const s = app.requireSession();
+  return fichierGarde(s, (s.db as Db).get<{ sha256: string }>("SELECT sha256 FROM stored_contents WHERE use = 'document_original' AND owner_id = ?", versionId)!.sha256);
+}
