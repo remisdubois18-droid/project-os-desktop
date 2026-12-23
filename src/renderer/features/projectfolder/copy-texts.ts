@@ -9,7 +9,8 @@ import { plural } from '../../../core/domain/text';
 export const COPY_TITLE = 'Copie du projet';
 export const COPY_LEAD = 'Project OS garde aussi dans ce dossier une copie du projet : tâches, réunions, décisions. Elle se fait toute seule et ne se lit pas sans Project OS.';
 export const COPY_HELP = [
-  'Pour la rouvrir, il faut cet Espace de travail, ou la feuille imprimée de sa clé de secours. Une personne qui a seulement accès au dossier ne peut pas la lire.',
+  'Pour la rouvrir, il faut cet Espace de travail, ou la feuille imprimée de sa clé de secours. Un projet partagé s’ouvre aussi avec son mot de passe.',
+  'Une personne qui a seulement accès au dossier ne peut pas la lire. Pour la partager, choisissez « Partager ce projet… ».',
   'Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.',
   'Elle se met à jour deux minutes après votre dernier changement, quand vous quittez le projet et quand vous fermez Project OS. Les trois dernières sont gardées.',
   'Sur un autre ordinateur, choisissez « Ouvrir le projet d’un dossier… », à l’accueil ou dans « Projets ». Continuez aussi à faire des sauvegardes.',

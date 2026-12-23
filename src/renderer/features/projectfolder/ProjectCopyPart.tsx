@@ -10,6 +10,8 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { ADOPT_LINES, CLEAR_FORMER_LINES, COMPARE, COPY_HELP, COPY_LEAD, COPY_TITLE, copyLine, formerLine, holderLine, LATE, lostLine, OPENER_PROBLEMS, othersLines, SET_ASIDE, takenAwayLines, UPDATE_NOW } from './copy-texts';
+import { SHARE, WAITING } from './share-texts';
+import { ShareProjectDialog } from './ShareProjectDialog';
 
 const REFRESH_MS = 5_000;
 const RUNNING_MS = 700;
@@ -18,6 +20,7 @@ export function ProjectCopyPart({ projectId, onCompare }: { projectId: string; o
   const q = useQuery<ProjectCopyState>(() => call('projectcopy.state', { projectId }), [projectId], (n) => n.some((x) => x.projectId === projectId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [sharing, setSharing] = useState(false);
   const { reload } = q;
   const fast = busy || q.data?.running === true;
   useEffect(() => {
@@ -116,8 +119,15 @@ export function ProjectCopyPart({ projectId, onCompare }: { projectId: string; o
       <p>
         <Button disabled={fast} onClick={() => void run(() => call('projectcopy.update', { projectId }))}>
           {UPDATE_NOW}
-        </Button>
+        </Button>{' '}
+        {c.waiting?.cause !== 'otherFolder' && (
+          <Button disabled={busy} onClick={() => setSharing(true)}>
+            {SHARE}
+          </Button>
+        )}
       </p>
+      {c.sharing.waiting && c.waiting?.cause !== 'otherFolder' && c.keyRefusal === null && <p role="status">{WAITING}</p>}
+      {sharing && <ShareProjectDialog projectId={projectId} hasPassword={c.sharing.password} onClose={() => setSharing(false)} onDone={reload} />}
       {c.formerFiles > 0 && (
         <p>
           {formerLine(c.formerFiles)}{' '}
