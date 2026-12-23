@@ -193,6 +193,8 @@ export interface GalleryCard {
   badge: string | null;
   /** Lignes de la carte, la première dit l'état et la version. */
   lines: string[];
+  /** Nombre d'étapes, dessiné en frise sur la carte (D-518) ; 0 : méthode sans étape, ou pas encore lue. */
+  steps: number;
   actions: CardAction[];
   /** Nom accessible de « Plus ». */
   moreName: string;
@@ -340,7 +342,7 @@ function spaceCard(versions: readonly MethodVersionSummary[], section: SectionId
   ];
   const hasDraft = described.status !== 'draft' && versions.some((v) => v.status === 'draft');
   return {
-    card: { key: described.key, name: described.name, section, version: described.version, reference, content: content.state, badge: hasDraft ? GALLERY.draftBadge : null, lines },
+    card: { key: described.key, name: described.name, section, version: described.version, reference, content: content.state, badge: hasDraft ? GALLERY.draftBadge : null, lines, steps: content.state === 'read' ? content.definition.phases.length : 0 },
     kinds: actionKinds(described),
     versions,
   };
@@ -351,7 +353,7 @@ function libraryCard(entry: MethodLibraryEntry, state: 'absent' | 'key_taken'): 
   const def = entry.definition;
   const lines = state === 'absent' ? [`version ${def.version}`, entry.idea, ...stepLines(def)] : [`version ${def.version}`, GALLERY.nameTaken];
   return {
-    card: { key: def.key, name: def.name, section: 'provided', version: def.version, reference: state, content: 'none', badge: state === 'absent' ? GALLERY.notInSpace : null, lines },
+    card: { key: def.key, name: def.name, section: 'provided', version: def.version, reference: state, content: 'none', badge: state === 'absent' ? GALLERY.notInSpace : null, lines, steps: state === 'absent' ? def.phases.length : 0 },
     kinds: state === 'absent' ? ['add'] : [],
   };
 }
