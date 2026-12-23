@@ -114,12 +114,14 @@ function readInWorkspace(directory: string, relative: string): Buffer | null {
   const root = realpathSync.native(directory);
   const parent = realpathSync.native(dirname(path));
   if (parent !== join(root, ...dirname(relative).split('/'))) return null;
-  // Contrôlé puis lu par la même ouverture. Sous Windows, où l'ouverture suit un lien, `lstat` le refuse d'abord.
-  if (!lstatSync(path).isFile()) return null;
+  // Ouvert d'abord, contrôlé ensuite : ce qui est lu est ce qui a été contrôlé. Sous Windows, où l'ouverture suit un lien, le chemin doit
+  // encore mener au fichier ouvert.
   const fd = openSync(path, READ_NOFOLLOW);
   try {
-    const st = fstatSync(fd);
-    return st.isFile() && st.size <= ATTACHMENT_TEXT_MAX_BYTES ? readFileSync(fd) : null;
+    const opened = fstatSync(fd, { bigint: true });
+    const named = lstatSync(path, { bigint: true });
+    if (!opened.isFile() || named.isSymbolicLink() || named.ino !== opened.ino || named.dev !== opened.dev) return null;
+    return opened.size <= ATTACHMENT_TEXT_MAX_BYTES ? readFileSync(fd) : null;
   } finally {
     closeSync(fd);
   }
