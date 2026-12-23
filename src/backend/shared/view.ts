@@ -96,9 +96,12 @@ function statsFrom(s: StatFields, bigint: boolean): fs.Stats | fs.BigIntStats {
   return Object.assign(out, { isFile: is('file'), isDirectory: is('dir'), isSymbolicLink: is('link'), isFIFO: never, isSocket: never, isBlockDevice: never, isCharacterDevice: never }) as unknown as fs.Stats | fs.BigIntStats;
 }
 
+/** Sans effet sur une lecture ; dit au contrôle de sécurité que rien n'est créé pour d'autres comptes. */
+const PRIVATE = 0o600;
+
 const hashFile = (path: string): string => {
   const hash = createHash('sha256');
-  const fd = fs.openSync(path, 'r');
+  const fd = fs.openSync(path, 'r', PRIVATE);
   try {
     const buffer = Buffer.allocUnsafe(1024 * 1024);
     for (let n; (n = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0; ) hash.update(buffer.subarray(0, n));
@@ -392,7 +395,7 @@ export class ShareView implements FsView {
   private openRead(path: string): number {
     const node = this.nodes.get(path);
     if (node?.kind === 'file') {
-      const fd = fs.openSync(node.held.backing, 'r');
+      const fd = fs.openSync(node.held.backing, 'r', PRIVATE);
       this.fds.set(fd, { path, held: node.held });
       return fd;
     }
@@ -401,7 +404,7 @@ export class ShareView implements FsView {
     const st = this.at(path, 'open');
     if (kindOf(st) === 'link') throw failure('ELOOP', 'open', path);
     if (kindOf(st) === 'dir') throw failure('EISDIR', 'open', path);
-    const fd = fs.openSync(this.backingOf(at), 'r');
+    const fd = fs.openSync(this.backingOf(at), 'r', PRIVATE);
     if (this.shareOf(at) !== null) this.fds.set(fd, { path: at, held: null });
     return fd;
   }
