@@ -7,31 +7,44 @@
  * écart trouvé en arrière-plan rejoint la liste « Fichiers à vérifier » (D-372). La sauvegarde garde sa vérification complète
  * (empreinte de chaque fichier, sans mémoire) ; « Vérifier les fichiers » relit tout sur demande.
  *
- * La mémoire du poste (`fichiers-verifies.json` dans les réglages) ne contient que des empreintes de chemins (jamais le chemin,
- * qui porte le nom du fichier), des tailles, des dates et des empreintes de contenu : aucun nom de document ni contenu. Illisible ou d'une autre version : ignorée (tout est
- * relu en arrière-plan), jamais bloquante.
+ * La mémoire du poste (`fichiers-verifies.json` dans les réglages) ne contient que des tailles, des dates, et les marques des chemins et des
+ * contenus : leurs empreintes, calculées avec la clé du magasin de l'Espace de travail (D-500). Une empreinte simple dirait à qui possède un
+ * document que cet Espace de travail l'a aussi. Illisible : ignorée (tout est relu en arrière-plan), jamais bloquante ; d'avant ces marques :
+ * retirée.
  */
 import { logTech, systemCodeOf } from '../app/tech-log';
-import { createHash } from 'node:crypto';
-import { closeSync, openSync, readFileSync, readSync, type Stats } from '../util/fs';
+import { createHash, createHmac, hkdfSync } from 'node:crypto';
+import { closeSync, openSync, readFileSync, readSync, rmSync, type Stats } from '../util/fs';
 import { open } from 'node:fs/promises';
 import { keptAt } from '../util/kept-files';
 import type { Db } from '../db/sqlite';
 import { writeFileAtomic } from '../util/files';
+import { CONTENTS_KEY_BYTES, contentsKeyOf } from './contents-key';
 import { isAltered } from './kept-contents';
 import { attachmentFiles, damagedFilesOf, lookAtFile, type LookedFile, requiredFiles, setDamagedFiles, type FileProblem, type FileProblemKind, type RequiredFile, type SkippedDocuments } from './integrity';
-import { sha256 } from '../util/hash';
 
 export const VERIFIED_FILES_FILE = 'fichiers-verifies.json';
-const VERSION = 1;
+const VERSION = 2;
 /** Au-delà, la mémoire d'un espace n'est plus complétée (jamais un fichier de réglages démesuré) : le reste est relu à chaque ouverture. */
 const MAX_ENTRIES_PER_WORKSPACE = 50_000;
 
-/** Clé d'un chemin dans la mémoire : son empreinte, pour ne pas écrire le nom du fichier dans les réglages du poste. */
-const keyOf = (path: string): string => sha256(path).slice(0, 32);
+/** Marque d'un chemin ou d'un contenu, que seule la clé de cet Espace de travail permet de recalculer. */
+type Mark = (kind: 'chemin' | 'contenu', text: string) => string;
+const marks = new WeakMap<Db, Mark>();
+/** `null` : base d'avant D-500, encore sans clé ; rien n'est retenu. */
+function markOf(db: Db): Mark | null {
+  const known = marks.get(db);
+  if (known) return known;
+  const contents = contentsKeyOf(db);
+  if (contents === null) return null;
+  const key = Buffer.from(hkdfSync('sha256', contents.key, Buffer.alloc(0), 'project-os/fichiers-verifies/2', CONTENTS_KEY_BYTES));
+  const mark: Mark = (kind, text) => createHmac('sha256', key).update(`${kind}:${text}`).digest('hex').slice(0, 32);
+  marks.set(db, mark);
+  return mark;
+}
 
-/** Repère d'un fichier dont ce poste a vérifié l'empreinte : taille, dates (ms) et empreinte vérifiée. */
-type Stamp = [size: number, mtimeMs: number, ctimeMs: number, sha256: string];
+/** Repère d'un fichier dont ce poste a vérifié l'empreinte : taille, dates (ms) et marque du contenu vérifié. */
+type Stamp = [size: number, mtimeMs: number, ctimeMs: number, content: string];
 
 /** Mémoire des vérifications de ce poste, par espace. `null` en essai ou sans dossier de réglages : rien n'est retenu. */
 export class VerifiedFiles {
@@ -46,35 +59,38 @@ export class VerifiedFiles {
     try {
       const raw = JSON.parse(readFileSync(this.file, 'utf8')) as { version?: unknown; workspaces?: unknown };
       if (raw.version === VERSION && raw.workspaces && typeof raw.workspaces === 'object') this.data = raw.workspaces as Record<string, Record<string, Stamp>>;
+      else if (typeof raw.version === 'number' && raw.version < VERSION) rmSync(this.file, { force: true });
     } catch {
       this.data = {};
     }
   }
 
-  matches(workspaceId: string, file: RequiredFile, st: Stats): boolean {
+  matches(mark: Mark | null, workspaceId: string, file: RequiredFile, st: Stats): boolean {
     this.load();
-    const s = this.data[workspaceId]?.[keyOf(file.path)];
-    return Array.isArray(s) && s[0] === st.size && s[1] === st.mtimeMs && s[2] === st.ctimeMs && file.sha256 !== null && s[3] === file.sha256;
+    const s = mark === null ? undefined : this.data[workspaceId]?.[mark('chemin', file.path)];
+    return Array.isArray(s) && s[0] === st.size && s[1] === st.mtimeMs && s[2] === st.ctimeMs && file.sha256 !== null && s[3] === mark!('contenu', file.sha256);
   }
 
-  remember(workspaceId: string, path: string, st: Stats, sha256: string): void {
+  remember(mark: Mark | null, workspaceId: string, path: string, st: Stats, sha256: string): void {
     this.load();
+    if (mark === null) return;
     const ws = (this.data[workspaceId] ??= {});
-    const key = keyOf(path);
+    const key = mark('chemin', path);
     if (!(key in ws) && Object.keys(ws).length >= MAX_ENTRIES_PER_WORKSPACE) return;
-    ws[key] = [st.size, st.mtimeMs, st.ctimeMs, sha256];
+    ws[key] = [st.size, st.mtimeMs, st.ctimeMs, mark('contenu', sha256)];
   }
 
-  forget(workspaceId: string, path: string): void {
+  forget(mark: Mark | null, workspaceId: string, path: string): void {
     this.load();
-    delete this.data[workspaceId]?.[keyOf(path)];
+    if (mark !== null) delete this.data[workspaceId]?.[mark('chemin', path)];
   }
 
   /** Écrit la mémoire, en ne gardant pour cet espace que les chemins encore conservés. Un échec d'écriture n'est jamais bloquant. */
-  flush(workspaceId: string, keep: ReadonlySet<string>): void {
+  flush(mark: Mark | null, workspaceId: string, keep: ReadonlySet<string>): void {
     this.load();
+    if (mark === null) return;
     const ws = this.data[workspaceId];
-    const kept = new Set([...keep].map(keyOf));
+    const kept = new Set([...keep].map((path) => mark('chemin', path)));
     if (ws) for (const key of Object.keys(ws)) if (!kept.has(key)) delete ws[key];
     if (!this.file) return;
     try {
@@ -143,6 +159,7 @@ export function quickInspect(
   opts: { skipDocuments?: SkippedDocuments; withAttachments?: boolean; full?: boolean } = {},
 ): { required: RequiredFile[]; problems: FileProblem[]; toHash: RequiredFile[] } {
   const required = [...requiredFiles(db, opts.skipDocuments), ...(opts.withAttachments ? attachmentFiles(db) : [])];
+  const mark = markOf(db);
   const looked = new Map<string, LookedFile>();
   const problems: FileProblem[] = [];
   const toHash: RequiredFile[] = [];
@@ -154,10 +171,10 @@ export function quickInspect(
     }
     if (state.kind !== 'file') problems.push({ ...file, problem: state.kind });
     else if (file.size !== null && file.size !== state.st.size) problems.push({ ...file, problem: 'altered' });
-    else if (file.sha256 !== null && (opts.full || !verified.matches(workspaceId, file, state.st))) toHash.push(file);
+    else if (file.sha256 !== null && (opts.full || !verified.matches(mark, workspaceId, file, state.st))) toHash.push(file);
   }
   // Rien à relire : la mémoire du poste est tout de même ramenée aux fichiers encore cités (fichiers effacés oubliés).
-  if (toHash.length === 0) verified.flush(workspaceId, new Set(required.map((f) => f.path)));
+  if (toHash.length === 0) verified.flush(markOf(db), workspaceId, new Set(required.map((f) => f.path)));
   return { required, problems, toHash };
 }
 
@@ -277,7 +294,7 @@ async function hashAll(
           const after = lookAtFile(db, directory, file);
           // Retenu seulement si le fichier n'a pas bougé pendant sa lecture et correspond à ce qui est enregistré.
           if (after.kind === 'file' && after.st.size === before.st.size && after.st.mtimeMs === before.st.mtimeMs && sha === file.sha256) {
-            verified.remember(workspaceId, file.path, after.st, sha);
+            verified.remember(markOf(db), workspaceId, file.path, after.st, sha);
           }
         }
       }
@@ -291,7 +308,7 @@ async function hashAll(
       continue;
     }
     if (problem) {
-      verified.forget(workspaceId, file.path);
+      verified.forget(markOf(db), workspaceId, file.path);
       const list = damagedFilesOf(db);
       if (!list.some((p) => p.path === file.path && p.table === file.table)) {
         setDamagedFiles(db, [...list, { ...file, problem }]);
@@ -300,5 +317,5 @@ async function hashAll(
     }
     state.done++;
   }
-  verified.flush(workspaceId, new Set(required.map((f) => f.path)));
+  verified.flush(markOf(db), workspaceId, new Set(required.map((f) => f.path)));
 }

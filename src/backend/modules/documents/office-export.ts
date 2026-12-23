@@ -3,8 +3,7 @@
  * D-288 (Doc-C, ajout) : copie à l'identique d'une version de tout format, sans convertisseur (`identicalVersionCopy`,
  * `exportVersionCopy`).
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from '../../util/fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from '../../util/fs';
 import { extname, join } from 'node:path';
 import type { ApiParams, ApiParsedParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -21,6 +20,7 @@ import { withOutboundSource } from './pptx-outbound';
 import { readerFor } from './readers';
 import type { Documents } from './on-shares';
 import { exportXlsbValues, XLSB_LIMITS, XLSB_WARNINGS, type XlsbExportResult } from './xlsb';
+import { temporaryFolder } from '../../util/private-dir';
 
 export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiParams<'documents.exportOfficeFile'>): Promise<ApiResult<'documents.exportOfficeFile'>> {
   const session = ctx.requireSession();
@@ -83,7 +83,7 @@ export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiP
     const stream = root.children.find((entry) => entry.type === 'stream' && entry.name === format.stream);
     if (!stream || stream.read().length === 0) throw new PosError('VALIDATION', `Export ${format.label} : le résultat ne contient pas le document attendu ; rien n’a été écrit.`);
   } else {
-    const dir = mkdtempSync(join(tmpdir(), 'project-os-export-dessin-'));
+    const dir = temporaryFolder('project-os-export-dessin-');
     try {
       const file = join(dir, `dessin.${p.format}`);
       writeFileSync(file, bytes, { mode: 0o600 });

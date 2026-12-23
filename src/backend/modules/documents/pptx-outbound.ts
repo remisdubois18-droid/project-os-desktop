@@ -21,8 +21,7 @@
  *
  * Limite : une partie binaire incorporée (classeur d'un graphique, objet OLE) n'est pas nettoyée.
  */
-import { lstatSync, mkdtempSync } from '../../util/fs';
-import { tmpdir } from 'node:os';
+import { lstatSync } from '../../util/fs';
 import { extname, join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isOutboundPresentation, OUTBOUND_PRESENTATION_FORMATS, rawXmlHasMarker, stripOutboundMarkers } from '../../../core/documents/pptx-outbound';
@@ -30,6 +29,7 @@ import { serializeXml } from '../../../core/documents/xml';
 import { runInWorkDirectory } from '../../util/files';
 import { ZipReader } from '../../util/zip';
 import { decodeXmlPart, encodeLike, isRelsPart, isToolCapacityError, ooxmlXmlParts, PACKAGE_EXPANDED_MAX_BYTES, parsePart, readEntries, writeEntries, type Entry } from './package';
+import { temporaryFolder } from '../../util/private-dir';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const WORK_PREFIX = 'project-os-sortie-';
@@ -223,7 +223,7 @@ export async function withOutboundSource<T>(source: { path: string; fileName: st
   if (markedParts(source.path, what).length === 0) return task(source.path);
   const entries = cleanedEntries(entriesOf(source.path, what), what);
   const { value, leftover } = await runInWorkDirectory(
-    mkdtempSync(join(tmpdir(), WORK_PREFIX)),
+    temporaryFolder(WORK_PREFIX),
     async (dir) => {
       // Même extension que la source : le convertisseur choisit son filtre d'après elle.
       const copy = join(dir, `presentation${extname(source.path).toLowerCase()}`);

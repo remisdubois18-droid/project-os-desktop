@@ -28,12 +28,11 @@ import { previewTooLarge } from './package';
 import { activeContentOf, activeContentOfReceived, openingZone } from './origin-mark';
 import { INTERNET_ZONE } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { mkdtempSync, rmSync, writeFileSync } from '../../util/fs';
+import { rmSync, writeFileSync } from '../../util/fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { printHtml } from '../../../core/documents/print-html';
 import { checkFileName } from './export-board';
 import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { keptDocument, originalContents } from '../../workspace/document-contents';
 import { documentPath } from '../../workspace/integrity';
@@ -50,6 +49,7 @@ import { exportPortfolio } from './bao16-portfolio';
 import { attachFolderSources, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
+import { temporaryFolder } from '../../util/private-dir';
 
 /**
  * CR-MODELE (point 7) : rendu d'un compte rendu avec un modèle de l'organisation. Ordre : modèle contrôlé (marque, format,
@@ -65,7 +65,7 @@ function minutesRenderService(session: WorkspaceSession): MinutesRenderService {
       const meeting = await readMeeting(p.meetingId);
       const native = await documents.renderMinutesNative(checked, meeting, p.version);
       if (p.format !== 'pdf') return native;
-      const dir = mkdtempSync(join(tmpdir(), 'project-os-compte-rendu-pdf-'));
+      const dir = temporaryFolder('project-os-compte-rendu-pdf-');
       try {
         const fileName = `compte-rendu.${native.extension}`;
         const path = join(dir, fileName);

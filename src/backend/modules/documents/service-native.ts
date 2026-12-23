@@ -1,8 +1,7 @@
 /**
  * Documents — édition native des documents Word, PowerPoint et Excel et leurs exports (US-053).
  */
-import { mkdtempSync, rmSync, statSync, writeFileSync } from '../../util/fs';
-import { tmpdir } from 'node:os';
+import { rmSync, statSync, writeFileSync } from '../../util/fs';
 import { extname, join } from 'node:path';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
@@ -21,6 +20,7 @@ import { entryByPartName } from './package';
 import { DOCUMENT_ENTITY, NATIVE_DOCUMENT_MAIN, NATIVE_OFFICE, type VersionPlan, nativeFormatRefusal } from './service-support';
 import { removeQuietly, removeTemp } from './copy-io';
 import { DocumentSync } from './service-sync';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Couche de l'édition native du service des documents (voir `service.ts`). */
 export abstract class DocumentNative extends DocumentSync {
@@ -260,7 +260,7 @@ export abstract class DocumentNative extends DocumentSync {
    * copie temporaire qui porte l'extension de la version (D-288, Doc-G : `.docx`, `.pptx` ou `.xlsx`).
    */
   protected nativeText(content: Buffer, ext: string): string {
-    const dir = mkdtempSync(join(tmpdir(), 'pos-natif-'));
+    const dir = temporaryFolder('pos-natif-');
     try {
       const file = join(dir, `version${ext}`);
       writeFileSync(file, content);

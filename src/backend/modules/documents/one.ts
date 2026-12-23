@@ -1,5 +1,5 @@
 /** Lecteur ONE facultatif : composant épinglé, octets stables et protocole commun fermé. */
-import { chmodSync, existsSync, lstatSync, mkdtempSync, opendirSync, rmSync, writeFileSync } from '../../util/fs';
+import { chmodSync, existsSync, lstatSync, opendirSync, rmSync, writeFileSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import {
@@ -17,6 +17,7 @@ import { buildOneIsolationPlan, inspectOneSandbox, isSandboxExecFailure, isSandb
 import type { PreparedPieceContent } from './service-support';
 import { ONE_WASM_FILE, oneWasmModuleProblem, runOneWasm } from '../../util/one-wasm-host';
 import { plural } from '../../../core/domain/text';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Injecté au build depuis les composants préparés ; absent seulement dans les essais TypeScript directs. */
 declare const __PROJECT_OS_ONE_MANIFEST_PINS__: Readonly<Record<string, string>> | undefined;
@@ -201,7 +202,7 @@ async function wasmCommand(component: Component, mode: OneSandboxMode, bytes?: B
 async function withComponent<T>(component: Component, fn: (run: Runner) => Promise<T>): Promise<T> {
   if (component.kind === 'wasm') return fn((mode, bytes) => wasmCommand(component, mode, bytes));
   const sandbox = sandboxRuntime();
-  const directory = mkdtempSync(join(tmpdir(), 'project-os-one-'));
+  const directory = temporaryFolder('project-os-one-');
   try {
     chmodSync(directory, 0o700);
     const executable = join(directory, 'project-os-one');
