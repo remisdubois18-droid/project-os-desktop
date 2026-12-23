@@ -103,7 +103,7 @@ fonctionne sans réseau.
   nombre de fichiers. Quatre limites :
   - un ancien fichier modifié ou abîmé reste tel quel, à sa place, et paraît dans « Fichiers à vérifier » ;
   - avec un dossier des documents commun, les versions qui y sont rangées restent lisibles par toute personne qui a accès à ce dossier ;
-  - dans un Espace de travail **sans mot de passe**, la clé se lit dans l’Espace de travail : ces fichiers ne sont protégés que par les droits du dossier ;
+  - dans un Espace de travail **sans mot de passe**, la clé est gardée sur ce poste : toute personne qui ouvre votre session peut lire ces fichiers ;
   - effacer un ancien fichier ne nettoie pas le disque : seul le chiffrement du disque (BitLocker) couvre les traces qui restent.
 - **Fichiers gardés sans usage.** Un fichier gardé que plus rien ne cite n’est jamais supprimé tout seul. Cela arrive après un arrêt brutal,
   ou quand le dossier de l’Espace de travail a été remis à un état plus ancien, par OneDrive par exemple : le travail fait depuis est encore là. La page **Sauvegarde**,

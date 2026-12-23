@@ -32,7 +32,7 @@ beforeAll(async () => {
 }, 240_000);
 afterAll(() => kit?.env.cleanup());
 
-const NAMES = /Déménagement|Paul|Marie|Léa|Espace de travail de/;
+const NAMES = /Déménagement|Paul|Marie|Léa|Espace de (?!travail)/;
 let n = 0;
 const copyOf = (src: string): string => plant(kit, `20261030-copie-${++n}-aaaaaaaa.posprojet`, readFileSync(src));
 
