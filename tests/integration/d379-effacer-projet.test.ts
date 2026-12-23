@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { fichierGarde } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -104,8 +105,11 @@ describe('D-379 : effacer définitivement un projet supprimé', () => {
   it('efface tout le projet : base, fichiers, recherche, code libéré, Journal sans trou, protections rétablies', async () => {
     const { keep, kept, p, A, B, meeting, report } = await richProject();
     const ids = [p.id, A.id, B.id, meeting.id, report.id];
-    const files = db().all<{ p: string }>('SELECT relative_path AS p FROM card_files UNION ALL SELECT relative_path FROM meeting_attachments UNION ALL SELECT stored_path FROM import_batches').map((r) => r.p);
-    expect(files).toHaveLength(3);
+    const files = db().all<{ p: string }>('SELECT relative_path AS p FROM card_files UNION ALL SELECT relative_path FROM meeting_attachments').map((r) => r.p);
+    expect(files).toHaveLength(2);
+    // Fichier importé : gardé chiffré, sous son empreinte (D-500).
+    const imported = fichierGarde(app.requireSession(), db().get<{ h: string }>('SELECT file_sha256 AS h FROM import_batches')!.h);
+    expect(existsSync(imported)).toBe(true);
     for (const f of files) expect(existsSync(join(dir, ...f.split('/'))), f).toBe(true);
     // Avant : le projet est cité par de nombreuses tables (sinon l'essai ne prouve rien).
     const before = new Set(residue([...ids, 'Zorglub']).map((r) => r.split('.')[0]));
@@ -132,6 +136,7 @@ describe('D-379 : effacer définitivement un projet supprimé', () => {
     // Base : aucun texte ni aucun identifiant du projet, nulle part.
     expect(residue([...ids, 'Zorglub', 'ZRG'])).toEqual([]);
     // Fichiers : partis, dossiers des objets compris.
+    expect(existsSync(imported)).toBe(false);
     for (const f of files) expect(existsSync(join(dir, ...f.split('/'))), f).toBe(false);
     expect(existsSync(join(dir, 'files', 'cards', A.id))).toBe(false);
     expect(existsSync(join(dir, 'files', 'meetings', meeting.id))).toBe(false);

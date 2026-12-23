@@ -1,7 +1,7 @@
 # Contenus gardés par l'application dans l'Espace de travail
 
 Format des fichiers de `files/.contents/` (D-500). Choix et mesures : [MAGASIN_CHIFFRE.md](../conception/MAGASIN_CHIFFRE.md). Code :
-`src/backend/content-store/sealed-content.ts`, `src/backend/workspace/contents-key.ts`, `src/backend/workspace/stored-contents.ts`.
+`src/backend/content-store/sealed-content.ts` et `sealed-stream.ts`, `src/backend/workspace/contents-key.ts`, `src/backend/workspace/stored-contents.ts`.
 
 ## Clé
 
@@ -62,6 +62,38 @@ Ce qui se voit sans la clé : le nombre de fichiers, leur taille et leur date.
 - Dossier commun réglé (D-33) : les nouveaux fichiers des projets sans dossier propre, et les modèles, y vont en clair.
 - `keepContent` range un contenu dans la transaction qui le cite. Annulée, elle ne laisse que ce qui était déjà là.
 
+## Son des réunions et fichiers importés
+
+- Comme pour un document, la base garde le chemin d'avant (`file_path`, `stored_path`), qui est le nom du fichier dans une sauvegarde. Le fichier est
+  dans le magasin, sous son empreinte. Un son se lit par `soundPath` (`workspace/sound-file.ts`).
+- Un gros fichier (son importé, son du micro) est rangé avant la transaction qui le cite, en rendant la main (`take`, `takeCapture`), puis cité par
+  `citeTaken`. Refusée, elle retire le contenu, sauf s'il était déjà là. Un arrêt brutal entre les deux laisse un fichier que rien ne cite, montré à la page Sauvegarde.
+- Le moteur de transcription du poste reçoit un fichier WAV dans le dossier privé, jamais dans l'Espace de travail.
+- Un import sans empreinte notée (très ancien) reste en clair, à sa place.
+
+### Son en cours d'enregistrement
+
+`files/recordings/<réunion>/<capture>-….webm.project-os-partial` : sa taille et son empreinte ne sont connues qu'à la fin. Une première ligne en
+JSON, en clair, puis un morceau chiffré par envoi du micro, vidé sur le disque avant d'être acquitté.
+
+| Champ de la première ligne | Contenu |
+|---|---|
+| `format`, `formatVersion` | `project-os/workspace-stream`, 1 |
+| `keyId`, `salt`, `cipher` | comme plus haut |
+
+Chaque morceau : longueur du chiffré (4 octets), numéro (4 octets), puis le chiffré et son étiquette de 16 octets. La clé vient de celle du
+magasin, avec le sel, liée à la première ligne. Le numéro sert de nonce et ne sert qu'une fois : une écriture refusée (disque plein) est effacée du
+fichier, et son numéro ne resservira pas.
+
+- **Arrêt normal** : le fichier est relu en entier, son empreinte comparée à celle de ce qui a été reçu, puis le contenu est rangé, l'enregistrement
+  inscrit, et ce fichier retiré. Différente : rien n'est inscrit, la capture reste à reprendre.
+- **Arrêt brutal, morceau coupé ou abîmé** : seul ce morceau est perdu. Le suivant est cherché, et reconnu à son numéro et à son étiquette. Un
+  lecteur de sons saute le trou (essayé avec Chromium : une seconde perdue sur vingt). L'enregistrement et le Journal disent combien manque.
+- **Premier morceau abîmé** : il décrit le son, aucun lecteur n'ouvre le reste sans lui. La reprise est refusée, et rien n'est effacé.
+- Des morceaux entiers retirés du fichier pendant que l'application était arrêtée ne se voient qu'à la taille notée dans la base.
+- Un fichier en clair laissé par une version d'avant (il commence comme un son WebM ou Ogg) se reprend ou se supprime. D'ici là, il reste en clair.
+- Une sauvegarde faite pendant un enregistrement emporte ce fichier tel quel. Il se relit après la restauration : la clé est dans la base.
+
 ## Passage des fichiers déjà là
 
 `ExistingFilesSeal` (`workspace/seal-existing.ts`), à chaque ouverture, en arrière-plan, après le contrôle de fond des fichiers. Pour chaque
@@ -90,7 +122,8 @@ celle du magasin. Le fichier d'avant est effacé à l'ouverture, donc tout est r
 ## À qui sert un contenu
 
 `stored_contents` : empreinte, usage, propriétaire, taille. Des déclencheurs des tables `card_files`,
-`meeting_attachments`, `document_versions`, `document_template_versions` et `project_files_aside` (fichiers d'une suite mise de côté à la
+`meeting_attachments`, `document_versions`, `document_template_versions`, `recordings` (tant que le son n'est pas supprimé), `import_batches` et `project_files_aside` (fichiers d'une suite mise de côté à la
 reprise d'un projet) la tiennent. L'empreinte d'un fichier d'origine n'est que dans
 l'événement de son import : c'est lui qui le cite, tant que la version existe.
-Un contenu n'est retiré que si cette table et toutes les colonnes d'empreinte de la base ne le citent plus.
+Un contenu n'est retiré que si cette table et toutes les colonnes d'empreinte de la base ne le citent plus. Une seule exception écrite
+(`RELEASED_BY`) : la fiche d'un son supprimé garde son empreinte, mais ne le retient plus.

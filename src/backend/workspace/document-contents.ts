@@ -1,10 +1,11 @@
 /**
- * Où vivent les anciennes versions des documents, les fichiers d'origine gardés avec elles et les fichiers des modèles (D-500).
+ * Où vivent les anciennes versions des documents, les fichiers d'origine gardés avec elles, les fichiers des modèles, le son des réunions et
+ * les fichiers importés (D-500).
  *
  * Ils sont rangés dans le magasin chiffré (`kept-contents.ts`). Exception : quand un « Dossier des documents » commun est réglé sur ce
  * poste, ceux des projets sans dossier propre, et les modèles, restent en clair dans ce dossier, que d'autres postes lisent (D-33).
  *
- * La base garde le chemin d'avant (`relative_path`) : c'est le nom du fichier dans une sauvegarde et dans le dossier commun. Un fichier se
+ * La base garde le chemin d'avant (`relative_path`, `file_path`, `stored_path`) : c'est le nom du fichier dans une sauvegarde et dans le dossier commun. Un fichier se
  * lit par `keptDocument` : dans le magasin s'il y est, sinon en clair à sa place.
  */
 import { basename, extname } from 'node:path';
@@ -16,6 +17,10 @@ import { STORED_CONTENTS_TABLE } from './stored-contents';
 
 /** Usages de la table des contenus tenus par les documents. */
 export const DOCUMENT_USES = { version: 'document_version', template: 'template_version', original: 'document_original' } as const;
+/** Les autres usages dont chaque ligne donne son nom au fichier : son d'une réunion, fichier source d'un import. */
+export const STATION_USES = { recording: 'recording', imported: 'imported_file' } as const;
+/** Tables dont chaque ligne cite un fichier que le magasin garde. */
+export const STORED_TABLES: readonly string[] = ['document_versions', 'document_template_versions', 'recordings', 'import_batches'];
 
 export interface DocumentContent {
   /** Chemin d'avant, relatif à l'Espace de travail. */
@@ -62,8 +67,16 @@ export function originalContents(db: Db, versionId?: string): DocumentContent[] 
     .map((o) => ({ rel: originalRel(o.documentId, o.versionId, o.fileName), sha256: o.sha256 }));
 }
 
-/** Tous les fichiers que la base cite : versions, modèles, fichiers d'origine. Une base d'avant n'a pas la table des derniers. */
+/** Tous les fichiers de documents que la base cite : versions, modèles, fichiers d'origine. Une base d'avant n'a pas la table des derniers. */
 export function documentContents(db: Db): (DocumentContent & { original: boolean })[] {
   const files = ['document_versions', 'document_template_versions'].flatMap((table) => (has(db, table) ? db.all<DocumentContent>(`SELECT relative_path AS rel, sha256 FROM ${table}`) : []));
   return [...files.map((f) => ({ ...f, original: false })), ...originalContents(db).map((o) => ({ ...o, original: true }))];
+}
+
+/** Sons des réunions et fichiers sources des imports que la base garde. Un son supprimé n'en est plus un ; un import sans empreinte notée reste en clair. */
+export function stationContents(db: Db): DocumentContent[] {
+  return [
+    ...(has(db, 'recordings') ? db.all<DocumentContent>("SELECT file_path AS rel, sha256 FROM recordings WHERE audio_deleted_at IS NULL AND file_path <> ''") : []),
+    ...(has(db, 'import_batches') ? db.all<DocumentContent>('SELECT stored_path AS rel, file_sha256 AS sha256 FROM import_batches WHERE stored_path IS NOT NULL AND file_sha256 IS NOT NULL') : []),
+  ];
 }

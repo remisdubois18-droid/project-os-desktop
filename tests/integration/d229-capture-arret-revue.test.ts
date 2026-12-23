@@ -1,16 +1,15 @@
 /**
  * D229-CAPTURE-ARRET, suite de la revue adverse (UC-30 ; R-31 : reprise sans perte, et rien gardé après un retrait
  * d'accord). Essais écrits par le relecteur de la tranche et repris par ORCH :
- * - R1 : la reprise d'une capture interrompue (`recordings.recoverCapture`) avait le défaut de l'arrêt : une fermeture de
- *   l'espace pendant le calcul de l'empreinte du partiel publiait puis effaçait le fichier ;
- * - R2, R3 : le partiel encore là après la publication (lien physique resté quand son retrait échoue, par exemple tenu par
- *   un antivirus sous Windows) : le renommage de retour échoue ; le nom final seul est alors retiré, le son reste sous le
- *   nom partiel (reprise possible, ou purge si l'accord est retiré) ;
+ * - R1 : la reprise d'une capture interrompue (`recordings.recoverCapture`) supporte, comme l'arrêt, une fermeture de
+ *   l'espace pendant que le son est rangé dans le magasin (D-500) ;
+ * - R2, R3 : le son en cours encore là après son rangement (retrait raté, par exemple tenu par un antivirus sous
+ *   Windows) : il part à l'ouverture suivante, et l'enregistrement se lit toujours ; effacé avec le son s'il l'est avant ;
  * - R4 : échec de la transaction, espace ouvert : partiel rendu, reprise dans la même session, compté une fois ;
  * - R5 : retrait de l'accord par l'API pendant la finalisation, puis fermeture : rien ne reste.
  * Le reste de l'en-tête est celui de `d229-capture-arret.test.ts`.
  */
-import { appendFileSync, existsSync, linkSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -18,6 +17,8 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import type { SqliteDb } from '../../src/backend/db/sqlite';
 import { openWorkspaceDb } from '../helpers/backend';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { retryAudioPurges } from '../../src/backend/modules/recordings/purge';
+import { octetsDuSon } from '../helpers/magasin';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
 
@@ -100,20 +101,6 @@ function filesOf(meetingId: string, captureId: string): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith(captureId)).sort() : [];
 }
 
-/** Retrait d'accord inscrit directement dans la base (sans attendre la file de la capture, comme LM3-3). */
-function withdrawDirectly(meetingId: string): void {
-  app
-    .requireSession()
-    .db.run(
-      "INSERT INTO recording_consents (id, meeting_id, project_id, kind, decision, participants_informed, notice, note, data_sent, at, by_name) VALUES ('retrait-arret', ?, ?, 'recording', 'withdrawn', 1, NULL, NULL, '[]', ?, 'Testeur')",
-      meetingId,
-      projectId,
-      '2026-10-01T09:00:00.000Z',
-    );
-}
-
-
-
 const dirOf = (meetingId: string) => join(wsDir, 'files', 'recordings', meetingId);
 
 describe('D229-CAPTURE-ARRET — revue adverse (R1 à R5)', () => {
@@ -121,15 +108,14 @@ describe('D229-CAPTURE-ARRET — revue adverse (R1 à R5)', () => {
     const meetingId = await meetingWithConsent('Comité');
     const { captureId, first } = await captureWith300(meetingId);
     await app.call('workspace.close');
-    // partiel grossi sur le disque (≈ 24 Mo) pour que l'empreinte prenne plusieurs tours de boucle
-    const partial = join(dirOf(meetingId), filesOf(meetingId, captureId)[0]!);
+    // son de 24 Mo, en clair comme celui d'une version d'avant D-500 : le ranger prend plusieurs tours de boucle
     const extra = Buffer.alloc(24 * 1024 * 1024, 7);
-    appendFileSync(partial, extra);
+    writeFileSync(join(dirOf(meetingId), filesOf(meetingId, captureId)[0]!), Buffer.concat([first, extra]));
     const expected = Buffer.concat([Buffer.from(first), extra]);
     await app.call('workspace.open', { directory: wsDir });
     const st = await app.call('recordings.meeting', { meetingId });
     expect(st.captures[0]).toMatchObject({ status: 'interrupted', keepable: true });
-    // crochet : le portail du micro (injecté au service) ; désarmé juste avant la publication du partiel
+    // crochet : le portail du micro (injecté au service) ; désarmé juste avant le rangement du son
     const gate = app.microphone as unknown as { disarmMicrophone(id: string): void };
     const orig = gate.disarmMicrophone.bind(gate);
     let armedOnce = false;
@@ -150,50 +136,40 @@ describe('D229-CAPTURE-ARRET — revue adverse (R1 à R5)', () => {
     console.log('R1 seconde reprise :', again);
     const recordings = (await app.call('recordings.meeting', { meetingId })).recordings;
     expect(recordings).toHaveLength(1);
-    const row = app.requireSession().db.get<{ file_path: string }>('SELECT file_path FROM recordings WHERE id = ?', recordings[0]!.id)!;
-    expect(Buffer.compare(readFileSync(join(wsDir, row.file_path)), expected)).toBe(0);
+    expect(octetsDuSon(app, recordings[0]!.id)!.equals(expected)).toBe(true);
+    expect(res).toMatch(/^refus/); // la fermeture a bien eu lieu pendant la reprise
+    expect(filesOf(meetingId, captureId)).toEqual([]);
   }, 60000);
 
-  it('R2 partiel resté après la publication (retrait du partiel raté, hard link) puis fermeture pendant l’arrêt : reprise possible', async () => {
-    const meetingId = await meetingWithConsent('Comité');
+  /** Arrêt réussi, puis le son en cours remis à sa place, comme si un autre programme l'avait retenu. */
+  async function stoppedWithPartialLeft(meetingId: string): Promise<{ captureId: string; recordingId: string; first: Uint8Array }> {
     const { captureId, first } = await captureWith300(meetingId);
-    const w = writerOf(captureId);
-    const finish = w.finish.bind(w);
-    w.finish = async () => {
-      const done = await finish();
-      const fin = join(dirOf(meetingId), filesOf(meetingId, captureId)[0]!);
-      linkSync(fin, `${fin}.project-os-partial`); // simule removeQuietly(partiel) en échec (Windows : fichier tenu)
-      await app.call('workspace.close');
-      return done;
-    };
-    await expect(app.call('recordings.stopCapture', { captureId })).rejects.toThrow();
-    console.log('R2 fichiers après la fermeture :', filesOf(meetingId, captureId));
+    const partial = join(dirOf(meetingId), filesOf(meetingId, captureId)[0]!);
+    const bytes = readFileSync(partial);
+    const rec = await app.call('recordings.stopCapture', { captureId });
+    expect(filesOf(meetingId, captureId)).toEqual([]);
+    writeFileSync(partial, bytes);
+    return { captureId, recordingId: rec.id, first };
+  }
+
+  it('R2 son en cours resté après son rangement : retiré à l’ouverture suivante, l’enregistrement se lit toujours', async () => {
+    const meetingId = await meetingWithConsent('Comité');
+    const { captureId, recordingId, first } = await stoppedWithPartialLeft(meetingId);
+    await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
-    console.log('R2 capture :', JSON.stringify((await app.call('recordings.meeting', { meetingId })).captures));
-    const res = await app.call('recordings.recoverCapture', { captureId, keep: true }).then(() => 'ok', (e: Error) => `refus: ${e.message}`);
-    console.log('R2 reprise :', res, 'fichiers :', filesOf(meetingId, captureId));
-    expect(res).toBe('ok');
-    void first;
+    expect(filesOf(meetingId, captureId)).toEqual([]);
+    expect(octetsDuSon(app, recordingId)).toEqual(Buffer.from(first));
   });
 
-  it('R3 idem R2 mais accord retiré avant la fermeture : à la réouverture, aucun fichier audio ne doit rester (R-31)', async () => {
+  it('R3 idem R2, mais le son de l’enregistrement est effacé avant : le son en cours part avec lui', async () => {
     const meetingId = await meetingWithConsent('Comité');
-    const { captureId } = await captureWith300(meetingId);
-    const w = writerOf(captureId);
-    const finish = w.finish.bind(w);
-    w.finish = async () => {
-      const done = await finish();
-      const fin = join(dirOf(meetingId), filesOf(meetingId, captureId)[0]!);
-      linkSync(fin, `${fin}.project-os-partial`);
-      withdrawDirectly(meetingId);
-      await app.call('workspace.close');
-      return done;
-    };
-    await expect(app.call('recordings.stopCapture', { captureId })).rejects.toThrow();
-    await app.call('workspace.open', { directory: wsDir });
-    const st = await app.call('recordings.meeting', { meetingId });
-    console.log('R3 capture :', JSON.stringify(st.captures.map((c) => c.status)), 'fichiers restants :', filesOf(meetingId, captureId));
+    const { captureId, recordingId } = await stoppedWithPartialLeft(meetingId);
+    const s = app.requireSession();
+    s.db.run('UPDATE recordings SET audio_deleted_at = ? WHERE id = ?', s.now(), recordingId);
+    s.db.run('INSERT INTO recording_audio_purges (recording_id, requested_at) VALUES (?, ?)', recordingId, s.now());
+    retryAudioPurges(s);
     expect(filesOf(meetingId, captureId)).toEqual([]);
+    expect(octetsDuSon(app, recordingId)).toBeNull();
   });
 
   it('R4 échec de transaction espace OUVERT (base verrouillée par une autre connexion) : partiel rendu, reprise dans la même session, compté une fois', async () => {
@@ -221,8 +197,7 @@ describe('D229-CAPTURE-ARRET — revue adverse (R1 à R5)', () => {
     expect(await app.call('recordings.recoverCapture', { captureId, keep: true })).toMatchObject({ status: 'recovered' });
     const recs = (await app.call('recordings.meeting', { meetingId })).recordings;
     expect(recs).toHaveLength(1);
-    const row = app.requireSession().db.get<{ file_path: string }>('SELECT file_path FROM recordings WHERE id = ?', recs[0]!.id)!;
-    expect(Buffer.compare(readFileSync(join(wsDir, row.file_path)), Buffer.from(first))).toBe(0);
+    expect(octetsDuSon(app, recs[0]!.id)).toEqual(Buffer.from(first));
     // deuxième arrêt / reprise : refusés, pas de double compte
     await expect(app.call('recordings.stopCapture', { captureId })).rejects.toThrow();
     await expect(app.call('recordings.recoverCapture', { captureId, keep: true })).rejects.toThrow();

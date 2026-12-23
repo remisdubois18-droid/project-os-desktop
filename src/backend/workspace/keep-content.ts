@@ -1,5 +1,6 @@
-/** Ranger un contenu de document dans le magasin chiffré, ou l'en retirer, avec le geste qui le cite (D-500). */
-import { keptContentsOf, removeUnusedContent } from './kept-contents';
+/** Ranger un contenu dans le magasin chiffré, ou l'en retirer, avec le geste qui le cite (D-500). */
+import { PosError } from '../../core/contracts/errors';
+import { keptContentsOf, removeUnusedContent, type TakenContent } from './kept-contents';
 import type { WorkspaceSession } from './session';
 import { afterGesture } from './share-run';
 
@@ -20,4 +21,16 @@ export function dropIfUnused(s: WorkspaceSession, sha256: string): void {
       /* il reste, sans que rien le cite : montré avec les autres fichiers de ce genre */
     }
   });
+}
+
+/** `cite` mène la transaction qui cite un contenu rangé avant elle (`KeptContents.take`). Refusée, il part, sauf s'il y était déjà. */
+export function citeTaken<T>(s: WorkspaceSession, content: TakenContent, cite: () => T): T {
+  try {
+    // Le même contenu a pu être effacé entre-temps par un autre geste.
+    if (!s.isClosed && !keptContentsOf(s.db)!.holds(content.sha256)) throw new PosError('CONFLICT', 'Le même fichier vient d’être effacé de l’application : rien n’est enregistré. Recommencez.');
+    return cite();
+  } finally {
+    // Refusée ici, ou plus tard avec le lot qui la contient.
+    if (content.added) dropIfUnused(s, content.sha256);
+  }
 }

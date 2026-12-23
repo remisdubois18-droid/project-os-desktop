@@ -517,6 +517,12 @@ function keepFiles({ session, modules, plan, projectId }: WriteInput): void {
         if (value !== null) keepValueAside(db, projectId, { table: t.name, column }, String(id), value, session.now());
       }
     }
+    if (t.name === 'import_batches') {
+      for (const [id] of t.retire) {
+        const row = db.get<{ path: string; sha256: string }>('SELECT stored_path AS path, file_sha256 AS sha256 FROM import_batches WHERE id = ? AND stored_path IS NOT NULL AND file_sha256 IS NOT NULL', id!);
+        if (row) keepFileAside(db, projectId, { ...row, origin: null }, session.now());
+      }
+    }
     if (!FILE_TABLES.some((name) => name === t.name)) continue;
     for (const key of t.retire) {
       const row = db.get<{ path: string; sha256: string } & Record<string, Value>>(`SELECT *, relative_path AS path FROM ${q(t.name)} WHERE ${t.key.map((c) => `${q(c)} IS ?`).join(' AND ')}`, ...key);
