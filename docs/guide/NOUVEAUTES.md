@@ -603,6 +603,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Vous pouvez travailler ou fermer pendant ce temps. Le Journal le note à la fin.
 - Page Sauvegarde, sous « Autres gestes » : « Fichiers gardés sans usage » montre les fichiers chiffrés que plus rien ne cite. Project OS ne les
   supprime jamais seul : vous le faites avec « Supprimer… ».
+- Après une restauration, si l’ouverture de l’espace est d’abord refusée, la fenêtre demande ensuite son mot de passe et montre où le saisir.
 
 ## 0.9.0
 
