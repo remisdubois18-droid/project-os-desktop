@@ -12,6 +12,7 @@ export const COPY_HELP = [
   'Pour la rouvrir, il faut cet Espace de travail, ou la feuille imprimée de sa clé de secours. Un projet partagé s’ouvre aussi avec son mot de passe.',
   'Une personne qui a seulement accès au dossier ne peut pas la lire. Pour la partager, choisissez « Partager ce projet… ».',
   'Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.',
+  'Les anciennes versions des documents y sont aussi, chacune dans un fichier à part. Elles ne se lisent pas non plus sans Project OS.',
   'Elle se met à jour deux minutes après votre dernier changement, quand vous quittez le projet et quand vous fermez Project OS. Les trois dernières sont gardées.',
   'Sur un autre ordinateur, choisissez « Ouvrir le projet d’un dossier… », à l’accueil ou dans « Projets ». Continuez aussi à faire des sauvegardes.',
 ];
@@ -33,6 +34,16 @@ export function copyLine(c: ProjectCopyState, date: (iso: string) => string): st
   // L'avis sur le fichier de clé est montré juste dessous : ne pas le dire deux fois.
   if (c.status === 'waiting') return `En attente. ${c.keyRefusal === null || c.waiting!.cause !== 'key' ? `${waitLine(c.waiting!)} ` : ''}${last}`;
   return 'Aucune copie du projet n’est encore dans ce dossier. La première se fera bientôt.';
+}
+
+/** Versions enregistrées des documents, la dernière comprise : `null` tant qu'il n'y en a pas. */
+export function versionsLine({ versions: { total, left, unfit, absent } }: ProjectCopyState): string | null {
+  if (total === 0) return null;
+  const bad = unfit === 0 ? '' : ` ${unfit === 1 ? 'Une n’a' : `${unfit} n’ont`} pas pu être relue${unfit > 1 ? 's' : ''} : Project OS réessaiera.`;
+  const nowhere = absent === 0 ? '' : ` ${absent === 1 ? 'Une n’est' : `${absent} ne sont`} pas sur cet ordinateur : ${absent === 1 ? 'elle est peut-être restée' : 'elles sont peut-être restées'} dans le dossier des documents ou sur un autre.`;
+  const there = total - left - unfit - absent;
+  if (there === total) return total === 1 ? 'La version enregistrée du document est aussi dans ce dossier.' : `Les ${total} versions enregistrées des documents sont aussi dans ce dossier.`;
+  return `Versions enregistrées des documents : ${there} sur ${total} contrôlée${there > 1 ? 's' : ''} dans ce dossier.${left > 0 ? ' Les autres suivent peu à peu.' : ''}${bad}${nowhere}`;
 }
 
 export const LATE = 'Vos changements ne sont plus copiés dans ce dossier depuis plusieurs jours. Ils sont bien enregistrés dans l’Espace de travail.';
