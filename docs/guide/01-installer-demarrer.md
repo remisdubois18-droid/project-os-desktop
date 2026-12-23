@@ -67,7 +67,7 @@ demandé, sauf si vous avez coché **Se souvenir sur ce poste**. La case **Affic
 tapez. Après un mot de passe refusé, **Mot de passe oublié ?** explique quoi faire : personne ne peut retrouver ce mot de
 passe, ni l’application ni le service informatique. Si l’espace a une **clé de secours**, cette aide est proposée d’emblée :
 cliquez **J’ai ma clé de secours** et recopiez les mots de la feuille. Sinon, vérifiez les majuscules et la langue du clavier, ou restaurez une
-sauvegarde dont vous connaissez le mot de passe (**Restaurer une sauvegarde…**). Au cinquième essai refusé, cette aide
+sauvegarde (**Restaurer une sauvegarde…**) avec son mot de passe, ou avec la clé de secours si elle a été faite après sa création. Au cinquième essai refusé, cette aide
 s’ouvre d’elle-même.
 
 Les messages de l’application s’affichent en notifications, en bas à droite. Une erreur reste ouverte jusqu’à ce que
