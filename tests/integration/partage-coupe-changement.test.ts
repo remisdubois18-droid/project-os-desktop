@@ -13,7 +13,6 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
-import { launchHere } from '../../src/backend/shared/runner';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -32,6 +31,7 @@ const regler = (folderPath: string | null) => app.call('documents.setFolder', { 
 const regle = async () => (await app.call('documents.getFolder', {})).folder;
 const produire = (title: string) => app.call('documents.generate', { projectId, templateId, title });
 const fichiers = (dir: string) => (readdirSync(dir, { recursive: true }) as string[]).filter((f) => /\.odt$/.test(f)).sort();
+let muet: PartageMuet | null = null;
 
 beforeEach(async () => {
   env = testEnv();
@@ -55,7 +55,8 @@ afterEach(() => {
   Object.assign(SHARED_FOLDER_RULES, regles);
   retablirPartage();
   env.cleanup();
-  sharedFolders.useProgram(launchHere);
+  muet?.retire();
+  muet = null;
 });
 
 describe('changement du dossier des documents', () => {
@@ -79,8 +80,9 @@ describe('changement du dossier des documents', () => {
     ['le nouveau dossier', () => b],
   ])('%s se tait pendant la copie : dit, réglage gardé, puis le même changement réussit', async (_, qui) => {
     await regler(a);
-    Object.assign(SHARED_FOLDER_RULES, { chunkMs: 200, probeMs: 200, unreachableForMs: 0 });
-    const muet = new PartageMuet(qui());
+    Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 0 });
+    muet = new PartageMuet(qui());
+    muet.attenteCourte(200);
     sharedFolders.useProgram(muet.launch);
     muet.muetA = 'copyDocuments';
     const e = await refus(regler(b));
@@ -95,8 +97,8 @@ describe('changement du dossier des documents', () => {
 
   it('dossier en usage déjà muet : refusé avant de rien copier', async () => {
     await regler(a);
-    const muet = new PartageMuet(a);
-    Object.assign(SHARED_FOLDER_RULES, { chunkMs: 200, probeMs: 200 });
+    muet = new PartageMuet(a);
+    muet.attenteCourte(200);
     sharedFolders.useProgram(muet.launch);
     muet.muet = true;
     const e = await refus(regler(b));
@@ -107,7 +109,7 @@ describe('changement du dossier des documents', () => {
 
   it('pendant la copie : les documents se lisent, un enregistrement et un second changement sont refusés tout de suite', async () => {
     await regler(a);
-    const lent = new PartageMuet(b);
+    const lent = (muet = new PartageMuet(b));
     sharedFolders.useProgram(lent.launch);
     lent.delaiMs = 150;
     let fini = false;
