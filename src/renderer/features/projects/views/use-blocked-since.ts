@@ -23,6 +23,14 @@ export function daysInState(items: readonly Pick<Item, 'id' | 'state'>[], events
   return out;
 }
 
+/** Motif écrit au passage dans le statut actuel, s'il y en a un, et depuis combien de jours. */
+export function blockedReason(item: Pick<Item, 'id' | 'state'>, events: readonly HistoryEvent[], today: string): { text: string | null; at: string | null; days: number | null } {
+  const last = events.filter((e) => e.action === 'transitioned' && e.entityId === item.id).sort((a, b) => b.seq - a.seq)[0];
+  if (!last || last.changes[0]?.after !== item.state) return { text: null, at: null, days: null };
+  const data = last.data as { comment?: string; derogation?: { reason: string } } | null;
+  return { text: data?.comment ?? data?.derogation?.reason ?? null, at: last.at, days: daysInState([item], events, today).get(item.id) ?? null };
+}
+
 export function useBlockedSince(projectId: string, blocked: readonly Item[], skip: boolean): ReadonlyMap<string, number> {
   const active = !skip && blocked.length > 0;
   const events = useQuery<HistoryEvent[]>(

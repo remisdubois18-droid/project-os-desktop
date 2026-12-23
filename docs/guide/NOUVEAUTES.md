@@ -22,6 +22,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   listes, le retard s’écrit en jours et chaque responsable a ses initiales.
 - Planning et Calendrier : ce qui est bloqué se voit en rouge, avec une main. Un retard se voit en jaune, avec son nombre de
   jours ; dans le Planning, un trait jaune va de l’échéance à aujourd’hui.
+- « Mon travail » : les sept prochains jours en cases, à ouvrir d’un clic. Ce qui est bloqué vient ensuite, en rouge,
+  avec le motif. Les retards sont écrits en jours, et « Mes projets » montre où en est chaque projet.
+- Portefeuille : les projets bloqués viennent en premier, puis ceux en retard. Une barre montre l’avancement de chacun ;
+  le graphique s’ouvre sous le tableau.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
   s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

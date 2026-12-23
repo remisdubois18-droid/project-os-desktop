@@ -161,12 +161,12 @@ describe('recherche par nom ou code et filtres sur les indicateurs retournés', 
 
   it('chaque filtre proposé porte sur un indicateur retourné et est nommé', () => {
     const html = render(overview(rows));
-    expect(PRIORITY_FILTERS.map((f) => f.key)).toEqual(['overdue', 'blocked', 'pendingDecisions', 'lateMilestone', 'budgetOverrun', 'dependencyConflicts']);
+    expect(PRIORITY_FILTERS.map((f) => f.key)).toEqual(['blocked', 'overdue', 'pendingDecisions', 'lateMilestone', 'budgetOverrun', 'dependencyConflicts']);
     // Audit de simplicité (S4, D-447) : seuls les signaux présents sur au moins un projet sont proposés (ici retard et blocage).
     for (const f of PRIORITY_FILTERS) expect(html.includes(`data-filter="${f.key}"`), f.key).toBe(f.key === 'overdue' || f.key === 'blocked');
-    expect(offeredPriorityFilters(rows, new Set()).map((f) => f.key)).toEqual(['overdue', 'blocked']);
+    expect(offeredPriorityFilters(rows, new Set()).map((f) => f.key)).toEqual(['blocked', 'overdue']);
     // Un filtre déjà coché reste proposé, même sans projet, pour pouvoir le décocher.
-    expect(offeredPriorityFilters(rows, new Set(['lateMilestone'])).map((f) => f.key)).toEqual(['overdue', 'blocked', 'lateMilestone']);
+    expect(offeredPriorityFilters(rows, new Set(['lateMilestone'])).map((f) => f.key)).toEqual(['blocked', 'overdue', 'lateMilestone']);
     expect(html).toContain('Filtrer par indicateur');
     // Effectifs par critère, lus sur les lignes retournées (rien de recalculé).
     expect(html).toContain('En retard');

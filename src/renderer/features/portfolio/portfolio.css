@@ -8,7 +8,8 @@
 .portfolio-total h3 { font-size: var(--size-body); margin: 0 0 4px; color: var(--text-2); }
 .portfolio-total-value { font-size: var(--size-title); font-weight: var(--weight-strong); margin: 0 0 6px; }
 .portfolio-rule, .portfolio-sources { margin: 4px 0 0; }
-.portfolio-num { text-align: right !important; white-space: nowrap; }
+.portfolio-num { white-space: nowrap; }
+.portfolio-num:not(.portfolio-synthese .portfolio-num) { text-align: right !important; }
 .portfolio-link { text-align: left; }
 .portfolio-na { color: var(--muted); font-style: italic; font-size: var(--size-small); white-space: nowrap; }
 .portfolio-alert { color: var(--danger); font-weight: var(--weight-strong); }

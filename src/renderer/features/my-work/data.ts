@@ -36,6 +36,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek, openWithDue } from '../../../core/domain/my-work-week';
+import { isWorkday } from '../../../core/domain/workdays';
 import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
 import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
@@ -57,9 +58,12 @@ export const MY_WORK_WEEK = 'this-week';
  */
 export const MY_WORK_MILESTONES = 'milestones-watch';
 
-/** Tous les encarts connus de l'écran : ceux du modèle, puis « À faire cette semaine », puis « Jalons à surveiller ». */
+/** Encart « Mes projets » (D-516) : clé ajoutée ici comme les deux précédentes ; une disposition enregistrée sans elle la reçoit à la fin. */
+export const MY_WORK_PROJECTS = 'my-projects';
+
+/** Tous les encarts connus de l'écran : ceux du modèle, puis « À faire cette semaine », « Jalons à surveiller » et « Mes projets ». */
 export function myWorkEncarts(): readonly string[] {
-  return [...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES];
+  return [...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES, MY_WORK_PROJECTS];
 }
 
 /** Fenêtre de l'encart replié « À venir » (UX-N11, D-422) : aujourd'hui + 30 jours. */
@@ -98,9 +102,14 @@ export interface Me {
   name: string;
 }
 
+/** Élément bloqué et la clé de son statut actuel : le motif n'est dit que s'il vient du passage dans ce statut. */
+export type BlockedEntry = CockpitEntry & { state?: string | null | undefined };
+
 export interface ProjectWork {
   project: ProjectSummary;
   overdue: CockpitEntry[];
+  /** Éléments bloqués du projet, avec ou sans échéance (D-516) : montrés à part, avant les retards ; absent = rien. */
+  blocked?: BlockedEntry[];
   decisions: CockpitEntry[];
   /** À faire cette semaine : éléments ouverts à échéance entre aujourd'hui et `weekEnd` (MT-SEMAINE) ; absent = rien. */
   week?: CockpitEntry[];
@@ -147,6 +156,8 @@ export interface MyWork {
   me?: Me | null;
   /** Jalons à surveiller (X-F2) : jours de travail non lus, la proximité est comptée en jours du calendrier (dit dans l'encart). */
   workdaysUnread?: boolean;
+  /** Jours non travaillés de la personne, d'aujourd'hui à `weekEnd` (D-516) ; absent : jours de travail non lus. */
+  daysOff?: string[];
 }
 
 export type MyWorkScope = 'mine' | 'all';
@@ -171,6 +182,7 @@ export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
       return {
         ...p,
         overdue: p.overdue.filter((e) => items.has(e.id)),
+        ...(p.blocked ? { blocked: p.blocked.filter((e) => items.has(e.id)) } : {}),
         decisions: p.decisions.filter((e) => items.has(e.id)),
         deciding: p.decisions.filter((e) => deciding.has(e.id) && !items.has(e.id)),
         ...(p.exits ? { exits: p.exits.filter((x) => x.mine) } : {}),
@@ -193,7 +205,7 @@ export function hasMine(w: MyWork, encarts: readonly string[] = myWorkEncarts())
   const shown = new Set(encarts);
   return scopeWork(w, 'mine').projects.some(
     (p) =>
-      (shown.has('overdue') && p.overdue.length > 0) ||
+      (shown.has('overdue') && (p.overdue.length > 0 || (p.blocked ?? []).length > 0)) ||
       (shown.has('decisions') && p.decisions.length > 0) ||
       (shown.has(MY_WORK_WEEK) && (p.week ?? []).length > 0) ||
       (shown.has('meetings-week') && p.meetings.length > 0) ||
@@ -277,13 +289,13 @@ export function scopeOf(mem: ScopeMemory | null, w: MyWork | undefined, encarts:
  * données déjà chargées — aucune API d'agrégation nouvelle, aucun calcul de retard ou de décision modifié.
  */
 
-/** Catégories dont la liste peut être ouverte en entier (les deux encarts tronqués à douze lignes). */
-export type MyWorkListKind = 'overdue' | 'decisions' | 'week' | 'upcoming' | 'open';
+/** Catégories dont la liste peut être ouverte en entier (encarts tronqués). */
+export type MyWorkListKind = 'blocked' | 'overdue' | 'decisions' | 'week' | 'upcoming' | 'open';
 
 /** Élément d'une liste complète : l'entrée du cockpit et son projet d'origine (avec son état de lecture). */
 export interface MyWorkRow {
   p: ProjectWork;
-  e: CockpitEntry;
+  e: BlockedEntry;
 }
 
 /**
@@ -291,6 +303,7 @@ export interface MyWorkRow {
  * la liste complète le dit, comme l'écran le fait déjà au niveau des projets.
  */
 export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
+  blocked: ['projects.get', 'items.list'],
   overdue: ['projects.get', 'items.list'],
   decisions: ['projects.get', 'items.list'],
   week: ['projects.get', 'items.list'],
@@ -316,6 +329,18 @@ export function filterWorkRows(rows: readonly MyWorkRow[], query: string, projec
   return rows.filter(
     ({ p, e }) => (projectId === '' || p.project.id === projectId) && (!q || searchFold(`${qualifiedRef(p.project, e.ref)} ${e.title} ${p.project.name}`).includes(q)),
   );
+}
+
+/** Retards et semaine sans les éléments bloqués, montrés à part en tête de l'écran (D-516) : un élément n'est listé et compté qu'une fois. */
+export function withoutBlocked(w: MyWork): MyWork {
+  return {
+    ...w,
+    projects: w.projects.map((p) => {
+      const ids = new Set((p.blocked ?? []).map((e) => e.id));
+      if (ids.size === 0) return p;
+      return { ...p, overdue: p.overdue.filter((e) => !ids.has(e.id)), ...(p.week ? { week: p.week.filter((e) => !ids.has(e.id)) } : {}) };
+    }),
+  };
 }
 
 /** Nombre de projets dont une lecture de la catégorie a échoué : la liste peut être incomplète. */
@@ -468,8 +493,18 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   const rows = await Promise.all(projects.map((project) => loadProject(project, isLatest, today, weekEnd, me, exits, watchCtx)));
   // Aucun projet actif : dire s'il en existe de clôturés ou d'archivés (la personne ne doit pas croire avoir perdu son projet).
   const otherCount = projects.length === 0 ? (await call('projects.list', { status: ['closed', 'archived'] })).filter((p) => p.handedBack === undefined).length : 0;
-  return { today, weekEnd, upcomingEnd, projects: rows, activeCount: projects.length, otherCount, me, ...(workdaysUnread ? { workdaysUnread } : {}) };
+  return { today, weekEnd, upcomingEnd, projects: rows, activeCount: projects.length, otherCount, me, ...(workdaysUnread ? { workdaysUnread } : {}), ...daysOffOf(watchCtx, me, today) };
 }
+
+/** Jours de la semaine de l'écran où la personne ne travaille pas, d'après les jours de travail déjà lus. */
+function daysOffOf(ctx: WatchContext | null, me: Me | null, today: string): { daysOff?: string[] } {
+  if (!ctx?.common) return {};
+  const cal = ctx.common(me?.name || null);
+  return { daysOff: weekDays(today).filter((d) => !isWorkday(cal, d)) };
+}
+
+/** Les sept jours de l'écran, à partir d'aujourd'hui. */
+export const weekDays = (today: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(today, i));
 
 /** Jours de travail du chargement (X-F2) : communs, et ceux portés par le prêt d'un projet (`null` : jours portés illisibles). */
 interface WatchContext {
@@ -563,6 +598,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
   return {
     project,
     overdue: cockpit?.overdue ?? [],
+    ...(cockpit?.blocked.length ? { blocked: cockpit.blocked.map((e) => ({ ...e, state: items.find((i) => i.id === e.id)?.state })) } : {}),
     week: detail ? dueThisWeek(detail.method.definition, items, today, weekEnd) : [],
     upcoming: detail ? dueThisWeek(detail.method.definition, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)) : [],
     open: detail ? openWithDue(detail.method.definition, items) : [],
