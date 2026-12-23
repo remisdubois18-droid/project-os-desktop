@@ -21,6 +21,7 @@ export const holderSeen = (h: NonNullable<FolderProject['holder']>, date: DateTe
 /** Où en est ce projet ici, avant toute ouverture. */
 export function hereLine(p: FolderProject): string {
   if (p.here === 'trash') return 'Ce projet est dans la corbeille de cet Espace de travail. Restaurez-le d’abord, puis recommencez.';
+  if (p.here === 'erased') return 'Ce projet a été supprimé pour de bon de cet Espace de travail : il ne peut pas y revenir. Ouvrez-le depuis un autre Espace de travail.';
   if (p.here === 'present') return 'Ce projet existe déjà dans cet Espace de travail. Vous verrez les différences avant de choisir.';
   return 'Ce projet n’est pas encore dans cet Espace de travail.';
 }
@@ -51,7 +52,11 @@ export const NEVER_BACK = [
   'les notes privées',
   'les temps passés, les affectations et les taux',
   'les anciennes versions des documents : elles restent sur l’autre ordinateur',
+  'les fiches de personnes et leurs jours de travail',
+  'les modèles, les connexions à d’autres outils et les extensions : ils se règlent sur chaque ordinateur',
 ];
+/** Attaché à ce que la copie n'a pas : rien n'en est effacé. */
+export const STAYS_HERE = 'Resteront sur cet ordinateur, hors du projet tant que votre suite n’est pas reprise :';
 export const neverBackLead = (known: boolean): string => (known ? 'Cette copie n’apporte pas :' : 'Ne reviendront pas, parce que ce dossier ne les contient pas :');
 
 export const continuationTitle = (c: FolderContinuation, date: DateText): string => (c.setAside ? `Copie mise de côté, du ${date(c.at)}, par ${c.by}` : `Copie du ${date(c.at)}, par ${c.by}`);
@@ -62,7 +67,7 @@ export const TAKE_COPY = 'Continuer avec cette copie';
 
 export const SPLIT_LINES = [
   'Ce projet a continué des deux côtés. Project OS ne mélange pas deux suites : choisissez celle qui continue.',
-  'L’autre n’est pas perdue : elle reste dans le dossier, et vous pourrez la rouvrir par ce même geste.',
+  'L’autre n’est pas perdue : une copie en reste dans le dossier, et vous pourrez la reprendre par ce même geste.',
 ];
 
 /** Phrase de tête, selon ce que le dossier contient par rapport à ici. */
@@ -73,14 +78,17 @@ export function openedLines(o: FolderOpened): string[] {
   if (usable.some((c) => c.relation === 'next')) return ['Le dossier contient la suite de votre projet. Rien de ce que vous avez saisi ici ne sera perdu.'];
   if (usable.length > 1) return ['Ce dossier contient plusieurs suites différentes du projet. Choisissez celle qui continue : les autres restent dans le dossier.'];
   if (usable.length === 1) return ['Le projet sera créé dans cet Espace de travail, à partir de cette copie.'];
+  if (o.hereAt !== null && o.continuations.length > 0) return ['Le dossier contient une copie qui ne peut pas être reprise. En voici la raison.'];
   if (o.strangers.length > 0) return [];
   if (o.hereAt !== null) return ['Ce dossier ne contient rien de plus que ce que vous avez ici. Le projet continuera tel quel, dans ce dossier.'];
   return ['Aucune copie du projet ne peut être reprise dans ce dossier. Ses documents se lisent toujours.'];
 }
 export const unreadableLine = (n: number): string => `${plural(n, 'copie est abîmée, ou vient', 'copies sont abîmées, ou viennent')} d’une personne que vous ne reconnaissez plus : laissée${n > 1 ? 's' : ''} de côté.`;
-export const MORE = 'Ce dossier contient beaucoup de copies. Seules les plus récentes ont été regardées.';
+export const MORE = 'Ce dossier contient beaucoup de copies. Elles n’ont pas toutes été regardées : il peut y en avoir de plus récentes.';
 
 export const MOTIVE_LEAD = 'Ce dossier sert à un autre Espace de travail. Si vous le reprenez, l’autre cessera d’y déposer ses copies et en sera prévenu. Il ne perdra rien.';
+/** La fiche du dossier est déjà passée à cet Espace de travail, et la suite a été coupée. */
+export const BEGUN_LEAD = 'Une reprise de ce dossier a commencé ici et n’est pas allée au bout. Dites de nouveau pourquoi : la première réponse n’a pas été gardée.';
 export const MOTIVE_LABEL = 'Pourquoi reprenez-vous ce projet ?';
 export const MOTIVE_HINT = 'De 2 à 500 caractères. Votre réponse est écrite dans le Journal du projet.';
 export const TAKE = 'Reprendre ce projet';
@@ -95,7 +103,7 @@ export function takenLines(t: FolderTaken): string[] {
         ? `« ${t.projectName} » est à jour, et rangé dans ce dossier.`
         : `« ${t.projectName} » continue tel qu’il était ici, et il est rangé dans ce dossier.`,
   ];
-  if (t.keptApart) lines.push('Ce que vous aviez ici est gardé dans le dossier. Pour le revoir, ouvrez de nouveau le projet de ce dossier.');
+  if (t.keptApart) lines.push('Une copie de ce que vous aviez ici est gardée dans le dossier. Pour la revoir, ouvrez de nouveau le projet de ce dossier.');
   if (t.versionsLeft > 0) lines.push(`${plural(t.versionsLeft, 'ancienne version de document est restée', 'anciennes versions de documents sont restées')} sur l’autre ordinateur.`);
   if (t.missing.length > 0) lines.push(`${plural(t.missing.length, 'fichier est introuvable', 'fichiers sont introuvables')} dans le dossier. La Fiche projet vous aide à les retrouver.`);
   if (t.unsettled !== null) lines.push(t.unsettled);

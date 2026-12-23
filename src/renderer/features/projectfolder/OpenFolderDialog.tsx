@@ -91,14 +91,14 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
       setAccepted(known);
       setOpened(found);
       const usable = found.continuations.filter((c) => c.problems.length === 0);
-      // Une seule réponse possible : elle est déjà choisie. Deux suites : la personne choisit.
-      setPicked(usable.length === 1 && usable[0]!.relation !== 'split' ? usable[0]!.fileId : usable.length === 0 && found.hereAt !== null && found.continuations.length === 0 ? HERE : null);
+      // Une seule réponse possible : elle est déjà choisie. Deux suites, ou une copie pas encore reconnue : la personne choisit.
+      setPicked(found.strangers.length > 0 ? null : usable.length === 1 && usable[0]!.relation !== 'split' ? usable[0]!.fileId : usable.length === 0 && found.hereAt !== null && found.continuations.length === 0 ? HERE : null);
     });
 
   const take = () =>
     run(async () => {
       const copy = opened!.continuations.find((c) => c.fileId === picked);
-      const choice: FolderChoice = copy ? { kind: 'copy', fileId: copy.fileId, bodySha256: copy.bodySha256, relation: copy.relation } : { kind: 'here' };
+      const choice: FolderChoice = copy ? { kind: 'copy', fileId: copy.fileId, bodySha256: copy.bodySha256, relation: copy.relation } : { kind: 'here', without: opened!.strangers.map((s) => s.fingerprint) };
       const seen = opened!.continuations.map((c) => c.fileId);
       const done = await call('projectcopy.take', { folderPath: project!.folder, proof: proof(), accepted, choice, seen, ...(opened!.motiveRequired ? { motive } : {}) });
       forget();
@@ -126,6 +126,7 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
           ))}
           <Lines lines={taken.missing.slice(0, 20)} />
           <Lines lines={taken.notCarried} />
+          <StaysHere lines={taken.staysHere} />
         </div>
       </Modal>
     );
@@ -170,7 +171,7 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
 
   if (!opened) {
     const provable = project.opens || project.proofs.password || project.proofs.recovery;
-    const possible = project.keyProblem === null && project.here !== 'trash' && provable;
+    const possible = project.keyProblem === null && project.here !== 'trash' && project.here !== 'erased' && provable;
     const ready = project.opens || (words ? recoveryWordsComplete(words) : password !== '');
     const proofError = reasonOf(error) === 'proof' ? error!.message : undefined;
     const submit = (e: FormEvent) => {
@@ -249,12 +250,14 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
   const next = opened.continuations.some((c) => c.relation === 'next' && c.problems.length === 0);
   const offerHere = opened.hereAt !== null && !next && !opened.settled;
   const sides = opened.continuations.length + (offerHere ? 1 : 0);
+  /** Continuer ici sans regarder la copie d'un inconnu : seulement si la personne le dit. */
+  const choosesHere = offerHere && (sides > 1 || opened.strangers.length > 0);
   const canTake = picked !== null && !opened.settled && (!opened.motiveRequired || motive.trim().length >= 2);
   const side = (value: string, title: string, label: string, body: React.ReactNode, usable = true) => (
     <section key={value} className="open-folder-side" aria-label={title}>
       <h3>{title}</h3>
       {body}
-      {usable && sides > 1 && (
+      {usable && (sides > 1 || value === HERE) && (
         <label className="checkbox">
           <input type="radio" name={`${id}-side`} checked={picked === value} disabled={busy} onChange={() => setPicked(value)} /> {label}
         </label>
@@ -307,9 +310,9 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
           </Button>
         </div>
       ))}
-      {opened.continuations.length > 0 && (
+      {(opened.continuations.length > 0 || choosesHere) && (
         <div className="open-folder-sides" {...(sides > 1 ? { role: 'group', 'aria-label': 'Ce qui peut continuer' } : {})}>
-          {offerHere && side(HERE, T.hereTitle(opened.hereAt, formatDateTime), T.TAKE_HERE, <Lines lines={opened.continuations.length === 1 && opened.continuations[0]!.lacks ? absenceLines(opened.continuations[0]!.lacks) : []} />)}
+          {choosesHere && side(HERE, T.hereTitle(opened.hereAt, formatDateTime), T.TAKE_HERE, <Lines lines={opened.continuations.length === 1 && opened.continuations[0]!.lacks ? absenceLines(opened.continuations[0]!.lacks) : []} />)}
           {opened.continuations.map((c) => side(c.fileId, T.continuationTitle(c, formatDateTime), T.TAKE_COPY, <Continuation c={c} />, c.problems.length === 0))}
         </div>
       )}
@@ -323,7 +326,7 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
       )}
       {picked !== null && opened.motiveRequired && (
         <>
-          <p>{T.MOTIVE_LEAD}</p>
+          <p>{project.begun ? T.BEGUN_LEAD : T.MOTIVE_LEAD}</p>
           <FormField label={T.MOTIVE_LABEL} htmlFor={`${id}-motive`} required hint={T.MOTIVE_HINT}>
             <textarea id={`${id}-motive`} value={motive} maxLength={500} rows={2} onChange={(e) => setMotive(e.target.value)} />
           </FormField>
@@ -345,6 +348,17 @@ function Continuation({ c }: { c: FolderContinuation }) {
       {c.brings && <Lines lines={absenceLines(c.brings)} />}
       <Lines lines={c.warnings} />
       <Lines lines={c.notCarried} />
+      <StaysHere lines={c.staysHere} />
+    </>
+  );
+}
+
+function StaysHere({ lines }: { lines: readonly string[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <>
+      <p>{T.STAYS_HERE}</p>
+      <Lines lines={lines} />
     </>
   );
 }

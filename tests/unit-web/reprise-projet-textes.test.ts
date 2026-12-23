@@ -7,11 +7,11 @@ import * as T from '../../src/renderer/features/projectfolder/open-texts';
 
 const date = (iso: string) => iso;
 const holder = { account: 'c.martin', sameAccount: false, at: 'HIER' };
-const project: FolderProject = { folder: '/d', projectId: 'p', projectName: 'École', mine: false, holder, here: 'absent', opens: false, proofs: { password: true, recovery: true }, keyProblem: null };
-const copy: FolderContinuation = { fileId: 'f', bodySha256: '', at: 'HIER', by: 'Bruno', relation: 'new', setAside: false, brings: null, lacks: null, problems: [], warnings: [], notCarried: [] };
+const project: FolderProject = { folder: '/d', projectId: 'p', projectName: 'École', mine: false, begun: false, holder, here: 'absent', opens: false, proofs: { password: true, recovery: true }, keyProblem: null };
+const copy: FolderContinuation = { fileId: 'f', bodySha256: '', at: 'HIER', by: 'Bruno', relation: 'new', setAside: false, brings: null, lacks: null, problems: [], warnings: [], notCarried: [], staysHere: [] };
 const opened = (o: Partial<FolderOpened>): FolderOpened => ({ project, strangers: [], continuations: [], unreadable: 0, more: false, hereAt: null, settled: false, motiveRequired: true, ...o });
 const stranger = { fingerprint: 'e', short: '20BC AC24 484A', name: 'Bruno', at: 'HIER' };
-const taken = (mode: FolderTaken['mode']): FolderTaken => ({ projectId: 'p', projectName: 'École', mode, missing: ['Plan'], versionsLeft: 2, keptApart: true, unsettled: null, notCarried: [] });
+const taken = (mode: FolderTaken['mode']): FolderTaken => ({ projectId: 'p', projectName: 'École', mode, missing: ['Plan'], versionsLeft: 2, keptApart: true, unsettled: null, notCarried: [], staysHere: [] });
 const states = {
   settled: opened({ settled: true, hereAt: 'HIER' }),
   split: opened({ hereAt: 'HIER', continuations: [{ ...copy, relation: 'split' }] }),
@@ -29,7 +29,7 @@ const all = [
   ...T.CHOOSE_LINES,
   T.holderSeen(holder, date),
   T.holderSeen({ ...holder, sameAccount: true }, date),
-  ...(['absent', 'present', 'trash'] as const).map((here) => T.hereLine({ ...project, here })),
+  ...(['absent', 'present', 'trash', 'erased'] as const).map((here) => T.hereLine({ ...project, here })),
   T.OPENS_ALONE,
   T.PROOF_LEAD,
   T.PASSWORD_LABEL,
@@ -53,6 +53,8 @@ const all = [
   T.unreadableLine(3),
   T.MORE,
   T.MOTIVE_LEAD,
+  T.BEGUN_LEAD,
+  T.STAYS_HERE,
   T.MOTIVE_LABEL,
   T.MOTIVE_HINT,
   T.TAKE,
@@ -77,7 +79,7 @@ describe('textes de « Ouvrir le projet d’un dossier »', () => {
   });
 
   it('ce qui ne revient pas est dit en entier : son, transcriptions, notes, temps, affectations, taux, anciennes versions', () => {
-    for (const word of ['son', 'transcriptions', 'notes privées', 'temps passés', 'affectations', 'taux', 'anciennes versions']) expect(T.NEVER_BACK.join(' ')).toContain(word);
+    for (const word of ['son', 'transcriptions', 'notes privées', 'temps passés', 'affectations', 'taux', 'anciennes versions', 'personnes', 'jours de travail', 'modèles', 'connexions', 'extensions']) expect(T.NEVER_BACK.join(' ')).toContain(word);
   });
 
   it('chaque état du dossier a sa phrase ; deux suites ne sont jamais présentées comme une suite simple', () => {
@@ -86,5 +88,6 @@ describe('textes de « Ouvrir le projet d’un dossier »', () => {
     expect(T.openedLines(states.split).join(' ')).toContain('des deux côtés');
     // Une copie qui ne peut pas être reprise n'est pas annoncée comme telle.
     expect(T.openedLines(opened({ continuations: [{ ...copy, problems: ['Version'] }] }))[0]).toContain('Aucune copie');
+    expect(T.openedLines(opened({ hereAt: 'HIER', continuations: [{ ...copy, relation: 'next', problems: ['Version'] }] }))[0]).toContain('ne peut pas être reprise');
   });
 });

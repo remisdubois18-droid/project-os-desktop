@@ -7,7 +7,7 @@ import type { ProjectcopyApi } from '../../../core/contracts/api/projectcopy';
 import { PosError } from '../../../core/contracts/errors';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { stationIdIn } from '../../workspace/lock';
-import { ASIDE_TABLE } from '../../workspace/aside-events';
+import { ASIDE_TABLE, FILES_ASIDE_TABLE, ROWS_ASIDE_TABLE } from '../../workspace/aside-events';
 import { attachProjectKeys } from '../../workspace/project-keys';
 import type { WorkspaceSession } from '../../workspace/session';
 import { projectFolderService } from '../projectfolder/index';
@@ -103,7 +103,7 @@ export const projectcopyModule: BackendModule = {
       projectId,
     );
     for (const row of rows) access.noteRemoval({ project_id: projectId, ...row, created_dirs: '["app"]' }, [], true);
-    return ['project_copies', 'project_copy_folders', ASIDE_TABLE].reduce((n, table) => n + db.run(`DELETE FROM ${table} WHERE of_project = ?`, projectId).changes, 0);
+    return ['project_copies', 'project_copy_folders', ASIDE_TABLE, ROWS_ASIDE_TABLE, FILES_ASIDE_TABLE].reduce((n, table) => n + db.run(`DELETE FROM ${table} WHERE of_project = ?`, projectId).changes, 0);
   },
-  replication: { stationTables: ['project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders', ASIDE_TABLE], uncapturedMethods: ['projectcopy.*'] },
+  replication: { stationTables: ['project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders', 'project_takes_begun', ASIDE_TABLE, ROWS_ASIDE_TABLE, FILES_ASIDE_TABLE], uncapturedMethods: ['projectcopy.*'] },
 };

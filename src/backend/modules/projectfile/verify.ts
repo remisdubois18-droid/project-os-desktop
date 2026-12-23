@@ -411,7 +411,9 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
       // Un projet présent que ce poste n'a jamais donné ni rendu ne se met pas à jour : il reste aussi « déjà présent » (F1A, F2).
       if (planned.blockers.some((b) => b.reason === 'update_unknown')) blockers.push({ reason: 'already_present', message: PROJECT_FILE_PHRASES.already_present });
       const foreign = [...found.uuids].filter((u) => !found.owned.has(u));
-      for (const table of ['items', 'projects']) if (existingIn(session, table, 'id', foreign).length > 0) throw hostile();
+      // Un élément supprimé pour de bon dans l'autre suite y est encore cité, alors qu'il est toujours ici, dans ce même projet.
+      const ownItem = (id: string) => session.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ?', id, P) !== undefined;
+      if (existingIn(session, 'items', 'id', foreign).some((id) => !ownItem(id)) || existingIn(session, 'projects', 'id', foreign).length > 0) throw hostile();
     }
   } else {
     // Collisions : une clé du fichier déjà prise chez le receveur autrement que par ce projet (jamais l'écraser ni le toucher).

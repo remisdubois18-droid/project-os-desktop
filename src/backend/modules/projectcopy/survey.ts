@@ -16,7 +16,7 @@ import { sealedMaxBytes } from './sealed-file';
 import type { AppDir } from './store';
 
 /** En-têtes lus au plus, puis copies lues en entier : quelqu'un peut en avoir déposé des milliers. */
-const HEADERS_MAX = 40;
+const HEADERS_MAX = 200;
 const WHOLE_MAX = 6;
 
 export interface SeenCopy {
@@ -76,7 +76,7 @@ export function readWhole(dir: AppDir, ring: ProjectKeyring, judge: CopyJudge, c
   });
 }
 
-const eventsOf = (read: ReadFile): Set<string> => {
+export const eventsOf = (read: ReadFile): Set<string> => {
   const tables = (read.bodyValue as { tables?: { name?: unknown; columns?: unknown[]; rows?: unknown[][] }[] } | null)?.tables;
   const events = Array.isArray(tables) ? tables.find((t) => t.name === 'events') : undefined;
   const at = events?.columns?.indexOf('id') ?? -1;

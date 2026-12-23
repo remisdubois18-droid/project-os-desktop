@@ -72,6 +72,7 @@ const TABLES_FIGEES = [
   'project_folders',
   'project_folder_asides', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
   'project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders',
+  'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
 ];
 
 /**
@@ -103,6 +104,10 @@ const HORS_EXPORT: Record<string, string> = {
   project_copy_own_signatures: 'empreintes des clés de signature de cet Espace de travail (D-485)',
   project_copies: 'copies chiffrées posées dans les dossiers : noms tirés au hasard et empreintes (D-485)',
   project_copy_folders: 'dossiers où une copie a été posée, avec leur chemin sur ce poste et le dernier compte passé (D-485)',
+  project_events_aside: 'événements d’une suite de projet mise de côté sur ce poste (D-485)',
+  project_rows_aside: 'lignes de cette suite qui ne voyagent jamais, dont un brouillon tiré d’un enregistrement (D-485)',
+  project_files_aside: 'fichiers de cette suite restés sur ce poste (D-485)',
+  project_takes_begun: 'reprises de dossier commencées sur ce poste et pas finies (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
 };
