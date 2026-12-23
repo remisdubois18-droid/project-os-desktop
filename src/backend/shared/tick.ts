@@ -1,7 +1,7 @@
 /** Ce qu'un geste sur un dossier partagé dit et apprend pendant qu'il travaille. */
 export interface Tick {
-  /** L'emplacement vient de répondre. Lève `Abandoned` si plus personne n'attend ce geste : rien n'est écrit ensuite. */
-  alive(): void;
+  /** L'emplacement vient de répondre. Lève `Abandoned` si plus personne n'attend ce geste : rien n'est écrit ensuite. `moved` : octets lus ou copiés depuis la dernière fois. */
+  alive(moved?: number): void;
   /** Plus personne n'attend ce geste. */
   late(): boolean;
 }

@@ -168,8 +168,11 @@ export interface ProjectCopyState {
   lostAt: string | null;
   /** Fichier de clé étranger, abîmé ou plus récent à la place du bon. */
   keyRefusal: ProjectKeyRefusal | null;
-  /** Partage du projet : il a un mot de passe à lui ; `waiting` : le dernier changement (mot de passe, clé, feuille) n'est pas encore dans le dossier. */
-  sharing: { password: boolean; waiting: boolean };
+  /**
+   * Partage du projet : il a un mot de passe à lui ; `waiting` : le dernier changement (mot de passe, clé, feuille) n'est pas encore dans le
+   * dossier ; `dropped` : un renouvellement a retiré son mot de passe, et la personne n'a encore rien choisi.
+   */
+  sharing: { password: boolean; waiting: boolean; dropped: boolean };
   /** Dernier autre passage dans ce dossier ; `sameAccount` : même compte, autre ordinateur. */
   holder: { account: string; sameAccount: boolean; at: string } | null;
   /** Fichiers de clé et copies laissés par d'anciens rattachements de ce dossier à ce projet. */
@@ -212,6 +215,10 @@ export interface FolderProject {
   here: 'absent' | 'present' | 'trash' | 'erased';
   /** S'ouvre sans rien demander. */
   opens: boolean;
+  /** S'ouvre avec la clé des projets d'avant une restauration, qu'une autre personne a pu garder. */
+  opensFromBefore: boolean;
+  /** Ce dossier est à cet Espace de travail, qui n'en connaît plus la clé : il est revenu à un état d'avant un changement de clé. */
+  keyChanged: boolean;
   /** Preuves possibles. */
   proofs: { password: boolean; recovery: boolean };
   /** La clé du dossier manque ou ne se lit pas : rien ne peut y être repris. */
@@ -317,10 +324,13 @@ export type ProjectCopyReason = keyof typeof PROJECT_COPY_PHRASES;
 /**
  * Pourquoi le fichier de clé trouvé dans le dossier n'a pas été remplacé.
  * - `ahead` : il vient bien de cet Espace de travail, mais la base ne le connaît pas (elle a été restaurée d'une sauvegarde plus ancienne).
+ * - `unknown` : ni sa clé, ni la clé des projets qui le ferme ne sont connues ici ; la base est peut-être revenue à un état d'avant un
+ *   renouvellement. Aucune copie n'est faite avant un geste de la personne.
  * - `foreign` : remplacé, ajouté ou modifié hors de l'application.
  */
 export const PROJECT_KEY_REFUSALS = {
   ahead: 'La clé de ce dossier est plus récente que cet Espace de travail. Elle n’a pas été remplacée.',
+  unknown: 'La clé de ce dossier a changé, et cet Espace de travail ne la connaît pas. Elle n’a pas été remplacée.',
   foreign: 'Le fichier de clé de ce dossier a été remplacé hors de Project OS. Il n’a été ni utilisé, ni remplacé.',
   damaged: 'Le fichier de clé de ce dossier est illisible. Il n’a pas été remplacé.',
   tooNew: 'La clé de ce dossier vient d’une version plus récente de Project OS. Mettez Project OS à jour.',
@@ -333,4 +343,30 @@ export interface PendingProjectKey {
   projectName: string;
   /** `null` : pas encore posé (dossier absent, ou geste à venir). */
   refusal: ProjectKeyRefusal | null;
+}
+
+/** Projet nommé à l'écran ; le nom vient de la base. */
+export interface NamedProject {
+  projectId: string;
+  projectName: string;
+}
+
+/** Clé des projets, d'après la base seule : ce qu'un renouvellement changera, et où en est le dernier. */
+export interface ProjectKeysReport {
+  /** Projets qui ont leur dossier et leur clé. */
+  folders: number;
+  /** Projets qui ont un mot de passe : un renouvellement le retire. */
+  withPassword: NamedProject[];
+  /** Projets qui l'ont perdu ainsi, et dont la personne n'a pas encore choisi la suite. */
+  dropped: NamedProject[];
+  /** Dernier renouvellement, tant qu'il n'est pas fini partout ; `null` : rien à suivre. */
+  renewal: {
+    /** Dossiers qui ont leur clé neuve et une copie fermée avec elle, relue. */
+    done: number;
+    total: number;
+    /** Les autres, avec la raison. `needsYou` : le fichier de clé trouvé demande un geste ; sinon, la suite se fait toute seule. */
+    left: (NamedProject & { reason: string; needsYou: boolean })[];
+    /** Dossiers qu'un autre Espace de travail tient maintenant : leur clé n'a pas pu être changée d'ici. */
+    elsewhere: NamedProject[];
+  } | null;
 }

@@ -584,7 +584,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   autre projet, « Choisir le projet à lire… » demande un nouvel accord, qui remplace le précédent. Un accord déjà donné sur tout l’espace ou
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.
 - Pièces jointes : Project OS en garde l’original dans l’Espace de travail, pour pouvoir le remettre. Cet original est maintenant chiffré,
-  et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
+  et son nom de fichier ne dit plus rien.
 - Documents : chaque nouvelle version et chaque nouveau modèle sont maintenant chiffrés dans l’Espace de travail. Le document en cours s’ouvre
   toujours avec Word. Avec un dossier des documents commun, les versions rangées dans ce dossier restent lisibles par tous ceux qui y ont accès.
 - Les sections OneNote reçues et les classeurs exportés en Excel binaire (XLSB) sont traités à part, comme les PDF : ni réseau,
@@ -597,6 +597,15 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   En attendant, le document se lit et s’exporte toujours.
 - Quand une partie d’un écran n’a pas pu être chargée, Project OS le dit et propose « Réessayer ». Une liste non lue n’est plus montrée
   comme une liste vide, et rien ne s’enregistre à partir d’une valeur qui n’a pas été lue.
+- « Renouveler aussi la clé des données » change maintenant la clé de tous vos projets rangés dans leur dossier : une ancienne
+  sauvegarde n’ouvre plus leurs prochaines copies. L’écran nomme les projets qui perdent leur mot de passe et les dossiers qui restent à mettre à jour.
+- Les originaux, anciennes versions et modèles déjà gardés dans l’Espace de travail sont chiffrés à leur tour, tout seuls, après l’ouverture.
+  Vous pouvez travailler ou fermer pendant ce temps. Le Journal le note à la fin.
+- Page Sauvegarde, sous « Autres gestes » : « Fichiers gardés sans usage » montre les fichiers chiffrés que plus rien ne cite. Project OS ne les
+  supprime jamais seul : vous le faites avec « Supprimer… ».
+- Après une restauration, si l’ouverture de l’espace est d’abord refusée, la fenêtre demande ensuite son mot de passe et montre où le saisir.
+- Sauvegarder, contrôler ou restaurer sur un dossier partagé dont le serveur se tait : Project OS le dit et ne se fige plus. La sauvegarde
+  précédente reste intacte.
 
 ## 0.9.0
 

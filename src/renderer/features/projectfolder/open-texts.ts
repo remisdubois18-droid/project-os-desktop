@@ -26,6 +26,10 @@ export function hereLine(p: FolderProject): string {
   return 'Ce projet n’est pas encore dans cet Espace de travail.';
 }
 
+/** Espace de travail revenu à un état d'avant un changement de clé : pourquoi une preuve est demandée pour son propre dossier. */
+export const KEY_CHANGED = 'La clé de ce dossier a changé depuis l’état où est revenu cet Espace de travail. Repris, il recevra une clé neuve et n’aura plus de mot de passe.';
+/** Clé des projets d'avant une restauration : une autre personne a pu la garder, et s'en servir pour changer ce dossier. */
+export const OPENS_FROM_BEFORE = 'Ce dossier s’ouvre avec une clé d’avant la restauration. Si une autre personne a pu garder une sauvegarde, renouvelez ensuite la clé des données.';
 export const OPENS_ALONE = 'Cet Espace de travail peut l’ouvrir : rien d’autre n’est demandé.';
 export const PROOF_LEAD = 'Avoir accès au dossier ne suffit pas pour ouvrir le projet.';
 export const PASSWORD_LABEL = 'Mot de passe du projet';

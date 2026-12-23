@@ -5,8 +5,7 @@
  * Un fichier identique à une version déjà gardée est pris dans l'Espace de travail ; seul un fichier modifié est recopié, d'abord dans
  * un dossier privé du poste : un serveur qui se coupe au milieu ne fait pas échouer la sauvegarde.
  */
-import { mkdtempSync, rmSync, statSync } from '../../util/fs';
-import { tmpdir } from 'node:os';
+import { rmSync, statSync } from '../../util/fs';
 import { join, relative, sep } from 'node:path';
 import { PROJECT_FOLDER_CAUSES } from '../../../core/contracts/project-folder';
 import { PosError } from '../../../core/contracts/errors';
@@ -18,6 +17,7 @@ import { isWhole, keptContentsOf, keptSha } from '../../workspace/kept-contents'
 import { backupControlOf, type FolderBackup, type FolderBackupControl, type FolderBackupReport } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
 import { trackedFiles } from './tracked';
+import { temporaryFolder } from '../../util/private-dir';
 
 /**
  * Temps laissé au dossier d'un projet. Un dossier muet est déjà abandonné par `shared/folders.ts` ; celui-ci répond, mais si lentement
@@ -52,7 +52,7 @@ function requireWanted(access: FolderAccess, control: FolderBackupControl | null
 /** `spent` : temps déjà passé sur chaque projet ; la limite vaut pour tous les relevés d'une même sauvegarde. */
 async function collectBackup(access: FolderAccess, control: FolderBackupControl | null, spent: Map<string, number>): Promise<FolderBackup> {
   const { s } = access;
-  const directory = mkdtempSync(join(control?.workDir() ?? tmpdir(), 'project-os-sauvegarde-'));
+  const directory = temporaryFolder('project-os-sauvegarde-', control?.workDir());
   const dispose = () => {
     try {
       rmSync(directory, { recursive: true, force: true });

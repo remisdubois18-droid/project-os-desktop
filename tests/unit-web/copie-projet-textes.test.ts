@@ -4,7 +4,7 @@ import { PROJECT_COPY_WAITS, type ProjectCopyState } from '../../src/core/contra
 import * as texts from '../../src/renderer/features/projectfolder/copy-texts';
 import * as share from '../../src/renderer/features/projectfolder/share-texts';
 
-const base: ProjectCopyState = { projectId: 'p', status: 'upToDate', copyAt: 'HIER', waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, sharing: { password: false, waiting: false }, running: false, aside: { leaves: false, stays: [] } };
+const base: ProjectCopyState = { projectId: 'p', status: 'upToDate', copyAt: 'HIER', waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, sharing: { password: false, waiting: false, dropped: false }, running: false, aside: { leaves: false, stays: [] } };
 const date = (iso: string) => iso;
 const other = { fileId: 'f', at: 'HIER', by: 'Bruno' };
 const waits = Object.entries(PROJECT_COPY_WAITS).map(([cause, message]) => ({ ...base, status: 'waiting', waiting: { cause, message, since: 'HIER' } }) as unknown as ProjectCopyState);
@@ -24,6 +24,10 @@ const all = [
   ...Object.values(texts.OPENER_PROBLEMS).flatMap((p) => [p.line, p.label]),
   ...texts.ADOPT_LINES,
   texts.SET_ASIDE,
+  texts.OPEN_FIRST,
+  texts.OPEN_THIS,
+  ...texts.RESTORE_UNKNOWN_LINES,
+  texts.RESTORE_DROPS_PASSWORD,
   texts.holderLine({ account: 'c.martin', sameAccount: false, at: 'HIER' }, 'HIER'),
   texts.holderLine({ account: 'c.martin', sameAccount: true, at: 'HIER' }, 'HIER'),
   texts.formerLine(1),
@@ -32,7 +36,7 @@ const all = [
 ];
 
 const gestures = ['set', 'removed', 'key', 'keyWithPassword'] as const;
-const cut = { ...base, status: 'behind', sharing: { password: true, waiting: true } } as const;
+const cut = { ...base, status: 'behind', sharing: { password: true, waiting: true, dropped: false } } as const;
 const sharing = [
   share.SHARE,
   share.SHARE_TITLE,
@@ -45,6 +49,8 @@ const sharing = [
   share.KEY_TITLE,
   ...share.KEY_LINES,
   share.KEY_PASSWORD,
+  share.DROPPED,
+  share.NOT_SHARED,
   ...gestures.flatMap((g) => share.doneLines(g, cut)),
 ];
 

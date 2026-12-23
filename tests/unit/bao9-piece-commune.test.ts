@@ -105,10 +105,10 @@ describe('BAO-9 étape 2 — une seule fabrication, gardée dans les sources', (
   const index = read('src/backend/modules/connectors/index.ts');
 
   it('le dossier de travail, la limite et les types ne sont écrits que dans `minutes-piece.ts`', () => {
-    expect(piece).toContain("mkdtempSync(join(tmpdir(), 'pos-m365-cr-'))");
+    expect(piece).toContain("temporaryFolder('pos-m365-cr-')");
     expect(piece).toMatch(/finally \{\s*rmSync\(dir, \{ recursive: true, force: true \}\);/);
     for (const other of [microsoft, mailService]) {
-      expect(other).not.toContain('mkdtempSync');
+      expect(other).not.toMatch(/mkdtempSync|temporaryFolder/);
       expect(other).not.toContain('pos-m365-cr-');
       expect(other).not.toContain('M365_ATTACHMENT_MAX_BYTES');
       expect(other).not.toMatch(/wordprocessingml/);

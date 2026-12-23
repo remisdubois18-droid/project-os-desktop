@@ -5,7 +5,6 @@ import { fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { keptDocument } from '../../workspace/document-contents';
 import { dropIfUnused } from '../../workspace/keep-content';
 import { onShares } from '../../workspace/share-run';
-import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import type { Binding, BindingIssue, ContentReview, BindingValidation, DocumentsResults, SourceCatalog, LibraryEntry, TemplateDetail, TemplateOrigin, TemplateScope, TemplateSlot, TemplateSummary, TemplateVersion } from '../../../core/contracts/api/documents';
 import { type Issue, PosError } from '../../../core/contracts/errors';
@@ -37,6 +36,7 @@ import { type RecordTemplateParams, type RecordTemplateVersionParams, type Recor
 import { closeQuietly, onWindows } from '../../util/checked-source';
 import { OTHER_NAME_KEPT, chosenSourceLink, hasOtherName, linkTookPlace, templateLinkRefusal, templateOtherNameRefusal } from './copy-io';
 import { DocumentServiceBase } from './service-base';
+import { temporaryFolder } from '../../util/private-dir';
 
 /** Couche des modèles du service des documents (voir `service.ts`). */
 export abstract class DocumentTemplates extends DocumentServiceBase {
@@ -839,7 +839,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     const target = prepareExportTarget(p.targetPath, { workspaceDir: this.s.info.directory, overwrite: p.overwrite, what: 'Le fichier du modèle exporté', example: 'C:\\Users\\vous\\Documents\\modele.docx' });
     const templateLeftover = (directory: string): string => `Le dossier de travail temporaire n’a pas pu être supprimé : il peut contenir une copie du modèle, supprimez-le (${directory}).`;
     const { value, leftover } = await runInWorkDirectory(
-      mkdtempSync(join(tmpdir(), 'project-os-modele-')),
+      temporaryFolder('project-os-modele-'),
       async (dir) => {
         const temp = join(dir, basename(target.path));
         let removed: string[] = [];

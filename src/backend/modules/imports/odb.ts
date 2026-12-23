@@ -1,7 +1,6 @@
 /** Optional installed Base/UNO reader. All child lifetime belongs to runExternal. */
 import { createHash } from 'node:crypto';
 import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdtempSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, readSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { isAbsolute, join, posix } from 'node:path';
 import { z } from 'zod';
 import type { ImportSettings, OdbComponentIdentity, OdbReaderStatus, OdbStatusCode } from '../../../core/contracts/api/imports';
@@ -15,6 +14,7 @@ import { readBoundedFile } from '../../util/bounded-file';
 import { buildOdbIsolationPlan, ODB_RUNTIME_SLOTS, type OdbOperation, type VerifiedOdbRuntime } from '../../util/odb-isolation';
 import { sha256 } from '../../util/hash';
 import { ZipReader } from '../../util/zip';
+import { temporaryFolder } from '../../util/private-dir';
 
 type Engine = 'hsqldb' | 'firebird';
 const HASH = z.string().regex(/^[a-f0-9]{64}$/);
@@ -261,7 +261,7 @@ export function createOdbReader(port: OdbReaderPort = {}) {
   async function withRuntime<T>(action: (root: string, c: Component, runtime: VerifiedOdbRuntime) => Promise<T>): Promise<T> {
     if (platform !== 'linux' || architecture !== 'x64') return reject('PLATFORM_UNSUPPORTED', ODB_CONDUITE, true);
     const c = component(port);
-    const root = mkdtempSync(join(tmpdir(), 'project-os-odb-'));
+    const root = temporaryFolder('project-os-odb-');
     try {
       const discovered = await (port.runtime ?? installedRuntime)(join(root, 'configuration'));
       const runtime = { ...discovered, runtimeFingerprint: fingerprintOdbRuntime(discovered) };

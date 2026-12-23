@@ -277,6 +277,16 @@ export const backupParams = {
    * restauration ou un export, et dans un lot. Une ligne au Journal quand un fichier a été supprimé.
    */
   'backup.emptySetAside': noParams,
+  /**
+   * D-500 : fichiers du magasin chiffré (`files/.contents`) que la base ne cite plus depuis un jour au moins ; `null` s'il n'y en a aucun.
+   * Lecture seule.
+   */
+  'backup.uncitedFiles': noParams,
+  /**
+   * D-500 : supprime définitivement ceux que rien ne cite, à la demande de la personne (jamais de lui-même). Ceux qu'une autre donnée cite
+   * encore (`kept`) restent. Mêmes refus que `backup.emptySetAside`. Une ligne au Journal quand un fichier a été supprimé.
+   */
+  'backup.removeUncitedFiles': noParams,
 
   /** Journal de l'espace, filtré et paginé (plus récents d'abord). */
   'backup.auditQuery': z.strictObject({
@@ -763,6 +773,13 @@ export interface FileToCheck {
   declarable: boolean;
 }
 
+/** D-500 : `kept` : ceux qu'une donnée de l'espace cite encore, sans que le magasin sache à quoi ils servent. */
+export interface UncitedFiles {
+  files: number;
+  bytes: number;
+  kept: { files: number; bytes: number };
+}
+
 /** D-461 : contenu du dossier des fichiers mis de côté (fichiers ordinaires seulement, liens non suivis). */
 export interface SetAsideFiles {
   files: number;
@@ -811,6 +828,8 @@ export interface BackupResults {
   'backup.setAsideFiles': SetAsideFiles | null;
   /** `removed` fichiers supprimés (`bytes` octets) ; `left` éléments laissés en place (lien, fichier retenu, autre élément). */
   'backup.emptySetAside': { removed: number; bytes: number; left: number };
+  'backup.uncitedFiles': UncitedFiles | null;
+  'backup.removeUncitedFiles': { removed: number; bytes: number; left: number };
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;
   /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). Enveloppe POSENC. */
