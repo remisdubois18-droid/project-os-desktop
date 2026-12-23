@@ -1,7 +1,7 @@
 # Renouveler la clé des projets : le geste, l'ordre, les coupures
 
 Page de conception du chantier `cle-des-projets`, écrite le 23/12/2026, avant le code, acceptée le même jour par la coordination avec les
-précisions reportées ici (D-506). Elle part du code de la demande 217 (D-505). Format en place : [CLE_ET_COPIE_DU_PROJET.md](../formats/CLE_ET_COPIE_DU_PROJET.md).
+précisions reportées ici (D-506). **Construit** : le format et les règles à jour sont dans la page ci-dessous. Elle part du code de la demande 217 (D-505). Format en place : [CLE_ET_COPIE_DU_PROJET.md](../formats/CLE_ET_COPIE_DU_PROJET.md).
 
 Chaque point est marqué **[vérifié]** (lecture du code, rien n'a encore été essayé), **[hypothèse]** ou **[proposition]**.
 
@@ -133,7 +133,7 @@ pas : elle ne l'ouvre pas seule.
 
 **[proposition]** Pour éviter le cas « rien » : la fin du geste propose « Faire une sauvegarde maintenant », et dit
 que celles d'avant ne rouvriront plus seules les dossiers. À la reprise, l'écran dit pourquoi il demande la feuille ou le mot de passe :
-« La clé de ce dossier a changé depuis l'état où est revenu cet Espace de travail. »
+« La clé de ce dossier a changé depuis l'état où est revenu cet Espace de travail. » (complété à la relecture : « Repris, il recevra une clé neuve et n'aura plus de mot de passe. »)
 
 ### Ne pas annuler le renouvellement sans le dire
 
@@ -154,7 +154,8 @@ C'est le point que la piste de la consigne ne voyait pas. **[vérifié]** par le
    - Écarté : retenir dans C les traces déjà vues. Une sauvegarde faite avant d'avoir retrouvé ses dossiers porte des traces déjà connues :
      restaurée après un renouvellement, elle garderait l'ancienne C.
 2. **À la reprise d'un dossier dont la clé suit une clé d'ici** (elle l'enferme parmi les anciennes), mais fermée par une C inconnue, la base tire
-   d'abord une C neuve, de la même façon.
+   d'abord une C neuve, de la même façon. Même chose si la fiche du dossier dit qu'il est déjà à cet Espace de travail (ajout fait en codant : un
+   projet rangé après l'état où la base est revenue n'a aucune clé ici).
 3. **Un fichier de clé bien formé, de ce dossier, dont ni P ni C ne sont connus, arrête les copies**, et l'écran le dit. Gestes proposés : ouvrir ce
    dossier avec une preuve, ou « Remettre le bon fichier ». Qui peut écrire dans le dossier peut ainsi arrêter les copies ; il peut déjà
    les effacer toutes.
@@ -183,7 +184,8 @@ encore :
 
 La première ligne compte : l'ancien détenteur peut fabriquer un fichier de clé au sceau juste, avec une clé qu'il a choisie. Accepté, ce fichier lui
 donnerait les copies suivantes. Un tel fichier n'est donc suivi que si son P est connu de la base, avec la même valeur ; et c'est alors
-celui de la base qui le remplace.
+celui de la base qui le remplace. Sinon, une preuve ne sert qu'à le lire : à la reprise, le dossier reçoit une clé neuve, sans mot de passe
+(corrigé à la relecture du code : le refuser perdait un projet rangé après la sauvegarde ; le suivre rendait l'accès à la personne écartée).
 
 Le format des fichiers de dossier ne change pas. Une migration ajoute la date du mot de passe retiré : une version plus ancienne de
 l'application refuse alors l'Espace de travail, sans rien abîmer.

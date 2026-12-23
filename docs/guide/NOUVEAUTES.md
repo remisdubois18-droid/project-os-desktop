@@ -587,6 +587,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
 - La clé de secours imprimée ouvre aussi les sauvegardes faites après sa création, même sur un ordinateur neuf. Gardez la feuille loin
   des sauvegardes : qui trouve les deux peut tout lire.
+- « Renouveler aussi la clé des données » change maintenant la clé de tous vos projets rangés dans leur dossier : une ancienne
+  sauvegarde n’ouvre plus leurs prochaines copies. L’écran nomme les projets qui perdent leur mot de passe et les dossiers qui restent à mettre à jour.
 
 ## 0.9.0
 

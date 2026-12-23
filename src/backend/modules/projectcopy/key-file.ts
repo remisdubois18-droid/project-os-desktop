@@ -242,15 +242,29 @@ export function takeOverKeyFile(file: ProjectKeyFile, ring: ProjectKeyring, know
   return sealed({ ...unsealed(file), envelopes, previous: closePrevious(file, key, [...all]) }, key);
 }
 
+/** Même clé, même mot de passe, enveloppe de l'Espace de travail refermée pour `projects`. */
+export const resealedForWorkspace = (file: ProjectKeyFile, ring: ProjectKeyring, projects: ProjectsKey): ProjectKeyFile =>
+  sealed({ ...unsealed(file), envelopes: { ...file.envelopes, workspace: workspaceEnvelope(file, ring.key(), projects) } }, ring.key());
+
 /**
- * Clé neuve ; les anciennes, enfermées par elle, lisent encore ce qu'elles ont fermé. Le mot de passe du projet est à redonner : le
- * renouvellement sert justement à écarter qui connaissait l'ancien. Il n'écarte pas qui a la clé des projets (une ancienne sauvegarde et son
- * mot de passe) : pour cela, `to.projects` doit être neuve elle aussi.
+ * Clé neuve, sans mot de passe ; les anciennes, enfermées par elle, lisent encore ce qu'elles ont fermé. `keep` : n'en garder que les plus
+ * récentes, au lieu de refuser quand la place manque.
  */
-export async function renewProjectKey(file: ProjectKeyFile, ring: ProjectKeyring, to: { projects: ProjectsKey; sheet: RecoveryRecipient | null; password: string | null }): Promise<ProjectKeyFile> {
+export function renewedKeyFile(file: ProjectKeyFile, ring: ProjectKeyring, to: { projects: ProjectsKey; sheet: RecoveryRecipient | null }, keep?: number): { file: ProjectKeyFile; ring: ProjectKeyring } {
   const key = randomBytes(KEY_BYTES);
   const head = { folderId: file.folderId, projectId: file.projectId, keyId: randomUUID() };
-  const envelopes = { workspace: workspaceEnvelope(head, key, to.projects), recovery: recoveryEnvelope(head, key, to.sheet), password: await scryptEnvelope(head, key, to.password) };
-  const previous = closePrevious(head, key, ring.ids().map((id) => [id, ring.key(id)]));
-  return sealed({ format: PROJECT_KEY_FORMAT, formatVersion: PROJECT_KEY_VERSION, ...head, envelopes, previous }, key);
+  const envelopes = { workspace: workspaceEnvelope(head, key, to.projects), recovery: recoveryEnvelope(head, key, to.sheet), password: null };
+  // Celle d'aujourd'hui d'abord, puis de la plus récente à la plus ancienne.
+  const previous = closePrevious(head, key, ring.ids().slice(0, keep).map((id) => [id, ring.key(id)]));
+  const made = sealed({ format: PROJECT_KEY_FORMAT, formatVersion: PROJECT_KEY_VERSION, ...head, envelopes, previous }, key);
+  return { file: made, ring: ringOf(made, key) };
+}
+
+/**
+ * Clé neuve pour un seul projet. Le mot de passe est à redonner : le renouvellement sert justement à écarter qui connaissait l'ancien. Il
+ * n'écarte pas qui a la clé des projets (une ancienne sauvegarde et son mot de passe) : `renewEveryKey` la remplace aussi.
+ */
+export async function renewProjectKey(file: ProjectKeyFile, ring: ProjectKeyring, { password, ...to }: { projects: ProjectsKey; sheet: RecoveryRecipient | null; password: string | null }): Promise<ProjectKeyFile> {
+  const next = renewedKeyFile(file, ring, to);
+  return password === null ? next.file : keyFileWithPassword(next.file, next.ring, password);
 }
