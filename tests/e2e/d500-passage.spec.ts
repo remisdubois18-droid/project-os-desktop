@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot } from './app';
 import { autresGestes } from './helpers/autres-gestes';
 import { rubrique } from './helpers/espaces';
 import { contenusGardes, versionLue } from './helpers/magasin';
@@ -24,6 +24,8 @@ test('Espace de travail d’une version d’avant : ses anciens fichiers sont ch
   writeFileSync(horloge, '0');
   const { app, page } = await launch(s, { env: { PROJECT_OS_E2E_BACKEND_REQUIRE: join(__dirname, 'helpers', 'horloge-decalee.cjs'), POS_E2E_CLOCK_FILE: horloge } });
   try {
+    // La base sera mise à jour : la clé de la copie de sécurité faite avant va dans le coffre du poste.
+    await ensureTestVault(page);
     await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
     await app.evaluate(({ dialog: d }, path) => {
