@@ -17,7 +17,7 @@ export interface HowTo {
 }
 
 export const PASSWORD_FORGOTTEN_TEXT =
-  'Personne ne peut retrouver ce mot de passe : ni l’application, ni le service informatique. Si vous avez imprimé la clé de secours de cet Espace de travail, elle le rouvre et vous choisissez un nouveau mot de passe. Vérifiez les majuscules et la langue du clavier. Si vous avez une sauvegarde protégée par un autre mot de passe que vous connaissez, restaurez-la : vous retrouverez vos projets tels qu’ils étaient ce jour-là.';
+  'Personne ne peut retrouver ce mot de passe : ni l’application, ni le service informatique. Si vous avez imprimé la clé de secours de cet Espace de travail, elle le rouvre et vous choisissez un nouveau mot de passe. Vérifiez les majuscules et la langue du clavier. Vous pouvez aussi restaurer une sauvegarde, avec son mot de passe ou la clé de secours : vous retrouverez vos projets tels qu’ils étaient ce jour-là.';
 
 export const HOW_TO: readonly HowTo[] = [
   {
@@ -108,10 +108,10 @@ export const HOW_TO: readonly HowTo[] = [
     from: ['backup'],
     steps: [
       'Dans la partie « Paramètres », ouvrez « Sauvegarde et restauration ».',
-      'Dans la carte « Sauvegarder cet espace », choisissez un mot de passe pour la sauvegarde et saisissez-le deux fois.',
+      'Dans la carte « Sauvegarder cet Espace de travail », choisissez un mot de passe pour la sauvegarde et saisissez-le deux fois.',
       'Cliquez « Créer une sauvegarde… », puis choisissez où la ranger, hors du dossier de l’Espace de travail (clé USB, disque réseau…).',
       'L’application vérifie la copie aussitôt : « Sauvegarde créée et vérifiée ».',
-      'Notez ce mot de passe en lieu sûr : sans lui, la sauvegarde ne peut pas être relue. Une sauvegarde régulière se règle sous « Autres gestes ».',
+      'Notez ce mot de passe en lieu sûr : sans lui ni clé de secours imprimée, la sauvegarde ne peut pas être relue. Une sauvegarde régulière se règle sous « Autres gestes ».',
     ],
   },
   {
@@ -133,6 +133,7 @@ export const HOW_TO: readonly HowTo[] = [
     steps: [
       PASSWORD_FORGOTTEN_TEXT,
       'Avec la feuille : ouvrez l’Espace de travail, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours », et recopiez les mots dans l’ordre.',
+      'Ordinateur perdu : « Restaurer une sauvegarde… », choisissez le fichier, puis « Mot de passe oublié ? » et « J’ai ma clé de secours ». La feuille ouvre les sauvegardes faites après sa création.',
       'Si la case « Se souvenir sur ce poste » avait été cochée, l’Espace de travail s’ouvre sans mot de passe sur ce poste-là.',
       'Pour ne pas en arriver là : notez le mot de passe en lieu sûr, et créez une clé de secours dans Paramètres, « Coffre à mots de passe ».',
       'Faites aussi des sauvegardes régulières (voir « Faire une copie de sécurité ») : la clé de secours ne les remplace pas.',
