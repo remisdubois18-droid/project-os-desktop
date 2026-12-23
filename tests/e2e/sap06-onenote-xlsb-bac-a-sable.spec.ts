@@ -107,7 +107,24 @@ test('SAP-06 — dans l’application, l’export XLSB (et la section OneNote so
     await expectSealed(app, 'pos-one-reader');
   }
   expect(work()).toEqual(before);
-  await app.close();
+
+  // Fenêtre fermée pendant une lecture : la page cachée ne retient pas l'application (page privée de son entrée, elle attendrait 30 s).
+  await app.evaluate(({ app: a }) => {
+    const g = globalThis as unknown as { __waiting: boolean };
+    a.once('browser-window-created', (_e, win) => {
+      win.webContents.send = () => { g.__waiting = true; };
+    });
+  });
+  void api(page, 'documents.exportOfficeFile', { documentId: document.item.id, targetPath: join(s.root, 'autre.xlsb'), format: 'xlsb', acknowledgeLosses: true }).catch(() => undefined);
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { __waiting?: boolean }).__waiting)).toBe(true);
+  const exited = new Promise<void>((done) => app.process().once('exit', () => done()));
+  const asked = Date.now();
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const w of BrowserWindow.getAllWindows()) if (w.webContents.getURL().startsWith('app:')) setImmediate(() => w.destroy());
+  });
+  await exited;
+  expect(Date.now() - asked).toBeLessThan(15_000);
+  expect(existsSync(join(s.root, 'autre.xlsb'))).toBe(false);
 });
 
 /** Hôtes réels de l'application dans un Electron sans espace ni écran : les octets y entrent en base 64, l'issue en ressort. */

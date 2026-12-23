@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ONE_LIMITS } from '../../core/documents/one';
 import { checkOnePageResult, checkSealedOutcome, type OnePageInput } from '../../core/documents/sealed-readers';
+import { appIsPackaged } from '../app/packaged';
 import { readBoundedFile } from './bounded-file';
 import type { ExternalProcessResult } from './external-process';
 import { runNodeModule, type NodeProcessHost } from './node-process';
@@ -177,6 +178,7 @@ const refusal = (code: string): ExternalProcessResult => ({
 export async function runOneWasm(run: OneWasmRun, host?: NodeProcessHost, reader: OnePageReader | null = pageReader): Promise<ExternalProcessResult> {
   if (run.input && run.input.byteLength > ONE_LIMITS.inputBytes + 1) return refusal('INPUT_LIMIT');
   if (reader) return runInPage(reader, run);
+  if (appIsPackaged()) throw new Error('Lecture isolée indisponible : jamais hors de la page en bac à sable (SAP-06).');
   const directory = mkdtempSync(join(tmpdir(), 'project-os-one-wasm-'));
   try {
     chmodSync(directory, 0o700);
