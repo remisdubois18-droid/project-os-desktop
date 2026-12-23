@@ -139,8 +139,8 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
     }
     expect(colonnesRetirees).toEqual(COLONNES_RETIREES);
     // Ajouts admis, chacun borné : le compte du poste seul ; les clés du carnet et du magasin seules ; des méthodes fournies seulement.
-    // D-500 : la table des contenus dit exactement ce que disent les colonnes des pièces jointes.
-    const cites = ([['card_files', 'cardfile'], ['meeting_attachments', 'meetingfile']] as const).flatMap(([t, use]) => apres.lignes[t]!.map((r) => [r.sha256, use, r.id, r.size].join(' ')));
+    // D-500 : la table des contenus dit exactement ce que disent les colonnes des pièces jointes, des versions et des modèles.
+    const cites = ([['card_files', 'cardfile'], ['meeting_attachments', 'meetingfile'], ['document_versions', 'document_version'], ['document_template_versions', 'template_version']] as const).flatMap(([t, use]) => apres.lignes[t]!.map((r) => [r.sha256, use, r.id, r.size].join(' ')));
     expect(cites.length).toBeGreaterThan(0);
     expect(apres.lignes.stored_contents!.map((r) => [r.sha256, r.use, r.owner_id, r.size].join(' ')).sort()).toEqual(cites.sort());
     expect(apres.lignes.actors!.length).toBe(avant.lignes.actors!.length + 1);
