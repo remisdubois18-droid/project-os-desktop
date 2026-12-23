@@ -191,7 +191,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       }) as unknown as Db;
     /** Coffre du poste disponible : la sauvegarde automatique est chiffrée par une clé d'espace qu'il garde. */
     const secrets = () => new MemorySecretStore();
-    const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « files/backup/auto ») n’a pas pu être menée : ouverture annulée, l’espace n’a pas été modifié. ';
+    const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « files/backup/auto ») n’a pas pu être menée : ouverture annulée, l’Espace de travail n’a pas été modifié. ';
 
     it('sauvegarde préalable refusée par le système sur un chemin long : expliquée, rien laissé', async () => {
       const dir = longDir();

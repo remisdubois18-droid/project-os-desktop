@@ -184,7 +184,7 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
     (e: Error) => e.message,
   );
   expect(refusEcriture, 'l’import doit être refusé tant que le dossier des documents est injoignable').toContain('injoignable');
-  expect(refusEcriture).toContain('Rien n’a été écrit : les documents ne sont jamais rangés dans l’espace local à la place.');
+  expect(refusEcriture).toContain('Rien n’a été écrit : les documents ne sont jamais rangés dans l’Espace de travail local à la place.');
   // Message pour une personne : aucun code système (le préfixe « page.evaluate: Error: » vient du harnais, pas du produit).
   expect(refusEcriture.replace(/^page\.evaluate: Error: /, '')).not.toMatch(/ENOENT|EPERM|EACCES|Error:/);
   await app.close();

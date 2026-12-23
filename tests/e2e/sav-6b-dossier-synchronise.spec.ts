@@ -131,7 +131,7 @@ test('restauration : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC
     await restore.getByLabel('Mot de passe de la sauvegarde').fill(PW);
     await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
-    const dossier = restore.getByLabel('Dossier du nouvel espace');
+    const dossier = restore.getByLabel('Dossier du nouvel Espace de travail');
     await expect(dossier).toHaveValue(join(defaultWorkspacesDir(poste), 'Espace DSI (restauré)'));
     await page.waitForTimeout(800); // attente voulue : vérification négative : aucun avis pour ce dossier
     await expect(avis(restore)).toHaveCount(0);

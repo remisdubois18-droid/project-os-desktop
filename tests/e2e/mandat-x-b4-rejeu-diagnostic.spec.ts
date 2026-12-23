@@ -122,7 +122,7 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
     await expect(dialog.getByTestId('restore-diagnostic')).toContainText('2 pièces présentes dans le dossier partagé');
     // Poste neuf : pas d'avis « même PC ».
     await expect(dialog.getByTestId('restore-diagnostic-station-folder')).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+    await dialog.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
 
     await rubrique(page, 'Sauvegarde et restauration');

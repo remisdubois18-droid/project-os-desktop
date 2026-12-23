@@ -339,7 +339,7 @@ describe.each(ONZE)('%s : %s → %s', (key, vAvant, vNouv) => {
         for (const [, i] of [...retirees].reverse()) catalogue.splice(i, 1);
         let a = e2.makeApp();
         try {
-          await a.call('workspace.create', { directory: join(e2.workspacesDir, 'ws'), name: 'Espace d’avant' });
+          await a.call('workspace.create', { directory: join(e2.workspacesDir, 'ws'), name: 'Espace de travail d’avant' });
         } finally {
           for (const [d, i] of retirees) catalogue.splice(i, 0, d);
         }

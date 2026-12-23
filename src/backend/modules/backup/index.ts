@@ -524,7 +524,7 @@ export const backupModule: BackendModule = {
           const s = ctx.requireSession();
           // Même règle que l'export des données : l'un des deux exactement, vérifié encore ici (aucun clair faute de mot de passe).
           if ((p.password !== undefined) === (p.plain === true)) {
-            throw new PosError('VALIDATION', 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.');
+            throw new PosError('VALIDATION', 'Choisissez une archive chiffrée (mot de passe) ou en clair, l’une des deux seulement.');
           }
           const target = prepareExportTarget(p.destination, {
             workspaceDir: s.info.directory,
@@ -538,7 +538,7 @@ export const backupModule: BackendModule = {
           }
           // Un dossier chiffré n'est pas une archive ZIP : un nom « .zip » ferait échouer « Extraire tout » chez le tiers.
           if (p.password !== undefined && basename(target.path).toLowerCase().endsWith('.zip')) {
-            throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
+            throw new PosError('VALIDATION', 'Une archive chiffrée ne peut pas porter l’extension « .zip » : elle ne s’ouvre pas comme un fichier zip. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
           }
           const r = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl });
           // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).

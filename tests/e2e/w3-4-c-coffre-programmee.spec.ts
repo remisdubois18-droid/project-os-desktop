@@ -92,7 +92,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await app.evaluate(({ dialog }, f) => {
     (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: f });
   }, manuelle);
-  const carteManuelle = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  const carteManuelle = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
   await carteManuelle.getByLabel('Mot de passe de la sauvegarde').fill(PWM);
   await carteManuelle.getByLabel('Confirmation').fill(PWM);
   await carteManuelle.getByRole('button', { name: 'Créer une sauvegarde…' }).click();

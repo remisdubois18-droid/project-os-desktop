@@ -38,7 +38,7 @@ test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillages POS_STT_* ignor�
 
 test('transcription locale : contrôle du moteur sans réseau, activation consentie, transcription en un geste, résultat affiché', async () => {
   const s = sandbox();
-  const wsDir = join(s.workspaces, 'Espace local');
+  const wsDir = join(s.workspaces, 'Espace de travail local');
   // Dossier moteur factice et processus de travail factice, vus par l'application lancée (variables d'environnement).
   const engine = join(s.root, 'engine');
   mkdirSync(join(engine, 'models', 'whisper-small'), { recursive: true });
@@ -53,14 +53,14 @@ test('transcription locale : contrôle du moteur sans réseau, activation consen
   writeFileSync(audio, Buffer.from(encodeWavPcm16Mono(new Float32Array(LOCAL_STT_SAMPLE_RATE), LOCAL_STT_SAMPLE_RATE)));
   try {
     const { app, page } = await launch(s);
-    await page.getByLabel('Nom de l’Espace de travail').fill('Espace local');
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace de travail local');
     await page.getByLabel('Dossier de l’Espace de travail').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace local');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de travail local');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte', methodKey: 'builtin.simple' });
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-10-01' });
     await api(page, 'recordings.setNotice', { notice: { purpose: 'CR du comité.', controller: 'Direction', recipients: 'Membres', contact: 'c@x.invalid', other: '' } });

@@ -161,7 +161,7 @@ test('sauvegarde faite à la main (« Créer une sauvegarde… ») : le bandeau 
     await expect(bandeau).toContainText('Aucune sauvegarde n’a réussi');
 
     await stubSaveDialog(app, join(sorties, 'a-la-main.posbackup'));
-    const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+    const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet Espace de travail' }) });
     await carte.getByLabel('Mot de passe de la sauvegarde').fill(PW);
     await carte.getByLabel('Confirmation').fill(PW);
     await carte.getByRole('button', { name: 'Créer une sauvegarde…' }).click();

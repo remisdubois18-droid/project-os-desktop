@@ -33,10 +33,10 @@ const history = () => call(b, 'history.list', { projectId: P, limit: 500 });
 
 describe('F1A — résumé de l’événement de réception', () => {
   it('la réception est visible avec son libellé français, dans le portefeuille et dans l’historique', async () => {
-    expect(await lastActivity()).toMatchObject({ summary: 'Fichier du projet repris dans cet espace.', actorName: 'Marie' });
+    expect(await lastActivity()).toMatchObject({ summary: 'Fichier du projet repris dans cet Espace de travail.', actorName: 'Marie' });
     const rec = (await history()).find((e: any) => e.entityKind === 'project_file');
     expect(rec).toMatchObject({ action: 'received', actorName: 'Marie' });
-    expect(rec.data.summary).toBe('Fichier du projet repris dans cet espace.');
+    expect(rec.data.summary).toBe('Fichier du projet repris dans cet Espace de travail.');
   });
 });
 
@@ -45,7 +45,7 @@ describe('F1A — Journal et exports', () => {
     const page = await call(b, 'backup.auditQuery', { projectId: P, limit: 200 });
     const row = page.events.find((r: any) => r.entityKind === 'project_file');
     expect(row).toBeTruthy();
-    expect(row.subject).toBe('Fichier du projet repris dans cet espace.');
+    expect(row.subject).toBe('Fichier du projet repris dans cet Espace de travail.');
     expect(row.subject).not.toBe(P);
     expect(row.entityKind).toBe('project_file');
   });
@@ -58,7 +58,7 @@ describe('F1A — Journal et exports', () => {
     expect(line).toBeTruthy();
     expect(line).toContain('Fichier du projet');
     expect(line).toContain('Fichier du projet reçu');
-    expect(line).toContain('Fichier du projet repris dans cet espace.');
+    expect(line).toContain('Fichier du projet repris dans cet Espace de travail.');
     // Colonnes Genre, Type d'objet, Élément, Action : le sujet est le résumé, l'identifiant brut n'est que dans sa colonne.
     expect(line).toContain(';Fichier du projet;;Fichier du projet repris dans cet espace.;Fichier du projet reçu;');
     expect(line).not.toContain('Espace de Paul');
@@ -71,6 +71,6 @@ describe('F1A — Journal et exports', () => {
     await call(b, 'backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
     const text = readFileSync(dest, 'utf8');
     expect(text).not.toContain('Espace de Paul');
-    expect(text).toContain('Fichier du projet repris dans cet espace.');
+    expect(text).toContain('Fichier du projet repris dans cet Espace de travail.');
   });
 });

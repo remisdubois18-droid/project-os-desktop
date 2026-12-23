@@ -140,7 +140,7 @@ export const backupParams = {
       plain: z.literal(true).optional(),
       overwrite: z.boolean().optional(),
     })
-    .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.'),
+    .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez une archive chiffrée (mot de passe) ou en clair, l’une des deux seulement.'),
   /**
    * Ouvrir et vérifier un dossier exporté (mandat D-288, tranche s36a2, suite de S36-a ; D-302) : lit un `.posdossier` (POSENC
    * `kind: 'dossier'`, `password` exigé) ou un `.zip` en clair, contrôle chaque pièce contre l'empreinte de `dossier.json`
