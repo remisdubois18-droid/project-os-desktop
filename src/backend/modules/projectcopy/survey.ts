@@ -35,6 +35,8 @@ export interface Survey<T> {
   /** Postes qui ont posé une copie de ce dossier. */
   tags: string[];
   unreadable: number;
+  /** Copies de ce dossier fermées avec une clé que ce trousseau n'a pas. */
+  otherKey: number;
   more: boolean;
 }
 
@@ -92,7 +94,7 @@ export async function surveyCopies<T>(input: SurveyInput<T>): Promise<Survey<T>>
     const parsed = parseProjectCopyName(name);
     return parsed ? [{ name, ...parsed }] : [];
   });
-  const out: Survey<T> = { strangers: [], found: [], current: [], tags: [], unreadable: 0, more: listed.more || names.length > HEADERS_MAX };
+  const out: Survey<T> = { strangers: [], found: [], current: [], tags: [], unreadable: 0, otherKey: 0, more: listed.more || names.length > HEADERS_MAX };
   const tags = new Set<string>();
   const heads: SeenCopy[] = [];
   for (const { name, fileId, stationTag } of names.slice(0, HEADERS_MAX)) {
@@ -100,7 +102,8 @@ export async function surveyCopies<T>(input: SurveyInput<T>): Promise<Survey<T>>
     if (read === null) {
       // Laissée par un ancien rattachement de ce dossier, sous une autre clé : elle n'est pas abîmée.
       const line = await believed(() => sealedHeaderOf(dir, name));
-      if (line === null || line.folderId === ring.folderId) out.unreadable += 1;
+      if (line?.folderId === ring.folderId && !ring.has(line.keyId)) out.otherKey += 1;
+      else if (line === null || line.folderId === ring.folderId) out.unreadable += 1;
       continue;
     }
     if (read.sealed.id !== fileId) {
