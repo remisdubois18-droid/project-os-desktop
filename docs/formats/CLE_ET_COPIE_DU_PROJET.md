@@ -134,7 +134,7 @@ Une ligne JSON en clair, terminée par un saut de ligne, puis des blocs.
 {"format":"project-os/project-sealed","formatVersion":1,"kind":"state","id":"uuid","folderId":"uuid","projectId":"uuid","keyId":"uuid","salt":"32 octets, base64","cipher":"aes-256-gcm","chunkBytes":1048576,"compression":"gzip"}
 ```
 
-- `kind` : `state` pour la copie complète, `version` pour l'ancienne version d'un document (étape à venir). Un genre inconnu est dit « plus
+- `kind` : `state` pour la copie complète, `version` pour l'ancienne version d'un document (« Les anciennes versions »). Un genre inconnu est dit « plus
   récent », pas « abîmé » : en ajouter un ne change pas la version du format.
 - Un fichier `version` n'est pas signé : le chiffrement prouve seulement que son auteur avait la clé du projet, même une ancienne. Son contenu se
   contrôle donc contre l'empreinte de cette version, prise dans la base ou dans la copie signée.
@@ -225,6 +225,51 @@ anciens dossiers que la base connaît. Un dossier absent est repris à son retou
 cette base a posé ; s'il reste une copie inconnue, le fichier de clé reste avec elle. Le dossier n'a alors plus de fiche : effacer ensuite le
 projet n'y retire plus rien, et l'écran invite à le faire soi-même. Un fichier au nom inconnu n'est jamais effacé.
 
+## Les anciennes versions
+
+`.project-os/versions/<64 signes>.project-os` (D-500, `modules/projectcopy/versions.ts`). Chaque version enregistrée d'un document, son fichier
+d'origine et les versions d'une suite mise de côté y sont, un fichier par contenu, du genre `version`. L'Espace de travail les garde dans son
+magasin et fait foi ; le dossier en porte un second exemplaire.
+
+**Le nom** est un HMAC-SHA-256 de l'empreinte du contenu, avec une clé dérivée de celle du projet (`nom-version`, dossier, projet, clé). Il ne dit
+rien sans elle. Un contenu cité deux fois est déposé une fois. Après un changement de clé, les fichiers déjà là gardent leur nom et s'ouvrent
+avec l'ancienne clé, que le fichier de clé conserve ; si elle en sort, ils sont refaits.
+
+**Quand** : juste après la copie du projet, une minute au plus à la fois, puis ce qui attend des autres projets. Le dépôt laisse la place à tout
+geste sur ce dossier. À la fermeture, aucune version n'est commencée : l'Espace de travail a tout, la suite se reprend à l'ouverture. Seuls
+partent, dans le même temps, les fichiers des versions effacées. Un fichier que le dossier refuse n'arrête pas les autres, qui
+passent ensuite avant lui. Le dossier est relevé une fois par ouverture, puis une fois par jour, et à chaque « Mettre à jour la copie maintenant ».
+
+**Une version n'est comptée** qu'une fois relue dans le dossier, déchiffrée et comparée à son empreinte. La ligne (`project_copy_versions`) est
+inscrite avant l'écriture : après un arrêt au milieu, un effacement sait encore quoi retirer. Un fichier qui manque est redéposé. Une version que le
+contrôle des fichiers dit abîmée dans l'Espace de travail est reprise du dossier, si son fichier y est bon,
+même posé sous un ancien rattachement de ce dossier.
+
+**Reprise sur un autre poste** : la copie du projet donne les empreintes, le nom se calcule. Chaque fichier est relu, contrôlé, puis rangé dans le
+magasin, en arrière-plan. L'écran dit d'abord combien viendront, et combien l'autre poste n'avait pas encore déposées.
+
+**Retrait** : au moment d'un effacement définitif, tous les noms que les contenus effacés ont pu recevoir, avec chaque clé du projet, sont notés
+(`gone:<nom>`, sans rien de la version), sauf si autre chose cite encore ce contenu. Ces fichiers partent au passage suivant, même si cette base ne les avait jamais inscrits. Les noms sont
+encore cherchés 30 jours : une synchronisation peut les remettre. Projet effacé : toutes les siennes partent, même posées par un autre
+poste. Projet ramené dans l'Espace de travail : celles que cette base a inscrites. Une version encore citée ne quitte le dossier qu'une fois son
+contenu relu en entier dans l'Espace de travail, rapporté du dossier s'il le faut. Ce qui ne peut pas l'être y reste, avec le fichier de clé.
+« Retirer les anciennes copies » suit la même règle, et le dit.
+
+**Limites** :
+
+- Un fichier abîmé après son contrôle n'est vu que le jour où il est relu : à la reprise, sur un autre poste.
+- Une version illisible des deux côtés est comptée à part à l'écran. Elle n'est relue qu'à la demande, à une ouverture ou le lendemain.
+- Dossier introuvable, quitté par « Reprendre sans le dossier… » : une version effacée ensuite y reste, jusqu'à ce que ce dossier
+  soit repris ici ou le projet effacé. De même
+  pour celle qu'un poste a effacée après qu'un autre a repris le dossier : il n'y écrit plus.
+- Un lien ou un fichier nommé `versions` n'est ni suivi ni retiré : aucune version n'est déposée, et le reste continue.
+- Dossier des documents commun (D-33) : les versions qu'un projet y avait avant d'avoir son propre dossier y restent, en clair, et ne sont pas
+  déposées. L'écran dit que ces versions ne sont pas sur cet ordinateur, et où elles peuvent être.
+- Une version commencée va jusqu'au bout, sauf geste ou fermeture : très grosse sur un partage lent, elle retient d'autant la copie automatique
+  des autres projets.
+- Le nombre de fichiers, leur taille et leur date se voient.
+- Un effacement ne retire pas ce qu'un serveur garde dans ses propres sauvegardes.
+
 ## Reprendre un projet
 
 « Ouvrir le projet d'un dossier… » (accueil, « Projets », Fiche projet). Code : `take-over.ts`, `survey.ts`. Trois appels, sans mémoire de l'un à
@@ -280,7 +325,7 @@ la copie choisie contient encore l'élément, elle est rappelée avant le choix,
 peut plus y revenir.
 
 **Fichiers.** Aucun n'est copié ni déplacé : ceux du dossier sont rattachés par leur contenu. Un fichier absent est nommé. Les anciennes versions
-des documents restent sur l'autre poste, et sont notées comme telles pour que la sauvegarde ne les réclame pas (chantier `magasin-chiffre`).
+des documents sont reprises du dossier en arrière-plan. D'ici là, et pour celles que l'autre poste n'a pas déposées, la sauvegarde ne les réclame pas.
 
 **Qui tient le projet.** La fiche nomme l'Espace de travail. Reprendre le dossier d'un autre demande un motif, écrit au Journal et vu par l'autre s'il
 revient. À son contrôle suivant, le poste d'avant voit que la fiche a changé : il ne dépose plus, le dit, et garde tout ce qu'il a.

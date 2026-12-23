@@ -262,9 +262,10 @@ La mesure sous Windows se fait une seule fois, avec la recette d'avant la remise
 La première peut être coupée en deux : le magasin et les contenus d'origine des pièces jointes d'abord, les documents ensuite. Le branchement
 attend l'arrivée dans `main` de la deuxième demande de `partage-coupe`.
 
-**État** : les demandes 1 et 2 sont écrites. La première couvre le module, la clé, le format, la table, l'effacement, la sauvegarde,
+**État** : les demandes 1, 2 et 3 sont écrites. La première couvre le module, la clé, le format, la table, l'effacement, la sauvegarde,
 les contenus joints, les versions, les modèles et les fichiers d'origine des documents. La deuxième couvre le passage des fichiers déjà
-là, les fichiers que rien ne cite, `fichiers-verifies.json` et les dossiers temporaires. Limites :
+là, les fichiers que rien ne cite, `fichiers-verifies.json` et les dossiers temporaires. La troisième couvre le dossier du projet : voir « Les anciennes versions » dans
+[CLE_ET_COPIE_DU_PROJET.md](../formats/CLE_ET_COPIE_DU_PROJET.md). Limites :
 
 - Un fichier posé par une restauration est en clair jusqu'au passage qui suit l'ouverture. Si un dossier commun est réglé, il se lit dans l'Espace de travail,
   mais ni l'ouverture ni la liste des fichiers à vérifier ne le contrôle avant ce passage.

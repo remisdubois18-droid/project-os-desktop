@@ -141,7 +141,7 @@ describe('ordinateur neuf', () => {
     expect(spaceFingerprint(b.app.requireSession().db)).toBe(empty);
 
     const taken = await take(b, proof);
-    expect(taken).toMatchObject({ projectId, projectName: 'Déménagement', mode: 'created', missing: [], versionsLeft: 2, unsettled: null });
+    expect(taken).toMatchObject({ projectId, projectName: 'Déménagement', mode: 'created', missing: [], versionsLeft: 0, versionsComing: 2, unsettled: null });
     const after = rowsOf(b, projectId);
     // Seules traces ajoutées : la reprise et son motif.
     const added = after.events!.map((e) => JSON.parse(e) as { actor_name: string; action: string }).filter((e) => e.actor_name === 'Bob');
@@ -158,7 +158,10 @@ describe('ordinateur neuf', () => {
     const motive = sql<{ changes: string }>(b.app, "SELECT changes FROM events WHERE action = 'relay_taken_over'");
     expect(motive).toHaveLength(1);
     expect(motive[0]!.changes).toContain('Reprise pour l’essai');
-    // La sauvegarde ne réclame pas les anciennes versions restées sur l'ordinateur perdu.
+    // Les anciennes versions ont été reprises du dossier : elles s'ouvrent, et la sauvegarde les emporte.
+    expect(await call(b, 'projectcopy.state', { projectId })).toMatchObject({ versions: { total: 2, left: 0, unfit: 0, absent: 0 } });
+    const carried = sql<{ path: string }>(b.app, 'SELECT relative_path AS path FROM document_versions');
+    expect(carried.map(({ path }) => lireVersion(b.app, path) !== null)).toEqual([true, true]);
     await call(b, 'backup.create', { destination: join(env.root, 'sauvegardes') });
   });
 
@@ -648,8 +651,11 @@ describe('ce que l’autre suite n’a pas', () => {
     await deposit(b, projectId);
     const { opened } = await openAll(a, null);
     expect(opened.continuations).toMatchObject([{ relation: 'split', problems: [], staysHere: ['1 version enregistrée d’un document'] }]);
-    expect(await take(a, null)).toMatchObject({ mode: 'updated', versionsLeft: 1 });
-    expect(versions(a, id)).toEqual(['1 restée ailleurs', '2 restée ailleurs']);
+    expect(await take(a, null)).toMatchObject({ mode: 'updated', versionsLeft: 0, versionsComing: 1 });
+    expect(versions(a, id)).toEqual(['1 Première version', '2 restée ailleurs']);
+    // Rapportée du dossier par le premier dépôt, puis mise de côté à son tour.
+    await deposit(a, projectId);
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux de Bob']);
     const { db, info } = a.app.requireSession();
     const [kept] = sql<{ sha256: string }>(a.app, 'SELECT sha256 FROM project_files_aside');
     expect(keptText(a, kept!.sha256)).toBe('Deux d’Alice');
@@ -659,7 +665,7 @@ describe('ce que l’autre suite n’a pas', () => {
     await deposit(a, projectId);
     const again = (o: FolderOpened) => o.continuations.findIndex((c) => c.setAside);
     await take(a, null, again);
-    expect(versions(a, id)).toEqual(['1 restée ailleurs', '2 Deux d’Alice']);
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux d’Alice']);
     await backUp(a, 'suite-d-alice');
     intact(a);
   });
@@ -672,7 +678,7 @@ describe('ce que l’autre suite n’a pas', () => {
     await deposit(b, projectId);
     await take(a, null);
     await newVersion(a, id, 'Deux, après Bob');
-    expect(versions(a, id)).toEqual(['1 restée ailleurs', '2 Deux, après Bob']);
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux, après Bob']);
     // Supprimé pour de bon : ce qui en était gardé à part l'est aussi.
     const [kept] = sql<{ sha256: string }>(a.app, 'SELECT sha256 FROM project_files_aside');
     const place = fichierGarde(a.app.requireSession(), kept!.sha256);
@@ -720,7 +726,7 @@ describe('ce que l’autre suite n’a pas', () => {
     // Leur fichier n'est plus dans le dossier : c'est dit, et leur contenu gardé dans la sauvegarde le remet.
     expect((await take(r, proof, again)).missing).toEqual(['DOC-2 « Cadrage »', '« plan.txt » (A-3 Par Alice, avec une pièce)']);
     expect(titles(r, projectId)).toEqual(expect.arrayContaining(['Par Alice, avec une pièce', 'Cadrage']));
-    expect(versions(r, id)).toEqual(['1 restée ailleurs', '2 Deux d’Alice']);
+    expect(versions(r, id)).toEqual(['1 Première version', '2 Deux d’Alice']);
     const list = async () => ((await call(r, 'cardfile.list', { itemId: task })) as { files: { id: string; absolutePath: string }[] }).files[0]!;
     const piece = await list();
     rmSync(piece.absolutePath, { force: true });
@@ -776,7 +782,7 @@ describe('ce que l’autre suite n’a pas', () => {
     renameSync(kept, origin);
     // Elle va dans le magasin : la place encore prise ne la gêne pas, et n'est pas prise pour elle.
     await newVersion(a, id, 'Deux, après Bob');
-    expect(versions(a, id)).toEqual(['1 restée ailleurs', '2 Deux, après Bob']);
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux, après Bob']);
     await backUp(a, 'fichier-retenu');
     expect(readFileSync(origin, 'utf8')).toBe('Deux d’Alice');
     const { db, info } = a.app.requireSession();
@@ -788,7 +794,7 @@ describe('ce que l’autre suite n’a pas', () => {
     expect(hasHeldFiles(db)).toBe(false);
     expect(readFileSync(kept, 'utf8')).toBe('Deux d’Alice');
     expect(existsSync(origin)).toBe(false);
-    expect(versions(a, id)).toEqual(['1 restée ailleurs', '2 Deux, après Bob']);
+    expect(versions(a, id)).toEqual(['1 Première version', '2 Deux, après Bob']);
   });
 
   it('dossier de documents commun réglé entre-temps : la version qui revient y est déposée', async () => {
