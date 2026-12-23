@@ -3,14 +3,14 @@
  * la rotation est menée par le programme à part (`shared/backup-files.ts`), et l'écran lit ce que ce programme a vu (`Sight`).
  */
 import { randomBytes } from 'node:crypto';
-import { type BigIntStats, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync, renameSync, unlinkSync } from 'node:fs';
+import { type BigIntStats, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { isPortableSegment } from '../../../core/domain/archive-paths';
 import { PosError } from '../../../core/contracts/errors';
 import { READ_NONBLOCK } from '../../util/bounded-file';
 import { isWithinDirectory, realPathOf } from '../../util/paths';
 import { lastCopies, type HeldFor, type TrackedProject } from './last-holders';
-import { readPosencHeader } from './posenc-header';
+import { isHeaderUnread, readPosencHeader } from './posenc-header';
 import { publishOnReservedName } from './reserved-name';
 import { FUTURE_SLACK_MS } from './schedule-due';
 import { SCHEDULE_FILES_MAX, type ScheduleWrittenFile } from './schedule-store';
@@ -100,7 +100,7 @@ type Identity = 'match' | 'protected' | 'other' | 'absent' | 'error';
  * attributs et à l'en-tête (pas d'échange possible entre les deux lectures). Pas d'appui sur le numéro de nœud : il n'est
  * pas stable sur FAT32 ou exFAT, support visé (clé USB).
  */
-function identityAt(path: string, f: ScheduleWrittenFile, open: (path: string, flags: number) => number): Identity {
+function identityAt(path: string, f: ScheduleWrittenFile, open: (path: string, flags: number) => number, readOnlyToo = false): Identity {
   let fd: number;
   try {
     if (lstatSync(path).isSymbolicLink()) return 'other';
@@ -114,15 +114,12 @@ function identityAt(path: string, f: ScheduleWrittenFile, open: (path: string, f
     const st = fstatSync(fd, { bigint: true });
     if (!st.isFile() || st.size !== BigInt(f.size)) return 'other';
     // Lecture seule (Windows : attribut rendu en 0o444 par libuv ; à vérifier dans la recette Windows).
-    if ((st.mode & 0o200n) === 0n) return 'protected';
-    // Lecture d'essai : une erreur d'E/S (clé défaillante, fichier « en ligne seulement » hors connexion) n'est pas un
-    // en-tête invalide, que `readPosencHeader` ne distinguerait pas.
-    readSync(fd, Buffer.alloc(1), 0, 1, 0);
+    if (!readOnlyToo && (st.mode & 0o200n) === 0n) return 'protected';
     const header = readPosencHeader(fd)?.header;
     return header && header.kind === 'posbackup' && header.kdf.salt === f.salt && header.cipher.noncePrefix === f.noncePrefix ? 'match' : 'other';
   } catch (e) {
     // En-tête invalide : identité réfutée ; erreur de lecture : on ne sait pas.
-    return PosError.is(e) ? 'other' : 'error';
+    return PosError.is(e) && !isHeaderUnread(e) ? 'other' : 'error';
   } finally {
     closeSync(fd);
   }
@@ -169,8 +166,8 @@ export const ON_DISK: Sight = {
   inWorkspace: (workspaceDir, path) => isWithinDirectory(workspaceDir, path),
 };
 
-/** Cette copie, écrite par nous et connue de l'état, est-elle bien là, entière ? */
-export const isOurCopy = (f: ScheduleWrittenFile): boolean => identityAt(join(f.directory, f.name), f, (p, flags) => openSync(p, flags)) === 'match';
+/** Cette copie, écrite par nous, est-elle bien là, entière ? Mise en lecture seule, elle l'est encore. `error` : on ne sait pas. */
+export const recognize = (f: ScheduleWrittenFile): Identity => identityAt(join(f.directory, f.name), f, (p, flags) => openSync(p, flags), true);
 
 interface Pass {
   files: ScheduleWrittenFile[];

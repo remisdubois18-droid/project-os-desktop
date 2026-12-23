@@ -57,7 +57,9 @@ Lire une sauvegarde depuis un partage (question 4) demande la même place, et se
 - **Sur le poste** : un dossier `project-os-sauvegarde-…` dans le dossier temporaire du compte Windows, ouvert au seul compte de la personne.
   Il contient ce que contient déjà le dossier de travail d'aujourd'hui, plus l'archive finie. Il est marqué, et retiré à la fin du geste ; après
   un arrêt brutal, au lancement suivant ou à la sauvegarde suivante. Un dossier dont le programme vit encore n'est jamais retiré.
-- **Rien de plus en clair** : l'instantané d'un espace chiffré est chiffré. Une archive n'est en clair que si la personne n'a pas mis de mot
+- **Du clair dans deux cas seulement**, le temps du geste : un dossier de projet déchiffré ou extrait vers un serveur est d'abord fini, en
+  clair, dans ce dossier privé ; un dossier exporté dont les documents sont sur un serveur y passe pièce par pièce. Après un arrêt brutal,
+  ces fichiers restent jusqu'au lancement suivant. L'instantané d'un espace chiffré, lui, est chiffré. Une archive n'est en clair que si la personne n'a pas mis de mot
   de passe, comme aujourd'hui ; elle est alors sur son poste, où l'Espace de travail se trouve déjà.
 - **Sur le partage** : un seul fichier, au nom provisoire, marqué au nom du poste. Il est retiré au passage suivant, lui seul (règle 10). Le
   nom choisi n'apparaît qu'une fois la copie entière et relue. Avant une copie, le programme retire aussi les anciens dossiers
@@ -68,7 +70,8 @@ Lire une sauvegarde depuis un partage (question 4) demande la même place, et se
 Contrôler, restaurer, remplacer un fichier abîmé et relire un dossier exporté ouvrent un fichier **choisi** : le programme l'apporte entier sur le
 poste, dans le même dossier privé, et le module travaille là. L'avancement est dit, et l'arrêt possible.
 
-- Une copie chiffrée apportée est gardée 10 minutes au plus : on contrôle, puis on restaure, sans la faire voyager deux fois. Elle n'est
+- Une copie chiffrée apportée est gardée 10 minutes, ou jusqu'à la fermeture de l'Espace de travail (sans espace ouvert, un arrêt de
+  l'application la laisse jusqu'au lancement suivant) : on contrôle, puis on restaure, sans la faire voyager deux fois. Elle n'est
   réutilisée que si le fichier du partage n'a pas changé. Une archive en clair n'est jamais gardée.
 - Limite acceptée : un contrôle de 2 Go fait venir 2 Go, là où l'accès direct lisait de toute façon tout le fichier pour le vérifier.
 - Le ménage des anciennes copies ne lit que des noms, des tailles et des en-têtes : il est mené **dans** le programme.
@@ -78,7 +81,7 @@ poste, dans le même dossier privé, et le module travaille là. L'avancement es
 La copie a son propre programme pour l'emplacement : la question « ce dossier répond-il ? » garde le sien. Si l'un se tait, l'autre n'est pas
 accusé à sa place. Coût : un programme de plus (environ 50 Mo) pendant la copie seulement.
 
-Un serveur est dit muet après 30 s **sans avancer**, jamais parce que la copie est longue. Pendant ce temps le reste de l'application travaille.
+Un serveur est dit muet après 30 s **sans avancer**, jamais parce que la copie est longue : elle est écrite pour de bon tous les 32 Mo. Pendant ce temps le reste de l'application travaille.
 
 ## Ordre des étapes
 
@@ -87,7 +90,9 @@ Un serveur est dit muet après 30 s **sans avancer**, jamais parce que la copie 
 3. **Ensuite seulement** : Journal, rappel, « dernière sauvegarde », date de sauvegarde des dossiers de projet, ménage des anciennes copies.
 
 Une coupure avant la fin de 2 : rien sous le nom choisi, rien au Journal, aucune ancienne copie retirée. Une coupure juste après, quand seule la
-réponse s'est perdue : la sauvegarde programmée reconnaît sa copie au passage suivant, à son contenu, et ne la refait pas.
+réponse s'est perdue : la sauvegarde programmée reconnaît sa copie au passage suivant, à son en-tête, et ne la refait pas. Si un autre
+programme la tient ouverte, trois passages attendent de pouvoir la lire. Une sauvegarde faite à la main dit « l'envoi n'est pas confirmé : ce
+dossier est resté tel quel, ou contient le nouveau fichier, entier », car personne ne peut alors le savoir.
 
 Annuler, fermer ou verrouiller n'attend pas le partage : le geste est abandonné tout de suite, le programme s'arrête de son côté.
 

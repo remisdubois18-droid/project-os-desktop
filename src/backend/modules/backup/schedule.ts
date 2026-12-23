@@ -173,6 +173,8 @@ function classifyFailure(e: unknown): { kind: ScheduleFailureKind; message: stri
   const text = e instanceof Error ? e.message : String(e);
   let kind: ScheduleFailureKind = 'other';
   if (PosError.is(e) && (e.details as { reason?: unknown } | undefined)?.reason === 'notReachable') kind = 'destination';
+  // « Le support est plein » accuserait le dossier des sauvegardes : ici, c'est le poste.
+  else if (PosError.is(e) && (e.details as { stationFull?: unknown } | undefined)?.stationFull) kind = 'other';
   else if (['ENOSPC', 'EDQUOT', 'EFBIG'].includes(code)) kind = 'disk';
   else if (['EACCES', 'EPERM', 'EROFS'].includes(code)) kind = 'access';
   else if (['ENOENT', 'ENOTDIR', 'ENODEV', 'ENXIO', 'EIO'].includes(code) || /introuvable|retiré|déconnecté/.test(text)) kind = 'destination';
@@ -212,7 +214,7 @@ export class ScheduleRunner {
    * passage suivant, elle est comptée au lieu d'être refaite. En mémoire seulement : après un redémarrage, elle reste dans le dossier sans
    * être suivie, et rien ne l'efface.
    */
-  private readonly sent = new Map<string, ScheduleWrittenFile>();
+  private readonly sent = new Map<string, ScheduleWrittenFile & { doubts?: number }>();
 
   private now = (): Date => this.ctx.app.opts.clock?.() ?? new Date();
   private reminders = (): ReminderStore => new ReminderStore(this.ctx.app.opts.settingsDir);
@@ -651,8 +653,7 @@ export class ScheduleRunner {
           this.writeState(s, entry, (st) => ({ ...st, pendingReservation: { path, at: this.now().toISOString() } }));
         };
         let sent: ScheduleWrittenFile | null = null;
-        const what = 'La sauvegarde programmée';
-        const info = await this.places.toFile(target, { ctl, isClosed, what, action: 'préparer la sauvegarde programmée', numbered: true, inside: { open: INSIDE_WORKSPACE } }, ({ path, deliver, requireRoom }) =>
+        const info = await this.places.toFile(target, { ctl, isClosed, action: 'préparer la sauvegarde programmée', numbered: true, inside: { open: INSIDE_WORKSPACE } }, ({ path, deliver, requireRoom }) =>
           createArchive(
             {
               db: s.db,
@@ -749,11 +750,18 @@ export class ScheduleRunner {
     const waiting = this.sent.get(s.info.id);
     const copy = waiting?.directory === folder ? waiting : null;
     if (reserved === null && copy === null) return null;
-    let arrived = false;
+    let arrived: { name: string } | null = null;
     if (this.places.isAway(entry.destination)) {
       const ours = reserved !== null && relationOf(reserved, entry.destination) === 'inside' ? reserved : null;
-      ({ arrived } = await this.places.ask(join(entry.destination, 'x'), 'settleCopy', { reserved: ours, copy }, 'La sauvegarde programmée n’a pas été faite.'));
-    } else if (reserved !== null) {
+      const failure = 'La sauvegarde programmée n’a pas été faite.';
+      const seen = await this.places.ask(join(entry.destination, 'x'), 'settleCopy', { reserved: ours, copy }, failure);
+      if (seen === 'unreadable' && copy !== null && (copy.doubts ?? 0) < SETTLE_DOUBTS) {
+        // Tenue par un antivirus, par exemple : ni comptée ni refaite tant qu'on peut encore le savoir.
+        copy.doubts = (copy.doubts ?? 0) + 1;
+        throw new PosError('CONFLICT', `${failure} La précédente vient d’arriver dans le dossier, mais un autre programme la tient ouverte ou vos droits ne permettent pas de la lire. Nouvel essai automatique.`, { path: join(copy.directory, copy.name) });
+      }
+      if (seen !== 'unreadable') arrived = seen;
+    } else if (reserved !== null && !this.places.isAway(reserved)) {
       try {
         const st = lstatSync(reserved);
         if (st.isFile() && st.size === 0 && isWithinDirectory(entry.destination, reserved)) unlinkSync(reserved);
@@ -764,7 +772,9 @@ export class ScheduleRunner {
     this.sent.delete(s.info.id);
     store.update(s.info.id, entry.configuredAt, (st) => ({ ...st, pendingReservation: null }));
     // La rotation ne suit qu'une liste dans l'ordre : une copie plus ancienne que la dernière suivie n'y entre pas.
-    return copy !== null && arrived && copy.createdAt > (entry.files.at(-1)?.createdAt ?? '') ? copy : null;
+    if (copy === null || arrived === null || copy.createdAt < (entry.files.at(-1)?.createdAt ?? '')) return null;
+    const { doubts: _doubts, ...found } = copy;
+    return { ...found, name: arrived.name };
   }
 
   /** Rotation « garder les N dernières » : seulement si N est choisi ; un échec n'invalide pas la sauvegarde qui vient d'être écrite. */
@@ -784,6 +794,8 @@ export class ScheduleRunner {
   }
 }
 
+/** Passages qui attendent de pouvoir lire une copie arrivée sans réponse ; ensuite, une nouvelle est faite. */
+const SETTLE_DOUBTS = 3;
 const SCHEDULED_FOLDER = 'Le dossier des sauvegardes programmées';
 const INSIDE_WORKSPACE = `${SCHEDULED_FOLDER} doit se trouver en dehors du dossier de l’espace ouvert.`;
 

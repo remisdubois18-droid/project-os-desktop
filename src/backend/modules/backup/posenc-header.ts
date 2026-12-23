@@ -37,6 +37,9 @@ const KEY_ID_PATTERN = /^[A-Za-z0-9._:@-]{1,200}$/;
 export const invalidHeader = (detail: string) =>
   new PosError('VALIDATION', 'Ce fichier chiffré n’est pas un fichier Project OS valide ou il est endommagé.', { detail });
 
+/** L'en-tête n'a pas pu être lu : rien n'est dit de ce qu'il contient. */
+export const isHeaderUnread = (e: unknown): boolean => PosError.is(e) && (e.details as { unread?: unknown } | undefined)?.unread === true;
+
 /* ------------------------------------------------------------------ en-tête */
 
 export interface PosencHeader {
@@ -122,7 +125,7 @@ export function readPosencHeader(fd: number): { header: PosencHeader; line: Buff
   } catch (e) {
     // Erreur d'E/S en cours de lecture (descripteur refermé, support défaillant) : normalisée,
     // jamais l'erreur brute (revue CH-90).
-    throw invalidHeader(`en-tête illisible : ${e instanceof Error ? e.message : String(e)}`);
+    throw new PosError('VALIDATION', invalidHeader('').message, { detail: `en-tête illisible : ${e instanceof Error ? e.message : String(e)}`, unread: true });
   }
   if (n === 0) return null;
   const buf = probe.subarray(0, n);

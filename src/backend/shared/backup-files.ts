@@ -3,11 +3,11 @@
  * copie, voir et ranger les anciennes. Aucune clé, et aucun contenu lu hors de l'en-tête.
  */
 import { chmod, lstat, mkdir, mkdtemp, rmdir, stat, unlink } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { CREATE_TEMP_PREFIX, cleanStaleTemps, finishTemp, writeMarker } from '../modules/backup/operation';
 import { RESERVED_NAME_TRIES, numbered } from '../modules/backup/reserved-name';
-import { isOurCopy, ON_DISK, pruneScheduledFiles, type PruneInput, type PruneResult } from '../modules/backup/rotation';
+import { ON_DISK, recognize, pruneScheduledFiles, type PruneInput, type PruneResult } from '../modules/backup/rotation';
 import type { TrackedProject } from '../modules/backup/last-holders';
 import type { ScheduleWrittenFile } from '../modules/backup/schedule-store';
 import { removeTemporary, sweepLeftovers, temporaryFor } from '../util/temp-files';
@@ -40,7 +40,7 @@ export interface WholeDeposit {
   target: string;
   /** Repère du fichier que la personne a accepté de remplacer ; `null` : la place doit être libre. */
   replacing: string | null;
-  /** Nom pris : « (2) », « (3) »… au lieu d'un refus. */
+  /** Nom pris : « (2) », « (3) »… au lieu d'un refus. Ne remplace jamais rien. */
   numbered?: boolean | undefined;
 }
 
@@ -54,7 +54,7 @@ export async function depositWhole({ source, target, replacing, numbered: others
     // Sans effet sous Windows ; un serveur peut ne pas tenir les droits d'un fichier.
     if (process.platform !== 'win32') await chmod(temp, (await stat(source)).mode & 0o777).catch(() => undefined);
     tick.alive();
-    if (replacing !== null) {
+    if (replacing !== null && !others) {
       const seen = await lstatOrNull(target);
       if (seen === null || stampOf(await lstat(target, { bigint: true })) !== replacing) return 'edited';
       tick.alive();
@@ -127,15 +127,25 @@ export async function lookAtCopies({ folders, files }: { folders: readonly strin
 
 /**
  * Ce qu'est devenue une sauvegarde programmée dont la fin n'a pas été entendue. `reserved` : nom retenu par un fichier vide, retiré s'il
- * l'est encore ; `copy` : la copie envoyée, reconnue à son en-tête.
+ * l'est encore ; `copy` : la copie envoyée, reconnue à son en-tête, sous son nom ou un nom voisin « (2) ». Rend le nom qu'elle porte ;
+ * `null` : pas arrivée ; `unreadable` : un fichier à cette place ne se laisse pas lire, on ne sait pas.
  */
-export async function settleCopy({ reserved, copy }: { reserved: string | null; copy: ScheduleWrittenFile | null }): Promise<{ arrived: boolean }> {
-  if (copy !== null && isOurCopy(copy)) return { arrived: true };
+export async function settleCopy({ reserved, copy }: { reserved: string | null; copy: ScheduleWrittenFile | null }, tick: Tick): Promise<{ name: string } | 'unreadable' | null> {
+  let unreadable = false;
+  for (let n = 1; copy !== null && n <= RESERVED_NAME_TRIES; n++) {
+    const name = basename(numbered(copy.name, n));
+    const seen = recognize({ ...copy, name });
+    tick.alive();
+    if (seen === 'match') return { name };
+    if (seen === 'absent') break;
+    unreadable ||= seen === 'error';
+  }
+  if (unreadable) return 'unreadable';
   if (reserved !== null) {
     const st = await lstatOrNull(reserved);
     if (st?.isFile() && st.size === 0) await unlink(reserved);
   }
-  return { arrived: false };
+  return null;
 }
 
 /** Rotation « garder les N dernières », d'un trait : elle s'arrête d'elle-même après deux secondes. `now` : en millisecondes. */

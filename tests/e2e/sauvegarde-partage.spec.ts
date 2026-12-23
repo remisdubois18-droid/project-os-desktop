@@ -70,7 +70,7 @@ test('sauvegarder vers un serveur muet : dit, sans figer l’application ; au re
     await expect(page.locator('#contenu').getByText('Piscine').first()).toBeVisible();
 
     // L'écran quitté, l'échec est dit quand même.
-    await expect(page.getByText('Ce qui s’y trouvait déjà est intact').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Le dossier choisi ne répond plus').first()).toBeVisible({ timeout: 60_000 });
 
     // Demandée de nouveau, toujours muet : le refus est dit sur la page, et rien n'a changé sur le serveur.
     await rubrique(page, 'Sauvegarde et restauration');
@@ -78,7 +78,7 @@ test('sauvegarder vers un serveur muet : dit, sans figer l’application ; au re
     await sauvegarder();
     const refus = page.getByRole('alert').filter({ hasText: 'L’opération n’a pas abouti' });
     await expect(refus).toBeVisible({ timeout: 60_000 });
-    await expect(refus).toContainText('Ce qui s’y trouvait déjà est intact');
+    await expect(refus).toContainText('Le dossier choisi ne répond plus');
     await shot(page, 'sauvegarde-serveur-muet');
     expect(readFileSync(cible).equals(precedente)).toBe(true);
 
