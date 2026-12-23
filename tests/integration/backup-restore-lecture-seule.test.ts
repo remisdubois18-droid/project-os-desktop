@@ -21,6 +21,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 
 const fault = vi.hoisted(() => ({ libcxx: false, locked: null as RegExp | null, sorted: false, refusals: 0, lockedCalls: 0 }));
@@ -75,7 +76,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 });
 
 import { BackendApp } from '../../src/backend/app/backend-app';
-import { WorkspaceContentStore } from '../../src/backend/content-store/store';
 import { restoreArchive } from '../../src/backend/modules/backup/archive';
 import { keptDbKey } from '../helpers/backend';
 import { cleanStaleTemps, finishTemp, MARKER_FILE, writeMarker } from '../../src/backend/modules/backup/operation';
@@ -132,14 +132,14 @@ async function archiveWithContent(r: string, modules: BackendModule[] = BACKEND_
   // Mot de passe de l'espace (D-315) : une archive en clair se restaure sur un autre poste avec lui.
   await app.call('workspace.create', { directory: dir, name: 'Espace', password: 'essai-chiffrement', rememberOnStation: true });
   const p = await app.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' });
-  await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Avant restauration' });
+  const item = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Avant restauration' });
   const source = join(r, 'piece-jointe.txt');
   writeFileSync(source, 'pièce jointe de la personne');
-  const ref = await new WorkspaceContentStore(dir).stage(source);
+  await app.call('cardfile.add', { itemId: item.id, sourcePath: source });
   const archive = join(r, 'sauvegarde.zip');
   await app.call('backup.create', { destination: archive });
   app.dispose();
-  return { archive, sha256: ref.sha256 };
+  return { archive, sha256: createHash('sha256').update(readFileSync(source)).digest('hex') };
 }
 
 /**

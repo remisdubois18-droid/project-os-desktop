@@ -14,7 +14,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 
 type FileState = ProjectFileInventoryEntry['presentAtOrigin'];
 export interface ExpectedFile {
-  path: string;
+  /** `null` : le contenu est gardé par l'application, il est donc là. */
+  path: string | null;
   size: number;
 }
 
@@ -27,6 +28,7 @@ function stateOf(level: Level | undefined, size: number): FileState {
 }
 
 async function onStation({ path, size }: ExpectedFile): Promise<FileState> {
+  if (path === null) return 'found';
   try {
     const st = await stat(path);
     return st.isFile() && st.size === size ? 'found' : 'size-differs';
@@ -44,15 +46,15 @@ async function levelsOf(share: ShareRoot, names: readonly string[]): Promise<Rec
 /** État de chaque fichier, dans l'ordre donné. */
 export async function fileStatesOf(session: WorkspaceSession, files: readonly ExpectedFile[]): Promise<FileState[]> {
   const nameIn = (share: ShareRoot, path: string) => relative(share.root, path).split(sep).join('/');
-  const placed = files.map((file) => ({ file, share: shareRootOf(session, file.path) }));
+  const placed = files.map((file) => ({ file, path: file.path ?? '', share: file.path === null ? null : shareRootOf(session, file.path) }));
   const shares = new Map(placed.flatMap(({ share }) => (share === null ? [] : [[share.root, share] as const])));
   const levels = new Map<string, Record<string, Level>>();
   await Promise.all(
     [...shares].map(async ([root, share]) => {
-      levels.set(root, await levelsOf(share, placed.flatMap((p) => (p.share?.root === root ? [nameIn(share, p.file.path)] : []))));
+      levels.set(root, await levelsOf(share, placed.flatMap((p) => (p.share?.root === root ? [nameIn(share, p.path)] : []))));
     }),
   );
   const states: FileState[] = [];
-  for (const { file, share } of placed) states.push(share === null ? await onStation(file) : stateOf(levels.get(share.root)![nameIn(share, file.path)], file.size));
+  for (const { file, path, share } of placed) states.push(share === null ? await onStation(file) : stateOf(levels.get(share.root)![nameIn(share, path)], file.size));
   return states;
 }

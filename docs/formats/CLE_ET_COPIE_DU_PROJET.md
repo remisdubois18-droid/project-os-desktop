@@ -3,9 +3,9 @@
 Décision D-485 (constat FDP-01, seconde moitié). Contrat : `src/core/contracts/project-copy.ts`. Code : `src/backend/modules/projectcopy/`.
 Dossier du projet et fiche d'identité : `FICHE_DOSSIER_PROJET.md`. Contenu de la copie : `POSPROJET.md`. Clé de secours : `WORKSPACE_KEY.md`.
 
-**État.** Tout projet rangé dans son propre dossier a sa clé et sa copie, déposée toute seule ; la Fiche projet en montre l'état. **Reprendre
-un projet** depuis sa copie n'est pas encore à l'écran (chantier `reprise-projet`), ni le mot de passe d'un projet, ni le renouvellement de sa
-clé : ils ne sont que dans le format.
+**État.** Tout projet rangé dans son propre dossier a sa clé et sa copie, déposée toute seule ; la Fiche projet en montre l'état. Un projet
+se **reprend** depuis ce dossier (« Reprendre un projet », plus bas). Le mot de passe d'un projet ouvre un dossier qui en a un, mais ne se
+choisit pas encore à l'écran, et la clé d'un projet ne se renouvelle pas encore : seconde demande du chantier `reprise-projet`.
 
 ## À quoi cela sert
 
@@ -160,7 +160,7 @@ suivante est relue. Une copie de ce poste que la base ne suit plus (publiée apr
 part à son tour.
 
 **Deux suites différentes** (deux ordinateurs, ou une ancienne sauvegarde rouverte). Une copie dont le dernier événement est inconnu ici est
-montrée, avec sa date et son auteur. Rien n'est fusionné, choisi ni retiré.
+montrée, avec sa date et son auteur. Rien n'est fusionné, choisi ni retiré par le dépôt : la personne choisit en ouvrant le dossier.
 
 **Marque de passage** : `.project-os/dernier-passage.json`, en clair, 4 Kio au plus.
 
@@ -176,6 +176,72 @@ protection** : chacun peut l'écrire, et elle n'empêche personne d'ouvrir le pr
 anciens dossiers que la base connaît. Un dossier absent est repris à son retour. Projet ramené dans l'Espace de travail : seulement ce que
 cette base a posé ; s'il reste une copie inconnue, le fichier de clé reste avec elle. Le dossier n'a alors plus de fiche : effacer ensuite le
 projet n'y retire plus rien, et l'écran invite à le faire soi-même. Un fichier au nom inconnu n'est jamais effacé.
+
+## Reprendre un projet
+
+« Ouvrir le projet d'un dossier… » (accueil, « Projets », Fiche projet). Code : `take-over.ts`, `survey.ts`. Trois appels, sans mémoire de l'un à
+l'autre ; seul le dernier écrit.
+
+1. **Regarder** (`projectcopy.look`) : la fiche dit le projet ; la marque de passage, le dernier compte et sa date ; le fichier de clé, les preuves
+   possibles. Rien n'est déchiffré : la date de la copie n'est connue qu'après l'ouverture.
+2. **Ouvrir** (`projectcopy.open`) avec la clé de cet Espace de travail si elle ouvre, sinon le mot de passe du projet ou la feuille de secours.
+   Une preuve n'est jamais gardée, ni écrite au Journal. Une copie signée par un inconnu n'est lue en entier qu'après l'accord de la personne,
+   qui voit le repère du signataire. Chaque copie passe ensuite tous les contrôles d'un fichier reçu (`POSPROJET.md`).
+3. **Reprendre** (`projectcopy.take`) : tout est relu et contrôlé de nouveau ; la fiche passe à cet Espace de travail ; puis une seule transaction
+   écrit le projet, son dossier, sa clé et le motif. Un échec avant la fin remet la fiche d'avant. Si le dossier est parti entre-temps, la reprise
+   reste notée comme pas finie (`project_takes_begun`) : elle se refait, et le motif est de nouveau demandé.
+
+| La copie, comparée à ce qui est ici | Ce qui est proposé |
+|---|---|
+| projet inconnu ici | il est créé avec son identifiant et sa méthode, à sa version |
+| elle contient tout l'historique d'ici, et plus | elle met le projet à jour ; continuer sans elle est refusé |
+| chacune a des événements que l'autre n'a pas | les deux sont montrées, avec leurs dates et ce que chacune a de plus ; rien n'est choisi d'office |
+| plus ancienne, ou déjà connue | elle n'est pas montrée |
+| faite par un inconnu, pas encore reconnu | rien n'est choisi d'office ; continuer sans elle demande de le dire |
+
+**Deux suites.** Celle qui n'est pas choisie reste dans le dossier. Si c'est celle d'ici, sa copie y est d'abord écrite et relue. Ses événements
+restent au Journal chaîné, dont rien n'est jamais retiré, mais ne comptent plus dans le projet (`project_events_aside`). Le même geste rouvre
+cette copie, « mise de côté », et peut la faire continuer.
+
+**Suppression définitive et copies mises de côté.** Quand la personne supprime quelque chose pour de bon dans le projet, l'écran la prévient,
+puis toutes les copies mises de côté jusque-là quittent le dossier : elles le contiennent peut-être encore. Leur suite ne se reprend plus
+(`dropped`), même si le dossier est absent à ce moment-là ; ses copies partent alors à son retour. Une copie tenue par un autre programme est
+dite sur la carte du dossier, et un nouvel essai a lieu dix minutes plus tard. Le dossier vu en entier sans elles, le retrait est fini : une
+copie posée ensuite par un poste qui suit encore cette suite est la sienne, elle reste et se montre. Leurs lignes restent au Journal, sauf le
+contenu supprimé, et leurs fichiers dans l'Espace de travail jusqu'à l'effacement du projet. Restent dans le dossier : la copie d'un autre poste
+que la personne a choisi de ne pas reprendre, car elle porte un travail que rien d'autre ne garde ici ; les copies d'un ancien dossier, ou d'un
+dossier repris par un autre, que l'écran nomme avant la suppression ; et les copies mises de côté quand la suppression vient de la suite reprise,
+car l'avertissement n'a été montré que sur l'autre poste.
+
+Ce qu'une copie ne porte jamais reste sur le poste, et l'écran le compte avant le choix : liens avec un autre projet, brouillons tirés d'un
+enregistrement et place du fichier d'un import (`project_rows_aside`, remis en place si la suite revient), temps, notes privées, affectations et
+enregistrements des éléments retirés. Les documents que seule cette suite connaît ne sont pas copiés : leurs fichiers restent où ils sont, et ceux
+de l'Espace de travail sont inscrits (`project_files_aside`) pour ne pas passer pour des fichiers sans propriétaire. Tout part avec l'effacement
+du projet.
+
+Une version enregistrée fait exception : les deux suites donnent le même numéro, donc le même nom, à deux versions différentes. Le fichier de celle
+qui part est renommé `files/documents/<document>/a-part/<version>` après la transaction, et reprend sa place si sa suite revient. Il n'est déplacé
+que reconnu à son contenu. Une coupure, ou un fichier retenu par un autre programme, est rattrapée peu après, ou à l'ouverture suivante, avant la
+vérification des fichiers. Avec un dossier de documents commun, la version qui revient y est déposée, sans rien y remplacer.
+
+**Suppressions définitives.** Faite dans la suite reprise, elle est rappelée avant le choix, avec le titre, puis s'applique ici : le contenu et
+ses traces au Journal partent, puis ses fichiers, même ceux d'une version gardée à part. Une ligne protégée (référence de planning, version, compte
+rendu) n'est retirée ou retouchée que de ce qui citait l'élément ; tout autre écart fait refuser la copie. Ce que ce poste seul avait attaché à l'élément (notes privées, temps, enregistrements) n'est pas effacé : l'écran le
+compte, et l'effacement du projet l'emporte. Faite ici alors que
+la copie choisie contient encore l'élément, elle est rappelée avant le choix, avec le titre : il reviendra. Un projet supprimé pour de bon ici ne
+peut plus y revenir.
+
+**Fichiers.** Aucun n'est copié ni déplacé : ceux du dossier sont rattachés par leur contenu. Un fichier absent est nommé. Les anciennes versions
+des documents restent sur l'autre poste, et sont notées comme telles pour que la sauvegarde ne les réclame pas (chantier `magasin-chiffre`).
+
+**Qui tient le projet.** La fiche nomme l'Espace de travail. Reprendre le dossier d'un autre demande un motif, écrit au Journal et vu par l'autre s'il
+revient. À son contrôle suivant, le poste d'avant voit que la fiche a changé : il ne dépose plus, le dit, et garde tout ce qu'il a.
+
+**La clé reste la même** après une reprise : le poste d'avant peut donc encore lire les copies suivantes, s'il a accès au dossier. Le renouvellement
+de la clé l'en empêchera. L'enveloppe de secours devient celle du nouvel Espace de travail : la feuille de l'ancien n'ouvre plus ce fichier de clé.
+
+**Refusés** : projet à la corbeille, donné, prêté ou rendu ; copie abîmée, d'un autre dossier ou d'une autre clé ; postes de versions différentes,
+avec la version à installer et sur quel poste ; plus de 200 copies ou de 6 suites différentes : elles ne sont pas toutes regardées, et c'est dit.
 
 ## La base est la référence
 
@@ -202,8 +268,8 @@ qui porterait à plus de 32 le nombre d'anciennes clés : il reste toujours de q
 nouveau fichier de clé. L'ancien reste à côté ; `former` rend les clés de ces anciens fichiers que l'on sait ouvrir. Ceux que la base connaît sont lus d'abord, puis 32 autres au plus ; s'il en reste, c'est dit.
 Une sauvegarde restaurée « comme copie » ne dépose rien tant que la personne n'a pas repris un dossier.
 
-**Dossier repris par un autre Espace de travail** : même règle. L'ancien fichier de clé et ses copies restent, car eux seuls permettent à la
-personne d'avant de les relire. Rien ne les retire tout seul. L'écran propose de les
+**Dossier repris sans lire ses copies** (« Retrouver le dossier… » sur un dossier dont le fichier de clé manque, ne se lit pas, ou ne s'ouvre par aucune preuve) : nouvel
+identifiant aussi. L'ancien fichier de clé et ses copies restent, car eux seuls permettent à la personne d'avant de les relire. Rien ne les retire tout seul. L'écran propose de les
 effacer, une fois la copie d'aujourd'hui relue, en disant ce qui sera perdu.
 
 **Clé de secours créée, refaite ou retirée** : l'enveloppe de chaque dossier est refaite dans la même opération que celle de l'Espace de travail,
@@ -221,7 +287,8 @@ puis posée. Un dossier absent est nommé et mis à jour à son retour.
   le format le permet (`projectsKeyId`), l'application ne sait pas encore le faire (chantier `reprise-projet`).
 - **Mot de passe du projet.** Qui le connaît, comme qui a une ancienne feuille et un ancien fichier de clé, a la clé : il peut fabriquer un fichier de clé au sceau juste, avec un autre mot de passe. La base ne
   le suit pas, mais le dit « plus récent » : le geste de reprise doit le rappeler. Il ne peut pas signer une copie à la place du poste.
-- **Copie lue sans base.** Avec la feuille ou le mot de passe seuls, rien ne prouve qui a signé : l'application doit montrer le signataire.
+- **Copie lue sans base.** Avec la feuille ou le mot de passe seuls, rien ne prouve qui a signé : l'application montre le nom et le repère du
+  signataire, et la personne les reconnaît ou non.
 - **Place occupée.** Un fichier étranger ou illisible à la place du fichier de clé n'est pas remplacé. Si la base a déjà une clé, les copies
   restent lisibles par l'Espace de travail, mais ni par la feuille ni par le mot de passe. Si elle n'en a pas encore, aucune copie n'est faite.
   L'écran le dit dans les deux cas. « Remettre le bon fichier » garde l'autre à côté (`cle-mise-de-cote-…json`), sans le détruire.

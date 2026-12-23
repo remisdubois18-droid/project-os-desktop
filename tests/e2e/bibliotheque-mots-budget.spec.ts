@@ -1,6 +1,6 @@
 /**
  * METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-271) — parcours réel sur le produit construit : la fenêtre « Méthodes prêtes à
- * l'emploi » montre 46 entrées (vingt-six d'avant, dix nouvelles « mots du budget », dix « Réserve » de D-294) ; un projet en `pret.etapes@2.2.0` et un
+ * l'emploi » montre 56 entrées (vingt-six d'avant, dix « mots du budget », dix « Réserve » de D-294, dix de la suite de STU-08) ; un projet en `pret.etapes@2.2.0` et un
  * projet en `pret.hybride@1.2.0` disent « Montant commandé » et « Montant payé » dans la fiche d'une ligne budgétaire
  * (`getByLabel`) et dans la création d'une ligne de l'onglet Budget, sans « Montant engagé » ni « Montant réalisé » ; un
  * projet resté en `pret.etapes@2.1.0` garde « Montant engagé » et « Montant réalisé ».
@@ -54,7 +54,7 @@ async function verifierMots(page: Page, ligne: string, mots: { commande: string;
   await expect(dialog).toBeHidden();
 }
 
-test('Mots du budget : 46 entrées de bibliothèque, « Montant commandé » et « Montant payé » en version nouvelle, anciens mots gardés en 2.1.0', async () => {
+test('Mots du budget : 56 entrées de bibliothèque, « Montant commandé » et « Montant payé » en version nouvelle, anciens mots gardés en 2.1.0', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Mots du budget');
@@ -71,9 +71,9 @@ test('Mots du budget : 46 entrées de bibliothèque, « Montant commandé » et 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const dialog = page.getByRole('dialog');
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(46); // 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
-  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(4); // + 1.3.0 (D-294)
-  await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(5); // + 2.3.0 (D-294)
+  await expect(list.locator('[data-library]')).toHaveCount(56); // + dix de la suite de STU-08 ; 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
+  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(5); // + 1.3.0 (D-294), 1.4.0 (suite de STU-08)
+  await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(6); // + 2.3.0 (D-294), 2.4.0 (suite de STU-08)
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 

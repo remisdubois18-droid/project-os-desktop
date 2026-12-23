@@ -84,7 +84,8 @@ function statsFrom(s: StatFields, bigint: boolean): fs.Stats | fs.BigIntStats {
       const ns = BigInt(value);
       const base = name.slice(0, -2);
       if (bigint) out[name] = ns;
-      out[`${base}Ms`] = bigint ? ns / 1_000_000n : Number(ns) / 1e6;
+      // Même calcul que Node, secondes puis reste : une date de la vue est comparée à celle d'un fichier ouvert (`openNoFollowSync`, sous Windows).
+      out[`${base}Ms`] = bigint ? ns / 1_000_000n : Number(ns / 1_000_000_000n) * 1000 + Number(ns % 1_000_000_000n) / 1e6;
       out[base] = new Date(Number(ns / 1_000_000n));
     }
   }

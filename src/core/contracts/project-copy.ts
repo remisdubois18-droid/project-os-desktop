@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { UUID_PATTERN } from '../domain/ids';
+import type { AbsenceSummary } from '../domain/project-relay';
 import type { ProjectFolderCause } from './project-folder';
 import { PROJECT_FILE_LIMITS, type ProjectFileLimits } from './project-file';
 
@@ -136,6 +137,7 @@ export const PROJECT_COPY_WAITS = {
   tooBig: 'Ce projet est trop gros pour qu’une copie en soit faite. La dernière copie reste en place.',
   busy: 'L’Espace de travail changeait pendant la copie. Project OS réessaiera au prochain moment calme.',
   notReadBack: 'La copie écrite dans le dossier ne se relit pas. Elle n’est pas comptée. Vérifiez le disque ou le dossier partagé.',
+  asideStays: 'La copie du projet est faite. Mais une copie mise de côté, d’avant une suppression définitive, n’a pas pu quitter le dossier. Project OS réessaiera.',
   failed: 'La copie n’a pas pu se faire. Project OS réessaiera.',
 } as const;
 export type ProjectCopyWait = keyof typeof PROJECT_COPY_WAITS;
@@ -172,6 +174,123 @@ export interface ProjectCopyState {
   formerFiles: number;
   /** Une copie se fait en ce moment. */
   running: boolean;
+  /**
+   * Copies mises de côté qui peuvent encore être reprises. `leaves` : celles du dossier d'aujourd'hui, qu'une suppression définitive y
+   * retirera ; `stays` : dossiers que cet Espace de travail ne tient plus, où rien ne les retire.
+   */
+  aside: { leaves: boolean; stays: string[] };
+}
+
+/* ------------------------------------------------------------------ Reprendre un projet depuis son dossier */
+
+/**
+ * Ce que la personne donne pour ouvrir un dossier que cet Espace de travail n'ouvre pas seul : l'un ou l'autre, jamais gardé ni écrit nulle
+ * part. Paramètres de premier niveau, sous ces noms : c'est ce qui les tient hors de tout journal (`SECRET_PARAM`).
+ */
+export const folderProofShape = {
+  /** Mot de passe du projet. */
+  password: z.string().min(1).max(1024).optional(),
+  /** Mots de la feuille de secours de l'Espace de travail qui tenait le projet. */
+  passphrase: z.string().min(1).max(2048).optional(),
+};
+export type FolderProof = z.infer<z.ZodObject<typeof folderProofShape>>;
+
+/** Projet d'un dossier montré, d'après sa fiche et ses fichiers en clair : rien n'est encore déchiffré. */
+export interface FolderProject {
+  folder: string;
+  projectId: string;
+  projectName: string;
+  /** Le dossier est déjà à cet Espace de travail. */
+  mine: boolean;
+  /** Une reprise de ce dossier a commencé ici et n'est pas finie. */
+  begun: boolean;
+  /** Dernier compte passé par ce dossier : un avis, que chacun peut changer. */
+  holder: { account: string; sameAccount: boolean; at: string } | null;
+  /** `erased` : supprimé pour de bon ici, il ne peut pas y revenir. */
+  here: 'absent' | 'present' | 'trash' | 'erased';
+  /** S'ouvre sans rien demander. */
+  opens: boolean;
+  /** Preuves possibles. */
+  proofs: { password: boolean; recovery: boolean };
+  /** La clé du dossier manque ou ne se lit pas : rien ne peut y être repris. */
+  keyProblem: string | null;
+}
+
+/** Signataire d'une copie que cet Espace de travail ne connaît pas : à reconnaître avant de la lire. */
+export interface FolderStranger {
+  fingerprint: string;
+  short: string;
+  /** Nom et date écrits dans la copie. */
+  name: string;
+  at: string;
+}
+
+/** Suite du projet trouvée dans le dossier, relue en entier. Deux suites dont aucune ne contient l'autre sont deux entrées. */
+export interface FolderContinuation {
+  fileId: string;
+  /** Empreinte du contenu montré : la reprise est refusée s'il a changé. */
+  bodySha256: string;
+  at: string;
+  by: string;
+  /** `new` : projet inconnu ici. `next` : la suite de ce qui est ici. `split` : les deux ont avancé chacun de leur côté. */
+  relation: 'new' | 'next' | 'split';
+  /** Suite d'ici, mise de côté lors d'une reprise passée. */
+  setAside: boolean;
+  /** Ce qu'elle contient et qui n'est pas ici ; `null` pour un projet inconnu ici. */
+  brings: AbsenceSummary | null;
+  /** `split` : ce qui est ici et qu'elle ne contient pas. */
+  lacks: AbsenceSummary | null;
+  /** Pourquoi elle ne peut pas être reprise ; vide : elle le peut. */
+  problems: string[];
+  warnings: string[];
+  /** Ce qui ne la suit pas, en phrases. */
+  notCarried: string[];
+  /** Ce qui restera sur cet ordinateur sans être dans le projet, si elle est choisie. */
+  staysHere: string[];
+}
+
+export interface FolderOpened {
+  project: FolderProject;
+  strangers: FolderStranger[];
+  continuations: FolderContinuation[];
+  /** Copies abîmées, ou signées par une personne que l'on a cessé de reconnaître : laissées de côté. */
+  unreadable: number;
+  /** Le dossier contient trop de copies : elles n'ont pas toutes été regardées. */
+  more: boolean;
+  /** Date du dernier changement d'ici ; `null` : projet absent. */
+  hereAt: string | null;
+  /** Ce projet a déjà ce dossier ici, et rien n'est à reprendre. */
+  settled: boolean;
+  /** Le dossier sert à un autre Espace de travail : un motif est demandé, et inscrit au Journal. */
+  motiveRequired: boolean;
+}
+
+export const folderChoiceSchema = z.discriminatedUnion('kind', [
+  /** `split` : la suite d'ici est d'abord gardée dans le dossier, puis remplacée. */
+  z.strictObject({ kind: z.literal('copy'), fileId: uuid, bodySha256: z.string().regex(/^[0-9a-f]{64}$/), relation: z.enum(['new', 'next', 'split']) }),
+  /** Le projet continue comme il est ici. */
+  z.strictObject({
+    kind: z.literal('here'),
+    /** Signataires inconnus dont les copies ont été montrées, et que la personne laisse de côté sans les lire. */
+    without: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(500).default([]),
+  }),
+]);
+export type FolderChoice = z.infer<typeof folderChoiceSchema>;
+
+export interface FolderTaken {
+  projectId: string;
+  projectName: string;
+  mode: 'created' | 'updated' | 'here';
+  /** Documents et pièces jointes introuvables dans le dossier. */
+  missing: string[];
+  /** Anciennes versions de documents restées sur l'autre ordinateur. */
+  versionsLeft: number;
+  /** La suite d'ici a été gardée dans le dossier. */
+  keptApart: boolean;
+  /** Le rangement des fichiers n'est pas fini : il reprendra. */
+  unsettled: string | null;
+  notCarried: string[];
+  staysHere: string[];
 }
 
 /* ------------------------------------------------------------------ Refus */

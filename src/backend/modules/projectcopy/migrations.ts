@@ -82,4 +82,57 @@ export const projectcopyMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'projectcopy.0003_take_over',
+    description: 'Projet repris depuis son dossier : événements d’une suite gardée à part, et postes dont les copies reviennent à cet Espace de travail',
+    up(db) {
+      db.exec(`
+        -- Deux suites d'un même projet : celle que la personne n'a pas choisie reste au Journal, et n'est plus dans le projet. Voir
+        -- workspace/aside-events.ts.
+        CREATE TABLE project_events_aside (
+          event_id TEXT PRIMARY KEY,
+          of_project TEXT NOT NULL,
+          -- Empreinte de son contenu tel qu'une copie le porte, pour reconnaître le sien dans la copie gardée.
+          content_sha256 TEXT NOT NULL,
+          set_aside_at TEXT NOT NULL,
+          -- Dossier où sa copie est gardée.
+          folder_id TEXT,
+          -- Quelque chose a été supprimé pour de bon depuis. 1 : les copies de cette suite doivent quitter le dossier, elle ne se reprend
+          -- plus ; 2 : elles l'ont quitté. Une copie posée plus tard par un poste qui suit encore cette suite est la sienne : elle reste.
+          dropped INTEGER NOT NULL DEFAULT 0 CHECK (dropped IN (0, 1, 2))
+        );
+        CREATE INDEX idx_project_events_aside_project ON project_events_aside (of_project);
+
+        -- Dossiers dont la reprise a commencé et n'est pas finie : leur fiche porte peut-être déjà le nom de cet Espace de travail.
+        CREATE TABLE project_takes_begun (
+          folder_id TEXT PRIMARY KEY,
+          begun_at TEXT NOT NULL
+        );
+
+        -- Lignes de cette suite qu'aucune copie ne porte (JSON) : remises en place si elle revient.
+        CREATE TABLE project_rows_aside (
+          of_project TEXT NOT NULL,
+          table_name TEXT NOT NULL,
+          row TEXT NOT NULL CHECK (json_valid(row)),
+          set_aside_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_project_rows_aside_project ON project_rows_aside (of_project);
+
+        -- Fichiers de cette suite restés dans l'Espace de travail : ils ne sont ni sans propriétaire, ni absents des sauvegardes.
+        CREATE TABLE project_files_aside (
+          path TEXT PRIMARY KEY,
+          of_project TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          -- Place qu'une version de document a laissée à celle de l'autre suite ; vide : le fichier n'a pas bougé.
+          origin TEXT,
+          set_aside_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_project_files_aside_project ON project_files_aside (of_project);
+
+        -- Empreintes des postes dont les copies étaient là quand le dossier a été repris (liste JSON) : une fois relues, elles se retirent
+        -- comme les nôtres, sinon rien ne les enlèverait après un effacement définitif.
+        ALTER TABLE project_copy_folders ADD COLUMN inherited TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(inherited));
+      `);
+    },
+  },
 ];

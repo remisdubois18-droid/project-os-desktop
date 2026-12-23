@@ -39,6 +39,7 @@ import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemaini
 import { simulateWorkloadScenario, type WorkloadScenarioBase } from '../../../core/portfolio/workload-scenario';
 import { NO_CAPACITIES_SOURCE, RESOURCE_CAPACITIES_SERVICE, type ResourceCapacitiesSource } from '../../../core/resources';
 import { dbStamp } from '../../db/sqlite';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { carriedStateOf, readCalendars } from '../workcal/read';
 
@@ -356,7 +357,7 @@ class ReadCache {
     for (const ids of chunksOf(projectIds)) {
       const rows = this.s.db.all<Parameters<typeof toEvent>[0]>(
         `SELECT e.* FROM events e
-         JOIN (SELECT project_id, MAX(seq) AS mx FROM events WHERE project_id IN (${marks(ids.length)}) GROUP BY project_id) t
+         JOIN (SELECT project_id, MAX(seq) AS mx FROM events WHERE project_id IN (${marks(ids.length)}) AND ${liveEvent(this.s.db, 'events')} GROUP BY project_id) t
            ON e.project_id = t.project_id AND e.seq = t.mx`,
         ...ids,
       );

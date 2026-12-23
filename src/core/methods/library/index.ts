@@ -54,6 +54,16 @@ import { agile_1_3_0 } from './agile-1.3.0';
 import { agilepm_1_3_0 } from './agilepm-1.3.0';
 import { safe_1_3_0 } from './safe-1.3.0';
 import { hybride_1_3_0 } from './hybride-1.3.0';
+import { etapes_2_4_0 } from './etapes-2.4.0';
+import { cinqTemps_2_4_0 } from './cinq-temps-2.4.0';
+import { iterationsCourtes_2_4_0 } from './iterations-courtes-2.4.0';
+import { flux_2_4_0 } from './flux-2.4.0';
+import { cycleV_2_4_0 } from './cycle-v-2.4.0';
+import { services_2_4_0 } from './services-2.4.0';
+import { agile_1_4_0 } from './agile-1.4.0';
+import { agilepm_1_4_0 } from './agilepm-1.4.0';
+import { safe_1_4_0 } from './safe-1.4.0';
+import { hybride_1_4_0 } from './hybride-1.4.0';
 
 /** Préfixe réservé des clés de la bibliothèque. */
 export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
@@ -66,8 +76,7 @@ export interface MethodLibraryEntry {
 
 /**
  * Une entrée par version. Ordre : les 1.0.0 d'abord, puis les 2.0.0 de SM-31 et SM-32 (ajoutées à la suite). La carte « Fournies » de la
- * galerie (`gallery.ts`, `find` de la première entrée d'une clé) décrit donc encore la 1.0.0 : afficher la 2.0.0 d'office est le mécanisme de
- * D-145, hors de ces lots (Demande à ORCH, fiche SM-31-32).
+ * galerie (`gallery.ts`, `referenceEntry`) ne dépend pas de cet ordre : version employée dans l'espace, sinon la plus récente.
  */
 export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: etapes_1_0_0, idea: 'Projet découpé en étapes ; à chaque fin d’étape, un comité vérifie que le projet reste justifié et décide de poursuivre.' },
@@ -120,6 +129,17 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: agilepm_1_3_0, idea: 'Date et budget tenus, contenu ajusté : exigences classées par importance, périodes de durée fixe, revue avec le métier, six étapes de l’idée au bilan.' },
   { definition: safe_1_3_0, idea: 'Plusieurs équipes qui livrent ensemble : cycle de planification commun, dépendances suivies, démonstration commune ; niveau projet et équipes d’équipes seulement.' },
   { definition: hybride_1_3_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
+  // Suite de STU-08 (choix du propriétaire du 2026-12-23) : rubriques du procès-verbal de mise en production et du dossier d’exploitation ; idée reprise de la source.
+  { definition: etapes_2_4_0, idea: 'Projet découpé en Étapes ; à chaque fin d’Étape, un comité décide de poursuivre ; documents et réunions attendus aux fins d’Étape.' },
+  { definition: cinqTemps_2_4_0, idea: 'Initialisation, planification, exécution avec maîtrise des écarts, clôture ; valeur attendue, parties prenantes, documents et réunions attendus.' },
+  { definition: iterationsCourtes_2_4_0, idea: 'Produit construit par sprints courts : carnet de produit, objectif de sprint, revue et rétrospective attendues ; Guide Scrum 2020 cité.' },
+  { definition: flux_2_4_0, idea: 'Travail en flux continu sur un tableau ; on limite le travail en cours ; règles du flux écrites, cadences tenues à titre d’information.' },
+  { definition: cycleV_2_4_0, idea: 'Exigences, conception et réalisation, puis vérification en miroir ; documents et revues attendus à chaque fin d’étape, jusqu’à la recette.' },
+  { definition: services_2_4_0, idea: 'Mise en service et vie d’un service : changements arbitrés, mise en œuvre planifiée, démarrage suivi ; documents et revues attendus.' },
+  { definition: agile_1_4_0, idea: 'Vision partagée, carnet ordonné par la valeur, itérations courtes terminées par une démonstration, versions livrées régulièrement.' },
+  { definition: agilepm_1_4_0, idea: 'Date et budget tenus, contenu ajusté : exigences classées par importance, périodes de durée fixe, revue avec le métier, six étapes de l’idée au bilan.' },
+  { definition: safe_1_4_0, idea: 'Plusieurs équipes qui livrent ensemble : cycle de planification commun, dépendances suivies, démonstration commune ; niveau projet et équipes d’équipes seulement.' },
+  { definition: hybride_1_4_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
 ];
 
 export {
@@ -169,4 +189,14 @@ export {
   agilepm_1_3_0,
   safe_1_3_0,
   hybride_1_3_0,
+  etapes_2_4_0,
+  cinqTemps_2_4_0,
+  iterationsCourtes_2_4_0,
+  flux_2_4_0,
+  cycleV_2_4_0,
+  services_2_4_0,
+  agile_1_4_0,
+  agilepm_1_4_0,
+  safe_1_4_0,
+  hybride_1_4_0,
 };

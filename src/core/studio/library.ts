@@ -19,6 +19,11 @@ export function libraryEntry(key: string, version: string): MethodLibraryEntry |
   return METHOD_LIBRARY.find((e) => e.definition.key === key && e.definition.version === version);
 }
 
+/** Dernière version d'une méthode de la bibliothèque (l'ordre du catalogue ne compte pas), s'il y en a une. */
+export function latestLibraryEntry(key: string): MethodLibraryEntry | undefined {
+  return METHOD_LIBRARY.filter((e) => e.definition.key === key).sort((a, b) => compareSemver(b.definition.version, a.definition.version))[0];
+}
+
 /**
  * La définition est-elle exactement celle de la bibliothèque (même clé, version et contenu) ? Comparaison du contenu
  * canonique, indépendante de l'ordre des propriétés.

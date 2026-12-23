@@ -28,6 +28,7 @@ import { PROJECT_COPY_ENTRY } from './project-copy/project-copy-messages';
 import { lazyScreen } from '../../components/lazy-screen';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { OtherActions } from '../../components/OtherActions';
+import { askOpenFolder, OPEN_FOLDER } from '../../components/open-folder-request';
 
 /** Repli des façons de créer autres que « Nouveau projet » (S4, D-450). */
 export const OTHER_WAYS_TO_CREATE = 'Autres façons de créer';
@@ -171,6 +172,7 @@ export function ProjectsPage() {
           <Button onClick={() => setDuplicating(true)} data-testid="project-copy-open-dialog">
             {PROJECT_COPY_ENTRY}
           </Button>
+          <Button onClick={() => askOpenFolder(true)}>{OPEN_FOLDER}</Button>
         </div>
       </OtherActions>
       {newBoard && (

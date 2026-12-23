@@ -221,7 +221,7 @@ export class CardFileService {
     const files = this.deps?.files ?? null;
     const folders = projectFoldersOf(this.s.db);
     // Projet rangé dans son dossier (D-485) : la pièce y est copiée, sous un nom qui dit à quel élément elle appartient.
-    const own = files?.has(ref) && folders?.hasFolder(c.project.id) ? await folders.place(c.project.id, { rel: relativePath, wanted: folderFileName(c.item, fileName), source: files.pathOf(ref), sha256: ref.sha256 }) : null;
+    const own = files?.has(ref) && folders?.hasFolder(c.project.id) ? await files.lend(ref, (source) => folders.place(c.project.id, { rel: relativePath, wanted: folderFileName(c.item, fileName), source, sha256: ref.sha256 })) : null;
     let placed = false;
     if (files && own === null) {
       if (files.has(ref)) {

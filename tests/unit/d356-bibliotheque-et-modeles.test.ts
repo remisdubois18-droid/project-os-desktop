@@ -22,8 +22,8 @@ describe('D-356 — méthodes prêtes à l’emploi proposées dans « Nouveau p
     const keys = [...new Set(METHOD_LIBRARY.map((e) => e.definition.key))];
     expect(all.map((e) => e.definition.key)).toEqual(keys);
     expect(all).toHaveLength(10);
-    expect(versionOf('pret.cycle_v')).toBe('2.3.0');
-    expect(versionOf('pret.agile')).toBe('1.3.0');
+    expect(versionOf('pret.cycle_v')).toBe('2.4.0');
+    expect(versionOf('pret.agile')).toBe('1.4.0');
   });
 
   it('une méthode dont l’espace a une version (même ancienne, archivée ou en brouillon) n’est plus proposée', () => {

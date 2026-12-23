@@ -7,6 +7,7 @@ import type { ProjectcopyApi } from '../../../core/contracts/api/projectcopy';
 import { PosError } from '../../../core/contracts/errors';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { stationIdIn } from '../../workspace/lock';
+import { ASIDE_TABLE, dropAside, FILES_ASIDE_TABLE, purgeAside, ROWS_ASIDE_TABLE } from '../../workspace/aside-events';
 import { attachProjectKeys } from '../../workspace/project-keys';
 import type { WorkspaceSession } from '../../workspace/session';
 import { projectFolderService } from '../projectfolder/index';
@@ -15,6 +16,7 @@ import { withdraw } from './clear';
 import { COPY_TIMES, ProjectCopies } from './deposit';
 import { ProjectKeys } from './keys';
 import { projectcopyMigrations } from './migrations';
+import { ProjectTakeOver } from './take-over';
 
 export const projectKeysOf = (s: WorkspaceSession): ProjectKeys => s.service('projectcopy', () => new ProjectKeys(s, projectFolderService(s).access));
 
@@ -41,6 +43,9 @@ export function projectCopiesOf(s: WorkspaceSession, ctx: ModuleContext): Projec
   });
 }
 
+const takeOverOf = (s: WorkspaceSession, ctx: ModuleContext): ProjectTakeOver =>
+  s.service('projectcopy-take-over', () => new ProjectTakeOver(s, { modules: ctx.app.modules, secrets: ctx.secrets, profile: () => ctx.app.profile(), account: accountOf(ctx) }, projectFolderService(s), projectKeysOf(s), projectCopiesOf(s, ctx)));
+
 function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof ProjectcopyApi & string> {
   const copies = () => projectCopiesOf(ctx.requireSession(), ctx);
   /** Un dépôt attend la fin d'une opération en plusieurs étapes : demandé par elle, il l'attendrait sans fin. */
@@ -59,6 +64,12 @@ function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof Projectco
     'projectcopy.adoptKey': (p) => outside().answer(p.projectId, copies().adoptKey(p.projectId)),
     'projectcopy.restoreKey': (p) => outside().answer(p.projectId, copies().restoreKey(p.projectId)),
     'projectcopy.clearFormer': (p) => awayFromQueue(() => outside().clearFormer(p.projectId)),
+    'projectcopy.look': (p) => takeOverOf(ctx.requireSession(), ctx).look(p.folderPath),
+    'projectcopy.open': (p) => takeOverOf(ctx.requireSession(), ctx).open(p),
+    'projectcopy.take': (p) => {
+      outside();
+      return takeOverOf(ctx.requireSession(), ctx).take(p);
+    },
   };
 }
 
@@ -79,6 +90,8 @@ export const projectcopyModule: BackendModule = {
   },
   onWorkspaceReady: (session, ctx) => projectCopiesOf(session, ctx).start(),
   beforeClose: async (session, hurry) => live.get(session)?.settle(hurry ? COPY_TIMES.lockMs : COPY_TIMES.closeMs),
+  purgeItemData: (session, { projectId, itemIds }) => purgeAside(session.db, projectId, itemIds),
+  onTrashPurged: (session, projectId) => dropAside(session.db, projectId),
   /**
    * Projet effacé : son dossier d'aujourd'hui est nettoyé avec sa fiche (`clearCopies`). Ici, ses anciens dossiers, quittés sans être
    * rangés (dossier perdu, puis repris ailleurs) : clés et copies y seront retirées aussi, dès qu'ils répondent.
@@ -92,7 +105,7 @@ export const projectcopyModule: BackendModule = {
       projectId,
     );
     for (const row of rows) access.noteRemoval({ project_id: projectId, ...row, created_dirs: '["app"]' }, [], true);
-    return ['project_copies', 'project_copy_folders'].reduce((n, table) => n + db.run(`DELETE FROM ${table} WHERE of_project = ?`, projectId).changes, 0);
+    return ['project_copies', 'project_copy_folders', ASIDE_TABLE, ROWS_ASIDE_TABLE, FILES_ASIDE_TABLE].reduce((n, table) => n + db.run(`DELETE FROM ${table} WHERE of_project = ?`, projectId).changes, 0);
   },
-  replication: { stationTables: ['project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders'], uncapturedMethods: ['projectcopy.*'] },
+  replication: { stationTables: ['project_copy_keys', 'project_copy_own_signatures', 'project_copies', 'project_copy_folders', 'project_takes_begun', ASIDE_TABLE, ROWS_ASIDE_TABLE, FILES_ASIDE_TABLE], uncapturedMethods: ['projectcopy.*'] },
 };

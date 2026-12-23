@@ -14,6 +14,7 @@ import { explainCopy, type Content } from '../../shared/files-io';
 import { codeOf } from '../../shared/marker';
 import type { Under } from '../../shared/gestures';
 import { relationOf } from '../../util/folder-relation';
+import { declaredLostFiles } from '../../workspace/integrity';
 import { newSetAsideFolder, SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import type { ProjectFilesDir } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
@@ -176,6 +177,7 @@ export class FolderMoves {
     const names = new Map<ProjectFilesDir, Set<string>>();
     const known = row.rebind === 1 ? this.s.db.all<{ rel: string; name: string }>('SELECT rel, file_name AS name FROM project_folder_files WHERE project_id = ?', projectId) : [];
     const previous = new Map(known.map((f) => [f.rel, f.name]));
+    const lost = new Set(declaredLostFiles(this.s.db).map((f) => f.path));
     const takenIn = async (dir: ProjectFilesDir): Promise<Set<string>> => {
       let taken = names.get(dir);
       if (taken === undefined) {
@@ -231,6 +233,11 @@ export class FolderMoves {
           continue;
         }
         const from = now === null ? latest.rel : file.rel;
+        // Repris d'une copie du projet : ce fichier est introuvable dans le dossier, et son contenu est resté sur l'autre poste. Il est dit manquant.
+        if (old !== undefined && now === null && lost.has(latest.rel) && (await this.originals.content(from)) === null) {
+          this.put(projectId, { ...entry, state: 'bound' });
+          continue;
+        }
         // Pièce jointe déjà perdue avant ce geste : elle reste dite indisponible, et n'empêche rien.
         if (now === null && file.of === 'attachment' && (await this.originals.content(from)) === null) continue;
         const copied = await place(from, file, file.wanted, (name) => this.put(projectId, Object.assign(entry, { file_name: name })));

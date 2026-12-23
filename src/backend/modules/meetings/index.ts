@@ -9,8 +9,10 @@ import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { meetingsMigrations } from './migrations';
 import { exportMinutes, minutesFile } from './minutes-export';
-import { attachmentReadPath } from '../../workspace/integrity';
+import { attachmentPlace, attachmentSource } from '../../workspace/integrity';
+import { keptContentsOf } from '../../workspace/kept-contents';
 import { onShares, shareRootOf, withShareScope } from '../../workspace/share-run';
+import type { WorkspaceSession } from '../../workspace/session';
 import { attachFolderSources, folderFileName, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
 import { type MinutesRow, toVersion } from './service-support';
@@ -19,10 +21,8 @@ import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
 import { slideEffects } from '../documents/pptx';
 import { verifiedPdfOrImage } from '../documents/view';
 import { viewKindOf } from '../../../core/documents/view-formats';
-import { copyFileSync, lstatSync, mkdtempSync, rmSync } from '../../util/fs';
-import type { WorkspaceSession } from '../../workspace/session';
-import { tmpdir } from 'node:os';
-import { extname, join, resolve, sep } from 'node:path';
+import { lstatSync } from '../../util/fs';
+import { extname, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { clearColumnWhere, deleteRowsWhere, owned } from '../../util/purge-rows';
 
@@ -52,18 +52,6 @@ function effectsOf(path: string, fileName: string): SlideDeckResult['effects'] {
   }
 }
 
-/** Le contenu gardé par empreinte n'a pas d'extension ; les convertisseurs s'y fient : ils reçoivent une copie, retirée ensuite. */
-async function withNamedCopy<T>(path: string, ext: string, work: (copy: string) => Promise<T>): Promise<T> {
-  const directory = mkdtempSync(join(tmpdir(), 'project-os-diapositives-'));
-  try {
-    const copy = join(directory, `source${ext}`);
-    copyFileSync(path, copy);
-    return await work(copy);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
-
 /**
  * Diapositives d'une pièce jointe (D-42) : présentation → PDF dérivé (dossier privé jetable) ; PDF ou image (B-4) → octets
  * de la pièce, sans convertisseur. Ligne et fichier relevés sur ce poste.
@@ -73,7 +61,9 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
   const row = session.db.get<{ id: string; file_name: string; relative_path: string; sha256: string }>('SELECT id, file_name, relative_path, sha256 FROM meeting_attachments WHERE id = ?', id);
   if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
   const root = resolve(session.info.directory);
-  const path = resolve(attachmentReadPath(session.db, root, row.relative_path));
+  const source = attachmentSource(session.db, root, row.relative_path);
+  if (source.kept !== undefined) return keptContentsOf(session.db)!.lend({ sha256: source.kept, fileName: row.file_name }, (copy) => deckOf(session, row, copy));
+  const path = resolve(source.path);
   // La ligne peut venir d'un fichier de projet : un chemin qui sortirait du dossier de l'espace n'est jamais lu.
   if (!path.startsWith(root + sep) && path !== projectFoldersOf(session.db)?.placeOf(row.relative_path)?.path) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
   if (shareRootOf(session, path) === null) return deckOf(session, row, path);
@@ -91,8 +81,7 @@ async function deckOf(session: WorkspaceSession, row: { id: string; file_name: s
   if (!there) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id: row.id });
   const kind = viewKindOf(row.file_name);
   if (kind === 'pdf' || kind === 'image') return pdfOrImageDeck(row, path, kind);
-  const derive = (source: string) => deriveSlideDeckPdf(session.service('documents.previews', () => new PreviewStore()), { path: source, fileName: row.file_name, key: row.id });
-  const out = extname(path) === '' ? await withNamedCopy(path, extname(row.file_name), derive) : await derive(path);
+  const out = await deriveSlideDeckPdf(session.service('documents.previews', () => new PreviewStore()), { path, fileName: row.file_name, key: row.id });
   const effects = effectsOf(path, row.file_name);
   return { attachmentId: row.id, ...out, ...(effects ? { effects } : {}) };
 }
@@ -232,7 +221,7 @@ export const meetingsModule: BackendModule = {
    */
   replication: {
     replicatedTables: ['meeting_details', 'meeting_agenda', 'meeting_participants', 'meeting_attachments', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes'],
-    managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: (session, rel) => attachmentReadPath(session.db, session.info.directory, rel) }],
+    managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: attachmentPlace }],
     // Propres au poste, jamais dans le fichier de projet : choix du compte rendu, repères, journal de séance, notes privées de
     // l'animateur (D-299) et copies de secours des saisies non enregistrées (SAP-01).
     stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_private_notes', 'meeting_unsaved_copies'],

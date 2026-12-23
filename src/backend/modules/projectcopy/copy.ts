@@ -37,6 +37,8 @@ export interface CopyInput {
   secrets: SecretStore;
   keys: ProjectKeys;
   projectId: string;
+  /** Clé d'un dossier que le projet n'a pas encore ici ; sinon celle de son dossier. */
+  ring?: ProjectKeyring;
   /** Appelé entre deux tranches de travail ; lève pour abandonner. */
   check?: () => void;
 }
@@ -50,7 +52,7 @@ const ATTEMPTS = 3;
  */
 export async function buildProjectCopy(input: CopyInput, limits: ProjectFileLimits = PROJECT_COPY_LIMITS): Promise<ProjectCopy> {
   const { session, keys, projectId, secrets } = input;
-  const ring = keys.ring(projectId);
+  const ring = input.ring ?? keys.ring(projectId);
   if (!ring) throw new PosError('NOT_FOUND', 'Ce projet n’a pas de dossier à lui, ou son dossier n’a pas encore de clé. Aucune copie n’a été faite.');
   let own = '';
   const signer = () => {

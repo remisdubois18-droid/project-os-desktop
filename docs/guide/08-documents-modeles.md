@@ -9,7 +9,8 @@
 > confirmiez le changement de version dans **Fiche projet**, **Version de la méthode** (« Examiner le passage à la version 1.6.0 ») : rien
 > ne change tout seul, et ce changement n’enlève aucune donnée du projet.
 
-Le type « Document » des méthodes fournies a trois champs facultatifs (rédacteur, échéance, description) et **deux états**,
+Le type « Document » des méthodes fournies a trois champs facultatifs (rédacteur, échéance, description), deux sections repliées
+pour le procès-verbal de mise en production et le dossier d’exploitation dans les versions récentes, et **deux états**,
 « En cours » et « Terminé » : aucun cycle de validation n’est imposé. Vous pouvez en construire un autre dans votre propre
 méthode (rubrique **Méthodes** (partie **Studio**)).
 
@@ -173,10 +174,13 @@ Les deux autres livrables sont le **Relevé de décisions** (liste `decisions` :
 statut ; reliée aux décisions avec le filtre « Tous », elle reprend aussi les décisions prises ou abandonnées) et le
 **Procès-verbal de mise en production**, calqué sur celui de recette (fenêtre, mises en production et changements, retour
 arrière prévu, réserves, visas ; la décision « go » ou « no-go », sa date et les signataires sont saisis par une personne,
-jamais préremplis ni reliés par le nom). Chaque emplacement doit être relié avant de publier ; le type « Document » des
-méthodes fournies n’a pas de champ pour la décision, sa date, les signataires, la fenêtre, etc. : reliez-les à **À rédiger
-dans le document** (voir plus bas) ou ajoutez ces champs au type « Document » dans **Studio** (sur une copie de la
-méthode). Parmi les méthodes fournies, seule « Services et changements » a un type « Mise en production ».
+jamais préremplis ni reliés par le nom). Chaque emplacement doit être relié avant de publier. Dans la version la plus récente de chaque méthode
+fournie ou prête à l’emploi (sauf « Tableau libre »), le type « Document » porte l’objet, la version, la fenêtre, les participants,
+le retour arrière et les réserves du procès-verbal, ainsi que les rubriques du dossier d’exploitation : tout est facultatif. (Dans
+« Services et changements » et « Kanban », le service remis se remplit dans la Fiche projet.) La
+décision, sa date et les signataires n’ont pas de champ : reliez-les à **À rédiger dans le document** (voir plus bas) ou ajoutez
+ces champs dans **Studio** (sur une copie de la méthode). « Services et changements », la Méthode simple et la Méthode par phases
+ont aussi un type « Mise en production », repris dans le tableau du procès-verbal ; ailleurs, ce tableau se remplit à la main.
 
 Depuis le projet, rubrique **Documents**, **Créer un livrable (note de cadrage…)** puis **Créer ce livrable** (note de cadrage,
 relevé de décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
@@ -187,8 +191,8 @@ la rubrique, et la fenêtre **Générer un document** propose **Créer une note 
 la **Fiche projet** reprises par le document sont vides, la fenêtre les nomme : **Remplir la fiche projet** ouvre la fiche, la
 section concernée (par exemple « Cadrage ») dépliée ; **Générer quand même** les laisse signalées à compléter dans le document.
 La fenêtre **Générer un document** ne s’ouvre que si la génération vous demande une saisie (signataires d’un procès-verbal à
-vérifier, champ obligatoire du document, champs du document que le modèle reprend, comme ceux du dossier d’exploitation de la
-Méthode simple). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
+vérifier, champ obligatoire du document, champs du document que le modèle reprend, comme ceux du procès-verbal de mise
+en production et du dossier d’exploitation). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
 la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écrire, et dit quoi faire dans **Modèles de documents**.
 
 **Le livrable et son jalon.** Quand la méthode du projet a un type « Livrable » (Méthode par phases, par exemple),
@@ -207,7 +211,7 @@ support comme relecteur, puis « Inscrire le visa reçu de … », avec la date 
 source.
 
 Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
-(les sections libres de la note de cadrage, la fenêtre ou le retour arrière du procès-verbal de mise en production, le
+(les sections libres de la note de cadrage, les pièces à remettre du dossier d’exploitation, le
 responsable d’une méthode sans champ « chef de projet »…) est relié à **À rédiger dans le document** : il reste toujours
 vide à la génération, marqué au nom de sa section (« À rédiger : contexte »), n’est jamais rempli par une
 donnée du projet et n’est jamais comparé aux données (aucun écart) ; le compte rendu de génération nomme les **sections à
@@ -574,19 +578,51 @@ en entier celle du dossier. Les trois dernières sont gardées.
 
 - **Elle ne se lit pas sans Project OS.** Il faut votre Espace de travail, ou la feuille de sa [clé de
   secours](02-espace-sauvegarde.md#clé-de-secours-à-imprimer). Sans l’un des deux, la copie est perdue.
-- **Elle ne remplace pas une sauvegarde.** Le geste pour reprendre un projet depuis cette copie viendra dans une prochaine version.
+- **Elle ne remplace pas une sauvegarde** : elle ne contient que ce projet, et pas tout (point suivant).
 - Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.
 - Dossier absent : vous travaillez comme d’habitude. La copie se fait au retour du dossier.
 
 | Ce que vous voyez | Ce que cela veut dire |
 | --- | --- |
 | **En attente** | La copie n’a pas pu se faire. La raison est à côté. Project OS réessaie tout seul. |
-| **Deux copies différentes** | Le projet a été changé sur deux ordinateurs, ou depuis une ancienne sauvegarde. Rien n’est mélangé ni retiré. Vérifiez où est votre dernier travail. |
+| **Deux copies différentes** | Le projet a été changé sur deux ordinateurs, ou depuis une ancienne sauvegarde. Rien n’est mélangé ni retiré. **Ouvrir ce dossier pour comparer…** montre les deux, et vous choisissez. |
 | **« … » a aussi écrit dans ce dossier** | Un autre compte Windows, ou un autre ordinateur, sert à ce projet. C’est un avis : il n’empêche personne d’ouvrir le projet, et chacun peut changer ce fichier. |
+| **Dossier repris ailleurs** | Un autre Espace de travail tient maintenant le projet dans ce dossier. Vos changements restent ici, mais n’y sont plus copiés. |
 | **Le fichier qui sert à rouvrir les copies…** | Ce fichier a été remplacé ou abîmé. **Remettre le bon fichier** garde l’autre à côté. |
 | **Fichiers d’anciennes copies** | Ils datent d’avant la dernière reprise du dossier. Ils restent tant que vous ne les retirez pas. |
 
 Ne rangez rien dans `.project-os` et n’en retirez rien : ce dossier est réservé à Project OS.
+
+### Ouvrir le projet d’un dossier
+
+Votre ordinateur est perdu, vous travaillez sur deux ordinateurs, ou un collègue prend la suite : le dossier du projet suffit, avec de quoi
+prouver que vous pouvez l’ouvrir.
+
+1. Choisissez **Ouvrir le projet d’un dossier…** : à l’accueil, sous la création de l’espace, ou dans **Projets**, **Autres façons de créer**.
+   Sur un ordinateur neuf, créez d’abord votre espace : le dossier vous est demandé juste après.
+2. Montrez le dossier du projet. Project OS dit de quel projet il s’agit et qui y est passé en dernier.
+3. Si votre espace ne peut pas l’ouvrir seul, recopiez la **feuille de secours** de l’espace qui tenait le projet, ou donnez le mot de passe
+   du projet s’il en a un.
+4. Une copie faite sur un ordinateur inconnu vous est signalée. Comparez son **repère** avec celui que la personne vous donne, puis cliquez
+   **C’est bien cette personne**.
+5. Lisez ce qui sera repris et ce qui ne le sera pas, puis cliquez **Reprendre ce projet**. Si le dossier sert à un autre espace, dites pourquoi
+   vous le reprenez : c’est écrit au Journal.
+
+Vos fichiers ne bougent pas : ils restent dans le dossier. **Ne reviennent pas** : le son, les transcriptions, les notes privées, les temps passés,
+les affectations, les taux, et les anciennes versions des documents. Les fiches de personnes, les jours de travail, les modèles, les connexions et
+les extensions se règlent sur chaque ordinateur.
+
+**Le projet a changé des deux côtés ?** Les deux suites sont montrées côte à côte, avec leurs dates et ce que chacune a de plus. Vous choisissez
+celle qui continue. Une copie de l’autre reste dans le dossier, et se reprend par ce même geste. Project OS ne mélange jamais deux suites.
+**Supprimer définitivement** quelque chose dans ce projet retire aussi les copies mises de côté, qui le contiennent peut-être encore : l’écran vous
+prévient avant. La copie d’un autre ordinateur que vous n’avez jamais reprise, elle, reste dans le dossier.
+Si vous laissez la vôtre, l’écran compte d’abord ce qui restera sur cet ordinateur sans être dans le projet : temps passés, notes privées, liens
+vers d’autres projets, documents que l’autre suite n’a pas.
+
+**Sur l’autre ordinateur**, rien n’est perdu : la carte **Dossier du projet** dit que le dossier a été repris, et n’y dépose plus de copie. Cette
+personne peut encore lire le dossier si elle y a accès.
+
+Les deux ordinateurs doivent avoir la même version de Project OS. Sinon, un message dit lequel mettre à jour, et rien n’est commencé.
 
 **Effacement définitif du projet.** Project OS efface les fichiers qu’il a posés dans le dossier, copies du projet comprises. Les vôtres y restent.
 Un ancien dossier quitté par **Reprendre sans le dossier…** garde ses fichiers : effacez-les vous-même.

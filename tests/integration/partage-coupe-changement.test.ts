@@ -2,7 +2,7 @@
  * Changement du dossier des documents (chantier `partage-coupe`, ordre 4) : la copie est menée par le programme à part, jamais par la partie
  * locale. Un serveur qui se tait arrête le changement en le disant ; pendant la copie, les documents se lisent et rien ne s'y enregistre.
  */
-import { mkdirSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +14,7 @@ import { FOLDER_CHANGE } from '../../src/backend/shared/documents-copy';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import { launchHere } from '../../src/backend/shared/runner';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
+import { placeReads } from '../../src/backend/util/place';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
@@ -55,7 +56,7 @@ beforeEach(async () => {
 afterEach(() => {
   TEST_SERVERS.length = 0;
   delete FOLDER_CHANGE.betweenFiles;
-  delete FOLDER_CHANGE.beforeSource;
+  FOLDER_CHANGE.reads = placeReads();
   Object.assign(SHARED_FOLDER_RULES, regles);
   retablirPartage();
   env.cleanup();
@@ -199,10 +200,18 @@ describe('changement du dossier des documents', () => {
     await regler(b);
     await regler(a);
     await produire('Second');
-    FOLDER_CHANGE.beforeSource = () => {
-      delete FOLDER_CHANGE.beforeSource;
-      renameSync(b, `${b}-parti`);
-      mkdirSync(b);
+    // Pendant le plan, à la place d'un document que `b` n'a pas encore : ce qui suit y serait dit absent, donc à copier.
+    const nouveau = readdirSync(a).find((nom) => !readdirSync(b).includes(nom))!;
+    const lire = FOLDER_CHANGE.reads;
+    FOLDER_CHANGE.reads = {
+      ...lire,
+      lstat: (path) => {
+        if (path === join(b, nouveau) && !existsSync(`${b}-parti`)) {
+          renameSync(b, `${b}-parti`);
+          mkdirSync(b);
+        }
+        return lire.lstat(path);
+      },
     };
     expect((await refus(app.call('documents.setFolder', { folderPath: b, acceptRefused })))?.message).toContain(`« ${b} » est injoignable`);
     expect(await regle()).toBe(a);

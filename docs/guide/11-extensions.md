@@ -74,7 +74,10 @@ une clé de la liste arrête ses extensions à code jusqu’à une nouvelle appr
 
 Permissions possibles, telles que les écrans les présentent :
 
-- **Lire des données** (dans la portée accordée) ;
+- **Lire des données** (dans la portée accordée). Une extension qui demande aussi l’accès au réseau pourrait envoyer ce
+  qu’elle lit : elle ne lit qu’**un seul projet à la fois**, jamais tout l’espace. Pour un autre projet,
+  **Choisir le projet à lire…** demande un nouvel accord, qui remplace le précédent et arrête l’exécution en cours. Un accord
+  donné avant cette règle sur tout l’espace, ou sur plusieurs projets, n’ouvre plus rien : choisissez un projet ;
 - **Proposer des écritures** : l’extension crée des **propositions**, qu’une personne valide ;
 - **Lire un fichier choisi** : chaque fichier est choisi par vous ;
 - **Réseau : hôtes déclarés** : hôte par hôte ; le réseau local demande un accord à part ;
@@ -118,4 +121,4 @@ La **Politique de signature de l’espace** permet de fixer un plafond des permi
 ![Politique de l’espace](images/extensions-x3-02-politique.webp)
 
 Lors d’une mise à jour, les accords à reconduire sont listés ; un accord `data.apply` est retiré si la nouvelle
-version relaie une IA.
+version relaie une IA. Un accord de lecture sur plusieurs projets est retiré si la nouvelle version joint le réseau.
