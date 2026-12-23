@@ -3,7 +3,7 @@
  * se tait n'arrête rien d'autre, ce qui est dit est juste, et la sauvegarde précédente reste entière. Tout accès direct de la partie locale
  * au serveur échoue : c'est lui qui figeait l'application.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +19,8 @@ import type { GestureName } from '../../src/backend/shared/gestures';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import type { ApiResponse } from '../../src/core/contracts/api';
-import { tree, twoProjects, type TwoProjects } from '../helpers/ensemble';
+import { PASSWORD, tree, twoProjects, type TwoProjects } from '../helpers/ensemble';
+import { versionSurDisque } from '../helpers/magasin';
 import { partage, retablirPartage } from '../helpers/partage-coupe';
 import { PartageMuet } from '../helpers/partage-muet';
 import { fermerPartie, MOT_DE_PASSE, partieServie, retirerPartie } from '../helpers/partie-servie';
@@ -44,7 +45,7 @@ const ranger = () => {
   Object.assign(SHARED_FOLDER_RULES, rules);
   retablirPartage();
 };
-const surLePoste = () => readdirSync(tmpdir()).filter((n) => n.startsWith('project-os-sauvegarde-') && !existsSync(join(tmpdir(), n, 'recu')));
+const surLePoste = () => readdirSync(tmpdir()).filter((n) => n.startsWith('project-os-sauvegarde-'));
 
 describe('à l’écran', () => {
   let s: Awaited<ReturnType<typeof partieServie>>;
@@ -144,7 +145,7 @@ describe('à l’écran', () => {
     muet.attenteCourte(1_500);
     const { attendu, revenir } = await pendantLeSilence(geste, () => sauver());
     const r = await attendu;
-    expect(r).toMatchObject({ ok: false, error: { details: { reason: 'notReachable' }, message: 'Le dossier partagé ne répond plus. La sauvegarde n’a pas pu y être écrite en entier. Ce qui s’y trouvait déjà est intact. Réessayez quand il répondra de nouveau.' } });
+    expect(r).toMatchObject({ ok: false, error: { details: { reason: 'notReachable' }, message: `Le dossier choisi ne répond plus. ${geste === 'lookAtPlace' ? 'L’envoi n’a pas abouti. Ce qui se trouvait dans ce dossier est intact.' : 'L’envoi n’est pas confirmé : ce dossier est resté tel quel, ou contient le nouveau fichier, entier.'} Réessayez quand il répondra de nouveau.` } });
     expect(partage.directs).toEqual([]);
     expect(surLePoste()).toEqual(avant);
     revenir();
@@ -175,7 +176,7 @@ describe('à l’écran', () => {
     muet.attenteCourte(1_500);
     for (const geste of ['lookAtPlace', 'fetchChosen'] as const) {
       const { attendu, revenir } = await pendantLeSilence(geste, mener);
-      expect(await attendu).toMatchObject({ ok: false, error: { details: { reason: 'notReachable' }, message: 'Le dossier partagé ne répond plus. Ce fichier n’a pas pu être lu. Rien n’a été modifié. Réessayez quand il répondra de nouveau.' } });
+      expect(await attendu).toMatchObject({ ok: false, error: { details: { reason: 'notReachable' }, message: 'Le dossier choisi ne répond plus. Ce fichier n’a pas pu être lu. Rien n’a été modifié. Réessayez quand il répondra de nouveau.' } });
       expect(existsSync(join(s.root, 'workspaces', 'Neuf'))).toBe(false);
       revenir();
     }
@@ -198,6 +199,17 @@ describe('à l’écran', () => {
     await depart(() => s.invoke('workspace.close', undefined), deux.attendu);
     deux.revenir();
     expect(surLePoste()).toEqual(avant);
+  });
+
+  it('coffre verrouillé pendant un silence : réponse en moins d’une seconde, la sauvegarde manuelle ne s’arrête pas', async () => {
+    const { attendu, revenir } = await pendantLeSilence('depositWhole', () => sauver());
+    const t = performance.now();
+    await s.invoke('vault.lock', undefined);
+    expect(performance.now() - t).toBeLessThan(1_000);
+    expect(await s.invoke('backup.progress', undefined)).toMatchObject({ ok: true, data: { operation: 'create' } });
+    await s.invoke('backup.cancel', undefined);
+    expect(await attendu).toMatchObject({ ok: false, error: { code: 'CANCELLED' } });
+    revenir();
   });
 
   it('dossier absent, dossier à cette place, dossier de l’Espace de travail : dits comme sur le poste', async () => {
@@ -241,6 +253,9 @@ describe('à l’écran', () => {
     expect(await lire('zip', clair)).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
     expect(partage.directs).toEqual([]);
     expect(readdirSync(serveur).sort()).toEqual(['clair.zip', 'extrait', 'projet.posdossier']);
+    // Un dossier chiffré relu plusieurs fois n'est apporté qu'une fois ; sa copie part avec l'Espace de travail.
+    expect(surLePoste()).toHaveLength(avant.length + 1);
+    await s.invoke('workspace.close', undefined);
     expect(surLePoste()).toEqual(avant);
   });
 });
@@ -299,6 +314,88 @@ describe('programmées', () => {
     await t.nextDay();
     expect(copies()).toHaveLength(2);
     expect((await vue()).trackedCount).toBe(2);
+  });
+
+  it('deux à la même seconde : la première garde son nom et son contenu, la seconde prend « (2) »', async () => {
+    await t.schedule(null);
+    await t.app.call('backup.scheduleRunNow');
+    const [premiere] = copies();
+    const octets = readFileSync(join(t.dest, premiere!));
+    expect(await t.app.call('backup.scheduleRunNow')).toMatchObject({ lastError: null });
+    expect(copies()).toEqual([premiere!.replace('.posbackup', ' (2).posbackup'), premiere]);
+    expect(readFileSync(join(t.dest, premiere!)).equals(octets)).toBe(true);
+    // Arrivée sous « (3) » sans réponse : reconnue sous ce nom.
+    muet.attenteCourte(1_500);
+    Object.assign(muet, { muetA: 'depositWhole', faitQuandMeme: true });
+    expect(await t.app.call('backup.scheduleRunNow')).toMatchObject({ failureStreak: 1 });
+    Object.assign(muet, { muetA: null, faitQuandMeme: false });
+    muet.retour();
+    sharedFolders.stopAll();
+    expect(copies()).toHaveLength(3);
+    t.clock.t += 3_600_000;
+    await t.app.call('backup.scheduleRunNow');
+    expect(copies()).toHaveLength(4);
+    expect((await vue()).trackedCount).toBe(4);
+  });
+
+  it('arrivée sans réponse et tenue par un autre programme : ni refaite ni oubliée, comptée quand elle se lit', async () => {
+    await t.schedule(null);
+    muet.attenteCourte(1_500);
+    Object.assign(muet, { muetA: 'depositWhole', faitQuandMeme: true });
+    expect(await t.nextDay()).toMatchObject({ failureStreak: 1 });
+    Object.assign(muet, { muetA: null, faitQuandMeme: false });
+    muet.retour();
+    sharedFolders.stopAll();
+    const run = sharedFolders.run.bind(sharedFolders);
+    const tenue = vi.spyOn(sharedFolders, 'run').mockImplementation(((at: string, dir: string, name: GestureName, ...reste: unknown[]) => (name === 'settleCopy' ? Promise.resolve({ value: 'unreadable' }) : (run as (...a: unknown[]) => unknown)(at, dir, name, ...reste))) as never);
+    const vu = await t.app.call('backup.scheduleRunNow');
+    expect(vu.lastError?.message).toContain('un autre programme la tient ouverte');
+    expect(copies()).toHaveLength(1);
+    tenue.mockRestore();
+    await t.app.call('backup.scheduleRunNow');
+    expect((await vue()).trackedCount).toBe(2);
+    expect(copies()).toHaveLength(2);
+  });
+
+  it('serveur muet, puis un dossier du poste choisi à la place : le serveur n’est plus jamais touché', async () => {
+    await t.schedule(null);
+    muet.attenteCourte(100);
+    muet.muetA = 'depositWhole';
+    expect(await t.nextDay()).toMatchObject({ failureStreak: 1 });
+    const poste = join(t.env.root, 'poste');
+    mkdirSync(poste);
+    await t.app.call('backup.scheduleSet', { destination: poste, rhythm: { kind: 'daily', time: '12:00' }, keep: null, password: PASSWORD });
+    expect(await t.nextDay()).toMatchObject({ lastError: null });
+    expect(partage.directs).toEqual([]);
+    expect(readdirSync(poste)).toHaveLength(1);
+    muet.retour();
+  });
+
+  it('fichier abîmé remplacé depuis une sauvegarde du serveur : silence suivi et arrêtable, réussi au retour', async () => {
+    await t.schedule(null);
+    await t.nextDay();
+    const { relative_path: path } = t.app.requireSession().db.get<{ relative_path: string }>('SELECT v.relative_path FROM document_versions v JOIN items i ON i.id = v.document_id WHERE i.project_id = ?', t.gym.id)!;
+    const disque = versionSurDisque(t.app, path);
+    await t.app.call('workspace.close');
+    chmodSync(disque, 0o644);
+    appendFileSync(disque, 'x');
+    await t.app.call('workspace.open', { directory: t.ws });
+    expect(await t.app.call('backup.filesToCheck')).toMatchObject([{ path, problem: 'altered' }]);
+    const remplacer = () => t.app.call('backup.replaceDamagedFile', { path, from: 'backup', source: join(t.dest, copies()[0]!), password: PASSWORD });
+    muet.muetA = 'fetchChosen';
+    let fini = false;
+    const attendu = remplacer().then(() => null, (e: unknown) => e).finally(() => (fini = true));
+    while (!muet.muet && !fini) await new Promise((done) => setTimeout(done, 2));
+    expect(await t.app.call('backup.progress')).toMatchObject({ phase: 'Lecture depuis le dossier partagé' });
+    expect(await t.app.call('backup.cancel')).toEqual({ cancelled: true });
+    expect(await attendu).toMatchObject({ code: 'CANCELLED' });
+    muet.muetA = null;
+    muet.retour();
+    // Le programme simulé qui s'est tu ne reprend pas ses messages : un autre prend sa place.
+    sharedFolders.stopAll();
+    await remplacer();
+    expect(partage.directs).toEqual([]);
+    expect(await t.app.call('backup.filesToCheck')).toEqual([]);
   });
 
   it('serveur muet : l’écran des sauvegardes répond, sans annoncer un nombre qu’il ne connaît pas', async () => {

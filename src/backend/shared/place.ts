@@ -55,10 +55,16 @@ export async function lookAtPlace({ path, workspace }: { path: string; workspace
   tick.alive();
   const real = await realpath(absolute).catch(() => realPathOf(absolute));
   tick.alive();
+  // Un dossier absent ne dit pas s'il est sur un réseau : le premier de ses parents qui existe le dit pour lui.
+  let standing = seen.kind === 'dir' ? absolute : parent;
+  while (standing !== dirname(standing) && (await lstatOrNull(standing).catch(() => null)) === null) {
+    standing = dirname(standing);
+    tick.alive();
+  }
   let inAnyWorkspace = false;
   for (let at = real, below = ''; at !== below && !inAnyWorkspace; below = at, at = dirname(at)) {
     inAnyWorkspace = (await lstatOrNull(join(at, MANIFEST_FILE)).catch(() => null)) !== null;
     tick.alive();
   }
-  return { ...seen, real, folder, folderLink, inAnyWorkspace, network: isNetworkDirectory(seen.kind === 'dir' ? absolute : parent), inWorkspace: workspace !== null && isWithinDirectory(workspace, real) };
+  return { ...seen, real, folder, folderLink, inAnyWorkspace, network: isNetworkDirectory(standing), inWorkspace: workspace !== null && isWithinDirectory(workspace, real) };
 }
