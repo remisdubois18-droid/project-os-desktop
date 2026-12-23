@@ -1,21 +1,23 @@
 /**
  * Contenus présents à plusieurs places de l'espace (FSE-10), pour qu'une sauvegarde ne les écrive qu'une fois (format 2,
  * `src/core/backup/format.ts`). Mesuré le 22/12/2026 : un document est gardé en copie de travail et en version ; une pièce jointe l'est à
- * chaque place où elle est jointe, et dans `files/.contents`. 300 Mio de fichiers, dont 135 différents, donnaient 303 Mio de sauvegarde.
+ * chaque place où elle est jointe, et dans le magasin. 300 Mio de fichiers, dont 135 différents, donnaient 303 Mio de sauvegarde.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { BackupEntry } from '../../../core/backup/format';
 import { CONTENTS_DIR } from '../../workspace/layout';
-import { CHUNK } from './stream-zip';
+import { CHUNK, readChunks, type EntrySource } from './stream-zip';
 
 export interface ManagedFile {
   /** Chemin dans l'espace (« files/… »). */
   path: string;
-  abs: string;
+  source: EntrySource;
   size: number;
+  /** Empreinte déjà contrôlée : le contenu n'est pas relu. */
+  sha256?: string | undefined;
 }
 
 /**
@@ -36,7 +38,7 @@ export function* sharedContents(files: readonly ManagedFile[], onFile: (path: st
     const first = new Map<string, string>();
     for (const f of same) {
       onFile(f.path);
-      const sha256 = yield* hashOf(f.abs);
+      const sha256 = f.sha256 ?? (yield* hashOf(f.source));
       const known = first.get(sha256);
       if (known === undefined) first.set(sha256, f.path);
       else shared.set(f.path, { path: known, sha256 });
@@ -45,20 +47,13 @@ export function* sharedContents(files: readonly ManagedFile[], onFile: (path: st
   return shared;
 }
 
-function* hashOf(path: string): Generator<void, string> {
+function* hashOf(source: EntrySource): Generator<void, string> {
   const hash = createHash('sha256');
-  const buffer = Buffer.allocUnsafe(CHUNK);
-  const fd = openSync(path, 'r');
-  try {
-    for (;;) {
-      const n = readSync(fd, buffer, 0, CHUNK, null);
-      if (n === 0) return hash.digest('hex');
-      hash.update(buffer.subarray(0, n));
-      yield;
-    }
-  } finally {
-    closeSync(fd);
+  for (const chunk of readChunks(source)) {
+    hash.update(chunk);
+    yield;
   }
+  return hash.digest('hex');
 }
 
 /** Recopie, dans un espace en cours de restauration, un contenu déjà extrait vers une autre de ses places ; rend ce qui a été copié. */

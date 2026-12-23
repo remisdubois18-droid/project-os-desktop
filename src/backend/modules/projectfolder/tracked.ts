@@ -1,6 +1,6 @@
 /** Fichiers d'un projet qui vivent dans son dossier quand il en a un, et où est leur contenu si la copie de travail manque. */
 import { basename } from 'node:path';
-import { CONTENTS_DIR } from '../../workspace/layout';
+import { keptName } from '../../workspace/kept-contents';
 import { folderFileName, folderSourcesOf, type ProjectFilesDir } from '../../workspace/project-folders';
 import type { WorkspaceSession } from '../../workspace/session';
 import { INTERNET_ZONE } from '../../util/zone-mark';
@@ -56,7 +56,7 @@ function trackedAttachments(s: WorkspaceSession, projectId: string): TrackedFile
       id: a.id,
       zone: INTERNET_ZONE,
       dormant: a.dormant === 1,
-      versions: [{ rel: `${CONTENTS_DIR}/${a.sha256}`, sha256: a.sha256, version: 1 }],
+      versions: [{ rel: keptName(a.sha256), sha256: a.sha256, version: 1 }],
     }));
 }
 

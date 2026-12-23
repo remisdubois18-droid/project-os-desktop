@@ -1361,7 +1361,7 @@ export class ScheduleRunner {
           files: [...st.files.map(withoutReasons), written],
         }));
         if (saved) this.unsaved.delete(unsavedKey(s, entry));
-        this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size });
+        this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, ...(watch.damagedCount() > 0 ? { damagedOriginals: watch.damagedCount() } : {}) });
         if (saved && saved.keep !== null) this.rotate(s, saved, written);
       } catch (e) {
         if (isVaultLockedError(e)) return vaultLockedError();
