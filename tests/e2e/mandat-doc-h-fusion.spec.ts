@@ -16,6 +16,7 @@ import { editDocx, readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -150,11 +151,11 @@ test('mandat-doc-h — deux brouillons concurrents : refus, « Comparer et fusio
   const detail = await api<{ versions: Version[] }>(page, 'documents.get', { documentId });
   expect(detail.versions.map((v) => v.version)).toEqual([1, 2, 3]);
   expect(detail.versions[2]!.note).toBe('Modifiée dans Project OS — Fusion d’un brouillon (à partir de la version 1) et de la version 2');
-  const xml3 = readPart(detail.versions[2]!.absolutePath);
+  const xml3 = readPart(await versionLue(page, detail.versions[2]!));
   for (const t of ['prononcée avec deux réserves', '14/10/2031', 'Lucie Bernard', 'Bulletin de décembre corrigé', 'Virement de novembre en retard']) expect(xml3).toContain(t);
   expect(xml3).not.toContain('Camille Martin, cheffe de projet');
-  expect(readPart(detail.versions[1]!.absolutePath)).not.toContain('prononcée avec deux réserves');
-  expect(readPart(detail.versions[0]!.absolutePath)).not.toContain('Lucie Bernard');
+  expect(readPart(await versionLue(page, detail.versions[1]!))).not.toContain('prononcée avec deux réserves');
+  expect(readPart(await versionLue(page, detail.versions[0]!))).not.toContain('Lucie Bernard');
   await shot(page, 'doch-fusion-v3');
 
   expect(await app.evaluate(() => (globalThis as unknown as { __opened: string[] }).__opened)).toEqual([]);
@@ -232,10 +233,10 @@ test('mandat-doc-h — panne : version arrivée pendant la fusion, refus sans é
   await expect(page.getByText('Version 4 enregistrée : fusion de votre brouillon et de la version 3 (les versions précédentes sont conservées)')).toBeVisible();
   const detail = await api<{ versions: Version[] }>(page, 'documents.get', { documentId });
   expect(detail.versions.map((v) => v.version)).toEqual([1, 2, 3, 4]);
-  const xml4 = readPart(detail.versions[3]!.absolutePath);
+  const xml4 = readPart(await versionLue(page, detail.versions[3]!));
   for (const t of ['Camille Martin, cheffe de projet', 'prononcée sans réserve', '20/10/2031']) expect(xml4).toContain(t);
   expect(xml4).not.toContain('Lucie Bernard');
-  expect(readPart(detail.versions[2]!.absolutePath)).toContain('Lucie Bernard');
+  expect(readPart(await versionLue(page, detail.versions[2]!))).toContain('Lucie Bernard');
   await app.close();
 });
 
@@ -275,7 +276,7 @@ test('mandat-doc-h — version reçue : « Comparer avec la version 1 » en lect
   const v1 = (await api<{ versions: Version[] }>(page, 'documents.get', { documentId })).versions[0]!;
   const received = join(s.root, 'recu', 'PV recette paie (prestataire).docx');
   mkdirSync(join(received, '..'), { recursive: true });
-  copyFileSync(v1.absolutePath, received);
+  copyFileSync(await versionLue(page, v1), received);
   editDocx(received, (xml, name) => (name === 'word/document.xml' ? xml.replace('Bulletin de décembre à revoir', 'Bulletin de décembre refait par le prestataire') : xml));
   await api(page, 'documents.importVersion', { documentId, sourcePath: received, note: 'Retour du prestataire' });
 

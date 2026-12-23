@@ -12,6 +12,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -92,9 +93,9 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     const document = await api<ApiResult<'documents.importFile'>>(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath, title: 'Classeur fictif' });
     const formula = await api<ApiResult<'documents.importFile'>>(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: formulaPath, title: 'Formules fictives' });
     const numbers = await api<ApiResult<'documents.importFile'>>(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: numbersPath, title: 'Nombres fictifs' });
-    const versionPath = document.versions[0]!.absolutePath, originalHash = sha256(readFileSync(versionPath));
-    const formulaVersion = formula.versions[0]!.absolutePath, formulaHash = sha256(readFileSync(formulaVersion));
-    const numbersVersion = numbers.versions[0]!.absolutePath, numbersHash = sha256(readFileSync(numbersVersion));
+    const versionPath = await versionLue(page, document.versions[0]!), originalHash = sha256(readFileSync(versionPath));
+    const formulaVersion = await versionLue(page, formula.versions[0]!), formulaHash = sha256(readFileSync(formulaVersion));
+    const numbersVersion = await versionLue(page, numbers.versions[0]!), numbersHash = sha256(readFileSync(numbersVersion));
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Projet XLSB fictif', { exact: true });

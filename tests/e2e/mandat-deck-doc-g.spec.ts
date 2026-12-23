@@ -25,6 +25,7 @@ import { readZipPart } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -91,7 +92,7 @@ test('diaporama d’un point diffusé puis corrigé dans Project OS : V2, origin
   expect(edition.sha256).toBe(diffused);
   const before = await api<Detail>(page, 'documents.get', { documentId: edition.documentId });
   expect(before.versions.map((v) => v.version)).toEqual([1]);
-  expect(sha(before.versions[0]!.absolutePath)).toBe(diffused);
+  expect(sha(await versionLue(page, before.versions[0]!))).toBe(diffused);
 
   // 2. « Modifier dans Project OS » sur l'édition : rien de verrouillé, seules les pertes communes.
   await ongletProjet(page, 'Documents', { exact: true });
@@ -125,7 +126,7 @@ test('diaporama d’un point diffusé puis corrigé dans Project OS : V2, origin
   await editor.getByTestId('native-save').click();
   await expect(editor).toHaveAttribute('data-native-version', '2');
   await expect(editor.getByTestId('native-slides')).toContainText('Relancer le fournisseur (fait le 16/06)');
-  const v2 = (await api<Detail>(page, 'documents.get', { documentId: edition.documentId })).versions[1]!.absolutePath;
+  const v2 = await versionLue(page, (await api<Detail>(page, 'documents.get', { documentId: edition.documentId })).versions[1]!);
   expect(readZipPart(v2, 'ppt/slides/slide1.xml')).toContain('Tablettes — Comité de juin');
   expect(readZipPart(v2, 'ppt/slides/slide2.xml')).toContain('Comité de juin : livraison confirmée');
   expect(readZipPart(v2, `ppt/slides/slide${n}.xml`)).toContain('Relancer le fournisseur (fait le 16/06)');
@@ -146,15 +147,15 @@ test('diaporama d’un point diffusé puis corrigé dans Project OS : V2, origin
 
   const after = await api<Detail>(page, 'documents.get', { documentId: edition.documentId });
   expect(after.versions.map((v) => v.version)).toEqual([1, 2, 3, 4]);
-  const v4 = after.versions[3]!.absolutePath;
+  const v4 = await versionLue(page, after.versions[3]!);
   expect(readZipPart(v4, 'ppt/slides/slide1.xml')).toContain('Point du 15/06/2027 · Météo : à surveiller · relu');
   expect(readZipPart(v4, 'ppt/slides/slide1.xml')).toContain('Tablettes — Comité de juin');
   // Version 4 faite depuis la version 2 de Claire : la version 3 de Marie reste dans l'historique, non fusionnée.
-  expect(readZipPart(after.versions[2]!.absolutePath, `ppt/slides/slide${n}.xml`)).toContain('Retards (version de Marie)');
+  expect(readZipPart(await versionLue(page, after.versions[2]!), `ppt/slides/slide${n}.xml`)).toContain('Retards (version de Marie)');
   expect(readZipPart(v4, `ppt/slides/slide${n}.xml`)).not.toContain('version de Marie');
-  expect(sha(after.versions[1]!.absolutePath)).toBe(after.versions[1]!.sha256);
+  expect(sha(await versionLue(page, after.versions[1]!))).toBe(after.versions[1]!.sha256);
   // Original intact à l'octet : V1 = fichier diffusé = édition rattachée au point, qui reste la version 1.
-  expect(sha(after.versions[0]!.absolutePath)).toBe(diffused);
+  expect(sha(await versionLue(page, after.versions[0]!))).toBe(diffused);
   const still = (await api<Got>(page, 'report.get', { id: point.id })).annex!.editions;
   expect(still.map((e) => [e.documentId, e.version, e.sha256])).toEqual([[edition.documentId, 1, diffused]]);
   await expect(editor.getByTestId('native-slides')).toContainText('Relancer le fournisseur (fait le 16/06)');
