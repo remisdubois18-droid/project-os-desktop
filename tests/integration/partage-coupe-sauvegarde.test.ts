@@ -219,7 +219,9 @@ describe('à l’écran', () => {
     for (const nom of ['absent/x.posbackup', 'dossier.posbackup']) {
       const [la, ici] = [await sauver(join(serveur, nom)), await sauver(join(poste, nom))];
       expect(la.ok).toBe(false);
-      expect(JSON.stringify(la).replaceAll(serveur, '')).toBe(JSON.stringify(ici).replaceAll(poste, ''));
+      // Un chemin de Windows a ses barres obliques doublées dans ce texte : le dossier est cherché sous la même forme.
+      const sans = (r: ApiResponse, dossier: string) => JSON.stringify(r).replaceAll(JSON.stringify(dossier).slice(1, -1), '');
+      expect(sans(la, serveur)).toBe(sans(ici, poste));
     }
     expect(await controler(join(serveur, 'rien.posbackup'))).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
   });
