@@ -145,7 +145,7 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
   const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
   const writable = !item.deletedAt && !item.copy && project.data != null && !isCopy(project.data) && projectWritable(project.data);
   // Supprimés du projet, lus seulement si le geste est permis : niveaux comptés comme le service.
-  const loader = useMemo(createDeletedItemsLoader, []);
+  const loader = useMemo(() => createDeletedItemsLoader(), []);
   useEffect(() => () => loader.cancel(), [loader]);
   // Relus seulement quand la liste des vivants change (suppression, restauration, création), pas à chaque modification ni à
   // chaque avis de changement (`refreshOn` : jamais ; la liste `items`, relue par la fiche, porte déjà ces avis).

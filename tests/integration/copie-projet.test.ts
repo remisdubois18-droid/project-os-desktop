@@ -1,7 +1,7 @@
 /**
  * D-485, chantier `etat-depose`, demande A : la clé de chaque dossier de projet et sa copie chiffrée, sur de vrais espaces et de vrais
- * dossiers temporaires. Aucun vrai serveur de fichiers : un dossier absent est un dossier renommé. Le produit ne tire encore aucune clé
- * (demande B) : l'essai appelle le service du module, comme le fera le dépôt.
+ * dossiers temporaires. Aucun vrai serveur de fichiers : un dossier absent est un dossier renommé. Le dépôt
+ * automatique est essayé dans `copie-deposee.test.ts` : ici, l'essai appelle le service du module.
  */
 import { randomUUID } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -12,8 +12,10 @@ import type { MemorySecretStore } from '../../src/backend/app/secrets';
 import { projectKeysOf } from '../../src/backend/modules/projectcopy';
 import { buildProjectCopy, copyJudge, openProjectCopy, strangerJudge, type ProjectCopy } from '../../src/backend/modules/projectcopy/copy';
 import { sha256Hex } from '../../src/backend/modules/projectcopy/crypto';
+import { COPY_TIMES, ProjectCopies } from '../../src/backend/modules/projectcopy/deposit';
 import { drawProjectKey, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, serializeKeyFile, keyFileWithPassword, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from '../../src/backend/modules/projectcopy/key-file';
 import { openSealedFile } from '../../src/backend/modules/projectcopy/sealed-file';
+import { dbStamp } from '../../src/backend/db/sqlite';
 import { applyProjectFile } from '../../src/backend/modules/projectfile/apply';
 import { readProjectFileBytes } from '../../src/backend/modules/projectfile/read';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
@@ -46,6 +48,9 @@ const attach = (app: BackendApp, id: string, path: string) => call(app, 'project
 const newProject = async (app: BackendApp, name: string) => (await call(app, 'projects.create', { name, methodKey: METHOD_KEY })).id as string;
 
 beforeEach(async () => {
+  // Le dépôt automatique a ses propres essais : ici, chaque geste est appelé par l'essai.
+  COPY_TIMES.tickMs = 24 * 3600_000;
+  vi.spyOn(ProjectCopies.prototype, 'settle').mockResolvedValue();
   env = testEnv();
   a = await poste(env, 'Alice');
   projectId = await newProject(a.app, 'École Jaurès');
@@ -69,8 +74,12 @@ const projectsKey = (app = a.app): ProjectsKey => {
   const { keyId, key } = JSON.parse(sql<{ value: string }>(app, 'SELECT value FROM workspace_meta WHERE key = ?', PROJECTS_KEY_META)[0]!.value) as { keyId: string; key: string };
   return { keyId, key: Buffer.from(key, 'base64') };
 };
-const build = (station: Station = a, id = projectId): Promise<ProjectCopy> =>
-  buildProjectCopy({ session: station.app.requireSession(), modules: station.app.modules, profile: station.app.profile(), secrets: station.secrets, keys: keys(station.app), projectId: id });
+type WholeCopy = ProjectCopy & { data: Buffer };
+/** Copie fabriquée, gardée entière en mémoire. */
+const build = async (station: Station = a, id = projectId): Promise<WholeCopy> => {
+  const copy = await buildProjectCopy({ session: station.app.requireSession(), modules: station.app.modules, profile: station.app.profile(), secrets: station.secrets, keys: keys(station.app), projectId: id });
+  return { ...copy, data: Buffer.concat([...copy.parts]) };
+};
 const judgeIn = (station: Station, folderId: string, secrets: MemorySecretStore | undefined = station.secrets) => copyJudge(station.app.requireSession(), secrets, keys(station.app), folderId);
 const reason = (name: string) => ({ details: expect.objectContaining({ reason: name }) });
 
@@ -81,7 +90,7 @@ async function sheet(app = a.app): Promise<string> {
   return (s.words as string[]).join(' ');
 }
 /** Empreinte de la clé qui a signé une copie. */
-const copySigner = (copy: ProjectCopy) => strangerJudge(copy.sealed.folderId)(copy.header).fingerprint!;
+const copySigner = (copy: WholeCopy) => strangerJudge(copy.sealed.folderId)(copy.header).fingerprint!;
 /** Ouvre une copie comme une personne sans aucune base : elle voit qui a signé, puis accepte. */
 const openByStranger = async (bytes: Uint8Array, ring: ProjectKeyring) => {
   const judge = strangerJudge(ring.folderId);
@@ -324,7 +333,7 @@ describe('clé de secours créée, refaite, retirée', () => {
 
 describe('copie du projet : aller et retour', () => {
   let seed: Seed;
-  let copy: ProjectCopy;
+  let copy: WholeCopy;
   let words: string;
   const PROJECT_PW = randomUUID();
   let file: ProjectKeyFile;
@@ -349,14 +358,17 @@ describe('copie du projet : aller et retour', () => {
   });
 
   it('chacune des trois enveloppes ouvre la copie, reprise ligne à ligne dans un autre Espace de travail', async () => {
-    const built = await call(a.app, 'projectfile.build', { projectId, filePath: join(env.root, 'échange.posprojet'), plain: true });
+    const exchange = join(env.root, 'échange.posprojet');
+    await call(a.app, 'projectfile.build', { projectId, filePath: exchange, plain: true });
+    const exchanged = JSON.parse(readFileSync(exchange, 'utf8').split('\n')[1]!) as ProjectFileBody;
     const origin = collectProject(a.app.requireSession().db, a.app.modules, projectId).tables;
     const receivers = ['Bruno', 'Chloé', 'David'];
     for (const [name, ring] of Object.entries(await rings())) {
       expect(ring, name).not.toBeNull();
       const read = await openByStranger(copy.data, ring!);
-      // Même contenu, à l'octet près, que le fichier d'échange du même projet.
-      expect(read.bodySha256, name).toBe(built.bodySha256);
+      // Même contenu que le fichier d'échange du même projet ; seule la présence des fichiers n'est pas contrôlée.
+      const same = (body: ProjectFileBody) => ({ ...body, files: body.files.map((f) => ({ ...f, presentAtOrigin: null })).sort((x, y) => x.rowId.localeCompare(y.rowId)) });
+      expect(same(read.bodyValue as ProjectFileBody), name).toEqual(same(exchanged));
       const b = await poste(env, receivers.pop()!);
       await call(b.app, 'documents.setFolder', { folderPath: dir(`partage-${name}`) });
       await applyProjectFile({ session: b.app.requireSession(), modules: b.app.modules, profile: b.app.profile(), path: '', read, expectedSha256: read.bodySha256, expectedSigner: read.signer.fingerprint! });
@@ -660,6 +672,44 @@ describe('dossier repris par un autre Espace de travail', () => {
 });
 
 describe('mesure', () => {
+  it('index de la recherche construit pendant une copie : il ne l’arrête pas, une vraie modification si', async () => {
+    const id = await seedBigProject(a.app);
+    await attach(a.app, id, dir('Gros'));
+    await keys().ensure(id);
+    await build(a, id); // la première copie note l'empreinte de sa signature
+    const session = a.app.requireSession();
+    const { db } = session;
+    const waiting = () => db.get<{ n: number }>('SELECT COUNT(*) AS n FROM temp.search_dirty')!.n;
+    /** Index déjà construit ou non selon la vitesse du poste : tout est remis à relire, pour qu'il travaille à coup sûr pendant la copie. */
+    const refill = async () => {
+      await call(a.app, 'search.run', { query: 'introuvable' });
+      db.temporary(() => db.exec("INSERT OR IGNORE INTO temp.search_dirty (kind, source_id) SELECT 'item', id FROM main.items"));
+      expect(waiting()).toBeGreaterThanOrEqual(5000);
+      return dbStamp(db);
+    };
+    const stamp = await refill();
+    const search = call(a.app, 'search.run', { query: 'introuvable' });
+    expect((await build(a, id)).contentBytes).toBeGreaterThan(0);
+    await search;
+    expect(waiting()).toBe(0);
+    expect(dbStamp(db)).toBe(stamp);
+
+    // Même chose, mais le projet change pour de bon entre deux lots de l'index.
+    expect(await refill()).toBe(stamp);
+    const again = call(a.app, 'search.run', { query: 'introuvable' });
+    const during: number[] = [];
+    const check = () => {
+      during.push(waiting());
+      db.run('UPDATE projects SET description = ? WHERE id = ?', `Modifié ${during.length} fois`, id);
+    };
+    const copy = buildProjectCopy({ session, modules: a.app.modules, profile: a.app.profile(), secrets: a.secrets, keys: keys(), projectId: id, check });
+    await expect(copy).rejects.toMatchObject(reason('changed'));
+    await again;
+    expect(during).toHaveLength(3); // trois essais, chacun arrêté dès sa première pause
+    expect(during[0]).toBeGreaterThan(0);
+    expect(dbStamp(db)).not.toBe(stamp);
+  }, 120_000);
+
   it('5 000 éléments et 60 000 événements : durée, taille et mémoire d’une copie', async () => {
     const id = await seedBigProject(a.app);
     const big = dir('Gros');

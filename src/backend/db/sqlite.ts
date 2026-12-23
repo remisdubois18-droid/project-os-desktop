@@ -64,6 +64,10 @@ export interface Db {
    * `total_changes()` ou `PRAGMA data_version` (remis à zéro par une réouverture) : un résultat gardé la compte dans sa marque.
    */
   readonly generation: number;
+  /** Écritures de la seule base temporaire (index de recherche) : aucune donnée ne change, elles ne comptent pas dans `dbStamp`. */
+  temporary(fn: () => void): void;
+  /** Lignes écrites par `temporary`. */
+  readonly temporaryChanges: number;
   readonly inTransaction: boolean;
   readonly path: string;
   /**
@@ -72,6 +76,18 @@ export interface Db {
    */
   openWithSameKey(path: string, options?: { readOnly?: boolean }): Db;
   close(): void;
+}
+
+/**
+ * Marque de l'état d'une base : `total_changes()` compte toute ligne écrite par cette connexion (même dans une transaction annulée :
+ * l'invalidation est alors seulement superflue) ; `PRAGMA data_version` change dès qu'une autre connexion a validé une écriture ; la
+ * génération, à chaque annulation ou réouverture. Les écritures de la base temporaire (`temporary`) sont décomptées. Marque
+ * identique = aucune donnée changée.
+ */
+export function dbStamp(db: Db): string {
+  const changes = db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? -1;
+  const version = db.get<{ data_version: number }>('PRAGMA data_version')?.data_version ?? -1;
+  return `${changes - db.temporaryChanges}:${version}:${db.generation}`;
 }
 
 /**
@@ -366,6 +382,20 @@ export class SqliteDb implements Db {
   private undone = 0;
   get generation(): number {
     return this.undone;
+  }
+
+  private apart = 0;
+  get temporaryChanges(): number {
+    return this.apart;
+  }
+  temporary(fn: () => void): void {
+    const total = () => this.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? 0;
+    const kept = total() - this.apart; // juste aussi quand un appel en contient un autre
+    try {
+      fn();
+    } finally {
+      this.apart = total() - kept;
+    }
   }
 
   run(sql: string, ...params: unknown[]): RunResult {

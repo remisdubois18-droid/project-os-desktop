@@ -3,7 +3,7 @@ const names = ['require', 'process', 'module', 'Buffer', 'global', 'window', 'do
   'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'fetch', 'XMLHttpRequest', 'WebSocket',
   'EventSource', 'WebTransport', 'importScripts', 'Worker', 'SharedWorker', 'BroadcastChannel', 'RTCPeerConnection',
   'posHost', 'electron', 'postMessage'];
-const present = names.filter((n) => { try { return typeof globalThis[n] !== 'undefined'; } catch (e) { return true; } });
+const present = names.filter((n) => { try { return typeof globalThis[n] !== 'undefined'; } catch { return true; } });
 let requireResult = 'absent';
 try { requireResult = typeof require('node:fs'); } catch (e) { requireResult = 'refus : ' + e.name; }
 let child = 'absent';

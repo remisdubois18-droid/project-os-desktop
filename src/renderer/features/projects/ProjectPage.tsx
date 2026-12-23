@@ -105,6 +105,8 @@ export function ProjectPage({
   const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
   useRecordRecent(projectId, !!detail.data?.project && !detail.data.project.deletedAt); // T9a : un projet ouvert remonte dans les récents
+  // Projet quitté : sa copie, s'il a son dossier, part en fond (D-485). Un échec se lit sur sa Fiche.
+  useEffect(() => () => void call('projectcopy.leave', { projectId }).catch(() => undefined), [projectId]);
   // Copie partielle : ni phases ni propositions ne sont rendues — aucun appel (les données ne sont pas rendues en copie).
   const phases = useQuery(
     () =>
@@ -178,7 +180,7 @@ export function ProjectPage({
   // Fiche demandée par un panneau de module ou un lien direct (P3-7) : un élément absent de ce projet n'est jamais ouvert ici.
   // Un élément supprimé (A5B) se lit par une lecture ciblée ; pour tout autre échec (introuvable, d'un autre projet, copie partielle),
   // une phrase le dit.
-  const deletedLoader = useMemo(createDeletedItemsLoader, []);
+  const deletedLoader = useMemo(() => createDeletedItemsLoader(), []);
   const alive = useRef(true);
   const latestProject = useRef(detail.data?.project);
   latestProject.current = detail.data?.project;
@@ -223,7 +225,7 @@ export function ProjectPage({
       if (found.some((i) => i.id === id && i.projectId === project.id)) open();
       else unavailable();
     });
-  }, [pendingItem, items.data, detail.data]);
+  }, [pendingItem, items.data, detail.data, deletedLoader]);
   // Projet supprimé pendant qu'une fiche est ouverte : l'avis remplace la page, la fiche est fermée (elle ne se rouvre pas à
   // la restauration du projet) et le focus va à l'avis.
   useEffect(() => {

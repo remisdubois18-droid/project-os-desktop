@@ -182,7 +182,7 @@ describe('une opération longue à la fois (SAV-4, § 4.A 6)', () => {
     const results = await Promise.allSettled([first, second]);
     const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
     expect(refused?.reason).toMatchObject({ code: 'CONFLICT' });
-    expect((refused?.reason as Error).message).not.toMatch(/programmée/);
+    expect((refused!.reason as Error).message).not.toMatch(/programmée/);
   });
 });
 

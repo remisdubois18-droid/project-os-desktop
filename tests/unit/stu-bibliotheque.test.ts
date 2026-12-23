@@ -122,7 +122,7 @@ describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
         expect(typeWith(def, 'cost')).toBeDefined();
         const meetings = def.modules?.meetings as { meetingTypes: unknown[] };
         expect(meetings.meetingTypes.length).toBeGreaterThanOrEqual(2);
-        expect((def.modules?.finance as { workload?: { types: { typeKey: string }[] } }).workload?.types[0]?.typeKey).toBe(action!.key);
+        expect((def.modules?.finance as { workload?: { types: { typeKey: string }[] } } | undefined)?.workload?.types[0]?.typeKey).toBe(action!.key);
         expect(def.projectFields.some((f) => f.key === 'enveloppe_budgetaire')).toBe(true);
         expect(def.phases.length).toBeGreaterThanOrEqual(2);
         expect(def.phases.some((p) => (p.exit?.checks.length ?? 0) > 0)).toBe(true);

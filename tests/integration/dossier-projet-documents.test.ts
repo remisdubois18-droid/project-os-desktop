@@ -414,6 +414,8 @@ describe('sauvegarde, restauration, effacement', () => {
     const info = await backup();
     expect(info.projectFolders).toEqual([{ projectId: project, name: 'École', taken: true, message: null, missing: [] }]);
     expect((await state()).lastBackup).toMatchObject({ taken: true });
+    // La fermeture dépose la copie du projet : l'état du dossier est relevé après.
+    await app.call('workspace.close', {});
     const before = tree(folder);
     const directory = await restore('restauré', true);
     expect(await state()).toMatchObject({ status: 'workspace', former: { folderName: 'École', taken: true, absent: [] } });

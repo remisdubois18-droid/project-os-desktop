@@ -286,6 +286,14 @@ describe('états', () => {
     expect(await state()).toMatchObject({ status: 'otherProject', cause: 'otherFolder' });
     await expect(relocate(folder)).rejects.toMatchObject({ code: 'CONFLICT', ...refused('otherWorkspace') });
     expect(markerOf(folder)).toEqual(theirs);
+    // La marque de l'autre dit qui y a écrit ; celle d'un autre dossier, ou illisible, n'est pas crue.
+    const says = (folderId: string) => JSON.stringify({ format: 'project-os/project-holder', formatVersion: 1, folderId, account: 'c.martin', stationTag: '0123456789ab', at: '2026-12-20T10:00:00.000Z' });
+    mkdirSync(join(folder, '.project-os'), { recursive: true });
+    for (const [text, named] of [[says(theirs.folderId), true], [says(mine.folderId), false], ['{', false]] as const) {
+      writeFileSync(join(folder, '.project-os', 'dernier-passage.json'), text);
+      const { message } = await relocate(folder).then(() => ({ message: '' }), (e: Error) => e);
+      expect(message.includes('« c.martin » y a écrit le 20/12/2026.')).toBe(named);
+    }
     expect(await relocate(folder, project, true)).toMatchObject({ status: 'reachable' });
     const now = markerOf(folder);
     expect(now.workspaceId).toBe(s.info.id);

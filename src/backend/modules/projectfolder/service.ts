@@ -17,6 +17,8 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError, type ErrorCode } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_FORMAT, PROJECT_FOLDER_VERSION, type ProjectFolderCause, type ProjectFolderCheck, type ProjectFolderDir, type ProjectFolderFileIssue, type ProjectFolderFormer, type ProjectFolderMarker, type ProjectFolderRefusal, type ProjectFolderState } from '../../../core/contracts/project-folder';
+import { parseProjectHolder, PROJECT_HOLDER_FILE, PROJECT_HOLDER_MAX_BYTES } from '../../../core/contracts/project-copy';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { plural } from '../../../core/domain/text';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
@@ -664,6 +666,14 @@ export class ProjectFolderService {
     if (target !== null && files.length > 0) this.access.noteRemoval(target, files, false);
   }
 
+  /** Dernier compte qui y a déposé une copie, d'après un fichier en clair que chacun peut changer : un avis, jamais une preuve. */
+  private async lastHolder(folder: string, real: string, folderId: string): Promise<string> {
+    const args = { path: join(folder, PROJECT_FOLDER_DIRS.app, PROJECT_HOLDER_FILE), max: PROJECT_HOLDER_MAX_BYTES };
+    const bytes = await this.access.ask({ folder, real_folder: real }, 'readSmallFile', args, { silenceMs: SHARED_FOLDER_RULES.probeMs }).catch(() => null);
+    const holder = bytes instanceof Uint8Array ? parseProjectHolder(bytes) : null;
+    return holder?.folderId === folderId ? `« ${holder.account} » y a écrit le ${formatDateFr(toIsoDate(new Date(holder.at)))}. ` : '';
+  }
+
   /**
    * « Retrouver le dossier… ». Même fiche que celle connue : seul le chemin change, rien n'est écrit dans le dossier. Projet revenu
    * dans l'Espace de travail (restauration), ou dossier tenu par un autre Espace de travail : le dossier est repris sous un nouvel
@@ -682,7 +692,7 @@ export class ProjectFolderService {
       const known = before !== null && isExpected(found, this.access.expected(before));
       if (!known && !takeOver) {
         if (found.workspaceId !== this.s.info.id) {
-          throw refuse('otherWorkspace', 'Ce dossier sert à un autre Espace de travail. Si vous le reprenez, l’autre ne pourra plus s’en servir.', { folder }, 'CONFLICT');
+          throw refuse('otherWorkspace', `Ce dossier sert à un autre Espace de travail. ${await this.lastHolder(folder, real, found.folderId)}Si vous le reprenez, l’autre ne pourra plus s’en servir.`, { folder }, 'CONFLICT');
         }
         // Même endroit que le dossier connu : une reprise a été coupée entre la fiche et l'inscription, elle s'achève ici.
         if (before !== null && ![folder, real].some((p) => relationOf(p, before.folder) === 'same' || relationOf(p, before.real_folder) === 'same')) {

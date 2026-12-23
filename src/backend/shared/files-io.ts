@@ -40,7 +40,7 @@ export interface Content {
 const notAFile = (path: string) => new PosError('VALIDATION', 'Un lien ou un dossier occupe la place d’un document. Il n’a pas été lu.', { path });
 
 /** Ouvre d'abord, contrôle ensuite ce qui est ouvert : un fichier ordinaire, désigné par un nom qui n'est pas un lien (Windows les suit à l'ouverture). */
-async function openFile(path: string): Promise<{ file: FileHandle; st: BigIntStats } | null> {
+export async function openFile(path: string): Promise<{ file: FileHandle; st: BigIntStats } | null> {
   let file: FileHandle;
   try {
     file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));

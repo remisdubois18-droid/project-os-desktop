@@ -9,6 +9,7 @@ import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import { ProjectCopyPart } from './ProjectCopyPart';
 import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING } from './texts';
 
 const TONES: Record<ProjectFolderStatus, string> = { workspace: 'muted', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
@@ -258,6 +259,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
               )}
             </p>
           )}
+          {s.folder !== null && s.status !== 'toConfirm' && <ProjectCopyPart projectId={projectId} />}
         </>
       )}
     </section>
