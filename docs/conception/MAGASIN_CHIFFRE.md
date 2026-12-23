@@ -274,7 +274,10 @@ jusqu'à la suite :
 - Un projet donné à un autre poste par fichier garde ses versions sur le poste de départ : l'autre poste ne les lit que dans un dossier commun.
 - Dossier commun abandonné : les versions rapatriées reviennent en clair dans l'Espace de travail, jusqu'au passage.
 - Un lien posé à la place d'un contenu chiffré est dit « absent ».
-- Une copie prêtée demande de la place sur le disque du dossier temporaire, autant que le fichier.
+- Une copie prêtée demande de la place sur le disque du dossier temporaire, autant que le fichier. Choisir un dossier commun les prête toutes
+  à la fois : il y faut la taille des anciennes versions, le temps du changement.
+- **La clé du magasin ne change jamais**, même avec un nouveau mot de passe ou une clé de la base renouvelée. Une vieille sauvegarde et son
+  mot de passe la donnent : avec un accès au dossier de l'Espace de travail, elle ouvre encore tous les fichiers gardés, neufs compris.
 
 | Demande | Contenu | L'application après |
 |---|---|---|

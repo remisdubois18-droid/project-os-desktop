@@ -19,7 +19,7 @@ import { dirname, join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { AppSettingsStore } from '../../src/backend/app/settings';
-import { COPY_PLACE } from '../../src/backend/modules/documents/service-support';
+import { COPY_PLACE } from '../../src/backend/util/place';
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import { RESERVED_IO, reservedPathOf } from '../../src/backend/modules/projectfile/shared';
 import { removeTreeSync } from '../../src/backend/util/files';

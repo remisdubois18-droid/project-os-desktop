@@ -14,7 +14,7 @@
  *   d'origine.
  */
 import type { Db } from '../../db/sqlite';
-import { INTERNET_ZONE, PROTECTED_ZONE_MIN, writeZoneMark, zoneMarkIo, type ZoneMarkIo } from '../../util/zone-mark';
+import { INTERNET_ZONE, PROTECTED_ZONE_MIN } from '../../util/zone-mark';
 import { closeSync, openSync, readSync } from '../../util/fs';
 import { isAbsolute } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
@@ -177,13 +177,13 @@ export function reachesOutside(activeContent: readonly string[]): boolean {
 
 /**
  * Pièce reçue (pièce d'une carte, pièce jointe d'une réunion ou de sa copie invitée ; lot G3 de l'audit du 17/12, SEC-N17) :
- * fichier de l'espace ouvert ou du dossier d'un de ses projets seulement (refus sinon). Une pièce n'est jamais produite par Project OS : elle est traitée comme
- * venue d'Internet (zone 3, même prudence qu'un document reçu sans origine relevée) ; la marque est posée sur Windows, et le
- * contenu actif est rendu pour l'avis avant l'ouverture.
+ * fichier de l'espace ouvert ou du dossier d'un de ses projets seulement (`root` ; refus sinon). Rend son contenu actif, pour l'avis avant
+ * l'ouverture. Une pièce n'est jamais produite par Project OS : l'appelant la marque comme venue d'Internet (zone 3, même prudence qu'un
+ * document reçu sans origine relevée).
  */
-export function prepareReceivedFileOpen(roots: string | readonly string[], path: string, io: ZoneMarkIo = zoneMarkIo): { path: string; protectedView: boolean; activeContent: string[] } {
-  if (!isAbsolute(path) || ![roots].flat().some((root) => isWithinDirectory(root, path, { strict: true }))) {
+export function activeContentOfReceived(root: string, path: string): string[] {
+  if (!isAbsolute(path) || !isWithinDirectory(root, path, { strict: true })) {
     throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert peuvent être préparés pour l’ouverture.');
   }
-  return { path, protectedView: writeZoneMark(path, INTERNET_ZONE, io), activeContent: activeContentOf(path) };
+  return activeContentOf(path);
 }

@@ -36,8 +36,6 @@ export interface FsView {
 }
 
 let current: FsView | null = null;
-/** Refus d'un accès direct à un dossier que seul le programme à part peut toucher ; posé par `shared/`. */
-let guard: ((path: string) => void) | null = null;
 
 /** Mène `work`, synchrone, sur la vue. */
 export function underView<T>(view: FsView, work: () => T): T {
@@ -58,7 +56,6 @@ export class MissingFact extends Error {
 export const isMissingFact = (e: unknown): boolean => e instanceof MissingFact;
 /** Heure à inscrire dans un fichier fabriqué. */
 export const gestureTime = (): Date => current?.time ?? new Date();
-export const setGuard = (g: typeof guard): void => void (guard = g);
 
 /** Avant une écriture ou un retrait. La vue qui tient l'un de ces chemins, sinon `null` : l'accès est direct. */
 function viewOf(...paths: unknown[]): FsView | null {
@@ -66,7 +63,6 @@ function viewOf(...paths: unknown[]): FsView | null {
     if (typeof p !== 'string') continue;
     if (keptAt(p) !== null) throw readOnlyPlace('write', p);
     if (current?.holds(p)) return current;
-    guard?.(p);
   }
   return null;
 }

@@ -14,6 +14,7 @@ import { jsonEqual } from '../../../core/domain/canonical';
 import { findType } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
 import { icsTable } from '../../../core/imports/ics';
+import { locationOf } from '../../shared/location';
 import { isWithinDirectory } from '../../util/paths';
 import { parseJson } from '../../util/json';
 import { requireRev } from '../core/errors';
@@ -184,8 +185,11 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     });
   }
 
-  /** Contrôles communs à la création et à la modification d'une connexion. */
-  protected validate(project: Project, kind: ConnectorKind, filePath: string, cfg: Config, selfId: string | null, remote: RemoteConfig | null = null): void {
+  /**
+   * Contrôles communs à la création et à la modification d'une connexion. `twin` : connexion d'un autre emplacement qui a ce même fichier
+   * (`exchange-place.ts`). `kept` : fichier déjà réglé et inchangé, qui n'est pas touché.
+   */
+  protected validate(project: Project, kind: ConnectorKind, filePath: string, cfg: Config, selfId: string | null, remote: RemoteConfig | null = null, { twin = null, kept = false }: { twin?: string | null; kept?: boolean } = {}): void {
     const issues: string[] = [];
     // Source d'enregistrements (CF1a) : ni format de fichier d'échange ni feuille ; identifiant distant et colonnes du descripteur.
     const source = !!remote && isSourceKind(remote.kind);
@@ -213,14 +217,15 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       }
     }
     if (kind === 'calendar' && remote?.kind !== 'caldav' && ext !== '.ics') issues.push('L’agenda est un fichier iCalendar (extension .ics).');
-    if (!remote && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
+    if (!remote && !kept && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
     const same = this.s.db
       .all<{ id: string; label: string; file_path: string; transport: string; remote: string | null }>('SELECT id, label, file_path, transport, remote FROM connector_connections WHERE archived_at IS NULL')
       // Même fichier : chacun « dans » l'autre, selon la règle commune (chemin réel, casse sous Windows) ; même adresse
       // distante. Source (CF1a) : la **même** source seulement (même adresse de base, même genre, même descripteur et mêmes valeurs).
       .find((c) => {
         if (c.id === selfId) return false;
-        if (!remote) return c.transport !== 'webdav' && isWithinDirectory(c.file_path, filePath) && isWithinDirectory(filePath, c.file_path);
+        // Un fichier d'un autre emplacement n'est pas touché d'ici : son serveur est peut-être coupé (D-490).
+        if (!remote) return c.id === twin || (!kept && c.transport !== 'webdav' && locationOf(c.file_path) === locationOf(filePath) && isWithinDirectory(c.file_path, filePath) && isWithinDirectory(filePath, c.file_path));
         if (c.transport !== 'webdav' || c.file_path !== filePath) return false;
         const other = parseJson<{ kind?: unknown; source?: unknown } | null>(c.remote ?? 'null', null);
         if (!source && !isSourceKind(other?.kind)) return true;
@@ -285,7 +290,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     remote?: RemoteConfig | undefined;
     spreadsheet?: SpreadsheetConfig | undefined;
     calendar?: CalendarConfig | undefined;
-  }): ConnectorSummary {
+  }, twin: string | null = null): ConnectorSummary {
     const id = newId();
     const remote = p.remote ?? null;
     if (remote && p.filePath) throw new PosError('VALIDATION', 'Une connexion utilise un fichier local ou un serveur, pas les deux.');
@@ -300,7 +305,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       const project = this.s.projects.get(p.projectId);
       this.s.projects.assertWritable(project);
       const cfg = this.withSheet(this.configOf(p.kind, p), filePath, storedRemote);
-      this.validate(project, p.kind, filePath, cfg, null, storedRemote);
+      this.validate(project, p.kind, filePath, cfg, null, storedRemote, { twin });
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
@@ -345,7 +350,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     remote?: RemoteConfig | undefined;
     spreadsheet?: SpreadsheetConfig | undefined;
     calendar?: CalendarConfig | undefined;
-  }): ConnectorSummary {
+  }, twin: string | null = null): ConnectorSummary {
     let dropSecret = false;
     this.s.tx(() => {
       const r = this.row(p.id);
@@ -396,8 +401,9 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       if (problem) throw new PosError('VALIDATION', problem);
       const filePath = remote ? remote.url : (p.filePath ?? r.file_path);
       const label = p.label?.trim() ?? r.label;
+      const kept = filePath === r.file_path;
       cfg = this.withSheet(cfg, filePath, remote);
-      this.validate(project, r.kind, filePath, cfg, r.id, remote);
+      this.validate(project, r.kind, filePath, cfg, r.id, remote, { twin, kept });
       this.s.db.run(
         'UPDATE connector_connections SET label = ?, file_path = ?, config = ?, remote = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?',
         label,

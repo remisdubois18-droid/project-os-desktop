@@ -35,7 +35,7 @@ const ordinary = { noFollow: true, checkMtime: true };
 /**
  * Plateforme d'un composant : `process` pour le produit ; un paramètre seulement pour les essais du chemin WebAssembly
  * (jamais une variable d'environnement). Linux x64 : binaire natif sous Bubblewrap (décision 11A, inchangée) ; Windows
- * x64 : module WebAssembly sans import dans un processus séparé (décision D-57), activé dans le produit par D-341 (W3d :
+ * x64 : module WebAssembly sans import (décision D-57), dans une page en bac à sable (SAP-06), activé dans le produit par D-341 (W3d :
  * livré dans l'installateur Windows pour que les sections OneNote s'ouvrent sans rien installer ; confinement et parité du
  * parseur inchangés, essais du même module sous Linux, recette sous Windows à faire par le propriétaire).
  */
@@ -192,7 +192,7 @@ function sandboxRuntime(): OneSandboxRuntime {
 
 type Runner = (mode: OneSandboxMode, bytes?: Buffer) => Promise<Awaited<ReturnType<typeof runExternal>>>;
 
-/** Module WebAssembly : processus hôte séparé, délai de 8 s, aucun repli (module invalide ou absent refusé au chargement). */
+/** Module WebAssembly : page en bac à sable dans l'application (SAP-06), processus séparé sous Node ; délai de 8 s, aucun repli (module invalide ou absent refusé au chargement). */
 async function wasmCommand(component: Component, mode: OneSandboxMode, bytes?: Buffer) {
   try { return await runOneWasm({ module: component.binary, moduleSha256: component.identity.binarySha256, mode, ...(bytes ? { input: bytes } : {}) }); }
   catch { return componentFailure('COMPONENT_INVALID', 'Le lecteur OneNote ne peut pas démarrer sur ce poste. Aucun document n’a été créé.'); }
