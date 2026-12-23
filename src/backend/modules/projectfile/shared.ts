@@ -14,6 +14,7 @@ import { fsErrorMessage } from '../../../core/backup/errors';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { isListableName, projectFileName } from '../../../core/domain/project-file';
 import type { Db } from '../../db/sqlite';
+import { sha256 } from '../../util/hash';
 import { relationOf } from '../../util/folder-relation';
 import { realPathOf } from '../../util/paths';
 import { documentsFolderOf } from '../../workspace/integrity';
@@ -30,12 +31,17 @@ import { fabricateProjectFile, refusal, type Fabricated, type RelayOfferInput } 
 import { openRelayOf } from './relay';
 import { newId } from '../../../core/domain/ids';
 import { relayFileName } from '../../../core/domain/project-relay';
-import { sharedFolders } from '../../shared/folders';
+import { RELAY_FILE_PENDING_TEXT } from '../../../core/domain/relay-text';
+import { folderIdOf } from '../../shared/inspect';
+import { nameUnder } from '../../shared/view';
+import { sharedFolders, wentSilent } from '../../shared/folders';
 import { locationOf } from '../../shared/location';
 import { RESERVED_IO, reservedPathOf, sameReserved, type ReservedIdentity, type ReservedIo } from '../../shared/reserved';
 import { SHARED_FOLDER_RULES } from '../../shared/rules';
-import { isSilent } from '../../util/temp-files';
+import { isSilent, temporaryFor } from '../../util/temp-files';
 import { withPassage } from '../../workspace/passage';
+import { pendingWritesOf, type PendingLine } from '../../workspace/pending-writes';
+import { RELAY_CONTENT, RELAY_LINE, completeRelay, type RelayLineData, type RelayNote } from './relay-file';
 import { readFromShare } from './from-share';
 import { MOUNT_ADVICE, MOUNT_LABEL_SHARED, mountPermitted } from '../../workspace/mount-port';
 
@@ -117,7 +123,7 @@ function writeRefused(e: unknown, folder: string, done: 'rendu' | 'donné' | 'en
 }
 
 /**
- * Relais demandé par un don ou un retour (F3) : l'offre de l'en-tête, le suffixe du nom et trois temps que `depositProject`
+ * Relais demandé par un don ou un retour (F3) : l'offre de l'en-tête, le suffixe du nom, et ce que `depositProject`
  * appelle dans l'ordre « ligne, fichier, trace ». Un don n'est jamais « inchangé » (l'identifiant de l'offre est neuf).
  */
 export interface DepositRelay {
@@ -133,8 +139,8 @@ export interface DepositRelay {
   open(f: Fabricated): void;
   /** Le fichier n'a pas été écrit : défait ce que `open` a fait. Ne lève pas. */
   abort(): void;
-  /** Le fichier est écrit sous ce nom : complète la ligne, écrit la trace. Rend les avertissements ; ne lève pas. */
-  written(fileName: string, f: Fabricated): string[];
+  /** Pour compléter la ligne et écrire la trace une fois le fichier écrit, tout de suite ou au retour du dossier. */
+  note: RelayNote;
 }
 
 export interface DepositInput {
@@ -261,27 +267,66 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
     }
   }
 
+  const writes = pendingWritesOf(session);
   /** Pose le fichier. Le dossier réservé n'est créé qu'à ce moment, et retiré si l'écriture échoue. */
-  const put = (fileName: string): Promise<void> =>
+  const put = (fileName: string, line?: PendingLine): Promise<void> =>
     withPassage(session.info.directory, async (source) => {
       writeFileSync(source, f.data, { mode: 0o600 });
+      if (line) {
+        // Noté avec son contenu avant la ligne de relais : un arrêt du programme ne laisse jamais un don sans fichier.
+        try {
+          await writes.keep(line, RELAY_CONTENT, source);
+          input.relay!.open(f);
+        } catch (e) {
+          writes.forget(line);
+          throw e;
+        }
+      }
       const seams = { beforeWrite: internals.beforeWrite, beforePublish: internals.beforePublish };
-      const done = await sharedFolders.ask(locationOf(folder), folder, 'depositNew', { source, dir, name: fileName, mode: DEPOSIT_MODE, create: state.kind === 'absent', seams });
+      const done = await sharedFolders.ask(locationOf(folder), folder, 'depositNew', { source, dir, name: fileName, mode: DEPOSIT_MODE, temp: line?.files[0]!.temp, create: state.kind === 'absent', seams });
       if (done === 'notAFolder') throw refusal('VALIDATION', 'folder_unreachable', PROJECT_FILE_PHRASES.folder_unreachable);
       if (done === 'taken') throw new PosError('CONFLICT', nameTaken);
     });
 
-  // La ligne de relais d'abord : si elle ne s'écrit pas, rien d'autre n'est écrit.
-  input.relay?.open(f);
-  try {
-    await put(name);
-  } catch (e) {
-    if (input.relay) {
-      // Compensation : la ligne neuve est retirée et l'ancienne rouverte, dans la même transaction.
-      input.relay.abort();
+  if (input.relay) {
+    const { note, abort } = input.relay;
+    // Ce qui fera reconnaître le dossier si le dépôt est coupé.
+    const levels = await sharedFolders.ask(locationOf(folder), folder, 'lookAtLevels', { root: folder, names: [nameUnder(folder, dir)] }).catch((e: unknown) => {
+      throw writeRefused(e, folder, input.relay!.kind === 'return' ? 'rendu' : 'donné');
+    });
+    const top = levels['']!;
+    if ('code' in top) throw refusal('VALIDATION', 'folder_unreachable', PROJECT_FILE_PHRASES.folder_unreachable);
+    const line = writes.begin({
+      kind: RELAY_LINE,
+      location: locationOf(folder),
+      folder,
+      root: folderIdOf(top.stat),
+      files: [{ op: 'put', path: target, temp: temporaryFor(target), sha256: sha256(f.data), mark: 'name', old: null, made: null, dirs: 'stat' in levels[nameUnder(folder, dir)]! ? [dir] : [] }],
+      about: { projects: [note.projectId], items: [] },
+      data: { ...note, fileName: name, bodySha256: f.bodySha256, events: f.events } satisfies RelayLineData,
+    });
+    try {
+      await put(name, line);
+    } catch (e) {
+      if (!writes.holds(line)) throw e;
+      // Le dossier s'est tu : le fichier peut encore y apparaître. Le don reste donné, et son fichier est déposé au retour.
+      if (!session.inBatch && wentSilent(e)) {
+        await writes.release(line, { later: true });
+        return { ...deposited(name, f.size, false, [RELAY_FILE_PENDING_TEXT]), filePending: true };
+      }
+      // Compensation : la ligne neuve est retirée et l'ancienne rouverte, dans la même transaction ; puis le fichier, s'il a été posé.
+      abort();
+      await writes.release(line);
       if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', nameTakenRelay(input.relay.kind));
       throw writeRefused(e, folder, input.relay.kind === 'return' ? 'rendu' : 'donné');
     }
+    const warnings = completeRelay(session, note, { fileName: name, bodySha256: f.bodySha256, events: f.events });
+    await writes.release(line);
+    return deposited(name, f.size, false, warnings);
+  }
+  try {
+    await put(name);
+  } catch (e) {
     if (PosError.is(e) && e.code === 'CONFLICT') {
       // Un autre dépôt, du même contenu, a publié ce nom entre-temps : relecture. Sinon refus clair, rien n'est écrasé.
       const same = await sameAs(target);
@@ -319,8 +364,6 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
     }
   }
 
-  // Don ou retour : la ligne est complétée et la trace écrite par le relais (texte fixe, jamais un nom dans le résumé).
-  if (input.relay) return deposited(name, f.size, false, input.relay.written(name, f));
   // Trace propre au poste, écrite après l'écriture réussie : texte fixe et nombres, jamais un nom. Son échec ne défait pas le fichier.
   const extra: string[] = [];
   try {

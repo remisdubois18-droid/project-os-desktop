@@ -12,6 +12,7 @@ import { compareContents } from '../../../core/packs/elements';
 import { uniqueKey } from '../../../core/studio/editing';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { exceptProjectContent } from '../../api/refresh';
 import { ShortText } from '../../components/short-text';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { statutsSansPrefixe } from '../../components/text';
@@ -74,9 +75,9 @@ export function PackWorkflowsLine({ labels }: { labels: string[] }) {
 
 function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () => void }) {
   const toast = useToast();
-  const methods = useQuery(() => call('methods.list', { includeDrafts: true }), []);
-  const templates = useQuery(() => call('documents.listTemplates', { includeArchived: false }), []);
-  const profile = useQuery(() => call('profile.get', undefined), []);
+  const methods = useQuery(() => call('methods.list', { includeDrafts: true }), [], exceptProjectContent);
+  const templates = useQuery(() => call('documents.listTemplates', { includeArchived: false }), [], exceptProjectContent);
+  const profile = useQuery(() => call('profile.get', undefined), [], exceptProjectContent);
   const [method, setMethod] = useState('');
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
@@ -90,7 +91,7 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [mKey = '', mVersion = ''] = method ? method.split('@') : [];
-  const record = useQuery(() => (mKey ? call('methods.get', { key: mKey, version: mVersion! }) : Promise.resolve(null)), [mKey, mVersion]);
+  const record = useQuery(() => (mKey ? call('methods.get', { key: mKey, version: mVersion! }) : Promise.resolve(null)), [mKey, mVersion], exceptProjectContent);
   const def = record.data?.definition;
   const effectiveKey = keyTouched ? key : name.trim() ? uniqueKey(name, []) : '';
   const existing = packs.filter((p) => p.key === effectiveKey).map((p) => p.version);
@@ -384,10 +385,10 @@ function PackKey({ value }: { value: string }) {
 }
 
 function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: PackSummary[]; onExport: () => void }) {
-  const detail = useQuery(() => call('packs.get', { key: pack.key, version: pack.version }), [pack.key, pack.version]);
-  const refs = useQuery(() => call('packs.resolveTemplates', { key: pack.key, version: pack.version }), [pack.key, pack.version]);
+  const detail = useQuery(() => call('packs.get', { key: pack.key, version: pack.version }), [pack.key, pack.version], exceptProjectContent);
+  const refs = useQuery(() => call('packs.resolveTemplates', { key: pack.key, version: pack.version }), [pack.key, pack.version], exceptProjectContent);
   const previous = all.filter((p) => p.key === pack.key && compareSemver(p.version, pack.version) < 0).sort((a, b) => compareSemver(b.version, a.version))[0];
-  const before = useQuery(() => (previous ? call('packs.get', { key: previous.key, version: previous.version }) : Promise.resolve(null)), [previous?.key, previous?.version]);
+  const before = useQuery(() => (previous ? call('packs.get', { key: previous.key, version: previous.version }) : Promise.resolve(null)), [previous?.key, previous?.version], exceptProjectContent);
   const cmp = useMemo(() => (before.data && detail.data ? compareContents(before.data.content, detail.data.content) : null), [before.data, detail.data]);
   if (detail.error) return <ErrorBanner error={detail.error} />;
   if (!detail.data) return <Spinner />;
@@ -455,7 +456,7 @@ function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: Pack
 }
 
 export function ElementPacksPage({ onBack }: { onBack: () => void }) {
-  const packs = useQuery(() => call('packs.list'), []);
+  const packs = useQuery(() => call('packs.list'), [], exceptProjectContent);
   const [dialog, setDialog] = useState<'create' | 'import' | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [exporting, setExporting] = useState<PackSummary | null>(null);
