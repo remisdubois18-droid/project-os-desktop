@@ -12,6 +12,7 @@ import type { ApiResponse } from '../core/contracts/api';
 import type { PackedResponse } from '../core/contracts/bridge-pack';
 import type { ChangeNotice, WorkspaceInfo, WorkspaceOpening } from '../core/contracts/entities';
 import { PosError, type PosErrorData } from '../core/contracts/errors';
+import type { OnePageInput, SealedOutcome, XlsbPageInput } from '../core/documents/sealed-readers';
 import { MicrophoneGate } from '../backend/app/media-gate';
 import type { HtmlPrinter, PrintOptions } from '../backend/app/print-gate';
 import type { AppSettings } from '../backend/app/settings';
@@ -30,6 +31,9 @@ export interface BackendClientDeps {
   nodeHost: NodeProcessHost;
   /** SAP-06 : lecteur du texte des PDF en bac à sable (`pdf-text-host.ts`) ; absent : la partie locale lit par son processus séparé. */
   pdfTextReader?: { read(bytes: Uint8Array): Promise<unknown> };
+  /** SAP-06 : sections OneNote et export XLSB en bac à sable (`received-file-hosts.ts`) ; absents : la lecture est refusée. */
+  readOne?: (input: OnePageInput, limits: { timeoutMs: number }) => Promise<SealedOutcome>;
+  convertXlsb?: (input: XlsbPageInput) => Promise<SealedOutcome>;
 }
 
 /** Réponse rendue quand la partie locale ne répond plus (processus arrêté). */
@@ -73,6 +77,10 @@ export class BackendClient {
     // SAP-06 : sans lecteur ici, la partie locale reçoit « illisible » plutôt qu'une lecture hors bac à sable cachée.
     const pdfTextReader = deps.pdfTextReader;
     peer.handle<{ bytes: Uint8Array }>('pdf.text', ({ bytes }) => (pdfTextReader ? pdfTextReader.read(Uint8Array.from(bytes)) : { ok: false, error: 'unreadable' }));
+    const { readOne, convertXlsb } = deps;
+    const unavailable: SealedOutcome = { ok: false, reason: 'stopped' };
+    peer.handle<{ input: OnePageInput; timeoutMs: number }>('one.read', ({ input, timeoutMs }) => (readOne ? readOne({ mode: input.mode, module: Uint8Array.from(input.module), input: Uint8Array.from(input.input) }, { timeoutMs }) : unavailable));
+    peer.handle<{ input: XlsbPageInput }>('xlsb.convert', ({ input }) => (convertXlsb ? convertXlsb({ engine: Uint8Array.from(input.engine), worker: Uint8Array.from(input.worker), source: Uint8Array.from(input.source) }) : unavailable));
     serveExtensionHost(peer, deps.extensionHost);
     this.stopNodeChildren = serveNodeHost(peer, deps.nodeHost);
   }

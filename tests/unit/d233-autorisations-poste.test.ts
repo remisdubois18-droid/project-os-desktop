@@ -211,12 +211,13 @@ describe('port des modules', () => {
   it('sans port rattaché ou si le port échoue : jamais autorisé ; jamais une autorisation tenue pour vraie', () => {
     const db = {} as Db;
     expect(mountPermitted(db, key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(false);
-    attachMountPort(db, { permitted: () => true });
+    attachMountPort(db, { permitted: () => true, allowed: () => [] });
     expect(mountPermitted(db, key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(true);
     attachMountPort(db, {
       permitted: () => {
         throw new Error('réglages illisibles');
       },
+      allowed: () => [],
     });
     expect(mountPermitted(db, key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(false);
     attachMountPort(db, null);

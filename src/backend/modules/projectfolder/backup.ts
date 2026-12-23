@@ -5,7 +5,7 @@
  * Un fichier identique à une version déjà gardée est pris dans l'Espace de travail ; seul un fichier modifié est recopié, d'abord dans
  * un dossier privé du poste : un serveur qui se coupe au milieu ne fait pas échouer la sauvegarde.
  */
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { PROJECT_FOLDER_CAUSES } from '../../../core/contracts/project-folder';

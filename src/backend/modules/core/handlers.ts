@@ -2,6 +2,7 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams, CoreApi } from '../../../core/contracts/api';
 import type { ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
+import { fileChecksFinished } from '../../workspace/file-checks';
 import { onShares } from '../../workspace/share-run';
 import { shippedComponents } from '../../app/shipped-components';
 import type { Handlers, ModuleContext } from '../types';
@@ -79,7 +80,12 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.setLockAfter': (p) => ctx.app.setLockAfter(p.minutes),
     'workspace.close': async () => {
       await ctx.app.settleModules();
-      return ctx.app.closeWorkspace();
+      const db = ctx.app.currentSession?.db;
+      const closed = ctx.app.closeWorkspace();
+      // La relecture des fichiers s'arrête au bloc en cours : sous Windows, un fichier encore ouvert empêche de renommer ou de déplacer le
+      // dossier de l'espace. Jamais plus d'une seconde : le disque de l'espace a pu se taire.
+      if (db) await Promise.race([fileChecksFinished(db), new Promise((done) => setTimeout(done, 1_000).unref())]);
+      return closed;
     },
     'workspace.cancelOpening': () => ctx.app.cancelOpening(),
     'workspace.forgetRecent': (p) => ctx.app.forgetRecent(p.directory),

@@ -11,7 +11,7 @@
  * projet de la référence. **À l'origine et au point seulement** (jamais au rejeu d'une opération reçue du point, qui l'a déjà
  * acceptée) : le nombre de pièces, la taille, le programme.
  */
-import { existsSync, lstatSync } from 'node:fs';
+import { existsSync, lstatSync } from '../../util/fs';
 import { basename, join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
 import type { CardFile, CardFileCounts, CardFileList } from '../../../core/contracts/api/cardfiles';
@@ -45,6 +45,7 @@ import { folderFileName, projectFoldersOf } from '../../workspace/project-folder
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
+import { onShares } from '../../workspace/share-run';
 
 interface Row {
   id: string;
@@ -153,9 +154,9 @@ export class CardFileService {
     });
   }
 
-  list(itemId: string): CardFileList {
+  list(itemId: string): CardFileList | Promise<CardFileList> {
     this.card(itemId);
-    return this.list_(itemId);
+    return onShares(this.s, () => this.list_(itemId));
   }
 
   counts(projectId: string): CardFileCounts {
@@ -236,7 +237,7 @@ export class CardFileService {
       }
     }
     try {
-      return this.s.tx(() => {
+      this.s.tx(() => {
         // Projet rangé dans son dossier pendant la copie : la pièce resterait à l'écart.
         if (own === null && folders?.hasFolder(c.project.id)) throw new PosError('CONFLICT', 'Le dossier de ce projet a changé pendant la copie. Recommencez.');
         own?.commit();
@@ -245,30 +246,29 @@ export class CardFileService {
           id, c.item.id, c.project.id, fileName, relativePath, ref.size, ref.sha256, this.s.now(), this.s.actor.name,
         );
         this.record(c, 'added', `Pièce jointe ajoutée sur ${c.item.ref} : ${fileName}`, id, fileName);
-        return this.list_(c.item.id);
       });
     } catch (e) {
       if (placed) removeQuietly(join(this.s.info.directory, ...relativePath.split('/')));
       await own?.undo();
       throw e;
     }
+    return onShares(this.s, () => this.list_(c.item.id));
   }
 
-  remove(id: string): CardFileList {
+  remove(id: string): CardFileList | Promise<CardFileList> {
     const row = this.s.db.get<Row>('SELECT * FROM card_files WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', CARD_FILE_NOT_FOUND_MESSAGE, { id });
     // Chemin recalculé, jamais lu tel quel : une ligne reçue d'un autre poste peut porter un chemin hostile.
     const path = this.derived(row);
     if (!path) throw new PosError('VALIDATION', CARD_FILE_INVALID_MESSAGE);
-    const list = this.s.tx(() => {
+    this.s.tx(() => {
       const c = this.writable(row.item_id);
       projectFoldersOf(this.s.db)?.discard(row.relative_path, row.sha256);
       this.s.db.run('DELETE FROM card_files WHERE id = ?', id);
       this.record(c, 'removed', `Pièce jointe retirée de ${c.item.ref} : ${row.file_name}`, id, row.file_name);
-      return this.list_(row.item_id);
     });
     // Un fichier verrouillé par une autre application est toléré : la ligne est retirée, le fichier reste sur le disque.
     if (existsSync(path)) removeQuietly(path);
-    return list;
+    return onShares(this.s, () => this.list_(row.item_id));
   }
 }

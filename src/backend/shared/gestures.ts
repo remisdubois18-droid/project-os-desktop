@@ -7,14 +7,16 @@
 import { lstat, mkdir, readdir, realpath, rmdir, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, type MarkerReading, type ProjectFolderCause, type ProjectFolderDir, type ProjectFolderMarker } from '../../core/contracts/project-folder';
-import { writeZoneMark } from '../util/zone-mark';
+import { readZoneId, writeZoneMark } from '../util/zone-mark';
 import { sweepLeftovers, temporaryFor, TEMP_SUFFIX } from '../util/temp-files';
 import { MANIFEST_FILE } from '../workspace/layout';
 import { isNetworkDirectory } from '../workspace/network';
 import { contentOf, copyChecked, copyToNew, markZone, requirePlain, stampOf, type Content } from './files-io';
 import { folderPresence, isExpected, PROBE_HOOKS, projectFolderCause, writeRefusal, type Expected } from './folder-probe';
+import { fetchChosen, lookAtTarget, whereAre } from './chosen';
 import { dropAppFile, listAppFiles, publishAppFile, readStart, setAsideAppFile, stageAppFile } from './app-files';
 import { depositNew, folderWritable, putBack } from './deposit';
+import { copyDocuments } from './documents-copy';
 import { ensureDir, inspectDirs, isAbsent, lstatOrNull, readMarker, temporaryIn, writeMarker } from './marker';
 import { listReserved } from './project-list';
 import { lookAtLevels, readWhole } from './inspect';
@@ -227,12 +229,18 @@ export const GESTURES = {
   remove,
   /** Marque « venu d'Internet » sur un fichier que la personne va ouvrir ; `false` : le dossier ne la garde pas. */
   markOrigin: async ({ path, zone }: { path: string; zone: number }): Promise<boolean> => writeZoneMark(path, zone),
+  /** Marque « venu d'Internet » d'un fichier que la personne a choisi ; `null` : aucune. */
+  readOrigin: async ({ path }: { path: string }): Promise<number | null> => readZoneId(path),
   leaveFolder,
   writable: folderWritable,
   reserved: lookAtReserved,
   listReserved,
   depositNew,
   putBack,
+  whereAre,
+  fetchChosen,
+  lookAtTarget,
+  copyDocuments,
   lookAtLevels,
   readWhole,
   stage,
