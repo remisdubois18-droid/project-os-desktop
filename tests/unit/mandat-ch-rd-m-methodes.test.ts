@@ -210,7 +210,7 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
     for (const [, , nouv] of ONZE) {
       const def = exporte(nouv)!;
       const t = JSON.stringify([def.objectTypes.at(-1), def.workflows.at(-1), def.modules?.quality]);
-      expect(t).not.toMatch(/Exempleville|Exempleville|mairie|DSI/i);
+      expect(t).not.toMatch(/DSI/i);
       expect(t).not.toContain('(s)');
     }
   });

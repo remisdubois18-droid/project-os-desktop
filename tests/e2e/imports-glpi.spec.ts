@@ -107,7 +107,7 @@ test('profil GLPI (D-284) : ID en clé externe, statuts, personnes non importée
   const second = await list();
   expect(second).toHaveLength(7); // aucun doublon
   expect(second.find((i) => i.origin.externalKey === '57')!.state).toBe('en_cours');
-  expect(second.find((i) => i.origin.externalKey === '1 234')!.title).toBe('Câblage de la salle du conseil municipal');
+  expect(second.find((i) => i.origin.externalKey === '1 234')!.title).toBe('Câblage de la salle du conseil d’administration');
   expect(second.find((i) => i.origin.externalKey === '1 235')!.state).toBe('a_faire');
   await shot(page, 'cf-fin-t6-02-glpi-second-export');
   await app.close();

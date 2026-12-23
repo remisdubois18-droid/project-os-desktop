@@ -44,7 +44,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
   await page.getByRole('button', { name: 'Paramètres avancés' }).click();
   await page.getByLabel('Code du projet').fill('INTRA');
-  await page.getByLabel('Objectif').fill('Moderniser l’intranet municipal');
+  await page.getByLabel('Objectif').fill('Moderniser l’intranet de la société');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.15.0.')).toBeVisible();
@@ -152,7 +152,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
 
   // 13. Fiche projet : champ avancé conservé.
   await ongletProjet(page, 'Fiche projet');
-  await expect(page.getByLabel('Objectif')).toHaveValue('Moderniser l’intranet municipal');
+  await expect(page.getByLabel('Objectif')).toHaveValue('Moderniser l’intranet de la société');
   await expect(page.getByLabel('Code')).toHaveValue('INTRA');
   await app.close();
 });

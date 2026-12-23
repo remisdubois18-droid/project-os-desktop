@@ -10,7 +10,7 @@ export function sampleWhiteboard(): WhiteboardModel {
       { id: 'e1', label: 'Accueil', shape: 'rect', x: 0, y: 0 },
       { id: 'e2', label: 'Instruction', shape: 'ellipse', color: 'blue', x: 300, y: 0 },
       { id: 'e3', label: 'Complet ?', shape: 'diamond', color: 'orange', x: 300, y: 200, w: 160, h: 100 },
-      { id: 'e4', label: 'À faire lundi\nappeler la mairie\nrelire le devis', shape: 'note', x: 0, y: 200, itemId: 'tache-secrete-0001' },
+      { id: 'e4', label: 'À faire lundi\nappeler la banque\nrelire le devis', shape: 'note', x: 0, y: 200, itemId: 'tache-secrete-0001' },
       { id: 'e5', label: 'Atelier du 12', shape: 'text', color: 'red', x: 0, y: -80 },
     ],
     edges: [

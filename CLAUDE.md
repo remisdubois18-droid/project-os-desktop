@@ -7,7 +7,7 @@ Lis `README.md`, `docs/STATUS.md`, `docs/PRODUCT_VISION.md`, `docs/DECISIONS.md`
 - Ce dépôt porte le produit complet (application Electron, essais, documentation) ; `main` à jour est la base de tout travail. Inspecte l'état réel avant d'affirmer qu'une fonction existe.
 - Sépare dans tes rapports : décision confirmée, hypothèse, proposition, résultat vérifié, point ouvert.
 - Le catalogue UC-01 à UC-42 est le périmètre cible, pas la preuve que tout doit être construit dans une seule session.
-- N'invente pas de règle métier Exempleville à partir d'une ancienne archive. La méthodologie Exempleville est un pack facultatif, jamais une règle codée dans le noyau.
+- N'invente pas de règle métier propre à une organisation à partir d'une ancienne archive. La méthodologie d'une organisation est un pack facultatif, jamais une règle codée dans le noyau.
 - Consigne métier historique connue : `Expression_Besoin` a été retiré comme livrable autonome et son contenu utile a été absorbé par la Note de cadrage. Ne le réintroduis pas sans décision explicite.
 
 ## Construction

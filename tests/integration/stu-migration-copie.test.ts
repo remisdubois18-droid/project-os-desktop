@@ -1,6 +1,6 @@
 /**
  * stu-T4 — Changement de méthode vers une copie (REV-ST-1, UC-14 ; contrat stu-C2). Un projet « Travaux » (Méthode simple)
- * passe à « Méthode Mairie », copie modifiée de sa méthode : états à faire correspondre, valeurs perdues confirmées, plan et
+ * passe à « Méthode Maison », copie modifiée de sa méthode : états à faire correspondre, valeurs perdues confirmées, plan et
  * historique qui nomment les deux méthodes ; annulation qui rend clé, version et phase ; refus vers une méthode sans
  * filiation, vers un ancêtre, et d'annuler après modification ; copies successives permises ; filiation portée par toutes
  * les versions d'une clé. (Le partage en équipe et le droit de voir tout le projet pour migrer ont été retirés avec le
@@ -42,38 +42,38 @@ async function publishedCopy(app: BackendApp, from: { key: string; version: stri
 }
 
 describe('stu-T4 : changement de méthode vers une copie', () => {
-  it('Travaux (Méthode simple) → Méthode Mairie : correspondance, historique, puis annulation qui rend clé et version', async () => {
+  it('Travaux (Méthode simple) → Méthode Maison : correspondance, historique, puis annulation qui rend clé et version', async () => {
     const app = await workspace();
     const project = await app.call('projects.create', { name: 'Travaux', methodKey: 'builtin.simple' });
     const blocked = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Commander' });
     const it0 = await app.call('items.get', { id: blocked.id });
     await app.call('items.transition', { id: it0.id, rev: it0.rev, to: 'bloquee', comment: 'Attente devis' });
-    const mairie = await publishedCopy(app, { key: 'builtin.simple', version: '1.3.0' }, 'user.mairie', 'Méthode Mairie');
-    expect(mairie.derivedFromKey).toBe('builtin.simple');
+    const maison = await publishedCopy(app, { key: 'builtin.simple', version: '1.3.0' }, 'user.maison', 'Méthode Maison');
+    expect(maison.derivedFromKey).toBe('builtin.simple');
 
-    const plan = await app.call('projects.migrationPlan', { id: project.id, toVersion: mairie.version, toKey: 'user.mairie' });
-    expect([plan.methodKey, plan.toKey]).toEqual(['builtin.simple', 'user.mairie']);
+    const plan = await app.call('projects.migrationPlan', { id: project.id, toVersion: maison.version, toKey: 'user.maison' });
+    expect([plan.methodKey, plan.toKey]).toEqual(['builtin.simple', 'user.maison']);
     expect(plan.stateMappings.map((m) => [m.typeKey, m.fromState])).toEqual([['action', 'bloquee']]);
     const current = (await app.call('projects.get', { id: project.id })).project;
-    await expect(app.call('projects.migrate', { id: project.id, rev: current.rev, toVersion: mairie.version, toKey: 'user.mairie' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('projects.migrate', { id: project.id, rev: current.rev, toVersion: maison.version, toKey: 'user.maison' })).rejects.toMatchObject({ code: 'VALIDATION' });
     const migrated = await app.call('projects.migrate', {
       id: project.id,
       rev: current.rev,
-      toVersion: mairie.version,
-      toKey: 'user.mairie',
+      toVersion: maison.version,
+      toKey: 'user.maison',
       stateMappings: { action: { bloquee: 'en_cours' } },
     });
-    expect([migrated.project.methodKey, migrated.project.methodVersion]).toEqual(['user.mairie', mairie.version]);
-    expect(migrated.migration).toMatchObject({ fromKey: 'builtin.simple', toKey: 'user.mairie', fromVersion: '1.15.0', toVersion: mairie.version, revertible: true });
+    expect([migrated.project.methodKey, migrated.project.methodVersion]).toEqual(['user.maison', maison.version]);
+    expect(migrated.migration).toMatchObject({ fromKey: 'builtin.simple', toKey: 'user.maison', fromVersion: '1.15.0', toVersion: maison.version, revertible: true });
     expect((await app.call('items.get', { id: blocked.id })).state).toBe('en_cours');
     const event = (await app.call('history.list', { entityId: project.id })).find((e) => e.action === 'migrated');
-    expect(event?.changes).toEqual(expect.arrayContaining([{ field: 'methodKey', before: 'builtin.simple', after: 'user.mairie' }]));
+    expect(event?.changes).toEqual(expect.arrayContaining([{ field: 'methodKey', before: 'builtin.simple', after: 'user.maison' }]));
 
     const reverted = await app.call('projects.revertMigration', { id: project.id, rev: migrated.project.rev, migrationId: migrated.migration.id });
     expect([reverted.methodKey, reverted.methodVersion]).toEqual(['builtin.simple', '1.15.0']);
     expect((await app.call('items.get', { id: blocked.id })).state).toBe('bloquee');
     const [record] = await app.call('projects.migrations', { id: project.id });
-    expect(record).toMatchObject({ fromKey: 'builtin.simple', toKey: 'user.mairie' });
+    expect(record).toMatchObject({ fromKey: 'builtin.simple', toKey: 'user.maison' });
     expect(record!.revertedAt).not.toBeNull();
   });
 
@@ -83,16 +83,16 @@ describe('stu-T4 : changement de méthode vers une copie', () => {
     await publishedCopy(app, { key: 'builtin.phases', version: '1.0.0' }, 'user.autre', 'Autre', false);
     await expect(app.call('projects.migrationPlan', { id: project.id, toVersion: '1.0.0', toKey: 'user.autre' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('n’est pas une copie') });
 
-    const mairie = await publishedCopy(app, { key: 'builtin.simple', version: '1.3.0' }, 'user.mairie', 'Méthode Mairie');
-    const fille = await publishedCopy(app, { key: 'user.mairie', version: mairie.version }, 'user.mairie_quartier', 'Mairie de quartier');
-    expect(fille.derivedFromKey).toBe('user.mairie');
+    const maison = await publishedCopy(app, { key: 'builtin.simple', version: '1.3.0' }, 'user.maison', 'Méthode Maison');
+    const fille = await publishedCopy(app, { key: 'user.maison', version: maison.version }, 'user.maison_quartier', 'Maison de quartier');
+    expect(fille.derivedFromKey).toBe('user.maison');
     // Copie d'une copie : permise depuis la méthode d'origine.
-    const plan = await app.call('projects.migrationPlan', { id: project.id, toVersion: fille.version, toKey: 'user.mairie_quartier' });
-    expect(plan.toKey).toBe('user.mairie_quartier');
+    const plan = await app.call('projects.migrationPlan', { id: project.id, toVersion: fille.version, toKey: 'user.maison_quartier' });
+    expect(plan.toKey).toBe('user.maison_quartier');
 
     // Vers la copie, puis retour vers l'ancêtre refusé.
     const p0 = (await app.call('projects.get', { id: project.id })).project;
-    const moved = await app.call('projects.migrate', { id: project.id, rev: p0.rev, toVersion: mairie.version, toKey: 'user.mairie' });
+    const moved = await app.call('projects.migrate', { id: project.id, rev: p0.rev, toVersion: maison.version, toKey: 'user.maison' });
     await expect(app.call('projects.migrationPlan', { id: project.id, toVersion: '1.3.0', toKey: 'builtin.simple' })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Annulation refusée après une modification.
     await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Après la migration' });
@@ -104,26 +104,26 @@ describe('stu-T4 : changement de méthode vers une copie', () => {
     const app = await workspace();
     const project = await app.call('projects.create', { name: 'Travaux', methodKey: 'builtin.simple' });
     await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Commander', fields: { description: 'Trois devis' } as never });
-    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'user.mairie', name: 'Méthode Mairie' });
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'user.maison', name: 'Méthode Maison' });
     const def = structuredClone(draft.definition) as MethodDefinition;
     const action = def.objectTypes.find((t) => t.key === 'action')!;
     action.fields = action.fields.filter((f) => f.key !== 'description');
     if (action.roles?.description === 'description') delete action.roles.description;
-    await app.call('methods.updateDraft', { key: 'user.mairie', version: draft.version, definition: def });
-    const mairie = await app.call('methods.publish', { key: 'user.mairie', version: draft.version });
-    const plan = await app.call('projects.migrationPlan', { id: project.id, toVersion: mairie.version, toKey: 'user.mairie' });
+    await app.call('methods.updateDraft', { key: 'user.maison', version: draft.version, definition: def });
+    const maison = await app.call('methods.publish', { key: 'user.maison', version: draft.version });
+    const plan = await app.call('projects.migrationPlan', { id: project.id, toVersion: maison.version, toKey: 'user.maison' });
     expect(plan.dataLoss.map((d) => d.value)).toEqual(['Trois devis']);
     const p0 = (await app.call('projects.get', { id: project.id })).project;
-    await expect(app.call('projects.migrate', { id: project.id, rev: p0.rev, toVersion: mairie.version, toKey: 'user.mairie' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('confirmez') });
-    await app.call('projects.migrate', { id: project.id, rev: p0.rev, toVersion: mairie.version, toKey: 'user.mairie', acceptDataLoss: true });
+    await expect(app.call('projects.migrate', { id: project.id, rev: p0.rev, toVersion: maison.version, toKey: 'user.maison' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('confirmez') });
+    await app.call('projects.migrate', { id: project.id, rev: p0.rev, toVersion: maison.version, toKey: 'user.maison', acceptDataLoss: true });
 
     // Version importée sous la même clé, sans filiation : jamais une cible.
     const other = await app.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' });
     const foreign = (await app.call('methods.get', { key: 'builtin.phases', version: '1.0.0' })).definition;
-    const imported = await app.call('methods.importDefinition', { definition: { ...foreign, key: 'user.mairie', version: '2.0.0', name: 'Venue d’ailleurs' } });
+    const imported = await app.call('methods.importDefinition', { definition: { ...foreign, key: 'user.maison', version: '2.0.0', name: 'Venue d’ailleurs' } });
     expect(imported.record.derivedFromKey).toBeUndefined();
-    await expect(app.call('projects.migrationPlan', { id: other.id, toVersion: '2.0.0', toKey: 'user.mairie' })).rejects.toMatchObject({ code: 'VALIDATION' });
-    expect((await app.call('projects.migrationPlan', { id: other.id, toVersion: mairie.version, toKey: 'user.mairie' })).toKey).toBe('user.mairie');
+    await expect(app.call('projects.migrationPlan', { id: other.id, toVersion: '2.0.0', toKey: 'user.maison' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('projects.migrationPlan', { id: other.id, toVersion: maison.version, toKey: 'user.maison' })).toKey).toBe('user.maison');
   });
 
   it('phases : passage à une copie qui ajoute une phase en tête, annulation qui rend l’état des phases, nouveau passage cohérent', async () => {
@@ -169,13 +169,13 @@ describe('stu-T4 : changement de méthode vers une copie', () => {
 
   it('filiation portée par toutes les versions de la clé ; une copie de méthode fournie a pour parent la méthode fournie', async () => {
     const app = await workspace();
-    const mairie = await publishedCopy(app, { key: 'builtin.simple', version: '1.3.0' }, 'user.mairie', 'Méthode Mairie');
-    const next = await app.call('methods.createDraft', { from: { key: 'user.mairie', version: mairie.version } });
-    expect(next.key).toBe('user.mairie');
+    const maison = await publishedCopy(app, { key: 'builtin.simple', version: '1.3.0' }, 'user.maison', 'Méthode Maison');
+    const next = await app.call('methods.createDraft', { from: { key: 'user.maison', version: maison.version } });
+    expect(next.key).toBe('user.maison');
     expect(next.derivedFromKey).toBe('builtin.simple');
     const blank = await app.call('methods.createDraft', { key: 'user.vierge', name: 'Vierge' });
     expect(blank.derivedFromKey).toBeUndefined();
-    const listed = (await app.call('methods.list', { includeDrafts: true })).filter((m) => m.key === 'user.mairie');
+    const listed = (await app.call('methods.list', { includeDrafts: true })).filter((m) => m.key === 'user.maison');
     expect(listed.every((m) => m.derivedFromKey === 'builtin.simple')).toBe(true);
   });
 });

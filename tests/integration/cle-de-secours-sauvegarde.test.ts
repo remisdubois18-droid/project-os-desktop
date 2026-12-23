@@ -27,7 +27,7 @@ afterEach(() => env.cleanup());
 
 async function workspace(app = env.makeApp()): Promise<{ app: BackendApp; dir: string; id: string }> {
   const dir = join(env.workspacesDir, 'espace');
-  const { id } = await app.call('workspace.create', { directory: dir, name: 'Mairie', password: PW });
+  const { id } = await app.call('workspace.create', { directory: dir, name: 'Maison', password: PW });
   await app.call('projects.create', { name: 'Projet témoin', methodKey: 'builtin.simple' });
   return { app, dir, id };
 }
@@ -37,7 +37,7 @@ async function sheet(app: BackendApp): Promise<Sheet> {
   await app.call('workspace.recoveryConfirm', { mark: s.mark });
   return s;
 }
-async function backup(app: BackendApp, name = 'mairie'): Promise<string> {
+async function backup(app: BackendApp, name = 'maison'): Promise<string> {
   const destination = join(env.root, `${name}.posbackup`);
   await app.call('backup.create', { destination, password: BACKUP_PW });
   return destination;
@@ -60,7 +60,7 @@ function rewriteHeader(path: string, change: (h: Record<string, unknown>) => voi
 async function recoverFrom(path: string, s: Sheet, copy = false): Promise<void> {
   const app = newStation();
   await expect(app.call('backup.inspect', { path })).rejects.toMatchObject({ code: 'VALIDATION', details: { sheet: { mark: s.mark, createdAt: s.createdAt } } });
-  expect(await app.call('backup.inspect', { path, passphrase: phrase(s) })).toMatchObject({ valid: true, encrypted: true, workspace: { name: 'Mairie' } });
+  expect(await app.call('backup.inspect', { path, passphrase: phrase(s) })).toMatchObject({ valid: true, encrypted: true, workspace: { name: 'Maison' } });
   const directory = join(env.root, `restaure-${randomUUID()}`);
   await app.call('backup.restore', { path, directory, passphrase: phrase(s), ...(copy ? { copy: { name: 'Copie' } } : {}) });
   // La clé n'est pas tenue sur le poste : sans la feuille, le mot de passe oublié serait redemandé.

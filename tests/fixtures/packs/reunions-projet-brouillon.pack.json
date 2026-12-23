@@ -7,14 +7,14 @@
     "name": "Project OS",
     "version": "0"
   },
-  "checksum": "aad039b63226a9c6d6a0f8ec89ec8a22a3566a59025b508b01dfab6ac01e3aba",
+  "checksum": "f3c48a9fe129de7cd42590509a09c451b72a57503caec9095cf3d08ebbc28df3",
   "method": {
     "format": "project-os/method",
     "formatVersion": 1,
     "key": "pack.reunions_projet_brouillon",
     "version": "0.1.0",
     "name": "Réunions de projet — BROUILLON à valider par le propriétaire",
-    "description": "Pack facultatif proposé d’après la première version de Project OS (FPD V1.96.0). Tout son contenu est un brouillon à valider par le propriétaire : types Réserve et Remarque, catégories d’acteur, état des réserves, type de réunion et conditions de clôture. Il ne fait pas partie du noyau et n’est pas la méthode de la DSI de Exempleville.",
+    "description": "Pack facultatif proposé d’après la première version de Project OS (FPD V1.96.0). Tout son contenu est un brouillon à valider par le propriétaire : types Réserve et Remarque, catégories d’acteur, état des réserves, type de réunion et conditions de clôture. Il ne fait pas partie du noyau et n’est la méthode d’aucune organisation.",
     "projectFields": [
       {
         "key": "objectif",

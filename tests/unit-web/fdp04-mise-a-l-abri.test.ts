@@ -40,20 +40,20 @@ const kept = (ledger: TypingLedger, since: number | null = null): KeptField[] =>
 describe('registre des champs touchés', () => {
   it('garde un texte modifié, pas un champ visité, ni revenu à sa valeur de départ', () => {
     const l = new TypingLedger();
-    type(l, new FakeField('Note'), 'Rappeler la mairie');
+    type(l, new FakeField('Note'), 'Rappeler la banque');
     const seen = new FakeField('Objet', 'Budget');
     l.visit(seen, () => seen);
     type(l, new FakeField('Lieu', 'Salle 2'), 'Salle 2');
-    expect(kept(l)).toEqual([{ label: 'Note', value: 'Rappeler la mairie' }]);
+    expect(kept(l)).toEqual([{ label: 'Note', value: 'Rappeler la banque' }]);
   });
 
   it('texte enregistré : plus rien à garder ; une frappe ensuite est de nouveau à garder', () => {
     const l = new TypingLedger();
-    const f = type(l, new FakeField('Note'), 'Rappeler la mairie');
-    l.saved({ itemId: 'x', fields: { note: 'Rappeler la mairie' } }, 'write');
+    const f = type(l, new FakeField('Note'), 'Rappeler la banque');
+    l.saved({ itemId: 'x', fields: { note: 'Rappeler la banque' } }, 'write');
     expect(kept(l)).toEqual([]);
-    type(l, f, 'Rappeler la mairie demain');
-    expect(kept(l)).toEqual([{ label: 'Note', value: 'Rappeler la mairie demain' }]);
+    type(l, f, 'Rappeler la banque demain');
+    expect(kept(l)).toEqual([{ label: 'Note', value: 'Rappeler la banque demain' }]);
   });
 
   it('l’envoi d’un autre texte ne fait pas passer la saisie pour enregistrée', () => {
@@ -196,12 +196,12 @@ describe('registre des champs touchés', () => {
 
   it('envoi parti avant la dernière frappe, ou texte seulement voisin : la saisie reste à garder', () => {
     const l = new TypingLedger();
-    const f = type(l, new FakeField('Réponse'), 'Accord du maire');
+    const f = type(l, new FakeField('Réponse'), 'Accord du client');
     const sentAt = nextRank();
-    type(l, f, 'Accord du maire');
-    l.saved({ text: 'Accord du maire' }, 'write', sentAt);
-    l.saved({ text: 'Rappel : Accord du maire attendu' }, 'write', nextRank());
-    expect(kept(l)).toEqual([{ label: 'Réponse', value: 'Accord du maire' }]);
+    type(l, f, 'Accord du client');
+    l.saved({ text: 'Accord du client' }, 'write', sentAt);
+    l.saved({ text: 'Rappel : Accord du client attendu' }, 'write', nextRank());
+    expect(kept(l)).toEqual([{ label: 'Réponse', value: 'Accord du client' }]);
   });
 
   it('champ redessiné sous le même nom : seule la version la plus récente', () => {
@@ -255,10 +255,10 @@ describe('déroulé de la mise à l’abri', () => {
   it('éditeur refermé à la sortie sans enregistrer : le texte relevé avant est gardé, seule trace', async () => {
     const f = new FakeField('Commentaire');
     const s = setup({ leaveField: () => void (f.shown = false) });
-    type(s.ledger, f, 'Vu avec le maire');
+    type(s.ledger, f, 'Vu avec le client');
     const done = await s.run();
     expect(done).toMatchObject({ answer: 'ok', copyIds: ['c1'], onlyTrace: true });
-    expect(s.copies[0]).toEqual([{ label: 'Commentaire', value: 'Vu avec le maire' }]);
+    expect(s.copies[0]).toEqual([{ label: 'Commentaire', value: 'Vu avec le client' }]);
     // Espace finalement resté ouvert : la copie reste, elle n'est pas refaite à l'essai suivant.
     s.ledger.copied(done.keys);
     expect(await s.run()).toMatchObject({ answer: 'ok', copyIds: [] });
@@ -298,13 +298,13 @@ describe('déroulé de la mise à l’abri', () => {
       type(s.ledger, new FakeField('Nouvelle carte'), 'Acheter des chaises');
       const comment = new FakeField('Commentaire', '', 'text', true);
       comment.record = { kind: 'item', id: 'i1' };
-      type(s.ledger, comment, 'Vu avec le maire');
+      type(s.ledger, comment, 'Vu avec le client');
       return s;
     };
     const s = both(async (fields, about) => (abouts.push(about), s.copies.push(fields), `c${s.copies.length}`));
     expect(await s.run()).toMatchObject({ answer: 'ok', copyIds: ['c1', 'c2'] });
     expect(abouts).toEqual([null, { kind: 'item', id: 'i1' }]);
-    expect(s.copies).toEqual([[{ label: 'Nouvelle carte', value: 'Acheter des chaises' }], [{ label: 'Commentaire', value: 'Vu avec le maire' }]]);
+    expect(s.copies).toEqual([[{ label: 'Nouvelle carte', value: 'Acheter des chaises' }], [{ label: 'Commentaire', value: 'Vu avec le client' }]]);
 
     const full = both((_, about) => (about ? Promise.reject(new Error('disque plein')) : Promise.resolve('c1')));
     expect(await full.run()).toMatchObject({ answer: 'failed', copyIds: ['c1'], onlyTrace: false });

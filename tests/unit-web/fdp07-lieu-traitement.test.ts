@@ -39,7 +39,7 @@ describe('lieu d’une connexion selon son adresse (FDP-07)', () => {
 
   it('adresse proposée : lieu du catalogue ; autre adresse (relais) : selon l’adresse ; libellé accepté comme identifiant', () => {
     expect(processingPlaceOf({ provider: 'DeepSeek', sendsOutside: true, host: 'api.deepseek.com' }).zone).toBe('china');
-    expect(processingPlaceOf({ provider: 'openai', sendsOutside: true, host: 'relais.mairie.example' }).zone).toBe('depends');
+    expect(processingPlaceOf({ provider: 'openai', sendsOutside: true, host: 'relais.maison.example' }).zone).toBe('depends');
     expect(processingPlaceOf({ provider: 'openai', sendsOutside: true, host: null }).zone).toBe('us');
     expect(processingPlaceOf({ provider: 'inconnu', sendsOutside: true, host: null }).zone).toBe('depends');
   });

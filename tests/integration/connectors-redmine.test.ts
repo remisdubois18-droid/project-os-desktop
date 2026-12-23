@@ -61,7 +61,7 @@ describe('descripteur et catalogue fournis', () => {
     const text = JSON.stringify(REDMINE_DESCRIPTOR);
     for (const name of ['Nouveau', 'En cours', 'Résolu', 'Commentaires', 'Fermé', 'Rejeté', 'Bas', 'Normal', 'Haut', 'Urgent', 'Immédiat']) expect(text, name).not.toContain(`"${name}"`);
     expect(text).not.toMatch(/\?key=|apikey=/i);
-    expect(REDMINE_DESCRIPTOR.baseUrl.hint).toContain('par exemple https://redmine.ma-collectivite.fr');
+    expect(REDMINE_DESCRIPTOR.baseUrl.hint).toContain('par exemple https://redmine.mon-organisation.fr');
     expect(REDMINE_DESCRIPTOR.records.columns.map((c) => c.label)).toEqual(['Titre', 'Statut', 'Priorité', 'Auteur', 'Responsable', 'Projet', 'Début', 'Échéance', 'Avancement (%)', 'Mis à jour']);
   });
 });

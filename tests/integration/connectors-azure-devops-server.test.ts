@@ -132,11 +132,11 @@ describe('source Azure DevOps Server, de bout en bout', () => {
   });
 
   it('projet à nom composé (espace) : encodé dans le chemin ; un autre projet de la collection n’est pas lu', async () => {
-    azure.revisions.push(...azureWorkItems(2, 1, 'Nouveau', 'Projet Mairie'), ...azureWorkItems(5, 10));
-    const a = await analyse(await createSource(AZURE_PAT, { source: { ...SOURCE, params: { project: 'Projet Mairie' } } }));
+    azure.revisions.push(...azureWorkItems(2, 1, 'Nouveau', 'Projet Maison'), ...azureWorkItems(5, 10));
+    const a = await analyse(await createSource(AZURE_PAT, { source: { ...SOURCE, params: { project: 'Projet Maison' } } }));
     expect(a.problems).toEqual([]);
     expect(a.source).toMatchObject({ records: 2 });
-    expect(azure.log[0]!.path).toContain('/collection-essai/Projet%20Mairie/_apis/');
+    expect(azure.log[0]!.path).toContain('/collection-essai/Projet%20Maison/_apis/');
   });
 
   it('filtres facultatifs : version d’API et types d’éléments repris à chaque page', async () => {

@@ -31,8 +31,8 @@ const lanAddress = (): string | null =>
     .find((i) => i && !i.internal && i.family === 'IPv4')?.address ?? null;
 
 const PERSON = 'Mia Durand-Vasseur';
-const EMAIL = 'mia.durand@mairie.example';
-const PHONE = '04 70 02 55 00';
+const EMAIL = 'mia.durand@maison.example';
+const PHONE = '04 65 71 55 00';
 const SECRETS = [PERSON, 'Durand', EMAIL, PHONE];
 const NOTES = `${PERSON} enverra le compte rendu à ${EMAIL} avant vendredi. Rappeler le ${PHONE}.`;
 

@@ -30,7 +30,7 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   const s = sandbox();
   const outside = join(s.root, 'hors-espace');
   mkdirSync(outside, { recursive: true });
-  const modele = writeDocx(join(s.root, 'cr-mairie.docx'), [p('COMPTE RENDU {{ref}} — {{objet}}'), p('Participants : {{participants}}'), p('Faits : {{faits}}'), p('Version {{version}}'), '<w:sectPr/>'].join(''), 'Compte rendu');
+  const modele = writeDocx(join(s.root, 'cr-maison.docx'), [p('COMPTE RENDU {{ref}} — {{objet}}'), p('Participants : {{participants}}'), p('Faits : {{faits}}'), p('Version {{version}}'), '<w:sectPr/>'].join(''), 'Compte rendu');
 
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’Espace de travail').fill('Espace CR');
@@ -58,10 +58,10 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   await expect(dialog.locator('[data-minutes-import]')).toBeVisible();
   await expect(dialog.getByText('Destination')).toHaveCount(0); // ni méthode ni bibliothèque : un modèle de compte rendu n'a pas de rattachement
   await dialog.getByLabel(/Fichier modèle/).fill(modele);
-  await dialog.getByLabel('Nom du modèle').fill('CR Mairie');
+  await dialog.getByLabel('Nom du modèle').fill('CR Maison');
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
   await expect(dialog).toBeHidden();
-  const imported = await api<{ id: string; versions: { id: string }[] }[]>(page, 'documents.listTemplates', {}).then((l) => l.find((t) => (t as unknown as { name: string }).name === 'CR Mairie')!);
+  const imported = await api<{ id: string; versions: { id: string }[] }[]>(page, 'documents.listTemplates', {}).then((l) => l.find((t) => (t as unknown as { name: string }).name === 'CR Maison')!);
   const detail = await api<{ id: string; versions: { id: string; slots: { slot: string }[] }[] }>(page, 'documents.getTemplate', { templateId: imported.id });
   const sources: Record<string, [string, string]> = {
     ref: ['reunion.ref', 'Réunion — Référence'],
@@ -77,14 +77,14 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   // La fiche (ouverte à l'import avec le catalogue du compte rendu) se relit : publication à l'écran.
   await rubrique(nav, 'Modèles de documents');
   // Audit de simplicité (S4, D-449) : le modèle de compte rendu est dans la liste unique, marqué « Compte rendu ».
-  await page.locator('[data-minutes-template="CR Mairie"]').click();
+  await page.locator('[data-minutes-template="CR Maison"]').click();
   await expect(page.locator('[data-minutes-note]')).toBeVisible();
   await page.getByLabel('Réunion de l’aperçu').selectOption({ index: 1 });
   await expect(page.locator('.documents-preview')).toContainText('Décision DE-LEA prise');
   await expect(page.locator('.documents-preview')).toContainText('Alice');
   await shot(page, 'cr-modele-01-apercu-reunion');
   await page.getByRole('button', { name: 'Publier la version 1' }).click();
-  await expect(page.locator('[data-minutes-template="CR Mairie"]')).toContainText('Publiée v1');
+  await expect(page.locator('[data-minutes-template="CR Maison"]')).toContainText('Publiée v1');
 
   // Modèle neutre : proposé dans cet écran, ajouté en un geste.
   await section.getByRole('button', { name: 'Ajouter le modèle neutre de compte rendu' }).click();
@@ -104,11 +104,11 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   await expect(choice.locator('select').first()).toHaveValue(imported.id); // seul modèle publié : présélectionné (le neutre n'est pas encore publié)
   await expect(choice.getByLabel('Format avec le modèle')).toHaveValue('docx');
   await version.getByRole('button', { name: 'Ranger dans la réunion' }).click();
-  await expect(page.getByText(/Copie rangée dans la réunion : CR-R-1-v1-CR Mairie-m1-[0-9a-f]{8}\.docx/)).toBeVisible();
+  await expect(page.getByText(/Copie rangée dans la réunion : CR-R-1-v1-CR Maison-m1-[0-9a-f]{8}\.docx/)).toBeVisible();
   await shot(page, 'cr-modele-02-export-modele');
 
   // 3. Fichier choisi hors de l'espace.
-  const out = join(outside, 'CR-Mairie.docx');
+  const out = join(outside, 'CR-Maison.docx');
   await app.evaluate(({ dialog: d }, target) => {
     d.showSaveDialog = (async () => ({ canceled: false, filePath: target })) as typeof d.showSaveDialog;
   }, out);

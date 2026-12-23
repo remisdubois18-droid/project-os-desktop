@@ -56,7 +56,7 @@ describe('éditeur non reconnu (SEC-N16, D-378)', () => {
 
   it('nom choisi à l’approbation ; mise à jour par une clé encore jamais approuvée : approbation redemandée', async () => {
     const key = publisherKey();
-    const v1 = buildExtension(join(env.root, 'v1.posext'), { sign: { key, publisher: 'Mairie de Exempleville' } });
+    const v1 = buildExtension(join(env.root, 'v1.posext'), { sign: { key, publisher: 'Société Exemple' } });
     const i1 = await app.call('extensions.inspect', { path: v1 });
     await app.call('extensions.install', { path: v1, checksum: i1.checksum, approveKey: i1.signature.fingerprint!, approveName: 'Prestataire X (empreinte vérifiée par téléphone)' });
     expect((await app.call('extensions.policy')).approvedPublishers).toEqual([{ fingerprint: i1.signature.fingerprint, name: 'Prestataire X (empreinte vérifiée par téléphone)' }]);
@@ -64,7 +64,7 @@ describe('éditeur non reconnu (SEC-N16, D-378)', () => {
     expect(summary!.signature.approvedName).toBe('Prestataire X (empreinte vérifiée par téléphone)');
     // Clé retirée, puis mise à jour signée par la même clé : redevenue inconnue, l'approbation est redemandée.
     await app.call('extensions.setPolicy', { requireSignature: true, approvedPublishers: [] });
-    const v2 = buildExtension(join(env.root, 'v2.posext'), { version: '1.1.0', sign: { key, publisher: 'Mairie de Exempleville' } });
+    const v2 = buildExtension(join(env.root, 'v2.posext'), { version: '1.1.0', sign: { key, publisher: 'Société Exemple' } });
     const i2 = await app.call('extensions.inspect', { path: v2 });
     expect(i2.requiresKeyApproval).toBe(true);
     await expect(app.call('extensions.install', { path: v2, checksum: i2.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });

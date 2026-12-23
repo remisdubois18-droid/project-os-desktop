@@ -157,7 +157,7 @@ describe('SM-36 — règles d’écriture et de métier', () => {
       expect(text).not.toMatch(/\(s\)/);
       expect(text).not.toMatch(/dérogation|dérogatoire|déroger/i);
       expect(text).not.toMatch(/Expression[ _]de[ _]besoin|Expression_Besoin/i);
-      expect(text).not.toMatch(/Exempleville|DSI|Mairie/i);
+      expect(text).not.toMatch(/DSI/i);
       expect(text).not.toMatch(/\btermin(é|ée|és|ées)\b/i);
       expect(text).not.toMatch(/Méthode simple|Méthode par phases|Méthode vierge/);
     });

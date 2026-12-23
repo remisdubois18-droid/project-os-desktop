@@ -29,7 +29,7 @@ describe('stu-T6 : méthode importée depuis un fichier', () => {
     const a = env.makeApp();
     await a.call('workspace.create', { directory: join(env.root, 'espaces', 'Seul'), name: 'Seul' });
     // Déjà présente à l'identique : sans effet.
-    const file = packFile('user.mairie', 'Méthode Mairie');
+    const file = packFile('user.maison', 'Méthode Maison');
     const first = await a.call('studio.readPack', { path: file });
     await a.call('methods.importDefinition', { definition: first.definition! });
     const again = await a.call('studio.readPack', { path: file });

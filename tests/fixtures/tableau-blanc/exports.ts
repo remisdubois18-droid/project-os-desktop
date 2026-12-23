@@ -5,7 +5,7 @@
 import type { WhiteboardModel } from '../../../src/core/diagrams/whiteboard-model';
 
 /** Lignes des notes du tableau blanc d'export : chacune doit paraître au moins deux fois dans le PDF (figure, puis plan). */
-export const EXPORT_NOTE_LINES = ['Appeler la mairie', 'avant jeudi', 'Relire le devis', 'Commander les chaises'] as const;
+export const EXPORT_NOTE_LINES = ['Appeler la banque', 'avant jeudi', 'Relire le devis', 'Commander les chaises'] as const;
 
 /**
  * Tableau blanc d'export : deux notes (dont une sur deux lignes, une sur deux lignes colorée), une forme, un texte, une

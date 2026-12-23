@@ -166,7 +166,7 @@ describe('TB-5 — gestes au clavier, par les opérations pures', () => {
     (canvas(ed.tree).onSelect as (id: string) => void)('e4');
     ed.step();
     const field = find(ed.tree, 'id', 'whiteboard-element-text');
-    (field.props.onChange as (e: unknown) => void)({ target: { value: '\n\nÀ faire lundi\nappeler la mairie\nrelire le devis\n' } });
+    (field.props.onChange as (e: unknown) => void)({ target: { value: '\n\nÀ faire lundi\nappeler la banque\nrelire le devis\n' } });
     ed.step();
     (find(ed.tree, 'id', 'whiteboard-element-text').props.onKeyDown as (e: unknown) => void)(keyEvent('Enter', { ctrl: true, tag: 'TEXTAREA' }));
     ed.step();
@@ -291,7 +291,7 @@ describe('TB-5 — gestes du canevas', () => {
   });
 
   it('note reliée à une tâche : choix proposé pour une note seulement, seul l’identifiant est rangé', () => {
-    const items = [{ id: 'tache-0001', ref: 'T-1', title: 'Appeler la mairie', typeKey: 'task', deletedAt: null }];
+    const items = [{ id: 'tache-0001', ref: 'T-1', title: 'Appeler la banque', typeKey: 'task', deletedAt: null }];
     fake.reset();
     const props = {
       ctx: { project: { id: 'p1', name: 'P', status: 'active' }, items, method: { definition: { objectTypes: [{ key: 'task', traits: [] }], views: [] } } } as never,
@@ -312,6 +312,6 @@ describe('TB-5 — gestes du canevas', () => {
     tree = r();
     (find(tree, 'id', 'whiteboard-element-task').props.onChange as (e: unknown) => void)({ target: { value: 'tache-0001' } });
     tree = r();
-    expect(shown(tree).nodes.find((n) => n.id === 'e4')).toMatchObject({ itemId: 'tache-0001', label: 'À faire lundi\nappeler la mairie\nrelire le devis' });
+    expect(shown(tree).nodes.find((n) => n.id === 'e4')).toMatchObject({ itemId: 'tache-0001', label: 'À faire lundi\nappeler la banque\nrelire le devis' });
   });
 });
