@@ -92,7 +92,7 @@ test('grand zoom : rien ne dépasse, le contenu paraît sur le premier écran, l
   await zoom(app, page, 100);
   await ongletProjet(page, 'Tableau de bord', { exact: true });
   await zoom(app, page, 200);
-  expect(await haut(page, '.cockpit-card:not([hidden])')).toBeLessThan(260);
+  expect(await haut(page, '.cockpit-card')).toBeLessThan(260);
   await zoom(app, page, 100);
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
@@ -162,8 +162,7 @@ test('repères d’état, titres, couleurs forcées et taille du texte', async (
 
   // DSA-03 : trait de la rubrique, soulignement de la partie, coche et bordure d'un filtre enfoncé.
   expect(await style(page, '.nav-sub.active, .nav-item.active', 'box-shadow')).toContain('3px 0px 0px');
-  // D-513 (Frise) : dans la barre de gauche, la partie ouverte porte le même trait que la rubrique ; en haut, elle est soulignée.
-  expect(await style(page, '.space-tab.active', 'box-shadow')).toContain('3px 0px 0px');
+  expect(await style(page, '.space-tab.active', 'text-decoration-line')).toBe('underline');
   await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.locator('.btn-secondary[aria-pressed="true"]').first()).toBeVisible();
   expect(await page.evaluate(`getComputedStyle(document.querySelector('.btn-secondary[aria-pressed="true"]'), '::before').borderBottomWidth`)).toBe('2px');
@@ -206,12 +205,10 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   test.setTimeout(180_000);
   const { app, page } = await preparer();
 
-  // DSA-16, D-513 : recherche, les cinq parties de l'application, « Rappels », puis le menu du projet.
+  // DSA-16 : « Rappels » suit « Rechercher ou demander », avant le menu de gauche.
   await page.getByRole('button', { name: 'Rechercher ou demander', exact: true }).focus();
-  for (const nom of [/^Ma journée/, /^Portefeuille/, /^Projet/, /^Studio/, /^Paramètres/, /^Rappels/]) {
-    await page.keyboard.press('Tab');
-    expect(await page.evaluate(ACTIF)).toMatch(nom);
-  }
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(ACTIF)).toMatch(/^Rappels/);
 
   // DSA-17 : sept cartes, un seul arrêt ; les flèches passent d'une carte à l'autre, Alt + flèche déplace encore.
   await ongletProjet(page, 'Kanban', { exact: true });

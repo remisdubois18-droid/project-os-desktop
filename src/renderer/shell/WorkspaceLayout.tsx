@@ -457,7 +457,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 <div className="project-menu-head">
                   <span className="sidebar-ws-label">Projet ouvert</span>
                   <strong className="project-menu-name">{screenName ?? '…'}</strong>
-                  <button type="button" className="sidebar-link" onClick={() => go({ kind: 'project-choice' })}>
+                  <button type="button" className="sidebar-link" title="Changer de projet" onClick={() => go({ kind: 'project-choice' })}>
                     Changer<span className="rail-word"> de projet</span>
                   </button>
                 </div>
@@ -503,11 +503,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <div className="sidebar-footer">
             <div className="muted small">
               <span className="rail-word">Vous êtes : </span>{profile.data?.name ?? '…'}{' '}
-              <button type="button" className="sidebar-link" onClick={() => setEditingName(profile.data?.name ?? '')}>
+              <button type="button" className="sidebar-link" title="Modifier mon nom" onClick={() => setEditingName(profile.data?.name ?? '')}>
                 Modifier<span className="rail-word"> mon nom</span>
               </button>
             </div>
-            <Button size="sm" variant="ghost" onClick={() => void close()}>
+            <Button size="sm" variant="ghost" title="Changer d’Espace de travail" onClick={() => void close()}>
               Changer<span className="rail-word"> d’Espace de travail</span>
             </Button>
           </div>
