@@ -7,7 +7,7 @@
  * Essais LibreOffice **ignorés avec leur raison** si LibreOffice ou `pdftotext` manque (Linux seulement).
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,6 +23,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip, readZipPart, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { copyFileSync, existsSync, readFileSync } from '../../src/backend/util/fs';
 
 const onLinux = process.platform === 'linux';
 const saved = process.env[CONVERTER_ENV];

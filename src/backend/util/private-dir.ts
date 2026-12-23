@@ -5,7 +5,7 @@
  * Droits 0700 ; un dossier remplacé par un lien, ou ouvert à d'autres comptes, est refusé. Chaque dossier porte le numéro de son
  * processus : après un arrêt brutal, le lancement suivant reconnaît celui d'un processus disparu et le retire.
  */
-import { chmodSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -65,7 +65,8 @@ export class PrivateDir {
     process.removeListener('exit', this.onExit);
     if (!this.dir) return;
     try {
-      rmSync(this.dir, { recursive: true, force: true });
+      // Copies en lecture seule comprises : sous Windows, `rmSync` les laisserait.
+      removeTreeSync(this.dir);
     } catch {
       /* fichier tenu par un autre programme : repris au lancement suivant */
     }

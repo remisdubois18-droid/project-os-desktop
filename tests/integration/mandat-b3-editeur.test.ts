@@ -11,7 +11,7 @@
  */
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -22,6 +22,7 @@ import { writeRecuPptx } from '../fixtures/formats/recus-builder';
 import { STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { pathToFileURL } from 'node:url';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -93,7 +94,8 @@ describe('Mandat b3-editeur — réordonner, dupliquer, retirer dans Project OS'
     const saved = await w.app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slides: [{ part: cell.part, paragraph: cell.paragraph, text: 'Référence' }], slideOrder: order });
     expect(saved.versions.map((v) => v.version)).toEqual([1, 2]);
     expect(sha(v1.absolutePath)).toBe(v1Sha);
-    const v2 = saved.versions[1]!.absolutePath;
+    // Les lecteurs d'ici sont d'autres programmes : ils lisent la copie de travail, identique à la version 2.
+    const v2 = saved.workingPath!;
     expect(v2.endsWith('.pptx')).toBe(true);
 
     const again = (await w.app.call('documents.readNative', { documentId })).slides!;
@@ -121,7 +123,9 @@ describe('Mandat b3-editeur — réordonner, dupliquer, retirer dans Project OS'
       expect(s2.at(-1)!.notes).toBe('Insister sur le commentaire');
       expect(s2.flatMap((s) => s.cells)).toContain('Référence');
       // Version 1 relue : ordre d'origine, rien de changé.
-      expect(read(bin, v1.absolutePath).map((s) => s.title)).toEqual(slides.map((s) => s.paragraphs.find((p) => p.title)?.text));
+      const older = join(env.root, 'version-1.pptx');
+      writeFileSync(older, readFileSync(v1.absolutePath));
+      expect(read(bin, older).map((s) => s.title)).toEqual(slides.map((s) => s.paragraphs.find((p) => p.title)?.text));
     }
     const lo = soffice();
     if (lo) {

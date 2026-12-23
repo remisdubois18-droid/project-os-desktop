@@ -17,7 +17,7 @@
  *   partiel = geste réussi).
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -30,6 +30,8 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { readZipPart, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { existsSync, readFileSync } from '../../src/backend/util/fs';
+import { surDisque } from '../helpers/magasin';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -241,14 +243,15 @@ describe('pannes', () => {
 
   it('version altérée, puis absente, sur le disque : diffusion refusée, rien n’est écrit', async () => {
     const { documentId, version } = await importDoc('Rapport', received().pdf!);
-    const original = readFileSync(version.absolutePath);
-    rmSync(version.absolutePath, { force: true });
-    writeFileSync(version.absolutePath, Buffer.concat([original, Buffer.from('altération')]));
+    const kept = surDisque(app, version.absolutePath);
+    const original = readFileSync(kept);
+    rmSync(kept, { force: true });
+    writeFileSync(kept, Buffer.concat([original, Buffer.from('altération')]));
     const target = join(out, 'rapport.pdf');
     await expect(app.call('documents.exportNative', { documentId, versionId: version.id, format: 'original', targetPath: target })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
     expect(existsSync(target)).toBe(false);
     // Fichier de version absent : refus, rien d'écrit.
-    rmSync(version.absolutePath, { force: true });
+    rmSync(kept, { force: true });
     await expect(app.call('documents.exportNative', { documentId, versionId: version.id, format: 'original', targetPath: target })).rejects.toThrow();
     expect(existsSync(target)).toBe(false);
   });

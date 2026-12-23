@@ -8,9 +8,9 @@
  * lit pas le projet n'obtient rien, un lecteur n'enregistre rien.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding, NativeBlock, NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import { isMissingMarker } from '../../src/core/documents/missing-marker';
@@ -18,6 +18,8 @@ import { editDocx, readPart, writeDocx } from '../fixtures/documents/docx-builde
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
+import { readFileSync } from '../../src/backend/util/fs';
+import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -252,14 +254,15 @@ describe('version concurrente, reprise, panne (S15-a, L2.3-g)', () => {
     const before = await app.call('documents.get', { documentId });
     const working = before.workingPath!;
     const workingSha = sha(working);
-    // Un dossier occupe la place du fichier de la version 2 : l'écriture atomique échoue.
-    const blocker = join(before.versions[0]!.absolutePath, '..', before.versions[0]!.fileName.replace(/^v1-/, 'v2-'));
-    mkdirSync(blocker);
+    // Le disque refuse l'écriture du contenu de la version 2.
+    const refused = vi.spyOn(keptContentsOf(app.requireSession().db)!, 'put').mockImplementation(() => {
+      throw Object.assign(new Error('EIO : simulé'), { code: 'EIO' });
+    });
     await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: completed(v1) })).rejects.toThrow();
     const after = await app.call('documents.get', { documentId });
     expect(after.versions).toHaveLength(1);
     expect(sha(working)).toBe(workingSha);
-    rmSync(blocker, { recursive: true });
+    refused.mockRestore();
     const ok = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: completed(v1) });
     expect(ok.currentVersion).toBe(2);
     expect(readPart(working)).toContain('prononcée avec réserves');

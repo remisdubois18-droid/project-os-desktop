@@ -8,7 +8,6 @@
  * La relecture des écarts n'existe pas pour `.odp` (`readsBack` faux ; `.pptx` relu par ses repères depuis FMT-PPTX) : l'essai vérifie le rapport « non prise en
  * charge », la relecture accentuée de ces deux formats n'est pas essayée.
  */
-import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -17,6 +16,7 @@ import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { editZip } from '../fixtures/formats/odf-builder';
 import { ACCENT_BINDINGS, ACCENT_FORMATS, ACCENT_SLOTS, writeAccentTemplate } from '../fixtures/modeles-champs/accents';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { readFileSync } from '../../src/backend/util/fs';
 
 let env: TestEnv;
 let app: BackendApp;

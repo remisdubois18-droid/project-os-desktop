@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, fstatSync, readSync, realpathSync, statSync, type BigIntStats } from '../../util/fs';
 import { extname } from 'node:path';
 import type { Binding, GenerationReport, TemplateOrigin, TemplateScope, VersionSource } from '../../../core/contracts/api/documents';
+import { isAltered } from '../../workspace/kept-contents';
 import { PosError } from '../../../core/contracts/errors';
 import { listItems, type BuiltModel, type DataContext } from '../../../core/documents/sources';
 import { portableFileName } from '../../../core/domain/archive-paths';
@@ -364,6 +365,7 @@ export function readDigest(path: string, size: number, unread: (e: unknown) => v
   try {
     fd = openNoFollowSync(path, READ_NONBLOCK);
   } catch (e) {
+    if (isAltered(e)) return { sha: null, stamp: null };
     unread(e);
     return isAbsent(e) ? 'absent' : 'unreadable';
   }
@@ -387,6 +389,7 @@ export function readDigest(path: string, size: number, unread: (e: unknown) => v
     const stamp = reusableStamp(before, startedAt);
     return { sha: hash.digest('hex'), stamp: stamp !== null && stamp === identityOf(fstatSync(fd, { bigint: true })) ? stamp : null };
   } catch (e) {
+    if (isAltered(e)) return { sha: null, stamp: null };
     unread(e);
     return 'unreadable';
   } finally {

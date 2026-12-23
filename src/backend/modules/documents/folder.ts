@@ -20,7 +20,8 @@ import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:p
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderState } from '../../../core/contracts/api/documents';
 import type { Db } from '../../db/sqlite';
-import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles } from '../../workspace/integrity';
+import { documentContents, keptDocument, ownFolderOf } from '../../workspace/document-contents';
+import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles, type RequiredFile } from '../../workspace/integrity';
 import { MOUNT_ADVICE, mountLabelOf, mountPermitted } from '../../workspace/mount-port';
 import { TEMP_SUFFIX, copyFileAtomic, removeQuietly } from '../../util/files';
 import { isSilent, presentSync, removeTemporary, sweepLeftovers, temporaryFor } from '../../util/temp-files';
@@ -197,9 +198,13 @@ export function missingRefusal(db: Db, path: string, what: string, check: 'missi
   return new PosError('NOT_FOUND', `${what} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${where}${then}.`, { path });
 }
 
-/** Fichiers de documents rangés dans le dossier réglé (versions de documents et de modèles) : non inclus aux sauvegardes. */
+/**
+ * Fichiers de documents rangés dans le dossier réglé (versions de documents et de modèles) : non inclus aux sauvegardes. Ceux que l'Espace
+ * de travail garde dans son magasin y sont.
+ */
 function countInFolder(db: Db): number {
-  return new Set(requiredFiles(db).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path)).size;
+  const outside = (f: RequiredFile) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && keptDocument(db, { rel: f.path, sha256: f.sha256 ?? '' }) === null;
+  return new Set(requiredFiles(db).filter(outside).map((f) => f.path)).size;
 }
 
 export async function folderState(db: Db, candidate?: string): Promise<DocumentsFolderState> {
@@ -419,6 +424,8 @@ class FolderCopy {
   private readonly refused = new Map<string, Refused>();
   /** Versions enregistrées de documents et de modèles : chemin sous la racine → empreinte de la base. */
   private readonly versions = new Map<string, string | null>();
+  /** Fichiers rangés dans le magasin (D-500), que le nouveau dossier doit avoir en clair : chemin sous la racine → par où les lire. */
+  private readonly kept = new Map<string, string>();
   /** Copies de travail enregistrées : chemins sous la racine. */
   private readonly working = new Set<string>();
   private readonly sameContent = new Map<string, boolean>();
@@ -430,9 +437,19 @@ class FolderCopy {
     private readonly from: string,
     private readonly to: string,
     private readonly guard: FolderChangeGuard,
+    /** Le nouveau dossier est commun à plusieurs postes, et non l'Espace de travail. */
+    common: boolean,
   ) {
+    const stay = new Set<string>();
+    for (const c of documentContents(db)) {
+      const path = keptDocument(db, c);
+      if (path === null || !c.rel.startsWith(DOCUMENTS_FILES_PREFIX)) continue;
+      // Dans l'Espace de travail, ou pour un projet qui a son dossier, le magasin suffit : rien à copier, rien à attendre.
+      if (common && !ownFolderOf(db, c.rel)) this.kept.set(c.rel.slice(DOCUMENTS_FILES_PREFIX.length), path);
+      else stay.add(c.rel);
+    }
     for (const f of requiredFiles(db)) {
-      if (f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')) this.versions.set(f.path.slice(DOCUMENTS_FILES_PREFIX.length), f.sha256);
+      if (f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && !stay.has(f.path)) this.versions.set(f.path.slice(DOCUMENTS_FILES_PREFIX.length), f.sha256);
     }
     for (const row of db.all<{ path: string | null }>('SELECT working_path AS path FROM document_details')) {
       // Copie rangée dans le dossier de son projet (D-485) : elle n'est dans aucune des deux racines.
@@ -488,6 +505,11 @@ class FolderCopy {
     return st.nlink > 1n ? 'otherName' : 'file';
   }
 
+  /** Par où lire un fichier de la racine quittée : le magasin s'il y est, sinon sa place dans cette racine. */
+  private sourceOf(rel: string): string {
+    return this.kept.get(rel) ?? join(this.from, ...rel.split('/'));
+  }
+
   /* ---------------------------------------------------------------- Lecture contrôlée (suite commune) */
 
   /**
@@ -497,12 +519,12 @@ class FolderCopy {
    */
   private async read<T>(side: Side, rel: string, use: (fd: number, verify: () => void) => Promise<T>, kept: (value: T) => boolean = () => true): Promise<Read<T>> {
     const root = side === 'old' ? this.from : this.to;
-    const path = join(root, ...rel.split('/'));
+    const path = side === 'old' ? this.sourceOf(rel) : join(root, ...rel.split('/'));
     const directories = rel.split('/').slice(0, -1);
     // La cause précise d'un refus de marche reste ici : la suite ne rend que le chemin de l'élément en cause.
     const seen: { last: Misplaced | null } = { last: null };
     const walk = (): string | null => {
-      seen.last = side === 'old' ? this.inUse(rel) : this.inTarget(directories);
+      seen.last = side === 'new' ? this.inTarget(directories) : this.kept.has(rel) ? null : this.inUse(rel);
       return seen.last === null ? null : join(root, ...seen.last.rel.split('/'));
     };
     const misplaced = (m: Misplaced): Read<T> => ({ refused: { side, rel: m.rel, cause: m.cause, directory: m.rel !== rel } });
@@ -559,8 +581,13 @@ class FolderCopy {
    * Le genre de chaque élément est relevé sans suivre de lien, par `lstat` comme avant : c'est le relevé de la marche du service
    * (`placeInUse`), alors que la liste d'un dossier donnerait pour un lien, sous Windows, tout point de reprise, disque monté sans
    * lettre compris (lu dans libuv, non éprouvé). La place d'un dossier n'est jamais jugée ici : elle l'est par `placeInUse`.
+   * S'y ajoutent les fichiers du magasin que le nouveau dossier doit avoir.
    */
   list(): string[] {
+    return [...new Set([...this.onDisk(), ...this.kept.keys()])];
+  }
+
+  private onDisk(): string[] {
     const out: string[] = [];
     if (!folderThere(this.from)) return out;
     const visit = (dir: string, rel: string): void => {
@@ -635,14 +662,14 @@ class FolderCopy {
   async copy(todo: readonly string[]): Promise<number> {
     let copied = 0;
     for (const rel of todo) {
-      FOLDER_CHANGE.betweenFiles?.(join(this.from, ...rel.split('/')));
+      FOLDER_CHANGE.betweenFiles?.(this.sourceOf(rel));
       if (await this.copyOne(rel)) copied += 1;
     }
     return copied;
   }
 
   private async copyOne(rel: string): Promise<boolean> {
-    const src = join(this.from, ...rel.split('/'));
+    const src = this.sourceOf(rel);
     const dst = join(this.to, ...rel.split('/'));
     const directories = rel.split('/').slice(0, -1);
     const blockedBy = (m: Misplaced | null): boolean => {
@@ -939,7 +966,7 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
   const from = documentsRoot(db, workspaceDir);
   const to = target ?? join(workspaceDir, ...DOCUMENTS_DIR.split('/'));
   const same = resolve(from) === resolve(to);
-  const change = new FolderCopy(db, from, to, input.guard);
+  const change = new FolderCopy(db, from, to, input.guard, target !== null);
 
   let copied = 0;
   let alreadyThere = 0;

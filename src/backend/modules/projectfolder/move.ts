@@ -16,6 +16,7 @@ import type { Under } from '../../shared/gestures';
 import { relationOf } from '../../util/folder-relation';
 import { declaredLostFiles } from '../../workspace/integrity';
 import { newSetAsideFolder, SET_ASIDE_DIR } from '../../workspace/orphan-files';
+import { keptContentsOf, keptName } from '../../workspace/kept-contents';
 import type { ProjectFilesDir } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
 import { editorLocksOf, freeName, nameKey } from './names';
@@ -52,6 +53,8 @@ export interface MoveHost {
 }
 
 const refuse = (reason: ProjectFolderRefusal, message: string, details: Record<string, unknown> = {}) => new PosError('CONFLICT', message, { reason, ...details });
+const damaged = ({ id, label }: TrackedFile) =>
+  new PosError('WORKSPACE_INVALID', `Le fichier de ${label} est absent ou abîmé dans l’Espace de travail. Réparez-le dans « Fichiers à vérifier », puis réessayez.`, { fileId: id });
 export const listed = (labels: readonly string[]): string => `${labels.slice(0, 5).join(', ')}${labels.length > 5 ? ` et ${labels.length - 5} autres` : ''}`;
 
 export class FolderMoves {
@@ -232,18 +235,21 @@ export class FolderMoves {
           this.put(projectId, { ...entry, state: 'bound' });
           continue;
         }
-        const from = now === null ? latest.rel : file.rel;
-        // Repris d'une copie du projet : ce fichier est introuvable dans le dossier, et son contenu est resté sur l'autre poste. Il est dit manquant.
-        if (old !== undefined && now === null && lost.has(latest.rel) && (await this.originals.content(from)) === null) {
-          this.put(projectId, { ...entry, state: 'bound' });
-          continue;
+        const from = now !== null ? file.rel : keptContentsOf(this.s.db)?.holds(latest.sha256) ? keptName(latest.sha256) : latest.rel;
+        if (now === null && (await this.originals.content(from)) === null) {
+          // Repris d'une copie du projet : ce fichier est introuvable dans le dossier, et son contenu est resté sur l'autre poste. Il est dit manquant.
+          if (old !== undefined && lost.has(latest.rel)) {
+            this.put(projectId, { ...entry, state: 'bound' });
+            continue;
+          }
+          // Pièce jointe déjà perdue avant ce geste : elle reste dite indisponible, et n'empêche rien.
+          if (file.of === 'attachment') continue;
+          throw damaged(file);
         }
-        // Pièce jointe déjà perdue avant ce geste : elle reste dite indisponible, et n'empêche rien.
-        if (now === null && file.of === 'attachment' && (await this.originals.content(from)) === null) continue;
         const copied = await place(from, file, file.wanted, (name) => this.put(projectId, Object.assign(entry, { file_name: name })));
         if (now === null && copied.sha256 !== latest.sha256) {
           await this.dropCopy(row, { ...entry, sha256: copied.sha256 });
-          throw new PosError('WORKSPACE_INVALID', `Le fichier de ${file.label} est absent ou abîmé dans l’Espace de travail. Réparez-le dans « Fichiers à vérifier », puis réessayez.`, { fileId: file.id });
+          throw damaged(file);
         }
         // Enregistré entre la lecture et la copie : c'est le contenu copié qui compte, et l'original sera relu.
         if (now !== null) stamps.set(file.rel, copied.stamp);
