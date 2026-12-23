@@ -30,7 +30,7 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
   const s = sandbox();
   const template = writeDocx(join(s.root, 'Courrier.docx'), [p('Madame, Monsieur {{Nom}},'), p('{{Adresse}}'), p('{{Code_postal}} {{Ville}}'), p('Projet : {{projet}}')].join(''), 'Référence {{reference}}');
   const list = join(s.root, 'destinataires.xlsx');
-  writeXlsx(list, [{ name: 'Destinataires', rows: [['Nom', 'Adresse', 'Code postal', 'Ville', 'Téléphone'], ...Array.from({ length: 20 }, (_, i) => [`Destinataire ${i + 1}`, `${i + 1} rue des Lilas`, `03${100 + i + 1}`, 'Exempleville', '04 65 71 00 00'])] }]);
+  writeXlsx(list, [{ name: 'Destinataires', rows: [['Nom', 'Adresse', 'Code postal', 'Ville', 'Téléphone'], ...Array.from({ length: 20 }, (_, i) => [`Destinataire ${i + 1}`, `${i + 1} rue des Lilas`, `01${100 + i + 1}`, 'Exempleville', '04 65 71 00 00'])] }]);
 
   const { page } = await launch(s);
   await page.getByLabel('Nom de l’Espace de travail').fill('Espace courriers');

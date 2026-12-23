@@ -20,7 +20,6 @@ import { setOAuthBrowser } from '../../src/backend/modules/connectors/oauth-brow
 import type { M365Account } from '../../src/core/contracts/api/connectors';
 import { parseIcs } from '../../src/core/connectors/ics';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { debutDeMinute } from '../helpers/minute';
 import { startSimulatedM365, type SimulatedEvent, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 
 let sim: SimulatedM365;
@@ -61,8 +60,7 @@ beforeEach(async () => {
   clockAt = undefined;
   env = testEnv();
   store = new MemorySecretStore();
-  const heure = debutDeMinute();
-  app = env.makeApp({ secrets: faultyStore(store), clock: () => (clockAt ? new Date(clockAt) : heure()) });
+  app = env.makeApp({ secrets: faultyStore(store), clock: () => new Date(clockAt ?? Date.now()) });
   wsDir = join(env.workspacesDir, 'ws');
   await app.call('workspace.create', { directory: wsDir, name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;

@@ -109,7 +109,7 @@ dernier contrôle : la mention de l'aperçu dit ce qui n'est pas reconnu.
 
 ## Sur-masquage
 
-- 14 textes ordinaires (« M. le Maire a signé », « Madame la Directrice valide », « Montant HT à confirmer », dates,
+- 14 textes ordinaires (« M. le Directeur a signé », « Madame la Directrice valide », « Montant HT à confirmer », dates,
   versions, adresse IP, « Une martingale… ») : **aucune étiquette**.
 - 4 phrases dont un mot courant est aussi un mot d'un nom de la liste (« blanc », « fontaine », « petit », « claire ») :
   masquées, comme le veut la règle « au plus prudent » ; la réponse est retraduite telle quelle sur le poste.

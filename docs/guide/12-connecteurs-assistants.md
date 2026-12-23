@@ -335,7 +335,11 @@ le **message exact**, pièce nommée (nom, version, taille, empreinte) ; rien ne
 sur la pièce : si le compte rendu est republié entre l’aperçu et l’envoi, l’envoi est refusé et il faut revoir le message.
 La réunion doit être une réunion du projet de la messagerie. Limites : la liste des envois de la messagerie ne nomme pas
 la pièce (le Journal du projet, lui, garde son nom, sa version, son format et son empreinte, jamais son contenu) ; le même
-texte renvoyé dans la minute aux mêmes destinataires est refusé, même avec une autre pièce.
+texte aux mêmes destinataires avec la même pièce est refusé si l’aperçu date d’avant le dernier envoi.
+
+**Le temps de relire.** L’aperçu d’un courriel, d’une invitation ou d’un dépôt dans Microsoft 365 sert pendant dix minutes, tant que
+Project OS reste ouvert. Il ne sert que pour un envoi. Toute modification depuis l’aperçu l’annule : texte, destinataires, objet, pièce
+jointe, compte ou dossier.
 
 **Envois de la réunion.** Sous les panneaux d’envoi, le bloc **Envois** de l’écran d’une
 réunion réunit en une seule liste tous les envois rattachés à la réunion, par la messagerie du projet comme par Outlook
@@ -641,9 +645,9 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   « Anne d’Ormesson ») sont remplacés aussi, à partir de quatre lettres et quelle que soit la casse : un nom inscrit
   « Martin Jean », nom avant prénom sans marque, ne laisse donc plus partir « Martin » seul. Un **nom annoncé par une
   civilité** (« M. Dupont », « madame Durand », « MME ROUX », « M.Morel », « M. J. Dupont », « Mme de Villiers »,
-  « M. le Maire Jean Dupont », « MM. Faure et Girard ») est remplacé même s’il n’est pas dans la liste des personnes, puis
+  « M. le Directeur Jean Dupont », « MM. Faure et Girard ») est remplacé même s’il n’est pas dans la liste des personnes, puis
   partout où il revient dans le texte **écrit avec une capitale** (« Dupont » seul plus loin) ; un titre seul (« M. le
-  Maire », « Madame la Directrice ») n’est pas un nom.
+  Directeur », « Madame la Directrice ») n’est pas un nom.
   Un mot écrit seul reçoit **sa propre étiquette**, et la réponse le rend **tel qu’il était écrit**, sans jamais le
   compléter par le nom entier d’une personne : « Mme Martin » ne revient pas « Mme Jean Martin ». **Sur-masquage
   accepté** : un mot d’un nom qui est aussi un mot courant (« Blanc », « Petit », « claire » pour « Claire Dupuis »,
@@ -674,7 +678,7 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   (« Léa », « Roy » : votre règle des quatre lettres, confirmée le 17/12/2026), un nom inconnu sans civilité (« Kevin a
   appelé »), un nom pris après une civilité puis repris en minuscules, un nom mal orthographié, un surnom, une mention de
   santé tournée autrement (« il ne va pas bien »), un mot de passe sans annonce, un matricule, un nom d’une ou deux lettres,
-  une voie sans numéro ni code postal (« place de la Structure »), une adresse de forme inhabituelle. **Formes connues pour
+  une voie sans numéro ni code postal (« place du Marché »), une adresse de forme inhabituelle. **Formes connues pour
   ne pas être reconnues** : les téléphones « 0044 … », « 001 … », « (04) 65 71 55 00 » et un numéro collé à un mot ; les
   montants « 3 millions € », « 2 milliards € » et « 3 millions » sans devise ; les adresses « 12B rue… » sans code
   postal et « 12345 rue… » ; après une voie dont le nom prend sa capitale derrière une élision (« 12 rue de l’Église

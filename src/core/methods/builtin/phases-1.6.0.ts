@@ -8,7 +8,7 @@
  * (check-list de bascule proposée) ; la clôture du projet demande qu'aucune mise en production ne reste en cours. Planning et
  * calendrier montrent aussi les mises en production ; la description cite l'onglet « RAID » (l'onglet « Risques » y a été
  * fusionné, D-321). Les colonnes du procès-verbal de mise en production (`changement`, `debut`, `fin`) se relient par le nom.
- * Rien d'autre ne change. Aucune règle Exempleville.
+ * Rien d'autre ne change. Aucune règle propre à une organisation.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 

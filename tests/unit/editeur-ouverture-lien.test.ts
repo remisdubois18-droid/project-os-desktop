@@ -46,22 +46,22 @@ describe('confirmOpenExternal : la fenêtre posée par le processus principal', 
   });
   it('lien http : la confirmation dit en plus « adresse non chiffrée » ; un lien https ne le dit pas', async () => {
     const f = fake(0);
-    expect(await confirmOpenExternal(f.dialogs, undefined, 'http://intranet.structure.example/page')).toBe('http://intranet.structure.example/page');
+    expect(await confirmOpenExternal(f.dialogs, undefined, 'http://intranet.maison.example/page')).toBe('http://intranet.maison.example/page');
     expect(f.boxes[0]).toMatchObject({
       type: 'warning',
-      message: 'Ouvrir intranet.structure.example ?',
-      detail: 'http://intranet.structure.example/page\n\nCe lien ouvre votre navigateur.\nAdresse non chiffrée : ce que vous y envoyez peut être lu en chemin.',
+      message: 'Ouvrir intranet.maison.example ?',
+      detail: 'http://intranet.maison.example/page\n\nCe lien ouvre votre navigateur.\nAdresse non chiffrée : ce que vous y envoyez peut être lu en chemin.',
       defaultId: 1,
       cancelId: 1,
     });
     const g = fake(0);
-    await confirmOpenExternal(g.dialogs, undefined, 'https://intranet.structure.example/page');
+    await confirmOpenExternal(g.dialogs, undefined, 'https://intranet.maison.example/page');
     expect(g.boxes[0]!.detail).not.toMatch(/non chiffrée/);
   });
   it('lien de courriel : l’adresse de courriel en message, « votre messagerie » en détail', async () => {
     const f = fake(0);
-    expect(await confirmOpenExternal(f.dialogs, undefined, 'mailto:jean.dupont@structure.example')).toBe('mailto:jean.dupont@structure.example');
-    expect(f.boxes[0]).toMatchObject({ message: 'Écrire à jean.dupont@structure.example ?', detail: 'mailto:jean.dupont@structure.example\n\nCe lien ouvre votre messagerie.' });
+    expect(await confirmOpenExternal(f.dialogs, undefined, 'mailto:jean.dupont@maison.example')).toBe('mailto:jean.dupont@maison.example');
+    expect(f.boxes[0]).toMatchObject({ message: 'Écrire à jean.dupont@maison.example ?', detail: 'mailto:jean.dupont@maison.example\n\nCe lien ouvre votre messagerie.' });
   });
   it('« Ne pas ouvrir », Échap ou fenêtre fermée : rien à ouvrir', async () => {
     for (const response of [1, 2, -1, 99]) expect(await confirmOpenExternal(fake(response).dialogs, undefined, 'https://exemple.fr')).toBeNull();

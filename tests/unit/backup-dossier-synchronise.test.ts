@@ -20,7 +20,7 @@ describe('dossier synchronisé sous Windows', () => {
     ['casse différente', 'c:\\users\\MARC\\onedrive\\documents\\x', { OneDrive: 'C:\\Users\\marc\\OneDrive' }, 'OneDrive'],
     ['racine OneDrive hors du profil (variable)', 'D:\\Synchro\\OneDrive\\Projets', { OneDrive: 'D:\\Synchro\\OneDrive' }, 'OneDrive'],
     ['Dropbox', 'C:\\Users\\marc\\Dropbox\\Project OS\\Espace', {}, 'Dropbox'],
-    ['Dropbox d’équipe', 'C:\\Users\\marc\\Dropbox (Ville)\\Espace', {}, 'Dropbox'],
+    ['Dropbox d’équipe', 'C:\\Users\\marc\\Dropbox (Exemple)\\Espace', {}, 'Dropbox'],
     ['Google Drive, lecteur virtuel', 'G:\\Mon Drive\\Project OS\\Espace', {}, 'Google Drive'],
     ['Google Drive, anglais', 'G:\\My Drive\\Espace', {}, 'Google Drive'],
     ['iCloud Drive', 'C:\\Users\\marc\\iCloudDrive\\Espace', {}, 'iCloud Drive'],
@@ -167,8 +167,8 @@ describe('corrections de la relecture du 2026-10-24', () => {
 describe('corrections de la relecture ciblée du 2026-10-24 (détection)', () => {
   it('SharePoint : ni « OneDrive - Personal », ni une organisation dont OneDrive est hors du profil', () => {
     expect(detectSyncedFolder('C:\\Users\\marc\\Personal\\Lib\\E', win({ OneDrive: 'C:\\Users\\marc\\OneDrive - Personal' }))).toBeNull();
-    expect(detectSyncedFolder('C:\\Users\\marc\\Ville\\Lib\\E', win({ OneDriveCommercial: 'D:\\Synchro\\OneDrive - Ville' }))).toBeNull();
-    expect(detectSyncedFolder('C:\\Users\\marc\\Ville\\Lib\\E', win({ OneDriveCommercial: 'C:\\Users\\marc\\OneDrive - Ville' }))).toMatchObject({ service: 'OneDrive (SharePoint)' });
+    expect(detectSyncedFolder('C:\\Users\\marc\\Exemple\\Lib\\E', win({ OneDriveCommercial: 'D:\\Synchro\\OneDrive - Exemple' }))).toBeNull();
+    expect(detectSyncedFolder('C:\\Users\\marc\\Exemple\\Lib\\E', win({ OneDriveCommercial: 'C:\\Users\\marc\\OneDrive - Exemple' }))).toMatchObject({ service: 'OneDrive (SharePoint)' });
   });
 
   it('Google Drive seulement à la racine d’un lecteur (lecteur réseau résolu en partage : non)', () => {
@@ -183,7 +183,7 @@ describe('corrections de la relecture ciblée du 2026-10-24 (détection)', () =>
 });
 
 describe('FSE-07 (audit du 21/12/2026) : emplacement proposé pour les nouveaux espaces', () => {
-  const documentsVille = 'C:\\Users\\marc\\OneDrive - Société Exemple\\Documents';
+  const documentsSociete = 'C:\\Users\\marc\\OneDrive - Société Exemple\\Documents';
   const env = { OneDriveCommercial: 'C:\\Users\\marc\\OneDrive - Société Exemple' };
 
   it('Documents non synchronisé : Documents\\Project OS, comme avant', () => {
@@ -191,7 +191,7 @@ describe('FSE-07 (audit du 21/12/2026) : emplacement proposé pour les nouveaux 
   });
 
   it('Documents redirigé vers OneDrive par la DSI : le dossier du PC est proposé d’abord', () => {
-    expect(defaultWorkspacesRoot(documentsVille, 'C:\\Users\\marc', 'Project OS', win(env))).toBe('C:\\Users\\marc\\Project OS');
+    expect(defaultWorkspacesRoot(documentsSociete, 'C:\\Users\\marc', 'Project OS', win(env))).toBe('C:\\Users\\marc\\Project OS');
   });
 
   it('profil lui-même synchronisé : rien de mieux à proposer, Documents reste', () => {

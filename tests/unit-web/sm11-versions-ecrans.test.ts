@@ -463,8 +463,8 @@ describe('abandon devenu archivage', () => {
   it('les noms exportés gardent leur forme, les textes changent', () => {
     expect(words.ABANDON_LABEL).toBe('Archiver ce brouillon…');
     expect(words.ABANDON_CATALOG_LABEL).toBe('Archiver');
-    expect(words.abandonCatalogName('Structure', '1.0.0')).toBe('Archiver le brouillon « Structure » v1.0.0');
-    expect(words.abandonConfirm('Structure', '1.0.0')).toContain('rien n’est effacé');
+    expect(words.abandonCatalogName('Maison', '1.0.0')).toBe('Archiver le brouillon « Maison » v1.0.0');
+    expect(words.abandonConfirm('Maison', '1.0.0')).toContain('rien n’est effacé');
     expect(words.RELEASE_NOTE_LABEL).toBe('Note de version (facultatif)');
   });
   it('plus aucun deleteDraft dans les écrans ; le catalogue relit l’empreinte avant d’archiver', () => {

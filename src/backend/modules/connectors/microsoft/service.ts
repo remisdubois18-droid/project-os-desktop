@@ -15,9 +15,8 @@
  *   par **l'agenda entrant existant** (`service.ts` : analyse, puis `connectors.apply` confirmé). Aucun second mécanisme.
  * - **Invitation et courriel** : aperçu exact, accord explicite, empreinte de l'aperçu, accord à usage unique, trace
  *   sans le texte — les règles de la messagerie (`mail-service.ts`), dont ce service reprend le format du message
- *   (`buildMessage`), le contrôle d'adresse, la marque d'issue inconnue et les formes du contrat. La garde « un accord
- *   ne sert qu'une fois » de `mail-service.ts` est privée et liée à SMTP : elle est rejouée ici à l'identique sur la
- *   table des envois Microsoft 365 (demande M365-D3 de la fiche : la partager).
+ *   (`buildMessage`), le contrôle d'adresse, la marque d'issue inconnue et les formes du contrat. La durée de
+ *   l'accord et son usage unique suivent la règle commune (`accord.ts`), doublée par la trace des envois Microsoft 365.
  * - **Sans connexion** : chaque méthode qui lirait ou enverrait refuse nettement, avant tout réseau.
  * - **À qui est le compte** : la personne qui l'a relié (`owner_id`, profil du poste) s'en sert seule (`assertMine`). Un compte
  *   relié sous un autre profil (espace repris d'un autre poste) est listé ; il peut seulement être déconnecté ou retiré.
@@ -61,6 +60,7 @@ import { parseJson } from '../../../util/json';
 import { isWithinDirectory } from '../../../util/paths';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
+import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, usedError, type AccordWords } from '../accord';
 import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, validAddress } from '../mail-wire';
 import { MINUTES_CONTENT_TYPES, minutesPiece } from '../minutes-piece';
 import { OAuthError, refreshTokens, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../oauth';
@@ -174,7 +174,9 @@ interface Outgoing {
   size: number;
   fingerprint: string;
   request: GraphRequest;
-  /** Stamp de minute de l'aperçu (un accord vaut dans sa minute). */
+  /** Empreinte du contenu sans la minute : la même pour deux aperçus du même envoi (`accord.ts`). */
+  content: string;
+  /** Minute de l'aperçu. */
   minute: string;
   /** Pièce jointe du courriel, pour la trace et le résumé (jamais son contenu). */
   attachment?: M365MailAttachment | undefined;
@@ -182,11 +184,8 @@ interface Outgoing {
   teams?: boolean | undefined;
 }
 
-/**
- * Accords en cours d'envoi ou consommés (empreinte de l'aperçu), pour tout le processus comme dans `mail-service.ts` :
- * fermer puis rouvrir l'espace dans la minute ne rend pas un accord.
- */
-const RESERVED = new Map<string, 'sending' | 'sent' | 'unknown'>();
+/** Accord de l'envoi (durée, usage unique) : règle commune, `accord.ts`. */
+const ACCORD: AccordWords = { done: 'Cet envoi vient d’être fait', check: 'il a pu aboutir ; vérifiez dans Outlook', again: 'Pour un nouvel envoi' };
 
 export class MicrosoftService {
   /** Connexions ouvertes, en attente du retour du navigateur (mémoire de la session). */
@@ -781,16 +780,6 @@ export class MicrosoftService {
 
   /* ------------------------------------------------------------------------------- Invitation, courriel */
 
-  /** Minute de l'aperçu : un même contenu donne le même accord dans la minute (comme la messagerie). */
-  protected minute(): string {
-    return `${this.s.now().slice(0, 16)}:00.000Z`;
-  }
-
-  protected nextMinute(): string {
-    const next = new Date(Date.parse(this.minute()) + 60_000);
-    return `${next.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, heure du poste`;
-  }
-
   /** Compte connecté, usage coché, projet et réunion contrôlés : avant tout aperçu comme avant tout envoi. */
   private async sender(p: { id: string; projectId: string; meetingId?: string | undefined }, use: 'invitation' | 'mail'): Promise<{ r: AccountRow; from: string }> {
     const r = await this.ready(p.id);
@@ -807,7 +796,7 @@ export class MicrosoftService {
     return { r, from };
   }
 
-  private async mailOutgoing(p: MailInput): Promise<{ r: AccountRow; from: string; message: string; out: Outgoing }> {
+  private async mailOutgoing(p: MailInput, minute: string): Promise<{ r: AccountRow; from: string; message: string; out: Outgoing }> {
     const { r, from } = await this.sender(p, 'mail');
     const to = p.to.map((x) => x.trim());
     const bad = to.filter((x) => !validAddress(x));
@@ -816,13 +805,12 @@ export class MicrosoftService {
     const subject = p.subject.trim();
     // Pièce jointe : après tous les contrôles sans lecture (compte, usage, projet, réunion du projet, adresses, objet).
     const piece = p.minutes ? await minutesPiece(this.ports, p.meetingId, p.minutes) : null;
-    const minute = this.minute();
     const bodySha256 = sha256(new TextEncoder().encode(p.body));
     const stamp = checksumOf({ a: r.id, to, s: subject, b: bodySha256, minute, ...(piece ? { piece: piece.info.sha256 } : {}) }).slice(0, 24);
     const domain = (from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
     const mail = { from, to, subject, body: p.body, date: minute, messageId: `<${stamp}@${domain}>` };
     // Même message que la messagerie (`buildMessage`) : c'est lui qui est montré, puis remis tel quel à Graph (MIME, base64).
-    // Avec une pièce : `multipart/mixed` (texte, puis la pièce), frontière tirée du même cachet (stable dans la minute).
+    // Avec une pièce : `multipart/mixed` (texte, puis la pièce), frontière tirée du même cachet (minute de l'aperçu).
     const message = piece
       ? buildMessageWithAttachment(mail, { fileName: piece.info.fileName, contentType: MINUTES_CONTENT_TYPES[piece.info.format], content: piece.content }, `=_ProjectOS_${stamp}`)
       : buildMessage(mail);
@@ -837,75 +825,59 @@ export class MicrosoftService {
       ...(piece ? { minutes: { version: piece.info.version, latest: piece.info.latestVersion, format: piece.info.format, sha256: piece.info.sha256 } } : {}),
     });
     const request: GraphRequest = { method: 'POST', target: 'me/sendMail', headers: { 'content-type': 'text/plain' }, body: Buffer.from(message, 'utf8').toString('base64') };
-    return { r, from, message, out: { kind: 'mail', recipients: to, subject, bodySha256, size: Buffer.byteLength(message, 'utf8'), fingerprint, request, minute, attachment: piece?.info } };
+    const content = checksumOf({ kind: 'mail', account: r.id, project: p.projectId, to, subject, body: bodySha256, piece: piece?.info.sha256 ?? null });
+    return { r, from, message, out: { kind: 'mail', content, recipients: to, subject, bodySha256, size: Buffer.byteLength(message, 'utf8'), fingerprint, request, minute, attachment: piece?.info } };
   }
 
   async mailPreview(p: MailInput): Promise<M365MailPreview> {
-    const { r, from, message, out } = await this.mailOutgoing(p);
+    const { r, from, message, out } = await this.mailOutgoing(p, minuteOf(this.s.now()));
+    rememberPreview(out.fingerprint, out.content, out.minute, this.s.now());
     return { destination: new URL(this.apiBase(r)).host, from, to: out.recipients, subject: out.subject, message, size: out.size, fingerprint: out.fingerprint, attachment: out.attachment ?? null };
   }
 
-  private async inviteOutgoing(p: InviteInput): Promise<{ r: AccountRow; from: string; out: Outgoing }> {
+  private async inviteOutgoing(p: InviteInput, minute: string): Promise<{ r: AccountRow; from: string; out: Outgoing }> {
     const { r, from } = await this.sender(p, 'invitation');
     const input: InvitationInput = { subject: p.subject, body: p.body, start: p.start, end: p.end, timeZone: p.timeZone, location: p.location ?? '', attendees: p.attendees.map((a) => a.trim()), ...(p.teams ? { teams: true } : {}) };
     const issues = invitationProblems(input);
     if (issues.length) throw new PosError('VALIDATION', `${issues.map((i) => i.replace(/[\r\n]+/g, ' ')).join(' ')} Rien n’a été envoyé.`);
-    const minute = this.minute();
     const fingerprint = checksumOf({ kind: 'invitation', account: [r.id, r.client_id, r.graph, from], project: p.projectId, meeting: p.meetingId ?? null, input, minute });
     const body = invitationRequest(input, invitationTransactionId(fingerprint));
     const request: GraphRequest = { method: 'POST', target: 'me/events', headers: { 'content-type': 'application/json' }, body };
-    return { r, from, out: { kind: 'invitation', recipients: input.attendees, subject: input.subject.trim(), bodySha256: sha256(new TextEncoder().encode(p.body)), size: Buffer.byteLength(body, 'utf8'), fingerprint, request, minute, teams: input.teams === true } };
+    const content = checksumOf({ kind: 'invitation', account: r.id, project: p.projectId, input });
+    return { r, from, out: { kind: 'invitation', content, recipients: input.attendees, subject: input.subject.trim(), bodySha256: sha256(new TextEncoder().encode(p.body)), size: Buffer.byteLength(body, 'utf8'), fingerprint, request, minute, teams: input.teams === true } };
   }
 
   async invitePreview(p: InviteInput): Promise<M365InvitePreview> {
-    const { r, from, out } = await this.inviteOutgoing(p);
+    const { r, from, out } = await this.inviteOutgoing(p, minuteOf(this.s.now()));
+    rememberPreview(out.fingerprint, out.content, out.minute, this.s.now());
     return { destination: new URL(this.apiBase(r)).host, from, attendees: out.recipients, subject: out.subject, start: p.start, end: p.end, timeZone: p.timeZone, teams: p.teams === true, request: typeof out.request.body === 'string' ? out.request.body : '', size: out.size, fingerprint: out.fingerprint };
   }
 
   async mailSend(p: MailInput & { fingerprint: string }): Promise<M365SendTrace> {
-    const { r, out } = await this.mailOutgoing(p);
-    return this.deliver(r, p, out);
+    const minute = previewMinute(p.fingerprint, this.s.now());
+    const { r, out } = await this.mailOutgoing(p, minute ?? minuteOf(this.s.now()));
+    return this.deliver(r, p, out, minute);
   }
 
   async inviteSend(p: InviteInput & { fingerprint: string }): Promise<M365SendTrace> {
-    const { r, out } = await this.inviteOutgoing(p);
-    return this.deliver(r, p, out);
-  }
-
-  private servedMessage(): string {
-    return `Cet envoi vient d’être fait avec cet accord : un accord ne sert qu’une fois. Pour un nouvel envoi, revoyez l’aperçu à partir de ${this.nextMinute()}. Rien n’a été envoyé.`;
-  }
-
-  private consumedMessage(): string {
-    return `Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue (il a pu aboutir ; vérifiez dans Outlook). Pour renvoyer, demandez un nouvel accord : revoyez l’aperçu à partir de ${this.nextMinute()} (avant, l’aperçu redonne ce même accord). Rien n’a été envoyé.`;
+    const minute = previewMinute(p.fingerprint, this.s.now());
+    const { r, out } = await this.inviteOutgoing(p, minute ?? minuteOf(this.s.now()));
+    return this.deliver(r, p, out, minute);
   }
 
   /** Envoi confirmé : même contenu que l'aperçu (empreinte), accord à usage unique, trace dans tous les cas. */
-  private async deliver(r: AccountRow, p: { projectId: string; meetingId?: string | undefined; fingerprint: string }, out: Outgoing): Promise<M365SendTrace> {
+  private async deliver(r: AccountRow, p: { projectId: string; meetingId?: string | undefined; fingerprint: string }, out: Outgoing, minute: string | null): Promise<M365SendTrace> {
     // La trace de l'envoi entre dans l'historique du projet : projet clôturé ou prêté sans accord, rien ne part.
     this.s.projects.assertWritable(this.s.projects.get(p.projectId));
-    if (out.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le contenu ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
-    const held = RESERVED.get(out.fingerprint);
-    // Envoi abouti dans ce processus : dit comme tel (la trace le dit aussi, mais elle a pu ne pas s'écrire).
-    if (held === 'sent') throw new PosError('CONFLICT', this.servedMessage());
-    if (held === 'unknown') throw new PosError('CONFLICT', this.consumedMessage());
-    if (held === 'sending') throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
-    const already = this.s.db.get<{ outcome: string }>(
-      "SELECT outcome FROM connector_m365_sends WHERE fingerprint = ? AND (outcome = 'sent' OR (outcome = 'failed' AND error LIKE ?)) ORDER BY outcome DESC LIMIT 1",
-      out.fingerprint,
-      `${OUTCOME_UNKNOWN}%`,
-    );
-    if (already?.outcome === 'sent') throw new PosError('CONFLICT', this.servedMessage());
-    if (already) throw new PosError('CONFLICT', this.consumedMessage());
-    RESERVED.set(out.fingerprint, 'sending');
-    let release = true;
+    assertAccord(p.fingerprint, minute, out.fingerprint, 'Le contenu ou le compte');
+    const reservation = reserveAccord(out.fingerprint, out.content, minute, this.s.now(), ACCORD);
     const id = newId();
     const what = out.kind === 'mail' ? 'Envoi du courriel' : 'Envoi de l’invitation';
     // Invitation aboutie : identifiants de l'événement créé dans Outlook, lus dans la réponse de Graph.
     let created: { id: string | null; iCalUId: string | null; joinUrl: string | null } = { id: null, iCalUId: null, joinUrl: null };
     const trace = (outcome: 'sent' | 'failed', error: string | null) =>
       this.s.db.run(
-        'INSERT INTO connector_m365_sends (id, account_id, project_id, meeting_id, kind, at, by_name, recipients, subject, body_sha256, size, fingerprint, outcome, error, event_id, event_ical_uid, join_url, attachment_name, attachment_size, attachment_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO connector_m365_sends (id, account_id, project_id, meeting_id, kind, at, by_name, recipients, subject, body_sha256, size, fingerprint, outcome, error, event_id, event_ical_uid, join_url, attachment_name, attachment_size, attachment_sha256, content_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         r.id,
         p.projectId,
@@ -926,8 +898,20 @@ export class MicrosoftService {
         out.attachment?.fileName ?? null,
         out.attachment?.size ?? null,
         out.attachment?.sha256 ?? null,
+        out.content,
       );
     try {
+      // Refus tiré de la trace, donc valable après un redémarrage : même contenu envoyé, ou d'issue inconnue, depuis l'aperçu.
+      const now = this.s.now();
+      const already = this.s.db.get<{ outcome: string; at: string }>(
+        "SELECT outcome, at FROM connector_m365_sends WHERE (outcome = 'sent' OR error LIKE ?) AND (fingerprint = ? OR (content_sha256 = ? AND substr(at, 1, 16) BETWEEN ? AND ?)) ORDER BY at DESC LIMIT 1",
+        `${OUTCOME_UNKNOWN}%`,
+        out.fingerprint,
+        out.content,
+        out.minute.slice(0, 16),
+        now.slice(0, 16),
+      );
+      if (already) throw usedError({ fate: already.outcome === 'sent' ? 'sent' : 'unknown', minute: minuteOf(already.at) }, now, ACCORD);
       let failure: PosError | null = null;
       try {
         const { status, res, secrets } = await this.graph(r.id, out.request);
@@ -945,11 +929,8 @@ export class MicrosoftService {
         else failure = PosError.is(e) ? e : new PosError('CONFLICT', `${what} : ${errorMessages(e).join(' ')}`);
       }
       if (failure) {
+        if (failure.message.startsWith(OUTCOME_UNKNOWN)) reservation.consume('unknown', this.s.now());
         const error = scrubSecrets(failure.message, this.secretsOf(r.id));
-        if (error.startsWith(OUTCOME_UNKNOWN)) {
-          release = false;
-          RESERVED.set(out.fingerprint, 'unknown');
-        }
         this.s.tx(() => {
           trace('failed', error);
           // Résumé partagé (historique du projet, répliqué) : jamais la cause, qui peut citer l'application ou l'annuaire
@@ -959,8 +940,7 @@ export class MicrosoftService {
         throw new PosError(failure.code, error);
       }
       // Envoi abouti : l'accord est consommé quoi qu'il arrive à la trace (jamais un second envoi avec le même accord).
-      release = false;
-      RESERVED.set(out.fingerprint, 'sent');
+      reservation.consume('sent', this.s.now());
       this.s.tx(() => {
         trace('sent', null);
         this.recordSend(
@@ -974,11 +954,9 @@ export class MicrosoftService {
           p.meetingId,
         );
       });
-      // La trace « envoyé » est écrite : elle porte désormais le refus d'un second usage de cet accord.
-      RESERVED.delete(out.fingerprint);
       return this.sends({ projectId: p.projectId }).find((x) => x.id === id)!;
     } finally {
-      if (release) RESERVED.delete(out.fingerprint);
+      reservation.end();
     }
   }
 

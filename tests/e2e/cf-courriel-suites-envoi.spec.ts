@@ -28,12 +28,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   );
 }
 
-/** Un accord ne vaut que dans la minute de son aperçu (règle du produit) : pas d'aperçu dans les 15 dernières secondes. */
-async function awayFromMinuteEnd(): Promise<void> {
-  const seconds = new Date().getSeconds();
-  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
-}
-
 test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, ligne dans « Envois »', async () => {
   const mail = await startSimulatedMail();
   const s = sandbox();
@@ -72,7 +66,6 @@ test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, lig
     await expect(see).toBeDisabled();
     await card.getByLabel('Texte', { exact: true }).fill('Bonjour,\nle point d’étape est avancé à jeudi.');
     await expect(see).toBeEnabled();
-    await awayFromMinuteEnd();
     await see.click();
 
     // 2. Aperçu exact : destination, nombre de destinataires, taille, message tel qu'il sera remis.
@@ -102,7 +95,6 @@ test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, lig
     await card.getByLabel('Objet').fill('Point d’étape');
     await expect(card.getByLabel('Message exact')).toHaveCount(0);
     expect(mail.smtpLog).toEqual([]);
-    await awayFromMinuteEnd();
     await see.click();
     await expect(agree).not.toBeChecked();
     const shownAgain = await exact.evaluate((e) => e.textContent ?? '');
@@ -137,7 +129,6 @@ test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, lig
     await api(page, 'meetings.generateMinutes', { meetingId: meeting.id });
     await api(page, 'meetings.publishMinutes', { meetingId: meeting.id });
     const joined = { id: account.id, to: ['chloe@exemple.test'], subject: 'Compte rendu — Comité de suivi', body: 'Bonjour.', meetingId: meeting.id, minutes: { version: 1, format: 'html' } };
-    await awayFromMinuteEnd();
     const shownJoined = await api<{ fingerprint: string; attachment: { fileName: string } }>(page, 'connectors.mailPreviewSend', joined);
     await api(page, 'connectors.mailSend', { ...joined, fingerprint: shownJoined.fingerprint, consent: true });
     expect(shownJoined.attachment.fileName).toBe('CR-R-1-v1.html');

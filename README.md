@@ -58,5 +58,5 @@ revues et la coordination sont **archivés** depuis le 2026-12-15 (US-023) : ils
 
 - Fonctions essentielles sans serveur, sans cloud et sans modèle IA.
 - Aucune validation officielle ni décision métier prise à la place d'une personne.
-- La méthodologie Exempleville est un pack facultatif, jamais une règle du noyau.
+- La méthodologie d'une organisation est un pack facultatif, jamais une règle du noyau.
 - « Expression de besoin » n'est plus un livrable autonome : son contenu est dans la note de cadrage.
