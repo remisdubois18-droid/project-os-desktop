@@ -4,8 +4,8 @@ Décision D-485 (constat FDP-01, seconde moitié). Contrat : `src/core/contracts
 Dossier du projet et fiche d'identité : `FICHE_DOSSIER_PROJET.md`. Contenu de la copie : `POSPROJET.md`. Clé de secours : `WORKSPACE_KEY.md`.
 
 **État.** Tout projet rangé dans son propre dossier a sa clé et sa copie, déposée toute seule ; la Fiche projet en montre l'état. Un projet
-se **reprend** depuis ce dossier (« Reprendre un projet », plus bas). Le mot de passe d'un projet ouvre un dossier qui en a un, mais ne se
-choisit pas encore à l'écran, et la clé d'un projet ne se renouvelle pas encore : seconde demande du chantier `reprise-projet`.
+se **reprend** depuis ce dossier (« Reprendre un projet », plus bas). Son mot de passe et le
+changement de sa clé se règlent à l'écran (« Partager un projet », plus bas).
 
 ## À quoi cela sert
 
@@ -77,6 +77,25 @@ Chiffrement : AES-256-GCM. Dérivation : HKDF-SHA-256, 32 octets.
 
 **Renouvellement.** Clé neuve, `keyId` neuf, enveloppes refaites. Les clés d'avant sont enfermées par la neuve dans `previous` : les fichiers
 déjà déposés se lisent encore, sans être rechiffrés. Le mot de passe du projet est à redonner.
+
+## Partager un projet
+
+« Partager ce projet… », sur la carte « Dossier du projet ». Code : `keys.ts` (`setPassword`, `renew`), `deposit.ts` (`changeKey`).
+
+| Geste | Ce qui change | Ce que garde une personne qui avait l'ancien mot de passe |
+|---|---|---|
+| Choisir ou changer le mot de passe | la seule enveloppe `password` ; même règle que celui de l'Espace de travail | la clé du projet, si elle a gardé un ancien fichier de clé : elle ouvre aussi les copies à venir |
+| Retirer le mot de passe | cette enveloppe disparaît | la même chose |
+| « Changer la clé du projet » | clé neuve, enveloppes refaites, mot de passe nouveau ou aucun ; une copie fermée avec elle est faite tout de suite | les copies d'avant, qu'elle pouvait déjà lire ; aucune copie faite après |
+
+- Le mot de passe n'est ni gardé, ni écrit au Journal. Celui d'avant est refusé au changement de clé.
+- Les deux gestes ne commencent que si le dossier répond et porte le bon fichier de clé ; sinon rien ne change, et c'est dit.
+- La base est écrite d'abord, puis le fichier du dossier est remplacé d'un coup. Coupure entre les deux : le dossier garde l'ancien fichier et les
+  copies qu'il ouvre ; le nouveau est posé au passage suivant, et l'écran le dit (`sharing.waiting`). Coupure avant la nouvelle copie : celles
+  d'avant s'ouvrent avec le nouveau fichier de clé.
+- Les copies d'avant quittent le dossier à leur tour, quand trois plus récentes existent.
+- La clé des projets ne change pas : voir « Ancienne sauvegarde de l'Espace de travail », plus bas.
+- Les documents, comptes rendus et pièces du dossier restent lisibles par qui a accès au dossier. Aucun de ces gestes ne les protège.
 
 ## Un fichier chiffré
 
@@ -237,8 +256,8 @@ des documents restent sur l'autre poste, et sont notées comme telles pour que l
 **Qui tient le projet.** La fiche nomme l'Espace de travail. Reprendre le dossier d'un autre demande un motif, écrit au Journal et vu par l'autre s'il
 revient. À son contrôle suivant, le poste d'avant voit que la fiche a changé : il ne dépose plus, le dit, et garde tout ce qu'il a.
 
-**La clé reste la même** après une reprise : le poste d'avant peut donc encore lire les copies suivantes, s'il a accès au dossier. Le renouvellement
-de la clé l'en empêchera. L'enveloppe de secours devient celle du nouvel Espace de travail : la feuille de l'ancien n'ouvre plus ce fichier de clé.
+**La clé reste la même** après une reprise : le poste d'avant peut donc encore lire les copies suivantes, s'il a accès au dossier. « Changer la clé du projet »
+l'en empêche. L'enveloppe de secours devient celle du nouvel Espace de travail : la feuille de l'ancien n'ouvre plus ce fichier de clé.
 
 **Refusés** : projet à la corbeille, donné, prêté ou rendu ; copie abîmée, d'un autre dossier ou d'une autre clé ; postes de versions différentes,
 avec la version à installer et sur quel poste ; plus de 200 copies ou de 6 suites différentes : elles ne sont pas toutes regardées, et c'est dit.
@@ -284,7 +303,7 @@ puis posée. Un dossier absent est nommé et mis à jour à son retour.
   absent jusqu'à son retour.
 - **Ancienne sauvegarde de l'Espace de travail.** Qui en garde une, avec son mot de passe, a la clé des projets. Changer le mot de passe de
   l'Espace, renouveler sa clé ou celle d'un projet ne l'écarte pas des dossiers auxquels il a accès. Il faudra renouveler la clé des projets :
-  le format le permet (`projectsKeyId`), l'application ne sait pas encore le faire (chantier `reprise-projet`).
+  le format le permet (`projectsKeyId`), l'application ne sait pas encore le faire.
 - **Mot de passe du projet.** Qui le connaît, comme qui a une ancienne feuille et un ancien fichier de clé, a la clé : il peut fabriquer un fichier de clé au sceau juste, avec un autre mot de passe. La base ne
   le suit pas, mais le dit « plus récent » : le geste de reprise doit le rappeler. Il ne peut pas signer une copie à la place du poste.
 - **Copie lue sans base.** Avec la feuille ou le mot de passe seuls, rien ne prouve qui a signé : l'application montre le nom et le repère du

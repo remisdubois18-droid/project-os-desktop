@@ -137,7 +137,7 @@ const passwordAad = (h: Head, w: PasswordWrap): Buffer => bind('mot-de-passe', .
 
 async function scryptEnvelope(h: Head, key: Buffer, password: string | null): Promise<ProjectKeyFile['envelopes']['password']> {
   if (password === null) return null;
-  const problem = secretPasswordProblem(password, 'fichier');
+  const problem = secretPasswordProblem(password, 'projet');
   if (problem) throw new PosError('VALIDATION', problem);
   const salt = randomBytes(PASSWORD_SALT_BYTES);
   const wrap = { kdf: 'scrypt' as const, ...SCRYPT_COST, salt: salt.toString('base64') };

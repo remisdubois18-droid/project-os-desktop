@@ -7,9 +7,9 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, projectKeyFileName, setAsideKeyName, type FolderProof, type PendingProjectKey, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
+import { PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, PROJECT_KEY_REFUSALS, projectKeyFileName, setAsideKeyName, type FolderProof, type PendingProjectKey, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
 import { PosError } from '../../../core/contracts/errors';
-import type { ProjectFolderCause } from '../../../core/contracts/project-folder';
+import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { PROJECTS_KEY_META } from '../../workspace/project-keys';
 import { recoveryReference } from '../../workspace/recovery-file';
 import { readRecoveryKey, type RecoveryRecipient, type RecoverySecret } from '../../workspace/recovery-key';
@@ -17,7 +17,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import { base64Of, copyError, KEY_BYTES, sha256Hex } from './crypto';
-import { drawProjectKey, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, serializeKeyFile, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
+import { drawProjectKey, keyFileWithPassword, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, serializeKeyFile, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
 import { ProjectStore, type AppDir } from './store';
 
 interface KeyRow {
@@ -57,6 +57,8 @@ function openQuietly(file: ProjectKeyFile, projects: ProjectsKey | null, sheet: 
     return null;
   }
 }
+
+const UNCHANGED = 'Rien n’a changé.';
 
 const PROOF_REFUSALS = {
   needed: 'Il faut le mot de passe de ce projet, ou la feuille de secours de l’Espace de travail qui le tenait.',
@@ -255,27 +257,80 @@ export class ProjectKeys {
    * ouvrir ce qu'il contient. Dossier absent ou place déjà prise : la demande est notée, et reprise par `placePending`.
    */
   ensure(projectId: string): Promise<KeyPlacement> {
-    return this.exclusive(async () => {
-      const folder = this.access.row(projectId);
-      if (!folder) return { state: 'none' };
-      if (this.row(folder.folder_id)) return this.place(projectId);
-      const looked = await this.inFolder(folder, async (dir, name) => {
-        const found = await dir.small(name, PROJECT_KEY_MAX_BYTES);
-        const judged = found === null ? null : this.judge(found, identityOf(folder), null);
-        return judged === null || judged === 'wanted' || judged === 'ours' ? { state: 'none' } : { state: 'refused', refusal: judged };
-      });
-      if (looked.state !== 'none') {
-        await this.access.write(() => {
-          if (this.stillThere(folder)) this.asked(folder, looked.state === 'refused' ? looked.refusal : null);
-        });
-        return looked;
-      }
+    return this.exclusive(() => this.drawnAndPlaced(projectId));
+  }
+
+  private async drawnAndPlaced(projectId: string): Promise<KeyPlacement> {
+    const folder = this.access.row(projectId);
+    if (!folder) return { state: 'none' };
+    if (this.row(folder.folder_id)) return this.place(projectId);
+    const looked = await this.inFolder(folder, async (dir, name) => {
+      const found = await dir.small(name, PROJECT_KEY_MAX_BYTES);
+      const judged = found === null ? null : this.judge(found, identityOf(folder), null);
+      return judged === null || judged === 'wanted' || judged === 'ours' ? { state: 'none' } : { state: 'refused', refusal: judged };
+    });
+    if (looked.state !== 'none') {
       await this.access.write(() => {
-        if (this.stillThere(folder) && !this.row(folder.folder_id)) this.store(drawProjectKey(identityOf(folder), this.ensureProjectsKey(), recoveryReference(this.s.db)));
+        if (this.stillThere(folder)) this.asked(folder, looked.state === 'refused' ? looked.refusal : null);
+      });
+      return looked;
+    }
+    await this.access.write(() => {
+      if (this.stillThere(folder) && !this.row(folder.folder_id)) this.store(drawProjectKey(identityOf(folder), this.ensureProjectsKey(), recoveryReference(this.s.db)));
+    });
+    return this.place(projectId);
+  }
+
+  /* ------------------------------------------------------------------ Mot de passe du projet */
+
+  /** Mot de passe du projet choisi, changé ou retiré (`null`). La clé reste : qui avait l'ancien a pu la garder. */
+  setPassword(projectId: string, password: string | null): Promise<KeyPlacement> {
+    return this.remake(projectId, (file, ring) => keyFileWithPassword(file, ring, password));
+  }
+
+  /**
+   * « Changer la clé du projet » : les copies à venir ne s'ouvrent plus avec ce que d'autres ont pu garder. La clé d'avant est enfermée dans la
+   * nouvelle : les copies déjà là se lisent encore. Remettre le mot de passe d'avant rendrait l'accès à qui l'on écarte : refusé.
+   */
+  renew(projectId: string, password: string | null): Promise<KeyPlacement> {
+    return this.remake(projectId, async (file, ring) => {
+      if (password !== null && (await openWithPassword(file, password))) throw new PosError('VALIDATION', 'C’est le mot de passe d’avant : les personnes qui l’ont ouvriraient encore ce projet. Choisissez-en un autre.', { reason: 'samePassword' });
+      return renewProjectKey(file, ring, { projects: this.ensureProjectsKey(), sheet: recoveryReference(this.s.db), password });
+    });
+  }
+
+  /**
+   * Refait le fichier de clé, le garde dans la base, puis le pose. Commence seulement si le dossier répond et porte le bon fichier : sinon la
+   * personne croirait son geste fait. Le dossier perdu entre les deux garde le fichier d'avant, qui ouvre toujours ses copies ; le nouveau
+   * attend dans la base (`waiting`), posé au prochain passage.
+   */
+  private remake(projectId: string, change: (file: ProjectKeyFile, ring: ProjectKeyring) => Promise<ProjectKeyFile>): Promise<KeyPlacement> {
+    return this.exclusive(async () => {
+      const now = await this.drawnAndPlaced(projectId);
+      const folder = this.access.row(projectId);
+      const row = folder && this.row(folder.folder_id);
+      if (now.state === 'waiting') throw new PosError('CONFLICT', `${PROJECT_FOLDER_CAUSES[now.cause].message} ${UNCHANGED}`, { reason: 'waiting', cause: now.cause });
+      if (now.state === 'refused') throw new PosError('CONFLICT', `${PROJECT_KEY_REFUSALS[now.refusal]} ${UNCHANGED}`, { reason: 'keyRefused' });
+      if (!folder || !row) throw new PosError('NOT_FOUND', `Ce projet n’a pas de dossier à lui. ${UNCHANGED}`);
+      const { file, ring } = this.opened(row);
+      const made = await change(file, ring);
+      await this.access.write(() => {
+        // Pendant le calcul, la feuille de secours a pu changer, ou le projet quitter ce dossier.
+        if (!this.stillThere(folder) || this.row(folder.folder_id)?.key_file !== row.key_file) throw new PosError('CONFLICT', `Ce projet vient de changer. Recommencez. ${UNCHANGED}`);
+        this.store(made);
       });
       return this.place(projectId);
     });
   }
+
+  /** Ce que l'écran dit du partage, d'après la base seule. `waiting` : le dossier n'a pas encore le dernier fichier de clé. */
+  sharing(folderId: string): { password: boolean; waiting: boolean } {
+    const row = this.row(folderId);
+    const reading = row && parseKeyFile(row.key_file, identityOf(row));
+    return { password: reading?.kind === 'ok' && reading.file.envelopes.password !== null, waiting: row !== null && row.placed_sha256 !== sha256Hex(row.key_file) };
+  }
+
+  /* ------------------------------------------------------------------ Clé reprise ou remise */
 
   /**
    * La personne reprend le fichier de clé trouvé dans le dossier, plus récent que cette base (restaurée d'une sauvegarde plus ancienne), ou
