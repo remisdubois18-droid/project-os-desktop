@@ -36,7 +36,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'chercher-partout',
     title: 'Chercher partout',
     entry: 'shell:projects',
-    text: 'Le bouton « Rechercher ou demander » de la barre du haut, ou Ctrl + K, ouvre une fenêtre : écrivez ce que vous voulez faire (« ajouter une tâche ») pour y aller directement ou lire la fiche d’aide, ou ce que vous cherchez dans les projets, les éléments, les réunions et les commentaires. Si l’assistant IA est branché, la question peut lui être passée. Les éléments archivés et la corbeille se cherchent sous « Plus de critères », et un clic sur un résultat l’ouvre dans la partie « Projet ».',
+    text: 'Le bouton « Rechercher ou demander » en haut du menu, ou Ctrl + K, ouvre une fenêtre : écrivez ce que vous voulez faire (« ajouter une tâche ») pour y aller directement ou lire la fiche d’aide, ou ce que vous cherchez dans les projets, les éléments, les réunions et les commentaires. Si l’assistant IA est branché, la question peut lui être passée. Les éléments archivés et la corbeille se cherchent sous « Plus de critères », et un clic sur un résultat l’ouvre dans la partie « Projet ».',
   },
   {
     id: 'documents-projet',

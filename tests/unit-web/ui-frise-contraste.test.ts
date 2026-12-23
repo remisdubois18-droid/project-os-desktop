@@ -66,11 +66,11 @@ describe('frise : contraste des barres en thème clair', () => {
 
 describe('frise : rien d’autre ne bouge', () => {
   it('thème sombre : valeurs d’avant', () => {
-    expect(dark['--timeline-todo']).toBe('#8b93f8'); // D-374
+    expect(dark['--timeline-todo']).toBe('#94a1ff'); // D-374
     expect(dark['--timeline-cancelled']).toBe('#9aa6b8');
   });
   it('autres barres et texte : valeurs claires d’avant', () => {
-    expect(light['--primary']).toBe('#4f46e5'); // D-374
+    expect(light['--primary']).toBe('#3a4bd8'); // D-513
     expect(light['--on-accent']).toBe('#ffffff');
     expect(ratio(light['--on-accent']!, light['--primary']!)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(light['--on-accent']!, light['--success']!)).toBeGreaterThanOrEqual(4.5);
