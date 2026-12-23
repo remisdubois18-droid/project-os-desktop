@@ -412,6 +412,26 @@ function ScheduleState({ data }: { data: ScheduleView }) {
   );
 }
 
+/** La question qu'on vient poser à cette page, répondue en tête (D-518) : de quand date la dernière sauvegarde, et la prochaine est-elle programmée ? */
+export function LastBackupLine({ lastSuccessAt, stale, configured }: { lastSuccessAt: string | null; stale: boolean; configured: boolean }) {
+  return (
+    <p className={lastSuccessAt === null || stale ? 'backup-last is-due' : 'backup-last'} data-testid="backup-last">
+      <strong>{lastSuccessAt === null ? 'Aucune sauvegarde pour le moment' : `Dernière sauvegarde ${sinceWords(lastSuccessAt)}`}</strong>
+      <span>
+        {lastSuccessAt !== null && `${formatDateTime(lastSuccessAt)} · `}
+        {configured ? 'Sauvegarde programmée active' : 'Aucune sauvegarde programmée'}
+      </span>
+    </p>
+  );
+}
+
+function LastBackup() {
+  const freshness = useQuery(() => call('backup.freshness'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
+  if (freshness.failed) return <ErrorBanner error={freshness.error} title="La date de la dernière sauvegarde n’a pas pu être lue" />;
+  const { data } = freshness;
+  return data ? <LastBackupLine lastSuccessAt={data.lastSuccessAt} stale={data.stale} configured={data.configured} /> : null;
+}
+
 /** Copies de sécurité d'avant mise à jour gardées après une mise à jour réussie (`BEFORE_UPDATE_KEEP` du module de sauvegarde). */
 const BEFORE_UPDATE_KEEP = 3;
 
@@ -625,6 +645,7 @@ export function BackupPage() {
         </div>
       </header>
 
+      <LastBackup />
       {running && <OperationProgress key={busy ?? progress?.startedAt} label={busy ?? progress?.phase ?? 'Opération en cours'} progress={progress} />}
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
 
