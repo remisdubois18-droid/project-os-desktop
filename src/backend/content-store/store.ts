@@ -83,10 +83,10 @@ import { removeTreeSync } from '../util/files';
 import { closeSync as closeSource, fstatSync as statSource, openSync as openSource, readAsync as readSource } from '../util/fs';
 import { sha256File } from '../util/hash';
 import { attachKeptSource, keptPath, type KeptReader, type KeptSource } from '../util/kept-files';
-import { LENT_PREFIX, PrivateDir } from '../util/private-dir';
+import { LENT_PREFIX, PrivateDir, removeWhatCan } from '../util/private-dir';
 import { releaseBlock } from '../util/sealed-blocks';
 import type { ContentsKey } from '../workspace/contents-key';
-import { isAltered, isUnreadable, UNREADABLE, type KeptContents } from '../workspace/kept-contents';
+import { isAltered, UNREADABLE, type KeptContents } from '../workspace/kept-contents';
 import { CONTENTS_DIR_NAME, isReservedFilesEntry, isShortNameAlias, isUnderContentsDir, resolvedFilesSegment, SEALED_CONTENT_SUFFIX, workspacePaths } from '../workspace/layout';
 import { bufferBytes, sealStored, sourceBytes, STORED_BLOCK_BYTES, storedError, storedName, StoredReader } from './sealed-content';
 
@@ -369,6 +369,16 @@ function* sealedBlocks(key: ContentsKey, path: string, sha256: string): Generato
   }
 }
 
+/** `blocks`, en notant si c'est leur lecture qui a échoué. */
+function* noting(blocks: Iterable<Buffer>, read: { failed: boolean }): Generator<Buffer, void> {
+  try {
+    yield* blocks;
+  } catch (e) {
+    read.failed = true;
+    throw e;
+  }
+}
+
 function* clearBlocks(path: string): Generator<Buffer, void> {
   const fd = openSync(path, READ_NOFOLLOW);
   try {
@@ -418,6 +428,8 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
   private readonly root: string;
   private readonly stationDirs: Set<string>;
   private readonly lent = new PrivateDir(LENT_PREFIX, 'Lecture d’un fichier gardé', 'des copies');
+  /** Copies prêtées qu'un autre programme retenait à la fin de leur usage. */
+  private readonly retained = new Set<string>();
   /** Copies confiées au logiciel du poste, et leurs attributs quand elles l'ont été. */
   private readonly toOpen = new Map<string, { path: string; stamp: string | null }>();
   /** Clé lue une fois : une sauvegarde en cours finit sur ce magasin, même si la base est fermée entre-temps. */
@@ -743,10 +755,12 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
         const copy = resolve(own, ...rel.split('/'));
         if (!copy.startsWith(own + sep)) throw new PosError('WORKSPACE_INVALID', 'Le chemin d’un fichier de l’espace sort de son dossier : il n’est pas lu.', { path: rel });
         fs.mkdirSync(dirname(copy), { recursive: true, mode: 0o700 });
+        // Une lecture qui échoue écarte ce contenu ; une écriture qui échoue arrête tout.
+        const read = { failed: false };
         try {
-          await writeBlocks(this.blocks(sha256), copy, LENT_MODE);
+          await writeBlocks(noting(this.blocks(sha256), read), copy, LENT_MODE);
         } catch (e) {
-          if (!isAltered(e) && !isUnreadable(e) && !(PosError.is(e) && e.code === 'NOT_FOUND')) throw e;
+          if (!read.failed) throw e;
           removeTemporary(copy);
           unread.push(rel);
         }
@@ -757,6 +771,7 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
 
   /** `prepare` pose des copies en clair dans un dossier neuf, puis rend l'usage à en faire. Le dossier part ensuite, quoi qu'il arrive. */
   private async lending<T>(prepare: (own: string) => Promise<() => Promise<T>>): Promise<T> {
+    for (const left of this.retained) if (removeWhatCan(left)) this.retained.delete(left);
     let own: string | null = null;
     try {
       let use: () => Promise<T>;
@@ -769,8 +784,8 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
       this.lent.assertOpen();
       return await use();
     } finally {
-      // Retenue par un autre programme : elle part avec le dossier privé, à la fermeture ou au lancement suivant.
-      if (own !== null) removeTemporary(own);
+      // Retenue par un autre programme : elle part au prêt suivant, à la fermeture ou au lancement suivant.
+      if (own !== null && !removeWhatCan(own)) this.retained.add(own);
     }
   }
 

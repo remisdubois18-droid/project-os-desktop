@@ -35,6 +35,8 @@ export interface CopyDocuments {
   to: string;
   /** Retour dans l'Espace de travail : `to` y est, n'est pas contrôlé, et chaque version doit y être au contenu de la base. */
   home: boolean;
+  /** Le dossier en usage est un dossier commun, que la personne quitte : il peut être débranché, ou remplacé par un autre. */
+  leaves: boolean;
   /** Dossiers que la base connaît : le nouveau dossier peut déjà les contenir. */
   known: readonly string[];
   /** Versions enregistrées de documents et de modèles : chemin sous la racine, empreinte de la base. */
@@ -415,7 +417,7 @@ class FolderCopy {
   /**
    * Lecteur débranché avant le changement : le dossier quitté est absent, ou vide, et rien ne serait refusé. S'il ne montre aucune des
    * versions enregistrées, lue ou refusée, c'est lui l'élément refusé (`rel` vide). Une version gardée par l'Espace de travail n'a pas à s'y
-   * trouver : si elles le sont toutes, un dossier sans aucun fichier est refusé quand il devrait avoir des copies de travail.
+   * trouver : si elles le sont toutes, ce sont les copies de travail qu'un dossier commun doit montrer.
    */
   private answersForAll(files: readonly string[]): void {
     const refused = [...this.refused.values()];
@@ -423,7 +425,7 @@ class FolderCopy {
     const { lent } = this.asked;
     const kept = new Set([...this.lent, ...(lent?.unread ?? [])]);
     let expected = new Set([...this.versions.keys()].filter((rel) => !kept.has(rel)));
-    if (expected.size === 0 && files.length === 0) expected = new Set(this.asked.working);
+    if (expected.size === 0 && this.asked.leaves) expected = new Set(this.asked.working);
     if (expected.size === 0 || files.some((rel) => expected.has(rel)) || [...expected].some(shown)) return;
     this.refused.set('old:', { side: 'old', rel: '', cause: 'unreadable', directory: true });
   }
