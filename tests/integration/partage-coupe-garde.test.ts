@@ -121,9 +121,9 @@ describe('aucun accès direct', () => {
     expect((await ecran('backup.inspect', { path: sauvegarde, password: MOT_DE_PASSE })).sharedDocuments).toBeGreaterThan(0);
     const restauree = await ecran('backup.restore', { path: sauvegarde, password: MOT_DE_PASSE, directory: join(s.root, 'workspaces', 'Restauré') });
     expect(restauree.documents).toMatchObject({ problems: 0 });
-    expect(restauree.documents.present).toBeGreaterThan(0);
+    expect(restauree.documents!.present).toBeGreaterThan(0);
     const rejeu = await ecran('backup.diagnoseDocuments', undefined);
-    expect(rejeu).toMatchObject({ folder: 'reachable', documents: { problems: 0, present: restauree.documents.present } });
+    expect(rejeu).toMatchObject({ folder: 'reachable', documents: { problems: 0, present: restauree.documents!.present } });
     const exporte = await ecran('backup.exportProjectDossier', { projectId: p.projectId, destination: join(serveur, 'École.posdossier'), password: MOT_DE_PASSE });
     expect(exporte.counts).toMatchObject({ missing: 0, altered: 0, unverified: 0 });
     expect(exporte.counts.pieces).toBeGreaterThan(0);
