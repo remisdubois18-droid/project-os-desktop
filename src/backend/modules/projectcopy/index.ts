@@ -64,6 +64,9 @@ function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof Projectco
     'projectcopy.adoptKey': (p) => outside().answer(p.projectId, copies().adoptKey(p.projectId)),
     'projectcopy.restoreKey': (p) => outside().answer(p.projectId, copies().restoreKey(p.projectId)),
     'projectcopy.clearFormer': (p) => awayFromQueue(() => outside().clearFormer(p.projectId)),
+    // Attendus jusqu'au bout : la personne donnera ce mot de passe, elle doit savoir s'il est en place.
+    'projectcopy.setPassword': (p) => awayFromQueue(() => outside().setPassword(p.projectId, p.password)),
+    'projectcopy.changeKey': (p) => awayFromQueue(() => outside().changeKey(p.projectId, p.password)),
     'projectcopy.look': (p) => takeOverOf(ctx.requireSession(), ctx).look(p.folderPath),
     'projectcopy.open': (p) => takeOverOf(ctx.requireSession(), ctx).open(p),
     'projectcopy.take': (p) => {

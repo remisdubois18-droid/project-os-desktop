@@ -574,6 +574,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - « Ouvrir le projet d’un dossier… », à l’accueil et dans Projets : sur un nouvel ordinateur, un second poste ou chez un collègue, le dossier
   du projet et la feuille de secours suffisent à le retrouver. S’il a changé des deux côtés, vous comparez et choisissez ; l’autre suite est gardée,
   jusqu’à ce que vous supprimiez définitivement quelque chose dans ce projet (l’écran prévient).
+- « Partager ce projet… », dans la Fiche projet : un mot de passe permet à un collègue qui a accès au dossier d’ouvrir le projet chez lui.
+  « Changer la clé du projet » empêche une personne qui l’a eu d’ouvrir les copies suivantes.
 - Gros projets : le Kanban et la Liste s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez, ou avec « Afficher plus ».
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
 - Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.
@@ -583,6 +585,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.
 - Pièces jointes : Project OS en garde l’original dans l’Espace de travail, pour pouvoir le remettre. Cet original est maintenant chiffré,
   et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
+- La clé de secours imprimée ouvre aussi les sauvegardes faites après sa création, même sur un ordinateur neuf. Gardez la feuille loin
+  des sauvegardes : qui trouve les deux peut tout lire.
 
 ## 0.9.0
 
