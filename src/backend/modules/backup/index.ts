@@ -496,9 +496,8 @@ export const backupModule: BackendModule = {
           }
           const r = await exportData(s, target, ctl, p.privacy, p.password !== undefined ? { password: p.password } : null);
           recordAfterCopy(ctx, s, 'data.exported', {
-            // Export en clair : le Journal n'indique pas où trouver
-            // le fichier lisible (nom seul ; relecture SAV-1, demande D-8 à SEC pour le reste du Journal).
-            ...(r.encrypted ? { path: r.path } : {}),
+            // Nom seul : en clair, le Journal ne dit pas où trouver le fichier lisible (relecture SAV-1, demande D-8 à SEC) ; vers un
+            // serveur, l'export est d'abord fini dans un dossier provisoire du poste, dont le chemin ne veut rien dire (D-490).
             fileName: basename(r.path),
             counts: r.counts,
             // REV-DE-2 : forme de l'export tracée dans les deux cas.

@@ -269,6 +269,7 @@ function adviceOf(r: RefusedElement, x: string, note: AdviceNote): string {
 
 /** Texte d'un élément refusé de l'ancien dossier. */
 function oldAdviceOf(r: RefusedElement, x: string): string {
+  if (r.rel === '') return `${x} est introuvable ou vide (lecteur réseau déconnecté, dossier déplacé ou supprimé ?). Rétablissez l’accès, puis recommencez. Si vous changez quand même, ses documents ne seront pas copiés.`;
   if (r.cause === 'otherName') return `${x} a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a pas copié. Retirez l’autre nom, puis recommencez.`;
   if (r.cause === 'link') return `${x} est un lien : Project OS ne le suit pas et ne l’a pas copié. ${BACK}`;
   if (r.cause === 'elsewhere') return `${x} ne mène pas à l’endroit attendu : Project OS ne l’a pas lu. ${BACK}`;
@@ -304,6 +305,7 @@ const factsOf = ({ versions, working }: Recorded): string => JSON.stringify([[..
 
 /** Libellé sans identifiant ni chemin : le dossier du document ou du modèle (`mountLabelOf`), suivi au besoin de ce que c'est. */
 function labelOf(db: Db, { versions, working }: Recorded, r: Pick<RefusedElement, 'rel' | 'directory'>): string {
+  if (r.rel === '') return 'Le dossier actuel des documents';
   const parts = r.rel.split('/');
   const base = mountLabelOf(db, 'documents', `${DOCUMENTS_DIR}/${r.rel}`);
   if (parts.length === 1 && r.directory === false) return 'Un fichier du dossier des documents';

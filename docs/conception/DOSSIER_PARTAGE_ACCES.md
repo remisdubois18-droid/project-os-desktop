@@ -171,9 +171,12 @@ depuis la base, sans dire qu'un fichier manque (règle 3).
   Pendant cette attente l'Espace de travail ne se verrouille pas. S'il est fermé ou changé, l'appel est refusé avant d'avoir commencé.
 - **Changement du dossier des documents** : la copie entière est menée par le programme à part, élément par élément. Un serveur muet
   l'arrête, l'ancien dossier reste en usage, et rien n'est à moitié changé. Un serveur coupé net aussi : avant de dire un fichier
-  « illisible », le programme relit le dossier entier, et s'arrête s'il ne répond plus.
+  « illisible », le programme relit le dossier entier, et s'arrête s'il ne répond plus, ou si un autre
+  dossier a pris sa place. Un dossier déjà introuvable, ou vide, au moment d'en changer est dit à la personne : « Changer quand même »
+  reste possible, car il est peut-être perdu pour de bon.
 - **Restent directs, après un essai de 5 s au plus** (`WAYS`, `probe`) : sauvegardes et dossiers de projet exportés, qui prendraient deux fois
-  leur place sur le poste ; fichiers des connecteurs ; dossiers parcourus par un import ; modèle d'IA locale. Un serveur qui se tait
+  leur place sur le poste ; fichiers des connecteurs, quand on les choisit (leur lecture ensuite n'est précédée d'aucun
+  essai) ; dossiers parcourus par un import ; modèle d'IA locale. Un serveur qui se tait
   **pendant** l'un de ces gestes peut encore figer l'application.
 
 ## Opérations en plusieurs étapes

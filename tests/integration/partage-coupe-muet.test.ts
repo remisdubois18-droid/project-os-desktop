@@ -1,5 +1,5 @@
 /**
- * Serveur muet qui ne revient jamais (D-490), sans réseau : tout ce qui n'est pas sur ce serveur répond en moins d'une seconde, et
+ * Serveur muet qui ne revient jamais (D-490), sans réseau : tout ce qui n'est pas sur ce serveur répond sans l'attendre, et
  * l'application se ferme. Les accès encore directs (documents : ouvrir, écrire) sont l'objet des ordres 3 et 4, pas de cet essai.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -42,34 +42,30 @@ afterEach(() => {
   Object.assign(SHARED_FOLDER_RULES, rules);
 });
 
-const rapide = async <T>(geste: string, work: () => Promise<T>): Promise<T> => {
-  const debut = Date.now();
-  const r = await work();
-  expect(Date.now() - debut, geste).toBeLessThan(1_000);
-  return r;
-};
+/** Le serveur garde le silence une minute : un geste qui l'attendrait ne finirait pas dans le temps de l'essai. Rien n'est chronométré. */
+const SILENCE = { probeMs: 60_000, gestureMs: 60_000, chunkMs: 60_000, batchMs: 60_000, realPathMs: 60_000, callMs: 60_000, glanceMs: 60_000, beforeBatchMs: 60_000 };
 
 it('liste des projets, notes d’une réunion, fiche d’un autre projet : tout de suite, pendant que le dossier attend', async () => {
-  Object.assign(SHARED_FOLDER_RULES, { reachableForMs: 0 });
+  Object.assign(SHARED_FOLDER_RULES, SILENCE, { reachableForMs: 0 });
   partage.muet = true;
   const attend = app.call('projectfolder.state', { projectId: project, retry: true });
-  await rapide('liste des projets', () => app.call('projects.list'));
+  await app.call('projects.list');
   for (const projectId of [other, project]) {
-    const { meeting } = await rapide('nouvelle réunion', () => app.call('meetings.schedule', { projectId, title: 'Point', date: '2026-12-22' }));
-    const lu = await rapide('notes', () => app.call('meetings.updateNotes', { meetingId: meeting.id, generalNotes: 'Prises pendant la coupure' }));
+    const { meeting } = await app.call('meetings.schedule', { projectId, title: 'Point', date: '2026-12-22' });
+    const lu = await app.call('meetings.updateNotes', { meetingId: meeting.id, generalNotes: 'Prises pendant la coupure' });
     expect(lu.meeting.id).toBe(meeting.id);
-    await rapide('projet', () => app.call('projects.get', { id: projectId }));
+    await app.call('projects.get', { id: projectId });
   }
   sharedFolders.stopAll();
   expect(await attend).toMatchObject({ status: 'unreachable' });
 });
 
 it('fermeture de l’application : sans attendre le serveur', async () => {
-  Object.assign(SHARED_FOLDER_RULES, { reachableForMs: 0 });
+  Object.assign(SHARED_FOLDER_RULES, SILENCE, { reachableForMs: 0 });
   partage.muet = true;
   const attend = app.call('projectfolder.state', { projectId: project, retry: true }).catch(() => null);
-  await rapide('fermer l’espace', () => app.call('workspace.close'));
-  await rapide('quitter', async () => app.dispose());
+  await app.call('workspace.close');
+  app.dispose();
   sharedFolders.stopAll();
   await attend;
 });
@@ -79,11 +75,13 @@ it('clé d’un projet : le serveur se tait à chaque étape, l’application r�
   const cles = () => partage.gestes.filter((g) => ['readSmallFile', 'writeSmallFile'].includes(g));
   // Silence dès la lecture, puis à l'écriture seulement.
   for (const muetA of ['readSmallFile', 'writeSmallFile'] as const) {
-    Object.assign(SHARED_FOLDER_RULES, { gestureMs: 300, unreachableForMs: 0, reachableForMs: 0 });
+    Object.assign(SHARED_FOLDER_RULES, { gestureMs: 1_500, unreachableForMs: 0, reachableForMs: 0 });
     partage.gestes.length = 0;
     partage.muetA = muetA;
-    const attend = keys.ensure(project);
-    await rapide('liste des projets', () => app.call('projects.list'));
+    let finie = false;
+    const attend = keys.ensure(project).finally(() => (finie = true));
+    await app.call('projects.list');
+    expect(finie).toBe(false);
     expect(await attend).toEqual({ state: 'waiting', cause: 'noAnswer' });
     expect(cles().at(-1)).toBe(muetA);
     expect(keys.pending()).toMatchObject([{ projectId: project, refusal: null }]);
