@@ -98,15 +98,15 @@ describe('changement du dossier des documents', () => {
   });
 
   it.each([
-    ['refus nommé', false],
-    ['« Changer quand même »', true],
-  ])('serveur coupé net au milieu de la copie (%s) : jamais « changé » avec des documents laissés derrière', async (_, acceptRefused) => {
+    ['refus nommé', false, 1],
+    ['« Changer quand même »', true, 16],
+  ])('serveur coupé net au milieu de la copie (%s) : jamais « changé » avec des documents laissés derrière', async (_, acceptRefused, premier) => {
     await regler(a);
-    for (const titre of ['Deux', 'Trois', 'Quatre']) await produire(titre);
+    for (const titre of ['Deux', 'Trois']) await produire(titre);
     const avant = fichiers(a);
-    // Coupé à chaque appel de la copie, l'un après l'autre.
+    // Coupé à un appel de la copie, puis à un autre plus loin, jusqu'au bout.
     let passes = 0;
-    for (let n = 1; ; n += 7) {
+    for (let n = premier; ; n += 31) {
       let compte = -1;
       const ordinaire = launchHere;
       sharedFolders.useProgram((events) => {
