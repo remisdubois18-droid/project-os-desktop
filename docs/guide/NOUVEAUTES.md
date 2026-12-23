@@ -584,7 +584,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   autre projet, « Choisir le projet à lire… » demande un nouvel accord, qui remplace le précédent. Un accord déjà donné sur tout l’espace ou
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.
 - Pièces jointes : Project OS en garde l’original dans l’Espace de travail, pour pouvoir le remettre. Cet original est maintenant chiffré,
-  et son nom de fichier ne dit plus rien. Les originaux déjà là seront chiffrés par une mise à jour suivante.
+  et son nom de fichier ne dit plus rien.
 - Documents : chaque nouvelle version et chaque nouveau modèle sont maintenant chiffrés dans l’Espace de travail. Le document en cours s’ouvre
   toujours avec Word. Avec un dossier des documents commun, les versions rangées dans ce dossier restent lisibles par tous ceux qui y ont accès.
 - Les sections OneNote reçues et les classeurs exportés en Excel binaire (XLSB) sont traités à part, comme les PDF : ni réseau,
@@ -595,6 +595,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Un dossier à moitié copié n’est jamais utilisé : l’ancien reste en place. S’il est introuvable, Project OS le demande avant d’en changer.
 - Enregistrement coupé sur un dossier partagé : il est aussi remis en ordre sur les serveurs qui changent la date de leurs dossiers.
   En attendant, le document se lit et s’exporte toujours.
+- Les originaux, anciennes versions et modèles déjà gardés dans l’Espace de travail sont chiffrés à leur tour, tout seuls, après l’ouverture.
+  Vous pouvez travailler ou fermer pendant ce temps. Le Journal dit combien de fichiers l’ont été.
+- Page Sauvegarde, sous « Autres gestes » : « Fichiers gardés sans usage » montre les fichiers chiffrés que plus rien ne cite. Project OS ne les
+  supprime jamais seul : vous le faites avec « Supprimer… ».
 
 ## 0.9.0
 
