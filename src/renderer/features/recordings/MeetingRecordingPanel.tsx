@@ -37,7 +37,8 @@ interface Live {
   seq: number;
   chain: Promise<void>;
   lifecycle: ReturnType<typeof captureLifecycle>;
-  finishing: boolean;
+  /** Fin demandée par la personne : garder, ou abandonner. */
+  finishing: 'keep' | 'drop' | null;
 }
 
 /**
@@ -82,7 +83,9 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
   const { meetingId } = ctx;
   const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const live = useRef<Live | null>(null);
-  const [running, setRunning] = useState<{ paused: boolean; stopped: boolean; bytes: number; startedMs: number; activeMs: number; maxBytes: number; maxSeconds: number; source: CaptureAudioSource } | null>(null);
+  /** Dernière capture finie ici : jamais montrée « restée ouverte » d'après un état lu avant sa fin. */
+  const ended = useRef<string | null>(null);
+  const [running, setRunning] = useState<{ paused: boolean; stopped: boolean; bytes: number; startedMs: number; activeMs: number; maxBytes: number; maxSeconds: number; source: CaptureAudioSource; ending?: 'keep' | 'drop' } | null>(null);
   // Son du poste coupé pendant une capture mêlée : le micro continue (rd-0e).
   const [systemLost, setSystemLost] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -129,7 +132,8 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
     const l = live.current;
     const c = state.data?.captures.find((x) => x.id === l?.captureId);
     // « interrupted » pour la capture vivante : fin en cours côté espace (écrivain déjà retiré) ; l'état final suit.
-    if (!l || !c || c.status === 'active' || c.status === 'paused' || c.status === 'interrupted') return;
+    // Fin demandée ici (`finishing`) : `finish` en dit l'issue.
+    if (!l || l.finishing || !c || c.status === 'active' || c.status === 'paused' || c.status === 'interrupted') return;
     l.lifecycle.dispose();
     l.recorder.ondataavailable = null;
     if (l.recorder.state !== 'inactive') l.recorder.stop();
@@ -149,6 +153,11 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
       }
     });
     l.chain.catch(async (e: unknown) => {
+      // Dernier morceau refusé pendant la fin : le reste est gardé, `finish` rend le micro et dit l'issue.
+      if (l.finishing) {
+        if (l.finishing === 'keep') setError(toApiError(new Error('La toute fin de l’enregistrement n’a pas pu être écrite : quelques secondes peuvent manquer.')));
+        return;
+      }
       // Refus (accord retiré, durée atteinte…) : le micro est libéré, la cause affichée (note de la capture si l'espace
       // l'a terminée, LM3-2).
       l.lifecycle.dispose();
@@ -203,7 +212,7 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
       const stream = media.stream;
       try {
         const recorder = new MediaRecorder(stream, { mimeType: type.recorder });
-        const l: Live = { captureId: started.id, recorder, media, seq: 0, chain: Promise.resolve(), finishing: false,
+        const l: Live = { captureId: started.id, recorder, media, seq: 0, chain: Promise.resolve(), finishing: null,
           lifecycle: captureLifecycle(recorder, () => {
             release(l);
             if (live.current !== l) return;
@@ -268,21 +277,28 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
     act(async () => {
       const l = live.current;
       if (!l || l.finishing) return;
-      l.finishing = true;
-      await l.lifecycle.stop();
-      l.lifecycle.dispose();
-      release(l);
-      live.current = null;
-      setRunning(null);
-      await l.chain.catch(() => undefined);
-      if (keep) await call('recordings.stopCapture', { captureId: l.captureId });
-      else await call('recordings.abortCapture', { captureId: l.captureId });
+      l.finishing = keep ? 'keep' : 'drop';
+      // Affiché jusqu'à la réponse de l'espace : ranger un long enregistrement dure, et il n'est gardé qu'ensuite.
+      setRunning((x) => (x ? { ...x, ending: keep ? 'keep' : 'drop' } : x));
+      try {
+        await l.lifecycle.stop();
+        l.lifecycle.dispose();
+        release(l);
+        await l.chain.catch(() => undefined);
+        if (keep) await call('recordings.stopCapture', { captureId: l.captureId });
+        else await call('recordings.abortCapture', { captureId: l.captureId });
+        ended.current = l.captureId;
+      } finally {
+        live.current = null;
+        setRunning(null);
+      }
     });
 
   if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;
   const s = state.data;
-  const orphans = s.captures.filter((c) => (c.status === 'active' || c.status === 'paused') && c.id !== live.current?.captureId);
-  const interrupted = s.captures.filter((c) => c.status === 'interrupted');
+  const others = s.captures.filter((c) => c.id !== live.current?.captureId && c.id !== ended.current);
+  const orphans = others.filter((c) => c.status === 'active' || c.status === 'paused');
+  const interrupted = others.filter((c) => c.status === 'interrupted');
   const seconds = running ? Math.round((running.activeMs + (running.paused || running.stopped ? 0 : now - running.startedMs)) / 1000) : 0;
   const readOnly = ctx.project.project.status !== 'active';
   const canStart = (!!s.recordingConsent || !!integrated?.ready) && ctx.editable && !readOnly && !running && !busy;
@@ -313,7 +329,11 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
           </>
         )}
       </p>
-      {running ? (
+      {running?.ending ? (
+        <div className="recordings-live recordings-live-paused" role="status" aria-live="polite" data-capture="fin">
+          <strong>{running.ending === 'keep' ? 'Micro coupé. Le son est en train d’être gardé…' : 'Micro coupé. L’enregistrement est en train d’être abandonné…'}</strong>
+        </div>
+      ) : running ? (
         <div className={running.paused ? 'recordings-live recordings-live-paused' : 'recordings-live'} role="status" aria-live="polite" data-capture={running.stopped ? 'interrompue' : running.paused ? 'pause' : 'en-cours'}>
           <strong>{running.stopped ? 'Capture interrompue (micro fermé)' : running.paused ? <><Sign kind="paused" /> Capture en pause (micro coupé)</> : <><Sign kind="recording" /> Enregistrement en cours</>}</strong>
           {running.source === 'microphone+system' && <span data-capture-with-system> (micro et son du poste)</span>} — {clock(seconds)} — {Math.ceil(running.bytes / 1024)} Ko écrits
