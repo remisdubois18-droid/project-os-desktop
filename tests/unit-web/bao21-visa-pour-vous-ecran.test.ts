@@ -70,11 +70,11 @@ describe('chargeur : genres lus', () => {
 describe('textes des lignes de visa', () => {
   const line = (o: Partial<ActivityLine>): ActivityLine => ({ key: 'k', kind: 'visa_given', projectId: 'p1', projectName: 'Alpha', itemId: 'doc-1', ref: 'N-1', title: 'Cahier', at: '2026-11-27T09:00:00.000Z', seq: 3, by: 'Paul', ...o });
   it('visa posé, visa changé : la version et le visa sont écrits', () => {
-    expect(activityLineMeta(line({ kind: 'visa_given', by: 'Lucie', verdict: 'favorable_with_reserves', version: 2 }), 'hier')).toBe('Lucie a posé son visa sur la version 2 : Favorable avec réserves · Alpha · hier');
-    expect(activityLineMeta(line({ kind: 'visa_changed', by: 'Lucie', verdict: 'unfavorable', version: 2 }), 'hier')).toBe('Lucie a changé son visa sur la version 2 : Défavorable · Alpha · hier');
-    expect(activityLineMeta(line({ kind: 'visa_given', by: null, verdict: 'favorable' }), 'hier')).toBe('Une personne a posé son visa : Favorable · Alpha · hier');
-    expect(activityLineMeta(line({ kind: 'visa_given', by: 'Marc', receivedFrom: 'Lucie', verdict: 'favorable', version: 2 }), 'hier')).toBe('Marc a inscrit le visa reçu de Lucie sur la version 2 : Favorable · Alpha · hier');
-    expect(activityLineMeta(line({ kind: 'visa_changed', by: 'Marc', receivedFrom: 'Lucie', verdict: 'unfavorable', version: 2 }), 'hier')).toBe('Marc a changé le visa reçu de Lucie sur la version 2 : Défavorable · Alpha · hier');
+    expect(activityLineMeta(line({ kind: 'visa_given', by: 'Lucie', verdict: 'favorable_with_reserves', version: 2 }), 'hier')).toBe('Lucie a posé son visa sur la version 2 : Favorable avec réserves · hier');
+    expect(activityLineMeta(line({ kind: 'visa_changed', by: 'Lucie', verdict: 'unfavorable', version: 2 }), 'hier')).toBe('Lucie a changé son visa sur la version 2 : Défavorable · hier');
+    expect(activityLineMeta(line({ kind: 'visa_given', by: null, verdict: 'favorable' }), 'hier')).toBe('Une personne a posé son visa : Favorable · hier');
+    expect(activityLineMeta(line({ kind: 'visa_given', by: 'Marc', receivedFrom: 'Lucie', verdict: 'favorable', version: 2 }), 'hier')).toBe('Marc a inscrit le visa reçu de Lucie sur la version 2 : Favorable · hier');
+    expect(activityLineMeta(line({ kind: 'visa_changed', by: 'Marc', receivedFrom: 'Lucie', verdict: 'unfavorable', version: 2 }), 'hier')).toBe('Marc a changé le visa reçu de Lucie sur la version 2 : Défavorable · hier');
   });
 
   it('la ligne ouvre la fiche du document ; la note d’horizon cite les visas', () => {
