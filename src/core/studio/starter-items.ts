@@ -27,6 +27,7 @@ import {
 import { conditionFields } from '../domain/conditions';
 import { applyFormulas } from '../domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired } from '../domain/fields';
+import { dependentIssues } from '../domain/field-rules';
 import { evaluateRules } from '../domain/rules';
 import { resolveMeetingsConfig } from '../meetings/config';
 
@@ -290,7 +291,9 @@ function itemIssues(def: MethodDefinition, item: StarterItemDef, path: string): 
   for (const i of initial.issues) issues.push({ path: `${path}.${i.path ?? 'fields'}`, message: `« ${item.title} » : ${i.message}` });
   const values = applyFormulas(type.fields, initial.values, item.title);
   const asked = new Set(starterFieldsToAsk(def, item).map((f) => f.key));
-  for (const i of missingRequired(type.fields.filter((f) => !asked.has(f.key)), values)) {
+  const initialState = (type.workflow ? def.workflows.find((w) => w.key === type.workflow) : undefined)?.initial ?? null;
+  const missing = missingRequired(type.fields, values, { title: item.title, state: initialState }).filter((i) => !asked.has(i.path!.slice('fields.'.length)));
+  for (const i of [...missing, ...dependentIssues(type.fields, values, Object.keys(raw))]) {
     issues.push({ path: `${path}.${i.path ?? 'fields'}`, message: `« ${item.title} » : ${i.message} Donnez une valeur d’exemple, ou retirez l’élément.` });
   }
   if (issues.length) return issues;

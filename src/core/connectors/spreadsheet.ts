@@ -44,7 +44,9 @@ import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { applyFormulas } from '../domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../domain/fields';
+import { dependentIssues } from '../domain/field-rules';
 import { findState, findWorkflow } from '../domain/method-model';
+import { decideTransition } from '../domain/item-decisions';
 import { evaluateRules } from '../domain/rules';
 import { linkedResolver, type LinkedLink, type LinkedResolver } from '../domain/conditions';
 import { checkTransition } from '../domain/workflow';
@@ -163,6 +165,8 @@ export interface SheetInput {
   projectWritable: boolean;
   fileName: string;
   currentPhase: string | null;
+  /** Jour local (AAAA-MM-JJ), pour prévoir les mises à jour automatiques d'un changement de statut (D-596) ; absent : une telle ligne est signalée. */
+  today?: string;
 }
 
 /** Écriture dans Project OS prévue pour une ligne. */
@@ -254,6 +258,7 @@ interface CheckResult {
  */
 function checkWrite(
   linked: LinkedResolver,
+  today: string | undefined,
   def: MethodDefinition,
   type: ObjectTypeDef,
   current: { title: string; state: string | null; fields: FieldValues } | null,
@@ -274,11 +279,12 @@ function checkWrite(
   errors.push(...normalized.issues.map((i) => i.message));
   const values = applyFormulas(type.fields, normalized.values, title);
   if (!title) errors.push(current ? 'Le titre ne peut pas être vidé.' : 'Titre vide : la ligne ne peut pas créer d’objet.');
-  errors.push(...missingRequired(type.fields, values).map((i) => i.message));
   const startState = current ? current.state : workflow?.initial ?? null;
+  errors.push(...missingRequired(type.fields, values, { title, state: startState }).map((i) => i.message), ...dependentIssues(type.fields, values, Object.keys(fieldPatch)).map((i) => i.message));
   if (errors.length === 0) errors.push(...evaluateRules(type, { title, state: startState, fields: values }).errors.map((e) => e.message));
 
   let path: string[] = [];
+  let finalValues = values;
   let state: CheckResult['state'] = null;
   if ('state' in patch && errors.length === 0 && workflow) {
     const to = patch.state;
@@ -290,16 +296,18 @@ function checkWrite(
       else {
         let cur = startState;
         for (const step of p) {
-          const check = checkTransition(workflow, { title, state: cur, fields: values, category: findState(workflow, cur)?.category ?? null }, step, type.fields, type.key, linked);
+          const check = checkTransition(workflow, { title, state: cur, fields: finalValues, category: findState(workflow, cur)?.category ?? null }, step, type.fields, type.key, linked);
           if (!check.allowed) {
             errors.push(`Passage de « ${label(cur)} » à « ${label(step)} » impossible : ${check.reasons.join(' ; ')}`);
             break;
           }
-          const ruleErrors = evaluateRules(type, { title, state: step, fields: values }).errors;
-          if (ruleErrors.length) {
-            errors.push(`Passage à « ${label(step)} » impossible : ${ruleErrors.map((e) => e.message).join(' ; ')}`);
+          // Champs demandés, mises à jour automatiques (D-596) et contrôles du type : la décision du service, avec le commentaire de l'import.
+          const decision = decideTransition({ workflow, type, item: { title, state: cur, fields: finalValues }, to: step, comment: 'Import', linked, today, me: 'Import' });
+          if (!decision.allowed) {
+            errors.push(`Passage à « ${label(step)} » impossible : ${decision.reasons.join(' ; ')}`);
             break;
           }
+          finalValues = decision.values;
           cur = step;
         }
         if (errors.length === 0) {
@@ -312,7 +320,7 @@ function checkWrite(
   const finalState = path.length ? path[path.length - 1]! : startState;
   const category = findState(workflow, finalState)?.category ?? null;
   if (errors.length === 0) {
-    warnings.push(...evaluateRules(type, { title, state: finalState, fields: values, category }).warnings.map((w) => `Alerte de la méthode : ${w.message}`));
+    warnings.push(...evaluateRules(type, { title, state: finalState, fields: finalValues, category }).warnings.map((w) => `Alerte de la méthode : ${w.message}`));
   }
   const decisionTaken = errors.length === 0 && type.traits.includes('decision') && category === 'done' && (current ? path.length > 0 : finalState !== null);
   if (decisionTaken) warnings.push(`Décision qui arrive dans l’état « ${findState(workflow, finalState)?.label ?? finalState} » : confirmation distincte demandée.`);
@@ -339,7 +347,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   const incoming = calendarIncoming || input.mode === 'incoming';
   const what = calendarIncoming ? 'Agenda entrant' : 'Source entrante';
   const keyOf = (key: string) => incoming ? key : key.toUpperCase();
-  const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings };
+  const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings, today: input.today };
   PROJECT_LINKS.set(ctx, input.projectLinks);
   const problems = [...configProblems(def, type, config)];
   if (calendarIncoming && (config.idColumn !== 'UID' || config.fields.some((f) => f.master !== 'file'))) problems.push('Agenda entrant : UID est la clé et le fichier est maître des champs associés.');
@@ -1167,7 +1175,7 @@ function compareRow(
     return row;
   }
   if (Object.keys(projectPatch).length) {
-    const check = checkWrite(linkedOf(ctx, item.id), ctx.def, ctx.type, item, projectPatch);
+    const check = checkWrite(linkedOf(ctx, item.id), ctx.today, ctx.def, ctx.type, item, projectPatch);
     row.warnings.push(...check.warnings);
     if (check.errors.length) {
       row.errors.push(...check.errors);
@@ -1252,7 +1260,7 @@ function newFileRow(
     // rien ne sera réécrit, donc une valeur vide associée doit être respectée dès la création.
     const incoming = isIncoming(input);
     const patch = Object.fromEntries(Object.entries(values).filter(([k, v]) => incoming || !((k === 'state' || k === 'phase') && v === null)));
-    const check = checkWrite(linkedOf(ctx, null), ctx.def, ctx.type, null, patch, incoming);
+    const check = checkWrite(linkedOf(ctx, null), ctx.today, ctx.def, ctx.type, null, patch, incoming);
     row.warnings.push(...check.warnings);
     row.errors.push(...check.errors);
     row.state = check.state;

@@ -16,6 +16,7 @@ import type { FieldValue, Item } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
+import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { ApiError, toApiError } from '../../api/client';
 import { citedFields } from './item-issues';
@@ -57,7 +58,7 @@ export function checkPatch(type: ObjectTypeDef, item: ItemContent & Pick<Item, '
   const computed = applyFormulas(type.fields, applied.values, title);
   const issues = [...applied.issues];
   if (!title.trim()) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
-  issues.push(...missingRequired(type.fields, computed).filter((m) => !issues.some((i) => i.path === m.path)));
+  issues.push(...[...missingRequired(type.fields, computed, { title, state: item.state }), ...dependentIssues(type.fields, computed, Object.keys(patch.fields ?? {}))].filter((m) => !issues.some((i) => i.path === m.path)));
   return issues.length ? issues : evaluateRules(type, { title, state: item.state, fields: computed }).errors;
 }
 

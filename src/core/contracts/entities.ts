@@ -474,6 +474,11 @@ export interface TransitionOption {
   reasons: string[];
   /** Transition bloquée mais dérogeable avec justification (UC-11). */
   derogable: boolean;
+  /**
+   * Champs à demander avant de passer (D-596) : ceux que la méthode demande, et ceux que le statut d'arrivée rend obligatoires et qui
+   * sont vides. Une condition qui lit l'un d'eux n'est jugée qu'avec la réponse. Absent : rien à demander.
+   */
+  ask?: { field: string; required: boolean }[];
 }
 
 /* ------------------------------------------------------- Phases et jalons */

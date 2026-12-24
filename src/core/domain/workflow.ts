@@ -5,7 +5,8 @@
  */
 import type { FieldDef, TransitionDef, WorkflowDef } from '../contracts/method';
 import type { TransitionOption } from '../contracts/entities';
-import { evaluateAll, type ConditionSubject, type LinkedResolver } from './conditions';
+import { conditionFields, evaluateAll, type ConditionSubject, type LinkedResolver } from './conditions';
+import { missingRequired } from './field-rules';
 
 export interface TransitionCheck {
   allowed: boolean;
@@ -28,7 +29,7 @@ export function appliesToType(t: TransitionDef, typeKey: string | undefined): bo
   return !t.typeKeys || typeKey === undefined || t.typeKeys.includes(typeKey);
 }
 
-function matchingTransitions(workflow: WorkflowDef, from: string | null, to: string, typeKey?: string): TransitionDef[] {
+export function matchingTransitions(workflow: WorkflowDef, from: string | null, to: string, typeKey?: string): TransitionDef[] {
   return (workflow.transitions ?? []).filter(
     (t) => t.to === to && (t.from === '*' || (from !== null && t.from.includes(from))) && appliesToType(t, typeKey),
   );
@@ -85,6 +86,33 @@ export function checkTransition(
   };
 }
 
+/** Champs que le statut d'arrivée rend obligatoires et qui manquent (D-595) ; ceux qui manquaient déjà ne bloquent pas le passage. */
+export function newlyRequired(fields: readonly FieldDef[], before: ConditionSubject, after: ConditionSubject): string[] {
+  const keys = (x: ConditionSubject) => missingRequired(fields, x.fields, x).map((i) => i.path!.slice('fields.'.length));
+  const already = new Set(keys(before));
+  return keys(after).filter((k) => !already.has(k));
+}
+
+/** Champs à demander pour ce passage (D-596) : ceux de la transition que le type possède, puis ceux que le statut d'arrivée exige. */
+export function transitionAsks(t: TransitionDef | null, subject: ConditionSubject, to: string, fields: readonly FieldDef[]): NonNullable<TransitionOption['ask']> {
+  const declared = (t?.ask ?? []).filter((a) => fields.some((f) => f.key === a.field)).map((a) => ({ field: a.field, required: a.required === true }));
+  const required = newlyRequired(fields, subject, { ...subject, state: to }).filter((k) => !(t?.set ?? []).some((e) => e.field === k));
+  return [
+    ...declared.map((a) => (required.includes(a.field) ? { ...a, required: true } : a)),
+    ...required.filter((k) => !declared.some((a) => a.field === k)).map((field) => ({ field, required: true })),
+  ];
+}
+
+/** Passage bloqué seulement par des conditions qui lisent un champ demandé : la réponse peut les remplir (D-596). */
+function answerable(candidates: readonly TransitionDef[], subject: ConditionSubject, ctx: Parameters<typeof evaluateAll>[2]): TransitionDef | null {
+  return (
+    candidates.find((t) => {
+      const asked = new Set(t.ask?.map((a) => a.field));
+      return asked.size > 0 && evaluateAll((t.conditions ?? []).filter((c) => !conditionFields(c).some((k) => asked.has(k))), subject, ctx).ok;
+    }) ?? null
+  );
+}
+
 /** Transitions présentées à l'utilisateur depuis l'état courant, autorisées ou non avec raisons. */
 export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubject, fields: FieldDef[] = [], typeKey?: string, linked?: LinkedResolver): TransitionOption[] {
   const options: TransitionOption[] = [];
@@ -93,13 +121,16 @@ export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubje
     const declared = workflow.transitions ? matchingTransitions(workflow, subject.state, state.key, typeKey) : [];
     if (workflow.transitions && declared.length === 0) continue; // non prévu (pour ce type) : pas proposé
     const check = checkTransition(workflow, subject, state.key, fields, typeKey, linked);
+    const open = check.allowed ? null : answerable(declared, subject, { fields, stateLabels: stateLabels(workflow), ...(linked ? { linked } : {}) });
+    const ask = transitionAsks(open ?? check.transition, subject, state.key, fields);
     options.push({
       to: state.key,
       label: declared.find((t) => t.label)?.label ?? state.label,
-      allowed: check.allowed,
+      allowed: check.allowed || open !== null,
       commentRequired: check.commentRequired || declared.some((t) => t.commentRequired),
-      reasons: check.reasons,
-      derogable: check.derogable,
+      reasons: open ? [] : check.reasons,
+      derogable: open ? false : check.derogable,
+      ...(ask.length ? { ask } : {}),
     });
   }
   return options;
