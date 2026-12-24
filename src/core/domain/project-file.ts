@@ -231,6 +231,28 @@ export const namedTitles = (titles: readonly string[]): string =>
 export const erasedLines = (titles: readonly string[]): string[] =>
   titles.length === 0 ? [] : [`Supprimé pour de bon dans cette copie : ${namedTitles(titles)}. ${titles.length === 1 ? 'Il disparaîtra aussi d’ici.' : 'Ils disparaîtront aussi d’ici.'}`];
 
+/** Ce qui est attaché à un élément retiré et que le fichier ne porte pas, compté par table. */
+const ATTACHED_WORDS: Readonly<Record<string, readonly [one: string, many: string]>> = {
+  timesheets_entries: ['temps passé', 'temps passés'],
+  timesheets_remaining: ['reste à faire en heures', 'restes à faire en heures'],
+  resources_assignments: ['affectation de personne', 'affectations de personnes'],
+  personal_reminders: ['rappel que vous avez posé', 'rappels que vous avez posés'],
+  meeting_private_notes: ['note privée', 'notes privées'],
+  recordings: ['enregistrement sonore', 'enregistrements sonores'],
+  recording_transcripts: ['transcription', 'transcriptions'],
+  links: ['lien avec un autre projet', 'liens avec d’autres projets'],
+  meeting_minutes_drafts: ['brouillon de compte rendu tiré d’un enregistrement', 'brouillons de compte rendu tirés d’un enregistrement'],
+  document_versions: ['version enregistrée d’un document', 'versions enregistrées de documents'],
+  files: ['document ou pièce jointe, dont le fichier reste où il est', 'documents ou pièces jointes, dont les fichiers restent où ils sont'],
+};
+export const attachedWords = (counts: Readonly<Record<string, number>>): string[] => Object.entries(counts).map(([table, n]) => plural(n, ...ATTACHED_WORDS[table]!));
+
+/** Retour d'un prêt : ce que seul ce poste garde des éléments supprimés pour de bon, et qui part avec eux. Trois genres par phrase. */
+export function leavingLines(counts: Readonly<Record<string, number>>): string[] {
+  const words = attachedWords(counts);
+  return Array.from({ length: Math.ceil(words.length / 3) }, (_, i) => `Reprendre efface aussi de ce poste : ${words.slice(i * 3, i * 3 + 3).join(', ')}.`);
+}
+
 // Contrôles, direction d'écriture et séparateurs : un nom ne se fait jamais passer pour un autre (extension déguisée par un RLO).
 const LISTABLE_FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\\/:*?"<>|]/;
 const TEMP_NAME_SUFFIX = '.project-os-tmp';
