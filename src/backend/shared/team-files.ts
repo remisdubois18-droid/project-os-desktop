@@ -71,6 +71,11 @@ async function reach(at: TeamSub, make: boolean): Promise<boolean> {
   }
   return true;
 }
+/** Juste avant de donner son nom à un fichier : le dossier est toujours là, et n'est pas devenu un lien. */
+async function requireSame(at: TeamSub): Promise<void> {
+  await requireTeam(at);
+  if (!(await reach(at, false))) throw teamFolderRefusal('notAFolder', pathOf(at));
+}
 
 /**
  * Regarde un dossier choisi : de quelle équipe est-il ? `create` : en fait celui de cette équipe s'il n'est à aucune.
@@ -122,15 +127,32 @@ const SHEETS: Readonly<Record<SheetKind, { name: string; max: number }>> = {
 };
 const notAFile = (path: string): PosError => new PosError('VALIDATION', 'Un lien, un dossier ou un fichier trop gros occupe la place d’une fiche.', { path });
 
-/** La fiche de chaque ordinateur qui en a une. */
-export async function readTeamSheets({ known, sheet, ...place }: TeamPlace & { known: Record<string, string>; sheet: SheetKind }, tick: Tick): Promise<Sheet[]> {
+/** Dossiers d'ordinateurs, `prefer` d'abord. `whole` faux : il y en a trop pour les regarder tous. */
+async function deviceDirs({ folder, prefer }: { folder: string; prefer: readonly string[] }): Promise<{ devices: string[]; whole: boolean }> {
+  const there = new Set((await readdir(join(folder, TEAM_DIR))).filter(isDeviceId).sort());
+  const devices = [...new Set([...prefer.filter((id) => there.has(id)), ...there])];
+  return { devices: devices.slice(0, FOLDER_LIMITS.looked), whole: devices.length <= FOLDER_LIMITS.looked };
+}
+
+/**
+ * La fiche de chaque ordinateur qui en a une. Un dossier sans fiche ne compte pas. `whole` faux : trop de fiches ou de dossiers, certains n'ont pas
+ * été lus. Au-delà de `sheetsBytes` au total, une fiche est rendue comme illisible.
+ */
+export async function readTeamSheets({ known, prefer, sheet: kind, ...place }: TeamPlace & { known: Record<string, string>; prefer: readonly string[]; sheet: SheetKind }, tick: Tick): Promise<{ sheets: Sheet[]; whole: boolean }> {
   await requireTeam(place);
   tick.alive();
-  const { name, max } = SHEETS[sheet];
-  const devices = (await readdir(join(place.folder, TEAM_DIR))).filter(isDeviceId).sort().slice(0, MAX_DEVICES);
+  const { name, max } = SHEETS[kind];
+  const { devices, ...seen } = await deviceDirs({ ...place, prefer });
+  let { whole } = seen;
+  let bytesLeft: number = FOLDER_LIMITS.sheetsBytes;
   const sheets: Sheet[] = [];
+  const keep = (sheet: Sheet): void => {
+    if (sheets.length < MAX_DEVICES) sheets.push(sheet);
+    else whole = false;
+  };
   await sideBySide(devices, async (deviceId) => {
     tick.alive();
+    if (sheets.length >= MAX_DEVICES && !whole) return;
     const at = { ...place, deviceId, sub: [] };
     try {
       if (!(await reach(at, false))) return;
@@ -138,17 +160,24 @@ export async function readTeamSheets({ known, sheet, ...place }: TeamPlace & { k
       const st = await lstat(path, { bigint: true });
       const stamp = stampOf(st);
       const same = known[deviceId] === stamp;
+      const size = same ? 0 : Math.min(Number(st.size), max);
+      if (size > bytesLeft) {
+        whole = false;
+        keep({ deviceId, stamp: null, at: 0, text: null });
+        return;
+      }
+      bytesLeft -= size;
       const bytes = same ? null : await readSmall(path, max);
       if (!same && !(bytes instanceof Buffer)) throw notAFile(path);
-      sheets.push({ deviceId, stamp, at: Number(st.mtimeMs), text: bytes instanceof Buffer ? bytes.toString('utf8') : null });
+      keep({ deviceId, stamp, at: Number(st.mtimeMs), text: bytes instanceof Buffer ? bytes.toString('utf8') : null });
     } catch (e) {
       if (isAbsent(e)) return;
       if (!PosError.is(e) && !['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) throw e;
-      sheets.push({ deviceId, stamp: null, at: 0, text: null });
+      keep({ deviceId, stamp: null, at: 0, text: null });
     }
     tick.alive();
   });
-  return sheets.sort((a, b) => (a.deviceId < b.deviceId ? -1 : 1));
+  return { sheets: sheets.sort((a, b) => (a.deviceId < b.deviceId ? -1 : 1)), whole };
 }
 
 /** Remplace d'un coup une fiche de cet ordinateur. */
@@ -163,6 +192,7 @@ export async function writeTeamSheet({ text, sheet, ...at }: TeamPlace & { devic
   try {
     await writeFile(temp, text, { flag: 'wx', flush: true });
     tick.alive();
+    await requireSame(own);
     await renameOver(temp, target);
   } finally {
     removeTemporary(temp);
@@ -194,6 +224,8 @@ export async function placeTeamFile({ source, name, replace, ...at }: TeamSub & 
   await reach(at, true);
   const target = join(pathOf(at), name);
   const present = await lstatOrNull(target);
+  // Un dossier ne se remplace pas par un fichier : quelqu'un doit le retirer.
+  if (present?.isDirectory()) throw teamFolderRefusal('notAFolder', target);
   if (present !== null) {
     const wanted = await contentOf(source, tick);
     // Lien ou dossier à cette place : ce n'est pas notre contenu.
@@ -208,6 +240,7 @@ export async function placeTeamFile({ source, name, replace, ...at }: TeamSub & 
     if (copied === null) throw new Error('Le fichier à déposer n’est plus sur ce poste.');
     if ((await contentOf(temp, tick))?.sha256 !== copied.sha256) throw new PosError('STORAGE', 'Un envoi à l’équipe ne se relit pas à l’identique : il n’a pas été gardé. Vérifiez le disque du serveur.', { reason: 'notReadBack' });
     tick.alive();
+    await requireSame(at);
     if (present !== null) await renameOver(temp, target);
     else await placeNew(temp, target);
     return 'written';
@@ -246,9 +279,10 @@ export async function dropTeamFiles({ names, ...at }: TeamSub & { names: readonl
 }
 
 /** Fichiers d'un même sous-dossier chez tous les ordinateurs, avec leur taille ; `name` : celui-là seulement. */
-export async function findTeamFiles({ sub, name, ...place }: TeamPlace & { sub: readonly string[]; name: string | null }, tick: Tick): Promise<{ deviceId: string; name: string; size: number }[]> {
+export async function findTeamFiles({ prefer, sub, name, ...place }: TeamPlace & { prefer: readonly string[]; sub: readonly string[]; name: string | null }, tick: Tick): Promise<{ deviceId: string; name: string; size: number }[]> {
   await requireTeam(place);
-  const devices = (await readdir(join(place.folder, TEAM_DIR))).filter(isDeviceId).sort().slice(0, MAX_DEVICES);
+  const { devices } = await deviceDirs({ ...place, prefer });
+  const having = new Set<string>();
   const found: { deviceId: string; name: string; size: number }[] = [];
   await sideBySide(devices, async (deviceId) => {
     const at = { ...place, deviceId, sub };
@@ -258,7 +292,10 @@ export async function findTeamFiles({ sub, name, ...place }: TeamPlace & { sub: 
       for (const file of name === null ? await readdir(pathOf(at)) : [name]) {
         tick.alive();
         const st = await lstatOrNull(join(pathOf(at), file));
-        if (st?.isFile()) found.push({ deviceId, name: file, size: st.size });
+        if (!st?.isFile()) continue;
+        if (having.size >= MAX_DEVICES && !having.has(deviceId)) return;
+        having.add(deviceId);
+        found.push({ deviceId, name: file, size: st.size });
       }
     } catch (e) {
       // Un lien ou un refus chez l'un ne cache pas ce que les autres ont déposé.

@@ -67,11 +67,11 @@ export function readEnvelope(bytes: Uint8Array): ReadEnvelope | null {
 
 export const isSignedBy = ({ signature, ...rest }: TeamSeal, signKey: string): boolean => verifyBytes(signKey, utf8(teamSignedText(rest)), signature);
 
-/** Lot de cet ordinateur, à sa place dans cette suite, et signé de sa clé. */
-export function isLotOf(bytes: Uint8Array, { teamId, deviceId, scope, seq, signKey }: { teamId: string; deviceId: string; scope: string; seq: number; signKey: string }): boolean {
+/** Lot de cet ordinateur, à sa place dans cette suite, et signé de sa clé ; `signKey` nul : clé pas encore connue, la signature n'est pas jugée. */
+export function isLotOf(bytes: Uint8Array, { teamId, deviceId, scope, seq, signKey }: { teamId: string; deviceId: string; scope: string; seq: number; signKey: string | null }): boolean {
   const read = readEnvelope(bytes);
   const header = read?.envelope.header;
-  return !!read && header?.teamId === teamId && header.deviceId === deviceId && header.seq === seq && teamScopeKey(header.scope) === scope && isSignedBy(read.seal, signKey);
+  return !!read && header?.teamId === teamId && header.deviceId === deviceId && header.seq === seq && teamScopeKey(header.scope) === scope && (signKey === null || isSignedBy(read.seal, signKey));
 }
 
 /** Contenu du lot ; `null` : autre clé, ou contenu abîmé ou mal formé. */
