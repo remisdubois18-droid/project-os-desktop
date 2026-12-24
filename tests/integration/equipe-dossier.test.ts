@@ -25,8 +25,8 @@ afterEach(() => {
 
 describe('dossier', () => {
   it('à une seule équipe, reconnue ; jamais pris à une autre', async () => {
-    expect(await ouvrir(null)).toEqual({ teamId: e.teamId });
-    expect(await ouvrir()).toEqual({ teamId: e.teamId });
+    expect(await ouvrir(null)).toMatchObject({ teamId: e.teamId });
+    expect(await ouvrir()).toMatchObject({ teamId: e.teamId });
     await expect(ouvrir(randomUUID())).rejects.toMatchObject({ details: { cause: 'otherTeam' } });
   });
 
@@ -84,6 +84,25 @@ describe('lots', () => {
     // À cheval : ce qui est déjà là est reconnu, le reste s'ajoute.
     await transport.append('team', 2, lots(2, 6), jamais);
     expect(textes(await transport.read({ scope: 'team', deviceId, from: 1, to: 6 }, jamais))).toEqual(textes(lots(1, 6)));
+  });
+
+  it('remis par deux collègues à la fois, pendant que leur auteur revient (D-546) : une seule suite, entière, puis plus rien ne bouge', async () => {
+    const { deviceId, transport } = e.poste();
+    for (const scope of ['team', projet]) {
+      // Chacun a reçu plus ou moins, et coupe à sa façon ; un poste neuf à chaque remise, comme `bring`.
+      const depose = (de: number, a: number, t = e.poste(deviceId).transport) => t.append(scope, de, lots(de, a), jamais).catch((x: unknown) => x);
+      await Promise.all([depose(1, 7), depose(1, 4), depose(1, 9, transport)]);
+      await Promise.all([depose(1, 12), depose(5, 9), depose(10, 11, transport)]);
+      const lecteur = e.poste().transport;
+      const dit = async () => (await lecteur.heads(jamais)).find((h) => h.scope === scope)?.seq ?? 0;
+      for (let i = 0; i < 3 && (await dit()) < 12; i++) await depose((await dit()) + 1, 12);
+      expect(await lecteur.heads(jamais)).toContainEqual({ scope, deviceId, first: 1, seq: 12, sha256: empreinte(lot(12)) });
+      expect(textes(await lecteur.read({ scope, deviceId, from: 1, to: 20 }, jamais))).toEqual(textes(lots(1, 12)));
+      const avant = e.fichiers();
+      await transport.append(scope, 13, lots(13, 13), jamais);
+      expect(e.fichiers().length).toBe(avant.length + 1);
+      expect(await lecteur.heads(jamais)).toContainEqual({ scope, deviceId, first: 1, seq: 13, sha256: empreinte(lot(13)) });
+    }
   });
 
   it('grande quantité : plusieurs suites, lues par parts bornées jusqu’au bout', async () => {

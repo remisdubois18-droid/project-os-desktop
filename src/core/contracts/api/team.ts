@@ -90,9 +90,10 @@ export const teamParams = {
   'team.exchangeNow': noParams,
   /**
    * L'équipe a changé de place : même équipe, vérifiée avant d'être adoptée. En passant à un serveur, ou d'un serveur à un dossier exporté, ce que
-   * l'ancienne place a de plus est repris. Chaque ordinateur de l'équipe fait ce geste.
+   * l'ancienne place a de plus est repris. Chaque ordinateur de l'équipe fait ce geste. `restart` : le dossier de l'équipe est perdu ou vidé, et un
+   * administrateur la fait repartir dans celui-ci (`canRestart`) ; jamais sans une question claire.
    */
-  'team.movePlace': withPlace(z.strictObject(place)),
+  'team.movePlace': withPlace(z.strictObject({ ...place, restart: z.literal(true).optional() })),
 };
 
 export interface TeamDeviceView {
@@ -258,6 +259,8 @@ export interface TeamProjectView {
 export interface TeamPlaceCheck {
   state: 'empty' | 'team' | 'unusable';
   message: string | null;
+  /** Dossier sans équipe, quand il y en a une ici : peut-elle y repartir (`team.movePlace`, `restart`) ? Sinon, `message` dit pourquoi. */
+  canRestart?: boolean;
 }
 
 export type TeamProblemKind = 'unreachable' | 'readOnly' | 'full' | 'otherTeam' | 'needsUpdate' | 'damaged' | 'other';

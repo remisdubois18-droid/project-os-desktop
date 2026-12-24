@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TeamExchangeView, TeamMemberView } from '../../src/core/contracts/api/team';
 import { TEAM_BASE_PROFILES, TEAM_EXAMPLE_PROFILES, TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, closeQuestion, defaultDeviceLabel, exchangeSummary, keepOutQuestion, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, relinkText, rightsLines, sortMembers, waitingText } from '../../src/renderer/features/team/team-texts';
+import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, closeQuestion, defaultDeviceLabel, exchangeSummary, keepOutQuestion, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, relinkText, restartQuestion, rightsLines, sortMembers, waitingText } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -132,11 +132,21 @@ describe('droits et accès', () => {
     ]);
   });
 
+  it('faire repartir l’équipe : la question dit quand le faire, et qui doit ensuite choisir ce dossier', () => {
+    const [ailleurs, surPlace] = [restartQuestion(false).message, restartQuestion(true).message];
+    for (const texte of [ailleurs, surPlace]) expect(texte).toMatch(/seulement si le sien est perdu ou vidé.*Un seul administrateur/s);
+    expect(ailleurs).toMatch(/choisira ensuite ce même dossier.*nouveau code/s);
+    expect(surPlace).toContain('n’ont rien à faire');
+    expect(surPlace).not.toContain('nouveau code');
+  });
+
   it('dossier choisi : ce qui convient dépend du geste', () => {
     const at = (state: 'empty' | 'team' | 'unusable') => (['create', 'join', 'move'] as const).map((purpose) => placeRefusal({ state, message: state === 'unusable' ? 'Lecture seule.' : null }, purpose) === null);
     expect(at('empty')).toEqual([true, false, false]);
     expect(at('team')).toEqual([false, true, true]);
     expect(at('unusable')).toEqual([false, false, false]);
     expect(placeRefusal({ state: 'unusable', message: 'Lecture seule.' }, 'move')).toBe('Lecture seule.');
+    expect(placeRefusal({ state: 'empty', message: null, canRestart: true }, 'move')).toBeNull();
+    expect(placeRefusal({ state: 'empty', message: 'Demandez à un administrateur.', canRestart: false }, 'move')).toBe('Demandez à un administrateur.');
   });
 });

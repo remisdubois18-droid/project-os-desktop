@@ -8,8 +8,8 @@ import type { Runner } from '../../components/use-runner';
 import { placeRefusal } from './team-texts';
 
 export type PlaceKind = NonNullable<TeamExchangeView['place']>['kind'];
-/** Ce que les gestes de l'équipe attendent : l'un ou l'autre. */
-export type PlaceChoice = { folderPath: string } | { serverAddress: string };
+/** Ce que les gestes de l'équipe attendent : l'un ou l'autre. `restart` : dossier vide, où l'équipe perdue peut repartir ; à confirmer (`restartQuestion`). */
+export type PlaceChoice = { folderPath: string; restart?: true } | { serverAddress: string };
 
 const KINDS: readonly { kind: PlaceKind; label: string; detail: string }[] = [
   { kind: 'folder', label: 'Un dossier partagé', detail: 'rien à installer' },
@@ -20,7 +20,7 @@ const HINTS = {
     create: 'Choisissez un dossier vide, que toute l’équipe peut ouvrir et modifier. Les échanges y sont chiffrés.',
     join: 'C’est le dossier indiqué par la personne qui vous a invité.',
     back: 'C’est le dossier où l’équipe échange. Sa place est écrite sur la feuille ; si elle a changé, demandez-la à un collègue.',
-    move: 'Si le dossier a changé d’emplacement, déplacez-le d’abord en entier. Choisissez-le ensuite ici.',
+    move: 'Si le dossier a changé d’emplacement, déplacez-le d’abord en entier. Choisissez-le ensuite ici. S’il est perdu, un administrateur choisit un dossier vide.',
   },
   server: {
     create: 'Collez l’adresse entière, avec son code. Le serveur l’affiche à la fin de son installation.',
@@ -31,7 +31,7 @@ const HINTS = {
 } as const;
 /** Quand l'équipe échange déjà par un serveur : elle est d'abord copiée dans le dossier (`exporter`), ou le serveur a changé d'adresse. */
 const FROM_SERVER = {
-  folder: 'La personne qui gère le serveur copie d’abord l’équipe dans ce dossier. Choisissez-le ensuite ici.',
+  folder: 'La personne qui gère le serveur copie d’abord l’équipe dans ce dossier. Choisissez-le ensuite ici. Si le serveur est perdu, un administrateur choisit un dossier vide.',
   server: 'Collez la nouvelle adresse. Si le serveur est neuf, un administrateur passe le premier, avec l’adresse et son code.',
 } as const;
 type Purpose = keyof (typeof HINTS)['folder'];
@@ -48,7 +48,7 @@ function FolderChoice({ purpose, hint, folder, onChange, runner }: { purpose: Pu
       setChecking(true);
       const check = await call('team.checkPlace', { folderPath: chosen }).finally(() => setChecking(false));
       const reason = placeRefusal(check, purpose);
-      if (reason === null) onChange({ folderPath: chosen });
+      if (reason === null) onChange({ folderPath: chosen, ...(check.canRestart === true && purpose === 'move' ? { restart: true } : {}) });
       else setRefusal(`${chosen} : ${reason}`);
     });
   return (

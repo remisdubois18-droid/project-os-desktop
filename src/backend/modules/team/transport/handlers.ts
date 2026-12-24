@@ -16,9 +16,12 @@ export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<Tr
     'team.checkPlace': async (p) => {
       try {
         const place = placeText(p);
-        const isServer = isServerPlace(place);
-        const { teamId } = isServer ? await lookAtServer(addressOf(place), AbortSignal.timeout(CHECK_MS)) : await lookAtTeamPlace(place, ctx.requireSession().info.directory);
-        if (isServer && teamId === null && addressOf(place).code === null) throw teamServerRefusal('codeNeeded');
+        if (!isServerPlace(place)) {
+          const seen = await lookAtTeamPlace(place, ctx.requireSession().info.directory);
+          return seen.teamId === null ? { state: 'empty', ...exchange().restartAt(seen) } : { state: 'team', message: null };
+        }
+        const { teamId } = await lookAtServer(addressOf(place), AbortSignal.timeout(CHECK_MS));
+        if (teamId === null && addressOf(place).code === null) throw teamServerRefusal('codeNeeded');
         return { state: teamId === null ? 'empty' : 'team', message: null };
       } catch (e) {
         if (!PosError.is(e) || e.code === 'WORKSPACE_NOT_OPEN') throw e;
@@ -27,6 +30,6 @@ export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<Tr
     },
     'team.exchange': () => exchange().view(),
     'team.exchangeNow': () => exchange().now(),
-    'team.movePlace': (p) => exchange().move(placeText(p)),
+    'team.movePlace': (p) => exchange().move(placeText(p), p.restart),
   };
 }

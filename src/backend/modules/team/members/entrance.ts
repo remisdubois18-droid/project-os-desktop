@@ -377,9 +377,11 @@ export class Entrance {
       });
       return;
     }
+    // Place perdue ou vidée (D-546) : ce qui y était déposé pour cette invitation y est remis, étape par étape.
+    const offer = JSON.parse(row.offer) as EntryOffer;
+    if (row.placed !== null && !(await readEntry(transport, row.code, 'offer', (found) => found.commitment === offer.commitment, signal))) row.placed = null;
+    if (row.placed === null) await this.place(row, 'offer', sealEntry(row.code, 'offer', offer), transport, signal);
     if (row.status === 'open') {
-      if (row.placed === null) await this.place(row, 'offer', sealEntry(row.code, 'offer', JSON.parse(row.offer) as EntryOffer), transport, signal);
-      const offer = JSON.parse(row.offer) as EntryOffer;
       const isRequest = ({ device }: EntryRequest) => isDeviceCard(offer.teamId, device) && device.memberId === row.member_id;
       const asked = await readEntry(transport, row.code, 'request', isRequest, signal);
       if (!asked) return;
@@ -432,7 +434,8 @@ export class Entrance {
         if (action) this.tell(action, { name: offer.teamName });
       });
     };
-    if (!entry.placed) {
+    // Tant que personne n'y a répondu, elle est remise si la place l'a perdue (D-546).
+    if (!entry.placed || (entry.words === null && !(await readEntry(transport, code, 'request', (found) => digestOf(found) === digestOf(request), signal)))) {
       await transport.putBlob(entryRef(code, 'request'), sealEntry(code, 'request', request), signal);
       await keep({ placed: true });
     }

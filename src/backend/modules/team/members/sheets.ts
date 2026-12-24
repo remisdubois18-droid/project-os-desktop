@@ -110,6 +110,11 @@ export class Sheets {
 
   /* ---------------------------------------------------------------- Copies du contenu */
 
+  /** La place a pu perdre les contenus : ils se regardent au prochain passage. */
+  recheck(): void {
+    this.keptAt = -Infinity;
+  }
+
   /**
    * Garde une copie du contenu de chaque feuille encore bonne, et la remet en place si elle n'y est plus ; retire d'ici celles qui ne valent plus. `sent` :
    * dernier lot d'équipe parti d'ici. Une feuille dont l'inscription n'est pas partie attend : elle ne servirait pas, et l'écran la dirait prête.

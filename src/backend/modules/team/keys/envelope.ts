@@ -37,21 +37,40 @@ const read = (envelope: TeamEnvelope): ReadEnvelope => {
   return { envelope, seal, sha256: sealDigest(seal) };
 };
 
-/** Ferme et signe un lot de cet ordinateur. Lève pour un lot que les autres refuseraient : c'est une faute du programme, jamais de la personne. */
-export function sealOp(identity: DeviceIdentity, header: TeamHeader, op: TeamOp, key: Uint8Array): SealedOp {
-  teamHeaderSchema.parse(header);
-  const problem = teamOpProblem(header, teamOpSchema.parse(op));
-  if (problem !== null) throw new Error(problem);
-  if (header.deviceId !== identity.deviceId || header.teamId !== identity.teamId) throw new Error('Ce lot est celui d’un autre ordinateur.');
+/** `op` tel que le contrat le range : le même texte, donc les mêmes octets, chez son auteur et chez qui l'a reçu (`closeAgain`). */
+function closed(header: TeamHeader, iv: Uint8Array, op: TeamOp, key: Uint8Array): { data: string; tag: string } {
   const body = utf8(JSON.stringify(op));
   if (body.length > TEAM_LIMITS.opBytes) throw new RangeError('Lot trop gros : à partager en morceaux.');
-  const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   cipher.setAAD(utf8(teamAssociatedText(header)));
   const data = Buffer.concat([cipher.update(body), cipher.final()]).toString('base64');
-  const open = { header, iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
+  return { data, tag: cipher.getAuthTag().toString('base64') };
+}
+
+/** Ferme et signe un lot de cet ordinateur. Lève pour un lot que les autres refuseraient : c'est une faute du programme, jamais de la personne. */
+export function sealOp(identity: DeviceIdentity, header: TeamHeader, op: TeamOp, key: Uint8Array): SealedOp {
+  teamHeaderSchema.parse(header);
+  const sound = teamOpSchema.parse(op);
+  const problem = teamOpProblem(header, sound);
+  if (problem !== null) throw new Error(problem);
+  if (header.deviceId !== identity.deviceId || header.teamId !== identity.teamId) throw new Error('Ce lot est celui d’un autre ordinateur.');
+  const iv = randomBytes(12);
+  const { data, tag } = closed(header, iv, sound, key);
+  const open = { header, iv: iv.toString('base64'), tag };
   const envelope = teamEnvelopeSchema.parse({ ...open, data, signature: signBytes(identity.signing, utf8(teamSignedText({ ...open, data: sha256(data) }))) });
   return { ...read(envelope), bytes: utf8(canonicalJson(envelope)) };
+}
+
+/**
+ * Refait, octet pour octet, un lot dont il ne reste que le scellé, d'après son contenu gardé au registre (D-546). `null` : ce n'est plus le contenu que
+ * son auteur a signé. Ce qui est effacé pour de bon ne peut donc pas revenir par là.
+ */
+export function closeAgain({ header, iv, tag, signature }: Omit<TeamSeal, 'data'>, op: TeamOp, key: Uint8Array, sha: string): Buffer | null {
+  const sound = teamOpSchema.safeParse(op);
+  if (!sound.success) return null;
+  const { data } = closed(header, Buffer.from(iv, 'base64'), sound.data, key);
+  const envelope = { header, iv, tag, data, signature };
+  return sealDigest(sealOf(envelope)) === sha ? utf8(canonicalJson(envelope)) : null;
 }
 
 /** `null` : illisible, ou écrit autrement que sous sa seule forme admise. */

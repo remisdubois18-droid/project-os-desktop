@@ -519,6 +519,41 @@ test('rejoindre une équipe par l’adresse de son serveur ; changer de choix vi
   }
 });
 
+test('dossier de l’équipe perdu : rien ne repart sans une réponse claire ; un simple membre sait à qui demander', async () => {
+  const demander = 'L’équipe n’est pas dans ce dossier. Demandez à un administrateur.';
+  const { app, page } = await ouvrir({
+    'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, ...choisirDossier, 'team.checkPlace': { data: { state: 'empty', message: demander, canRestart: false } }, 'team.movePlace': { data: { ...echange(), carried: 'whole' } },
+  });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'Dossier partagé de l’équipe' }).click();
+    await page.getByRole('button', { name: 'Changer d’endroit…' }).click();
+    const changer = fenetre(page, 'Échanger à un autre endroit');
+    await changer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await expect(changer).toContainText(demander);
+    await expect(changer.getByRole('button', { name: 'Échanger à cet endroit' })).toBeDisabled();
+
+    await repondre(app, { 'team.checkPlace': { data: { state: 'empty', message: null, canRestart: true } } });
+    await changer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await changer.getByRole('button', { name: 'Échanger à cet endroit' }).click();
+    const question = fenetre(page, 'Faire repartir l’équipe dans ce dossier ?');
+    await expect(question).toContainText('seulement si le sien est perdu ou vidé');
+    await expect(question.getByRole('button', { name: 'Annuler' })).toBeFocused();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-dossier-perdu', { hideNotifications: true });
+    await question.getByRole('button', { name: 'Annuler' }).click();
+    await expect(question).toBeHidden();
+    expect(await dernierAppel(app, 'team.movePlace')).toBeUndefined();
+
+    await changer.getByRole('button', { name: 'Échanger à cet endroit' }).click();
+    await question.getByRole('button', { name: 'Faire repartir l’équipe ici' }).click();
+    await expect(changer).toBeHidden();
+    expect(await dernierAppel(app, 'team.movePlace')).toEqual({ folderPath: DOSSIER, restart: true });
+  } finally {
+    await app.close();
+  }
+});
+
 test('passer du dossier au serveur : ce qui n’a pas suivi est dit, et la page montre le serveur', async () => {
   const surServeur = echange({ place: { kind: 'server', address: SERVEUR } });
   const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, 'team.movePlace': { data: { ...surServeur, carried: 'nothing' }, next: { 'team.exchange': surServeur } } });

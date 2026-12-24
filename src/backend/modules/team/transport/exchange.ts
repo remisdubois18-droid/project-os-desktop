@@ -5,18 +5,18 @@
  * Rien n'est retenu ici d'un passage à l'autre, hors ce que l'écran montre : la base (`TeamLedger`) et le transport font foi, et un passage coupé
  * se rejoue. Le lot abîmé d'un ordinateur n'arrête pas les échanges des autres.
  */
-import type { TeamCarried, TeamExchangeView, TeamMoveView, TeamProblemKind } from '../../../../core/contracts/api/team';
+import type { TeamCarried, TeamExchangeView, TeamMoveView, TeamPlaceCheck, TeamProblemKind } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import { TeamTransportError, type TeamHead, type TeamTransport } from '../../../../core/contracts/team';
 import type { AppSettingsStore } from '../../../app/settings';
 import { awayFromQueue, inBackground } from '../../../shared/call-place';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
-import { folderProblem, isOneDevice, TeamFolderAway, teamFolderRefusal } from './folder/causes';
+import { folderProblem, isOneDevice, TEAM_FOLDER_CAUSES, TeamFolderAway, teamFolderRefusal } from './folder/causes';
 import { FolderTransport } from './folder/transport';
-import { carryTeam } from './carry';
+import { bringBack, carryTeam } from './carry';
 import type { InBase, TeamLedger } from './ledger';
-import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from './place';
+import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type LookedPlace, type TeamPlaceSetting } from './place';
 import { addressOf, isServerPlace, lookAtServer, readable, serverSetting, transportTo, type PlaceAt } from './places';
 import { serverProblem, TeamServerAway, teamServerRefusal } from './server/causes';
 import { teamDoor, type TeamDoor } from './server/door';
@@ -80,6 +80,8 @@ function isSameServer(a: PlaceAt, b: PlaceAt): boolean {
 }
 export type TransportMaker = (session: WorkspaceSession, place: PlaceAt, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId' | 'door'>) => TeamTransport;
 
+const ONLY_ADMIN = 'L’équipe n’est pas dans ce dossier. Si le sien est perdu, seul un administrateur peut la faire repartir. Demandez-lui, puis choisissez le même dossier que lui.';
+const NOT_BARE = 'L’équipe n’est pas dans ce dossier, qui contient autre chose. Déplacez-y d’abord le dossier de l’équipe en entier. S’il est perdu, choisissez un dossier vide.';
 const NO_PLACE: Problem = { kind: 'other', message: 'Cet ordinateur ne sait pas où l’équipe échange. Montrez le dossier partagé, ou donnez l’adresse du serveur.' };
 const FOREIGN: Problem = {
   kind: 'damaged',
@@ -231,16 +233,16 @@ export class TeamExchange {
 
   /**
    * Adopte la place donnée par la personne, si elle est bien celle de cette équipe. Un dossier déplacé porte tout avec lui ; entre un dossier et un
-   * serveur, ce que l'ancienne place a de plus est porté d'abord, et l'ancienne n'est pas touchée.
+   * serveur, ce que l'ancienne place a de plus est porté d'abord, et l'ancienne n'est pas touchée. `restart` : voir `restartAt`.
    */
-  async move(chosen: string): Promise<TeamMoveView> {
+  async move(chosen: string, restart = false): Promise<TeamMoveView> {
     const { who, held, s, place: old } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
     if (who.as != null) throw new PosError('CONFLICT', 'Cet ordinateur n’est pas encore dans l’équipe. Terminez d’abord son retour, ou renoncez-y.', { reason: 'teamSheet' });
     const { signal } = this.stopped;
     // Un serveur ne parle qu'à qui signe : sans les clés, rien ne serait porté.
     if (held !== null && (isServerPlace(chosen) || (old !== null && 'server' in old))) throw new PosError('CONFLICT', held, { reason: 'teamHeld' });
-    const place = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : await this.checkFolder(chosen, who);
+    const place = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : await this.checkFolder(chosen, who, restart);
     const { door } = who;
     let carried: TeamCarried = 'whole';
     if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null) {
@@ -254,10 +256,26 @@ export class TeamExchange {
     this.start(who, held);
     return { ...(await this.now()), carried };
   }
-  private async checkFolder(chosen: string, who: ExchangeIdentity): Promise<TeamPlaceSetting> {
-    const seen = await lookAtTeamPlace(chosen, this.s.info.directory);
+  private async checkFolder(chosen: string, who: ExchangeIdentity, restart: boolean): Promise<TeamPlaceSetting> {
+    let seen = await lookAtTeamPlace(chosen, this.s.info.directory);
+    if (seen.teamId === null && restart) {
+      const { canRestart, message } = this.restartAt(seen);
+      if (canRestart !== true) throw new PosError('CONFLICT', message ?? TEAM_FOLDER_CAUSES.noTeam, { reason: 'teamRestart' });
+      seen = await lookAtTeamPlace(chosen, this.s.info.directory, who.teamId);
+    }
     if (seen.teamId !== who.teamId) throw teamFolderRefusal(seen.teamId === null ? 'noTeam' : 'otherTeam');
     return { teamId: who.teamId, folder: seen.folder, real: seen.real, lastOkAt: null };
+  }
+  /**
+   * Dossier de l'équipe perdu ou vidé (D-546) : peut-elle repartir dans celui-ci, qui n'en a aucune ? Un administrateur en décide, et le dossier est vide,
+   * ou c'est celui d'avant, où d'autres fichiers ont pu rester. Chaque ordinateur y redépose ensuite ses lots, comme vers une place neuve.
+   */
+  restartAt({ folder, real, isBare }: LookedPlace): Pick<TeamPlaceCheck, 'message' | 'canRestart'> {
+    const { who, place } = this;
+    if (who?.door === undefined) return { message: null };
+    if (!who.door.isAdmin()) return { canRestart: false, message: ONLY_ADMIN };
+    const isSame = place !== null && 'folder' in place && (place.folder === folder || place.real === real);
+    return isBare || isSame ? { canRestart: true, message: null } : { canRestart: false, message: NOT_BARE };
   }
   /** Un serveur neuf s'ouvre avec son code d'installation, par un administrateur ; sur un autre, cet ordinateur doit déjà être connu, ou avoir ce code. */
   private async enterServer(chosen: string, who: ExchangeIdentity, signal: AbortSignal): Promise<TeamPlaceSetting> {
@@ -403,6 +421,8 @@ export class TeamExchange {
     }
     this.signsAt = Date.now();
     this.signs = new Map(signs.map((s) => [s.deviceId, s.at]));
+    // Place vidée (D-546) : le prochain passage redira ce qui est reçu ici, même sans rien de neuf.
+    if (this.who !== null && !this.signs.has(this.who.deviceId)) this.said = null;
   }
 
   private fail({ kind, message }: Problem): void {
@@ -450,6 +470,7 @@ class Pass {
     // Le contenu d'un seul lot ne se dépose pas : ce lot attend, les autres portées passent.
     await this.unlessOneFile(async () => ledger.prepare?.(transport, signal, local));
     await this.deposit(stuck);
+    await bringBack(ledger, transport, heads, this.who.door, signal, local);
     const received = await local(() => ledger.received());
     const text = JSON.stringify(received);
     if (received !== null && (said?.text !== text || Date.now() - said.at >= EXCHANGE_TIMES.signMs)) {
@@ -562,14 +583,14 @@ class Pass {
     for (;;) {
       const batch = (await this.local(() => this.ledger.outgoing())).filter((o) => o.envelopes.length > 0 && !stuck.has(o.scope));
       if (batch.length === 0) return;
-      for (const { scope, from, envelopes } of batch) {
+      for (const { scope, from, envelopes, afterErased = false } of batch) {
         if ((tried.get(scope) ?? 0) >= from) {
           stuck.add(scope);
           continue;
         }
         tried.set(scope, from);
         try {
-          await this.transport.append(scope, from, envelopes, this.signal);
+          await (this.transport instanceof FolderTransport ? this.transport.append(scope, from, envelopes, this.signal, afterErased) : this.transport.append(scope, from, envelopes, this.signal));
         } catch (e) {
           if (isOneDevice(e)) {
             stuck.add(scope);
@@ -578,7 +599,7 @@ class Pass {
           }
           if (!(e instanceof TeamTransportError) || e.reason === 'away') throw e;
           // `retired` : il manque des lots avant ceux qu'on propose, ou l'on repart de trop loin ; `last` dit d'où reprendre.
-          if ((e.reason === 'gap' || e.reason === 'retired') && !rewound.has(scope)) {
+          if (((e.reason === 'gap' && !afterErased) || e.reason === 'retired') && !rewound.has(scope)) {
             rewound.add(scope);
             tried.delete(scope);
             const last = e.last ?? 0;
