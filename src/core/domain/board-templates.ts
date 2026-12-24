@@ -12,7 +12,11 @@
  * du projet forgé n'est pas contrôlé sur ces colonnes) : texte nettoyé, bornes tenues, sinon le modèle est marqué « inutilisable » —
  * jamais une exception ; une clé de champ gardée n'y est jugée que sur les contrôles, la direction et les blancs aux bouts.
  */
+import type { FieldDef } from '../contracts/method';
 import { cleanLine } from './board-paste';
+import { isEmpty } from './empty';
+import { offeredOptions } from './field-rules';
+import { initialFieldValues, normalizeFieldValue } from './fields';
 import { LABEL_NAME_MAX, LABELS_PER_CARD_MAX } from './labels';
 import { rejectsText } from './text';
 
@@ -122,4 +126,48 @@ export function readTemplate(row: StoredTemplate): ReadTemplate {
     entries.push(text);
   }
   return { usable: true, title, fields: { ...(fields as Record<string, unknown>) }, labelNames, entries };
+}
+
+/** Champ d'un modèle que son type n'accepte plus ; `partly` : une partie des choix cochés est gardée. `label` nul : la méthode n'a plus ce champ. */
+export interface UnfitField {
+  key: string;
+  label: string | null;
+  partly?: true;
+}
+
+/**
+ * Ce que le type accepte encore des champs d'un modèle, après un changement de méthode (studio-4) : un champ inconnu, devenu calculé, d'une
+ * valeur qui ne convient plus, ou un choix qui n'est plus proposé à la saisie (retiré, ou sans rapport avec celui dont il dépend) est laissé.
+ * Une valeur vide laissée ne se dit pas. Ce que le service juge ensuite (champ devenu obligatoire, élément cité disparu) reste un refus.
+ */
+export function fittingFields(defs: FieldDef[], fields: Readonly<Record<string, unknown>>): { fields: Record<string, unknown>; unfit: UnfitField[] } {
+  const kept: Record<string, unknown> = { ...fields };
+  const unfit = new Map<string, UnfitField>();
+  const leave = (key: string, label: string | null, rest: readonly string[] = []): void => {
+    if (rest.length > 0) kept[key] = rest;
+    else delete kept[key];
+    if (!isEmpty(fields[key] as never)) unfit.set(key, { key, label, ...(rest.length > 0 ? { partly: true as const } : {}) });
+  };
+  const isChoice = (def: FieldDef): boolean => def.type === 'enum' || def.type === 'multienum';
+  for (const [key, value] of Object.entries(fields)) {
+    const def = defs.find((d) => d.key === key);
+    if (!def || def.formula) leave(key, def?.label ?? null);
+    else if (isChoice(def) ? !isEmpty(value as never) && Array.isArray(value) !== (def.type === 'multienum') : normalizeFieldValue(def, value).issue !== undefined) leave(key, def.label);
+  }
+  // De proche en proche : un choix laissé peut en laisser un autre, qui en dépend.
+  for (let again = true; again; ) {
+    again = false;
+    const { values } = initialFieldValues(defs, kept);
+    for (const def of defs) {
+      const value = kept[def.key];
+      if (!isChoice(def) || isEmpty(value as never)) continue;
+      const chosen = (Array.isArray(value) ? value : [value]) as string[];
+      const offered = offeredOptions(def, { ...values, [def.key]: null });
+      const rest = chosen.filter((k) => offered.some((o) => o.key === k));
+      if (rest.length === chosen.length) continue;
+      leave(def.key, def.label, rest);
+      again = true;
+    }
+  }
+  return { fields: kept, unfit: Object.keys(fields).flatMap((k) => unfit.get(k) ?? []) };
 }

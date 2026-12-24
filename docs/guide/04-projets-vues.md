@@ -214,7 +214,9 @@ choisissez ses cartes :
 
 Le tableau apparaît dans le menu, sous le Kanban, avec ses propres colonnes. Une carte présente dans deux tableaux est la même :
 son statut et son responsable changent partout. **Retirer du menu** ne supprime rien, et **Remettre** le fait revenir. Un projet
-garde dix tableaux ajoutés au plus.
+garde dix tableaux ajoutés au plus. Si une nouvelle version de la méthode retire les éléments d’un tableau, il quitte le menu du projet
+mais reste dans cette fenêtre : « Ses éléments n’existent plus dans la méthode. » Choisissez **Retirer du menu** : sa place parmi les dix se
+libère, et son étiquette peut être supprimée.
 
 **Annuler un déplacement.** Après chaque carte déplacée, un message propose **Annuler**. **Ctrl + Z** fait pareil, et remonte
 jusqu’à dix gestes du même tableau : une carte déplacée, plusieurs cartes déplacées d’un coup, une colonne triée. La carte
@@ -276,10 +278,16 @@ archivée **reste visible** : dans une autre colonne du tableau, ou avec les car
 et la case « Terminé » des cartes sans statuts reste un simple repère. Le choix n’est pas recopié quand on duplique un projet
 (la question est reposée) ; il est gardé quand le projet est clôturé puis rouvert.
 
-**Limites du choix.** Aucune colonne ne suit un statut quand les colonnes ont été créées par **Commencer avec les
-statuts de la méthode**, quand le tableau avait déjà ses propres colonnes avant que les colonnes deviennent libres, ou
-pour un statut ajouté par une nouvelle version de la méthode : le « Pourquoi ? » le dit, et aucune question n’est
-posée. Un Espace de travail mis à jour ne se rouvre plus avec une version plus ancienne, et une version plus ancienne refuse tout
+**Quand la méthode change de version.** Chaque statut nouveau reçoit sa colonne, à côté de celle du statut voisin ; un tableau ajouté
+par la méthode s’ouvre avec toutes ses colonnes. Une colonne prend le nouveau nom de son statut, sauf si vous l’aviez renommée.
+La colonne d’un statut retiré n’est jamais supprimée. En « Oui », ses cartes vont dans la colonne de leur nouveau statut ; si elle est vide
+et porte encore le nom de l’ancien statut, elle est **archivée** (« Restaurer » la remet), sinon elle reste. En « Non », aucune
+carte ne change de colonne. **Annuler le changement de version** remet les colonnes d’avant.
+
+**Limites du choix.** Aucune colonne ne suit un statut dans un tableau dont toutes les colonnes sont les vôtres : créées une à une ou
+par **Commencer avec À faire, En cours, Fait**, présentes avant que les colonnes deviennent libres, ou créées par une ancienne version de
+l’application avec **Commencer avec les statuts de la méthode**. Le « Pourquoi ? » le dit, aucune question n’est posée, et une nouvelle
+version de la méthode n’y ajoute rien. Un Espace de travail mis à jour ne se rouvre plus avec une version plus ancienne, et une version plus ancienne refuse tout
 fichier de projet fabriqué par cette version, que le projet porte ce choix ou non.
 
 **Changer le statut d’une carte.** Ouvrez la carte (clic ou Entrée), puis le cadre **Statut** de la fiche : un bouton par statut
@@ -289,7 +297,7 @@ est écrit en texte sur la carte (« Statut « En cours » »), pour que la colo
 **Régler les colonnes.** L’entrée **Colonnes…** du **Menu du tableau** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
 glisser) et **Archiver la colonne** ; **+ Ajouter une colonne** est au bout du tableau. Un nom compte 60 signes au plus, sans saut de ligne
 ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
-compte 30 colonnes au plus, **colonnes archivées comprises**. La colonne qui reçoit les cartes nouvelles créées hors du tableau
+compte 30 colonnes au plus, **colonnes archivées comprises** ; un statut ajouté par la méthode a quand même la sienne. La colonne qui reçoit les cartes nouvelles créées hors du tableau
 (fiche, import, réunion, connecteur, proposition) est, sans réglage, la **première colonne** ; vous pouvez en choisir une autre
 (voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. Une action née d’une réserve apparaît dans la colonne de son statut, ou dans la colonne des cartes nouvelles si le projet a choisi « Non ». **Il n’y a plus de « Retirer »** :
 « Archiver la colonne » range la colonne **avec ses cartes**, sans rien perdre — son nom, sa place et sa limite de cartes
@@ -298,8 +306,8 @@ restent — et on peut toujours la **restaurer** ; aucune suppression définitiv
 **Projet neuf.** Un projet dont les cartes ont des étapes naît avec **une colonne par étape**, aux noms de la méthode
 (« À faire », « En cours », « Terminée »…) : ce ne sont que des colonnes, à vous dès le premier jour. Un tableau sans
 colonne (par exemple un fichier du projet reçu d’une version plus ancienne) affiche une colonne « Cartes » et propose
-**Commencer avec les statuts de la méthode** (si les cartes ont des statuts, 10 au plus), **Commencer avec À faire, En cours,
-Fait** ou **Ajouter une colonne**.
+**Commencer avec les statuts de la méthode** (si les cartes ont des statuts, 10 au plus ; ces colonnes suivent les statuts),
+**Commencer avec À faire, En cours, Fait** ou **Ajouter une colonne**.
 
 **Projet déjà commencé.** À la mise à jour, chaque tableau à étapes a reçu **une colonne par étape, avec le nom et la place
 que vous aviez réglés** ; une colonne que vous aviez **masquée est devenue visible** ; une colonne que vous aviez
@@ -880,7 +888,8 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
 - **Créer une carte depuis un modèle.** Menu de la colonne, **Ajouter une carte depuis un modèle…** (offerte seulement s’il existe un modèle utilisable dont le type est dans ce tableau, et à qui peut créer et ranger une carte) :
   un choix du modèle (type, nombre de cases, étiquettes) et un **titre prérempli et modifiable**. La carte arrive **en bas de la colonne**, à l’étape de départ de son type ; **les champs du modèle sont repris, dates comprises**
   (une carte créée avec une échéance passée compte donc comme en retard, comme pour une copie : changez la date dans la fiche si besoin). Les cases arrivent dans l’ordre, décochées. Chaque étiquette est retrouvée par son **nom exact** :
-  une étiquette renommée ou retirée depuis n’est **pas posée** et la phrase la nomme (« Cette étiquette n’existe plus et n’a pas été posée : « Urgent ». »). La limite de la colonne est dite dans la fenêtre, jamais un refus.
+  une étiquette renommée ou retirée depuis n’est **pas posée** et la phrase la nomme (« Cette étiquette n’existe plus et n’a pas été posée : « Urgent ». »). Un champ ou un choix que la méthode a retiré depuis n’est **pas repris**, et la phrase le nomme
+  (« Ce champ du modèle n’a pas été repris, car la méthode a changé : « Note ». ») ; il en va de même pour une carte qui se répète et pour un bouton. Le modèle, lui, ne change pas. Si la carte est quand même refusée, chaque raison est dite. La limite de la colonne est dite dans la fenêtre, jamais un refus.
 - **La liste.** Menu du tableau, **Modèles de carte…** : les modèles du projet, **Archiver**, puis la section **Modèles archivés** avec **Restaurer**. Un modèle **ne se modifie pas** : « Un modèle de carte ne se modifie pas : enregistrez-en un nouveau,
   puis archivez l’ancien. » Il n’existe **aucune suppression définitive**. Un modèle archivé n’est plus proposé pour créer une carte. Un modèle illisible est signalé et ne peut pas servir.
 - **Les bornes.** 50 modèles actifs par projet, un titre de 500 signes, 200 cases de 500 signes, 10 étiquettes de 40 signes ; un dépassement refuse l’enregistrement en entier et le dit.
@@ -1701,6 +1710,8 @@ du Kanban ; à la reprise, les échéances passées pendant la pause sont trait�
 - « Avant l’échéance » n’agit plus une fois la date passée. Rien n’est rattrapé pour ce qui était déjà en retard.
 - Un import ne déclenche rien sur le moment. Les échéances à venir des éléments importés comptent ensuite.
 - Un champ de texte long ne déclenche rien : il s’enregistre pendant que vous écrivez.
+- Une nouvelle version de la méthode peut retirer un statut ou un champ qu’un automatisme utilise : il n’agit plus. La fenêtre du
+  changement de version le nomme avant votre accord.
 - Les automatismes ne suivent pas la copie d’un projet. Ils suivent son fichier.
 - Dans un projet partagé avec une équipe, un seul ordinateur vérifie les échéances : celui où l’automatisme a été réglé en
   dernier. Son nom est écrit sous l’automatisme. S’il reste fermé longtemps, **Vérifier depuis cet ordinateur** prend le relais.

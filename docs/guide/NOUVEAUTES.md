@@ -12,6 +12,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Champ « Plusieurs personnes » : une fiche peut citer plusieurs personnes, par exemple des participants. Chacune retrouve l’élément dans
   « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui. Une liste, un Kanban
   et la frise du Planning se regroupent par ce champ.
+- Changement de version d’une méthode : chaque statut nouveau a sa colonne dans le Kanban, au bon endroit.
+- Changement de version : Project OS nomme les automatismes et les tableaux qui ne serviront plus. Il dit aussi quand des éléments
+  supprimés le bloquent, et ce qu’il faut faire. Les personnes nouvelles et le champ de la personne suivie sont annoncés.
+- Changer le type d’un champ garde les valeurs quand rien ne se perd. Les valeurs retirées se lisent en clair.
+- Un texte qui devient « Plusieurs personnes » reprend les personnes déjà connues, même écrites sans accent. « / » sépare aussi deux noms.
+- Annuler un changement de version rend les personnes sous leur nom d’aujourd’hui. Plusieurs changements s’annulent l’un après l’autre.
+- Kanban : « Commencer avec les statuts de la méthode » crée des colonnes qui suivent vraiment les statuts.
+- Une carte créée depuis un modèle garde les champs encore valables. Les champs non repris et chaque raison d’un refus sont affichés.
+- Un tableau dont les éléments n’existent plus dans la méthode reste dans « Tableaux du projet », où vous pouvez le retirer.
+- Studio : la simulation signale une condition qui cite un statut ou un choix retiré. L’éditeur le montre au lieu d’un autre choix.
+- « Essayer ma méthode » garde votre saisie quand une carte est refusée ou quand vous changez de type.
 - Studio, onglet « Formulaire » : chaque section tient sur une ligne et s’ouvre d’un clic. L’aperçu de la fiche se voit plus vite.
 - Vues : une méthode peut limiter une vue à une période, par exemple les échéances des 30 prochains jours, retards compris ou non.
   La période avance avec le calendrier. « Tout montrer » lève la limite. Une liste prévient quand elle cache ce que vous venez d’ajouter.

@@ -18,6 +18,7 @@
  * - `form_section`        mise en page de formulaire (UC-08) déroutante : sections de même intitulé (alerte), toutes
  *                         repliées ou champ obligatoire dans une section repliée (information).
  * - `field_condition`     champ jamais affiché ou jamais exigé : sa condition (D-595) ne peut pas être vraie ;
+ * - `gone_value`          condition qui cite un statut ou un choix retiré, sans être impossible pour autant ;
  * - `project_role`        rôle de projet jamais cité, étape sans rôle pilote (information) ; jalon à approbation réservée sans
  *                         délégataire prévu (alerte « à vérifier », jamais bloquante ; mandat D-288, jalons-suites :
  *                         `reservedWithoutDelegateFindings`).
@@ -29,11 +30,11 @@
  * La simulation ne remplace pas la validation (`validateMethodDefinition`) : elle suppose une
  * définition structurellement valide et signale des *alertes* à confirmer, non des erreurs.
  */
-import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
+import type { Condition, FieldDef, MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
 import { boardMode } from '../domain/board';
 import { interpretMethod, type PointModel } from '../domain/method-reader';
 import { milestoneDelegateRoles } from '../domain/role-absence';
-import { impossibleReasons } from './condition-analysis';
+import { goneValues, impossibleReasons, unknownFields, type GoneValue } from './condition-analysis';
 import { duplicateStepLabels } from './editing';
 import { checkExpression } from './expression-editing';
 import { milestoneProblems, projectRoleUsed } from './milestone-editing';
@@ -59,6 +60,7 @@ export const SIMULATION_RULES = [
   'impossible_rule',
   'formula_problem',
   'field_condition',
+  'gone_value',
   'form_section',
   'project_role',
   'method_check',
@@ -325,6 +327,45 @@ export function reservedWithoutDelegateFindings(def: MethodDefinition): Simulati
   return out;
 }
 
+/** Conditions qui citent un statut ou un choix retiré de la méthode (studiv-3) ; déjà dites impossibles, elles ne sont pas signalées deux fois. */
+function goneValueFindings(def: MethodDefinition, findings: SimulationFinding[]): void {
+  const told = findings.filter((f) => f.severity === 'warning').map((f) => f.path);
+  const statesOf = (t: ObjectTypeDef) => def.workflows.find((w) => w.key === t.workflow)?.states ?? [];
+  const scopeOf = (t: ObjectTypeDef) => ({ fields: t.fields, states: statesOf(t) });
+  // Une condition commune à plusieurs types : la valeur a disparu si aucun de ceux qui ont ce champ ne l'a plus.
+  const check = (path: string, what: string, conditions: readonly Condition[], scopes: readonly { fields: FieldDef[]; states: WorkflowDef['states'] }[]) => {
+    if (conditions.length === 0 || scopes.length === 0 || told.includes(path)) return;
+    const read = scopes.map((s) => ({ s, gone: conditions.flatMap((c) => goneValues(c, s)) }));
+    const everywhere = (g: GoneValue) =>
+      read.every((r) => (g.field === 'state' ? r.s.states.length === 0 : !r.s.fields.some((f) => f.key === g.field)) || r.gone.some((x) => x.field === g.field && x.value === g.value));
+    const gone = [...new Map(read.flatMap((r) => r.gone).filter(everywhere).map((g) => [`${g.field}\0${g.value}`, g.words])).values()];
+    if (gone.length > 0) findings.push({ rule: 'gone_value', severity: 'warning', path, message: `${what} cite ${gone.join(' et ')} : cette valeur n’existe plus dans la méthode. Corrigez la condition.` });
+  };
+  const onFields = (fields: readonly FieldDef[], base: string, owner: string, scope: { fields: FieldDef[]; states: WorkflowDef['states'] }) =>
+    fields.forEach((f, j) => {
+      if (f.visibleWhen) check(`${base}[${j}].visibleWhen`, `L’affichage de « ${f.label} » (${owner})`, [f.visibleWhen], [scope]);
+      if (f.requiredWhen) check(`${base}[${j}].requiredWhen`, `L’obligation de « ${f.label} » (${owner})`, [f.requiredWhen], [scope]);
+    });
+  onFields(def.projectFields, 'projectFields', 'fiche projet', { fields: def.projectFields, states: [] });
+  def.objectTypes.forEach((t, i) => {
+    onFields(t.fields, `objectTypes[${i}].fields`, `type « ${t.label} »`, scopeOf(t));
+    (t.rules ?? []).forEach((r, j) => check(`objectTypes[${i}].rules[${j}]`, `Le contrôle « ${r.message} » (type « ${t.label} »)`, [r.condition], [scopeOf(t)]));
+    (t.rollups ?? []).forEach((r, j) => {
+      const source = def.objectTypes.find((x) => x.key === r.typeKey);
+      if (r.where && source) check(`objectTypes[${i}].rollups[${j}]`, `Le total « ${r.label} » (type « ${t.label} »)`, [r.where], [scopeOf(source)]);
+    });
+  });
+  def.workflows.forEach((w, i) =>
+    (w.transitions ?? []).forEach((t, j) => {
+      const users = def.objectTypes.filter((x) => x.workflow === w.key && (!t.typeKeys || t.typeKeys.includes(x.key)));
+      check(`workflows[${i}].transitions[${j}].conditions`, `Le passage vers « ${w.states.find((s) => s.key === t.to)?.label ?? t.to} »`, t.conditions ?? [], users.map(scopeOf));
+    }),
+  );
+  def.views.forEach((v, i) => {
+    if (v.showWhen) check(`views[${i}].showWhen`, `La vue « ${v.label} »`, [v.showWhen], def.objectTypes.filter((t) => v.typeKeys.includes(t.key)).map(scopeOf));
+  });
+}
+
 export function simulateMethod(def: MethodDefinition): SimulationReport {
   const findings: SimulationFinding[] = [];
   def.workflows.forEach((_, wi) => analyzeWorkflow(def, wi, findings));
@@ -340,20 +381,22 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
   formulas(def.projectFields, 'projectFields', 'fiche projet');
   def.objectTypes.forEach((t, i) => formulas(t.fields, `objectTypes[${i}].fields`, `type « ${t.label} »`));
 
-  const conditional = (fields: MethodDefinition['projectFields'], base: string, owner: string, states: WorkflowDef['states']) =>
+  const conditional = (fields: MethodDefinition['projectFields'], base: string, owner: string, typeLabel: string, states: WorkflowDef['states']) =>
     fields.forEach((f, j) => {
       for (const [member, never] of [['visibleWhen', 'ne s’affichera jamais'], ['requiredWhen', 'ne sera jamais obligatoire']] as const) {
         const c = f[member];
         if (!c) continue;
-        const reasons = impossibleReasons([c], { typeLabel: owner, fields, states, fromState: null });
+        // Un champ disparu bloque déjà la publication : une seule alerte suffit.
+        if (unknownFields(c, fields).length > 0) continue;
+        const reasons = impossibleReasons([c], { typeLabel, fields, states, fromState: null });
         if (reasons.length) findings.push({ rule: 'field_condition', severity: 'warning', path: `${base}[${j}].${member}`, message: `« ${f.label} » (${owner}) ${never} : sa condition est impossible. ${reasons.join(' ')}` });
       }
     });
-  conditional(def.projectFields, 'projectFields', 'fiche projet', []);
+  conditional(def.projectFields, 'projectFields', 'fiche projet', 'Fiche projet', []);
 
   def.objectTypes.forEach((t, i) => {
     const states = def.workflows.find((w) => w.key === t.workflow)?.states ?? [];
-    conditional(t.fields, `objectTypes[${i}].fields`, `type « ${t.label} »`, states);
+    conditional(t.fields, `objectTypes[${i}].fields`, `type « ${t.label} »`, t.label, states);
     (t.rules ?? []).forEach((r, j) => {
       const reasons = impossibleReasons([r.condition], { typeLabel: t.label, fields: t.fields, states, fromState: null });
       if (reasons.length === 0) return;
@@ -419,6 +462,7 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
 
   // Prérequis de jalon jamais remplissables (UC-12, stu-T1) : même règle que les conditions de transition impossibles.
   // Hors prérequis (`…checks[j]`), ce que `milestoneProblems` rend est un « à vérifier » de la méthode (SM-24, SM-29 Demande DA) : règle propre.
+  goneValueFindings(def, findings);
   for (const p of milestoneProblems(def)) findings.push({ rule: /\.checks\[\d+\]/.test(p.path) ? 'impossible_condition' : 'method_check', severity: 'warning', path: p.path, message: p.message });
 
   // Deux étapes de même nom (STU-07) : « à vérifier », sur la seconde et les suivantes, qui renvoient à la première.

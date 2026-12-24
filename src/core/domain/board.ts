@@ -220,6 +220,31 @@ export function startColumnOf(columns: readonly StartColumn[], state: string | n
   return state === null ? undefined : columns.find((c) => c.stateKeys.includes(state));
 }
 
+/**
+ * Colonnes liées aux statuts qui manquent dans `existing` (studio-1), chacune juste après celle du statut d'avant, à défaut juste avant
+ * la première d'un statut suivant ; un tableau sans colonne reçoit les colonnes de départ. `idOf` : identifiant de la colonne d'un statut.
+ * `keepFirst` : colonne qu'aucune ne précède (celle qui reçoit les cartes sans rangement). Le plafond ne vaut pas pour un statut : sans
+ * colonne à lui, ses cartes seraient dans celle d'un autre.
+ */
+export function missingStatusColumns(workflow: WorkflowDef, existing: readonly FreeColumn[], idOf: (stateKey: string) => string, keepFirst: string | null = null): FreeColumn[] {
+  const start = startColumns(workflow, []).map((c): FreeColumn => ({ id: idOf(c.key), label: c.label, rank: c.rank }));
+  if (existing.length === 0) return start;
+  const columns = [...existing].sort(compareFreeColumns);
+  const indexOf = (id: string | null): number => columns.findIndex((c) => c.id === id);
+  const added: FreeColumn[] = [];
+  start.forEach((c, i) => {
+    if (indexOf(c.id) >= 0) return;
+    const next = start.slice(i + 1).map((x) => indexOf(x.id)).find((at) => at >= 0);
+    const index = Math.max(i > 0 ? indexOf(start[i - 1]!.id) + 1 : (next ?? columns.length), indexOf(keepFirst) + 1);
+    const move = rankForColumnMove(columns.map((x) => x.rank), index);
+    const column = { ...c, rank: move.ok ? move.rank : columns[Math.max(0, index - 1)]!.rank };
+    added.push(column);
+    columns.push(column);
+    columns.sort(compareFreeColumns);
+  });
+  return added;
+}
+
 const displayLabel = (workflow: WorkflowDef, settings: readonly DisplaySetting[], key: string): string =>
   resolve(workflow, settings).find((c) => c.key === key)?.label ?? key;
 

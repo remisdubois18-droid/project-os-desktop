@@ -7,6 +7,7 @@ import type { BoardApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { HIDDEN_CARDS_SERVICE, type HiddenCards } from '../../../core/domain/board-archive';
 import { BoardArchiveService } from './archive';
+import { followMethodVersion, undoMethodVersion } from './method-version';
 import { boardsMigrations } from './migrations';
 import { BoardService } from './service';
 import { BoardTemplateService } from './templates';
@@ -29,6 +30,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.get': (p) => b().get(p.projectId, p.viewKey),
     'board.createColumn': (p) => b().createColumn(p),
     'board.createColumns': (p) => b().createColumns(p),
+    'board.addStatusColumns': (p) => b().createStatusColumns(p),
     'board.updateColumn': (p) => b().updateColumn(p),
     'board.removeColumn': (p) => b().removeColumn(p),
     'board.placeCard': (p) => b().placeCard(p),
@@ -85,6 +87,9 @@ export const boardsModule: BackendModule = {
    * Dans la transaction de la création : captées et rejouées avec elle ; leurs identifiants passent par `newEntityId()`.
    */
   afterProjectCreate: (session, e) => session.service('boards', (s) => new BoardService(s)).createStartColumns(e.project),
+  /** Studio-1 : les tableaux suivent la nouvelle version de la méthode, et reviennent avec elle. */
+  afterProjectMigrate: (session, e) => followMethodVersion(session, e),
+  afterProjectMigrationRevert: (session, e) => undoMethodVersion(session, e),
   /**
    * Réplication : les tables sont répliquées, de portée projet (colonne `project_id` de la ligne, comme les listes à
    * cocher). Les écritures sont captées et rejouées ; l'identifiant d'une colonne libre est créé par

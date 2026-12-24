@@ -457,8 +457,8 @@ est compté).
 L’essai joue **les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes
 libres** : **il ne montre
 pas** : les étapes et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (l’écran dit « n’est pas essayée ici »), les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
-simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statut pour montrer les passages, alors que dans un vrai
-projet les colonnes sont libres et ne changent jamais le statut). Les raisons de refus d’un passage
+simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statut pour montrer les passages ; dans un vrai
+projet, déplacer une carte change son statut, sauf si le projet choisit des colonnes libres). Les raisons de refus d’un passage
 sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « statuts »). L’onglet
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
 
@@ -596,18 +596,33 @@ attendus, les règles, les statuts, les champs et les vues. Il se lit sans Proje
 
 Dans le projet, rubrique **Fiche projet**, **Examiner le passage à la version …** présente l’impact : nouveaux champs, statuts à
 faire correspondre, valeurs perdues à confirmer, usages retirés (les éléments sont conservés), modèles de documents
-à revoir.
+à revoir. **Ce qui ne servira plus** nomme les automatismes que la nouvelle version arrête, et les tableaux ajoutés au projet dont le
+type d’élément n’existe plus. Rien n’est supprimé.
 
 ![Impact d’un changement de version](images/11-migration-impact.webp)
 
 **Passer à la version …** applique le changement, avec un instantané. **Annuler le changement de version** revient en arrière
-tant que le projet n’a pas été modifié depuis.
+tant que le projet n’a pas été modifié depuis. Les personnes reviennent sous leur nom d’aujourd’hui. Une personne retirée de la liste
+entre-temps y revient aussi ; la fenêtre le dit avant.
+
+**Un champ qui change de type** garde ses valeurs quand rien ne se perd :
+
+- un choix vers **Plusieurs choix**, et l’inverse s’il n’y a qu’un choix ;
+- un nombre, une date, un oui/non ou un choix vers un texte : « 3,5 », « 24/12/2026 », « Oui », le nom du choix ;
+- un texte vers un nombre ou une date, s’il est écrit exactement ainsi : « 1 250,5 », « 24/12/2026 » (jour, puis mois) ;
+- un texte vers un choix, s’il porte exactement son nom ;
+- un texte vers une ou plusieurs personnes, et l’inverse.
+
+Tout le reste est listé sous **Valeurs qui seront retirées**, et attend votre accord. Par exemple, « 007 » ne devient pas 7.
+
+**Un type d’élément retiré** bloque le changement tant que des éléments l’utilisent, même dans **Éléments supprimés**. La fenêtre dit
+combien y sont : supprimez-les définitivement, puis recommencez.
 
 ### Passer plusieurs projets ensemble
 
 Sur la page d’une version, le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. **Passer des
 projets à la version …** examine ceux qui sont en retard. Un projet **Prêt à passer** change de version avec les autres ;
-la fenêtre dit ce qui changera pour lui. Un projet qui demande un choix (un statut à remplacer, une valeur à perdre) s’ouvre
+la fenêtre dit ce qui changera pour lui, automatismes arrêtés compris. Un projet qui demande un choix (un statut à remplacer, une valeur à perdre) s’ouvre
 avec **Ouvrir**, et vous choisissez dans sa fiche.
 
 ### Passer à une copie de sa méthode

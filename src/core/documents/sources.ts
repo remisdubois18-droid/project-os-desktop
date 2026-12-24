@@ -21,7 +21,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef, RollupDef } from '../co
 import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
 import { xmlLineText } from './xml';
-import { displayValue, normalizeFieldValue } from '../domain/fields';
+import { displayValue, NAME_SEPARATOR, normalizeFieldValue } from '../domain/fields';
 import { isFormattedNumber, unitOf, withoutUnit, writtenNumber } from '../domain/number-format';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
@@ -1002,7 +1002,7 @@ export function parseDocumentValue(def: FieldDef, text: string | null): { value:
       return { value: keys };
     }
     case 'people':
-      return { value: t.split(/[,;|\n]/).map((x) => x.trim()).filter(Boolean) };
+      return { value: t.split(NAME_SEPARATOR).map((x) => x.trim()).filter(Boolean) };
     case 'reference':
       return { issue: `« ${def.label} » référence un élément : modifiez-le depuis sa fiche.` };
   }

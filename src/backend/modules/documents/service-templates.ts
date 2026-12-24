@@ -628,7 +628,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     return { versionId, methodKey: a.methodKey, methodVersion: version, issues, valid: !issues.some((i) => i.severity === 'error') };
   }
 
-  /** Modèles publiés d'une méthode dont les correspondances ne tiennent plus dans une version (brouillon compris). */
+  /** Modèles publiés d'une méthode, avec les correspondances qui ne tiennent plus dans une version (brouillon compris) ; `issues` vide : tout tient. */
   checkMethodVersion(methodKey: string, version: string): { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[] {
     const def = this.s.methods.definition(methodKey, version);
     const out: { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[] = [];
