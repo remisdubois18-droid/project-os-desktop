@@ -13,6 +13,7 @@ import { TeamBook } from './changes/book';
 import { openTeamChanges, teamChangesOf } from './changes/service';
 import { timeScopeOf } from './changes/time-scope';
 import { readIdentity } from './keys/identity';
+import { settleNotices } from './life/notices';
 import { CardsFollower, memberCards, teamPeople } from './members/cards';
 import { Membership } from './members/membership';
 import { attachTeamPorts, type TeamPlaces } from './members/ports';
@@ -153,7 +154,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   let forgetting = false;
   const cards = new CardsFollower(session, teamChangesOf(session));
   const book = new TeamBook(session, teamChangesOf(session), members, {
-    settled: () => cards.pass(),
+    settled: () => (cards.pass(), settleNotices(session, ctx)),
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',
