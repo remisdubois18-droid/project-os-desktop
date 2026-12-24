@@ -7,6 +7,7 @@
  * Choix (réversibles) :
  * - une tâche feuille non commencée porte une contrainte « Ne pas commencer avant » sa date écrite : Microsoft Project replanifie à l'ouverture, la
  *   contrainte garde chaque tâche où elle est (règle « seulement repousser » du recalcul de Project OS) ; une tâche commencée suit son réel ;
+ * - contrainte et date limite choisies dans Project OS (D-559) : écrites telles quelles, à la place de la précédente ;
  * - durée en jours de travail du calendrier de l'équipe, comptée en jours de 8 h (calendrier « Standard » de Microsoft Project) ; sans calendrier lu,
  *   aucune durée (Microsoft Project la déduit du début et de la fin) ;
  * - tâche annulée : écrite inactive (`Active` 0) ; un parent n'a ni pourcentage ni réel propres (Microsoft Project les calcule) ;
@@ -18,6 +19,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { isMilestoneType } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
 import type { ReferenceSpan } from '../domain/reference-spans';
+import { schedulingOf } from '../domain/task-constraint';
 import { computeWbsRollups } from '../domain/wbs-rollup';
 import { buildWbsTree, type WbsNode } from '../domain/wbs-tree';
 import { planningSpan } from '../domain/workday-spans';
@@ -157,6 +159,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       baselineFinish: span ? span.end : null,
       baselineDurationHours: span ? hoursOf(span.start, span.end) : null,
       constraintStart: r.summary || actualStart ? null : r.start,
+      ...(item.constraintType || item.deadline ? { scheduling: r.summary ? { constraint: null, deadline: item.deadline ?? null } : schedulingOf(item) } : {}),
       ...(cancelled ? { inactive: true } : {}),
     };
   });

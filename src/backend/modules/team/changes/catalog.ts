@@ -45,6 +45,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   proposals: [['status', 'decided_at', 'decided_by', 'decision_note', 'decision_mode', 'decision_ref', 'decision_operation', 'result_item_id']],
   checklist_items: [['done', 'done_at', 'done_by']],
   links: [['dep_type', 'lag_days']],
+  board_card_covers: [['color', 'file_id']],
   meeting_minutes_drafts: [['day_items', 'day_items_at']],
   meeting_details: [['start_time', 'end_time', 'time_zone']],
   doc_review_circuits: [['state', 'ended_at', 'ended_by_actor_id']],
@@ -95,6 +96,9 @@ export const LOOSE_REFS: Readonly<Record<string, readonly ForeignKeyInfo[]>> = {
   board_placements: [toItem],
   board_done: [toItem],
   board_archived_cards: [toItem],
+  // Un fichier de couverture disparu ne vide pas la colonne (elle exclut la couleur) : l'écran ne montre alors pas de couverture.
+  board_card_covers: [toItem],
+  board_column_looks: [{ from: 'column_id', table: 'board_columns', to: 'id' }],
   board_card_template_entries: [{ from: 'card_template_id', table: 'board_card_templates', to: 'id' }],
   board_card_template_labels: [{ from: 'card_template_id', table: 'board_card_templates', to: 'id' }],
   checklist_items: [{ from: 'list_id', table: 'checklist_lists', to: 'id' }],
@@ -148,6 +152,8 @@ export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
   automation_runs: [{ kind: 'hide', columns: ['source_kind', 'source_id', 'occurrence_on'] }],
   survey_responses: [{ kind: 'hide', columns: ['survey_id', 'nonce'] }],
   survey_defs: [{ kind: 'random', columns: ['form_key'] }],
+  // La clé de vue d'un tableau ajouté est tirée de son identifiant.
+  board_extra: [{ kind: 'random', columns: ['project_id', 'view_key'] }],
   meeting_attachments: [{ kind: 'random', columns: ['relative_path'] }],
   // L'identifiant est tiré du nom (`n:<empreinte>`) : le même nom donne la même ligne.
   workcal_people: [{ kind: 'random', columns: ['account'] }, { kind: 'random', columns: ['name'], when: (r) => r.account === null }],

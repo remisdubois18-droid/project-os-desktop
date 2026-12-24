@@ -196,4 +196,49 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-521 | Historique Git réécrit le 2026-12-23 : le nom de la ville, son code postal, l'ancien nom d'espace des essais et l'adresse personnelle du propriétaire sont retirés de toutes les anciennes versions, sur les 847 branches | Demande du propriétaire du 2026-12-23 (« efface juste la ville et mon adresse gmail ») [détail](decisions/D-521.md) |
 | D-530 | Mode équipe, synchronisation et fonctions nouvelles construits sur la branche `version-2` ; `main` reste local | Demande du propriétaire du 2026-12-24. [détail](decisions/D-530.md) |
 | D-531 | Mode équipe : lots de changements signés et chiffrés, par un dossier partagé ou un petit serveur au choix de l'équipe | Décision du propriétaire (transport) et choix de la session (architecture), 2026-12-24. [détail](decisions/D-531.md) |
+| D-532 | Équipe : chaque enregistrement devient un lot de changements, gardé dans un registre et appliqué ailleurs table par table | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-532.md) |
+| D-533 | Équipe : identité des ordinateurs, invitations par code, clés et retraits | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-533.md) |
+| D-534 | Échange de l'équipe par un dossier partagé : chaque ordinateur n'écrit que dans son propre sous-dossier | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-534.md) |
+| D-535 | Équipe : droits d'un projet partagé par rubrique, jugés sur les lignes chez l'auteur et à la réception | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-535.md) |
+| D-536 | Équipe : une rubrique du Portefeuille pour les membres, les projets partagés, les profils et l'état des échanges | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-536.md) |
+| D-550 | Kanban : regroupement au choix pour les lignes et pour les colonnes | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-550.md) |
+| D-551 | Kanban : contenu des cartes au choix et affichages gardés dans le projet | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-551.md) |
+| D-552 | Kanban : couverture de carte, couleur ou image déjà jointe | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-552.md) |
+| D-553 | Kanban : mesures du tableau, sur les cartes et jamais sur les personnes | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-553.md) |
+| D-554 | Kanban : menu de carte, modification rapide et choix de plusieurs cartes | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-554.md) |
+| D-555 | Planning : dates imposées, date limite et tableau modifiable à côté des barres | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-555.md) |
+| D-557 | Calendrier : barres sur plusieurs jours, jours non travaillés, ajout et liste | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-557.md) |
+| D-558 | Planning : plan de l'équipe, une ligne par personne | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-558.md) |
+| D-559 | Échange avec Microsoft Project : contraintes de date et date limite | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-559.md) |
+| D-565 | Réunions : ordre du jour chronométré (durée, but, intervenant, point traité ou reporté) | Demande du propriétaire, 2026-12-24. [détail](decisions/D-565.md) |
+| D-566 | Réunions répétées : une série relie des réunions ordinaires, chacune avec sa fiche et son compte rendu | Choix de la session, 2026-12-24. [détail](decisions/D-566.md) |
+| D-570 | Risques : opportunités, coût probable et réserve conseillée, matrice et courbe | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-570.md) |
+| D-571 | Budget : virements entre lignes, réserve comparée aux risques, courbe des dépenses | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-571.md) |
+| D-572 | Décisions : date limite, relecture, options étudiées, conséquences, remplacement | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-572.md) |
+| D-573 | Changements : urgence, réponse attendue et effet sur l'enveloppe | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-573.md) |
+| D-574 | Livrables : suivi de la remise, de la validation, des réserves et des refus | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-574.md) |
 | D-575 | Demandes du portefeuille chiffrées et suivies (coût prévu, charge, responsable, réponse promise), en liste ou en tableau par statut | Choix de la coordination, réversible, 2026-12-24. [détail](decisions/D-575.md) |
+| D-576 | Portefeuille : essais de choix sous un budget et un nombre de jours | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-576.md) |
+| D-577 | Rapports : pages composées par la personne sur tous les projets | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-577.md) |
+| D-578 | Programmes : fiche, calendrier commun et objectifs mesurés | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-578.md) |
+| D-580 | Assistant IA : compte ChatGPT et clés API selon la documentation actuelle des services | Demande du propriétaire, 2026-12-24. [détail](decisions/D-580.md) |
+| D-581 | Assistant IA : une clé API se branche en une étape pour Claude, OpenAI, Gemini et Mistral | Choix de la session, 2026-12-24. [détail](decisions/D-581.md) |
+| D-582 | Conversation avec l'assistant : arrêter, copier, reprendre, voir la consommation du mois | Choix de la session, 2026-12-24. [détail](decisions/D-582.md) |
+| D-583 | Compte Claude branché par Claude Code, installé et connecté par la personne elle-même | Choix de la session, 2026-12-24. [détail](decisions/D-583.md) |
+| D-585 | GLPI 11 : lecture après connexion sur sa propre page, en plus de la clé d'accès | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-585.md) |
+| D-586 | Agenda dans les deux sens : CalDAV et Outlook, avec accord avant toute écriture | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-586.md) |
+| D-587 | Google Agenda, Google Drive et dossiers Nextcloud ou WebDAV, sans serveur | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-587.md) |
+| D-588 | Canaux de discussion : envoi seulement, par l'adresse d'un webhook gardée au coffre | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-588.md) |
+| D-589 | Renvoi des changements vers un outil relié, désactivé par défaut | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-589.md) |
+| D-590 | Documents : page écrite dans l'application, enregistrée en vrai fichier Word | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-590.md) |
+| D-591 | Documents : dossiers, tri, filtre et documents liés | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-591.md) |
+| D-592 | Tableau blanc : sections, choix multiple, votes, minuteur, notes changées en éléments | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-592.md) |
+| D-593 | Pages en OpenDocument, HTML, Markdown et texte, sans programme tiers | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-593.md) |
+| D-594 | Visas : nouvelle version soumise aux mêmes relecteurs en un geste | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-594.md) |
+| D-595 | Studio : champs affichés ou obligatoires sous condition, listes liées, options retirées, présentation des nombres | Demande du propriétaire, 2026-12-24. [détail](decisions/D-595.md) |
+| D-596 | Studio : une transition demande des champs et en met d'autres à jour | Demande du propriétaire, 2026-12-24. [détail](decisions/D-596.md) |
+| D-598 | Méthodes : catalogue avec recherche, fiche imprimable et méthode tirée d'un projet | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-598.md) |
+| D-599 | Modèles de documents : parties présentes sous condition | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-599.md) |
+| D-605 | Kanban : annuler un déplacement, dix au plus | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-605.md) |
+| D-606 | Kanban : tableaux ajoutés à un projet, dix au plus | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-606.md) |
+| D-607 | Kanban : fond de tableau écarté, contraire aux règles d'apparence du propriétaire | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-607.md) |

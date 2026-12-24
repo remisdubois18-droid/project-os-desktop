@@ -8,6 +8,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
+import { schedulingOf } from '../../../core/domain/task-constraint';
 import { plural } from '../../../core/domain/text';
 import type { PlannedRow } from '../../../core/imports';
 import { parseJson } from '../../util/json';
@@ -77,6 +78,7 @@ export abstract class ImportServiceBase {
       rev,
       ...(row.parentIndex !== undefined ? { parentIndex: row.parentIndex } : {}),
       ...(row.progress ? { progress: row.progress } : {}),
+      ...(row.scheduling ? { scheduling: row.scheduling } : {}),
     };
   }
 
@@ -137,6 +139,7 @@ export abstract class ImportServiceBase {
         state: item.state,
         phase: item.phase,
         stateChanged: w.steps.length > 0,
+        ...(w.scheduling ? { scheduling: { before: schedulingOf(item), after: w.scheduling } } : {}),
       };
       if (w.title !== null || fieldKeys.length || phase !== undefined) {
         item = this.s.items.update({
@@ -154,6 +157,8 @@ export abstract class ImportServiceBase {
     }
     // D-337 : avancement réel repris du planning, par la seule écriture du noyau (mêmes règles, même événement).
     if (w.progress) item = this.s.items.setProgress({ id: item.id, ...w.progress, correlationId: batchId });
+    // D-559 : contrainte et date limite, par la seule écriture du noyau.
+    if (w.scheduling) item = this.s.items.setScheduling({ id: item.id, ...w.scheduling, correlationId: batchId });
     if (before) {
       // Champs changés par la même écriture sans être dans la ligne (liste dépendante vidée, champ rempli par le statut) : gardés
       // aussi, sinon annuler l'import ne les rendrait pas.

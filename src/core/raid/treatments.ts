@@ -12,7 +12,8 @@
  */
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { displayValue, isEmpty } from '../domain/fields';
+import { applyFormulas } from '../domain/expressions';
+import { displayValue, initialFieldValues, isEmpty, LONGTEXT_MAX, missingRequired, TEXT_MAX } from '../domain/fields';
 import { findType, roleField, roleValue } from '../domain/method-model';
 import { resolveRisksConfig } from '../risks/config';
 import type { RaidConfigState } from './config';
@@ -146,6 +147,41 @@ export function describeInto(type: ObjectTypeDef | undefined, lines: readonly st
 
 /** Titre borné (`items.create` : 500 caractères au plus). */
 export const boundedTitle = (s: string): string => s.slice(0, TITLE_MAX);
+
+/**
+ * Brouillon d'un élément relié (D-572 à D-574) : titre borné, texte dans la description, borné à la place du champ. `null` si le type
+ * n'existe pas ou exige une information que le geste ne connaît pas : le geste n'est alors pas proposé.
+ */
+export function linkedDraft(def: MethodDefinition, typeKey: string, title: string, lines: readonly string[]): ItemDraft | null {
+  const type = findType(def, typeKey);
+  if (!type) return null;
+  const max = roleField(type, 'description')?.type === 'text' ? TEXT_MAX : LONGTEXT_MAX;
+  const fields = Object.fromEntries(Object.entries(describeInto(type, lines)).map(([k, v]) => [k, v.length > max ? `${v.slice(0, max - 1)}…` : v]));
+  const draft = { typeKey, title: title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX - 1)}…` : title, fields };
+  const values = applyFormulas(type.fields, initialFieldValues(type.fields, fields).values, draft.title);
+  return missingRequired(type.fields, values).length > 0 ? null : draft;
+}
+
+/** Types d'action de la méthode, hors décisions. */
+export const actionTypeKeys = (def: MethodDefinition): string[] => def.objectTypes.filter((t) => t.traits.includes('action') && !t.traits.includes('decision')).map((t) => t.key);
+
+/** Premier brouillon possible. */
+export const firstDraft = (drafts: readonly (ItemDraft | null)[]): ItemDraft | null => drafts.find((d) => d !== null) ?? null;
+
+/** Liens rangés par élément, dans les deux sens : un registre long ne relit pas tous les liens à chaque ligne. */
+export function linksByItem(links: readonly Link[]): (id: string) => readonly Link[] {
+  const map = new Map<string, Link[]>();
+  const add = (id: string, l: Link) => {
+    const list = map.get(id);
+    if (list) list.push(l);
+    else map.set(id, [l]);
+  };
+  for (const l of links) {
+    add(l.fromId, l);
+    if (l.toId !== l.fromId) add(l.toId, l);
+  }
+  return (id) => map.get(id) ?? [];
+}
 
 function measureLines(def: MethodDefinition, risk: Item): string[] {
   const m = riskMeasures(def, risk);

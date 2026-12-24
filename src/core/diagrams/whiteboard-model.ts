@@ -27,6 +27,10 @@
  * `images` sont refusées. Nombre, poids et total des points des images (lu dans leurs en-têtes) sont jugés **avant**
  * l'analyse des éléments ; chaque image est ensuite revalidée par le contrôle « au rangement » de `whiteboard-image.ts`.
  *
+ * **Sections, groupes, verrous et votes (D-592).** Champs facultatifs `sections` (cadres titrés), `group` et `locked` (élément
+ * ou image), `votes` (note). Un tableau blanc qui en porte au moins un s'écrit `schemaVersion: 4`, avec ou sans image ; sans eux
+ * il garde sa version 2 ou 3, octet pour octet. `whiteboardVersionOf` dit la version due ; toute autre est refusée.
+ *
  * Fonctions pures : aucune entrée-sortie, aucun accès au poste.
  */
 import { z } from 'zod';
@@ -36,8 +40,10 @@ import { WHITEBOARD_IMAGE_LIMITS, WHITEBOARD_IMAGE_MIMES, whiteboardImageBase64B
 
 /** Version du format d'un tableau blanc **sans image**. La carte d'idées et la procédure restent en version 1 (`model.ts`). */
 export const WHITEBOARD_SCHEMA_VERSION = 2;
-/** Version du format d'un tableau blanc **qui porte au moins une image** (TB-7) ; la plus récente que ce poste lit. */
+/** Version du format d'un tableau blanc **qui porte au moins une image** (TB-7), sans rien de D-592. */
 export const WHITEBOARD_IMAGE_SCHEMA_VERSION = 3;
+/** Version du format d'un tableau blanc qui porte une section, un groupe, un verrou ou un vote (D-592) ; la plus récente que ce poste lit. */
+export const WHITEBOARD_SECTIONS_SCHEMA_VERSION = 4;
 export const WHITEBOARD_KIND = 'whiteboard';
 
 /** Formes propres au tableau blanc (`DIAGRAM_SHAPES` ne change pas) : rectangle, ellipse, losange, note, texte. */
@@ -62,7 +68,17 @@ export const WHITEBOARD_LIMITS = {
   noteLines: 30,
   /** Points bruts admis par la simplification (`whiteboard-simplify.ts`) : son pire cas est quadratique. */
   rawPoints: 10_000,
+  sections: 200,
+  /** Côté d'une section : elle entoure plusieurs éléments. */
+  sectionSize: 10_000,
+  votes: 999,
 } as const;
+
+/** Champs communs à un élément et à une image (D-592) : groupe (même jeton = même groupe) et verrou (jamais `false`). */
+const held = (what: string) => ({
+  group: id(`${what} (groupe)`).optional(),
+  locked: z.literal(true, { error: `${what} : verrou, « vrai » attendu.` }).optional(),
+});
 
 /** Caractères de contrôle et séparateurs Unicode, saut de ligne simple excepté : jamais dans une note (`CONTROL` de `model-rules.ts`, moins `\n`). */
 const NOTE_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
@@ -101,6 +117,12 @@ const nodeSchema = z
       h: size('Élément').optional(),
       /** Tâche existante désignée par une note. Seul l'identifiant est rangé, jamais le titre de la tâche. */
       itemId: z.string({ error: 'Élément : identifiant de tâche attendu.' }).regex(ITEM_ID_PATTERN, 'Élément : identifiant de tâche invalide.').optional(),
+      ...held('Élément'),
+      /** Votes reçus par une note ; absent : aucun. */
+      votes: z
+        .number({ error: 'Élément : nombre de votes attendu.' })
+        .refine((v) => Number.isInteger(v) && v >= 1 && v <= WHITEBOARD_LIMITS.votes, `Élément : nombre de votes entier attendu, de 1 à ${WHITEBOARD_LIMITS.votes}.`)
+        .optional(),
     },
     strict('Élément'),
   )
@@ -202,6 +224,7 @@ const imageSchema = z
           if (problem) ctx.addIssue({ code: 'custom', message: problem });
         })
         .optional(),
+      ...held('Image'),
     },
     strict('Image'),
   )
@@ -210,20 +233,50 @@ const imageSchema = z
     if (problem) ctx.addIssue({ code: 'custom', message: `${imageName(image.id)} : ${problem}`, path: ['data'] });
   });
 
+const sectionSide = z
+  .number({ error: 'Section : nombre attendu.' })
+  .refine((v) => Number.isFinite(v) && v >= DIAGRAM_LIMITS.minSize && v <= WHITEBOARD_LIMITS.sectionSize, `Section : taille hors des bornes (entre ${DIAGRAM_LIMITS.minSize} et ${WHITEBOARD_LIMITS.sectionSize}).`);
+
+const sectionSchema = z.strictObject(
+  {
+    id: id('Section'),
+    label: z.string({ error: 'Section : titre attendu.' }).superRefine((text, ctx) => {
+      const problem = labelProblem('Section', text);
+      if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    }),
+    color: z.enum(DIAGRAM_COLORS, { error: 'Section : couleur inconnue (liste fermée).' }).optional(),
+    x: coord('Section'),
+    y: coord('Section'),
+    w: sectionSide,
+    h: sectionSide,
+    locked: held('Section').locked,
+  },
+  strict('Section'),
+);
+
 const shapeSchema = z.strictObject(
   {
-    schemaVersion: z.union([z.literal(WHITEBOARD_SCHEMA_VERSION), z.literal(WHITEBOARD_IMAGE_SCHEMA_VERSION)], { error: `Version de format inconnue : un tableau blanc s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.` }),
+    schemaVersion: z.union([z.literal(WHITEBOARD_SCHEMA_VERSION), z.literal(WHITEBOARD_IMAGE_SCHEMA_VERSION), z.literal(WHITEBOARD_SECTIONS_SCHEMA_VERSION)], { error: `Version de format inconnue : un tableau blanc s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.` }),
     kind: z.literal(WHITEBOARD_KIND, { error: 'Sorte de schéma inconnue (tableau blanc attendu).' }),
     nodes: z.array(nodeSchema, { error: 'Tableau blanc : liste d’éléments attendue.' }).max(DIAGRAM_LIMITS.nodes, `Tableau blanc : plus de ${DIAGRAM_LIMITS.nodes} éléments.`),
     edges: z.array(edgeSchema, { error: 'Tableau blanc : liste de flèches attendue.' }).max(DIAGRAM_LIMITS.edges, `Tableau blanc : plus de ${DIAGRAM_LIMITS.edges} flèches.`),
     strokes: z.array(strokeSchema, { error: 'Tableau blanc : liste de tracés attendue.' }).max(WHITEBOARD_LIMITS.strokes, `Tableau blanc : plus de ${WHITEBOARD_LIMITS.strokes} tracés.`),
     /** Images (TB-7) : absent d'un tableau blanc sans image ; jamais vide. */
     images: z.array(imageSchema, { error: 'Tableau blanc : liste d’images attendue.' }).max(WHITEBOARD_IMAGE_LIMITS.images, `Tableau blanc : plus de ${WHITEBOARD_IMAGE_LIMITS.images} images.`).optional(),
+    /** Sections (D-592), sous tout le reste ; absent d'un tableau blanc sans section, jamais vide. */
+    sections: z.array(sectionSchema, { error: 'Tableau blanc : liste de sections attendue.' }).min(1, 'Tableau blanc : liste de sections vide.').max(WHITEBOARD_LIMITS.sections, `Tableau blanc : plus de ${WHITEBOARD_LIMITS.sections} sections.`).optional(),
   },
   strict('Tableau blanc'),
 );
 
 type Shape = z.infer<typeof shapeSchema>;
+
+/** Version du format due par le contenu : 4 dès une section, un groupe, un verrou ou un vote ; sinon 3 avec une image ; sinon 2. */
+export function whiteboardVersionOf(m: Pick<Shape, 'nodes' | 'images' | 'sections'>): Shape['schemaVersion'] {
+  const held = (x: { group?: string | undefined; locked?: true | undefined }) => x.group !== undefined || x.locked !== undefined;
+  if ((m.sections?.length ?? 0) > 0 || m.nodes.some((n) => held(n) || n.votes !== undefined) || (m.images ?? []).some(held)) return WHITEBOARD_SECTIONS_SCHEMA_VERSION;
+  return (m.images?.length ?? 0) > 0 ? WHITEBOARD_IMAGE_SCHEMA_VERSION : WHITEBOARD_SCHEMA_VERSION;
+}
 
 /** Première incohérence de structure, ou `null`. */
 function structureProblem(m: Shape): string | null {
@@ -232,6 +285,7 @@ function structureProblem(m: Shape): string | null {
     if (nodes.has(n.id)) return `Élément « ${n.id} » en double.`;
     nodes.add(n.id);
     if (n.itemId !== undefined && n.shape !== 'note') return `Élément « ${n.id} » : seule une note peut désigner une tâche.`;
+    if (n.votes !== undefined && n.shape !== 'note') return `Élément « ${n.id} » : seule une note reçoit des votes.`;
   }
   const strokes = new Set<string>();
   for (const s of m.strokes) {
@@ -246,6 +300,14 @@ function structureProblem(m: Shape): string | null {
     if (strokes.has(i.id)) return `Image « ${i.id} » : identifiant déjà porté par un tracé.`;
     images.add(i.id);
   }
+  const sections = new Set<string>();
+  for (const s of m.sections ?? []) {
+    if (sections.has(s.id)) return `Section « ${s.id} » en double.`;
+    if (nodes.has(s.id) || strokes.has(s.id) || images.has(s.id)) return `Section « ${s.id} » : identifiant déjà porté.`;
+    sections.add(s.id);
+  }
+  const due = whiteboardVersionOf(m);
+  if (m.schemaVersion !== due) return `Version de format : ce tableau blanc s’écrit en version ${due}.`;
   const pairs = new Set<string>();
   for (const e of m.edges) {
     if (!nodes.has(e.from)) return `Flèche vers un élément absent « ${e.from} ».`;
@@ -272,7 +334,7 @@ function imagesProblem(v: Record<string, unknown>): string | null {
   if (version === WHITEBOARD_IMAGE_SCHEMA_VERSION && (images === undefined || (Array.isArray(images) && !some))) return `Version de format : un tableau blanc sans image s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.`;
   if (images === undefined || !Array.isArray(images)) return null;
   if (!some) return 'Tableau blanc : liste d’images vide (un tableau blanc sans image ne porte pas le champ « images »).';
-  if (version !== WHITEBOARD_IMAGE_SCHEMA_VERSION) return `Version de format : un tableau blanc qui porte des images s’écrit en version ${WHITEBOARD_IMAGE_SCHEMA_VERSION}.`;
+  if (version !== WHITEBOARD_IMAGE_SCHEMA_VERSION && version !== WHITEBOARD_SECTIONS_SCHEMA_VERSION) return `Version de format : un tableau blanc qui porte des images s’écrit en version ${WHITEBOARD_IMAGE_SCHEMA_VERSION}.`;
   if (images.length > WHITEBOARD_IMAGE_LIMITS.images) return `Tableau blanc : plus de ${WHITEBOARD_IMAGE_LIMITS.images} images.`;
   let bytes = 0;
   for (const image of images as unknown[]) {
@@ -311,6 +373,7 @@ function countProblem(value: unknown): string | null {
   const v = value as Record<string, unknown>;
   if (Array.isArray(v['nodes']) && v['nodes'].length > DIAGRAM_LIMITS.nodes) return `Tableau blanc : plus de ${DIAGRAM_LIMITS.nodes} éléments.`;
   if (Array.isArray(v['edges']) && v['edges'].length > DIAGRAM_LIMITS.edges) return `Tableau blanc : plus de ${DIAGRAM_LIMITS.edges} flèches.`;
+  if (Array.isArray(v['sections']) && v['sections'].length > WHITEBOARD_LIMITS.sections) return `Tableau blanc : plus de ${WHITEBOARD_LIMITS.sections} sections.`;
   const images = imagesProblem(v);
   if (images) return images;
   const strokes: unknown = v['strokes'];
@@ -345,16 +408,17 @@ export const whiteboardModelSchema = z
 export type WhiteboardModel = Shape;
 export type WhiteboardNode = WhiteboardModel['nodes'][number];
 export type WhiteboardEdge = WhiteboardModel['edges'][number];
+export type WhiteboardSection = NonNullable<WhiteboardModel['sections']>[number];
 export type WhiteboardStroke = WhiteboardModel['strokes'][number];
 export type WhiteboardImage = NonNullable<WhiteboardModel['images']>[number];
 
 /** Valide une valeur quelconque ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français. */
 export function checkWhiteboard(value: unknown): WhiteboardModel {
   // Format plus récent que celui de ce poste : même règle que les schémas, jugée ici au-delà de la version la plus récente
-  // du tableau blanc (3 depuis TB-7 : un tableau blanc qui porte une image).
-  const newer = newerFormatIn(value, WHITEBOARD_IMAGE_SCHEMA_VERSION);
+  // du tableau blanc (4 depuis D-592 : sections, groupes, verrous, votes).
+  const newer = newerFormatIn(value, WHITEBOARD_SECTIONS_SCHEMA_VERSION);
   if (newer !== null) {
-    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${WHITEBOARD_IMAGE_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
+    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${WHITEBOARD_SECTIONS_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
   }
   const parsed = whiteboardModelSchema.safeParse(value);
   if (parsed.success) return parsed.data;

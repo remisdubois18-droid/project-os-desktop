@@ -244,7 +244,14 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   await evitement.focus();
   await expect(evitement).toBeInViewport();
   await page.keyboard.press('Tab');
+  // D-555 : le tableau du planning vient d'abord, puis le diagramme.
+  await expect(page.getByTestId('plan-table').locator(':focus')).toHaveCount(1);
   const zone = page.getByRole('group', { name: /^Dates du diagramme/ });
+  await page.getByTestId('plan-table').getByRole('button').last().focus();
+  // Poignée de largeur, puis diagramme.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('separator', { name: 'Largeur du tableau du planning' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(zone).toBeFocused();
   expect(await page.evaluate('getComputedStyle(document.activeElement).outlineStyle')).toBe('solid');
   await evitement.focus();

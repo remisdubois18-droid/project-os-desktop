@@ -34,6 +34,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { OtherActions } from '../../components/OtherActions';
 import { useToast } from '../../components/toast';
+import { ChannelSend } from '../../components/channel-send/ChannelSend';
 import { SendByMail } from '../../components/send-by-mail/SendByMail';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu réglée pour ce projet.
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
@@ -170,6 +171,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           <Button size="sm" disabled={busy || !writable} onClick={() => void create()}>
             Nouvelle communication
           </Button>
+          <ChannelSend projectId={projectId} choices={[{ key: 'progress', label: 'Point d’avancement', content: { kind: 'progress' } }, { key: 'text', label: 'Texte libre', content: null }]} />
         </div>
         <ErrorBanner error={error} />
       </aside>

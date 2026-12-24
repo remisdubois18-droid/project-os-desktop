@@ -132,11 +132,14 @@ export class Membership {
   rivals(): TeamDevice[][] {
     const state = this.state();
     if (!state) return [];
-    const removers = this.removers(state);
-    const present = new Set(state.listMembers().filter((m) => !m.removed).map((m) => m.id));
-    const out = state.listDevices().filter((d) => d.removed && present.has(d.device.memberId)).map((d) => d.device);
-    const rivals = out.filter((d) => out.some((o) => o.id !== d.id && o.memberId === d.memberId && removers.get(d.id)?.has(o.id) && removers.get(o.id)?.has(d.id)));
-    return [...new Set(rivals.map((d) => d.memberId))].map((memberId) => rivals.filter((d) => d.memberId === memberId));
+    const devices = new Map(state.listDevices().map(({ device }) => [device.id, device]));
+    const byMember = new Map<string, Map<string, TeamDevice>>();
+    for (const { memberId, deviceIds } of state.listConflicts()) {
+      const rivals = byMember.get(memberId) ?? new Map<string, TeamDevice>();
+      for (const id of deviceIds) rivals.set(id, devices.get(id)!);
+      byMember.set(memberId, rivals);
+    }
+    return [...byMember.values()].map((rivals) => [...rivals.values()]);
   }
   /**
    * Un retrait fait par un autre ordinateur de la même personne ne se complète pas de l'extérieur : signé par un administrateur, il deviendrait

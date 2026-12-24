@@ -6,6 +6,7 @@
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { FieldValues, Item, Project, Provenance, TransitionOption } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
@@ -16,6 +17,7 @@ import { linkedResolver, type LinkedResolver } from '../../../core/domain/condit
 import { transitionOptions } from '../../../core/domain/workflow';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { instantOfId, isValidRank, rankForNewItem } from '../../../core/domain/rank';
@@ -23,10 +25,27 @@ import { decideCreation, decideTransition, rejectComputedFields } from '../../..
 import { judgeParentMove, WBS_MAX_DEPTH } from '../../../core/domain/wbs-tree';
 import { checkProgress, progressOf } from '../../../core/domain/actual-progress';
 import { toIsoDate } from '../../../core/domain/dates';
+import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint } from '../../../core/domain/task-constraint';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { budgetToolFields, budgetToolReadFields, paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
 import { ownPersonName, settlePersonFields } from './person-names';
+
+/** Délai pour annuler un changement de statut (D-605). */
+export const UNDO_TRANSITION_MS = 10 * 60 * 1000;
+const UNDO_CHANGED = 'Le statut ou une valeur a changé depuis : rien n’est annulé.';
+const UNDO_NOT_HERE = 'Ce changement de statut a eu d’autres effets : changez le statut dans la fiche.';
+const UNDO_TOO_LATE = 'Un changement de statut s’annule dans les dix minutes, par la personne qui l’a fait. Changez le statut dans la fiche.';
+
+interface StateEvent {
+  action: string;
+  at: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  changes: string;
+  data: string | null;
+  correlation_id: string | null;
+}
 
 interface ItemRow {
   id: string;
@@ -55,6 +74,10 @@ interface ItemRow {
   percent_complete?: number | null;
   actual_start?: string | null;
   actual_end?: string | null;
+  /** Contrainte de date et date limite (D-555) ; nuls : aucune. */
+  constraint_type?: string | null;
+  constraint_date?: string | null;
+  deadline?: string | null;
 }
 
 export function toItem(r: ItemRow): Item {
@@ -89,6 +112,9 @@ export function toItem(r: ItemRow): Item {
     ...(r.percent_complete !== null && r.percent_complete !== undefined && Number(r.percent_complete) !== 0 ? { percentComplete: Number(r.percent_complete) } : {}),
     ...(r.actual_start ? { actualStart: r.actual_start } : {}),
     ...(r.actual_end ? { actualEnd: r.actual_end } : {}),
+    ...(r.constraint_type ? { constraintType: r.constraint_type as ConstraintType } : {}),
+    ...(r.constraint_type && r.constraint_date ? { constraintDate: r.constraint_date } : {}),
+    ...(r.deadline ? { deadline: r.deadline } : {}),
   };
 }
 
@@ -413,6 +439,68 @@ export class ItemService {
     });
   }
 
+  /**
+   * Annule le dernier changement de statut (D-605) : un geste de trop sur le tableau, défait par la même personne. Le statut d'avant était
+   * permis : ses conditions ne sont pas rejugées, et la méthode n'a pas à prévoir le chemin du retour. Refusé pour un document ou une
+   * réunion, dont le passage a pu valider un livrable ou écrire un compte rendu, et pour un passage qui vient d'un import ou d'une proposition.
+   */
+  undoTransition(params: { id: string; rev: number }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      requireRev(current.rev, params.rev);
+      if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
+      const { project, def, type } = this.context(current.projectId, current.typeKey);
+      this.s.projects.assertWritable(project);
+      const last = this.lastTransition(project.id, current.id);
+      const changes = last ? parseJson<{ field: string; before: unknown; after: unknown }[]>(last.changes, []) : [];
+      const change = changes.find((c) => c.field === 'state');
+      const known = typeof change?.before === 'string' && findWorkflow(def, type.key)?.states.some((st) => st.key === change.before);
+      if (!last || !known || last.action !== 'transitioned' || change.after !== current.state) {
+        throw new PosError('CONFLICT', UNDO_CHANGED);
+      }
+      if (type.traits.includes('document') || type.traits.includes('meeting') || last.correlation_id !== null) throw new PosError('FORBIDDEN', UNDO_NOT_HERE);
+      const age = Date.parse(this.s.now()) - Date.parse(last.at);
+      if (last.actor_id !== this.s.actor.id || last.actor_name !== this.s.actor.name || !(age >= 0 && age <= UNDO_TRANSITION_MS)) throw new PosError('FORBIDDEN', UNDO_TOO_LATE);
+      const before = change.before as string;
+      // Champs demandés ou mis à jour par le passage (D-596) : ils reviennent avec le statut, sauf si l'un d'eux a changé depuis.
+      const fields = { ...current.fields };
+      for (const c of changes) {
+        if (!c.field.startsWith('fields.')) continue;
+        const key = c.field.slice('fields.'.length);
+        if (!jsonEqual(current.fields[key] ?? null, c.after ?? null)) throw new PosError('CONFLICT', UNDO_CHANGED);
+        if (c.before === null || c.before === undefined) delete fields[key];
+        else fields[key] = c.before as FieldValues[string];
+      }
+      this.s.db.run('UPDATE items SET state = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', before, JSON.stringify(fields), this.s.now(), this.s.actor.name, current.id);
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'item',
+        entityId: current.id,
+        action: 'transitioned',
+        changes: [{ field: 'state', before: current.state, after: before }, ...diffRecords(current.fields, fields, 'fields.')],
+        data: { ref: current.ref, comment: 'Déplacement annulé', undo: true },
+      });
+      return this.get(current.id);
+    });
+  }
+
+  /** Dernier changement de statut qui tient encore : un passage déjà annulé est sauté avec son annulation. */
+  private lastTransition(projectId: string, itemId: string): StateEvent | undefined {
+    const events = this.s.db.all<StateEvent>(
+      `SELECT action, at, actor_id, actor_name, changes, data, correlation_id FROM events
+       WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 100`,
+      projectId,
+      itemId,
+    );
+    let undone = 0;
+    for (const e of events) {
+      if (parseJson<{ undo?: boolean } | null>(e.data ?? 'null', null)?.undo === true) undone += 1;
+      else if (undone > 0) undone -= 1;
+      else return e;
+    }
+    return undefined;
+  }
+
   private assertRank(rank: string): void {
     if (!isValidRank(rank)) {
       throw new PosError('VALIDATION', 'La place de la carte est invalide.', [{ path: 'rank', message: 'La place de la carte doit compter de 1 à 128 chiffres ou lettres non accentuées.' }]);
@@ -575,6 +663,46 @@ export class ItemService {
       const changes = (['percentComplete', 'actualStart', 'actualEnd'] as const)
         .filter((k) => before[k] !== wanted[k])
         .map((k) => ({ field: k, before: before[k], after: wanted[k] }));
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'item',
+        entityId: current.id,
+        action: 'updated',
+        changes,
+        data: { ref: current.ref },
+        correlationId: params.correlationId ?? null,
+      });
+      return this.get(current.id);
+    });
+  }
+
+  /**
+   * Contrainte de date et date limite (D-555), écrites ensemble. Comme `setProgress` : ni `rev`, ni dates, ni auteur de la fiche ; mêmes valeurs : rien
+   * d'écrit, rien d'inscrit. Aucune date de la tâche ne bouge : c'est « Recalculer le planning… » qui les applique, après accord.
+   */
+  setScheduling(params: { id: string; constraint: TaskConstraint | null; deadline: string | null; correlationId?: string | undefined }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de changer ses contraintes de date.');
+      const project = this.s.projects.get(current.projectId);
+      this.s.projects.assertWritable(project);
+      const verdict = checkScheduling({ constraint: params.constraint, deadline: params.deadline });
+      if (!verdict.ok) throw new PosError('VALIDATION', verdict.message, [{ path: verdict.field, message: verdict.message }]);
+      const was = schedulingOf(current);
+      const before = { constraintType: was.constraint?.type ?? null, constraintDate: was.constraint?.date ?? null, deadline: was.deadline };
+      const wanted = { constraintType: params.constraint?.type ?? null, constraintDate: params.constraint?.date ?? null, deadline: params.deadline };
+      const changes = (['constraintType', 'constraintDate', 'deadline'] as const).filter((k) => before[k] !== wanted[k]).map((k) => ({ field: k, before: before[k], after: wanted[k] }));
+      if (changes.length === 0) return current;
+      // Tâche parente : sa barre suit ses sous-éléments, une contrainte n'y aurait aucun effet (la retirer reste permis).
+      const child =
+        wanted.constraintType !== null && changes.some((c) => c.field !== 'deadline')
+          ? this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE project_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1', project.id, current.id)
+          : undefined;
+      if (child) {
+        const message = `Les dates de ${current.ref} suivent ses sous-éléments (dont ${child.ref}) : posez la contrainte sur l’un d’eux.`;
+        throw new PosError('VALIDATION', message, [{ path: 'constraint', message }]);
+      }
+      this.s.db.run('UPDATE items SET constraint_type = ?, constraint_date = ?, deadline = ? WHERE id = ?', wanted.constraintType, wanted.constraintDate, wanted.deadline, current.id);
       this.s.record({
         projectId: project.id,
         entityKind: 'item',

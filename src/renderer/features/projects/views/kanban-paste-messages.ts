@@ -12,6 +12,7 @@ export const PASTE_CREATE = 'Créer';
 export const PASTE_CANCEL = 'Annuler';
 export const PASTE_STOP = 'Arrêter';
 export const PASTE_CLOSE = 'Fermer';
+export const PASTE_IN_GROUP = 'Dans un tableau regroupé, ajoutez les cartes une par une.';
 export const PASTE_TOP_FORM = 'Le collage de plusieurs lignes se fait dans « + Ajouter une carte », en bas de la colonne.';
 export const PASTE_NONE_CREATED = 'Aucune carte n’a été créée.';
 
@@ -45,3 +46,6 @@ export function pasteRefusal(refusal: PasteRefusal): string {
       return 'Le texte collé ne contient aucune ligne à créer.';
   }
 }
+/** D-550 : la fiche complète reprend les champs de la case, pas l'étiquette ni la phase. */
+export const FULL_SHEET_BOARD = 'Donnez à la carte l’étiquette de ce tableau pour l’y voir.';
+export const FULL_SHEET_GROUP = 'L’étiquette ou l’étape de cette ligne reste à choisir dans la fiche.';

@@ -54,7 +54,7 @@ describe('câblage du Calendrier (sources)', () => {
   });
   it('« +N autres » est un bouton dont le nom accessible contient le texte visible', () => {
     expect(calendarSource).toMatch(/<button type="button" className="calendar-more" aria-label=\{moreName\(/);
-    expect(calendarSource).toMatch(/\{moreText\(list\.length - cap\)\}/);
+    expect(calendarSource).toMatch(/\{moreText\(unseen\)\}/);
   });
   it('mode Mois / Semaine : boutons à aria-pressed ; la portée d’export ne dépend ni du mode ni de la fenêtre', () => {
     expect(calendarSource).toContain("aria-pressed={mode === 'month'}");

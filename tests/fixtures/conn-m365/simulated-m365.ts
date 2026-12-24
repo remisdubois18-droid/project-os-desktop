@@ -119,6 +119,8 @@ export interface SimulatedM365 {
     /** Adresse de téléchargement imposée (autre origine refusée, par exemple). */
     downloadUrl: string | null;
   };
+  /** D-586 : route de plus posée par un essai (agendas) ; `cut` : traitée, puis connexion coupée ; `null` : pas la sienne. */
+  route: ((method: string, url: URL, headers: IncomingMessage['headers'], body: string) => { status: number; body: unknown } | 'cut' | null) | null;
   /** Jetons d'accès acceptés par Graph. */
   validAccess: Set<string>;
   /** Tous les jetons émis (accès et rafraîchissement), pour chercher une fuite. */
@@ -198,6 +200,7 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
     mails: [] as string[],
     revoked: [] as string[],
     options: defaults(),
+    route: null,
     validAccess: new Set<string>(),
     issued: [] as string[],
   } as SimulatedM365;
@@ -314,6 +317,9 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
     const token = auth?.startsWith('Bearer ') ? auth.slice(7) : '';
     if (!sim.validAccess.has(token)) return json(res, 401, { error: { code: 'InvalidAuthenticationToken', message: `Jeton refusé : ${token}` } });
     if (req.method === 'GET' && u.pathname === '/v1.0/me') return json(res, 200, sim.user);
+    const more = sim.route?.(req.method ?? 'GET', u, req.headers, body) ?? null;
+    if (more === 'cut') return void req.socket.destroy();
+    if (more) return json(res, more.status, more.body);
     if (req.method === 'GET' && u.pathname === '/v1.0/me/calendarView') {
       const from = u.searchParams.get('startDateTime') ?? '';
       const to = u.searchParams.get('endDateTime') ?? '';
@@ -474,6 +480,7 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
     refreshTokens.clear();
     codes.clear();
     sim.options = defaults();
+    sim.route = null;
   };
   sim.close = () =>
     new Promise<void>((resolve) => {

@@ -32,7 +32,7 @@ import { attrs, borderPoint, CHAR_W, el, LINE_HEIGHT, MARGIN, num, PALETTE, text
 import type { DiagramColor } from './model-rules';
 import type { DiagramSvg, DiagramSvgOptions } from './svg-writer';
 import { whiteboardImageDataUrl } from './whiteboard-image';
-import type { WhiteboardEdge, WhiteboardImage, WhiteboardModel, WhiteboardNode, WhiteboardShape, WhiteboardStroke, WhiteboardStrokeWidth } from './whiteboard-model';
+import type { WhiteboardEdge, WhiteboardImage, WhiteboardModel, WhiteboardNode, WhiteboardSection, WhiteboardShape, WhiteboardStroke, WhiteboardStrokeWidth } from './whiteboard-model';
 
 /** Taille par défaut d'un élément selon sa forme (points du dessin). */
 export const WHITEBOARD_DEFAULT_SIZE: Readonly<Record<WhiteboardShape, { w: number; h: number }>> = {
@@ -154,6 +154,7 @@ export function whiteboardBounds(model: WhiteboardModel): Box {
     right = Math.max(right, b.x + b.w);
     bottom = Math.max(bottom, b.y + b.h);
   };
+  for (const s of model.sections ?? []) cover(s);
   for (const n of model.nodes) cover(whiteboardNodeBox(n));
   for (const i of model.images ?? []) if (drawable(i.x) && drawable(i.y) && drawable(i.w) && drawable(i.h)) cover({ x: i.x, y: i.y, w: i.w, h: i.h });
   for (const link of links(model)) if (link.labelBox) cover(link.labelBox);
@@ -268,7 +269,8 @@ function nodeSvg(node: WhiteboardNode, at: (b: Box) => Box): string {
     const text = blank ? '' : textBlock(noteLines(node.label, (b.w - 2 * NOTE_PADDING) / CHAR_W, fit(b.h - 2 * NOTE_PADDING)), b.x + NOTE_PADDING, cy, { 'text-anchor': 'start' });
     // Note reliée à une tâche : une pastille, sans identifiant ni titre.
     const linked = node.itemId !== undefined ? el('circle', { cx: b.x + b.w - 8, cy: b.y + 8, r: 4, fill: colors.stroke }) : '';
-    return el('g', {}, outline + text + linked);
+    const votes = node.votes === undefined ? '' : textBlock([plural(node.votes, 'vote', 'votes')], b.x + b.w - 8, b.y + b.h - 10, { 'text-anchor': 'end', 'font-size': 11 });
+    return el('g', {}, outline + text + linked + votes);
   }
   let outline: string;
   let textWidth = b.w - 16;
@@ -336,8 +338,16 @@ function imageSvg(image: WhiteboardImage, at: (b: Box) => Box): string {
   return el('image', { x: b.x, y: b.y, width: b.w, height: b.h, preserveAspectRatio: 'none', href });
 }
 
+/** Section (D-592) : cadre teinté et titre en haut à gauche. */
+function sectionSvg(section: WhiteboardSection, at: (b: Box) => Box): string {
+  const b = at(section);
+  const colors = PALETTE[section.color ?? 'neutral'];
+  const title = wrapLabel(section.label.trim(), (b.w - 24) / CHAR_W, 1);
+  return el('g', {}, el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: colors.fill, 'fill-opacity': 0.45, stroke: colors.stroke, 'stroke-width': 1 }) + (title.length > 0 ? textBlock(title, b.x + 12, b.y + 16, { 'text-anchor': 'start', 'font-weight': 600 }) : ''));
+}
+
 /**
- * Dessine un tableau blanc validé. Document SVG autonome, fond blanc, dimensions en pixels. Ordre : images (TB-7, en
+ * Dessine un tableau blanc validé. Document SVG autonome, fond blanc, dimensions en pixels. Ordre : sections (D-592), images (TB-7, en
  * premier : sous tout le reste), flèches, éléments (dans l'ordre du modèle), puis tracés par-dessus (on annote au crayon ce
  * qui est déjà posé).
  */
@@ -353,9 +363,10 @@ export function whiteboardSvg(model: WhiteboardModel, options: DiagramSvgOptions
   const parts: string[] = [];
   parts.push(el('title', {}, escapeXml(options.title?.trim() || 'Tableau blanc')));
   const images = model.images ?? [];
-  const summary = `Tableau blanc : ${plural(model.nodes.length, 'élément', 'éléments')}, ${plural(model.edges.length, 'flèche', 'flèches')}, ${plural(model.strokes.length, 'tracé à main levée', 'tracés à main levée')}${images.length > 0 ? `, ${plural(images.length, 'image', 'images')}` : ''}.`;
+  const summary = `Tableau blanc : ${plural(model.nodes.length, 'élément', 'éléments')}, ${plural(model.edges.length, 'flèche', 'flèches')}, ${plural(model.strokes.length, 'tracé à main levée', 'tracés à main levée')}${images.length > 0 ? `, ${plural(images.length, 'image', 'images')}` : ''}${model.sections ? `, ${plural(model.sections.length, 'section', 'sections')}` : ''}.`;
   parts.push(el('desc', {}, escapeXml(summary)));
   parts.push(el('rect', { x: 0, y: 0, width, height, fill: '#ffffff' }));
+  for (const s of [...(model.sections ?? [])].sort((a, b) => b.w * b.h - a.w * a.h)) parts.push(sectionSvg(s, at));
   for (const i of images) parts.push(imageSvg(i, at));
   for (const link of links(model)) parts.push(linkSvg(link, shift));
   for (const n of model.nodes) parts.push(nodeSvg(n, at));

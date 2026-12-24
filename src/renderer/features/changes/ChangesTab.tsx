@@ -8,24 +8,28 @@
  * travail (proposition prudente en attendant la réponse du propriétaire, question 5 de la fiche BAO-15).
  */
 import { MoreHelp } from '../../components/MoreHelp';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { changeEffect, changeFollowUps, envelopeOutlook, sortChanges } from '../../../core/changes/follow-up';
 import { resolveChangesConfig } from '../../../core/changes/config';
 import { computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValue } from '../../../core/changes/impacts';
 import type { Item, Link } from '../../../core/contracts/entities';
+import { toIsoDate } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { useToast } from '../../components/toast';
-import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ActualEndsSection } from './ActualEndsSection';
+import { ChangeAction, ChangeFigures, ChangeSigns } from './ChangeFollow';
 import { BudgetReportSection } from './BudgetReportSection';
 import { OptionsCompareSection, ReportSection } from './ReportSection';
 import { days, signed } from './format';
-import { AFFECTS_LINK, loadAffectsLinks, readFailed } from './load';
-import { budgetReportSetup, money as moneyIn } from './report-budget';
+import { AFFECTS_LINK, loadAffectsLinks, loadFollowLinks, readFailed } from './load';
+import { budgetReportSetup, envelopeValueOf, money as moneyIn } from './report-budget';
 
 export const UNSET_NOTE = 'Impacts non réglés pour cette méthode : les demandes sont listées, sans cumul. Le réglage se fait dans le Studio (onglet des types d’éléments, « Impacts des demandes de changement »).';
 export const DELAY_UNIT_NOTE = 'Les impacts sur le délai sont comptés en jours de travail.';
@@ -159,12 +163,19 @@ function AffectsCell({
 export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const state = resolveChangesConfig(def);
-  const impacts = computeChangeImpacts(def, state.config, ctx.items);
+  const impacts = useMemo(() => computeChangeImpacts(def, resolveChangesConfig(def).config, ctx.items), [def, ctx.items]);
   // Devise du budget de la méthode (étape 4, demande 4 réglée) : lue par la seule aide du report au budget.
   const currency = budgetReportSetup(def).currency;
   const money = (n: number) => moneyIn(n, currency);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
+  const actionLinks = useQuery(() => loadFollowLinks(ctx.project.id), [ctx.project.id], concerns);
+  const today = toIsoDate(new Date());
+  const follow = useMemo(() => changeFollowUps(def, resolveChangesConfig(def).config, impacts.rows, ctx.items, actionLinks.data ?? [], today), [def, impacts, ctx.items, actionLinks.data, today]);
+  const [status, setStatus] = useState<'' | ChangeRow['status']>('');
+  const rows = sortChanges(impacts.rows, follow).filter((r) => !status || r.status === status);
+  const envelope = envelopeValueOf(budgetReportSetup(def), ctx.project);
+  const outlook = typeof envelope === 'number' && actionLinks.data ? envelopeOutlook(impacts, envelope, actionLinks.data, ctx.items, budgetReportSetup(def).lineTypeKeys) : null;
   const writable = projectWritable(ctx.project, 'decisions');
   const linksFailed = readFailed(links);
   // V-20 (audit du 21/12/2026) : sans aucune demande, une phrase et son geste ; cumuls, comparaison et reports paraissent avec la première
@@ -199,8 +210,10 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
             </ul>
           </div>
         )}
+        {state.config && !none && <ChangeFigures effect={changeEffect(impacts, follow)} envelope={outlook} money={money} />}
         {state.config && !none && (
-          <div className="changes-totals" data-changes="cumul">
+          <details className="changes-totals" data-changes="cumul">
+            <summary>Détail du cumul</summary>
             <h3>Cumul des demandes approuvées</h3>
             <ul>
               <TotalLine label="Délai" total={impacts.approved.delay} unit={days} testId="approuve-delai" />
@@ -211,16 +224,33 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
               <TotalLine label="Délai" total={impacts.pending.delay} unit={days} testId="attente-delai" />
               <TotalLine label="Coût" total={impacts.pending.cost} unit={money} testId="attente-cout" />
             </ul>
-          </div>
+          </details>
         )}
         {links.error && <ErrorBanner error={links.error} />}
+        {actionLinks.failed && <ErrorBanner error={actionLinks.error} title="Actions reliées et reports non lus." />}
         {none ? (
           <EmptyState
             title="Aucune demande de changement dans ce projet."
             action={writable && changeType ? <Button onClick={() => ctx.createItem(changeType.key)}>Créer une demande de changement</Button> : undefined}
           />
         ) : (
-          <div className="table-wrap">
+          <>
+          <div className="changes-tools">
+          {(status || new Set(impacts.rows.map((r) => r.status)).size > 1) && (
+            <FormField label="Montrer" htmlFor="changes-status">
+              <select id="changes-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+                <option value="">Toutes les demandes</option>
+                <option value="pending">En attente</option>
+                <option value="approved">Approuvées</option>
+                <option value="excluded">Refusées ou annulées</option>
+                {impacts.rows.some((r) => r.status === 'unknown') && <option value="unknown">Statut inconnu</option>}
+              </select>
+            </FormField>
+          )}
+          <RegisterExportButton register="changes" project={ctx.project} />
+          </div>
+          {rows.length === 0 && <p className="muted">Aucune demande dans ce cas.</p>}
+          <div className="table-wrap" hidden={rows.length === 0}>
             <table className="table changes-list">
               <caption className="sr-only">Demandes de changement du projet</caption>
               <thead>
@@ -233,12 +263,14 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
                 </tr>
               </thead>
               <tbody>
-                {impacts.rows.map((row) => (
+                {rows.map((row) => (
                   <tr key={row.id} data-change-ref={row.ref} data-status={row.status}>
                     <td>
                       <button type="button" className="link-button" onClick={() => ctx.openItem(row.id)}>
                         <span className="ref">{row.ref}</span> {row.title}
                       </button>
+                      <ChangeSigns row={row} follow={follow.get(row.id)} onOpenItem={ctx.openItem} />
+                      {writable && row.status === 'approved' && actionLinks.data && <ChangeAction projectId={ctx.project.id} def={def} row={row} offered={!follow.get(row.id)?.actions.length} onOpenItem={ctx.openItem} />}
                     </td>
                     <td>
                       {stateLabel(ctx, row)} <span className="small muted">({STATUS_LABEL[row.status]})</span>
@@ -251,6 +283,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
       {state.config && !none && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} />}

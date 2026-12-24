@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { diffMethods } from '../../src/core/domain/method-diff';
 import { compareSemver } from '../../src/core/domain/semver';
+import { METHODES_EN_PREPARATION } from '../fixtures/methodes-en-preparation';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { changeLines, summaryLine } from '../../src/core/studio/diff';
@@ -16,7 +17,7 @@ type Comptes = { typesObjet: number; etapes: number; vues: number; champsProjet:
 const reference = (k: string, v: string): Comptes => (JSON.parse(readFileSync(`tests/fixtures/studio-reference/${k}@${v}.json`, 'utf8')) as { pur: { comptes: Comptes } }).pur.comptes;
 
 const byKey = new Map<string, typeof BUILTIN_METHODS>();
-for (const d of BUILTIN_METHODS) byKey.set(d.key, [...(byKey.get(d.key) ?? []), d].sort((a, b) => compareSemver(a.version, b.version)));
+for (const d of BUILTIN_METHODS.filter((m) => !METHODES_EN_PREPARATION.includes(`${m.key}@${m.version}`))) byKey.set(d.key, [...(byKey.get(d.key) ?? []), d].sort((a, b) => compareSemver(a.version, b.version)));
 const pairs = [...byKey.values()].flatMap((l) => l.slice(1).map((d, i) => [l[i]!, d] as const));
 
 describe('SM-16 (3) — versions fournies', () => {

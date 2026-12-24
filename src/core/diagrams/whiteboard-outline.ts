@@ -12,6 +12,8 @@ import { plural } from '../domain/text';
 import type { OutlineEntry } from './outline';
 import { displayLabel } from './svg-parts';
 import type { WhiteboardImage, WhiteboardModel, WhiteboardNode, WhiteboardShape } from './whiteboard-model';
+import { whiteboardNodeBox } from './whiteboard-svg';
+import { whiteboardSectionHolds } from './whiteboard-zones';
 
 const SHAPE_LABEL: Readonly<Record<WhiteboardShape, string>> = { rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Losange', note: 'Note', text: 'Texte' };
 
@@ -52,10 +54,26 @@ export function whiteboardImageReadingOrder(model: WhiteboardModel): WhiteboardI
 /** Lignes du plan, avec leur niveau : l'écran en fait une liste, l'impression un texte. */
 export function whiteboardOutlineEntries(model: WhiteboardModel): OutlineEntry[] {
   const out: OutlineEntry[] = [];
+  // Éléments hors section d'abord, puis chaque section suivie de ce qu'elle contient ; un élément est dit une fois, dans la plus petite.
+  const sections = [...(model.sections ?? [])].sort((x, y) => x.y - y.y || x.x - y.x);
+  const bySize = [...sections].sort((x, y) => x.w * x.h - y.w * y.h);
+  const inside = new Map<string | undefined, WhiteboardNode[]>();
   for (const node of whiteboardReadingOrder(model)) {
+    const place = bySize.find((z) => whiteboardSectionHolds(z, whiteboardNodeBox(node)))?.id;
+    const list = inside.get(place);
+    if (list) list.push(node);
+    else inside.set(place, [node]);
+  }
+  const say = (node: WhiteboardNode) => {
     const lines = readableLines(node);
-    out.push({ depth: 0, text: `${SHAPE_LABEL[node.shape]} : ${displayLabel(lines[0] ?? '')}`, nodeId: node.id });
+    const votes = node.votes === undefined ? '' : ` (${plural(node.votes, 'vote', 'votes')})`;
+    out.push({ depth: 0, text: `${SHAPE_LABEL[node.shape]} : ${displayLabel(lines[0] ?? '')}${votes}`, nodeId: node.id });
     for (let k = 1; k < lines.length; k++) out.push({ depth: 1, text: lines[k]!, nodeId: node.id });
+  };
+  inside.get(undefined)?.forEach(say);
+  for (const z of sections) {
+    out.push({ depth: 0, text: `Section : ${displayLabel(z.label)}`, nodeId: z.id });
+    inside.get(z.id)?.forEach(say);
   }
   // L'entrée d'une image porte son identifiant (`nodeId`) : l'écran la choisit dans le plan comme un élément.
   for (const image of whiteboardImageReadingOrder(model)) out.push({ depth: 0, text: whiteboardImageText(image), nodeId: image.id });

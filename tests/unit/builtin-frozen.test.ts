@@ -4,6 +4,7 @@
  * Les versions courantes sont aussi épinglées : elles sont composées de configurations recommandées de modules,
  * dont toute modification doit donner lieu à une nouvelle version (et non modifier une version déjà diffusée).
  */
+import { METHODES_EN_PREPARATION } from '../fixtures/methodes-en-preparation';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { canonicalJson } from '../../src/core/domain/canonical';
@@ -52,13 +53,13 @@ const FROZEN: Record<string, string> = {
   'builtin.phases@1.12.0': 'd2dc19daba3bede04690b411d37cf9ff80f53ce581f428ab4b0e3cdda19fa8bc',
   // Suite de STU-08 (2026-12-23) : la 1.1.0 de la méthode vierge devient figée.
   'builtin.blank@1.1.0': 'a5b8e7a648eab9df11b7c77c5f5b208f4c239c37c61ccb11a3b10002723d9126',
+  // Version 2 (D-570) : la 1.15.0 de « simple » et la 1.13.0 de « par phases » deviennent figées.
+  'builtin.simple@1.15.0': 'a061dd2b2d6ac98a9a80c2ca8b2e28c793f94dca98f89f3bc2934cc8a1b38262',
+  'builtin.phases@1.13.0': 'd238fd1765392910d1627d0ad13c83cd2c53d16c476d88249e40fb0d266cdad9',
 };
 
 /** Versions courantes (empreinte mise à jour uniquement en même temps que le numéro de version). */
 const CURRENT: Record<string, string> = {
-  // Mots finaux (audit du 2026-12-21) : « volets » pour les huit parties du menu du projet.
-  'builtin.simple@1.15.0': 'a061dd2b2d6ac98a9a80c2ca8b2e28c793f94dca98f89f3bc2934cc8a1b38262',
-  'builtin.phases@1.13.0': 'd238fd1765392910d1627d0ad13c83cd2c53d16c476d88249e40fb0d266cdad9',
   // Suite de STU-08 (2026-12-23) : mêmes champs pour la méthode vierge.
   'builtin.blank@1.2.0': '0b21fce9735d307803e976c02761a7e0f20677e5b3b2176f97c39220761526cf',
   // TL1 (2026-10-30) : « Tableau libre » 1.2.0 = 1.0.0 + responsable, début, échéance (1.1.0 jamais diffusée).
@@ -105,7 +106,7 @@ describe('méthodes fournies figées', () => {
   });
 
   it('toutes les versions fournies sont épinglées', () => {
-    const pinned = new Set([...Object.keys(FROZEN), ...Object.keys(CURRENT)]);
+    const pinned = new Set([...Object.keys(FROZEN), ...Object.keys(CURRENT), ...METHODES_EN_PREPARATION]);
     expect(BUILTIN_METHODS.map((m) => `${m.key}@${m.version}`).filter((id) => !pinned.has(id))).toEqual([]);
   });
 

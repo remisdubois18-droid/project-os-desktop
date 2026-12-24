@@ -178,7 +178,7 @@ export class ConnectorService extends ConnectorSettings {
       const rows = allProblems.length ? [] : plan.rows;
       const warnings = [...plan.warnings];
       if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Récurrences refusées. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
-      if (isSrc) warnings.push('Source entrante, en lecture seule : rien n’est jamais écrit dans l’outil ; seuls les champs associés sont repris. Un enregistrement absent de la source est signalé, jamais supprimé.');
+      if (isSrc) warnings.push('Lecture de l’outil : elle n’y écrit jamais rien ; seuls les champs associés sont repris. Un enregistrement absent de la source est signalé, jamais supprimé.');
       // Cellules des colonnes reliées coupées à la lecture (relecture 2, défaut 7) : signalées, jamais en silence ; une
       // différence au-delà de la coupure ne se voit pas. L'avertissement reste hors de l'empreinte d'application (relecture
       // 3, défaut 2) : seules les données lues y entrent.
@@ -437,7 +437,7 @@ export class ConnectorService extends ConnectorSettings {
    * comparée ; un échec après le PUT remet la version précédente sur le serveur (ou trace pourquoi c'est impossible).
    */
   private async applyRemote(p: ApplyParams, conn: ConnectionRow, mode: 'confirmed' | 'policy'): Promise<ConnectorSyncDetail> {
-    if (this.inFlight.has(conn.id)) throw new PosError('CONFLICT', 'Une synchronisation de cette connexion est déjà en cours : attendez sa fin, puis relancez l’analyse.');
+    if (this.inFlight.has(conn.id)) throw new PosError('CONFLICT', 'Une synchronisation ou un renvoi de cette connexion est déjà en cours : attendez sa fin, puis relancez l’analyse.');
     this.inFlight.add(conn.id);
     try {
       const remote = this.remoteOf(conn)!;

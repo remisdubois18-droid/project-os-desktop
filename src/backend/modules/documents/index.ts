@@ -16,6 +16,8 @@ import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, pre
 import { exportPlanningPdf, exportProjectPlanXml, exportProjectXml } from './planning-export';
 import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './office-export';
 import { documentsMergeHandlers } from './merge-list';
+import { documentsShelvesHandlers } from './shelves';
+import type { DocumentsFoldersApi } from '../../../core/contracts/api/documents-folders';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
 import { documentsOnShares, examineChosen, markFile, markForOpening, type Documents } from './on-shares';
@@ -31,6 +33,7 @@ import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { rmSync, writeFileSync } from '../../util/fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { printHtml } from '../../../core/documents/print-html';
+import { isOpenFormat } from '../../../core/documents/open-formats';
 import { checkFileName } from './export-board';
 import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
 import { join } from 'node:path';
@@ -45,6 +48,7 @@ import { exportTimeline } from './timeline-pdf';
 import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
+import { exportRegister } from './export-register';
 import { exportPortfolio } from './bao16-portfolio';
 import { exportMethodSheet } from './method-sheet';
 import { exportSheet } from './portfolio-sheets';
@@ -160,9 +164,14 @@ async function exportNative(ctx: ModuleContext, documents: Documents, p: ApiPars
   if (p.format === 'original') return exportVersionCopy(ctx, documents, p);
   const session = ctx.requireSession();
   const extension = `.${p.format}`;
-  const what = p.format === 'pdf' ? 'Le PDF du document' : 'La copie DOCX du document';
+  const what = p.format === 'pdf' ? 'Le PDF du document' : p.format === 'docx' ? 'La copie DOCX du document' : `Le fichier ${extension}`;
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: `C:\\Users\\vous\\Documents\\document${extension}`, extension, refuseTypedDirectory: true });
   checkFileName(target.path);
+  if (isOpenFormat(p.format)) {
+    const page = await documents.openExport(p.documentId, p.versionId, p.format);
+    const w = writeExportFile(target, page.bytes, `${what} n’a pas pu être écrit à cet emplacement.`);
+    return { path: w.path, format: p.format, version: page.version, sha256: w.sha256, size: w.size, replaced: w.replaced, engine: 'Project OS', losses: page.losses };
+  }
   const v = await documents.nativeExport(p.documentId, p.versionId, p.format);
   let bytes: Buffer;
   if (v.print) {
@@ -203,7 +212,7 @@ const projectOfCall = (db: Db, { projectId, documentId }: Record<string, unknown
   return typeof projectId === 'string' ? projectId : undefined;
 };
 
-function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsApi | keyof DocumentsMergeApi) & string> {
+function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsApi | keyof DocumentsMergeApi | keyof DocumentsFoldersApi) & string> {
   const d = () => documentsOnShares(ctx.requireSession());
   /**
    * Relevé d'une copie OneNote avant un import de version : une opération à part (« enregistrer une version », rejouée
@@ -242,6 +251,11 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
       return documents.withChosenSourceCopy(p.sourcePath, (path) => withImportableSource(path, async (sourcePath, c) => (c ? { ...(await documents.inspectFile(sourcePath)), convertedFrom: conversionNote(c) } : documents.inspectFile(sourcePath))));
     },
+    'documents.readPageFile': async (p) => {
+      const documents = d();
+      await documents.refuseLinkElsewhere(p.sourcePath);
+      return documents.withChosenSourceCopy(p.sourcePath, (path) => documents.readPageFile(path));
+    },
     'documents.reviewTemplate': (p) => d().reviewTemplate(p),
     'documents.library': () => d().library(),
     'documents.addFromLibrary': (p) => d().addFromLibrary(p),
@@ -252,6 +266,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.exportTimelinePdf': (p) => exportTimeline(ctx, p),
     // SCHEMAS (ajout) : créer, enregistrer une version, lire et exporter un schéma.
     'documents.createDiagram': (p) => d().createDiagram(p),
+    'documents.createPage': (p) => d().createPage(p),
     'documents.saveDiagramVersion': (p) => d().saveDiagramVersion(p),
     'documents.readDiagram': (p) => readDiagram(ctx.requireSession(), p),
     // D-288 (Doc-A, ajout) : édition en blocs d'un document Word, export sans programme tiers.
@@ -277,6 +292,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.exportDashboard': (p) => exportDashboard(ctx, p),
     'documents.exportPortfolio': (p) => exportPortfolio(ctx, p),
     'documents.exportMethod': (p) => exportMethodSheet(ctx, p),
+    'documents.exportRegister': (p) => exportRegister(ctx, p),
     'documents.exportSheet': (p) => exportSheet(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
     'documents.oneStatus': (p) => oneStatus(p?.refresh ?? false),
@@ -315,6 +331,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.generate': (p) => d().generate(p),
     // D-345 (US-052) : génération par lots depuis une liste, contrat propre (`documents-merge.ts`).
     ...documentsMergeHandlers(d),
+    // D-591 : classement en dossiers, contrat propre (`documents-folders.ts`).
+    ...documentsShelvesHandlers(() => ctx.requireSession()),
     'documents.importFile': async (p) => {
       const session = ctx.requireSession(), documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
@@ -506,6 +524,7 @@ export const documentsModule: BackendModule = {
       { ids: [], files: originals.map((o) => o.rel), contents: originals.map((o) => o.sha256) },
       deleteRowsWhere(db, 'document_working_copies', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_origin_marks', 'document_id', itemIds),
+      deleteRowsWhere(db, 'document_shelves', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_versions', 'document_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
       deleteRowsWhere(db, 'document_details', 'document_id', itemIds, { fileColumns: ['working_path'] }),
     );
@@ -537,7 +556,7 @@ export const documentsModule: BackendModule = {
    * `locate` dit où est le fichier sur ce poste (« Dossier des documents » réglé, P4B).
    */
   replication: {
-    replicatedTables: ['document_details', 'document_versions', 'document_templates', 'document_template_versions'],
+    replicatedTables: ['document_folders', 'document_shelves', 'document_details', 'document_versions', 'document_templates', 'document_template_versions'],
     // `document_template_links` (SM-19) : lien propre au poste, comme la copie de travail ; réplication du lien : Demande D5 de SM-19.
     stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
     managedFiles: [
@@ -566,6 +585,8 @@ export const documentsModule: BackendModule = {
     document_templates: { kind: 'workspace' },
     document_template_versions: { kind: 'workspace' },
     document_details: { kind: 'project', project: { column: 'project_id' } },
+    document_folders: { kind: 'project', project: { column: 'project_id' } },
+    document_shelves: { kind: 'project', project: { column: 'project_id' } },
     document_versions: { kind: 'project', project: { column: 'document_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] } },
   },
   // Dossiers de fichiers qui suivent leurs lignes (R-48 b, tranche T1 de `sync-documents`) : portée des fichiers

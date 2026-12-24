@@ -124,7 +124,7 @@ describe('balayage statique : chaque vue publie, le Kanban après ses sorties an
   });
   it('le Kanban compte « tout » avant archive et « affiché » dans les colonnes dessinées', () => {
     const k = src('KanbanView.tsx');
-    expect(k).toMatch(/total: ctx\.items\.filter\(\(i\) => view\.typeKeys\.includes\(i\.typeKey\)\)\.length/);
+    expect(k).toMatch(/total: ctx\.items\.filter\(inBoard\)\.length/);
     expect(k).toMatch(/shownIds: shownColumns\.flatMap\(\(c\) => c\.shown\.map\(\(i\) => i\.id\)\)/);
   });
 });

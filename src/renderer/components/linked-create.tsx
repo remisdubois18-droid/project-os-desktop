@@ -27,6 +27,8 @@ export interface LinkedInput {
   /** Élément d'origine (risque, exécution) : cible du lien. */
   sourceId: string;
   draft: { typeKey: string; title: string; fields: Record<string, FieldValue> };
+  /** Genre du lien, de l'élément créé vers l'élément d'origine ; absent : lien simple (`CHAIN_LINK_KIND`). */
+  kind?: string;
 }
 
 /** `idle` : rien de créé ; `failed` : création refusée ; `linked` : créé et relié ; `unlinked` : créé, lien en panne ; `undone` : annulé ; `kept` : modifié depuis, gardé. */
@@ -86,7 +88,7 @@ export class LinkedCreation {
   private async linkStep(item: Item): Promise<LinkedSnapshot> {
     const input = this.input!;
     try {
-      const link = await this.call('links.create', { projectId: input.projectId, fromId: item.id, toId: input.sourceId, kind: CHAIN_LINK_KIND });
+      const link = await this.call('links.create', { projectId: input.projectId, fromId: item.id, toId: input.sourceId, kind: input.kind ?? CHAIN_LINK_KIND });
       return this.set({ ...this.snap, phase: 'linked', item, link, error: null });
     } catch (e) {
       return this.set({ ...this.snap, phase: 'unlinked', item, link: null, error: toApiError(e).message });
@@ -104,7 +106,7 @@ export class LinkedCreation {
         try {
           const made = await this.atomic(async (c) => {
             const item = await c('items.create', { projectId: input.projectId, typeKey: input.draft.typeKey, title: input.draft.title, fields: input.draft.fields });
-            const link = await c('links.create', { projectId: input.projectId, fromId: item.id, toId: input.sourceId, kind: CHAIN_LINK_KIND });
+            const link = await c('links.create', { projectId: input.projectId, fromId: item.id, toId: input.sourceId, kind: input.kind ?? CHAIN_LINK_KIND });
             return { item, link };
           });
           return this.set({ ...IDLE, phase: 'linked', item: made.item, link: made.link });

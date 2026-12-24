@@ -6,14 +6,14 @@
  */
 import { useState, type FormEvent } from 'react';
 import type { LabelState } from '../../../../core/contracts/api/labels';
-import { LABEL_COLORS, cardsWithLabel, displayColor, labelsOfItem, validateLabelName, type LabelRecord } from '../../../../core/domain/labels';
+import { cardsWithLabel, displayColor, labelsOfItem, validateLabelName, type LabelRecord } from '../../../../core/domain/labels';
 import { withBatch, call, toApiError } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-labels.css';
+import { KanbanColorChoice } from './KanbanColorChoice';
 import { KanbanLabelChip } from './KanbanLabelChips';
 import { publishLabelPosed } from './rules-events';
 import {
-  COLOR_GROUP,
   CREATE_ONLY,
   LABELS_CLOSE,
   LABELS_PICK_FROM_CARD,
@@ -50,22 +50,6 @@ export interface KanbanLabelsDialogProps {
   /** Pour l'essai de rendu statique : modification ou retrait ouverts d'emblée sur cette étiquette. */
   initialEdit?: string;
   initialRemove?: string;
-}
-
-function ColorChoice({ name, value, onChange }: { name: string; value: string; onChange: (key: string) => void }) {
-  return (
-    <fieldset className="kanban-labels-colors">
-      <legend>{COLOR_GROUP}</legend>
-      {LABEL_COLORS.map((c) => (
-        <label key={c.key} className="kanban-labels-color">
-          <input type="radio" name={name} value={c.key} checked={value === c.key} onChange={() => onChange(c.key)} />
-          <span className="kanban-label" data-label-color={c.key}>
-            {c.name}
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  );
 }
 
 export function KanbanLabelsDialog({ item, projectId, state, canEdit, onClose, onState, onAnnounce, initialEdit, initialRemove }: KanbanLabelsDialogProps) {
@@ -220,7 +204,7 @@ export function KanbanLabelsDialog({ item, projectId, state, canEdit, onClose, o
           <FormField label={NEW_LABEL_FIELD} htmlFor="kanban-label-edit-name">
             <input id="kanban-label-edit-name" type="text" value={editName} autoComplete="off" onChange={(e) => setEditName(e.target.value)} />
           </FormField>
-          <ColorChoice name="kanban-label-edit-color" value={editColor} onChange={setEditColor} />
+          <KanbanColorChoice name="kanban-label-edit-color" value={editColor} onChange={(c) => setEditColor(c!)} />
           <div className="kanban-labels-actions">
             <Button type="submit" variant="primary" size="sm" disabled={busy}>
               {LABEL_SAVE}
@@ -238,7 +222,7 @@ export function KanbanLabelsDialog({ item, projectId, state, canEdit, onClose, o
           <FormField label={NEW_LABEL_FIELD} htmlFor="kanban-label-new-name">
             <input id="kanban-label-new-name" type="text" value={name} autoComplete="off" onChange={(e) => setName(e.target.value)} />
           </FormField>
-          <ColorChoice name="kanban-label-new-color" value={color} onChange={setColor} />
+          <KanbanColorChoice name="kanban-label-new-color" value={color} onChange={(c) => setColor(c!)} />
           <div className="kanban-labels-actions">
             <Button type="submit" variant="primary" size="sm" disabled={busy || !name.trim()} data-testid="label-create">
               {item ? createAndAttach(item.ref) : CREATE_ONLY}

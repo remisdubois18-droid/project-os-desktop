@@ -30,7 +30,7 @@
 import type { RestSourceDescriptor } from '../descriptor';
 
 export const TRELLO_TOKEN_HINT =
-  'Clé d’API : celle d’un « Power-Up » de votre espace de travail Trello (page d’administration des Power-Ups). Jeton : créé depuis cette même page pour votre compte, en lecture. Les deux restent dans le coffre du poste ; rien n’est renvoyé à Trello.';
+  'Clé d’API : celle d’un « Power-Up » de votre espace de travail Trello (page d’administration des Power-Ups). Jeton : créé depuis cette même page pour votre compte, en lecture. Les deux restent dans le coffre du poste ; la lecture n’écrit rien dans Trello. Le renvoi des cartes, à activer ensuite, demande un jeton en écriture.';
 export const TRELLO_BASE_URL = { suggested: 'https://api.trello.com', hint: 'Adresse de l’API Trello : https://api.trello.com (sans « /1 »).' };
 export const TRELLO_BOARD_PARAM = { key: 'board', label: 'Tableau Trello (identifiant de l’adresse du tableau : trello.com/b/IDENTIFIANT/nom)', pattern: '[A-Za-z0-9]{8,32}' };
 export const TRELLO_DOCS = 'https://developer.atlassian.com/cloud/trello/rest/';

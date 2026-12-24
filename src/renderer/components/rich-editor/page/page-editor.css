@@ -1,0 +1,72 @@
+@layer ecrans {
+/* Éditeur de page (D-590) : une feuille, sa barre, le plan à gauche. Couleurs et tailles par les jetons. */
+.page-editor-bar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; background: var(--surface); border-bottom: 1px solid var(--border); }
+.page-editor-bar .rich-editor-bar { margin: 0; }
+.page-editor-steps { display: inline-flex; gap: 2px; margin-left: auto; }
+.page-editor-body, .native-read-body { display: flex; gap: 24px; align-items: flex-start; }
+.page-plan { position: sticky; top: 56px; flex: 0 0 190px; max-height: 70vh; overflow-y: auto; padding-top: 16px; }
+.page-plan-title { margin: 0 0 4px; }
+.page-plan ul { list-style: none; margin: 0; padding: 0; }
+.page-plan-entry { display: block; width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; font-size: var(--size-small); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.page-plan-entry:hover { background: var(--surface-2); color: var(--text); }
+.page-sheet { position: relative; flex: 1 1 0; min-width: 0; max-width: 900px; padding-left: 34px; }
+.page-input { min-height: 320px; padding: 16px 4px 80px; outline: none; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 900px) { .page-plan { display: none; } }
+
+/* Blocs : la même forme à l'écriture et à la lecture. */
+.page-block { position: relative; margin: 0 0 8px; scroll-margin: 64px 0 96px; }
+.page-title { margin: 0 0 14px; font-size: var(--size-page); font-weight: var(--weight-strong); }
+.page-h1 { margin: 22px 0 8px; font-size: var(--size-title); font-weight: var(--weight-strong); }
+.page-h2 { margin: 16px 0 6px; font-size: var(--size-lead); font-weight: var(--weight-strong); }
+.page-h3 { margin: 12px 0 4px; font-size: var(--size-body); font-weight: var(--weight-strong); }
+:is(.page-bullet, .page-number, .page-todo, .page-done) { margin: 0 0 4px calc(var(--depth, 0) * 24px); padding-left: 26px; }
+:is(.page-bullet, .page-number)::before { content: attr(data-mark); position: absolute; left: 0; width: 22px; color: var(--text-2); text-align: right; padding-right: 6px; box-sizing: border-box; }
+:is(.page-todo, .page-done)::before { content: '' / 'À faire :'; position: absolute; left: 2px; top: 3px; width: 15px; height: 15px; box-sizing: border-box; border: 1.5px solid var(--border-strong); border-radius: 4px; background: var(--surface); }
+.page-done::before { content: '' / 'Fait :'; border-color: var(--primary); background: var(--primary); }
+.page-done::after { content: '' / ''; position: absolute; left: 7px; top: 5px; width: 5px; height: 9px; box-sizing: border-box; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
+.page-done { color: var(--muted); }
+.page-input :is(.page-todo, .page-done)::before { cursor: pointer; }
+.page-quote { padding: 2px 0 2px 14px; border-left: 3px solid var(--border-strong); color: var(--text-2); }
+.page-callout { padding: 10px 14px; border-radius: var(--radius); background: var(--primary-soft); }
+.page-code { padding: 10px 14px; border-radius: var(--radius); background: var(--surface-2); font-family: ui-monospace, Consolas, 'Courier New', monospace; font-size: var(--size-small); }
+.page-u { text-decoration: underline; }
+.page-s { text-decoration: line-through; }
+.page-us { text-decoration: underline line-through; }
+.native-read { flex: 1 1 0; min-width: 0; }
+.page-break { margin: 12px 0; padding-top: 4px; border-top: 1px dashed var(--border-strong); text-align: center; }
+.page-widget { margin: 10px 0; padding: 2px; border-radius: 6px; white-space: normal; }
+.page-widget hr { margin: 14px 0; border: 0; border-top: 1px solid var(--border-strong); }
+.page-widget.is-chosen { box-shadow: 0 0 0 2px var(--focus); }
+.page-widget .form-field { margin: 0; }
+.page-widget .input-row { flex-wrap: nowrap; align-items: center; }
+.page-widget .input-row .badge { flex: none; }
+.page-widget-heading { font-weight: var(--weight-strong); }
+/* Aide d'une ligne vide : seulement là où est le curseur. */
+.page-input:focus .page-text.is-empty.is-current::before { content: 'Écrivez, ou tapez « / » pour choisir' / ''; position: absolute; color: var(--muted); pointer-events: none; }
+.page-title.is-empty::before { content: 'Titre' / ''; position: absolute; color: var(--muted); pointer-events: none; }
+
+/* Tableau : les cellules s'écrivent en place et grandissent avec le texte. */
+.page-table .table :is(input, textarea) { width: 100%; min-width: 90px; min-height: 28px; padding: 4px 6px; border-color: transparent; background: transparent; box-shadow: none; resize: none; field-sizing: content; }
+.page-table .table :is(input, textarea):is(:hover, :focus) { border-color: var(--border-strong); background: var(--surface); }
+.page-table .table input { font-weight: var(--weight-strong); }
+.page-table .btn { color: var(--muted); }
+.page-table .table :is(th, td) { padding: 2px 4px; }
+.page-table-head { display: flex; align-items: center; gap: 2px; }
+.page-table-end { width: 36px; }
+.page-table-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+/* Poignée, trait de pose, menu « / ». */
+.page-grip { position: absolute; left: 0; z-index: 2; touch-action: none; cursor: grab; }
+.page-grip .btn { min-width: 26px; min-height: 26px; padding: 4px; color: var(--muted); cursor: inherit; }
+.page-drop { position: absolute; left: 34px; right: 0; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.page-slash { position: absolute; z-index: 5; width: 290px; max-height: 300px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop); }
+.page-slash li { display: grid; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.page-slash li[aria-selected='true'] { background: var(--primary-soft); }
+.page-editor-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--border); }
+/* Écrire : le document seul à l'écran, toute la largeur ; la liste et les versions reviennent à la fermeture. */
+.documents-document:has([data-native-mode='edit']) > :not([data-native-mode], .documents-header, .banner, .toasts) { display: none; }
+/* Un seul bouton principal pendant l'écriture : « Enregistrer comme version N ». */
+.documents-document:has([data-native-mode='edit']) > .documents-header .documents-actions { display: none; }
+.native-save-bar { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; padding: 10px 0; background: var(--surface); border-top: 1px solid var(--border); }
+.native-save-bar .form-field { flex: 1 1 260px; margin: 0; }
+}

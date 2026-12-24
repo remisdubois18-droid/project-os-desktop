@@ -8,6 +8,7 @@
  * empreinte (`fingerprint`) est identique à celle de l'aperçu confirmé ; sinon, refus explicite (CONFLICT).
  */
 import { z } from 'zod';
+import { CONSTRAINT_TYPES } from '../../domain/task-constraint';
 import type { FieldType } from '../method';
 import { idSchema, type ModuleApi } from './common';
 
@@ -154,6 +155,9 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** D-337 : avancement réel repris d'un planning (mêmes valeurs que `items.setProgress`). */
 const importProgressSchema = z.strictObject({ percentComplete: z.number().int().min(0).max(100), actualStart: isoDay.nullable(), actualEnd: isoDay.nullable() });
 export type ImportProgress = z.infer<typeof importProgressSchema>;
+/** D-559 : contrainte et date limite reprises d'un planning (mêmes valeurs que `items.setScheduling`). */
+const importSchedulingSchema = z.strictObject({ constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: isoDay.nullable() }).nullable(), deadline: isoDay.nullable() });
+export type ImportScheduling = z.infer<typeof importSchedulingSchema>;
 
 const applyRowSchema = z.strictObject({
   index: z.number().int().min(0).max(IMPORT_MAX_ROWS),
@@ -181,6 +185,8 @@ const applyRowSchema = z.strictObject({
       parentIndex: z.number().int().min(0).max(IMPORT_MAX_ROWS).optional(),
       /** D-337 (`keepProgress`) : avancement réel écrit après la ligne (`items.setProgress`) ; absent : inchangé. */
       progress: importProgressSchema.optional(),
+      /** D-559 (`keepProgress`) : contrainte et date limite écrites après la ligne (`items.setScheduling`) ; absent : inchangées. */
+      scheduling: importSchedulingSchema.optional(),
     })
     .optional(),
 });
@@ -411,6 +417,8 @@ export interface ImportRowPreview {
   parentLine?: number;
   /** D-337 (`keepProgress`) : avancement réel qui sera écrit (création, ou mise à jour qui le change) ; absent : aucun. */
   progress?: ImportProgress;
+  /** D-559 (`keepProgress`) : contrainte et date limite qui seront écrites ; absent : aucun changement. */
+  scheduling?: ImportScheduling;
   /** D-337 (`keepProgress`) : dates de la référence du fichier pour cette ligne ; absent : aucune. */
   reference?: { start: string; end: string };
 }

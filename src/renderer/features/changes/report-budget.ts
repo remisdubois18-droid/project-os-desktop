@@ -53,6 +53,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { plannedSplitSignal } from '../../../core/finance/budget-outlook';
 import { lineYearsOutlook } from '../../../core/finance/budget-years';
 import { resolveFinanceConfig } from '../../../core/finance/config';
+import { computeTransfers } from '../../../core/finance/budget-transfers';
 import { formatMoney } from '../../../core/finance/format';
 import { budgetCurrencyOf } from '../../../core/resources/cost';
 import { REALLOCATED_LINK, REALLOCATED_TO_LINK, RELEASED_LINK, RELEASED_PLANNED_LINK, REPORTED_LINK } from './load';
@@ -65,6 +66,12 @@ export interface BudgetReportSetup {
   lineTypeKeys: Set<string>;
   /** Champ de la fiche du projet qui porte l'enveloppe (`modules.finance.budget.envelopeField`), sinon `null`. */
   envelopeField: string | null;
+}
+
+/** D-571 : solde des virements validés, par ligne. */
+function transferredOf(def: MethodDefinition, items: readonly Item[]): ReadonlyMap<string, number> {
+  const budget = resolveFinanceConfig(def).config?.budget;
+  return budget ? computeTransfers(def, budget, items).net : new Map();
 }
 
 /** Réglage du report au budget, lu de la méthode seule. */
@@ -448,7 +455,7 @@ export function savingPreviewOf(def: MethodDefinition, row: ChangeRow, items: re
     change: { id: row.id, ref: row.ref, title: row.title },
     amount,
     currency: s.currency,
-    lines: savingLineCandidates(def, s, items, amount),
+    lines: savingLineCandidates(def, s, items, amount, transferredOf(def, items)),
     envelope: envelopeReleaseOf(s.envelopeField, project.value, amount),
     projectRev: project.rev,
     splitSignalOf,
@@ -487,7 +494,7 @@ export const savingSourcesOf = (p: SavingPreviewData, choice: SavingChoice): Sav
 export function lowerPlannedWhy(p: SavingPreviewData, sourceId: string): string | null {
   const src = p.lines.find((l) => l.id === sourceId);
   if (!src) return CHOOSE_SOURCE;
-  return src.canGive && plannedChangeOf(src, -p.amount).ok ? null : LOWER_PLANNED_SHORT(src.ref, src.planned, p.currency);
+  return src.canGive && plannedChangeOf(src, -p.amount).ok ? null : LOWER_PLANNED_SHORT(src.ref, src.available, p.currency);
 }
 
 /** Prévu d'une ligne écrit par l'effet : avant, après, `rev` lu à l'aperçu, signal de répartition annoncé. */

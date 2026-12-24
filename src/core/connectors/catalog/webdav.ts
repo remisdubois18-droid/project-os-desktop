@@ -19,4 +19,19 @@ export const webdavEntries: readonly ConnectorCatalogDescriptor[] = [
     status: 'simulated',
     evidence: 'tests/integration/connectors-webdav.test.ts',
   },
+  {
+    id: 'webdav-documents',
+    label: 'Dossier Nextcloud ou WebDAV (documents)',
+    family: 'Fichiers',
+    standard: 'WebDAV (RFC 4918) : PROPFIND, GET, PUT conditionnel',
+    transport: 'network',
+    capabilities: [
+      'déposer un document après aperçu et accord, sans jamais remplacer un fichier',
+      'parcourir les dossiers, reprendre un fichier sur ce poste',
+      'authentification : mot de passe d’application, gardé au coffre du poste',
+      'limites : 50 Mo par fichier, 2 000 éléments montrés par dossier',
+    ],
+    status: 'simulated',
+    evidence: 'tests/integration/conn-storage-webdav.test.ts',
+  },
 ];
