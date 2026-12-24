@@ -39,8 +39,8 @@ export function tidyScope(db: Db, catalog: Catalog, register: Register, capture:
 
   const own = register.writer()?.deviceId ?? '';
   const held = Math.min(reports.deposited, ...reports.others.map((o) => o.received[own] ?? 0));
-  // Ceux de l'équipe restent chez leur auteur, qui peut ainsi remettre un fichier disparu du dossier partagé.
-  if (scope !== 'team') db.run('UPDATE team_ops SET envelope = NULL WHERE scope = ? AND device_id = ? AND seq <= ? AND envelope IS NOT NULL', scope, own, held);
+  // Ceux de l'équipe restent entiers chez leur auteur. Des autres il garde le scellé, dont il refait l'enveloppe si la place les perd (D-546), tant que leur contenu est au registre.
+  if (scope !== 'team') db.run(`UPDATE team_ops SET envelope = json_set(envelope, '$.data', '') WHERE scope = ? AND device_id = ? AND seq <= ? AND json_extract(envelope, '$.data') <> ''`, scope, own, held);
 
   const project = register.scopes().find((s) => s.key === scope)?.project ?? null;
   if (project !== null && erasuresOf(scope) !== scope) return tidyTimes(db, scope, project);

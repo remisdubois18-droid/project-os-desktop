@@ -72,7 +72,7 @@ export async function ouvrirPoste(nom: string, law: TeamLaw = regles(), avant?: 
       for (let next = changes.nextToSeal(); next; next = changes.nextToSeal()) {
         const header = teamHeaderSchema.parse({ format: TEAM_ENVELOPE_FORMAT, version: TEAM_ENVELOPE_VERSION, teamId: TEAM_ID, keyId: TEAM_ID, ...next.header });
         const op = teamOpSchema.parse(next.op);
-        const text = canonicalJson({ header, op });
+        const text = canonicalJson({ header, data: op });
         const envoi = JSON.parse(JSON.stringify({ header, op, sha256: sha256(text) })) as Envoi;
         changes.sealed(teamScopeKey(next.scope), header.seq, envoi.sha256, text);
         for (const f of op.files) if (changes.register.hasText(f.sha256)) textes.set(f.sha256, changes.register.text(f.sha256));

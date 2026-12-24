@@ -15,6 +15,18 @@ export interface OutgoingLots {
   from: number;
   /** Octets exacts des enveloppes, tels que gardés : un nouvel essai redépose les mêmes. */
   envelopes: readonly Uint8Array[];
+  /** Ceux d'avant ont été effacés pour de bon, et la place ne les a plus : la suite repart après eux (D-546). */
+  afterErased?: boolean;
+}
+
+/** Ce que la place n'a plus d'un autre ordinateur, et que celui-ci a reçu. */
+export interface MissingLots {
+  scope: string;
+  deviceId: string;
+  signKey: string;
+  from: number;
+  /** Il a quitté l'équipe, ou c'est une ancienne identité d'ici : il ne les redéposera pas. */
+  isGone: boolean;
 }
 
 export interface OwnLots {
@@ -50,6 +62,11 @@ export interface TeamLedger {
    * identité reste bonne. `same` : rien ne diffère.
    */
   compare(scope: string, from: number, envelopes: readonly Uint8Array[]): 'same' | 'forked' | 'foreign';
+
+  /** Place perdue ou vidée (D-546) : ce qui y manque des autres, et que cet ordinateur peut remettre. */
+  missing?(heads: readonly TeamHead[]): MissingLots[];
+  /** Ces lots, tels que leur auteur les a signés, 32 Mo au plus ; vide : plus rien à remettre. */
+  relay?(lots: MissingLots): readonly Uint8Array[];
 
   /**
    * Premier numéro à lire chez cet ordinateur ; `null` : rien (tout est reçu, portée inconnue ou sans clé, ordinateur retiré, cet ordinateur-ci).
