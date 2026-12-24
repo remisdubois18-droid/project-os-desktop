@@ -1,5 +1,6 @@
 /** Fichiers d'un projet qui vivent dans son dossier quand il en a un, et où est leur contenu si la copie de travail manque. */
 import { basename } from 'node:path';
+import type { Citer } from '../../workspace/awaited-contents';
 import { keptName } from '../../workspace/kept-contents';
 import { folderFileName, folderSourcesOf, type ProjectFilesDir } from '../../workspace/project-folders';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -24,7 +25,7 @@ export interface TrackedFile {
    * Contenus gardés dans l'Espace de travail, du plus ancien au plus récent : le dernier remplace un fichier absent. Versions d'un
    * document ; contenu d'origine d'une pièce jointe, rangé par empreinte.
    */
-  versions: { rel: string; sha256: string; version: number }[];
+  versions: { rel: string; sha256: string; version: number; by: Citer }[];
 }
 
 /** Documents gérés et pièces jointes du projet. */
@@ -32,9 +33,11 @@ export const trackedFiles = (s: Pick<WorkspaceSession, 'db'>, projectId: string)
 
 interface AttachmentRow {
   id: string;
+  itemId: string;
   rel: string;
   fileName: string;
   sha256: string;
+  source: 'card_files' | 'meeting_attachments';
   ref: string;
   title: string;
   dormant: number;
@@ -43,10 +46,10 @@ interface AttachmentRow {
 /** Pièces jointes des éléments et des réunions. Jamais produites par Project OS : toutes portent la marque « venu d'Internet ». */
 function trackedAttachments(s: Pick<WorkspaceSession, 'db'>, projectId: string): TrackedFile[] {
   const select = (table: string, owner: string) =>
-    `SELECT a.id AS id, a.relative_path AS rel, a.file_name AS fileName, a.sha256, i.ref, i.title, i.deleted_at IS NOT NULL AS dormant, a.added_at AS addedAt FROM ${table} a JOIN items i ON i.id = a.${owner} WHERE i.project_id = ?`;
+    `SELECT a.id AS id, i.id AS itemId, a.relative_path AS rel, a.file_name AS fileName, a.sha256, '${table}' AS source, i.ref, i.title, i.deleted_at IS NOT NULL AS dormant, a.added_at AS addedAt FROM ${table} a JOIN items i ON i.id = a.${owner} WHERE i.project_id = ?`;
   return s.db
     .all<AttachmentRow>(`${select('card_files', 'item_id')} UNION ALL ${select('meeting_attachments', 'meeting_id')} ORDER BY ref, addedAt, id`, projectId, projectId)
-    .filter((a) => isManagedAttachment(a.rel))
+    .filter(isManagedAttachment)
     .map((a) => ({
       rel: a.rel,
       dir: 'attachments' as const,
@@ -56,23 +59,24 @@ function trackedAttachments(s: Pick<WorkspaceSession, 'db'>, projectId: string):
       id: a.id,
       zone: INTERNET_ZONE,
       dormant: a.dormant === 1,
-      versions: [{ rel: keptName(a.sha256), sha256: a.sha256, version: 1 }],
+      versions: [{ rel: keptName(a.sha256), sha256: a.sha256, version: 1, by: { source: a.source, owner: a.id } }],
     }));
 }
 
-/** Chemin tel que l'application l'écrit ; une ligne d'une autre forme n'est jamais suivie. */
-const isManagedAttachment = (rel: string): boolean => /^files\/(cards|meetings)\/[0-9a-f-]{36}\/[^/\\:\0]+$/i.test(rel);
+/** Chemin tel que l'application l'écrit, pour cette ligne-là ; une autre forme, ou la place d'une autre pièce, n'est jamais suivie. */
+const isManagedAttachment = ({ rel, source, itemId, id }: AttachmentRow): boolean =>
+  /^files\/(cards|meetings)\/[0-9a-f-]{36}\/[^/\\:\0]+$/i.test(rel) && rel.startsWith(`files/${source === 'card_files' ? 'cards' : 'meetings'}/${itemId}/${id}-`);
 
 /** Documents gérés du projet qui ont au moins une version. Le nom de la copie de travail (référence et titre) est déjà lisible. */
 function trackedDocuments(s: Pick<WorkspaceSession, 'db'>, projectId: string): TrackedFile[] {
   const versions = new Map<string, TrackedFile['versions']>();
-  for (const v of s.db.all<{ id: string; rel: string; sha256: string; version: number }>(
-    `SELECT v.document_id AS id, v.relative_path AS rel, v.sha256, v.version FROM document_versions v JOIN document_details d ON d.document_id = v.document_id
+  for (const v of s.db.all<{ id: string; owner: string; rel: string; sha256: string; version: number }>(
+    `SELECT v.document_id AS id, v.id AS owner, v.relative_path AS rel, v.sha256, v.version FROM document_versions v JOIN document_details d ON d.document_id = v.document_id
      WHERE d.project_id = ? ORDER BY v.document_id, v.version`,
     projectId,
   )) {
     const list = versions.get(v.id) ?? [];
-    list.push({ rel: v.rel, sha256: v.sha256, version: Number(v.version) });
+    list.push({ rel: v.rel, sha256: v.sha256, version: Number(v.version), by: { source: 'document_versions', owner: v.owner } });
     versions.set(v.id, list);
   }
   const zoneOf = folderSourcesOf(s.db).documentZone ?? (() => 0);
