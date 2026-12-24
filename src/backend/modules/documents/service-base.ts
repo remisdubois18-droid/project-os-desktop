@@ -15,6 +15,7 @@ import { runInWorkDirectory } from '../../util/files';
 import { readBoundedFd, readBoundedFile, refuseSymbolicLink } from '../../util/bounded-file';
 import { type ChosenSourceOptions, type ChosenSourceUse, onWindows, withCheckedSource } from '../../util/checked-source';
 import { COPY_PLACE, copyReads, isPlacePart, samePlace, walkPlaceSync } from '../../util/place';
+import type { Citer } from '../../workspace/awaited-contents';
 import { mountLabelOf, mountPermitted } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -83,8 +84,8 @@ export abstract class DocumentServiceBase {
   }
 
   /** Fichier d'une version, d'un modèle ou d'un fichier d'origine : voir `documentPath`. */
-  protected contentPath(r: { relative_path: string; sha256: string }): string {
-    return documentPath(this.s.db, this.s.info.directory, { rel: r.relative_path, sha256: r.sha256 });
+  protected contentPath(r: { id: string; relative_path: string; sha256: string }, source: Citer['source']): string {
+    return documentPath(this.s.db, this.s.info.directory, { rel: r.relative_path, sha256: r.sha256, by: { source, owner: r.id } });
   }
 
   /**
@@ -169,11 +170,11 @@ export abstract class DocumentServiceBase {
    * `WORKSPACE_INVALID`, et rien n'est écrit.
    */
   protected restoreWorkingCopy(r: VersionRow, target: string, purpose: string): void {
-    const path = this.contentPath(r);
+    const path = this.contentPath(r, 'document_versions');
     copyCheckedTo(path, target, { size: Number(r.size), sha256: r.sha256 }, `la copie de travail n’a pas été recréée`, {
       missing: (outcome, e) => {
         noteUnread(this.s.db, path, e);
-        return missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, outcome === 'absent' ? 'missing' : 'unreadable', ` : ${purpose}`);
+        return missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, outcome === 'absent' ? 'missing' : 'unreadable', ` : ${purpose}`, { sha256: r.sha256, by: { source: 'document_versions', owner: r.id } });
       },
       altered: () => new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; ${purpose}.`, { path }),
     });
@@ -305,7 +306,7 @@ export abstract class DocumentServiceBase {
       status: r.status,
       fileName: r.file_name,
       relativePath: r.relative_path,
-      absolutePath: this.contentPath(r),
+      absolutePath: this.contentPath(r, 'document_template_versions'),
       size: Number(r.size),
       sha256: r.sha256,
       slots: parseJson<TemplateSlot[]>(r.slots, []),
@@ -563,9 +564,9 @@ export abstract class DocumentServiceBase {
 
   /** Fichier d'une version de modèle, contrôlé avant tout usage par l'empreinte de ses octets relus. */
   protected templateFile(v: TemplateVersionRow): string {
-    const path = this.contentPath(v);
+    const path = this.contentPath(v, 'document_template_versions');
     const check = this.checkFile(path, v, false);
-    if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier du modèle (version ${v.version})`, check);
+    if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier du modèle (version ${v.version})`, check, '', { sha256: v.sha256, by: { source: 'document_template_versions', owner: v.id } });
     if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier du modèle (version ${v.version}) a été modifié sur le disque : il ne correspond plus à la version enregistrée.`, { path });
     return path;
   }

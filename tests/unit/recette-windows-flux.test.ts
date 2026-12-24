@@ -157,10 +157,11 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
     expect(lireDemande({ cost_authorized: true, scope: 'tests' }).sorties.vitest_files).toBe('');
     expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: [...cibles, 'tests/unit/x.test.ts\n'] }).sorties).toMatchObject({ autorise: 'false', vitest_files: '' });
   });
-  it('vitest_files : les essais d’écran (tests/unit-web/) sont admis dans une recette ciblée ; un autre dossier reste refusé', () => {
+  it('vitest_files : les essais d’écran (tests/unit-web/) et d’équipe (tests/equipe/) sont admis dans une recette ciblée ; un autre dossier reste refusé', () => {
     const r = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/unit-web/bao-6-graphiques.test.ts'] });
     expect(r.sorties.autorise, r.journal).toBe('true');
     expect(r.sorties.vitest_files!.split(' ')[0]).toBe('tests/unit-web/bao-6-graphiques.test.ts');
+    expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/equipe/parcours.test.ts'] }).sorties).toMatchObject({ autorise: 'true' });
     expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/e2e/a.test.ts'] }).sorties.autorise).toBe('false');
   });
   it('vitest_files invalide : demande refusée, avec ou sans parts (règle de D-226 inchangée)', () => {
