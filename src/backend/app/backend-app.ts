@@ -49,7 +49,7 @@ import type { NameStatus, StationMounts } from '../../core/contracts/api/core';
 import { attachMountPort, type MountPlace } from '../workspace/mount-port';
 import { contentsKeyOf } from '../workspace/contents-key';
 import { MountPermits } from './mount-permits';
-import { NAME_MAX, NAME_PHRASES, appendNameHistory, confirmLock, decideNameChange, nameStatusOf } from '../../core/domain/session-name';
+import { NAME_MAX, NAME_PHRASES, NO_NAME, appendNameHistory, confirmLock, decideNameChange, nameStatusOf } from '../../core/domain/session-name';
 
 export interface BackendAppOptions {
   settingsDir: string;
@@ -289,7 +289,7 @@ export class BackendApp {
   profile(): Actor {
     const current = this.settings.get().profile;
     if (current) return current;
-    const profile = { id: newId(), name: this.opts.defaultUserName || 'Utilisateur' };
+    const profile = { id: newId(), name: this.opts.defaultUserName || NO_NAME };
     this.settings.update((s) => {
       s.profile = profile;
     });

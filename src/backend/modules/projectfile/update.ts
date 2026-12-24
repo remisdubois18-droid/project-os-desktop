@@ -31,11 +31,11 @@ import { purgeableFile, withProtectionsLifted } from '../trash/purge';
 import { dropItemData } from '../trash/purge-project';
 import { asideContent, asideEvents, asidePlace, eventContent, FILE_TABLES, keepFileAside, keepRowAside, keepValueAside, liveEvent, moveAside, purgeAside, returnFiles, returnRows } from '../../workspace/aside-events';
 import { keptDocument, originalContents } from '../../workspace/document-contents';
+import { commonStateOf, isKeptState } from './common-state';
 import { fileError } from './read';
 import { ownerColumns } from './references';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
 import { collectProject, orderByDependencies, outgoingRefs, type OutgoingRef, type Value } from './select';
-import { isSameState } from './older-file';
 import { primaryKeyOf, readSchema, type Schema } from './schema-info';
 import { isStationHistory, stationDataOf } from './station-data';
 
@@ -206,10 +206,7 @@ export function planUpdate(input: PlanInput): Planned {
 
   // U4 : l'état d'ici, sur la forme collectée (la projection du don), est l'état commun.
   const local = collectProject(db, modules, P);
-  if (line) {
-    const here = { head: local.head?.eventId ?? null, events: local.eventIds.length };
-    if (here.head !== line.state_head_event_id || here.events !== line.state_events || !isSameState(db, local.tables, line.state_rows_sha256)) return blocker('changed_here');
-  }
+  if (line && !isKeptState(db, modules, commonStateOf(local), line)) return blocker('changed_here');
 
   // U5 : le fichier est strictement plus récent.
   const fileEvents = body.tables.find((t) => t.name === 'events');

@@ -29,7 +29,7 @@ function createProjectfolderHandlers(ctx: ModuleContext): Handlers<keyof Project
     'projectfolder.settle': (p) => svc().settle(p.fileId),
     'projectfolder.recreateAttachment': (p) => svc().recreateAttachment(p.fileId),
     'projectfolder.check': (p) => svc().check(p.projectId, p.folderPath),
-    'projectfolder.relocate': (p) => svc().relocate(p.projectId, p.folderPath, p.takeOver === true),
+    'projectfolder.relocate': (p) => svc().relocate(p.projectId, p.folderPath, p.takeOver === true, p.change === true),
     'projectfolder.accept': (p) => svc().accept(p.projectId),
     'projectfolder.restoreMarker': (p) => svc().restoreMarker(p.projectId),
     'projectfolder.recover': (p) => svc().recover(p.projectId),

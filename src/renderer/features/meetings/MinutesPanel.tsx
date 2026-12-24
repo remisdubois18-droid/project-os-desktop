@@ -485,7 +485,7 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
   const templated = withTemplate && !!template;
   const tFormat = formats.find((f) => f.format === chosenFormat && !f.disabledReason)?.format ?? formats.find((f) => !f.disabledReason)?.format ?? 'docx';
   const ext: 'html' | 'docx' | TemplatedFormat = templated ? tFormat : format;
-  const request = () => ({ meetingId, version: version.version, ...(templated ? { templateId: template.id, format: tFormat } : { format }) });
+  const request = () => ({ meetingId, version: version.version, minutesId: version.id, ...(templated ? { templateId: template.id, format: tFormat } : { format }) });
   const store = () => run(() => call('meetings.exportMinutes', request()), (r) => `Copie rangée dans la réunion : ${r.fileName}`);
   const saveAs = async () => {
     const r = await run(

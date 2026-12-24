@@ -183,8 +183,8 @@ describe('mandat-l3-4b — édition diffusée et pièces ajoutées après le poi
     const s = await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité de janvier', rev: w.point.rev, addedPieces: [w.recette.item.id] });
     expect(s.rev).toBe(w.point.rev + 1);
     const got = await w.app.call('report.get', { id: w.point.id });
-    expect(got.frozen?.pieces).toEqual([{ id: w.plan.item.id, ref: w.plan.item.ref, title: 'Plan de déploiement', version: 1 }]);
-    expect(got.annex?.addedPieces).toEqual([{ id: w.recette.item.id, ref: w.recette.item.ref, title: 'Cahier de recette', version: 1 }]);
+    expect(got.frozen?.pieces).toEqual([{ id: w.plan.item.id, ref: w.plan.item.ref, title: 'Plan de déploiement', version: 1, versionId: w.plan.versions.at(-1)!.id }]);
+    expect(got.annex?.addedPieces).toEqual([{ id: w.recette.item.id, ref: w.recette.item.ref, title: 'Cahier de recette', version: 1, versionId: w.recette.versions.at(-1)!.id }]);
     expect(rowOf(w, w.point.id).snapshot).toBe(snapshot);
     // Déjà ajoutée : sans effet.
     const same = await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité de janvier', rev: w.point.rev, addedPieces: [w.recette.item.id] });

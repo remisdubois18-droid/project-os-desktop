@@ -794,6 +794,18 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       focusWindow: showMainWindow,
       title: APP_NAME,
     });
+    // Rappels des cartes du tableau (TL1B, D-69) : service séparé de celui ci-dessus (ses réglages, sa garde, son texte).
+    const boardReminders = new BoardDesktopReminders({
+      read: () => readBoardSettings(client().settings),
+      write: (patch) => writeBoardSettings(client().settings, patch),
+      port: fakeNotificationPort() ?? electronNotificationPort(Notification),
+      today: () => toIsoDate(new Date()),
+      workspaceId: () => backend?.currentInfo?.id ?? null,
+      lastDay: (id) => client().settings.get().boardReminderDays[id] ?? null,
+      setLastDay: (id, day) => void client().settings.update((draft) => noteDay(draft.boardReminderDays, id, day)),
+      focusWindow: showMainWindow,
+      title: `${APP_NAME} · Cartes du tableau`,
+    });
     const hostHandlers = {
       ...createShellHandlers(
         () => mainWindow,
@@ -802,18 +814,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         desktopReminders,
         // Dossier des documents réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
         () => backend?.documentsDir ?? null,
-        // Rappels des cartes du tableau (TL1B, D-69) : service séparé de celui ci-dessus (ses réglages, sa garde, son texte).
-        new BoardDesktopReminders({
-          read: () => readBoardSettings(client().settings),
-          write: (patch) => writeBoardSettings(client().settings, patch),
-          port: fakeNotificationPort() ?? electronNotificationPort(Notification),
-          today: () => toIsoDate(new Date()),
-          workspaceId: () => backend?.currentInfo?.id ?? null,
-          lastDay: (id) => client().settings.get().boardReminderDays[id] ?? null,
-          setLastDay: (id, day) => void client().settings.update((draft) => noteDay(draft.boardReminderDays, id, day)),
-          focusWindow: showMainWindow,
-          title: `${APP_NAME} · Cartes du tableau`,
-        }),
+        boardReminders,
         // Touches f et x du filtre (TL3) : réglage de ce poste.
         new KeyShortcuts({ read: () => readShortcutSettings(client().settings), write: (patch) => writeShortcutSettings(client().settings, patch) }),
         updater,
@@ -917,6 +918,9 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       const now = new Date();
       // Rappel posé par la personne (D-602), arrivé pendant que l'Espace de travail est verrouillé.
       desktopReminders.invitePersonal({ workspaceOpen: b.currentInfo !== null, opening: b.isOpening, now });
+      // Rappel du jour et cartes du tableau que Windows a refusé de montrer.
+      desktopReminders.retryRefused();
+      boardReminders.retryRefused();
       // Invitation de 9 h quand l'espace n'est pas déverrouillé (D-316).
       desktopReminders.inviteLocked({
         background: st.backgroundMode && background?.hidesOnClose(false) === true,

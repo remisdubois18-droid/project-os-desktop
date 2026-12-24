@@ -25,23 +25,25 @@ export function drawScopeKey(): ScopeKey {
   return { keyId: teamIdOfKey(key), key };
 }
 
-/** Enferme une clé pour un ordinateur. `teamKeyText` porte l'équipe, la portée, la clé, le destinataire et la partie éphémère : rien ne se déplace. */
-export function closeScopeKey({ keyId, key }: ScopeKey, at: { teamId: string; scope: TeamScope }, to: Pick<TeamDevice, 'id' | 'exchangeKey'>): Wrap {
+/** Clé fermée pour un ordinateur, avec le nécessaire pour qu'il l'ouvre. */
+export type ClosedKey = Omit<Wrap, 'deviceId'>;
+
+/** Enferme une clé pour la clé d'échange d'un ordinateur. `textOf` : ce à quoi la remise est liée, partie éphémère comprise ; rien ne se déplace. */
+export function closeKeyFor(key: Uint8Array, exchangeKey: string, textOf: (ephemeral: string) => string): ClosedKey {
   const ephemeral = drawPair('x25519');
-  const text = Buffer.from(teamKeyText({ ...at, keyId, deviceId: to.id, ephemeral: ephemeral.publicKey }), 'utf8');
+  const text = Buffer.from(textOf(ephemeral.publicKey), 'utf8');
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', wrapKey(agree(ephemeral, to.exchangeKey), text), iv);
+  const cipher = createCipheriv('aes-256-gcm', wrapKey(agree(ephemeral, exchangeKey), text), iv);
   cipher.setAAD(text);
   const data = Buffer.concat([cipher.update(key), cipher.final()]);
-  return { deviceId: to.id, ephemeral: ephemeral.publicKey, iv: iv.toString('base64'), data: data.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
+  return { ephemeral: ephemeral.publicKey, iv: iv.toString('base64'), data: data.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
 }
 
-/** `null` : pour un autre ordinateur, une autre portée, abîmée, ou pas la clé annoncée. */
-export function openScopeKey(identity: DeviceIdentity, scope: TeamScope, keyId: string, wrap: Wrap): Buffer | null {
-  if (wrap.deviceId !== identity.deviceId) return null;
+/** `null` : fermée pour un autre ordinateur ou sous un autre texte, abîmée, ou pas la clé annoncée. */
+export function openKeyFrom({ exchange }: DeviceIdentity, wrap: ClosedKey, keyId: string, textOf: (ephemeral: string) => string): Buffer | null {
   try {
-    const text = Buffer.from(teamKeyText({ teamId: identity.teamId, scope, keyId, deviceId: wrap.deviceId, ephemeral: wrap.ephemeral }), 'utf8');
-    const decipher = createDecipheriv('aes-256-gcm', wrapKey(agree(identity.exchange, wrap.ephemeral), text), Buffer.from(wrap.iv, 'base64'), { authTagLength: 16 });
+    const text = Buffer.from(textOf(wrap.ephemeral), 'utf8');
+    const decipher = createDecipheriv('aes-256-gcm', wrapKey(agree(exchange, wrap.ephemeral), text), Buffer.from(wrap.iv, 'base64'), { authTagLength: 16 });
     decipher.setAAD(text);
     decipher.setAuthTag(Buffer.from(wrap.tag, 'base64'));
     const key = Buffer.concat([decipher.update(Buffer.from(wrap.data, 'base64')), decipher.final()]);
@@ -50,6 +52,16 @@ export function openScopeKey(identity: DeviceIdentity, scope: TeamScope, keyId: 
     return null;
   }
 }
+
+/** Enferme une clé de portée. `teamKeyText` porte l'équipe, la portée, la clé, le destinataire et la partie éphémère. */
+export const closeScopeKey = ({ keyId, key }: ScopeKey, at: { teamId: string; scope: TeamScope }, to: Pick<TeamDevice, 'id' | 'exchangeKey'>): Wrap => ({
+  deviceId: to.id,
+  ...closeKeyFor(key, to.exchangeKey, (ephemeral) => teamKeyText({ ...at, keyId, deviceId: to.id, ephemeral })),
+});
+
+/** `null` : pour un autre ordinateur, une autre portée, abîmée, ou pas la clé annoncée. */
+export const openScopeKey = (identity: DeviceIdentity, scope: TeamScope, keyId: string, { deviceId, ...wrap }: Wrap): Buffer | null =>
+  deviceId === identity.deviceId ? openKeyFrom(identity, wrap, keyId, (ephemeral) => teamKeyText({ teamId: identity.teamId, scope, keyId, deviceId, ephemeral })) : null;
 
 /** Les clés de portée que cet ordinateur sait ouvrir. En mémoire seulement. */
 export class Keyring {
@@ -157,9 +169,10 @@ export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pe
     if (!readers.some((d) => d.id === deviceId)) return [];
     const at = teamScopeKey(scope);
     const owners = new Map<string, boolean>();
+    const leads = (id: string): boolean => (scope.kind === 'project' || scope.kind === 'time') && state.accessOf({ ...scope, kind: 'project' }, id).kind === 'owner';
     const owns = (id: string | undefined): boolean => {
       if (id === undefined) return false;
-      const known = owners.get(id) ?? (admins.has(id) || ((scope.kind === 'project' || scope.kind === 'time') && state.accessOf({ ...scope, kind: 'project' }, id).kind === 'owner'));
+      const known = owners.get(id) ?? (admins.has(id) || leads(id));
       owners.set(id, known);
       return known;
     };
@@ -171,7 +184,10 @@ export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pe
       for (const w of act.for) has.add(w.deviceId);
       given.set(act.keyId, has);
     }
-    return [{ scope, at, readers, owns, given, known: new Set(state.keyIdsOf(scope)) }];
+    // Pendant un litige (D-545), la clé d'un projet tirée comme administrateur par une personne en cause serait refusée partout : elle en tirerait une à
+    // chaque passage. Celles de l'équipe comptent toujours : quand les seuls administrateurs sont en cause, personne d'autre ne peut les tirer.
+    const draws = (scope.kind === 'project' || scope.kind === 'time') && state.isSuspended(memberId, deviceId) ? leads(memberId) : owns(memberId);
+    return [{ scope, at, readers, owns, draws, given, known: new Set(state.keyIdsOf(scope)) }];
   });
   type Duty = (typeof duties)[number];
   const hand = function* ({ scope, readers, given }: Duty, keyId: string, may: (d: TeamDevice) => boolean): Generator<KeyTurn> {
@@ -180,10 +196,10 @@ export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pe
   };
 
   // L'appelant s'arrête quand son lot est plein : les clés neuves partent d'abord, celles que l'équipe ne reconnaît pas en dernier.
-  for (const { scope, readers, owns } of duties) {
+  for (const { scope, readers, draws } of duties) {
     const usable = state.usableKeyId(scope);
     const isFalse = usable !== null && state.isHeldBy(scope, usable, deviceId) && !ring.get(scope, usable);
-    if (!owns(memberId) || (usable !== null && !isFalse)) continue;
+    if (!draws || (usable !== null && !isFalse)) continue;
     const next = drawScopeKey();
     ring.hold(scope, next);
     // Lui d'abord : c'est à cela qu'une clé neuve se reconnaît.

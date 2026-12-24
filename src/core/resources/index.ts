@@ -72,9 +72,30 @@ export interface StoredRatesView {
   readonly resolvePerson: (personId: string) => string | null;
 }
 export interface ResourceRatesSource {
-  stored(): StoredRatesView | null;
+  /** Les taux qui valent dans ce projet : les siens s'il est partagé, sinon ceux de la liste d'ici. `null` aussi pour qui n'a pas à les lire (D-544). */
+  stored(projectId: string): StoredRatesView | null;
 }
 export const NO_RATES_SOURCE: ResourceRatesSource = { stored: () => null };
+
+/**
+ * D-544 — ce que le mode équipe demande au module `resources` pour les taux d'un projet partagé, lisibles de ses responsables seulement. Même façon de
+ * se retrouver que les autres lecteurs, par cette clé.
+ */
+export const PROJECT_RATES_SERVICE = 'resources.project-rates';
+export interface ListedRate extends StoredRate {
+  readonly updatedAt: string;
+  readonly updatedBy: string;
+  /** Fiches de cette personne que le projet cite ; `isCard` : cette fiche est-elle la sienne, fusions d'ici comprises. */
+  readonly cards: readonly string[];
+  readonly isCard: (personId: string) => boolean;
+}
+export interface ProjectRatesPort {
+  /** Taux de la liste d'ici des personnes qui ont un rôle dans ce projet, sauf celles de `known`. Deux taux pour une personne : aucun. */
+  missing(projectId: string, known: ReadonlySet<string>): ListedRate[];
+  /** Le partage est arrêté : les taux du projet entrent dans la liste d'ici, pour les personnes qui n'y en ont pas. */
+  keep(projectId: string): void;
+}
+export const NO_PROJECT_RATES: ProjectRatesPort = { missing: () => [], keep: () => undefined };
 
 /**
  * D-328 (audit US-012, DATA-04) — **une seule capacité par personne** : saisie une fois sur la fiche de la personne (identifiant de la

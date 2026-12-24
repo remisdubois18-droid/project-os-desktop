@@ -18,7 +18,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { checkEndpoint } from '../../../core/providers/endpoint';
 import { TransportError, boundedFetch, scrubSecrets } from '../../../core/providers/transport';
-import { certificateCause, isCertificateRefusal } from './certificate';
+import { certificateCause, isCertificateRefusal } from '../../util/certificate';
 
 export interface OAuthProvider {
   /** Identifiant court du fournisseur (messages). */

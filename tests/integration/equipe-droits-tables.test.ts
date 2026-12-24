@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/backend/db/sqlite';
-import { FACT_COLUMNS, KEPT_HERE, KEPT_HERE_PREFIXES, keptHere, PROJECT_TABLE_RULES, TEAM_TABLE_RULES } from '../../src/core/team/rights/tables';
+import { ADMIN_TABLE_RULES, FACT_COLUMNS, KEPT_HERE, KEPT_HERE_PREFIXES, keptHere, PROJECT_TABLE_RULES, TEAM_TABLE_RULES } from '../../src/core/team/rights/tables';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -20,14 +20,15 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => env.cleanup());
 
-const ruled = { ...PROJECT_TABLE_RULES, ...TEAM_TABLE_RULES };
+const ruled = { ...PROJECT_TABLE_RULES, ...TEAM_TABLE_RULES, ...ADMIN_TABLE_RULES };
 const has = (table: string, column: string): boolean => columns.get(table)?.some((c) => c.name === column) ?? false;
 
 describe('tables échangées', () => {
   it('chaque table est jugée ou gardée ici, jamais les deux', () => {
     expect(tables.filter((t) => !Object.hasOwn(ruled, t) && keptHere(t) === null)).toEqual([]);
     expect(tables.filter((t) => Object.hasOwn(ruled, t) && keptHere(t) !== null)).toEqual([]);
-    expect(Object.keys(PROJECT_TABLE_RULES).filter((t) => Object.hasOwn(TEAM_TABLE_RULES, t))).toEqual([]);
+    const lists = [PROJECT_TABLE_RULES, TEAM_TABLE_RULES, ADMIN_TABLE_RULES].flatMap((rules) => Object.keys(rules));
+    expect(lists.filter((t, i) => lists.indexOf(t) !== i)).toEqual([]);
   });
   it('aucune règle ne vise une table ou une famille disparue', () => {
     expect([...Object.keys(ruled), ...Object.keys(KEPT_HERE)].filter((t) => !tables.includes(t))).toEqual([]);
@@ -45,6 +46,7 @@ describe('tables échangées', () => {
     const cited = [
       ...Object.entries(FACT_COLUMNS).flatMap(([t, cols]) => cols.map((c) => [t, c] as const)),
       ...Object.entries(PROJECT_TABLE_RULES).flatMap(([t, r]) => [...r.key, ...(r.hides ?? []), ...(r.ownerColumns ?? [])].map((c) => [t, c] as const)),
+      ...Object.entries(ADMIN_TABLE_RULES).flatMap(([t, r]) => [...(r.signer ? [r.signer] : []), ...(r.settled ?? [])].map((c) => [t, c] as const)),
     ];
     expect(cited.filter(([t, c]) => !has(t, c)).map((x) => x.join('.'))).toEqual([]);
   });

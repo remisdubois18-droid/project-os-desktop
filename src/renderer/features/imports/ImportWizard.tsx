@@ -671,7 +671,7 @@ function PreviewStep({
       {preview.columns.some((c) => c.target === 'externalKey') && (
         <p className="small muted" data-imports="cle-externe">
           Rapprochement par le numéro de ticket de l’outil d’origine, puis par la référence, puis par le titre. Un élément créé avant, ou à la main, n’a pas de numéro de ticket : il reste rapproché par la
-          référence ou le titre. Les numéros restent dans cet Espace de travail.
+          référence ou le titre. Ces numéros restent avec le projet.
         </p>
       )}
       <div className="imports-toolbar">

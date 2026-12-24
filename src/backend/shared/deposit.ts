@@ -1,15 +1,18 @@
 /** Fichiers entiers posés dans un dossier partagé hors d'un dossier de projet, et contrôle qu'il s'écrit. */
-import { chmod, lstat, mkdir, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isSilent, removeTemporary, sweepLeftovers, temporaryFor } from '../util/temp-files';
 import { copyChecked, copyToNew, stampOf } from './files-io';
-import { codeOf, renameOver } from './rename';
+import { codeOf, renameOver, withRetries } from './rename';
 import type { Tick } from './tick';
 
-/** Pourquoi un dossier ne sert pas : pas un dossier, absent, muet, plein, ou sans droit d'écriture. */
+/** Pourquoi un dossier ne sert pas : pas un dossier, absent, muet, plein, ou sans le droit d'y créer, renommer et retirer un fichier. */
 export type FolderRefusal = 'notAFolder' | 'absent' | 'silent' | 'full' | 'noRight';
 
-/** Le dossier existe et s'écrit : fichier témoin posé, puis retiré aussitôt. `null` : tout va bien. */
+/**
+ * Le dossier existe et s'écrit : fichier témoin posé, puis retiré aussitôt. `null` : tout va bien. Un partage peut laisser créer sans laisser renommer ni
+ * retirer : aucun remplacement n'y aboutirait, et chaque écriture y laisserait un provisoire.
+ */
 export async function folderWritable({ folder }: { folder: string }): Promise<FolderRefusal | null> {
   try {
     if (!(await stat(folder)).isDirectory()) return 'notAFolder';
@@ -20,12 +23,20 @@ export async function folderWritable({ folder }: { folder: string }): Promise<Fo
   const witness = temporaryFor(join(folder, '.projectos-controle'));
   try {
     await writeFile(witness, 'controle', { flag: 'wx' });
-    return null;
   } catch (e) {
+    removeTemporary(witness);
     if (isSilent(e)) return 'silent';
     return ['ENOSPC', 'EDQUOT'].includes(codeOf(e)) ? 'full' : 'noRight';
-  } finally {
+  }
+  try {
+    await withRetries(() => unlink(witness));
+    return null;
+  } catch (e) {
+    // Noté : il sera retiré au contrôle suivant, ou à la prochaine fiche d'équipe écrite, si c'est alors possible.
     removeTemporary(witness);
+    if (isSilent(e)) return 'silent';
+    // `EBUSY` : un autre logiciel tient ce témoin, le droit n'est pas en cause.
+    return ['EACCES', 'EPERM'].includes(codeOf(e)) ? 'noRight' : null;
   }
 }
 

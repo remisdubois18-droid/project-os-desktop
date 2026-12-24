@@ -4,11 +4,13 @@
  * Tout passe par le pont de l'application ouverte : le même code lit les deux versions.
  */
 import type { Page } from '@playwright/test';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+import type { AuditIntegrity } from '../../../src/core/contracts/api/backup';
+import { pilotageSimpleMethod } from '../../fixtures/example-methods';
 import { appelPont } from './pont';
 
 export const empreinte = (octets: Buffer | string): string => createHash('sha256').update(octets).digest('hex');
@@ -27,9 +29,40 @@ export async function poser(chemin: string): Promise<string | undefined> {
     if (!existsSync(principal)) throw new Error(`Version non construite : ${principal} (node scripts/build.mjs).`);
     return principal;
   }
-  const [code] = (await once(spawn(chemin, ['/S'], { stdio: 'ignore', windowsHide: true, timeout: 8 * 60_000 }), 'exit')) as [number | null];
-  if (code !== 0) throw new Error(`Installateur ${chemin} : code ${String(code)}.`);
+  await lancerInstallateur(chemin, 8 * 60_000, () => quiTientLesFichiers(dirname(process.env.PROJECT_OS_E2E_EXECUTABLE!)));
   return undefined;
+}
+
+/**
+ * Lance un installateur en silence et attend sa fin. Même en silence, il peut montrer une fenêtre et attendre un clic s'il n'arrive pas à
+ * retirer la version en place : au bout du délai, `constat` est relevé AVANT de l'arrêter, tant que cette fenêtre est encore là.
+ */
+export function lancerInstallateur(chemin: string, delai: number, constat: () => string): Promise<void> {
+  return new Promise((fait, refus) => {
+    const installateur = spawn(chemin, ['/S'], { stdio: 'ignore', windowsHide: true });
+    const minuterie = setTimeout(() => {
+      installateur.removeAllListeners('exit');
+      refus(new Error(`Installateur ${chemin} : pas fini en ${delai / 1000} s, arrêté.\n${constat()}`));
+      installateur.kill();
+    }, delai);
+    installateur.once('error', (e) => {
+      clearTimeout(minuterie);
+      refus(e);
+    });
+    installateur.once('exit', (code, signal) => {
+      clearTimeout(minuterie);
+      if (code === 0) fait();
+      else refus(new Error(`Installateur ${chemin} : ${code === null ? `arrêté par ${String(signal)}` : `code ${code}`}.\n${constat()}`));
+    });
+  });
+}
+
+/** Programmes lancés depuis le dossier d'installation et fenêtres ouvertes (Windows) : dit ce qui a bloqué l'installateur. */
+export const CONSTAT_PROCESSUS =
+  "Get-Process | Where-Object { $_.MainWindowTitle -or ($_.Path -and $_.Path.StartsWith($env:POS_DOSSIER, 'OrdinalIgnoreCase')) } | ForEach-Object { \"$($_.Id) $($_.ProcessName) | fenêtre : $($_.MainWindowTitle) | $($_.Path)\" }";
+function quiTientLesFichiers(dossier: string): string {
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', CONSTAT_PROCESSUS], { encoding: 'utf8', timeout: 60_000, windowsHide: true, env: { ...process.env, POS_DOSSIER: dossier } });
+  return `Programmes de ${dossier} et fenêtres ouvertes :\n${r.stdout?.trim() || r.stderr?.trim() || r.error?.message || 'aucun'}`;
 }
 
 /** Empreinte du code posé (`app.asar` de l'application installée, `main.js` des sources) : prouve quelle version va être lancée. */
@@ -142,6 +175,53 @@ export async function peupler(page: Page, fichiers: string): Promise<Reperes> {
   const { project } = await api<{ project: Fiche }>('projects.get', { id: demenagement });
   await api('phases.decide', { projectId: demenagement, rev: project.rev, phaseKey: phases.current, kind: phases.canApprove ? 'approved' : 'derogation', comment: 'Accepté en comité.' });
 
+  // Portefeuille : un programme, un critère noté, une demande acceptée, un arbitrage.
+  const programme = await api('portfolio.saveProgram', { name: 'Services en ligne', description: 'Démarches et portail.' });
+  await api('portfolio.classifyProject', { projectId: portail, programId: programme.id, direction: 'Direction des services' });
+  const critere = await api('portfolio.saveCriterion', { name: 'Utilité pour les habitants', weight: 3, direction: 'higher_better', position: 0 });
+  await api('portfolio.setScore', { projectId: portail, criterionId: critere.id, score: 4 });
+  const demande = await api('portfolio.createRequest', { title: 'Prendre rendez-vous en ligne', requester: 'Camille Martin', direction: 'Direction des services', need: 'Moins d’attente au guichet.', desiredDate: '2027-03-01', urgency: 'high', programId: programme.id });
+  const notee = await api('portfolio.setRequestScore', { id: demande.id, criterionId: critere.id, score: 5 });
+  await api('portfolio.decideRequest', { id: demande.id, rev: notee.rev, outcome: 'accepted', note: 'Utile dès le printemps.' });
+  await api('portfolio.recordArbitration', { title: 'Priorité au portail', decidedOn: '2026-10-20', decision: 'Le portail passe avant les archives.', rationale: 'Échéance de mars.', projects: [{ projectId: portail, note: 'Prioritaire' }] });
+
+  // Autour du projet : relecture avec visa, sondage nominatif, sondage anonyme ouvert, communication, analyse, propositions, note privée.
+  const { versions } = await api<{ versions: { id: string; version: number }[] }>('documents.get', { documentId: item.id });
+  const derniere = versions.reduce((a, b) => (b.version > a.version ? b : a));
+  const { circuits } = await api<{ circuits: { reviewers: { id: string }[] }[] }>('docReview.open', { documentId: item.id, versionId: derniere.id, version: derniere.version, reviewers: [{ accountId: null, name: 'Camille Martin' }, { accountId: null, name: 'Hugo Bernard' }], dueOn: '2026-11-20' });
+  await api('docReview.inscribeVisa', { reviewerId: circuits[0]!.reviewers[0]!.id, verdict: 'favorable_with_reserves', reason: 'Préciser le calendrier.', source: 'Courriel du 12 novembre' });
+  const question = { field: { key: 'note', label: 'La réunion a-t-elle été utile ?', type: 'number', min: 1, max: 5, required: true }, display: 'scale' };
+  const nominatif = await api('survey.create', { projectId: portail, mode: 'named', meetingId: meeting.id, questionnaire: { title: 'Après le comité', intro: '', info: '', questions: [question] } });
+  await api('survey.open', { id: nominatif.id, rev: nominatif.rev });
+  await api('survey.answer', { surveyId: nominatif.id, respondentName: 'Léa Dubois', answers: { note: 4 } });
+  const anonyme = await api('survey.create', { projectId: portail, mode: 'anonymous', questionnaire: { title: 'Avis des agents', intro: '', info: '', questions: [question] } });
+  await api('survey.open', { id: anonyme.id, rev: anonyme.rev });
+  await api('survey.castBallot', { id: anonyme.id, answers: { note: 3 } });
+  await api('communications.create', { projectId: portail, title: 'Annonce aux agents', subject: 'Le portail change', body: 'Bonjour,\n\nLe nouveau portail ouvre en mars.' });
+  await api('analysis.create', { projectId: portail, kind: 'swot', title: 'Forces et faiblesses', data: { strengths: ['Équipe expérimentée'], weaknesses: ['Peu de temps'], opportunities: [], threats: ['Retard du prestataire'] } });
+  await api('proposals.create', { projectId: portail, sourceKind: 'import', targetTypeKey: 'action', payload: { title: 'Prévenir l’accueil' } });
+  const proposee = await api('proposals.create', { projectId: portail, sourceKind: 'import', targetTypeKey: 'action', payload: { title: 'Réserver la salle' } });
+  await api('proposals.accept', { id: proposee.id });
+  await api('meetings.savePrivateNotes', { meetingId: meeting.id, agendaId: null, text: 'Rappeler Hugo avant le prochain comité.' });
+  // Adresse fictive, sans mot de passe : rien n'est relevé ni envoyé.
+  await api('connectors.mailCreate', { projectId: portail, label: 'Boîte du projet', imap: { host: 'imap.exemple.invalid', port: 993, security: 'tls', username: 'portail', mailbox: 'INBOX' } });
+
+  // Méthode importée, avec une charge : temps saisis et visés, affectation, capacité ; une autre écriture d'un nom ; un jour fermé.
+  await api('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  const { id: suivi } = await api('projects.create', { name: 'Suivi des temps', code: 'TEMPS', methodKey: 'exemple.simple_pilotage' });
+  const migration = await creer(suivi, 'action', 'Migration', { charge: 10 });
+  const { people } = await api<{ people: { id: string; name: string }[] }>('people.merge', { keep: 'Léa Dubois', absorb: 'L. Dubois', confirmed: true });
+  const lea = people.find((x) => x.name === 'Léa Dubois')!.id;
+  await api('timesheets.setFor', { projectId: suivi, personId: lea, entries: [{ itemId: migration.id, day: '2026-10-05', quantity: 1, note: 'Préparation' }, { itemId: migration.id, day: '2026-10-06', quantity: 0.5 }] });
+  await api('timesheets.setRemaining', { projectId: suivi, itemId: migration.id, remaining: 7 });
+  await api('timesheets.setReviewSettings', { projectId: suivi, mode: 'visa', period: 'month' });
+  await api('timesheets.approve', { projectId: suivi, personId: lea, start: '2026-10-01', end: '2026-10-31' });
+  await api('resources.assign', { projectId: suivi, itemId: migration.id, parts: [{ personId: lea, percent: 60 }] });
+  await api('resources.setCapacity', { personId: lea, unit: 'jours', period: 'week', capacity: 4 });
+  await api('resources.setRate', { personId: lea, amount: 350, currency: 'EUR', unit: 'jours' });
+  await api('mailsend.setProjectPhrase', { projectId: portail, body: 'Bonjour, voici le compte rendu.', rev: 0 });
+  await api('workcal.setTeam', { rhythm: null, closed: [{ from: '2026-12-28', to: '2026-12-31', part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: [] });
+
   // Réglages de la personne : favori, rappel du matin, thème.
   await api('ui.setPreferences', { scope: 'projects', data: { format: 'project-os/ui-projects', version: 1, favorites: [demenagement], recent: [] } });
   await api('shell.setReminderSettings', { enabled: true, frequency: 'daily', hour: 7 });
@@ -155,17 +235,43 @@ export type Releve = Record<string, unknown>;
 const JOUR = '2026-10-15';
 
 /**
- * Ce qui change d'une lecture à l'autre sans que rien n'ait changé : la date de la lecture, et l'emplacement de l'Espace de travail (une
+ * Ce qui change d'une lecture à l'autre sans que rien n'ait changé : la date de la lecture, celle de la dernière visite de la personne, et l'emplacement de l'Espace de travail (une
  * sauvegarde restaurée est ailleurs).
  */
 function neutre(x: unknown, dossier: string): unknown {
   if (typeof x === 'string') return x.replaceAll(dossier, '<Espace>');
   if (Array.isArray(x)) return x.map((v) => neutre(v, dossier));
   if (!objet(x)) return x;
-  return Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'asOf' && k !== 'today').map(([k, v]) => [k, neutre(v, dossier)]));
+  return Object.fromEntries(Object.entries(x).filter(([k]) => !['asOf', 'today', 'last_seen_at'].includes(k)).map(([k, v]) => [k, neutre(v, dossier)]));
 }
 
-/** Lit tout ce qu'une personne de la version principale peut avoir saisi : listes du pont, fichiers ouverts, Journal. */
+/** Trace d'un export de données : chaque relevé en laisse une au Journal, elle n'est donc pas comparée. */
+const duReleve = (e: unknown): boolean => objet(e) && e.action === 'data.exported';
+
+/**
+ * Export complet des données (Paramètres), rangé par section : tables ligne à ligne comprises, c'est ce que la base contient vraiment, même
+ * là où aucune liste ne le montre. Le Journal est relevé à part ; les données propres au poste n'y sont pas (`STATION_ONLY_TABLES`).
+ */
+async function exporter(page: Page): Promise<Record<string, unknown>> {
+  const dossier = mkdtempSync(join(tmpdir(), 'releve-'));
+  try {
+    const destination = join(dossier, 'releve.json');
+    await appelPont(page, 'backup.exportData', { destination, plain: true });
+    const lu = JSON.parse(readFileSync(destination, 'utf8')) as Record<string, unknown> & { tables: { name: string; rows: unknown[] }[]; methods: { key: string; version: string }[]; files: { path: string }[] };
+    const sections = Object.fromEntries(['projects', 'items', 'links', 'proposals'].map((s) => [s, lu[s]]));
+    // Un contenu du magasin posé par une restauration garde un temps son ancien nom (docs/formats/MAGASIN.md) : il est comparé en l'ouvrant.
+    const fichiers = lu.files.filter((f) => !f.path.startsWith('files/.contents/'));
+    return { ...sections, fichiers: Object.fromEntries(fichiers.map((f) => [f.path, f])), methods: Object.fromEntries(lu.methods.map((m) => [`${m.key} ${m.version}`, m])), tables: Object.fromEntries(lu.tables.map((t) => [t.name, t.rows])) };
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
+}
+
+/** Lignes de chaque table relevée : dit ce que l'essai compare vraiment, et ce qu'il compare à vide. */
+export const lignesParTable = (releve: Releve): Record<string, number> =>
+  Object.fromEntries(Object.entries((releve['export'] as { tables: Record<string, unknown[]> }).tables).map(([nom, lignes]) => [nom, lignes.length]));
+
+/** Relève l'Espace de travail ouvert : listes du pont, fichiers ouverts, Journal et son scellement, puis export complet des données. */
 export async function relever(page: Page): Promise<Releve> {
   const releve: Releve = {};
   const lire = async <T>(nom: string, methode: string, params?: unknown): Promise<T> => {
@@ -173,7 +279,10 @@ export async function relever(page: Page): Promise<Releve> {
     return releve[nom] as T;
   };
   // Le Journal d'abord : les autres lectures n'y écrivent rien, et une différence s'y verrait au relevé suivant.
-  await lire('journal', 'history.list', { limit: 1000 });
+  releve['journal'] = (await appelPont<unknown[]>(page, 'history.list', { limit: 1000 })).filter((e) => !duReleve(e));
+  // Contrôle fait par le logiciel : numéros sans lacune, protections en place, aucune ligne réécrite ou hors de la chaîne d'empreintes.
+  const { ok, missing, protections, chain } = await appelPont<AuditIntegrity>(page, 'backup.auditIntegrity');
+  releve['scellement'] = { ok, missing, protections, altered: chain?.altered, unchained: chain?.unchained, purged: chain?.purged };
   const espace = await lire<{ directory: string; modules: string[] }>('espace', 'workspace.current');
   // Les parties du logiciel, par leur nom : une partie ajoutée n'est pas un écart, une partie perdue en est un.
   releve['espace'] = { ...espace, modules: Object.fromEntries(espace.modules.map((m) => [m, 'présent'])) };
@@ -187,6 +296,9 @@ export async function relever(page: Page): Promise<Releve> {
   await lire('conservation', 'retention.state');
   await lire('demandes', 'portfolio.requests');
   await lire('programmes', 'portfolio.programs');
+  await lire('arbitrages', 'portfolio.arbitrations');
+  await lire('priorités', 'portfolio.priorities', {});
+  await lire('messageries', 'connectors.mailAccounts');
   await lire('portefeuille', 'portfolio.overview', { today: JOUR, includeClosed: true });
   await lire('registre des décisions', 'decisions.register', {});
   releve['thème'] = await page.evaluate(() => (globalThis as unknown as { localStorage: { getItem(k: string): string | null } }).localStorage.getItem('projectos.ui.theme'));
@@ -201,8 +313,12 @@ export async function relever(page: Page): Promise<Releve> {
       ['automatismes', 'automation.list', {}], ['risques', 'risks.register', {}], ['réglage du budget', 'finance.config', {}], ['budget', 'finance.budget', {}],
       ['charge', 'finance.workload', {}], ['ressources', 'resources.project', {}], ['comptes rendus d’avancement', 'report.list', {}], ['corbeille', 'trash.list', {}],
       ['analyses', 'analysis.list', { includeArchived: true }], ['sondages', 'survey.list', {}], ['communications', 'communications.list', { includeArchived: true }],
-      ['temps', 'timesheets.summary', {}], ['propositions', 'proposals.list', {}],
+      ['temps', 'timesheets.summary', {}], ['visas des temps', 'timesheets.reviewSettings', {}], ['propositions', 'proposals.list', {}],
     ] as const) await lire(du(quoi), methode, { projectId, ...params });
+    // Le contenu, pas seulement la liste : un point d'avancement vidé ou une référence aux dates changées gardent leur ligne.
+    for (const [i, r] of (releve[du('comptes rendus d’avancement')] as { id: string }[]).entries()) await lire(du(`compte rendu d’avancement ${i + 1}`), 'report.get', { id: r.id });
+    for (const [i, b] of (releve[du('références')] as { id: string }[]).entries()) await lire(du(`référence ${i + 1}`), 'baselines.compare', { projectId, baselineId: b.id });
+    for (const [i, x] of (releve[du('sondages')] as { id: string }[]).entries()) await lire(du(`sondage ${i + 1}`), 'survey.results', { id: x.id });
     for (const f of fiches.filter((x) => x.deletedAt === null)) {
       await lire(du(`${f.ref} commentaires`), 'comment.list', { itemId: f.id });
       // Seules des tâches ont des cases à cocher : un autre genre de fiche les refuse.
@@ -214,7 +330,10 @@ export async function relever(page: Page): Promise<Releve> {
       }
     }
     const reunions = await lire<{ item: { id: string } }[]>(du('réunions'), 'meetings.list', { projectId });
-    for (const [i, r] of reunions.entries()) await lire(du(`réunion ${i + 1}`), 'meetings.get', { meetingId: r.item.id });
+    for (const [i, r] of reunions.entries()) {
+      await lire(du(`réunion ${i + 1}`), 'meetings.get', { meetingId: r.item.id });
+      await lire(du(`réunion ${i + 1}, notes privées`), 'meetings.privateNotes', { meetingId: r.item.id });
+    }
     const documents = await lire<{ item: { id: string; ref: string } }[]>(du('documents'), 'documents.list', { projectId, includeArchived: true });
     for (const { item } of documents) {
       const { versions } = await lire<{ versions: { id: string }[] }>(du(`document ${item.ref}`), 'documents.get', { documentId: item.id });
@@ -222,8 +341,11 @@ export async function relever(page: Page): Promise<Releve> {
         const { path } = await appelPont<{ path: string }>(page, 'documents.pathToOpen', { documentId: item.id, versionId: v.id });
         releve[du(`document ${item.ref}, fichier ${i + 1}`)] = empreinteFichier(path);
       }
+      await lire(du(`document ${item.ref}, relectures`), 'docReview.list', { documentId: item.id });
     }
   }
+  // En dernier : il laisse sa trace au Journal.
+  releve['export'] = await exporter(page);
   return neutre(releve, espace.directory) as Releve;
 }
 
@@ -269,6 +391,10 @@ export function comparer(avant: unknown, apres: unknown, strict = false, ou = ''
   }
   return [{ ou, avant, apres }];
 }
+
+/** Écarts en une ligne chacun, pour un message d'échec lisible dans le journal de la recette. */
+export const dire = (ecarts: Ecart[]): string[] =>
+  ecarts.map(({ ou, avant, apres }) => `${ou} : ${[avant, apres].map((x) => (JSON.stringify(x) ?? 'absent').slice(0, 300)).join(' → ')}`);
 
 /** Réglage de l'écran gardé hors de l'Espace de travail (stockage de l'interface) : le thème. */
 export const choisirTheme = (page: Page, theme: string) =>

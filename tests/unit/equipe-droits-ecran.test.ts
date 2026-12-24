@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectTeamRights } from '../../src/core/contracts/entities';
 import {
+  commentNote,
   everyTypeWritable, hasItemRight, itemReadOnlyReason, itemRightNote, ownerNote, ownsProject, projectReadOnlyReason, projectWritable, readOnlyNote, teamRightNote, typesWritable,
 } from '../../src/core/domain/project-writable';
 import { TAB_RUBRIC, teamTabNote } from '../../src/core/domain/team-tabs';
@@ -28,6 +29,14 @@ describe('projet partagé', () => {
     expect(itemReadOnlyReason(tasks, def, 'risque')).toMatch(/Risques/);
     expect(itemRightNote(tasks, def, 'action', 'delete')).toMatch(/Suppression/);
   });
+  it('en Lecture, le commentaire s’ouvre et rien d’autre ; accès retiré, plus rien', () => {
+    const lit = project({});
+    const ouvert = { ...lit, teamRights: { ...lit.teamRights!, comments: true as const } };
+    expect([commentNote(ouvert, def, 'action'), commentNote(ouvert, def), commentNote(project(), def, 'action')]).toEqual([null, null, null]);
+    expect(commentNote(lit, def, 'action')).toMatch(/Lecture|Modification/);
+    expect(itemReadOnlyReason(ouvert, def, 'action')).not.toBeNull();
+    expect(projectWritable(ouvert)).toBe(false);
+  });
   it('un type que la méthode ne connaît plus demande toutes les rubriques, comme le jugement des lots', () => {
     expect(hasItemRight(tasks, def, 'disparu')).toBe(false);
     expect(hasItemRight(project(Object.fromEntries(TEAM_RUBRICS.map((r) => [r, 'edit']))), def, 'disparu')).toBe(true);
@@ -46,6 +55,15 @@ describe('projet partagé', () => {
     expect([ownsProject(tasks), ownsProject(project({}, true))]).toEqual([false, true]);
     expect(ownerNote(tasks)).toMatch(/responsable/);
     expect(projectWritable(project({}, true), 'budget', 'delete')).toBe(true);
+  });
+  it('un projet qui ne s’échange plus dit depuis quand, partout où un geste est grisé', () => {
+    const closed = (why: 'access' | 'left' | 'device' | 'waiting', at: string | null = '2026-12-22T12:00:00.000Z') => ({ status: 'active' as const, teamRights: { ...rights({}), closed: { why, at, removable: false } } });
+    const access = 'Ce projet ne vous est plus ouvert depuis le 22/12/2026. Vous gardez ce que vous avez reçu, en lecture.';
+    const p = closed('access');
+    expect([readOnlyNote(p), teamRightNote(p, 'budget'), ownerNote(p), itemReadOnlyReason(p, def, 'action'), itemRightNote(p, def, 'action', 'delete'), projectReadOnlyReason(p), teamTabNote(p, def, 'tab:finance')]).toEqual(Array(7).fill(access));
+    expect(readOnlyNote(closed('left'))).toBe('Vous ne faites plus partie de l’équipe depuis le 22/12/2026. Vous gardez ce que vous avez reçu, en lecture.');
+    expect(readOnlyNote(closed('device', null))).toBe('Cet ordinateur ne fait plus partie de l’équipe. Le projet s’y consulte seulement. Pour le modifier, ouvrez-le sur votre autre ordinateur.');
+    expect(readOnlyNote(closed('waiting', null))).toMatch(/^L’équipe attend la réponse d’un administrateur/);
   });
   it('un projet clôturé garde sa propre phrase', () => {
     const closed = { status: 'closed' as const, teamRights: rights({}) };

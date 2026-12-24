@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import type { PortfolioSelection, SelectionCandidate, SelectionEntry, SelectionMode } from '../../../../core/contracts/api/portfolio-selection';
 import { nameTaken } from '../../../../core/portfolio/names';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
-import { budgetCurve, decisionText, displayOrder, scoreShare, SELECTION_REASON_LABELS, selectionKey, solveSelection, type SelectionOutcome, type SelectionRow } from '../../../../core/portfolio/selection';
+import { budgetCurve, decisionText, displayOrder, scoreShare, SELECTION_MODE_LABELS, SELECTION_REASON_LABELS, selectionKey, solveSelection, uncountedProjects, uncountedText, type SelectionOutcome, type SelectionRow } from '../../../../core/portfolio/selection';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Chart } from '../../../components/chart/Chart';
@@ -25,10 +25,9 @@ import { useNavigation } from '../../../shell/navigation';
 import { ArbitrationForm, type ArbitrationDraft } from '../arbitrations/ArbitrationsPanel';
 import { optionalNumber } from '../requests/RequestForm';
 import { Rules, useOpenProject } from '../shared';
+import { SharingNote, usePortfolioSharing } from '../SharingNote';
 import { CompareSelections } from './CompareSelections';
 import './selection.css';
-
-const MODE_LABELS: Record<SelectionMode, string> = { auto: 'Automatique', in: 'Toujours retenir', out: 'Toujours écarter' };
 
 /** Nombre facultatif, enregistré en quittant le champ ou par Entrée ; illisible : la phrase sous le champ, rien n'est enregistré. */
 function NumberField({ id, label, hint, value, onCommit, compact = false }: { id: string; label: string; hint?: string; value: number | null; onCommit: (n: number | null) => void; compact?: boolean }) {
@@ -180,9 +179,9 @@ function CandidateRow({ row: r, candidate, currency, showLoad, onEntry, onOpen }
       <td className="muted">{SELECTION_REASON_LABELS[r.reason]}</td>
       <td>
         <select aria-label={`Votre choix pour ${r.name}`} value={r.mode} onChange={(e) => onEntry({ mode: e.target.value as SelectionMode })}>
-          {(Object.keys(MODE_LABELS) as SelectionMode[]).map((m) => (
+          {(Object.keys(SELECTION_MODE_LABELS) as SelectionMode[]).map((m) => (
             <option key={m} value={m}>
-              {MODE_LABELS[m]}
+              {SELECTION_MODE_LABELS[m]}
             </option>
           ))}
         </select>
@@ -213,6 +212,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
     (s) => call('portfolio.saveSelection', { id: s.id, rev: s.rev, name: s.name, budget: s.budget, currency: s.currency, loadDays: s.loadDays, note: s.note, entries: s.entries }),
     q.reload,
   );
+  const sharing = usePortfolioSharing();
   const actions = useRunner({ once: true });
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [comparing, setComparing] = useState(false);
@@ -278,9 +278,11 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
   // Les jours ne se montrent que lorsqu'ils comptent : une limite donnée, ou une charge saisie dans l'essai.
   const showLoad = current.loadDays !== null || current.entries.some((e) => e.loadDays !== null);
   const byKey = new Map(candidates.map((c) => [selectionKey(c), c]));
+  const uncounted = sharing === 'none' ? 0 : uncountedProjects(current.entries, candidates);
 
   return (
     <div className="portfolio-panel selection">
+      <SharingNote />
       <div className="selection-tabs">
         <span role="group" aria-label="Essais" className="selection-trials">
           {active.map((s) => (
@@ -340,7 +342,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
       <ErrorBanner error={edits.error} />
       <ErrorBanner error={actions.error} />
       {comparing ? (
-        <CompareSelections selections={active.map(edits.shown)} candidates={candidates} />
+        <CompareSelections selections={active.map(edits.shown)} candidates={candidates} isShared={sharing !== 'none'} />
       ) : (
         <div key={saved.id}>
           <div className="selection-limits">
@@ -351,6 +353,11 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
           </div>
           <Summary selection={current} outcome={outcome} showLoad={showLoad} />
           {!outcome.exact && <p className="muted small">Bon ensemble trouvé ; toutes les combinaisons n’ont pas été examinées.</p>}
+          {uncounted > 0 && (
+            <p className="selection-hint" data-essai-non-comptes="">
+              {uncountedText(uncounted)}
+            </p>
+          )}
           {unrated > 0 && (
             <p className="selection-hint">
               {plural(unrated, 'projet ou demande n’a pas toutes ses notes : le calcul ne peut pas le choisir', 'projets ou demandes n’ont pas toutes leurs notes : le calcul ne peut pas les choisir')}.{' '}

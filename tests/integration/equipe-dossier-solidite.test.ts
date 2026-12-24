@@ -112,7 +112,7 @@ describe('dossier seul', () => {
     const a = equipe.poste();
     await a.transport.append('team', 1, lots(1, 1), jamais);
     mkdirSync(equipe.dossier(a.deviceId, 'team', runName(2, 2)));
-    await expect(a.transport.append('team', 2, lots(2, 2), jamais)).rejects.toMatchObject({ why: 'notAFolder' });
+    await expect(a.transport.append('team', 2, lots(2, 2), jamais)).rejects.toMatchObject({ why: 'notAFolder', message: expect.stringContaining(runName(2, 2)) });
   });
 
   it('des suites illisibles ne sont rapportées qu’une fois', async () => {
@@ -294,6 +294,8 @@ describe('équipe assemblée', () => {
     await passage(ana);
     await carl.call('team.join', { code, deviceLabel: 'Poste Carl', folderPath: dossier });
     await passage(carl);
+    // Ici seulement, les passages demandés sont finis : une nouveauté vue pendant un passage en demande un autre.
+    EXCHANGE_TIMES.againMs = 50;
     await vi.waitFor(async () => {
       const vue = await carl.call('team.overview');
       const [demande] = (await ana.equipe()).requests;
@@ -317,7 +319,10 @@ describe('équipe assemblée', () => {
     });
     await passage(carl);
     vi.restoreAllMocks();
-    expect(lectures).toBe(2);
+    expect(lectures).toBeGreaterThan(0);
+    expect(await carl.call('team.overview')).toMatchObject({ kind: 'joining', refused: null });
+    // Vue au passage suivant.
+    await passage(carl);
     expect(await carl.call('team.overview')).toMatchObject({ kind: 'joining', refused: null, controlWord: (await ana.equipe()).requests[0]!.controlWord });
   }, 60_000);
 
@@ -336,7 +341,7 @@ describe('équipe assemblée', () => {
     expect(await montre(bo, neuf)).toEqual({ state: 'empty', message: null });
     // Le dossier d'une équipe qui vit, ou marqué depuis un autre ordinateur, reste pris.
     expect(await montre(bo, dossier)).toEqual({ state: 'team', message: null });
-    expect(await montre(ana, neuf)).toEqual({ state: 'team', message: null });
+    expect(await montre(ana, neuf)).toEqual({ state: 'team', message: null, isOther: true });
     await cree();
     expect(await montre(bo, neuf)).toEqual({ state: 'team', message: null });
   }, 60_000);

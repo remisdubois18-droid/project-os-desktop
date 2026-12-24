@@ -20,12 +20,12 @@ import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { AnswerForm, hasAnswers, issuesByPath, type Answers } from './AnswerForm';
 import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
-import { SEND_CANCELLED } from './messages';
+import { FILE_NOTE, SEND_CANCELLED, SHARED_FILE_NOTE } from './messages';
 
 const FORM_FILTER = [{ name: 'Questionnaire de sondage', extensions: [SURVEY_FORM_EXTENSION] }];
 const RESPONSE_FILTER = [{ name: 'Réponse à un sondage', extensions: [SURVEY_RESPONSE_EXTENSION] }];
 
-export function FilePanel({ survey, replaceNote }: { survey: Survey; replaceNote?: string | undefined }) {
+export function FilePanel({ survey, shared = false, replaceNote }: { survey: Survey; shared?: boolean; replaceNote?: string | undefined }) {
   const id = useId();
   const toast = useToast();
   const [format, setFormat] = useState<CommunicationFormat>('mail');
@@ -74,8 +74,7 @@ export function FilePanel({ survey, replaceNote }: { survey: Survey; replaceNote
     <details className="survey-recopy" data-survey="fichier">
       <summary>Réponse par fichier</summary>
       <p className="small muted" role="note">
-        Pour une personne qui répond depuis un autre poste : remettez-lui le fichier de questionnaire (courriel, clé, dossier partagé) ; elle répond dans son application et vous renvoie un fichier de réponse, que vous importez ici. La réponse est nominative. Rien
-        n’est envoyé par l’application.
+        {shared ? SHARED_FILE_NOTE : FILE_NOTE}
       </p>
       <p className="survey-actions">
         <Button disabled={busy} onClick={() => void exportForm()}>

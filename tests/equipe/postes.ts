@@ -331,5 +331,7 @@ export async function memeEtat(...postes: Poste[]): Promise<Etat> {
     if (Object.keys(e.entreAdministrateurs).length > 0) expect(e.entreAdministrateurs, nom).toEqual(premier!.entreAdministrateurs);
     expect(await postes[i]!.call('team.exchange'), nom).toMatchObject({ toSend: 0, waiting: 0, problem: null });
   }
+  // Qui administre l'équipe tient le portefeuille, personne d'autre (D-543).
+  for (const [i, p] of postes.entries()) expect(Object.keys(etats[i]!.entreAdministrateurs).length > 0, p.nom).toBe((await p.equipeVue()).members.some((m) => m.me && m.admin));
   return etats[0]!;
 }

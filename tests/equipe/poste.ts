@@ -63,7 +63,7 @@ const ORDRES: Record<string, (a: never) => unknown> = {
     if (a.programme) sharedFolders.useProgram(programLauncher(a.programme));
     // Un texte ordinaire voyage alors à côté de son lot, comme un long.
     Object.assign(TEAM_LIMITS, { cellChars: 1_000 });
-    Object.assign(EXCHANGE_TIMES, a.seul === null ? { soonMs: LOIN, openMs: LOIN, retryMs: LOIN, retryAtMostMs: LOIN, answerMs: 60_000, closeMs: 1 } : { soonMs: a.seul, openMs: a.seul, retryMs: a.seul, retryAtMostMs: 10 * a.seul });
+    Object.assign(EXCHANGE_TIMES, a.seul === null ? { soonMs: LOIN, againMs: LOIN, openMs: LOIN, retryMs: LOIN, retryAtMostMs: LOIN, answerMs: 60_000, closeMs: 1 } : { soonMs: a.seul, againMs: a.seul, openMs: a.seul, retryMs: a.seul, retryAtMostMs: 10 * a.seul });
     TEAM_WATCH.everyMs = a.seul ?? LOIN;
     const reglages = join(a.racine, a.nom);
     app = new BackendApp({
@@ -130,7 +130,7 @@ const ORDRES: Record<string, (a: never) => unknown> = {
   /** Écrit dans la base sans passer par l'application, sur un ordinateur qui ne se refuse plus rien, comme un programme modifié : aux autres de juger. */
   triche(a: { sql: string[] }) {
     const { changes, s } = poste();
-    changes.useLaw({ judge: () => null, guards: () => false, isOut: () => false, reopened: () => [] });
+    changes.useLaw({ judge: () => null, guards: () => false, isOut: () => false, between: () => [], mayBear: () => true, reopened: () => [] });
     for (const sql of a.sql) s.tx(() => s.db.run(sql));
   },
   lire: (a: { sql: string }) => app.requireSession().db.all(a.sql),

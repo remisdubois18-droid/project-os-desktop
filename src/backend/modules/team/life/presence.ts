@@ -16,7 +16,7 @@ import { idMark } from '../changes/register';
 import type { DeviceIdentity } from '../keys/identity';
 import type { Keyring } from '../keys/scope-keys';
 import { teamMembersOf } from '../members/service';
-import { sharedScope } from '../rights/gate';
+import { linkedScope } from '../rights/gate';
 import { teamHere, type TeamHere } from '../rights/port';
 import { teamExchangeOf, type TeamExchange } from '../transport/exchange';
 import { closePulse, openBox, readPulse, type PulseBox, type PulseOpened, type SignedPulse } from './pulse';
@@ -161,13 +161,13 @@ export class TeamPresence {
     const now = Date.now();
     const { state, memberId: me } = here;
     const members = new Map(state.listMembers().filter((m) => !m.removed).map((m) => [m.id, m]));
-    return state.listDevices().flatMap(({ device, removed }) => {
+    return state.listComputers().flatMap(({ device, label, removed }) => {
       const heard = this.heardIn === here.deviceId ? this.heard.get(device.id) : undefined;
       const member = members.get(device.memberId);
       if (removed || !member || heard === undefined || heard.until <= now || device.id === here.deviceId) return [];
       const open = (scope: TeamProjectScope): boolean => [me, member.id].every((id) => state.accessOf(scope, id).kind !== 'none');
       const opened = heard.opened.filter(({ scope }) => open(scope)).map(({ what }): TeamOpenedView => ({ ...what }));
-      return [{ memberId: member.id, name: member.name, me: member.id === me, deviceLabel: device.label, opened }];
+      return [{ memberId: member.id, name: member.name, me: member.id === me, deviceLabel: label, opened }];
     });
   }
 
@@ -249,7 +249,7 @@ export class TeamPresence {
     if (team === null) return [];
     const byScope = new Map<string, { scope: TeamProjectScope; opened: Opened[] }>();
     for (const o of [...this.sources.values()].flat()) {
-      const scope = sharedScope(here, o.projectId);
+      const scope = linkedScope(this.s, here, o.projectId);
       if (scope === null || here.state.accessOf(scope, here.memberId).kind === 'none') continue;
       const at = teamScopeKey(scope);
       const found = byScope.get(at) ?? { scope, opened: [] };
@@ -305,6 +305,7 @@ export class TeamPresence {
       const open = (scope: TeamScope) => openWith(ring, state.keyIdsOf(scope), scope, pulse, boxes);
       const age = now - pulse.at;
       const until = before === undefined ? now + PRESENCE_TIMES.freshMs - Math.abs(age) : age > PRESENCE_TIMES.driftMs ? 0 : now + PRESENCE_TIMES.freshMs;
+      this.exchange.heardFrom(device.id, new Date(Math.min(pulse.at, now)).toISOString());
       this.heard.set(device.id, {
         at: pulse.at,
         until: open(TEAM) === null ? 0 : until,

@@ -17,6 +17,7 @@ import { dueText } from '../../../core/domain/relay-text';
 import { documentsFolderOf } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
+import { isKeptState } from './common-state';
 import { fabricateProjectFile, refusal, type BuildInternals } from './service';
 import { PLACEHOLDER_SIGNING } from './signature';
 import { carriedStateOf, readCalendarOf } from '../workcal/read';
@@ -146,12 +147,18 @@ export interface GiveInput {
   secrets: SecretStore;
 }
 
+/** Un projet partagé avec l'équipe ne change pas de main par un fichier : il se fermerait ici pendant que les collègues y travaillent. */
+function refuseTeamProject(session: WorkspaceSession, projectId: string): void {
+  if (session.teamRightsOf?.(session, projectId)) throw refusal('VALIDATION', 'team_shared', PROJECT_FILE_PHRASES.team_shared);
+}
+
 /** Contrôles communs à l'aperçu et au don, du moins cher au plus cher ; rien n'est écrit. Rend le relais ouvert éventuel. */
 function checkGiftable(session: WorkspaceSession, projectId: string): { open: RelayRow | null; closesHolding: boolean } {
   const project = session.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', projectId);
   if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet Espace de travail.');
   // La phrase de l'écran est celle de la table, jamais celle de la fabrication.
   if (project.deleted_at) throw refusal('VALIDATION', 'in_trash', PROJECT_FILE_PHRASES.in_trash);
+  refuseTeamProject(session, projectId);
   const open = openRelayOf(session, projectId);
   // F3D (C8) : une copie rendue ne se donne pas depuis ce poste (Marie redeviendrait « celle qui a donné » et pourrait modifier).
   if (open === null && session.handedBack(projectId)) throw refusal('VALIDATION', 'handed_back_give', PROJECT_FILE_PHRASES.handed_back_give);
@@ -323,6 +330,7 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
   const project = session.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', input.projectId);
   if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet Espace de travail.');
   if (project.deleted_at) throw refusal('VALIDATION', 'in_trash', PROJECT_FILE_PHRASES.in_trash);
+  refuseTeamProject(session, input.projectId);
   let open = openRelayOf(session, input.projectId);
   // C7 : sans ligne ouverte, la ligne la plus récente rendue sans fichier, ou à refaire (`redo`), peut être refaite.
   let redo = false;
@@ -354,7 +362,7 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
     open: (f) => {
       if (redo) {
         // L'état gardé par la ligne est celui du rendu : si l'état fabriqué est autre, rien n'est écrit.
-        if (f.common!.headEventId !== open.state_head_event_id || f.common!.events !== open.state_events || !f.common!.isNoted(open.state_rows_sha256)) {
+        if (!isKeptState(db, input.modules, f.common, open)) {
           throw refusal('VALIDATION', 'handed_back_redo', PROJECT_FILE_PHRASES.handed_back_redo);
         }
         return;

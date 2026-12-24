@@ -17,12 +17,16 @@ export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<Tr
     'team.checkPlace': async (p) => {
       try {
         const place = placeText(p);
-        const isServer = isServerPlace(place);
-        // Dossier marqué d'ici par une création arrêtée en route : elle s'y reprend, et personne n'y échange encore.
-        const unfinished = isServer ? null : teamPort(ctx.requireSession(), 'places').unfinished(place);
-        const { teamId } = isServer ? await lookAtServer(addressOf(place), AbortSignal.timeout(CHECK_MS)) : await lookAtTeamPlace(place, ctx.requireSession().info.directory);
-        if (isServer && teamId === null && addressOf(place).code === null) throw teamServerRefusal('codeNeeded');
-        return { state: teamId === null || teamId === unfinished ? 'empty' : 'team', message: null };
+        if (!isServerPlace(place)) {
+          const seen = await lookAtTeamPlace(place, ctx.requireSession().info.directory);
+          // Dossier marqué d'ici par une création arrêtée en route : elle s'y reprend, et personne n'y échange encore.
+          const isUnfinished = seen.teamId !== null && seen.teamId === teamPort(ctx.requireSession(), 'places').unfinished(place) && exchange().strange(seen.teamId).isOther !== true;
+          if (isUnfinished) return { state: 'empty', message: null };
+          return seen.teamId === null ? { state: 'empty', ...exchange().restartAt(seen) } : { state: 'team', message: null, ...exchange().strange(seen.teamId) };
+        }
+        const { teamId } = await lookAtServer(addressOf(place), AbortSignal.timeout(CHECK_MS));
+        if (teamId === null && addressOf(place).code === null) throw teamServerRefusal('codeNeeded');
+        return { state: teamId === null ? 'empty' : 'team', message: null, ...(teamId === null ? {} : exchange().strange(teamId)) };
       } catch (e) {
         if (!PosError.is(e) || e.code === 'WORKSPACE_NOT_OPEN') throw e;
         return { state: 'unusable', message: e.message };
@@ -30,6 +34,6 @@ export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<Tr
     },
     'team.exchange': () => exchange().view(),
     'team.exchangeNow': () => exchange().now(),
-    'team.movePlace': (p) => exchange().move(placeText(p)),
+    'team.movePlace': (p) => exchange().move(placeText(p), p.restart),
   };
 }

@@ -213,7 +213,7 @@ describe('projet déjà présent des deux côtés', () => {
     await expect(bo.call('projects.delete', { id: projet, rev: apres + 1 })).rejects.toThrow('Rendu à Ana');
   });
 
-  it('copie changée pendant que le partage était arrêté : dite aussi, et remplacée une fois supprimée', async () => {
+  it('copie changée pendant que le partage était arrêté : elle suit de nouveau l’équipe, et la saisie faite à part est gardée', async () => {
     const bo = await ordinateur('Bo');
     await admet(ana, bo);
     await tour(ana, bo);
@@ -226,10 +226,8 @@ describe('projet déjà présent des deux côtés', () => {
     await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'De Ana' });
     await partageLecture(ana, bo, projet);
     await tour(ana, bo);
-    expect(await avis(bo)).toMatchObject([{ kind: 'moved', projectId: projet, message: expect.stringContaining('partagé par Ana') }]);
-    await efface(bo, projet);
-    await tour(ana, bo);
+    // Repris par le même ordinateur, le partage se poursuit (D-618) : la copie suit l'équipe, et ce que Bo avait écrit reste lisible.
+    expect(await avis(bo)).toMatchObject([{ kind: 'refused', projectId: projet, subject: expect.stringContaining('De Bo') }]);
     expect(await bo.fiches(projet)).toEqual(['De Ana']);
-    expect(await avis(bo)).toEqual([]);
   });
 });

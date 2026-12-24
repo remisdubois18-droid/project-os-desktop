@@ -235,8 +235,8 @@ describe('BAO-4 S1 avec le lecteur des taux de BAO-5 (S1-D1)', () => {
             ...m,
             onSessionOpen(session: Parameters<NonNullable<typeof m.onSessionOpen>>[0]) {
               session.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, (s) => ({
-                stored: () => {
-                  const view = s.service('resources', (x) => new ResourcesService(x)).storedRates();
+                stored: (projectId) => {
+                  const view = s.service('resources', (x) => new ResourcesService(x)).storedRates(projectId);
                   return view && extra ? { ...view, rates: [...view.rates, { personId: extra, amount: 300, currency: '€', unit: 'j' }] } : view;
                 },
               }));

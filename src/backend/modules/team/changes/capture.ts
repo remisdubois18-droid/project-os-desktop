@@ -6,7 +6,9 @@
 import { TEAM_LIMITS, teamScopeKey, type TeamCell, type TeamOp, type TeamRow, type TeamScope } from '../../../../core/contracts/team';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { isPurgedEventData, scrubPurgedJson } from '../../../../core/trash';
+import { rowWithoutProjects } from '../../../../core/portfolio/shared-rows';
 import { quoteIdent as q, type Db } from '../../../db/sqlite';
+import { ADMINS, erasedProjectRow, isAdminTable, isErasureToTell, isWholeHere, noteErasure } from './admin-scope';
 import type { Catalog, ExchangedTable, Reference, Row, Value } from './catalog';
 import { homeOf, projectsOf } from './ownership';
 import { cardRows, isTeamCard, PEOPLE_TABLES, staysPersonal } from './people-cards';
@@ -22,6 +24,14 @@ export interface Captured {
   scope: string;
   rows: TeamRow[];
   files: TeamOp['files'];
+}
+
+/** Portées communes où cet ordinateur écrit. */
+export interface OpenScopes {
+  team: boolean;
+  admins: boolean;
+  /** Cette personne administre l'équipe, que le portefeuille se partage déjà ou non. */
+  isAdmin: boolean;
 }
 
 /** Portée ouverte d'un projet, pour son contenu ou pour ses temps. */
@@ -51,6 +61,9 @@ export class Capture {
     });
   }
 
+  /** Lignes des administrateurs dont l'effacement d'une simple copie vient de retirer un projet : elles se montrent de nouveau entières. */
+  readonly stillCited: { scope: string; table: string; key: string }[] = [];
+
   /** Lignes écrites depuis le dernier relevé, sans leur contenu ; les notes sont effacées. */
   drain(): { table: string; key: string }[] {
     const rows = this.db.all<{ tbl: string; key: string }>(`SELECT tbl, key FROM ${TOUCHED}`);
@@ -59,12 +72,13 @@ export class Capture {
   }
 
   /** Lignes écrites depuis le dernier relevé ; les notes restent. */
-  touched(): { table: ExchangedTable; key: string }[] {
-    return this.db.all<{ tbl: string; key: string }>(`SELECT tbl, key FROM ${TOUCHED}`).map((r) => ({ table: this.table(r.tbl), key: r.key }));
+  touched(): { table: ExchangedTable; key: string; isNew: boolean }[] {
+    return this.db.all<{ tbl: string; key: string; isNew: number }>(`SELECT tbl, key, old IS NULL AS isNew FROM ${TOUCHED}`).map((r) => ({ table: this.table(r.tbl), key: r.key, isNew: r.isNew === 1 }));
   }
 
-  /** Effet net de la transaction en cours, par portée (l'équipe d'abord), et notes effacées. `projects` : portées ouvertes, par `openAs`. */
-  take(projects: ReadonlyMap<string, string>, teamOpen: boolean): Captured[] {
+  /** Effet net de la transaction en cours, par portée (l'équipe d'abord), et notes effacées. `projects` : portées ouvertes, par `openAs`. `open` : celles
+   * de l'équipe et des administrateurs, si cette personne en est. */
+  take(projects: ReadonlyMap<string, string>, open: OpenScopes): Captured[] {
     const touched = this.db.all<{ tbl: string; key: string; old: string | null }>(`SELECT tbl, key, old FROM ${TOUCHED}`);
     if (touched.length === 0) return [];
     this.db.run(`DELETE FROM ${TOUCHED}`);
@@ -73,11 +87,21 @@ export class Capture {
     const gone = new Set(purging ? touched.flatMap((t) => (t.old === null || this.read(this.table(t.tbl), keyText(keyValues(t.key))) ? [] : [String(keyValues(t.key)[0])])) : []);
     /** Projets effacés en entier : une seule ligne le dit, le reste part avec elle. */
     const erased = new Set<string>();
+    /** Tous, partagés ou non : les arbitrages en gardaient peut-être quelque chose. */
+    const projectsGone = new Set<string>();
+    /** Parmi eux, ceux qui vivent encore ailleurs. */
+    const copies = new Set<string>();
     for (const t of touched) {
-      if (t.tbl !== 'projects' || t.old === null) continue;
+      if (t.tbl !== 'projects' || t.old === null || this.read(this.table('projects'), t.key)) continue;
       const project = String(keyValues(t.key)[0]);
+      projectsGone.add(project);
+      if (isErasureToTell(this.db, project)) {
+        if (!isWholeHere(this.db, this.register.owners(), project, this.register.writer()?.memberId ?? null)) copies.add(project);
+        else if (open.admins) out.add(ADMINS, erasedProjectRow(project));
+        else noteErasure(this.db, project);
+      }
       const scope = projects.get(openAs('project', project));
-      if (scope === undefined || this.read(this.table('projects'), t.key)) continue;
+      if (scope === undefined) continue;
       erased.add(scope).add(projects.get(openAs('time', project)) ?? '');
       out.add(scope, { table: 'projects', key: keyValues(t.key), kind: 'purge', cells: [] });
     }
@@ -87,8 +111,10 @@ export class Capture {
       const old = t.old === null ? null : (JSON.parse(t.old) as Row);
       const now = this.read(table, key);
       const known = homeOf(this.db, this.register, table, key, now ?? old);
-      const scope = known ?? (now ? this.scopeOf(table, now, projects, teamOpen) : null);
+      const scope = known ?? (now ? this.scopeOf(table, now, projects, open) : null);
       if (scope === null || erased.has(scope) || staysPersonal(this.register, table, (now ?? old)!)) continue;
+      // Un critère que l'équipe n'a pas reste à soi, pour ses propres projets ; celui d'un administrateur est celui de l'équipe.
+      if (table.name === 'portfolio_criteria' && known === null && !open.isAdmin) continue;
       const before = old && table.travels(old) ? old : null;
       const after = now && table.travels(now) ? now : null;
       if (table.name === 'events') {
@@ -97,8 +123,11 @@ export class Capture {
         else if (purging && after && known !== null && isErased(after) && !(before && isErased(before))) out.add(scope, { table: 'events', key: keyValues(key), kind: 'purge', cells: [] });
         continue;
       }
+      // Chaque administrateur retire lui-même un projet effacé de ses arbitrages.
+      const rest = before && table.scope === 'admins' ? rowWithoutProjects(table.name, before, projectsGone) : before;
+      if (known !== null && before && copies.size > 0 && table.scope === 'admins' && rowWithoutProjects(table.name, before, copies) !== before) this.stillCited.push({ scope: known, table: table.name, key });
       if (!after) {
-        if (known === null || !old) continue;
+        if (known === null || !old || (before && !rest)) continue;
         // Les temps suivent leur élément, effacé dans la portée du projet (`entryOf`, `tidyTimes`). Dits à part, ils partiraient même si l'équipe refusait
         // cet effacement.
         if (purging && table.scope === 'time') continue;
@@ -117,7 +146,7 @@ export class Capture {
         continue;
       }
       // Un instantané dont l'effacement a retiré des objets : chacun fait ce retrait chez lui, il ne se renvoie pas à chaque fois en entier.
-      const base = purging && table.scrubbed.length > 0 ? { ...before, ...Object.fromEntries(table.scrubbed.map((c) => [c, scrubbed(before[c] ?? null, gone)])) } : before;
+      const base = purging && table.scrubbed.length > 0 ? { ...before, ...Object.fromEntries(table.scrubbed.map((c) => [c, scrubbed(before[c] ?? null, gone)])) } : (rest ?? before);
       const cells = changedCells(table, this.translate(table, base), this.translate(table, after));
       if (cells.length > 0) out.add(scope, { table: table.name, key: keyValues(key), kind: 'update', cells });
     }
@@ -156,7 +185,7 @@ export class Capture {
         // Une case prise sur la fiche d'un autre projet n'est pas une saisie d'ici.
         if (table.scope === 'time' && typeof row.item_id === 'string' && this.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id <> ?', row.item_id, project)) continue;
         if (!table.travels(row) || staysPersonal(this.register, table, row) || (table.name === 'method_versions' && row.origin === 'builtin')) continue;
-        if (this.scopeOf(table, row, only, project === null) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
+        if (this.scopeOf(table, row, only, { team: of.kind === 'team', admins: of.kind === 'admins', isAdmin: true }) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
       }
     }
     return this.finish(out);
@@ -166,9 +195,14 @@ export class Capture {
     return this.db.get<Row>(`SELECT * FROM ${q(table.name)} WHERE ${table.key.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...keyValues(key)) ?? null;
   }
 
-  /** Portée d'une ligne : l'équipe, ou le projet partagé auquel mènent tous ses chemins. */
-  private scopeOf(table: ExchangedTable, row: Row, projects: ReadonlyMap<string, string>, teamOpen: boolean): string | null {
-    if (table.scope === 'team') return teamOpen ? 'team' : null;
+  /** Portée d'une ligne : l'équipe, ses administrateurs, ou le projet partagé auquel mènent tous ses chemins. */
+  private scopeOf(table: ExchangedTable, row: Row, projects: ReadonlyMap<string, string>, open: OpenScopes): string | null {
+    if (table.scope === 'team') return open.team ? 'team' : null;
+    if (isAdminTable(table.name)) {
+      // Une décision sur une demande des administrateurs est à eux : qui ne l'est plus ne la prend pas pour lui seul.
+      const isTheirs = table.references.some((r) => r.required && isAdminTable(r.table) && this.register.knows(ADMINS, r.table, keyText(r.from.map((c) => row[c]!))));
+      return open.admins || isTheirs ? ADMINS : null;
+    }
     const found = new Set(projectsOf(this.db, table, row).map((p) => (p === null ? null : (projects.get(openAs(table.scope, p)) ?? null))));
     return found.size === 1 ? [...found][0]! : null;
   }
@@ -285,7 +319,7 @@ class Collected {
 
 const scrubbed = (text: Value, ids: ReadonlySet<string>): Value => (typeof text === 'string' ? (scrubPurgedJson(text, ids) ?? text) : text);
 
-const isErased = (row: Row): boolean => {
+export const isErased = (row: Row): boolean => {
   try {
     return typeof row.data === 'string' && isPurgedEventData(JSON.parse(row.data));
   } catch {

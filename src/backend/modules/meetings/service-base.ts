@@ -17,7 +17,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { onShares } from '../../workspace/share-run';
 import { inView } from '../../util/fs';
 import { fileStateOf } from '../../util/managed-file';
-import { awaitedField, isUnproven } from '../../workspace/awaited-contents';
+import { absentAttachment, isUnproven } from '../../workspace/awaited-contents';
 import { meetingHoursOf } from '../../workspace/meeting-hours';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { type AgendaRow, ASSISTANT_SOURCE_KIND, type AttachmentRefCall, type AttachmentRow, type DetailsRow, type DraftRow, MEETING_SOURCE_KIND, type MeetingContext, type MinutesRow, PRESENTED_ACTION, type ParticipantRow, parsePresentedEvent, toAgenda, toDraft, toParticipant, toVersion } from './service-support';
@@ -211,7 +211,9 @@ export abstract class MeetingServiceBase {
   /** État du fichier au chemin déclaré (relevé par `util/managed-file.ts`) ; la réunion y ajoute « rétablissable ». */
   protected fileStateOf(r: AttachmentRow, absolutePath: string): AttachmentFile {
     const file = { ...fileStateOf(Number(r.size), absolutePath), restorable: this.restorable(r) };
-    return file.state === 'missing' && !file.restorable ? { ...file, ...awaitedField(this.s.db, r.sha256, { source: 'meeting_attachments', owner: r.id }) } : file;
+    if (file.state !== 'missing') return file;
+    const absent = absentAttachment(this.s.db, 'meetings', { id: r.id, owner: r.meeting_id, project: r.project_id, name: r.file_name, rel: r.relative_path, sha256: r.sha256 }, file.restorable);
+    return { ...file, ...absent, restorable: file.restorable && absent.awaited === undefined && absent.refused === undefined };
   }
 
   /** Dans l'Espace de travail, ou dans le dossier de son projet (D-485). */

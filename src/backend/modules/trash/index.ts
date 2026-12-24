@@ -13,7 +13,7 @@ import { projectFoldersOf } from '../../workspace/project-folders';
 import { trashMigrations } from './migrations';
 import { liftProtections, listTrash, purgeTrash, restoreFromTrash } from './purge';
 import { removePendingFiles } from './pending-files';
-import { dropReceived, eraseClosedProject, eraseProjectRows, purgeProject, RECEIVED_PROJECT_PURGE_SUMMARY } from './purge-project';
+import { dropReceived, eraseClosedProject, eraseProjectRows, PROJECT_COPY_ASIDE_SUMMARY, PROJECT_COPY_PURGE_SUMMARY, purgeProject, RECEIVED_PROJECT_PURGE_SUMMARY } from './purge-project';
 
 function createTrashHandlers(ctx: ModuleContext): Handlers<keyof TrashApi & string> {
   // Port interne (D-469) : l'effacement d'un projet, pour la règle de conservation.
@@ -23,6 +23,10 @@ function createTrashHandlers(ctx: ModuleContext): Handlers<keyof TrashApi & stri
       eraseClosedProject: (projectId, options) => eraseClosedProject(s, modules, projectId, options),
       lift: () => liftProtections(s.db),
       eraseReceivedProject: (projectId, purgeId) => void eraseProjectRows(s, modules, projectId, purgeId, { summary: RECEIVED_PROJECT_PURGE_SUMMARY }),
+      eraseCopy: (projectId, purgeId, movedAside) => {
+        projectFoldersOf(s.db)?.forgetProject(projectId);
+        eraseProjectRows(s, modules, projectId, purgeId, { summary: movedAside ? PROJECT_COPY_ASIDE_SUMMARY : PROJECT_COPY_PURGE_SUMMARY, movedAside, copyOnly: true });
+      },
       dropReceived: (kind, projectId, purgeId, ids) => dropReceived(s, modules, kind, projectId, purgeId, ids),
       removeNotedFiles: () => void removePendingFiles(s),
     }));

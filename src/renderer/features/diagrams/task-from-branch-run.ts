@@ -28,8 +28,9 @@ export interface TaskFromBranchResult {
   item: { id: string; ref: string; title: string } | null;
   /** `true` : la version enregistrée du schéma porte le lien. */
   linked: boolean;
-  /** Numéro de la version enregistrée, ou `null`. */
+  /** Numéro et identifiant de la version enregistrée, ou `null`. */
   version: number | null;
+  versionId: string | null;
   /** Schéma avec la branche reliée (tâche créée), enregistré ou non ; `null` si la tâche n'a pas été créée. */
   model: DiagramModel | null;
   failures: BranchFailure[];
@@ -39,6 +40,7 @@ export interface TaskFromBranchParams {
   projectId: string;
   documentId: string;
   baseVersion: number;
+  baseVersionId: string;
   model: DiagramModel;
   nodeId: string;
   typeKey: string;
@@ -60,7 +62,7 @@ export const nodeWord = (model: Pick<DiagramModel, 'kind'>): NodeWord => (model.
 export const theNode = (word: NodeWord) => (word === 'étape' ? 'l’étape' : 'la branche');
 
 export async function runTaskFromBranch(call: BranchCall, p: TaskFromBranchParams): Promise<TaskFromBranchResult> {
-  const result: TaskFromBranchResult = { item: null, linked: false, version: null, model: null, failures: [] };
+  const result: TaskFromBranchResult = { item: null, linked: false, version: null, versionId: null, model: null, failures: [] };
   const stop = (message: string): TaskFromBranchResult => ({ ...result, failures: [{ stage: 'create', message, code: null }] });
   const node = p.model.nodes.find((n) => n.id === p.nodeId);
   const word = nodeWord(p.model);
@@ -87,11 +89,12 @@ export async function runTaskFromBranch(call: BranchCall, p: TaskFromBranchParam
   }
   result.model = linked.model;
   try {
-    const detail = (await call('documents.saveDiagramVersion', { documentId: p.documentId, baseVersion: p.baseVersion, content: linked.model })) as { versions?: { version?: unknown }[] } | null;
-    const version = detail?.versions?.[detail.versions.length - 1]?.version;
-    if (typeof version !== 'number') throw new Error('La version enregistrée n’a pas été rendue par le service.');
+    const detail = (await call('documents.saveDiagramVersion', { documentId: p.documentId, baseVersion: p.baseVersion, baseVersionId: p.baseVersionId, content: linked.model })) as { versions?: { version?: unknown; id?: unknown }[] } | null;
+    const { version, id } = detail?.versions?.[detail.versions.length - 1] ?? {};
+    if (typeof version !== 'number' || typeof id !== 'string') throw new Error('La version enregistrée n’a pas été rendue par le service.');
     result.linked = true;
     result.version = version;
+    result.versionId = id;
   } catch (e) {
     result.failures.push(failureOf('save', e));
   }

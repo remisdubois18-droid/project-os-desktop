@@ -13,7 +13,7 @@ import { teamMembersOf } from '../../src/backend/modules/team/members/service';
 import { instantOf } from '../../src/backend/modules/team/members/membership';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import type { TeamActiveView } from '../../src/core/contracts/api/team';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, type TeamHeads, type TeamScope, type TeamTransport } from '../../src/core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, type TeamCut, type TeamHeads, type TeamScope, type TeamTransport } from '../../src/core/contracts/team';
 import { PosError } from '../../src/core/contracts/errors';
 import { formatHlc, parseHlc } from '../../src/core/team/hlc';
 import { extendHeads, isWellDated } from '../../src/core/team/merge';
@@ -93,6 +93,9 @@ class TestLog implements TeamLog {
     this.db.run('DELETE FROM essai_moi');
     this.db.run('INSERT INTO essai_moi VALUES (?, ?)', teamId, deviceId);
   }
+  end(): void {
+    this.db.exec('DELETE FROM essai_lots; DELETE FROM essai_moi');
+  }
   lastSeq(deviceId: string): number {
     return this.db.get<{ n: number | null }>(`SELECT max(seq) AS n FROM essai_lots WHERE scope = 'team' AND device_id = ?`, deviceId)?.n ?? 0;
   }
@@ -102,6 +105,9 @@ class TestLog implements TeamLog {
     const latest = this.db.get<{ s: string | null }>('SELECT max(stamp) AS s FROM essai_lots')?.s;
     const wall = Math.max(Date.now(), latest ? parseHlc(latest).wall + 1 : 0);
     return { seq: this.lastSeq(deviceId) + 1, stamp: formatHlc({ wall, counter: 0, node: deviceId }), seen };
+  }
+  takeBack(at: { teamId: string; deviceId: string }): void {
+    this.begin(at);
   }
   write({ method, acts, memberId, identity, key }: Parameters<TeamLog['write']>[0]) {
     const { seq, stamp, seen } = this.draft();
@@ -122,6 +128,8 @@ class TestLog implements TeamLog {
   }
   private row = (deviceId: string, seq: number) => this.db.get<{ sha256: string; seen: string; bytes: string; stamp: string }>(`SELECT * FROM essai_lots WHERE scope = 'team' AND device_id = ? AND seq = ?`, deviceId, seq);
 
+  heldFrom = (): TeamCut => ({});
+  digestOf = (): null => null;
   ownDigest = (scope: string, seq: number): string | null => (scope === 'team' ? this.row(this.me().device_id, seq)?.sha256 ?? null : null);
 
   /** Lots lus que rien ne permet encore de ranger. */
@@ -140,6 +148,7 @@ class TestLog implements TeamLog {
   closers = (scope: string): readonly string[] =>
     scope === 'team' ? [...new Set(this.db.all<{ bytes: string }>("SELECT bytes FROM essai_lots WHERE scope = 'team'").map((r) => readEnvelope(Buffer.from(r.bytes, 'base64'))!.envelope.header.keyId))] : [];
 
+  readonly refusedFrom = (): [] => [];
   waiting = (): boolean => this.db.get('SELECT 1 FROM essai_lots WHERE sent = 0 AND device_id = ?', this.me().device_id) !== undefined;
   /** Les lots des projets, que ce registre réduit ne porte pas, sont posés par l'essai. */
   readonly elsewhere = new Map<string, TeamHeads>();
@@ -187,7 +196,7 @@ class TestLog implements TeamLog {
           const op = key && openOp(read.envelope, key);
           const previous = this.row(deviceId, seq - 1);
           const seen = extendHeads(previous ? (JSON.parse(previous.seen) as TeamHeads) : {}, header.seen);
-          if (!op || !seen || !isWellDated(header.stamp, previous?.stamp ?? null, cited.map((c) => c.row!.stamp))) break;
+          if (!op || !seen || !isWellDated(header.stamp, previous?.stamp ?? null)) break;
           this.post.session.tx(() => {
             this.keep(deviceId, seq, read.sha256, header.stamp, seen, Buffer.from(lots[0]!), 1);
             membership.receive({ deviceId, seq, sha256: read.sha256, stamp: header.stamp, seen, acts: op.acts });
@@ -225,15 +234,17 @@ export class TestPost {
         return place.transport(deviceId);
       },
       unfinished: () => null,
+      firstLots: async () => new Map<string, Uint8Array | null>(),
       adopt: () => {
         place.teamId ??= this.members.membership.self()!.team_id;
       },
       forget: () => undefined,
       soon: () => undefined,
+      aside: async (work) => void (await work(place.transport(this.members.membership.self()!.device_id), AbortSignal.timeout(5_000)).catch(() => undefined)),
       lastSeenAt: () => null,
     };
     // Ce registre réduit n'échange aucune fiche.
-    attachTeamPorts(this.session, { log: this.log, places, cards: { cardOf: (_name, personId) => personId, share: () => undefined } });
+    attachTeamPorts(this.session, { log: this.log, places, cards: { cardOf: (_name, personId) => personId, share: () => undefined, rename: () => undefined } });
     return this;
   }
   get session(): WorkspaceSession {

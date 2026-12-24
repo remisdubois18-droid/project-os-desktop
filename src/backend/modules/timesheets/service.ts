@@ -238,7 +238,7 @@ export class TimesheetsService {
       if (!row || row.deleted_at) return null;
       const context = rateContextOf(resolveFinanceConfig(this.s.projects.methodOf(this.s.projects.get(projectId))));
       if (!context) return null;
-      const view = this.s.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, () => NO_RATES_SOURCE).stored();
+      const view = this.s.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, () => NO_RATES_SOURCE).stored(projectId);
       if (!view) return null;
       const input: ValuedInput = { rates: view.rates, context, resolvePerson: view.resolvePerson };
       const counted = new Set(
@@ -623,7 +623,9 @@ export class TimesheetsService {
         throw new PosError('VALIDATION', 'Cette personne est dans la liste des personnes : ses temps se corrigent dans la grille, ils ne s’effacent pas en bloc.');
       }
       const n = this.s.db.run('DELETE FROM timesheets_entries WHERE project_id = ? AND person_id = ?', projectId, personId).changes;
-      if (n === 0) throw new PosError('NOT_FOUND', 'Aucun temps de cette personne dans ce projet.');
+      // Projet partagé (D-544) : ses notes, fermées ou gardées ici, même quand ses heures ont été retirées, et les clés remises pour les lire.
+      const kept = ['sealed_notes', 'team_shown_notes', 'sealed_keys'].reduce((sum, table) => sum + Number(this.s.db.run(`DELETE FROM ${table} WHERE project_id = ? AND person_id = ?`, projectId, personId).changes), 0);
+      if (n === 0 && kept === 0) throw new PosError('NOT_FOUND', 'Aucun temps de cette personne dans ce projet.');
       // R-c (B3) : ses visas et refus dans ce projet partent avec ses temps.
       this.s.db.run('DELETE FROM timesheets_visas WHERE project_id = ? AND person_id = ?', projectId, personId);
       this.s.record({

@@ -564,7 +564,7 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
   };
   const consult = async (tv: TemplateVersion) => {
     // SEC-R01 : un type non ouvrable est montré dans son dossier (cet écran n'a pas de bouton pour le faire).
-    await run(() => openReceivedFile(tv.absolutePath, { received: false }), receivedOpenNotice);
+    await run(() => openReceivedFile(tv.absolutePath), receivedOpenNotice);
   };
   // Refus pour contenu actif : liste des constats et confirmation explicite.
   const refusedActive = (error?.details as { activeContent?: unknown } | undefined)?.activeContent;

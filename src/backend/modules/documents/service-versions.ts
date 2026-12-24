@@ -7,7 +7,7 @@ import type { ApartVersionView, Binding, DocumentDetail, DocumentSummary, Docume
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { isDiagramFileName } from '../../../core/diagrams';
-import { type LineageLink, NO_BASE, apartVersions, isStraight } from '../../../core/documents/lineage';
+import { type LineageLink, NO_BASE, apartVersions, isStraight, lastCommon } from '../../../core/documents/lineage';
 import { withoutSignature } from '../../../core/documents/missing-marker';
 import { excerptOfPhrase, searchFold } from '../../../core/domain/search-text';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
@@ -27,16 +27,17 @@ import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type Versi
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
-import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
+import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, missingVersion, publicReport, readDigest, versionRead, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
+import { wasShared } from '../../workspace/shared-projects';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { keptDocument, originalContents, originalRel } from '../../workspace/document-contents';
-import { awaitedField, awaitedState } from '../../workspace/awaited-contents';
+import { awaitedField, awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
 import { setAsideUncitedVersion } from '../../workspace/orphan-files';
 
 /** Fichier du dossier d'un projet : là, ou vraiment absent. Un serveur qui tombe est un refus, jamais une absence (`existsSync` confond les deux). */
-function presentIn(path: string): boolean {
+export function presentIn(path: string): boolean {
   try {
     lstatSync(path);
     return true;
@@ -55,11 +56,19 @@ function copyThere(path: string): boolean {
   }
 }
 
+/** Document ouvert dans un logiciel sans fichier de verrou : tenu pour ouvert d'ici pendant ce délai. */
+const OPENING_KEPT_MS = 7 * 86_400_000;
+/** Tant qu'un logiciel tient le document, ce délai repart, une fois par jour. */
+const OPENING_RENEWED_MS = 86_400_000;
+/** Dossier tenu à plusieurs : après l'ouverture de Project OS, attente de ce que les collègues ont écrit pendant qu'il était fermé. */
+export const DOCUMENT_TIMES = { backMs: 2 * 60_000 };
 const VERSIONS_SEEN = 'versions_seen';
 const lineageOf = (r: VersionRow) => ({ id: r.id, version: Number(r.version), base: r.made_from, sha256: r.sha256 });
 
 /** Couche des versions du service des documents (voir `service.ts`). */
 export abstract class DocumentVersions extends DocumentRendering {
+  private readonly startedAt = Date.parse(this.s.now());
+
   /**
    * État de la copie de travail par rapport à la dernière version. `reuse` : empreinte mémorisée admise (voir
    * `checkFile`) — affichage (fiche, liste, recherche) et relevé automatique au retour (`oneExternalSnapshot` en mode
@@ -73,7 +82,9 @@ export abstract class DocumentVersions extends DocumentRendering {
     // Copie remplacée par un lien, ou dans un dossier remplacé par un lien : jamais lue ; recréée à l'ouverture si seule la
     // copie est un lien (sinon l'ouverture est refusée : bandeau alors inexact, limite dite).
     if (this.copyLink(details.working_path)) return 'missing';
-    const check = this.checkFile(this.abs(details.working_path), this.copyReference(details.document_id, latest), reuse);
+    let check = this.checkCopy(details, latest, reuse);
+    // Dossier tenu à plusieurs : une copie remplacée par une version d'un collègue n'est pas une modification.
+    if (check === 'different' && this.versionInFolder(details, reuse) !== null) check = 'same';
     // Présent mais illisible (tenu par un autre logiciel, serveur qui tombe) : dans le dossier d'un projet, jamais dit introuvable.
     if (check === 'unreadable' && this.projectPlace(details.working_path) !== null) return 'unreachable';
     // Même règle pour le dossier des documents : quand il ne répond plus, aucun fichier n'est dit supprimé.
@@ -126,6 +137,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       templateId: details?.template_id ?? null,
       templateName: template?.name ?? null,
       currentVersion: latest ? Number(latest.version) : null,
+      ...(latest ? { currentVersionId: latest.id } : {}),
       archived: !!details?.archived_at,
       workingCopy: this.workingStatus(details, latest, true),
       awaitingReview: validated !== null && latest !== undefined && Number(latest.version) > validated,
@@ -163,6 +175,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows),
       lastValidatedStateLabel: this.lastValidation(c.item, c.def, rows)?.stateLabel ?? null,
       ...this.staleBase(documentId, base.workingCopy, rows),
+      ...(base.workingCopy === 'missing' && c.details && this.projectPlace(c.details.working_path) === null && !this.hadCopy(documentId) ? { workingCopyNeverMade: true } : {}),
     };
   }
 
@@ -210,8 +223,13 @@ export abstract class DocumentVersions extends DocumentRendering {
     return apartVersions(lines, this.lineageLinks(documentId)).map((a) => {
       const row = byId.get(a.id)!;
       const common = a.common === null ? undefined : byId.get(a.common);
-      return { versionId: a.id, version: Number(row.version), createdBy: row.created_by, createdAt: row.created_at, common: common ? Number(common.version) : null };
+      return { versionId: a.id, version: Number(row.version), createdBy: row.created_by, createdAt: row.created_at, common: common ? Number(common.version) : null, commonId: common?.id ?? null };
     });
+  }
+
+  /** Dernière version que ces deux versions ont en commun : `b` elle-même quand `a` la reprend. Sans version commune, `b`. */
+  protected commonVersion(documentId: string, a: string, b: string): string {
+    return lastCommon(this.versionRows(documentId).map(lineageOf), this.lineageLinks(documentId), a, b) ?? b;
   }
 
   private apartField(documentId: string, rows: VersionRow[]): { apart?: ApartVersionView[] } {
@@ -253,8 +271,11 @@ export abstract class DocumentVersions extends DocumentRendering {
       if (latest === undefined || latest.id !== p.versionId || chosen.some((a) => a === undefined)) {
         throw new PosError('CONFLICT', 'Les versions de ce document ont changé depuis l’affichage : rien n’a été enregistré. Regardez-les de nouveau.');
       }
+      // Dire « vue » une version que personne n'a pu ouvrir ici réglerait la question pour toute l'équipe. Un fichier qui n'arrivera plus ne la bloque pas.
+      const toCome = rows.find((r) => (r === latest || p.seen.includes(r.id)) && awaitedState(this.s.db, r.sha256, { source: 'document_versions', owner: r.id }) === 'coming');
+      if (toCome) throw awaitedRefusal(`Le fichier de la version ${toCome.version}`, 'coming');
       const numbers = chosen.map((a) => a!.version);
-      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, VERSIONS_SEEN, `Version ${latest.version} gardée comme version en cours ; ${numbers.length > 1 ? 'versions' : 'version'} ${numbers.join(', ')} vue${numbers.length > 1 ? 's' : ''} et conservée${numbers.length > 1 ? 's' : ''} dans la liste`, {
+      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, VERSIONS_SEEN, `Version ${latest.version} gardée comme version en cours ; ${numbers.length > 1 ? 'versions' : 'version'} ${numbers.join(', ')} conservée${numbers.length > 1 ? 's' : ''} dans la liste`, {
         ref: c.item.ref,
         versionId: latest.id,
         seen: p.seen,
@@ -639,10 +660,11 @@ export abstract class DocumentVersions extends DocumentRendering {
       }
       this.digests.delete(workingPath);
     }
-    // D-538 : un fichier modifié hors application part de la version de la copie ; toute autre version part de la dernière, que la personne voyait.
+    // D-538 : un fichier modifié hors application part de la version de la copie, un texte écrit dans Project OS de la version ouverte ; toute
+    // autre version, de la dernière.
     const rows = this.versionRows(details.document_id);
-    const copied = plan.source === 'external' ? this.baseOf(details.document_id)?.versionId : undefined;
-    const base = (copied !== undefined && rows.some((r) => r.id === copied) ? copied : rows.at(-1)?.id) ?? NO_BASE;
+    const opened = plan.source === 'external' ? this.baseOf(details.document_id)?.versionId : plan.madeFrom;
+    const base = (opened !== undefined && rows.some((r) => r.id === opened) ? opened : rows.at(-1)?.id) ?? NO_BASE;
     // La copie de travail vient de cette version (relevé : elle en est la source) : c'est sa nouvelle base.
     this.setBase(details.document_id, { id: plan.id, size: stored.size, sha256: stored.sha256 });
     this.insertVersion({
@@ -673,19 +695,27 @@ export abstract class DocumentVersions extends DocumentRendering {
   /**
    * D-288 (doc-h2) : provenance d'une fusion de deux versions enregistrées (`documents.saveNativeVersion`, `merge`). La version de
    * départ (`source`, gardée à l'octet) et `other` sont deux versions distinctes existantes ; `common` est plus ancienne que les deux ;
-   * document Word seulement. Sinon `VALIDATION`, rien n'est écrit.
+   * document Word seulement. Sinon `VALIDATION`, rien n'est écrit. Désignées par leur identifiant, elles sont celles que la personne a
+   * lues, quel que soit leur numéro du moment.
    */
-  protected mergeProvenance(documentId: string, ext: string, source: number, latest: number, m: { other: number; common: number }): VersionMerge & { ids: string[] } {
+  protected mergeProvenance(rows: readonly VersionRow[], ext: string, source: VersionRow, m: { other: number; otherId?: string | undefined; common: number; commonId?: string | undefined }): VersionMerge & { ids: string[] } {
     const refuse = (why: string) => new PosError('VALIDATION', `Fusion impossible : ${why} Rien n’a été enregistré.`, { merge: m });
     if (ext !== '.docx') throw refuse('seules deux versions d’un document Word (.docx) se fusionnent dans Project OS.');
-    if (m.other === source) throw refuse(`la version ${source} ne se fusionne pas avec elle-même.`);
-    if (m.other > latest) throw refuse(`la version ${m.other} n’existe pas (dernière version : ${latest}).`);
-    if (m.common >= Math.min(source, m.other)) throw refuse(`la version commune ${m.common} doit être plus ancienne que les versions ${Math.min(source, m.other)} et ${Math.max(source, m.other)}.`);
-    const numbers = new Map(this.versionRows(documentId).map((r) => [Number(r.version), r.id]));
-    for (const n of [source, m.other, m.common]) if (!numbers.has(n)) throw new PosError('NOT_FOUND', `La version ${n} est introuvable : rien n’a été enregistré.`);
-    const versions: [number, number] = [Math.min(source, m.other), Math.max(source, m.other)];
+    const other = versionRead(rows, m.other, m.otherId);
+    const latest = Number(rows.at(-1)!.version);
+    if (other?.id === source.id) throw refuse(`la version ${source.version} ne se fusionne pas avec elle-même.`);
+    if (m.otherId === undefined && m.other > latest) throw refuse(`la version ${m.other} n’existe pas (dernière version : ${latest}).`);
+    if (!other) throw missingVersion(m.other);
+    const [older, newer] = Number(source.version) < Number(other.version) ? [source, other] : [other, source];
+    const versions: [number, number] = [Number(older.version), Number(newer.version)];
+    const common = versionRead(rows, m.common, m.commonId);
+    // L'ordre des numéros ne juge que les numéros : deux postes ont pu en donner chacun de leur côté.
+    if (m.commonId === undefined ? m.common >= versions[0] : common?.id === older.id || common?.id === newer.id) {
+      throw refuse(`la version commune ${common?.version ?? m.common} doit être plus ancienne que les versions ${versions[0]} et ${versions[1]}.`);
+    }
+    if (!common) throw missingVersion(m.common);
     // Les numéros peuvent changer quand une version arrive d'un collègue : les identifiants disent lesquelles ont été fusionnées.
-    return { versions, common: m.common, ids: [...versions, m.common].map((n) => numbers.get(n)!) };
+    return { versions, common: Number(common.version), ids: [older.id, newer.id, common.id] };
   }
 
   /** D-288 (doc-h2) : champ `merged` d'une version (affichage) : provenance lue dans l'événement qui l'a créée, sinon rien. */
@@ -885,6 +915,122 @@ export abstract class DocumentVersions extends DocumentRendering {
     }
     folders.requireWritable(details.project_id);
     this.requirePresentCopy(details);
+    // D-538 : remplacer un fichier qu'un collègue a sous les yeux lui ferait enregistrer, ensuite, un contenu sans cette version.
+    if (folders.together(details.project_id) !== null && this.isOpenElsewhere(place.path)) {
+      throw new PosError('CONFLICT', `« ${basename(place.path)} » est ouvert dans un autre logiciel, ici ou chez un collègue. Attendez qu’il soit fermé, puis réessayez. Rien n’a été enregistré.`, { projectFolder: true, documentOpen: true, documentId: details.document_id });
+    }
+  }
+
+  /** La copie de travail de ce document est ouverte dans un logiciel qui le dit. */
+  isOpenInProgram(documentId: string): boolean {
+    const details = this.details(documentId);
+    if (!details || this.copyLink(details.working_path) !== null) return false;
+    const path = this.abs(details.working_path);
+    if (!presentIn(path)) return false;
+    const open = this.lookAtLock(documentId, path);
+    if (!open) this.closeIfRead(documentId, path);
+    return open;
+  }
+
+  /**
+   * Dossier tenu à plusieurs (D-538) : document ouvert d'ici. Un contenu nouveau est enregistré par l'ordinateur qui l'a ouvert, sinon chacun en ferait
+   * une version à son nom ; et cette version part de ce que la personne avait sous les yeux (`seen`), même si le dossier a changé depuis. Gardé dans la
+   * base : la personne peut fermer Project OS avant son logiciel. Un logiciel sans fichier de verrou ne dit pas quand il se ferme : oublié après un délai.
+   */
+  protected openingOf(documentId: string): { at: number; seen: string; written: string | null; locked: boolean } | null {
+    const r = this.s.db.get<{ opened_at: string; seen: string; written: string | null; locked: number }>('SELECT opened_at, seen, written, locked FROM document_openings WHERE document_id = ?', documentId);
+    const at = r === undefined ? 0 : Date.parse(r.opened_at);
+    return r === undefined || !(Date.parse(this.s.now()) - at < OPENING_KEPT_MS) ? null : { at, seen: r.seen, written: r.written, locked: r.locked === 1 };
+  }
+  /** Vu ouvert dans un logiciel avant la fermeture de Project OS, qui vient de rouvrir : ce qui a changé depuis peut être d'un collègue. */
+  protected isJustBack(opening: { at: number; locked: boolean }): boolean {
+    return opening.locked && opening.at < this.startedAt && Date.parse(this.s.now()) - this.startedAt < DOCUMENT_TIMES.backMs;
+  }
+  private ago(ms: number): string {
+    return new Date(Date.parse(this.s.now()) - ms).toISOString();
+  }
+  /** Ouvert d'ici, ou tenu par un logiciel la dernière fois, même il y a longtemps : le fichier de verrou est à regarder. */
+  protected isLockToCheck(documentId: string): boolean {
+    return this.s.db.get('SELECT 1 AS x FROM document_openings WHERE document_id = ? AND (locked = 1 OR opened_at > ?)', documentId, this.ago(OPENING_KEPT_MS)) !== undefined;
+  }
+  /** Repris sur un autre poste, l'Espace de travail se lit encore, mais rien ne s'y note. */
+  protected noteOpened(sql: string, ...values: (string | null)[]): void {
+    if (!this.s.lockLost) this.s.db.run(sql, ...values);
+  }
+
+  /** Un logiciel tient-il ce fichier ? Tant que oui, l'ouverture d'ici ne s'oublie pas. */
+  protected lookAtLock(documentId: string, path: string): boolean {
+    const open = this.isOpenElsewhere(path);
+    if (open) {
+      this.noteOpened('UPDATE document_openings SET locked = 1 WHERE document_id = ? AND locked = 0 AND opened_at > ?', documentId, this.ago(OPENING_KEPT_MS));
+      this.noteOpened('UPDATE document_openings SET opened_at = ? WHERE document_id = ? AND locked = 1 AND opened_at < ?', this.s.now(), documentId, this.ago(OPENING_RENEWED_MS));
+    }
+    return open;
+  }
+  /** Refermé sans rien y changer, ou dossier revenu à une version connue : ce qui s'y écrira ensuite n'est pas de la personne d'ici. */
+  protected closeIfRead(documentId: string, path: string): void {
+    const open = this.s.db.get<{ seen: string }>('SELECT seen FROM document_openings WHERE document_id = ? AND locked = 1', documentId);
+    if (open === undefined) return;
+    const now = this.digestNow(path);
+    if (now !== null && (now === open.seen || this.versionRows(documentId).some((v) => v.sha256 === now))) this.closeIfDone(documentId);
+  }
+  /** Empreinte du fichier en ce moment ; `null` : il ne se lit pas. */
+  protected digestNow(path: string): string | null {
+    const read = readDigest(path, lstatSync(path, { throwIfNoEntry: false })?.size ?? 0);
+    return typeof read === 'object' ? read.sha : null;
+  }
+  protected closeIfDone(documentId: string): void {
+    this.noteOpened('DELETE FROM document_openings WHERE document_id = ? AND locked = 1', documentId);
+  }
+
+  /** La personne va ouvrir ce fichier. Un collègue le tient déjà : son logiciel le montrera en lecture seule, elle n'y écrira pas. */
+  private noteOpening(documentId: string, path: string): void {
+    if (this.isOpenElsewhere(path)) return;
+    const now = this.digestNow(path);
+    if (now === null) return;
+    // Rouvert avant d'être enregistré : ce texte n'est celui de la personne que si un relevé l'a reconnu, ou si un logiciel a tenu le document depuis
+    // qu'elle l'a ouvert ; il part alors toujours de ce qu'elle avait d'abord sous les yeux. Sans rien qui le dise, un collègue a pu l'écrire.
+    const before = this.openingOf(documentId);
+    const fresh = before !== null && before.seen !== now && !this.versionRows(documentId).some((v) => v.sha256 === now);
+    // Au retour, l'ouverture d'avant reste notée : le relevé attend encore la version d'un collègue.
+    if (fresh && this.isJustBack(before)) return;
+    const own = fresh && (before.locked || before.written === now);
+    this.noteOpened('INSERT OR REPLACE INTO document_openings (document_id, opened_at, seen, written) VALUES (?, ?, ?, ?)', documentId, this.s.now(), own ? before.seen : now, own ? now : null);
+  }
+  /** Dossier tenu à plusieurs : ce que la personne a écrit est enregistré ; son logiciel montre ce contenu, ou bien il est refermé. */
+  protected settleOpening(details: DetailsRow, sha256: string): void {
+    const id = details.document_id;
+    if (projectFoldersOf(this.s.db)?.together(details.project_id) == null) return;
+    this.noteOpened('UPDATE document_openings SET seen = ?, written = NULL WHERE document_id = ?', sha256, id);
+    try {
+      if (!this.isOpenInProgram(id)) this.closeIfDone(id);
+    } catch {
+      // Le dossier ne répond plus : la version est enregistrée quand même, et le relevé suivant dira si le document est refermé.
+    }
+  }
+
+  /**
+   * Dossier tenu à plusieurs (D-538) : version, connue ici, dont la copie du dossier a le contenu. Un collègue peut l'avoir remplacée ; la base de cet
+   * ordinateur ne le sait pas encore. `null` : contenu inconnu, ou dossier tenu seul.
+   */
+  protected versionInFolder(details: DetailsRow, reuse: boolean): VersionRow | null {
+    if (projectFoldersOf(this.s.db)?.together(details.project_id) == null || this.projectPlace(details.working_path) === null) return null;
+    const path = this.abs(details.working_path);
+    const size = lstatSync(path, { throwIfNoEntry: false })?.size;
+    return this.versionRows(details.document_id).reverse().find((v) => Number(v.size) === size && this.checkFile(path, v, reuse) === 'same') ?? null;
+  }
+
+  /**
+   * Version qu'est le contenu du dossier ; `null` : inconnu. Note au passage de laquelle part la copie : celle-là, ou celle que la personne a encore sous les
+   * yeux si elle a ouvert le document d'ici.
+   */
+  protected followFolder(details: DetailsRow): VersionRow | null {
+    const id = details.document_id;
+    const found = this.versionInFolder(details, false);
+    const opening = this.openingOf(id);
+    const from = opening === null ? found : (this.versionRows(id).findLast((v) => v.sha256 === opening.seen) ?? null);
+    if (from !== null && this.baseOf(id)?.versionId !== from.id) this.setBase(id, from);
+    return found;
   }
 
   /** Fichier d'un document dans le dossier de son projet : présent, et atteint sans lien. */
@@ -929,8 +1075,21 @@ export abstract class DocumentVersions extends DocumentRendering {
     const place = folders.placeOf(details.working_path);
     if (place !== null) {
       this.requirePresentCopy(details);
+      if (folders.together(details.project_id) !== null) {
+        const found = this.versionInFolder(details, false);
+        if (found !== null && !this.isOpenElsewhere(place.path)) {
+          if (found.id === latest.id) this.setBase(details.document_id, found);
+          else this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie de travail n’en est pas rafraîchie');
+          this.digests.delete(place.path);
+        }
+        this.noteOpening(details.document_id, place.path);
+        return place.path;
+      }
+      this.followCommonCopy(details, false);
       const base = this.baseOf(details.document_id);
-      if (base && base.versionId !== latest.id && this.checkFile(place.path, base, false) === 'same') {
+      // Partage arrêté : d'anciens collègues ont peut-être encore ce fichier sous les yeux.
+      const held = wasShared(this.s.db, details.project_id) && this.isOpenElsewhere(place.path);
+      if (base && base.versionId !== latest.id && !held && this.checkFile(place.path, base, false) === 'same') {
         this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie de travail n’en est pas rafraîchie');
         this.digests.delete(place.path);
       }
@@ -942,6 +1101,7 @@ export abstract class DocumentVersions extends DocumentRendering {
         this.requireProjectCopy(details, written);
         this.restoreWorkingCopy(latest, written[0]!, 'la copie de travail n’en est pas recréée');
       });
+      if (folders.together(details.project_id) !== null) this.noteOpening(details.document_id, written[0]!);
       return written[0]!;
     } catch (e) {
       for (const f of written) removeQuietly(f);
@@ -991,6 +1151,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     } else {
       // Version arrivée d'un autre poste (§3.4) : copie **intacte** (octets de sa base) rafraîchie à l'ouverture ; copie
       // **modifiée** gardée telle quelle (son relevé créera une version de base antérieure, jamais une fausse version).
+      this.followCommonCopy(c.details, false);
       const base = this.baseOf(documentId);
       if (base && base.versionId !== latest.id && this.checkFile(path, base, false) === 'same') {
         this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas rafraîchie');

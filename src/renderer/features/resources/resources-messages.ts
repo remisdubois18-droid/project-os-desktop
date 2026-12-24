@@ -13,7 +13,11 @@ export const RESOURCES_INTRO =
   'Cette rubrique sert à prévoir une charge et un coût : qui porte quelle part de la charge d’un élément, et ce que cette charge coûte au taux de chaque personne. Il ne note ni ne classe personne.';
 
 export const RESOURCES_STATION_NOTE =
-  'Les taux restent toujours sur cet ordinateur. Les affectations suivent un projet partagé avec votre équipe, mais elles ne sont pas dans le fichier d’un projet : passé à quelqu’un par fichier, il arrive sans elles.';
+  'Votre liste de taux reste sur cet ordinateur. Dans un projet partagé avec votre équipe, les affectations se voient par tous ses membres, et les taux par ses responsables seulement. Un projet passé à quelqu’un par fichier arrive sans les unes ni les autres.';
+
+export const RATES_HIDDEN = 'Les taux et les coûts de ce projet partagé se voient par ses responsables seulement.';
+
+export const PROJECT_RATE_NOTE = 'Ce projet est partagé : ce taux ne vaut que pour lui. Ses responsables le voient et peuvent le changer, les autres membres ne le voient pas.';
 
 export const NOT_WRITABLE = 'Ce projet ne se modifie plus (clos, archivé, supprimé ou prêté) : les affectations se consultent seulement.';
 
@@ -21,7 +25,7 @@ export const REST_RULE =
   'Le total des parts ne dépasse pas 100 %. Le reste (100 % − total) reste au responsable de l’élément, sinon il est « sans ressource ».';
 
 export const RATE_RULE =
-  'Un taux vaut pour tous les projets. Il n’est appliqué à un projet que s’il est saisi dans l’unité de charge de sa méthode et dans la devise de son budget ; sinon il n’est ni appliqué ni converti. Il n’a pas de date d’effet : le coût prévu prend le taux actuel.';
+  'Un taux vaut pour tous les projets qui ne sont pas partagés. Il n’est appliqué à un projet que s’il est saisi dans l’unité de charge de sa méthode et dans la devise de son budget ; sinon il n’est ni appliqué ni converti. Il n’a pas de date d’effet : le coût prévu prend le taux actuel.';
 
 /** « Marie Durand 60 %, Paul Petit 40 % » ; aucune part : « — ». */
 export function partsText(parts: readonly AssignmentPart[]): string {
@@ -45,7 +49,8 @@ export function rateCellText(rate: PersonRate | undefined): string {
 }
 
 /** « 2 700 € » ; avec une charge sans taux : « 2 700 € (sur la charge qui a un taux ; 4 j sans taux) ». */
-export function costText(cost: { cost: number; unratedLoad: number }, currency: string, unit: string): string {
+export function costText(cost: { cost: number; unratedLoad: number; hidden?: true }, currency: string, unit: string): string {
+  if (cost.hidden) return 'réservé aux responsables';
   const base = `${formatMoney(cost.cost)} ${currency}`;
   return cost.unratedLoad > 0 ? `${base} (sur la charge qui a un taux ; ${formatAmount(cost.unratedLoad)} ${unit} sans taux)` : base;
 }

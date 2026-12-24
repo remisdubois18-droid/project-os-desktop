@@ -144,6 +144,16 @@ export class ServerTransport implements TeamTransport {
     });
   }
 
+  /** Une feuille de secours vient de servir : le serveur connaît-il l'ordinateur qui la remplace, ou l'a-t-il elle-même écartée ? */
+  relays(deviceId: string, signal: AbortSignal): Promise<boolean> {
+    return this.write(signal, async () => {
+      await this.look(signal);
+      await this.publish(signal);
+      await this.look(signal);
+      return this.role === 'gone' || (this.admitted?.mine.includes(deviceId) ?? false);
+    });
+  }
+
   append(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal): Promise<void> {
     return this.write(signal, async () => {
       requireNames(scope);
@@ -275,6 +285,8 @@ export class ServerTransport implements TeamTransport {
       } catch {
         pause = Math.min(SERVER_WATCH.retryAtMostMs, SERVER_WATCH.retryMs * 2 ** Math.min(failures, 10)) * (0.8 + Math.random() * 0.4);
         failures += 1;
+        // Le passage qui suit dit la panne sans attendre son heure.
+        if (failures === 2 && !stopped.signal.aborted) onNews();
       }
       if (!stopped.signal.aborted) plan(pause);
     };
@@ -306,6 +318,8 @@ export class ServerTransport implements TeamTransport {
         try {
           await this.ask('PUT', 'acces', { signal, body: JSON.stringify({ seen, devices, out: left }) });
           this.admitted = { sha256, mine: devices.filter((d) => d.memberId === memberId).map((d) => d.id), out: [] };
+          // Il vient de dire son propre départ : le serveur ne lui répondra plus que sur l'équipe d'avant.
+          if (!devices.some((d) => d.id === this.o.who!.deviceId)) this.role = 'gone';
           return;
         } catch (e) {
           // En retard sur un autre administrateur : ses propres ordinateurs, au moins, s'inscrivent tout de suite.
