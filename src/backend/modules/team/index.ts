@@ -10,6 +10,8 @@ import { createLifeHandlers } from './life/handlers';
 import { leavePresence, startPresence } from './life/presence';
 import { createMembersHandlers } from './members/handlers';
 import { membersMigrations } from './members/migrations';
+import { createReviewHandlers } from './review/handlers';
+import { REVIEW_STATION_TABLES, reviewMigrations } from './review/migrations';
 import { myRights, placesOf } from './rights/gate';
 import { createRightsHandlers } from './rights/handlers';
 import { lastExchangeAt, settleTeamExchange } from './transport/exchange';
@@ -17,7 +19,7 @@ import { createTransportHandlers } from './transport/handlers';
 
 export const teamModule: BackendModule = {
   id: 'team',
-  migrations: [...changesMigrations, ...membersMigrations],
+  migrations: [...changesMigrations, ...membersMigrations, ...reviewMigrations],
   onSessionStart: (session, modules) => {
     openTeam(session, modules);
     session.service<TeamPlacesOf>(TEAM_PLACES_SERVICE, (s) => (projectId) => placesOf(s, projectId, lastExchangeAt(s)));
@@ -28,6 +30,6 @@ export const teamModule: BackendModule = {
   },
   teamRightsOf: myRights,
   beforeClose: async (session, hurry) => void (await Promise.all([leavePresence(session), settleTeamExchange(session, hurry)])),
-  createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx), ...createLifeHandlers(ctx) }),
-  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations'], stationEventKinds: ['team'] },
+  createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx), ...createLifeHandlers(ctx), ...createReviewHandlers(ctx) }),
+  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations', ...REVIEW_STATION_TABLES], stationEventKinds: ['team'] },
 };

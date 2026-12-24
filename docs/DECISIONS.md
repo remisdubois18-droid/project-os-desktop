@@ -201,6 +201,7 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-534 | Échange de l'équipe par un dossier partagé : chaque ordinateur n'écrit que dans son propre sous-dossier | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-534.md) |
 | D-535 | Équipe : droits d'un projet partagé par rubrique, jugés sur les lignes chez l'auteur et à la réception | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-535.md) |
 | D-536 | Équipe : une rubrique du Portefeuille pour les membres, les projets partagés, les profils et l'état des échanges | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-536.md) |
+| D-537 | Équipe : « À vérifier », saisies en conflit ou refusées, tranchées par une personne | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-537.md) |
 | D-540 | Équipe : mentions, avis, éléments confiés et présence de chacun, sans rien garder de la présence | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-540.md) |
 | D-541 | Équipe : petit serveur, autre lieu d'échange au choix de l'équipe, qui garde les lots sans pouvoir les lire | Demande du propriétaire (« les deux, au choix de l'équipe »), 2026-12-24. [détail](decisions/D-541.md) |
 | D-550 | Kanban : regroupement au choix pour les lignes et pour les colonnes | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-550.md) |
@@ -244,6 +245,7 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-594 | Visas : nouvelle version soumise aux mêmes relecteurs en un geste | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-594.md) |
 | D-595 | Studio : champs affichés ou obligatoires sous condition, listes liées, options retirées, présentation des nombres | Demande du propriétaire, 2026-12-24. [détail](decisions/D-595.md) |
 | D-596 | Studio : une transition demande des champs et en met d'autres à jour | Demande du propriétaire, 2026-12-24. [détail](decisions/D-596.md) |
+| D-597 | Méthodes : départ d'une vue (condition, tri, regroupement, éléments terminés cachés), toujours dit à l'écran | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-597.md) |
 | D-598 | Méthodes : catalogue avec recherche, fiche imprimable et méthode tirée d'un projet | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-598.md) |
 | D-599 | Modèles de documents : parties présentes sous condition | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-599.md) |
 | D-600 | Recherches enregistrées avec filtres | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-600.md) |
