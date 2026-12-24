@@ -7,6 +7,8 @@ import type { OffSpan } from '../../../../core/domain/workday-spans';
 import type { TimelineScale } from '../../../../core/domain/timeline-scale';
 import type { ColumnsUnavailable } from './board-columns-view';
 
+/** Bouton qui ouvre les deux réglages, le même mot que sur le Kanban. */
+export const DISPLAY_NAME = 'Affichage';
 export const SCALE_GROUP = 'Échelle du temps';
 export const GROUP_GROUP = 'Regrouper par';
 

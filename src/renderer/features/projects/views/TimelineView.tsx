@@ -238,47 +238,37 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   return (
     <div className="view timeline" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
-      <KanbanFilterBar {...filter.barProps} />
-      <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       {/* Audit du 21/12/2026 (ERG-06) : sans élément daté, ni réglages d'échelle ni frise vide ni « Exporter la frise » ; la phrase
           dit comment faire paraître un élément. */}
-      {nothingDated ? null : <TimelineControls
-        scale={scale}
-        groupBy={groupBy}
-        scaleReasons={scaleReasons}
-        groupReasons={groupReasons}
-        announcement={announcement}
-        onScale={(next) => {
-          setDisplay({ ...display, scale: next });
-          setAnnouncement(announceScale(next));
-        }}
-        onGroup={(next) => {
-          setDisplay({ ...display, groupBy: next });
-          setAnnouncement(announceGroup(next));
-        }}
-      />}
+      <KanbanFilterBar
+        {...filter.barProps}
+        inline={
+          nothingDated ? null : (
+            <TimelineControls
+              scale={scale}
+              groupBy={groupBy}
+              scaleReasons={scaleReasons}
+              groupReasons={groupReasons}
+              announcement={announcement}
+              onScale={(next) => {
+                setDisplay({ ...display, scale: next });
+                setAnnouncement(announceScale(next));
+              }}
+              onGroup={(next) => {
+                setDisplay({ ...display, groupBy: next });
+                setAnnouncement(announceGroup(next));
+              }}
+            />
+          )
+        }
+      />
+      <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       {printing && <TimelinePrintDialog project={ctx.project} view={view} snapshot={printing} onClose={() => setPrinting(null)} />}
       {groupBy === 'label' && (
         <p className="muted small" data-testid="timeline-many-labels">
           {MANY_LABELS_NOTE}
         </p>
       )}
-      {byDay && planDays && (planDays.team === null ? (
-        <p className="muted small" role="status" data-testid="timeline-days-unread">
-          {DAYS_UNREAD}
-        </p>
-      ) : (
-        <>
-          <MoreHelp label="Que montrent les jours grisés ?" testId="timeline-days-sentence">
-            <p>{daysSentence(planDays.team.origin)}</p>
-          </MoreHelp>
-          {planDays.persons === 'failed' && (
-            <p className="muted small" role="status" data-testid="timeline-persons-note">
-              {PERSONS_FAILED}
-            </p>
-          )}
-        </>
-      ))}
       {plan.truncated && planned.length > drawn.length && (
         <p className="muted small" role="status" data-testid="timeline-not-drawn">
           {notDrawn(planned.length - drawn.length)}
@@ -301,7 +291,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             <div className="timeline-scale" style={{ width }}>
               {months.map((m) => (
                 <div key={m.label + m.left} className="timeline-month" style={{ left: m.left, width: m.width }}>
-                  {m.label}
+                  <span>{m.label}</span>
                 </div>
               ))}
               {ticks.map((t) => (
@@ -336,6 +326,22 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           </div>
         </div>
       </div>}
+      {byDay && planDays && (planDays.team === null ? (
+        <p className="muted small" role="status" data-testid="timeline-days-unread">
+          {DAYS_UNREAD}
+        </p>
+      ) : (
+        <>
+          <MoreHelp label="Que montrent les jours grisés ?" testId="timeline-days-sentence">
+            <p>{daysSentence(planDays.team.origin)}</p>
+          </MoreHelp>
+          {planDays.persons === 'failed' && (
+            <p className="muted small" role="status" data-testid="timeline-persons-note">
+              {PERSONS_FAILED}
+            </p>
+          )}
+        </>
+      ))}
       {unplanned.length > 0 && (
         <section className="unplanned">
           <h3>Non planifiés ({unplanned.length})</h3>

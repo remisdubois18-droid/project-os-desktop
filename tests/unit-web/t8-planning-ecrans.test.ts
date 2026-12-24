@@ -40,8 +40,9 @@ describe('réglages du Planning', () => {
   it('une région aria-live annonce les changements', () => {
     expect(render({ announcement: 'Échelle du temps : par jour.' })).toMatch(/role="status" aria-live="polite"[^>]*>Échelle du temps : par jour\.</);
   });
-  it('tient dans une seule ligne de réglages (une view-toolbar)', () => {
-    expect((render().match(/view-toolbar/g) ?? []).length).toBe(1);
+  it('tient sous un seul bouton « Affichage », fermé au départ, qui dit les choix faits (D-522)', () => {
+    expect(render()).toMatch(/aria-expanded="false"[^>]*>Affichage<[\s\S]*class="timeline-panel"[^>]*hidden/);
+    expect(render({ scale: 'week', groupBy: 'assignee' })).toContain('Affichage · Par semaine · Responsable');
     expect(controlsSource).not.toMatch(/\(s\)/);
   });
 });

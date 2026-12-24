@@ -1,13 +1,14 @@
 /**
  * Réglages du Planning (T8, UC-16) : « Échelle du temps » et « Regrouper par », chacun un groupe de boutons radio natifs. Une entrée
  * inactive reste focalisable (`aria-disabled`, jamais `disabled`) et sa raison est un texte visible relié par `aria-describedby`.
- * Une région `aria-live="polite"` annonce le changement.
+ * Une région `aria-live="polite"` annonce le changement. Les deux groupes sont sous un seul bouton « Affichage », qui dit les choix faits :
+ * la frise commence sous une seule ligne d'outils.
  */
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { CardGroupBy } from '../../../../core/domain/card-groups';
-import { SmallWindowGroup } from '../../../components/SmallWindowGroup';
+import { Button } from '../../../components/ui';
 import { TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
-import { GROUP_GROUP, GROUP_LABELS, SCALE_GROUP, SCALE_LABELS } from './timeline-messages';
+import { DISPLAY_NAME, GROUP_GROUP, GROUP_LABELS, SCALE_GROUP, SCALE_LABELS } from './timeline-messages';
 import './timeline-scale.css';
 
 export interface Choice<T extends string> {
@@ -63,30 +64,59 @@ export interface TimelineControlsProps {
   onGroup: (by: CardGroupBy) => void;
   /** Dernière annonce, lue par les lecteurs d'écran. */
   announcement: string;
+  /** Ouvert d'emblée, pour l'essai de rendu statique. */
+  defaultOpen?: boolean;
+  /** Aide montrée sous les réglages. */
+  children?: ReactNode;
 }
 
 export function TimelineControls(p: TimelineControlsProps) {
+  const [open, setOpen] = useState(p.defaultOpen === true);
+  const root = useRef<HTMLDivElement>(null);
+  const panel = useId();
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [open]);
+  const chosen = [p.scale === 'auto' ? null : SCALE_LABELS[p.scale], p.groupBy === 'none' ? null : GROUP_LABELS[p.groupBy]].filter(Boolean);
   return (
-    <div className="view-toolbar timeline-controls" data-testid="timeline-controls">
-      {/* DSA-02 : en petite fenêtre, les deux réglages se rangent sous un bouton. */}
-      <SmallWindowGroup label="Échelle et regroupement" testId="timeline-tools">
-      <Radios
-        name="scale"
-        title={SCALE_GROUP}
-        labels={SCALE_LABELS}
-        choices={TIMELINE_SCALES.map((value) => ({ value, reason: p.scaleReasons[value] ?? null }))}
-        checked={p.scale}
-        onChange={p.onScale}
-      />
-      <Radios
-        name="group"
-        title={GROUP_GROUP}
-        labels={GROUP_LABELS}
-        choices={GROUPS.map((value) => ({ value, reason: p.groupReasons[value] ?? null }))}
-        checked={p.groupBy}
-        onChange={p.onGroup}
-      />
-      </SmallWindowGroup>
+    <div
+      className="timeline-controls"
+      data-testid="timeline-controls"
+      ref={root}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !open) return;
+        e.stopPropagation();
+        setOpen(false);
+        root.current?.querySelector('button')?.focus();
+      }}
+    >
+      <Button size="sm" aria-expanded={open} aria-controls={panel} data-testid="timeline-display" onClick={() => setOpen((v) => !v)}>
+        {[DISPLAY_NAME, ...chosen].join(' · ')}
+      </Button>
+      <div className="timeline-panel" id={panel} hidden={!open}>
+        <Radios
+          name="scale"
+          title={SCALE_GROUP}
+          labels={SCALE_LABELS}
+          choices={TIMELINE_SCALES.map((value) => ({ value, reason: p.scaleReasons[value] ?? null }))}
+          checked={p.scale}
+          onChange={p.onScale}
+        />
+        <Radios
+          name="group"
+          title={GROUP_GROUP}
+          labels={GROUP_LABELS}
+          choices={GROUPS.map((value) => ({ value, reason: p.groupReasons[value] ?? null }))}
+          checked={p.groupBy}
+          onChange={p.onGroup}
+        />
+        {p.children}
+      </div>
       <span className="sr-only" role="status" aria-live="polite" data-testid="timeline-announce">
         {p.announcement}
       </span>

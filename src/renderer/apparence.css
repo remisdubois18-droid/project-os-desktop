@@ -147,7 +147,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .kanban-col-header .btn.btn-bare { padding: 4px; border-radius: 8px; }
 .kanban-person-line { display: flex; align-items: center; gap: 9px; }
 .kanban-person-line > .sign { margin-left: auto; }
-.kanban-people { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.kanban-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .kanban-people-one { padding: 2px; border: 2px solid transparent; border-radius: 999px; background: transparent; cursor: pointer; }
 .kanban-people-one[aria-pressed='true'] { border-color: var(--primary); }
 
