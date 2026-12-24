@@ -33,7 +33,7 @@ describe('x-b4 — rejeu du diagnostic des pièces', () => {
     expect(t).toContain('École des Tilleuls — PV de recette (PV-1), version 2 : introuvable');
     expect(t).toContain(requestFromText(AT));
     expect(requestFromText(AT)).toContain(formatDateTime(AT));
-    expect(requestFromText(AT)).toMatch(/^Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le /);
+    expect(requestFromText(AT)).toMatch(/^Demandez à votre service informatique une restauration du dossier partagé depuis une sauvegarde faite après le /);
     // Condition nécessaire, pas suffisante : l'écran ne promet pas qu'une sauvegarde plus récente suffit.
     expect(requestFromText(AT)).toContain('c’est la date de création de la plus récente de ces pièces, arrondie à la minute suivante');
     expect(requestFromText(AT)).toContain('Une sauvegarde plus ancienne ne peut pas toutes les contenir.');
@@ -48,7 +48,7 @@ describe('x-b4 — rejeu du diagnostic des pièces', () => {
     const t = text(render({ folder: 'reachable', checkedAt: '2026-12-10T09:00:00.000Z', documents: { ...base, present: 16, problems: 0, missing: 0, altered: 0, list: [], total: 0 } }));
     expect(t).toContain('16 pièces présentes dans le dossier partagé');
     expect(t).toContain('0 pièce manquante ou différente');
-    expect(t).not.toContain('Demandez à la DSI');
+    expect(t).not.toContain('Demandez à votre service informatique');
   });
 
   it('espace sans dossier partagé : les pièces sont dans l’espace', () => {

@@ -133,6 +133,8 @@ export function provideReviewEvidence(factory: (s: WorkspaceSession) => ReviewEv
 /** Aucune preuve à garder (refus, point pour information). */
 const NO_PROOF = { data: {}, summary: '', record: (): void => undefined };
 
+/** Statut d'un projet dans une phrase. */
+const PROJECT_STATUS_WORDS: Record<Project['status'], string> = { active: 'actif', closed: 'clôturé', archived: 'archivé' };
 /** Méthode d'API de chaque changement de statut, pour la décision des écritures de service (revue P31-13). */
 const STATUS_METHODS = { reopened: 'projects.reopen', archived: 'projects.archive', unarchived: 'projects.unarchive' } as const;
 
@@ -1220,7 +1222,7 @@ export class PhaseService {
       const project = this.s.projects.get(id);
       requireRev(project.rev, rev);
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
-      if (project.status !== from) throw new PosError('CONFLICT', `Opération impossible : le projet est « ${project.status} ».`);
+      if (project.status !== from) throw new PosError('CONFLICT', `Opération impossible : le projet est ${PROJECT_STATUS_WORDS[project.status]}.`);
       this.s.projects.assertLentConfirmed(project);
       this.s.db.run('UPDATE projects SET status = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', to, this.s.now(), this.s.actor.name, id);
       this.s.record({

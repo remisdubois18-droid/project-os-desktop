@@ -7,7 +7,7 @@ describe('V2-4 : écran Sauvegarde, textes sans nom de format', () => {
     expect(page).not.toContain('POSENC');
     expect(page).toContain("' · chiffrée'");
     expect(page).toContain("result.encrypted ? 'Export chiffré : ");
-    expect(page).toContain("'Document JSON en clair'");
+    expect(page).toContain("'fichier lisible, non chiffré'");
     expect(page).not.toContain('« project-os/export »');
   });
 });

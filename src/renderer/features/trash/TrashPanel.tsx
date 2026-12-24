@@ -13,7 +13,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { ensureLatest, loadGenerations } from '../../api/load-generations';
 import { askConfirm } from '../../components/confirm-dialog';
-import { useToast } from '../../components/toast';
+import { dropToastsAbout, useToast } from '../../components/toast';
 import { Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import type { TrashEntry, TrashTarget } from '../../../core/trash';
 import { useNavigation } from '../../shell/navigation';
@@ -246,6 +246,11 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
   };
   const onRestoreOther = (entry: TrashEntry) =>
     void act(entry.id, () => call('trash.restore', { kind: entry.kind as 'report' | 'survey', id: entry.id }), `« ${entry.title} » restauré`);
+  const erase = async (projectId: string, targets: TrashTarget[]) => {
+    await call('trash.purge', { projectId, targets });
+    setErasedAt(new Date().toISOString());
+    dropToastsAbout(targets.map((t) => t.id));
+  };
   /** Sort des copies mises de côté, à dire avant ; illisible, l'erreur est montrée et rien n'est supprimé. */
   const confirmWithAside = async (projectId: string, ask: (aside: ProjectCopyState['aside']) => Promise<boolean>): Promise<boolean> => {
     try {
@@ -257,12 +262,12 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
   };
   const onPurge = async (target: TrashTarget, label: string, project: Project) => {
     const ok = await confirmWithAside(project.id, (aside) => askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label, aside), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' }));
-    if (ok) await act(target.id, async () => (await call('trash.purge', { projectId: project.id, targets: [target] }), setErasedAt(new Date().toISOString())), `« ${label} » supprimé définitivement`);
+    if (ok) await act(target.id, () => erase(project.id, [target]), `« ${label} » supprimé définitivement`);
   };
   const onEmpty = async (group: TrashGroup) => {
     const n = groupCount(group);
     const ok = await confirmWithAside(group.project.id, (aside) => askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name, aside), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' }));
-    if (ok) await act(`empty:${group.project.id}`, async () => (await call('trash.purge', { projectId: group.project.id, targets: groupTargets(group) }), setErasedAt(new Date().toISOString())), 'Corbeille vidée');
+    if (ok) await act(`empty:${group.project.id}`, () => erase(group.project.id, groupTargets(group)), 'Corbeille vidée');
   };
   const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);
   // Ligne d'où la fiche a été ouverte : si sa restauration la fait disparaître, le focus passe à la ligne qui prend sa place.

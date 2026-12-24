@@ -24,7 +24,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     title: 'Le tableau Kanban d’un projet',
     entry: 'shell:projects',
     // NOV-02 (audit du 21/12/2026) : paragraphe ramené à l'essentiel ; le détail est dans le guide complet.
-    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez et déplacez comme vous voulez. Déplacer une carte ne change pas son statut, sauf si vous avez choisi, pour ce projet, que le statut suit la colonne (question posée à la première ouverture) ; pour changer le statut d’une carte, ouvrez-la. Le menu d’une colonne permet de la trier, la replier, la copier ou d’en ajouter une à côté.',
+    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez et déplacez comme vous voulez. Déplacer une carte vers la colonne d’un statut de la méthode lui donne ce statut ; une colonne que vous avez ajoutée ne fait que ranger. Pour que le tableau ne fasse que ranger, cliquez « Changer… », à côté de « Déplacer une carte change son statut ». Le menu d’une colonne permet de la trier, la replier, la copier ou d’en ajouter une à côté.',
   },
   {
     id: 'retrouver-projet',
@@ -48,7 +48,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'compte-rendu',
     title: 'Le compte rendu d’une réunion',
     entry: 'shell:meetings',
-    text: 'Quand une réunion est tenue, son brouillon de compte rendu est préparé dans l’onglet « Compte rendu » de la réunion. Relisez-le, corrigez-le, puis publiez-le pour le figer. Les réunions de tous les projets se retrouvent dans « {rubrique} » (partie « Portefeuille »), et celles d’un projet dans le volet « Réunions et communication » de son menu.',
+    text: 'Quand une réunion est tenue, son brouillon de compte rendu est préparé dans l’onglet « Compte rendu » de la réunion. Relisez-le, corrigez-le, puis cliquez « Valider le compte rendu » pour le figer. Les réunions de tous les projets se retrouvent dans « {rubrique} » (partie « Portefeuille »), et celles d’un projet dans le volet « Réunions et communication » de son menu.',
   },
   {
     id: 'transcription',

@@ -13,7 +13,8 @@ import { ENCRYPTED_EXPORT_ANCHOR, NavigationContext } from '../../shell/navigati
 import { journalActionText } from '../projects/action-labels';
 import './history.css';
 import { plural } from '../../components/text';
-import { changeLabel, changeValue, type JournalMethod } from './journal-labels';
+import { changeLabel, changeValue, shownChanges, type JournalMethod } from './journal-labels';
+import { KIND_LABELS } from '../../../core/journal/kind-labels';
 import { WORKSPACE_PASSWORD_MIN, newPasswordBlocker, secretPasswordProblem } from '../../../core/domain/workspace-password';
 
 const PAGE_SIZE = 25;
@@ -22,97 +23,6 @@ const PAGE_SIZE = 25;
 export function elementTypeLabel(t: { value: string; label: string }): string {
   return t.label === t.value ? (KIND_LABELS[t.value] ?? t.label) : t.label;
 }
-
-export const KIND_LABELS: Record<string, string> = {
-  workspace: 'Espace de travail',
-  method: 'Méthode',
-  // Colonnes du tableau (D1B) et étiquettes (D2a) : sans ces entrées le mot brut s'écrirait devant chaque événement.
-  board: 'Tableau',
-  label: 'Étiquette',
-  comment: 'Commentaire',
-  flow: 'Automatisme',
-  card_file: 'Pièce jointe',
-  project_file: 'Fichier du projet',
-  project_file_out: 'Fichier du projet déposé',
-  project_relay_out: 'Don ou prêt de projet',
-  project_signer_out: 'Personne reconnue',
-  team: 'Équipe',
-  project_relay: 'Reprise de projet',
-  profile: 'Nom de session',
-  project: 'Projet',
-  item: 'Élément',
-  link: 'Lien',
-  proposal: 'Proposition',
-  meeting: 'Réunion',
-  communication: 'Communication',
-  // BAO-7 (D8) : points d'avancement.
-  report: 'Point d’avancement',
-  mailsend_phrase: 'Phrase d’envoi du compte rendu',
-  document: 'Document',
-  document_folder: 'Dossier de documents',
-  document_proof: 'Preuve d’un jalon',
-  document_review: 'Visa d’un document',
-  document_template: 'Modèle de document',
-  // BAO-17 (DEM-BAO17-5) : priorités du portefeuille.
-  portfolio_criterion: 'Critère de priorité',
-  portfolio_request: 'Demande',
-  portfolio_program: 'Programme',
-  portfolio_arbitration: 'Arbitrage de portefeuille',
-  portfolio_selection: 'Essai de choix des projets',
-  portfolio_report: 'Rapport sur les projets',
-  portfolio_goal: 'Objectif',
-  portfolio_priority: 'Note de priorité',
-  import: 'Import',
-  extension: 'Extension',
-  connector: 'Connecteur',
-  connector_sync: 'Synchronisation de connecteur',
-  // Comptes et droits (demande K-1), fournisseurs et assistants (demande M-1), point de synchronisation (K-8),
-  // enregistrements (M-5).
-  access_account: 'Compte',
-  access_role: 'Rôle',
-  access_assignment: 'Attribution',
-  access_denial: 'Refus d’accès',
-  access_invitation: 'Invitation',
-  access_recovery: 'Clé de récupération',
-  provider: 'Fournisseur',
-  provider_run: 'Envoi à un assistant',
-  sync_point: 'Point de synchronisation',
-  recording: 'Enregistrement',
-  recording_consent: 'Accord d’enregistrement',
-  recording_transcript: 'Transcription',
-  recording_retention: 'Conservation des enregistrements',
-  recording_capture: 'Capture du micro',
-  // Partage des transcriptions entre postes (demande M-17).
-  recording_share: 'Partage de transcription',
-  recording_share_grant: 'Demande de partage',
-  recording_share_authorization: 'Autorisation de partage',
-  recording_share_gap: 'Écart avec le point',
-  // Packs d'éléments (mission 2 du chantier G, demande 4).
-  element_pack: 'Ensemble d’éléments réutilisables',
-  // Modèles de disposition partagés avec l'équipe (chantier U, lot U3 ; MC73-UA-10).
-  ui_template: 'Modèle d’équipe',
-  // Listes à cocher des fiches et comptes de messagerie (V2-6, D-7 d'AUD-8).
-  checklist: 'Liste à cocher',
-  mail_account: 'Compte de messagerie',
-  connector_channel: 'Canal de discussion',
-  m365_account: 'Compte Microsoft 365',
-  m365_send: 'Envoi par Microsoft 365',
-  m365_file: 'Dépôt sur Microsoft 365',
-  google_account: 'Compte Google',
-  storage_account: 'Dossier Nextcloud ou WebDAV',
-  storage_file: 'Dépôt d’un document hors du poste',
-  // Jours de travail (calendrier de l'équipe et des personnes) : même libellés que le serveur (`journal-kinds.ts`).
-  workcal_team: 'Jours de travail de l’équipe',
-  workcal_person: 'Jours de travail d’une personne',
-  // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).
-  survey: 'Sondage',
-  analysis: 'Analyse',
-  timesheet: 'Temps passés',
-  timesheet_remaining: 'Reste à faire réestimé',
-  resource_capacity: 'Capacité d’une personne',
-  resource_rate: 'Taux d’une personne',
-  resource_assignment: 'Affectation des personnes',
-};
 
 /** Date locale AAAA-MM-JJ → borne ISO (début du jour local ; `end` = début du jour suivant). */
 function dayBound(day: string, end: boolean): string | undefined {
@@ -462,9 +372,10 @@ async function loadProjectMethods(): Promise<Map<string, JournalMethod>> {
 
 function EventDetail({ ev, method }: { ev: AuditEvent; method: JournalMethod | null }) {
   const data = ev.data && typeof ev.data === 'object' && Object.keys(ev.data).length > 0 ? ev.data : null;
+  const changes = shownChanges(ev);
   return (
     <div className="history-audit-detail-body">
-      {ev.changes.length > 0 ? (
+      {changes.length > 0 ? (
         <table className="table">
           <caption className="sr-only">Valeurs avant et après</caption>
           <thead>
@@ -475,7 +386,7 @@ function EventDetail({ ev, method }: { ev: AuditEvent; method: JournalMethod | n
             </tr>
           </thead>
           <tbody>
-            {ev.changes.map((c, i) => (
+            {changes.map((c, i) => (
               <tr key={i}>
                 <td>{changeLabel(ev, c.field, method)}</td>
                 <td>{changeValue(ev, c.field, c.before, method)}</td>

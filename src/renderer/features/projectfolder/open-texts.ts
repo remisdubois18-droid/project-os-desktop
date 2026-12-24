@@ -44,6 +44,9 @@ export const NO_PROOF = [
   'S’il est perdu, restaurez une de ses sauvegardes. Les documents du dossier se lisent toujours.',
 ];
 
+/** Projet déjà ici : sans preuve, la carte « Dossier du projet » garde la main. `gesture` : le bouton qu'elle montre alors. */
+export const noProofHere = (gesture: string): string => `Sans rien pour l’ouvrir, le projet reste ici. Fermez cette fenêtre, puis cliquez « ${gesture} » dans la carte « Dossier du projet ».`;
+
 export const strangerLines = (s: FolderStranger, date: DateText): string[] => [
   `Une copie de ce projet a été faite le ${date(s.at)} par ${s.name}, sur un ordinateur que cet Espace de travail ne connaît pas.`,
   'Si c’est votre ancien ordinateur, vous pouvez le reconnaître. Sinon, demandez à cette personne le repère de son ordinateur et comparez.',

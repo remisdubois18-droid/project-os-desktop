@@ -4,33 +4,21 @@
  * `check-boundaries.mjs`) ; les captures d'écran ne sont pas embarquées. Un chapitre à la fois, choisi dans la liste.
  */
 import { useId, useState } from 'react';
-import c01 from '../../../../docs/guide/01-installer-demarrer.md?raw';
-import c02 from '../../../../docs/guide/02-espace-sauvegarde.md?raw';
-import c03 from '../../../../docs/guide/03-methodes-studio.md?raw';
-import c04 from '../../../../docs/guide/04-projets-vues.md?raw';
-import c05 from '../../../../docs/guide/05-phases-jalons.md?raw';
-import c06 from '../../../../docs/guide/06-risques-budget.md?raw';
-import c07 from '../../../../docs/guide/07-portefeuille.md?raw';
-import c08 from '../../../../docs/guide/08-documents-modeles.md?raw';
-import c09 from '../../../../docs/guide/09-reunions-enregistrements.md?raw';
-import c10 from '../../../../docs/guide/10-import.md?raw';
-import c11 from '../../../../docs/guide/11-extensions.md?raw';
-import c12 from '../../../../docs/guide/12-connecteurs-assistants.md?raw';
-import c13 from '../../../../docs/guide/13-jours-de-travail.md?raw';
-import c14 from '../../../../docs/guide/14-historique.md?raw';
-import c15 from '../../../../docs/guide/15-communications.md?raw';
-import c16 from '../../../../docs/guide/16-partage-de-projet.md?raw';
-import c17 from '../../../../docs/guide/17-equipe.md?raw';
-import c18 from '../../../../docs/guide/18-schemas.md?raw';
 import lexique from '../../../../docs/guide/LEXIQUE.md?raw';
 import { Markdown } from './markdown';
+
+/** Chapitres livrés, dans l'ordre de leur numéro (`NN-…`) : un fichier ajouté au guide paraît ici sans autre geste. */
+const FILES = import.meta.glob('../../../../docs/guide/[0-9][0-9]-*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const chapters = Object.keys(FILES)
+  .sort()
+  .map((path) => FILES[path]!);
 
 /** Titre d'un chapitre : son premier titre « # ». */
 const titleOf = (text: string): string => /^#\s+(.+)$/m.exec(text)?.[1]?.trim() ?? 'Chapitre';
 /** Texte affiché : sans le titre (montré par la liste) ni le lien « Retour au sommaire » (le sommaire est la liste). */
 const bodyOf = (text: string): string => text.replace(/^#\s+.+$/m, '').replace(/\[Retour au sommaire\]\([^)]*\)\.?/g, '');
 
-export const GUIDE_CHAPTERS: readonly { title: string; text: string }[] = [c01, c02, c03, c04, c05, c06, c07, c08, c09, c10, c11, c12, c13, c14, c15, c16, c17, c18, lexique].map((text) => ({
+export const GUIDE_CHAPTERS: readonly { title: string; text: string }[] = [...chapters, lexique].map((text) => ({
   title: titleOf(text),
   text: bodyOf(text),
 }));

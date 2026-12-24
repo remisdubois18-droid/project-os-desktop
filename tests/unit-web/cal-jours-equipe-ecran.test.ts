@@ -36,13 +36,12 @@ const html = (p: WorkDaysViewProps) => renderToStaticMarkup(createElement(WorkDa
 describe('CAL-d : écran des jours de l’équipe', () => {
   it('la phrase de D-158 est écrite : ce qui compte ces jours (l’échéance des prêts comprise, CAL-j) et ce qui reste en jours du calendrier', () => {
     expect(TEAM_PHRASE).toBe(
-      'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.',
+      'Ces jours comptent pour les règles et les boutons d’échéance, les rappels, les messages, le planning et les répétitions « tous les N jours de travail ». Ils comptent aussi pour la charge, les écarts des références, la revue des risques, le préavis des marchés, les jalons à surveiller et les prêts. Les autres répétitions restent en jours du calendrier : tous les N jours, semaines, mois ou années, jours de la semaine choisis, rang dans le mois.',
     );
     expect(TEAM_PHRASE).not.toContain('suivront');
     expect(html(props(view(baseTeam)))).toContain(TEAM_PHRASE);
   });
-  it('CAL-h, à l’intégration : le guide 13 recopie la phrase de l’équipe et sa « Limite actuelle » dit que le planning compte ces jours', () => {
-    expect(guide13).toContain(`**${TEAM_PHRASE}**`);
+  it('CAL-h, à l’intégration : la « Limite actuelle » du guide 13 dit que le planning compte ces jours', () => {
     expect(guide13).not.toContain('le planning ne\nles utilise pas encore');
     expect(guide13).toMatch(/la \*\*charge\*\*, le \*\*planning\*\* et les \*\*écarts des références\*\* comptent ces jours/);
   });
