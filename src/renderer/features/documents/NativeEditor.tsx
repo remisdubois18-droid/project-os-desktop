@@ -95,6 +95,7 @@ interface Written {
 interface Resumed extends KeptText {
   id: string;
   baseVersion: number;
+  baseVersionId: string;
 }
 
 export function resumedText(copy: DraftCopy): Resumed | null {
@@ -104,7 +105,7 @@ export function resumedText(copy: DraftCopy): Resumed | null {
     // Clés à part de celles que la page donnera, les mêmes dans les deux listes : un bloc ajouté se retrouve dans ce qui a été enregistré.
     const keyed = (blocks: readonly DraftBlock[]) => blocks.map((x) => ({ ...x, key: `r:${x.key}` }));
     const { written, ...kept } = t as KeptText;
-    return { ...kept, draft: keyed(kept.draft), ...(written && Array.isArray(written.draft) ? { written: { ...written, draft: keyed(written.draft) } } : {}), id: copy.id, baseVersion: copy.baseVersion };
+    return { ...kept, draft: keyed(kept.draft), ...(written && Array.isArray(written.draft) ? { written: { ...written, draft: keyed(written.draft) } } : {}), id: copy.id, baseVersion: copy.baseVersion, baseVersionId: t.baseVersionId ?? written?.versionId ?? t.sourceVersionId };
   } catch {
     return null;
   }
@@ -188,7 +189,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   }, [editing, cameFromSave]);
   /** Dernière version connue quand la modification a commencé : la base envoyée à l'enregistrement (refus si une autre est arrivée). */
   const lastRead: VersionRead = { version: doc.latestVersion, versionId: doc.latestVersionId };
-  const [base, setBase] = useState<VersionRead>(resumed ? { version: resumed.baseVersion, versionId: resumed.baseVersionId ?? resumed.written?.versionId ?? resumed.sourceVersionId } : lastRead);
+  const [base, setBase] = useState<VersionRead>(resumed ? { version: resumed.baseVersion, versionId: resumed.baseVersionId } : lastRead);
   /** Dernière version enregistrée sans quitter l'écriture (Ctrl + S), et ce qu'elle contient. */
   const [written, setWritten] = useState<Written | null>(resumed?.written ?? null);
   /** Pendant l'enregistrement, la page ne reçoit plus de frappe : ce qui s'écrirait alors serait perdu avec l'ancien éditeur. */

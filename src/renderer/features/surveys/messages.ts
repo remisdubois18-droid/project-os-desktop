@@ -57,7 +57,7 @@ export const SHARED_NAMED_NOTE = 'Ce projet est partagé : toute personne qui y 
 export const SHARED_OPEN_ANONYMOUS = 'Ce projet est partagé : vos collègues devront voter sur cet ordinateur. Sa synthèse ne pourra se faire que d’ici.';
 export const SHARED_URN_HERE_NOTE = 'Vos collègues voient ce sondage, mais ils ne peuvent voter que sur cet ordinateur.';
 export const sharedUrnElsewhere = (openedBy: string): string =>
-  `${openedBy} a ouvert ce sondage sur son ordinateur. C’est là que l’on vote, et là qu’il se clôt. La synthèse arrivera ici après la clôture.`;
+  `${openedBy} a ouvert ce sondage sur son ordinateur. C’est là que l’on vote, et là qu’il se clôt avec sa synthèse. Elle arrivera ici après la clôture.`;
 export const SHARED_ANSWER_NOTE =
   'Vos collègues répondent ici depuis leur ordinateur, s’ils peuvent modifier quelque chose dans ce projet. Les autres répondent par un fichier de réponse. Toute personne qui a accès au projet lit les réponses, avec les noms.';
 export const SHARED_READER_NOTE = 'Ce projet vous est ouvert en Lecture. Pour répondre, demandez le fichier du questionnaire, puis cliquez sur « Répondre à un questionnaire reçu ».';
@@ -79,7 +79,7 @@ export interface OpenSurveyView {
 }
 /** Phrases d'un sondage ouvert : `top` près du compteur ou de l'urne, `bottom` en fin de bloc ; `null` : rien à dire. */
 export function openNotes(v: OpenSurveyView): { top: string | null; bottom: string | null } {
-  if (!v.shared) return { top: v.urn === 'elsewhere' ? URN_ELSEWHERE_NOTE : null, bottom: OTHER_STATION_NOTE };
+  if (!v.shared) return { top: v.urn === 'elsewhere' ? URN_ELSEWHERE_NOTE : null, bottom: v.mode === 'named' ? OTHER_STATION_NOTE : null };
   if (v.mode === 'anonymous') return { top: v.urn === 'here' ? SHARED_URN_HERE_NOTE : sharedUrnElsewhere(v.openedBy), bottom: null };
   if (v.reader) return { top: SHARED_READER_NOTE, bottom: null };
   return { top: null, bottom: v.mayAnswer ? SHARED_ANSWER_NOTE : null };
