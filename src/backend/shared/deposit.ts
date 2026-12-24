@@ -32,7 +32,7 @@ export async function folderWritable({ folder }: { folder: string }): Promise<Fo
     await withRetries(() => unlink(witness));
     return null;
   } catch (e) {
-    // Noté : il sera retiré au contrôle suivant, si c'est alors possible.
+    // Noté : il sera retiré au contrôle suivant, ou à la prochaine fiche d'équipe écrite, si c'est alors possible.
     removeTemporary(witness);
     if (isSilent(e)) return 'silent';
     // `EBUSY` : un autre logiciel tient ce témoin, le droit n'est pas en cause.
