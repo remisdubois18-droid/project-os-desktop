@@ -466,10 +466,10 @@ export class Membership {
   }
 
   /** Retours avec une feuille de secours que cet ordinateur peut confirmer, au nom d'un administrateur : voir `listUnconfirmedReturns`. */
-  confirmedReturns(after: readonly TeamAct[] = []): Extract<TeamAct, { kind: 'device-remove' }>[] {
+  confirmedReturns(after: readonly TeamAct[] = [], entered?: string): Extract<TeamAct, { kind: 'device-remove' }>[] {
     const [state, me] = [this.state()!, this.self()!.member_id];
     const isDone = (id: string): boolean => after.some((act) => act.kind === 'device-remove' && act.deviceId === id);
-    const acts = state.listUnconfirmedReturns().flatMap(({ memberId, deviceId }) => (memberId === me || isDone(deviceId) ? [] : [{ kind: 'device-remove' as const, deviceId, cut: {} }]));
+    const acts = state.listUnconfirmedReturns(entered).flatMap(({ memberId, deviceId }) => (memberId === me || isDone(deviceId) ? [] : [{ kind: 'device-remove' as const, deviceId, cut: {} }]));
     if (acts.length === 0) return [];
     // Refusé si la personne a été nommée avant celle d'ici : elle seule en décide.
     const { refused } = this.tryOut([...after, ...acts]);

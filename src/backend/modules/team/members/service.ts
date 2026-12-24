@@ -233,9 +233,13 @@ function returnsIn(membership: Membership, state: TeamState, labels: ReadonlyMap
     .ops()
     .filter((op) => state.isSheet(op.deviceId))
     .flatMap((op) => op.acts.flatMap((act) => {
-      const device = act.kind === 'device-add' ? present.get(act.device.id) : undefined;
-      if (!device || (device.id === here ? instantOf(op.stamp) < since : known.has(device.id))) return [];
-      return [{ deviceId: device.id, memberName: names.get(device.memberId) ?? '', deviceLabel: labels.get(device.id) ?? device.label, at: instantOf(op.stamp), here: device.id === here, waiting: removedBy(op).some((id) => waiting.has(id)) }];
+      if (act.kind !== 'device-add') return [];
+      const { id: deviceId, memberId } = act.device;
+      // Sorti depuis, il a pu en faire entrer d'autres : le retour reste annoncé, sous leur nom.
+      const entered = present.get(deviceId);
+      const left = entered ? [entered] : [...present.values()].filter((d) => d.memberId === memberId && state.comesFrom(d.id, deviceId));
+      if (left.length === 0 || (deviceId === here ? instantOf(op.stamp) < since : known.has(deviceId))) return [];
+      return [{ deviceId, memberName: names.get(memberId) ?? '', deviceLabel: left.map((d) => labels.get(d.id) ?? d.label).join(' », « '), at: instantOf(op.stamp), here: deviceId === here, waiting: removedBy(op).some((id) => waiting.has(id)) }];
     }))
     .sort((a, b) => (a.at < b.at ? 1 : -1));
 }
@@ -250,9 +254,10 @@ export function knowReturn(s: WorkspaceSession, ctx: ModuleContext, deviceId: st
     if (!state || !self || membership.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
     if (!state.listMembers().some((m) => m.id === self.member_id && m.admin)) throw new PosError('FORBIDDEN', 'Seul un administrateur de l’équipe peut répondre. Rien n’a changé.');
     const op = membership.ops().find((o) => state.isSheet(o.deviceId) && o.acts.some((act) => act.kind === 'device-add' && act.device.id === deviceId));
-    if (!op || !state.listComputers().some((d) => d.device.id === deviceId && !d.removed)) throw new PosError('NOT_FOUND', 'Cet ordinateur n’est plus dans l’équipe.');
-    const lost = new Set(removedBy(op));
-    const acts = membership.confirmedReturns().filter((act) => lost.has(act.deviceId));
+    if (!op || !state.listComputers().some((d) => !d.removed && state.comesFrom(d.device.id, deviceId))) throw new PosError('NOT_FOUND', 'Cet ordinateur n’est plus dans l’équipe.');
+    // Ce qu'il a retiré depuis compte aussi : un ordinateur perdu peut n'avoir été dit perdu qu'ensuite.
+    const lost = new Set([op, ...membership.ops().filter((o) => o.deviceId === deviceId)].flatMap(removedBy));
+    const acts = membership.confirmedReturns([], deviceId).filter((act) => lost.has(act.deviceId));
     if (acts.length > 0) membership.commit('team.knowReturn', acts);
     const known = new Set([...(JSON.parse(self.known_returns) as string[]), deviceId]);
     s.db.run('UPDATE team_self SET known_returns = ? WHERE id = 1', JSON.stringify([...known]));

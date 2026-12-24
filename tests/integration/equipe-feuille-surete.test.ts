@@ -13,6 +13,7 @@ import { FolderTransport } from '../../src/backend/modules/team/transport/folder
 import type { TeamAct } from '../../src/core/contracts/team';
 import { formatHlc } from '../../src/core/team/hlc';
 import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, profil, projetPartage, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { force } from '../helpers/equipe-lots';
 import { etape, feuilleDe, imprime, postes, revient, retour, termine } from '../helpers/equipe-feuille';
 
 equipeAssemblee();
@@ -432,3 +433,75 @@ for (const avecLots of [false, true]) it(`une fausse annonce au nom d’une feui
   expect(await postes(ana)).toEqual(['Portable']);
   expect(await feuilleDe(ana)).toBeNull();
 }, 60_000);
+
+/** Bo, administrateur nommé par Ana, revient sur « Un » avec sa feuille ; ce retour est vu par Ana. */
+async function bRevient(perdu: boolean) {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo, true);
+  const papier = await imprime(bo);
+  await tour(ana, bo);
+  const { id: feuille } = (await feuilleDe(bo, 'Bo'))!;
+  const ancienne = cle(bo);
+  const un = await revient(papier, 'Un');
+  await un.echange();
+  if (perdu) await termine(un, true);
+  else await un.call('team.sheetFinish', { lost: [], anyway: true });
+  for (let i = 0; i < 2; i++) for (const o of [un, ana]) await passage(o);
+  return { bo, un, feuille, ancienne };
+}
+
+for (const perdu of [true, false]) it(`après un retour, un nouvel ordinateur peut retirer celui qui est revenu, et le retour reste annoncé (${perdu ? 'ancien dit perdu' : 'rien de perdu'})`, async () => {
+  const { un } = await bRevient(perdu);
+  const deux = await ordinateur('Deux');
+  await admet(un, deux, false, moi(un).self()!.member_id);
+  for (let i = 0; i < 2; i++) for (const o of [un, deux, ana]) await passage(o);
+  await deux.call('team.removeDevice', { deviceId: soi(un).device_id });
+  for (let i = 0; i < 3; i++) for (const o of [deux, ana]) await passage(o);
+  const restants = await postes(ana, 'Bo');
+  expect(restants).not.toContain('Poste Un');
+  const { returns } = await ana.equipe();
+  expect(returns).toMatchObject([{ deviceId: soi(un).device_id, memberName: 'Bo', deviceLabel: restants.find((x) => x !== 'Poste Bo') }]);
+  await ana.call('team.knowReturn', { deviceId: soi(un).device_id });
+  expect((await ana.equipe()).returns).toEqual([]);
+}, 90_000);
+
+it('« C’est bien cette personne » couvre aussi l’ordinateur retiré juste après le retour', async () => {
+  const { bo, un, feuille, ancienne } = await bRevient(false);
+  await un.call('team.removeDevice', { deviceId: soi(bo).device_id });
+  for (let i = 0; i < 2; i++) for (const o of [un, ana]) await passage(o);
+  await ana.call('team.knowReturn', { deviceId: soi(un).device_id });
+  await tour(ana, un);
+  await depose(bo, [{ kind: 'device-remove', deviceId: feuille, cut: {} }], ancienne);
+  for (let i = 0; i < 3; i++) for (const o of [ana, un]) await passage(o);
+  expect(await postes(ana, 'Bo')).toEqual(['Poste Un']);
+  expect((await un.call('team.overview')).kind).toBe('active');
+}, 90_000);
+
+it('un ordinateur volé, tranché par un administrateur, n’écarte plus celui qui l’avait fait entrer', async () => {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo);
+  const vole = await ordinateur('Vole');
+  await admet(bo, vole, false, (await membre(bo)).id);
+  for (let i = 0; i < 2; i++) for (const o of [ana, bo, vole]) await passage(o);
+  const [idBo, idVole] = [soi(bo).device_id, soi(vole).device_id];
+  await force(vole, [[{ kind: 'device-remove', deviceId: idBo, cut: {} }]]);
+  await force(bo, [[{ kind: 'device-remove', deviceId: idVole, cut: {} }]]);
+  await passage(ana);
+  expect((await ana.equipe()).conflicts).toHaveLength(1);
+  await ana.call('team.removeDevice', { deviceId: idVole });
+  await passage(ana);
+  expect(await postes(ana, 'Bo')).toEqual(['Poste Bo']);
+}, 90_000);
+
+it('un lot qui tait jusqu’à l’entrée de son ordinateur n’arrête la page de personne', async () => {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo);
+  const vole = await ordinateur('Vole');
+  await admet(bo, vole, false, (await membre(bo)).id);
+  for (let i = 0; i < 2; i++) for (const o of [ana, bo, vole]) await passage(o);
+  const cles = [cle(bo), cle(vole)];
+  await depose(vole, [{ kind: 'device-remove', deviceId: soi(bo).device_id, cut: {} }], cles[1]!);
+  await depose(bo, [{ kind: 'device-remove', deviceId: soi(vole).device_id, cut: {} }], cles[0]!);
+  expect((await passage(ana)).problem).toBeNull();
+  expect((await ana.equipe()).members.map((m) => m.name)).toContain('Bo');
+}, 90_000);
