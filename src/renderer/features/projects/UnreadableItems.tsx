@@ -3,9 +3,7 @@
  * qui manque sans que rien ne le dise serait pire qu'une erreur.
  */
 import { useState } from 'react';
-import type { ChangeNotice, UnreadableItem } from '../../../core/contracts/entities';
-import { call } from '../../api/client';
-import { useQuery } from '../../api/hooks';
+import type { UnreadableItem } from '../../../core/contracts/entities';
 import { plural } from '../../components/text';
 import { Button, Modal } from '../../components/ui';
 
@@ -52,13 +50,18 @@ export function UnreadableItemsList({ items }: { items: readonly UnreadableItem[
         <strong>Que faire ?</strong> Faites d’abord une sauvegarde, dans <strong>Paramètres</strong>, rubrique <strong>Sauvegarde et restauration</strong>. Restaurez ensuite une sauvegarde plus
         ancienne dans un autre Espace de travail, pour y retrouver la fiche. Dans ce projet-ci, elle ne peut pas être réparée ni supprimée.
       </p>
-      <p>Tant qu’une fiche ne se lit pas, l’export des vues, des registres et du budget est refusé, et la création d’un point d’avancement aussi, pour ne rien oublier sans le dire. La sauvegarde reste possible.</p>
+      <p>Tant qu’une fiche ne se lit pas, ces gestes sont refusés, pour ne rien oublier sans le dire :</p>
+      <ul>
+        <li>exporter une vue, un registre, le budget ou toutes les données ;</li>
+        <li>créer un point d’avancement ;</li>
+        <li>publier le compte rendu d’une réunion qui cite cette fiche.</li>
+      </ul>
+      <p>Le portefeuille ne compte pas cette fiche, et le dit. La sauvegarde reste possible.</p>
     </>
   );
 }
 
-export function UnreadableItems({ projectId, concerns }: { projectId: string; concerns: (n: ChangeNotice[]) => boolean }) {
-  const items = useQuery(() => call('items.unreadable', { projectId }), [projectId], concerns).data ?? [];
+export function UnreadableItems({ items }: { items: readonly UnreadableItem[] }) {
   const [open, setOpen] = useState(false);
   // Une fiche redevenue illisible plus tard ne rouvre pas la fenêtre.
   if (open && items.length === 0) setOpen(false);

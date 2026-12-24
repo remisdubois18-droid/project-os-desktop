@@ -94,4 +94,12 @@ describe('nettoyage des instantanés', () => {
     expect(scrubPurged(live, ids)).toEqual({ value: live, removed: 0 });
     expect(scrubPurgedJson('pas du JSON', ids)).toBeNull();
   });
+
+  it('un objet seul qui est l’objet effacé devient `null` ; un objet qui ne fait que le citer reste', () => {
+    const ids = new Set(['a', 'r']);
+    const frozen = { nextAction: { id: 'a', title: 'Secret' }, nextMeeting: { id: 'r', title: 'Secret aussi' }, progress: { id: 'b', done: 1 }, note: { itemId: 'a', text: 'Vivante' }, risks: null };
+    expect(scrubPurged({ frozen }, ids)).toEqual({ value: { frozen: { ...frozen, nextAction: null, nextMeeting: null } }, removed: 2 });
+    // L'objet lui-même n'est la valeur d'aucune propriété : rien ne le retire d'ici.
+    expect(scrubPurged({ id: 'a' }, ids)).toEqual({ value: { id: 'a' }, removed: 0 });
+  });
 });

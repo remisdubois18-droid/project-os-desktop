@@ -456,6 +456,15 @@ export interface UnreadableItem {
   title: string;
   reason: 'type' | 'values';
   shown: boolean;
+  /** Dans la corbeille ; `items.unreadable` ne la rend pas. */
+  deleted?: true;
+}
+
+/** Fiches d'un projet qui ne se lisent pas, absentes d'un calcul sur plusieurs projets. */
+export interface UnreadableCount {
+  projectId: Id;
+  projectName: string;
+  count: number;
 }
 
 export interface Item {

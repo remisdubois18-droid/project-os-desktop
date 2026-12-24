@@ -626,7 +626,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
 /**
  * Jalons à surveiller d'un projet (X-F2, EXT-F-3) : `computeMilestoneWatch` du noyau sur les données déjà lues, plus les arêtes de
  * `portfolio.dependencies` — lues seulement si le projet a un jalon (type de trait « jalon ») ; un échec est dit
- * (`unread`). Copie partielle : rien (comme les rappels), aucun appel.
+ * (`unread`), une fiche liée qui ne se lit pas aussi (D-532). Copie partielle : rien (comme les rappels), aucun appel.
  */
 async function watchOf(
   project: ProjectSummary,
@@ -644,7 +644,9 @@ async function watchOf(
   if (hasMilestone) {
     ensureLatest(isLatest);
     try {
-      edges = (await call('portfolio.dependencies', { today: ctx.today, projectId: project.id })).edges;
+      const dependencies = await call('portfolio.dependencies', { today: ctx.today, projectId: project.id });
+      edges = dependencies.edges;
+      unread = !!dependencies.unreadable;
     } catch {
       unread = true;
     }
