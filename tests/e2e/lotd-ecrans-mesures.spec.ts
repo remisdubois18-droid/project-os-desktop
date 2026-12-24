@@ -184,7 +184,7 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
     expect(recouvre, `${l}×${h} : notification sur le pied de la fenêtre`).toEqual([]);
     const boutons = await boite(page, '.modal-backdrop .modal-footer button');
     for (const b of boutons) expect(notes.some((n) => croise(n, b)), `${l}×${h} : bouton du pied recouvert`).toBe(false);
-    await shot(page, `lotd-notification-fenetre-${l}x${h}`);
+    await shot(page, `lotd-notification-fenetre-${l}x${h}`, { hideNotifications: false });
     await page.keyboard.press('Escape');
     await expect(dialogue).toBeHidden();
     // Fenêtre fermée : les notifications reviennent en bas à droite.

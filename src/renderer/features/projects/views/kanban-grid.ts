@@ -4,7 +4,6 @@
  */
 import type { Item } from '../../../../core/contracts/entities';
 import { axisGroups, groupKeysOf, mergeChanges, planAxisChange, type AxisCard, type AxisChange, type AxisContext, type AxisGroup, type BoardAxis } from '../../../../core/domain/board-axes';
-import type { CallFn } from '../../../api/client';
 import { orderColumn } from './kanban-order';
 import type { ShownColumn } from './kanban-scope';
 import { publishLabelPosed } from './rules-events';
@@ -94,13 +93,4 @@ export function publishChanges(projectId: string, itemId: string, changes: reado
   for (const c of changes) if (c.attach) publishLabelPosed(projectId, itemId, c.attach);
 }
 
-/** Écrit les changements sur la carte, dans le lot du geste ; rend la carte telle qu'elle est après. */
-export async function writeChanges(call: CallFn, item: Item, changes: readonly AxisChange[]): Promise<Item> {
-  let now = item;
-  for (const c of changes) {
-    if (c.fields || c.phase !== undefined) now = await call('items.update', { id: item.id, rev: now.rev, ...(c.fields ? { fields: c.fields } : {}), ...(c.phase !== undefined ? { phase: c.phase } : {}) });
-    if (c.detach) await call('label.detach', { itemId: item.id, labelId: c.detach });
-    if (c.attach) await call('label.attach', { itemId: item.id, labelId: c.attach });
-  }
-  return now;
-}
+export { writeChanges } from './move-undo';

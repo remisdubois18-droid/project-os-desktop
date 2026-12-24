@@ -119,6 +119,7 @@ export const REFUSED_WRITE_CAPABILITIES: ReadonlySet<string> = new Set([
   'items.create',
   'items.update',
   'items.transition',
+  'items.undoTransition',
   'items.delete',
   'items.restore',
   'items.setParent',

@@ -4,9 +4,10 @@
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../core/contracts/api';
 
-export type CallArgs<M extends ApiMethod> = undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>];
-/** Appel typé donné à un geste en plusieurs appels : `call`, ou l'appel d'un lot. */
-export type CallFn = <M extends ApiMethod>(method: M, ...args: CallArgs<M>) => Promise<ApiResult<M>>;
+export type Args<M extends ApiMethod> = undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>];
+
+/** Appel typé injecté dans un geste en plusieurs appels (`call`, ou l'appel d'un lot rendu par `withBatch`). */
+export type CallFn = <M extends ApiMethod>(method: M, ...args: Args<M>) => Promise<ApiResult<M>>;
 
 /**
  * Lot atomique (D-314) vu d'un geste « sans React » : exécute `fn` avec un appel qui écrit dans un lot, validé en entier si `fn` aboutit, annulé

@@ -6,6 +6,7 @@
  */
 import { useRef, useState } from 'react';
 import type { ButtonRecord } from '../../../core/contracts/api/automations';
+import type { LabelState } from '../../../core/contracts/api/labels';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { needsPreview, type ButtonSpec } from '../../../core/domain/automation-steps';
@@ -20,9 +21,10 @@ import { useAutomations, type PreviewState } from './views/use-automations';
 import type { ButtonContext } from './views/automation-run';
 import { BUTTON_NEW_CARD, BUTTON_PRESS, BUTTON_READ_ONLY, CARD_NONE, CARD_SECTION, runDone, runRefused, undoSentence } from './views/automation-messages';
 import './views/automation.css';
+import { boardHolds, labelledCards } from '../../../core/domain/project-boards';
 import { projectWritable } from '../../../core/domain/project-writable';
 
-export function CardAutomations({ item, def, projectId }: { item: Item; def: MethodDefinition; projectId: string }) {
+export function CardAutomations({ item, def, projectId, assignments }: { item: Item; def: MethodDefinition; projectId: string; assignments: LabelState['assignments'] }) {
   const type = def.objectTypes.find((t) => t.key === item.typeKey);
   const view = def.views.find((v) => v.kind === 'kanban' && v.typeKeys.includes(item.typeKey));
   const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
@@ -37,7 +39,9 @@ export function CardAutomations({ item, def, projectId }: { item: Item; def: Met
   const focusMessage = () => window.setTimeout(() => message.current?.focus(), 30);
   if (!applicable || ui.hidden || !ui.ready || ui.state === null) return null;
 
-  const buttons = ui.state.buttons.filter((b) => b.scope === 'card' && b.viewKey === view!.key && b.archivedAt === null);
+  // Boutons de tous les tableaux où est la carte, tableaux ajoutés au projet compris (D-606).
+  const boards = new Set(def.views.filter((v) => v.kind === 'kanban' && boardHolds(v, labelledCards(v, assignments))(item)).map((v) => v.key));
+  const buttons = ui.state.buttons.filter((b) => b.scope === 'card' && boards.has(b.viewKey) && b.archivedAt === null);
   const run = async (b: ButtonRecord, spec: ButtonSpec) => {
     setBusy(true);
     try {

@@ -12,6 +12,7 @@ import type { MethodDefinition, ViewDef } from '../../../../core/contracts/metho
 import { findType } from '../../../../core/domain/method-model';
 import { Button, Modal } from '../../../components/ui';
 import { call, runAtomically, toApiError, withBatch, type Atomic } from '../../../api/client';
+import { boardLabelOf } from '../../../../core/domain/project-boards';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 import { KanbanFromTemplateDialog, type FromTemplateOutcome } from './KanbanFromTemplateDialog';
 import type { TemplatesState } from './use-templates-state';
@@ -189,7 +190,7 @@ export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId
         projectId,
         { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries },
         title,
-        { viewKey: view.key, columnId: info.first ? null : open.columnKey },
+        { viewKey: view.key, columnId: info.first ? null : open.columnKey, labelId: boardLabelOf(view) },
       ),
       (res) => !!res.item && res.failures.every((f) => f.stage === 'place'),
     );

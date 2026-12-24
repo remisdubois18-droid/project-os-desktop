@@ -1,6 +1,6 @@
 /** Fenêtre de temps de la frise du tableau de bord (D-513) : semaines entières, aujourd'hui toujours dedans, bornes. */
 import { describe, expect, it } from 'vitest';
-import { friseWindow, frisePlace } from '../../src/renderer/features/projects/frise-window';
+import { axisMarks, friseWindow, frisePlace } from '../../src/renderer/features/projects/frise-window';
 
 const TODAY = '2026-12-23'; // mercredi
 
@@ -27,5 +27,27 @@ describe('frise du tableau de bord : fenêtre de temps', () => {
     expect(w.marks.length).toBeLessThanOrEqual(6 + 1);
     expect(frisePlace(w, '2020-01-01')).toBe(0);
     expect(frisePlace(w, '2031-01-01', true)).toBe(100);
+  });
+
+  describe.each(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'])('aucune date sous le mot « Aujourd’hui » (%s)', (today) => {
+    // Une date fait 45 px, à droite de son repère ; le mot, 84 px, est centré sur le sien. Fins : fenêtres de trois à treize semaines.
+    const windows = ['2026-12-30', '2027-01-20', '2027-03-01'].flatMap((due) => [today, '2026-11-01'].map((start) => friseWindow([{ start, due }], today)));
+
+    it.each([
+      ['wide', 437],
+      ['wide', 900],
+      ['tight', 240],
+      ['tight', 436],
+    ] as const)('frise %s de %i px', (size, px) => {
+      for (const w of windows) {
+        const now = (frisePlace(w, today) * px) / 100;
+        const shown = axisMarks(w, today, size);
+        expect(shown.length).toBeGreaterThan(0);
+        for (const m of shown) {
+          const left = (frisePlace(w, m) * px) / 100;
+          expect(left + 45 <= now - 42 || left >= now + 42).toBe(true);
+        }
+      }
+    });
   });
 });

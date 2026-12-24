@@ -89,7 +89,8 @@ describe('CAL-i : fichiers selon leur genre', () => {
     expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['survey_defs', 'survey_responses', 'progress_reports', 'analyses', 'mailsend_phrases', 'doc_review_circuits', 'doc_review_reviewers', 'board_status_choice', 'trash_purges']));
     // − 1 : `finance_capacities` (D-328 : la capacité est sur la fiche de la personne, propre au poste ; elle ne part plus avec le fichier).
     // + 3 : `board_column_looks`, `board_card_covers`, `board_views` (D-551, D-552 : la présentation du tableau part avec le fichier).
-    expect(tables).toHaveLength(64);
+    // + 1 : `board_extra` (D-606 : les tableaux ajoutés au projet partent avec le fichier).
+    expect(tables).toHaveLength(65);
     expect(tables.length).toBeLessThanOrEqual(128);
   });
 });

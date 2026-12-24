@@ -65,7 +65,7 @@ const MODULE_DIR: Record<string, string> = {
 };
 const BY_SERVICE: Record<string, string[]> = {
   core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
-  meetings: ['meetings.schedule', 'meetings.setAccess', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
+  meetings: ['meetings.schedule', 'meetings.setAccess', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.reorderAgenda', 'meetings.carryOver', 'meetings.repeat', 'meetings.updateFollowing', 'meetings.removeFollowing', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
   documents: ['documents.generate', 'documents.generateMerged', 'documents.importFile', 'documents.importVersion', 'documents.setArchived', 'documents.applyDivergence', 'documents.addFromLibrary', 'documents.copyTemplate', 'documents.associateTemplate', 'documents.dissociateTemplate', 'documents.setDeliverableTemplate'],
   imports: ['imports.execute', 'imports.revert', 'imports.recordDocuments', 'imports.mappings.save', 'imports.mappings.delete'],
   connectors: ['connectors.apply', 'connectors.run', 'connectors.mailPropose', 'connectors.mailSend'],
@@ -73,7 +73,7 @@ const BY_SERVICE: Record<string, string[]> = {
   recordings: ['recordings.extractActions'],
   communications: ['communications.copyStandard', 'communications.update', 'communications.archive'],
   checklist: ['checklist.toggle', 'checklist.rename', 'checklist.remove', 'checklist.move', 'checklist.renameList', 'checklist.removeList', 'checklist.moveList', 'checklist.setDetails', 'checklist.markConverted'],
-  board: ['board.createColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards', 'board.moveCards', 'board.sortColumn', 'board.copyColumn', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate', 'board.setStatusChoice', 'board.setColumnLook', 'board.setCover', 'board.saveView', 'board.removeView', 'board.setDefaultView'],
+  board: ['board.createColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards', 'board.moveCards', 'board.sortColumn', 'board.copyColumn', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate', 'board.setStatusChoice', 'board.setColumnLook', 'board.setCover', 'board.saveView', 'board.removeView', 'board.setDefaultView', 'board.addBoard', 'board.updateBoard', 'board.retireBoard', 'board.restoreBoard'],
   label: ['label.update', 'label.remove', 'label.attach', 'label.detach', 'label.setOnCards'],
   comment: ['comment.edit', 'comment.remove'],
   cardfile: ['cardfile.add', 'cardfile.remove'],
@@ -120,6 +120,8 @@ BY_SERVICE.core!.push('links.update');
 
 // BAO-2 (ajout seul) : `items.setParent` passe par `assertWritable` dans le service (`ItemService.setParent`).
 BY_SERVICE.core!.push('items.setParent');
+// D-605 (ajout seul) : `items.undoTransition` passe par `assertWritable` dans le service (`ItemService.undoTransition`).
+BY_SERVICE.core!.push('items.undoTransition');
 
 // D-333 (ajout seul) : `items.setProgress` passe par `assertWritable` dans le service (`ItemService.setProgress`).
 BY_SERVICE.core!.push('items.setProgress');

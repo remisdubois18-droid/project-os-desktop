@@ -308,6 +308,30 @@ export const boardsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'boards.0011_extra_boards',
+    description: 'Tableaux ajoutés à un projet, en plus de ceux de sa méthode (D-606). Une table neuve et vide',
+    up(db) {
+      db.exec(`
+        -- boards.0011_extra_boards : colonnes, places et réglages du tableau restent dans leurs tables, sous sa clé de vue (view_key).
+        -- Pas de clé étrangère vers l'étiquette : une étiquette disparue laisse un tableau vide, jamais un projet illisible.
+        CREATE TABLE board_extra (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          name TEXT NOT NULL,
+          type_keys TEXT NOT NULL,
+          label_id TEXT,
+          retired_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          UNIQUE (project_id, view_key)
+        );
+      `);
+    },
+  },
 ];
 
 /* ------------------------------------------------------------------------------------------------- boards.0004 */

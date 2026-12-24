@@ -73,7 +73,7 @@ export class BoardArchiveService {
   private board(projectId: string, viewKey: string, write: boolean): Board {
     const project = this.s.projects.get(projectId);
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses cartes ne s’archivent pas.');
-    const def = this.s.projects.methodOf(project);
+    const def = this.s.projects.boardMethodOf(project);
     const view = def.views.find((v) => v.key === viewKey && v.kind === 'kanban');
     if (!view) throw new PosError('NOT_FOUND', 'Ce tableau n’existe pas dans la méthode du projet.', { viewKey });
     if (write) {
@@ -100,13 +100,14 @@ export class BoardArchiveService {
     // Un projet sans vue Kanban ne masque rien (aucun chemin de restauration n'y existe).
     const noBoard = !def.views.some((v) => v.kind === 'kanban');
     const placed = new Map<string, string>();
+    const holds = view ? this.s.projects.boardHolds(project.id, view) : () => true;
     if (view) {
       for (const r of this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', project.id, view.key)) placed.set(r.item_id, r.column_id);
     }
     const cards: BoardArchivedCardRecord[] = noBoard
       ? []
       : rows
-          .filter((r) => !view || view.typeKeys.includes(r.type_key))
+          .filter((r) => holds({ id: r.item_id, typeKey: r.type_key }))
           .map((r) => ({ itemId: r.item_id, archivedAt: r.archived_at, archivedBy: r.archived_by, columnId: placed.get(r.item_id) ?? null }));
     return { projectId: project.id, viewKey: view?.key ?? null, cards, columns: noBoard ? [] : this.archivedColumns(project, view, def), intakeColumnId: noBoard || !view ? null : this.chosenIntake(project.id, view.key) };
   }
@@ -127,6 +128,7 @@ export class BoardArchiveService {
     for (const r of rows) {
       const v = def.views.find((x) => x.kind === 'kanban' && x.key === r.view_key);
       if (!v) continue;
+      const holds = this.s.projects.boardHolds(project.id, v);
       const cardIds = this.s.db
         .all<{ item_id: string; type_key: string }>(
           `SELECT p.item_id, i.type_key FROM board_placements p JOIN items i ON i.id = p.item_id
@@ -134,7 +136,7 @@ export class BoardArchiveService {
              AND NOT EXISTS (SELECT 1 FROM board_archived_cards a WHERE a.item_id = p.item_id) ORDER BY p.item_id`,
           project.id, r.view_key, r.column_id, project.id,
         )
-        .filter((c) => v.typeKeys.includes(c.type_key))
+        .filter((c) => holds({ id: c.item_id, typeKey: c.type_key }))
         .map((c) => c.item_id);
       out.push({ columnId: r.column_id, archivedAt: r.archived_at, archivedBy: r.archived_by, cardIds });
     }
@@ -148,7 +150,7 @@ export class BoardArchiveService {
     }
     const project = this.s.projects.get(projectId);
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses cartes ne s’archivent pas.');
-    return this.state(project, null, this.s.projects.methodOf(project));
+    return this.state(project, null, this.s.projects.boardMethodOf(project));
   }
 
   private isArchived(itemId: string): boolean {
@@ -242,9 +244,10 @@ export class BoardArchiveService {
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
     // l3-6 (D-293) : en mode « Oui », la colonne affichée suit la règle unique du noyau (la même que l'écran) ; sinon le rangement brut.
     const layout = statusLayout(this.s, b.project, b.view, b.def);
+    const holds = this.s.projects.boardHolds(b.project.id, b.view);
     const out: string[] = [];
     for (const i of this.s.db.all<{ id: string; type_key: string; state: string | null }>('SELECT id, type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
-      if (!b.view.typeKeys.includes(i.type_key) || gone.has(i.id)) continue;
+      if (!holds({ id: i.id, typeKey: i.type_key }) || gone.has(i.id)) continue;
       const at = effectivePlacement({ ...layout, raw: placed.get(i.id), state: i.state });
       if ((at !== undefined && ids.has(at) ? at : intake) === columnId) out.push(i.id);
     }
@@ -257,9 +260,10 @@ export class BoardArchiveService {
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
     // l3-6 (D-293) : en mode « Oui », une carte qui a une colonne-statut visible n'est pas « sans colonne » (`needsIntake`, règle du noyau).
     const layout = statusLayout(this.s, b.project, b.view, b.def);
+    const holds = this.s.projects.boardHolds(b.project.id, b.view);
     const out: string[] = [];
     for (const i of this.s.db.all<{ id: string; type_key: string; state: string | null }>('SELECT id, type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
-      if (!b.view.typeKeys.includes(i.type_key) || gone.has(i.id)) continue;
+      if (!holds({ id: i.id, typeKey: i.type_key }) || gone.has(i.id)) continue;
       if (needsIntake({ ...layout, raw: placed.get(i.id), state: i.state })) out.push(i.id);
     }
     return out.sort();

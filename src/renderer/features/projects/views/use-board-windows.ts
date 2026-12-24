@@ -28,6 +28,8 @@ export interface BoardWindows {
   /** Affichage du tableau et mesures (D-551, D-553). */
   display: boolean;
   flow: boolean;
+  /** Tableaux du projet (D-606). */
+  boards: boolean;
   /** Couleur, consigne et minimum d'une colonne. */
   lookFor: string | null;
   /** Fenêtre ouverte depuis le menu d'une carte (D-554). */
@@ -49,6 +51,7 @@ const CLOSED: BoardWindows = {
   bulk: null,
   display: false,
   flow: false,
+  boards: false,
   lookFor: null,
   card: null,
   insertAt: null,
