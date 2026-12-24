@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleField, roleValue } from '../domain/method-model';
+import { agendaMinutesLine } from './agenda-plan';
 import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../providers/assistants';
 import {
   AI_SUMMARY_SECTION_KEY,
@@ -262,7 +263,7 @@ const hasSection = (input: MinutesInput, kind: MinutesSectionConfig['kind']): bo
  * incertains » garde ses points incertains à leur place, avec cette mention ; avant, leur note manquait sans avertissement.
  */
 const pointHeading = (input: MinutesInput, p: AgendaPoint): string =>
-  `${input.agenda.indexOf(p) + 1}. ${p.title}${p.uncertain && !hasSection(input, 'uncertain') ? ' — point incertain' : ''}`;
+  `${input.agenda.indexOf(p) + 1}. ${p.title}${p.uncertain && !hasSection(input, 'uncertain') ? ' — point incertain' : ''}${p.outcome === 'postponed' ? ' — point reporté' : ''}`;
 
 const generalNotesBlock = (input: MinutesInput) => `Notes générales\n${indent(input.generalNotes)}`;
 
@@ -304,7 +305,7 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
     case 'participants':
       return participantsBody(input.participants);
     case 'agenda':
-      return agenda.map((p, i) => `${i + 1}. ${p.title}`).join('\n');
+      return agenda.map(agendaMinutesLine).join('\n');
     case 'facts': {
       const spoken = spokenClassification(input);
       const blocks = sessionBlocks(input, spoken, 'every');

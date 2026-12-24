@@ -149,6 +149,7 @@ export const HISTORY_KINDS = [
   'storage_file',
   'survey',
   'sync_point',
+  'team',
   'timesheet',
   'timesheet_remaining',
   'ui_template',

@@ -447,6 +447,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0023_stored_contents': 'b3679478007da1e215d28736835caec973a789ac6dad37f286d8eeecc1570568',
   'cardfiles.0002_contents': '064e7a1ed8fde2535b90ec86f59b3ab7df3be5babfaf1753f1e83ce13f0189de',
   'meetings.0013_contents': 'efb50cdb15f95e3179fd043ff419628d7f563ee5fb3555b8d4637d92649abc80',
+  // D-565 et D-566 : plan des points de l'ordre du jour et séries ; colonnes facultatives ajoutées, aucune lecture.
+  'meetings.0014_agenda_plan': '3387c345396e4d1310d9e09b535aa37786f18f93afcdc54a2a2838b5840f4eb0',
   // D-500 : déclencheurs des versions, des modèles et des fichiers d'origine des documents.
   'documents.0008_contents': '42546dd7a64336c0c7f32cf8568d59d298eba44d6b99222c7423d13fedcbbd3f',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
@@ -473,6 +475,8 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0018_messagerie_comptes': '502028971f0ac7df156569f9ac770614b8421f177506e3b888cf09bc4af8954e',
   // D-589 : réglages et trace du renvoi vers un outil ; tables créées vides, aucune lecture.
   'connectors.0019_renvoi_outils': '5cd257fcb6667dcb9338f85ff2b6eaa6c02b27b5bd4478b271f38e6bdb4d76ad',
+  // Équipe : membres, actes et invitations de ce poste (D-533).
+  'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
 };
 
 /**

@@ -351,7 +351,7 @@ sécurité, identifiant), puis **Créer le compte**. La boîte est lue **en lect
 défaut. Le mot de passe (d’application) est gardé dans le **coffre du poste** : si le coffre n’est pas disponible,
 l’application refuse de l’enregistrer et le dit, et **Tester** l’indique aussi.
 
-![Compte de messagerie : coffre indisponible, test refusé](images/m09-messagerie.webp)
+![Compte de messagerie : mot de passe gardé dans le coffre, test réussi](images/m09-messagerie.webp)
 
 **Messagerie d’envoi seul.** Pour envoyer par le relais de messagerie de votre organisation,
 sans boîte à lire, cochez **Envoi seul (relais de l’organisation, sans boîte à lire)** : les champs IMAP disparaissent ;
