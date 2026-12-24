@@ -3,91 +3,82 @@
  * calculée par un module (`<module>.<colonne>`, écarts EC-09, EC-16) ; sans colonnes configurées, les colonnes
  * calculées qui concernent les types de la vue s'ajoutent à la référence, au titre et au statut.
  *
+ * D-561 : on choisit des lignes, on les termine, on modifie une information dans sa case, on regroupe, on ajoute, sans ouvrir de fiche.
+ * Colonnes, regroupement et vues enregistrées appartiennent à la personne (`use-list-display.ts`), jamais à la méthode.
+ *
  * Copie partielle (`project.copy`, L5-3b) : aucun appel de colonne de module (leurs données ne sont pas rendues en
  * copie), compteur et liste vide parlent du périmètre, jamais d'une consigne de création.
  */
-import { memo, useMemo } from 'react';
-import type { Item, ModuleCell } from '../../../../core/contracts/entities';
-import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
-import { displayValue } from '../../../../core/domain/fields';
-import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
+import type { ViewDef } from '../../../../core/contracts/method';
+import { toIsoDate } from '../../../../core/domain/dates';
+import { availableColumns, groupList, weekEndOf, type ListGroup } from '../../../../core/domain/list-display';
+import { projectWritable } from '../../../../core/domain/project-writable';
+import type { ListDisplay } from '../../../../core/ui/layout';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
-import type { LabelRecord } from '../../../../core/domain/labels';
 import { MoreButton, useSlices } from '../../../components/slices';
-import { sameProps, useStableCallbacks } from '../../../components/stable-callbacks';
+import { useStableCallbacks } from '../../../components/stable-callbacks';
 import { plural } from '../../../components/text';
-import { EmptyState, ErrorBanner } from '../../../components/ui';
-import { Avatar } from '../../../components/Avatar';
-import { OverdueTag, overdueIds } from '../../../components/overdue';
+import { Button, EmptyState, ErrorBanner } from '../../../components/ui';
+import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
 import { useViewTableOptions } from '../projectNavAdapter';
-import { StateBadge } from '../StateBadge';
 import { typesOf } from './common';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_LIST } from './kanban-filter-messages';
 import { LIST_LABELS_HEADER } from './list-labels-messages';
-import { ListLabelsCell } from './ListLabelsCell';
-import { ModuleCellView, useModuleColumnValues } from './module-columns';
+import { useModuleColumnValues } from './module-columns';
 import { useViewFilter } from './use-shared-filter';
 import { ViewActions } from './view-actions';
 import { Sign } from '../../../components/icons';
+import { ListAdd } from '../tasks/ListAdd';
+import { ListBulkBar } from '../tasks/ListBulkBar';
+import type { CellEdit } from '../tasks/ListCellEditor';
+import { ListDisplayDialog } from '../tasks/ListDisplayDialog';
+import { ListRow } from '../tasks/ListRow';
+import { fieldPatch, selectionAfter } from '../tasks/list-edit';
+import { useListDisplay } from '../tasks/use-list-display';
+import { useTaskGestures } from '../tasks/use-task-gestures';
 
-interface ListRowProps {
-  item: Item;
-  def: MethodDefinition;
-  columns: readonly string[];
-  /** Valeurs des colonnes calculées par un module. */
-  cells: Readonly<Record<string, ModuleCell | undefined>>;
-  /** Colonne qui porte la mention « En retard » ; `null` : l'élément n'est pas en retard. */
-  lateColumn: string | null;
-  /** Étiquettes de l'élément ; `null` : la colonne n'est pas affichée. */
-  labels: readonly LabelRecord[] | null;
-  onOpen: (id: string) => void;
+const NO_GESTURES = {
+  open: (_id: string): void => undefined,
+  select: (_id: string, _on: boolean, _range: boolean): void => undefined,
+  check: (_item: Item, _done: boolean): void => undefined,
+  edit: (_id: string, _column: string): void => undefined,
+  save: async (_item: Item, _edit: CellEdit): Promise<boolean> => false,
+  done: (_refocus: boolean): void => undefined,
+};
+const DEFAULT_SORT = { key: 'ref', dir: 1 } as const;
+/** Une liste sans regroupement est un seul groupe sans en-tête. */
+const wholeList = (items: Item[]): ListGroup[] => [{ key: '', label: '', items, preset: null }];
+
+/** Flèches entre les cases d'une ligne et entre les lignes ; un champ de saisie garde les siennes. */
+function moveInTable(e: KeyboardEvent<HTMLTableElement>): void {
+  const from = e.target as HTMLElement;
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const cell = from.closest('td');
+  const row = cell?.closest('tr');
+  if (from.tagName !== 'BUTTON' || !cell || !row) return;
+  const target = (c: Element | undefined) => c?.querySelector<HTMLElement>('button.link-button, button.list-cell') ?? null;
+  const cells = [...row.cells];
+  const at = cells.indexOf(cell);
+  let next: HTMLElement | null = null;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    for (let c = at + step; c >= 0 && c < cells.length && !next; c += step) next = target(cells[c]);
+  } else {
+    const rows = [...e.currentTarget.querySelectorAll<HTMLTableRowElement>('tr[data-item-ref]')];
+    next = target(rows[rows.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)]?.cells[at]);
+  }
+  if (!next) return;
+  e.preventDefault();
+  next.focus();
 }
-
-/** Une ligne, redessinée seulement si ce qu'elle montre a changé (RCI-11). */
-const ListRow = memo(function ListRow({ item: i, def, columns, cells, lateColumn, labels, onOpen }: ListRowProps) {
-  const type = findType(def, i.typeKey);
-  const due = type?.roles?.due ? i.fields[type.roles.due] : undefined;
-  const plain = (c: string) => {
-    const field = type?.fields.find((f) => f.key === c);
-    const text = displayValue(field, i.fields[c]);
-    return field?.type === 'person' && text ? (
-      <span className="list-person">
-        <Avatar name={text} />
-        {text}
-      </span>
-    ) : (
-      text
-    );
-  };
-  return (
-    <tr data-item-ref={i.ref} className={lateColumn ? 'is-overdue' : undefined}>
-      {columns.map((c) => (
-        <td key={c}>
-          {c === 'ref' && <span className="ref">{i.ref}</span>}
-          {c === 'title' && (
-            <button type="button" className="link-button" onClick={() => onOpen(i.id)}>
-              {i.title}
-            </button>
-          )}
-          {c === 'state' && <StateBadge workflow={findWorkflow(def, i.typeKey)} state={i.state} />}
-          {c === lateColumn && <> <OverdueTag compact due={typeof due === 'string' ? due : undefined} /></>}
-          {c === 'phase' && (def.phases.find((p) => p.key === i.phase)?.label ?? '')}
-          {isModuleColumn(c) && <ModuleCellView cell={cells[c]} column={c} />}
-          {c !== 'ref' && c !== 'title' && c !== 'state' && c !== 'phase' && !isModuleColumn(c) && plain(c)}
-        </td>
-      ))}
-      {labels && <ListLabelsCell labels={labels} />}
-    </tr>
-  );
-}, sameProps<ListRowProps>);
-
-const NO_GESTURES = { open: (_id: string): void => undefined };
 
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -95,7 +86,9 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const types = typesOf(def, view.typeKeys);
   // Colonnes, libellés, filtre et tri : règle unique du noyau (`viewColumnKeys`, `viewColumn`, `viewRows`, P3-4),
   // partagée avec l'export des vues.
-  const columns = viewColumnKeys(def, view);
+  const saved = useListDisplay(ctx.project.id, view.key);
+  const chosen = saved.current?.columns ?? undefined;
+  const columns = useMemo(() => viewColumnKeys(def, view, chosen), [def, view, chosen]);
   // Copie : pas d'appel aux règles des modules — leurs données ne sont pas rendues en copie.
   const computed = useModuleColumnValues(
     ctx,
@@ -104,7 +97,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const cells = computed.data;
   // UI-10 : recherche, masquage et tri mémorisés pour la session — la liste filtrée est retrouvée à la
   // fermeture d'une fiche ou au retour sur le projet ; un tri devenu incompatible est remis à zéro et dit.
-  const { options, set: setOptions, resetNote } = useViewTableOptions(ctx.project.id, view.key, columns);
+  const { options, set: setOptions, resetNote } = useViewTableOptions(ctx.project.id, view.key, availableColumns(def, view));
   const { query, hideClosed, sort } = options;
   const setQuery = (q: string) => setOptions({ ...options, query: q });
   const setHideClosed = (h: boolean) => setOptions({ ...options, hideClosed: h });
@@ -132,8 +125,77 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const slices = useSlices();
   const sliceKey = `${ctx.project.id} ${view.key}`;
   const limit = slices.limitOf(sliceKey);
+  // Affichage de la personne : colonnes et regroupement se gardent ; tri et masquage restent ceux de la session (UI-10).
+  const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? 'none', sort, hideClosed };
+  const show = (next: ListDisplay) => {
+    saved.setCurrent(next);
+    if (next.hideClosed !== hideClosed || next.sort.key !== sort.key || next.sort.dir !== sort.dir) setOptions({ ...options, hideClosed: next.hideClosed, sort: next.sort });
+  };
+  const today = toIsoDate(new Date());
+  const labelList = labels.state?.labels;
+  const groups = useMemo(
+    () => (copy ? null : groupList({ def, view, items: rows, by: display.groupBy, today, weekEnd: weekEndOf(today), labels: labelList ?? [], labelsOf: labels.labelsOf })),
+    // `labels.state` suit chaque étiquette posée ; `labelsOf` change à chaque rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [copy, def, view, rows, display.groupBy, today, labels.state],
+  );
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [dialog, setDialog] = useState(false);
+  /** Groupe où l'on ajoute ; `''` : la liste entière. */
+  const [adding, setAdding] = useState<string | null>(null);
+
+  // Gestes sur les lignes : seulement dans un projet modifiable.
+  const writable = projectWritable(ctx.project);
+  const tasks = useTaskGestures(ctx.project.id, def);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const lastPicked = useRef<string | null>(null);
+  const chosenRows = useMemo(() => rows.filter((i) => picked.has(i.id)), [rows, picked]);
+  const [editing, setEditing] = useState<{ id: string; column: string } | null>(null);
+  const backTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (editing || !backTo.current) return;
+    document.querySelector<HTMLElement>(`[data-cell="${CSS.escape(backTo.current)}"]`)?.focus();
+    backTo.current = null;
+  }, [editing]);
+
   const [gestures, latest] = useStableCallbacks(NO_GESTURES);
-  latest.current = { open: (id) => ctx.openItem(id) };
+  latest.current = {
+    open: (id) => ctx.openItem(id),
+    select: (id, on, range) => {
+      setPicked(selectionAfter(picked, shownIds, id, on, lastPicked.current, range));
+      lastPicked.current = id;
+    },
+    check: (item, done) => void tasks.check([item], done),
+    edit: (id, column) => setEditing({ id, column }),
+    save: (item, { column, value }) => {
+      if (column === 'state') return tasks.status([item], String(value));
+      const label = `« ${viewColumn(def, view, column).label} » changé`;
+      return column === 'phase' ? tasks.values([item], () => ({ phase: (value as string | null) || null }), label) : tasks.values([item], fieldPatch(def, column, value === '' ? null : value), label);
+    },
+    done: (refocus) => {
+      backTo.current = refocus && editing ? `${editing.id} ${editing.column}` : null;
+      setEditing(null);
+    },
+  };
+  // Lignes montrées : les tranches comptent les lignes des groupes ouverts, dans l'ordre.
+  let room = limit;
+  let hidden = 0;
+  const shownGroups = (groups ?? wholeList(rows)).map((g) => {
+    if (folded.has(g.key)) return { ...g, shown: [] as Item[] };
+    const shown = g.items.slice(0, Math.max(0, room));
+    room -= shown.length;
+    hidden += g.items.length - shown.length;
+    return { ...g, shown };
+  });
+  const shownIds = shownGroups.flatMap((g) => g.shown.map((i) => i.id));
+  const width = columns.length + (showLabels ? 1 : 0);
+  const canAdd = writable && types.length > 0;
+  const addForm = (key: string, preset: NonNullable<ListGroup['preset']>) => adding === key && <ListAdd key={key} id="list-add-title" ctx={ctx} types={types} preset={preset} onClose={() => setAdding(null)} />;
+  const fold = (key: string) => {
+    const next = new Set(folded);
+    if (!next.delete(key)) next.add(key);
+    setFolded(next);
+  };
 
   return (
     <div className="view view-list" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
@@ -157,12 +219,20 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
               Masquer les éléments terminés ou annulés
             </label>
             <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
-            <ViewActions view={view} ctx={ctx} options={options} />
+            {!copy && (
+              <Button size="sm" aria-haspopup="dialog" onClick={() => setDialog(true)}>
+                Affichage…
+              </Button>
+            )}
+            <ViewActions view={view} ctx={ctx} options={chosen ? { ...options, columns: [...columns] } : options} />
           </span>
         }
       />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       {computed.error && <ErrorBanner error={computed.error} />}
+      {writable && chosenRows.length > 0 && <ListBulkBar def={def} items={chosenRows} all={ctx.items} labels={labelList ?? []} gestures={tasks} onClear={() => setPicked(new Set())} />}
+      {tasks.dialog}
+      {dialog && <ListDisplayDialog def={def} view={view} columns={columns} display={display} state={saved} withLabels={(labelList ?? []).length > 0} onChange={show} onReset={() => show({ columns: null, groupBy: 'none', sort: { ...DEFAULT_SORT }, hideClosed: false })} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
         copy ? (
           <EmptyState title={COPY_EMPTY_TITLE}>{COPY_EMPTY_DETAIL}</EmptyState>
@@ -177,11 +247,23 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         )
       ) : (
         <div className="table-wrap">
-          <table aria-label={view.label} className="table">
+          <table aria-label={view.label} className={`table${chosenRows.length > 0 ? ' is-choosing' : ''}`} onKeyDown={moveInTable}>
             <thead>
               <tr>
-                {columns.map((c) => (
+                {columns.map((c, at) => (
                   <th key={c} scope="col" aria-sort={sort.key === c ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+                    {at === 0 && writable && (
+                      <input
+                        type="checkbox"
+                        className="list-choose"
+                        aria-label="Choisir toutes les lignes"
+                        checked={chosenRows.length === rows.length}
+                        ref={(box) => {
+                          if (box) box.indeterminate = chosenRows.length > 0 && chosenRows.length < rows.length;
+                        }}
+                        onChange={(e) => setPicked(new Set(e.target.checked ? rows.map((i) => i.id) : []))}
+                      />
+                    )}
                     <button type="button" className="th-sort" onClick={() => toggleSort(c)} title={viewColumn(def, view, c).description}>
                       {viewColumn(def, view, c).label} {sort.key === c ? <Sign kind={sort.dir === 1 ? 'up' : 'down'} /> : null}
                     </button>
@@ -190,30 +272,62 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                 {showLabels && <th scope="col">{LIST_LABELS_HEADER}</th>}
               </tr>
             </thead>
-            <tbody>
-              {rows.slice(0, limit).map((i) => (
-                <ListRow
-                  key={i.id}
-                  item={i}
-                  def={def}
-                  columns={columns}
-                  cells={Object.fromEntries(columns.filter((c) => isModuleColumn(c)).map((c) => [c, cells?.[c]?.[i.id]]))}
-                  lateColumn={late.has(i.id) ? lateColumn : null}
-                  labels={showLabels ? labels.labelsOf(i.id) : null}
-                  onOpen={gestures.open}
-                />
-              ))}
-              {rows.length > limit && (
+            {shownGroups.map((g) => (
+              <tbody key={g.key}>
+                {groups && (
+                  <tr className="list-group">
+                    <th scope="rowgroup" colSpan={width}>
+                      <button type="button" className="list-group-name" aria-expanded={!folded.has(g.key)} onClick={() => fold(g.key)}>
+                        <Sign kind={folded.has(g.key) ? 'closed' : 'open'} /> {g.label} <span className="list-group-count">{g.items.length}</span>
+                      </button>
+                      {canAdd && g.preset && (
+                        <Button size="sm" variant="ghost" aria-label={`Ajouter dans ${g.label}`} onClick={() => setAdding(g.key)}>
+                          Ajouter
+                        </Button>
+                      )}
+                      {canAdd && g.preset && addForm(g.key, g.preset)}
+                    </th>
+                  </tr>
+                )}
+                {g.shown.map((i) => (
+                  <ListRow
+                    key={i.id}
+                    item={i}
+                    def={def}
+                    columns={columns}
+                    cells={Object.fromEntries(columns.filter((c) => isModuleColumn(c)).map((c) => [c, cells?.[c]?.[i.id]]))}
+                    lateColumn={late.has(i.id) ? lateColumn : null}
+                    labels={showLabels ? labels.labelsOf(i.id) : null}
+                    writable={writable}
+                    selected={picked.has(i.id)}
+                    editing={editing?.id === i.id ? editing.column : null}
+                    onOpen={gestures.open}
+                    onSelect={gestures.select}
+                    onCheck={gestures.check}
+                    onEdit={gestures.edit}
+                    onSave={gestures.save}
+                    onDone={gestures.done}
+                  />
+                ))}
+              </tbody>
+            ))}
+            {hidden > 0 && (
+              <tbody>
                 <tr>
-                  <td colSpan={columns.length + (showLabels ? 1 : 0)}>
-                    <MoreButton what="lignes" rest={rows.length - limit} onMore={() => slices.more(sliceKey)} />
+                  <td colSpan={width}>
+                    <MoreButton what="lignes" rest={hidden} onMore={() => slices.more(sliceKey)} />
                   </td>
                 </tr>
-              )}
-            </tbody>
+              </tbody>
+            )}
           </table>
         </div>
       )}
+      {canAdd && !groups && (adding === '' ? addForm('', {}) : (
+        <Button size="sm" variant="ghost" className="list-add-open" onClick={() => setAdding('')}>
+          Ajouter une ligne
+        </Button>
+      ))}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import type { Item, ModuleCell, ModuleColumnValues } from '../contracts/entities
 import type { MethodDefinition, ViewDef } from '../contracts/method';
 import { displayValue } from './fields';
 import { findType, findWorkflow, stateCategory } from './method-model';
+import { chosenColumns } from './list-display';
 import { isModuleColumn, moduleColumnsFor } from './view-columns';
 
 /** Options d'affichage d'une vue : recherche, masquage des éléments terminés ou annulés, tri. */
@@ -16,6 +17,8 @@ export interface ViewTableOptions {
   query: string;
   hideClosed: boolean;
   sort: { key: string; dir: 1 | -1 };
+  /** Colonnes choisies par la personne (D-561) ; absent : celles de la méthode. */
+  columns?: string[] | undefined;
 }
 
 export const DEFAULT_VIEW_TABLE_OPTIONS: ViewTableOptions = Object.freeze({
@@ -60,9 +63,9 @@ export function compareCells(a: ModuleCell | undefined, b: ModuleCell | undefine
   return String(va).localeCompare(String(vb), 'fr', { numeric: true });
 }
 
-/** Colonnes de la vue : celles configurées, sinon référence, titre, statut et colonnes calculées de ses types. */
-export function viewColumnKeys(def: MethodDefinition, view: ViewDef): string[] {
-  return view.columns ?? ['ref', 'title', 'state', ...moduleColumnsFor(def, view.typeKeys).map((c) => c.key)];
+/** Colonnes de la vue : celles choisies par la personne, sinon celles configurées, sinon référence, titre, statut et colonnes calculées de ses types. */
+export function viewColumnKeys(def: MethodDefinition, view: ViewDef, chosen?: readonly string[]): string[] {
+  return chosenColumns(def, view, chosen) ?? view.columns ?? ['ref', 'title', 'state', ...moduleColumnsFor(def, view.typeKeys).map((c) => c.key)];
 }
 
 /** Libellé d'une colonne, tel qu'affiché en en-tête. */
@@ -132,7 +135,7 @@ export function viewCellText(def: MethodDefinition, item: Item, key: string, cel
 
 /** Table complète d'une vue (export) : colonnes et lignes dans l'ordre affiché. */
 export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined): ViewTable {
-  const keys = viewColumnKeys(def, view);
+  const keys = viewColumnKeys(def, view, options.columns);
   return {
     columns: keys.map((k) => viewColumn(def, view, k)),
     rows: viewRows(def, view, items, options, cells).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => viewCellText(def, i, k, cells)) })),

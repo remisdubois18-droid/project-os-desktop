@@ -30,7 +30,7 @@ import { DUE_EVERY, DUE_PAUSE, DUE_REPEAT_LABEL, DUE_RESUME, DUE_SAVE, DUE_SECTI
 import { REPEAT_MODE_BUTTON, REPEAT_MODE_HELP_CALENDAR, REPEAT_MODE_HELP_WORKDAY } from '../views/automation-repeat-messages';
 import { loadDueDays, useAutomations, type AutomationsUi } from '../views/use-automations';
 import '../views/automation.css';
-import { subscribeStatusReached } from './status-events';
+import { claimRepeat, subscribeStatusReached } from './status-events';
 import { advanceStatus, undoStatus, type StatusNote } from './status-repeat-screen';
 import { STATUS_CREATE_NEXT, STATUS_ELSEWHERE, STATUS_HELP, STATUS_HELP_TOGGLE, STATUS_NEEDS_DATE, STATUS_OFFER, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_READ_ONLY } from './status-repeat-messages';
 
@@ -280,7 +280,10 @@ export function StatusRepeatSection({ item, def, projectId }: { item: Item; def:
     [item.id, item.typeKey],
   );
 
-  if (!applicable || ui.hidden || !ui.ready || ui.state === null) return null;
+  const shown = applicable && !ui.hidden && ui.ready && ui.state !== null;
+  useEffect(() => (shown ? claimRepeat(item.id) : undefined), [shown, item.id]);
+
+  if (!shown || ui.state === null) return null;
   const undo = async () => {
     const info = note?.undo;
     if (!info) return;

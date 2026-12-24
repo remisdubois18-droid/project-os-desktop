@@ -114,7 +114,7 @@ test('mandat-l3-3 : quatre mesures distinctes au tableau de bord — 50 % des ac
   const section = dialog.getByTestId('wbs-section');
   await section.getByTestId('wbs-add-title').fill('Préparer le jeu d’essai');
   await section.getByTestId('wbs-add').click();
-  await expect(page.getByRole('heading', { name: /Préparer le jeu d’essai/ })).toBeVisible();
+  await expect(section.locator('.task-line').filter({ hasText: 'Préparer le jeu d’essai' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Tableau de bord');

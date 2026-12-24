@@ -73,7 +73,7 @@ Sous le titre, une ligne donne le **statut** et les changements possibles. Si l�
 motif écrit à ce moment-là et dit depuis quand. Viennent ensuite les informations courtes, chacune dans une case : responsable,
 échéance (avec les jours de retard), priorité, début, étape, étiquettes. Changez une valeur directement dans sa case. La barre de mise en forme de la description apparaît quand vous
 écrivez dedans. Dans la colonne de droite, les gestes plus rares (copier l’élément, le garder comme modèle, ajouter un
-sous-élément, automatismes, répétition) sont sous **Plus d’options**. À la création, rien n’est enregistré avant **Créer** ;
+sous-élément, automatismes) sont sous **Plus d’options**. À la création, rien n’est enregistré avant **Créer** ;
 sous un **Créer** grisé, la raison est écrite (« Donnez un titre »). Après **Supprimer**, la notification propose
 **Annuler** (pendant au moins 10 secondes) et **Voir les éléments supprimés** ; le lien **Corbeille du projet**, sous le
 menu du projet, y mène aussi.
@@ -113,8 +113,30 @@ temps, l'annulation ne force rien et dit pourquoi. Pour changer l'ordre de deux 
 Kanban : c'est **le même ordre** (monter une carte dans le Kanban la monte aussi dans l'arbre).
 
 **Dans la fiche**, la section **Découpage** donne le parent (à choisir parmi les éléments du projet, ou « aucun »), la
-liste des sous-éléments, et **Ajouter un sous-élément** : saisissez un titre, l'élément est créé sous celui-ci et sa
-fiche s'ouvre.
+liste des sous-éléments et leur avancement. Chaque sous-élément montre son statut, son échéance et sa personne ; la case ronde
+le termine, son titre ouvre sa fiche. **Ajouter un sous-élément** : saisissez un titre puis Entrée, et continuez avec le
+suivant. Une liste collée crée un sous-élément par ligne (50 au plus).
+
+La section **Dépendances** dit ce que l'élément **attend** et ce qu'il **bloque**. Choisissez « Attend », « Bloque » ou
+« Reliée à », cherchez l'autre élément par son titre ou sa référence, puis Entrée. La croix retire le lien ; « Annuler » le
+remet. Ce sont les mêmes dépendances que dans le Planning.
+
+### Travailler dans la liste
+
+Dans un projet modifiable, la vue **Liste** se remplit et se corrige sans ouvrir de fiche.
+
+- **Terminer** : cochez la case ronde devant le titre. « Annuler » rend le statut d'avant.
+- **Modifier une information** : cliquez dans sa case. Un choix s'enregistre aussitôt, une date ou un texte avec Entrée ou en
+  quittant la case. Échap garde l'ancienne valeur. Au clavier, les flèches passent d'une case à l'autre depuis le titre.
+- **Choisir plusieurs lignes** : une case à cocher paraît à gauche au survol ; Majuscule prend toutes les lignes entre deux
+  clics. Une barre propose alors le statut, le responsable, l'échéance (nouvelle date, ou décaler d'un nombre de jours) et
+  « Autres gestes » : étiquette, autre information, étape, parent, corbeille. Les lignes que le geste ne peut pas changer
+  sont nommées, avec la raison. Un seul « Annuler » défait tout le geste.
+- **Ajouter une ligne** : sous la liste, un titre et Entrée. Dans un groupe, « Ajouter » donne à la nouvelle ligne la
+  personne, la priorité ou l'étiquette de ce groupe.
+- **Affichage…** : regroupez les lignes (par statut, échéance, personne, étape, étiquette…), choisissez les colonnes et leur
+  ordre, et gardez cet affichage sous un nom. Ces choix sont les vôtres : ils ne changent ni la méthode ni le projet. L'export
+  reprend les colonnes affichées.
 
 **Cumuls** (calculés à l'affichage, jamais écrits dans les champs) :
 - **charge** : somme des sous-éléments, dans l'unité de la méthode ; la valeur propre du parent est rappelée à côté

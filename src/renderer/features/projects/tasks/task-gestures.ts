@@ -1,0 +1,211 @@
+/**
+ * Gestes sur une ou plusieurs tâches, hors de leur fiche (D-560, D-561, UC-16) : changer une information, un statut, une étiquette, le
+ * parent, supprimer. Sans React ; l'écran passe `withBatch`. Un geste s'écrit en entier ou pas du tout, dans un lot (D-314) ; les éléments
+ * que le geste ne peut pas toucher sont laissés de côté **avant** d'écrire, et la raison est rendue. « Annuler » relit chaque élément et ne
+ * remet que ce qui porte encore la valeur écrite.
+ */
+import type { FieldValue, Item, TransitionOption } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
+import type { Atomic, CallFn } from '../../../api/atomic';
+
+export interface Skipped {
+  ref: string;
+  why: string;
+}
+
+/** Ce qui a été écrit, et de quoi le défaire. */
+export interface GestureResult {
+  changed: Item[];
+  skipped: Skipped[];
+  undo: TaskUndo | null;
+}
+
+/** Valeurs d'un élément qu'un geste change : des champs, l'étape. */
+export interface TaskPatch {
+  fields?: Record<string, FieldValue>;
+  phase?: string | null;
+}
+
+export type TaskUndo =
+  | { kind: 'values'; rows: { id: string; ref: string; before: TaskPatch; after: TaskPatch }[] }
+  | { kind: 'status'; rows: { id: string; ref: string; from: string; to: string }[] }
+  | { kind: 'parent'; rows: { id: string; ref: string; before: string | null; after: string | null }[] }
+  | { kind: 'deleted'; rows: { id: string; ref: string }[] }
+  | { kind: 'label'; projectId: string; labelId: string; ids: string[]; attached: boolean };
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const NO_CHANGE = 'a déjà cette valeur';
+export const CHANGED_SINCE = 'a changé depuis';
+
+/** Écrit `patchOf(élément)` sur chaque élément ; `null` ou une valeur déjà en place : l'élément n'est pas touché. */
+export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[], patchOf: (item: Item) => TaskPatch | { why: string }): Promise<GestureResult> {
+  return atomic(async (call) => {
+    const changed: Item[] = [];
+    const skipped: Skipped[] = [];
+    const rows: Extract<TaskUndo, { kind: 'values' }>['rows'] = [];
+    for (const { id } of items) {
+      const item = await call('items.get', { id });
+      const wanted = patchOf(item);
+      if ('why' in wanted) {
+        skipped.push({ ref: item.ref, why: wanted.why });
+        continue;
+      }
+      const fields = Object.fromEntries(Object.entries(wanted.fields ?? {}).filter(([k, v]) => !same(item.fields[k], v)));
+      const after: TaskPatch = { ...(Object.keys(fields).length > 0 ? { fields } : {}), ...(wanted.phase !== undefined && !same(item.phase, wanted.phase) ? { phase: wanted.phase } : {}) };
+      if (Object.keys(after).length === 0) {
+        skipped.push({ ref: item.ref, why: NO_CHANGE });
+        continue;
+      }
+      const before: TaskPatch = {
+        ...(after.fields ? { fields: Object.fromEntries(Object.keys(after.fields).map((k) => [k, item.fields[k] ?? null])) } : {}),
+        ...(after.phase !== undefined ? { phase: item.phase ?? null } : {}),
+      };
+      changed.push(await call('items.update', { id, rev: item.rev, ...after }));
+      rows.push({ id, ref: item.ref, before, after });
+    }
+    return { changed, skipped, undo: rows.length > 0 ? { kind: 'values', rows } : null };
+  });
+}
+
+/** Un statut demande un motif : rien n'est écrit, l'écran le demande puis recommence avec lui. */
+export interface NeedsComment {
+  needsComment: string[];
+}
+
+const reasonOf = (o: TransitionOption | undefined): string => (o ? o.reasons.join(' ') || 'conditions non remplies' : 'ce passage n’est pas prévu par la méthode');
+
+/** Statut choisi par son mot : deux types peuvent avoir le même mot avec des clés à eux. */
+export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition, items: readonly Item[], target: (item: Item, options: readonly TransitionOption[]) => string | null, comment?: string): Promise<GestureResult | NeedsComment> {
+  const waiting: string[] = [];
+  const stop = new Error('motif demandé');
+  try {
+    return await atomic(async (call) => {
+      const changed: Item[] = [];
+      const skipped: Skipped[] = [];
+      const rows: Extract<TaskUndo, { kind: 'status' }>['rows'] = [];
+      for (const { id } of items) {
+        const item = await call('items.get', { id });
+        const options = findWorkflow(def, item.typeKey) ? await call('items.availableTransitions', { id }) : [];
+        const to = target(item, options);
+        if (to === null || to === item.state) {
+          skipped.push({ ref: item.ref, why: to === null ? 'ce passage n’est pas prévu par la méthode' : NO_CHANGE });
+          continue;
+        }
+        const option = options.find((o) => o.to === to);
+        if (!option?.allowed) {
+          skipped.push({ ref: item.ref, why: reasonOf(option) });
+          continue;
+        }
+        if (option.commentRequired && !comment) {
+          waiting.push(item.ref);
+          continue;
+        }
+        changed.push(await call('items.transition', { id, rev: item.rev, to, ...(comment ? { comment } : {}) }));
+        rows.push({ id, ref: item.ref, from: item.state!, to });
+      }
+      if (waiting.length > 0) throw stop;
+      return { changed, skipped, undo: rows.length > 0 ? { kind: 'status', rows } : null };
+    });
+  } catch (e) {
+    if (e === stop) return { needsComment: waiting };
+    throw e;
+  }
+}
+
+/** Clé du statut qui porte ce mot pour le type de l'élément ; `null` : ce type ne l'a pas. */
+export const stateByLabel = (def: MethodDefinition, label: string) => (item: Item): string | null => findWorkflow(def, item.typeKey)?.states.find((s) => s.label === label)?.key ?? null;
+
+/**
+ * Statut atteint quand on coche (« terminé ») ou décoche une tâche. Coché : un passage permis vers un statut terminé, sinon le premier prévu
+ * (sa raison est dite). Décoché : le statut de départ s'il est atteignable, sinon le premier statut ouvert.
+ */
+export function doneTarget(def: MethodDefinition, item: Item, options: readonly TransitionOption[], done: boolean): string | null {
+  const flow = findWorkflow(def, item.typeKey);
+  const category = (key: string) => findState(flow, key)?.category;
+  if (done) {
+    const ends = options.filter((o) => category(o.to) === 'done');
+    return (ends.find((o) => o.allowed && !o.commentRequired) ?? ends.find((o) => o.allowed) ?? ends[0])?.to ?? null;
+  }
+  const open = options.filter((o) => category(o.to) === 'todo' || (category(o.to) === 'active' && !findState(flow, o.to)?.blocked));
+  return (open.find((o) => o.to === flow?.initial && o.allowed) ?? open.find((o) => o.allowed) ?? open[0])?.to ?? null;
+}
+
+/** La case « terminée » a un sens pour cet élément : son type a des statuts, dont un qui termine. */
+export const canCheck = (def: MethodDefinition, item: Pick<Item, 'typeKey'>): boolean => !!findWorkflow(def, item.typeKey)?.states.some((s) => s.category === 'done');
+export const isChecked = (def: MethodDefinition, item: Pick<Item, 'typeKey' | 'state'>): boolean => findState(findWorkflow(def, item.typeKey), item.state)?.category === 'done';
+
+export async function changeParent(atomic: Atomic<CallFn>, items: readonly Item[], parentId: string | null): Promise<GestureResult> {
+  return atomic(async (call) => {
+    const changed: Item[] = [];
+    const skipped: Skipped[] = [];
+    const rows: Extract<TaskUndo, { kind: 'parent' }>['rows'] = [];
+    for (const { id } of items) {
+      const item = await call('items.get', { id });
+      if (id === parentId || (item.parentId ?? null) === parentId) {
+        skipped.push({ ref: item.ref, why: id === parentId ? 'est le parent choisi' : NO_CHANGE });
+        continue;
+      }
+      changed.push(await call('items.setParent', { id, parentId }));
+      rows.push({ id, ref: item.ref, before: item.parentId ?? null, after: parentId });
+    }
+    return { changed, skipped, undo: rows.length > 0 ? { kind: 'parent', rows } : null };
+  });
+}
+
+export async function deleteItems(atomic: Atomic<CallFn>, items: readonly Item[]): Promise<GestureResult> {
+  return atomic(async (call) => {
+    const changed: Item[] = [];
+    for (const { id } of items) {
+      const item = await call('items.get', { id });
+      changed.push(await call('items.delete', { id, rev: item.rev }));
+    }
+    return { changed, skipped: [], undo: { kind: 'deleted', rows: changed.map((i) => ({ id: i.id, ref: i.ref })) } };
+  });
+}
+
+/** Le type de l'élément a cette information, et elle se saisit (une formule se calcule). */
+export const typeHasField = (def: MethodDefinition, item: Item, key: string): boolean => !!findType(def, item.typeKey)?.fields.some((f) => f.key === key && !f.formula);
+
+/** Défait un geste, dans un lot. Rend ce qui n'a pas pu l'être, avec la raison. */
+export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promise<{ restored: number; skipped: Skipped[] }> {
+  return atomic(async (call) => {
+    if (undo.kind === 'label') {
+      const r = await call('label.setOnCards', { projectId: undo.projectId, labelId: undo.labelId, itemIds: undo.ids, attached: !undo.attached });
+      return { restored: r.changedIds.length, skipped: [] };
+    }
+    let restored = 0;
+    const skipped: Skipped[] = [];
+    // À rebours : un parent déplacé puis son enfant se défont dans l'autre sens.
+    for (const row of [...undo.rows].reverse()) {
+      const item = await call('items.get', { id: row.id });
+      const keep = (why: string) => void skipped.push({ ref: row.ref, why });
+      if (undo.kind === 'deleted') {
+        if (!item.deletedAt) keep('est déjà restauré');
+        else await call('items.restore', { id: item.id, rev: item.rev }).then(() => (restored += 1));
+        continue;
+      }
+      if (item.deletedAt) {
+        keep('est dans la corbeille');
+        continue;
+      }
+      if (undo.kind === 'values') {
+        const { before, after } = row as (typeof undo.rows)[number];
+        const intact = Object.entries(after.fields ?? {}).every(([k, v]) => same(item.fields[k], v)) && (after.phase === undefined || same(item.phase, after.phase));
+        if (!intact) keep(CHANGED_SINCE);
+        else await call('items.update', { id: item.id, rev: item.rev, ...before }).then(() => (restored += 1));
+      } else if (undo.kind === 'parent') {
+        const { before, after } = row as (typeof undo.rows)[number];
+        if ((item.parentId ?? null) !== after) keep(CHANGED_SINCE);
+        else await call('items.setParent', { id: item.id, parentId: before }).then(() => (restored += 1));
+      } else {
+        const { from, to } = row as (typeof undo.rows)[number];
+        const back = item.state === to ? (await call('items.availableTransitions', { id: item.id })).find((o) => o.to === from) : undefined;
+        if (item.state !== to) keep(CHANGED_SINCE);
+        else if (!back?.allowed) keep(reasonOf(back));
+        else await call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }).then(() => (restored += 1));
+      }
+    }
+    return { restored, skipped };
+  });
+}

@@ -73,7 +73,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const items = shown ? listed.filter((i) => shown.has(i.id)) : listed;
   if (shown && items.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à exporter.');
   // Valeurs des colonnes calculées affichées, et de la colonne de tri si elle est calculée.
-  const keys = [...new Set([...viewColumnKeys(def, view), options.sort.key].filter(isModuleColumn))];
+  const keys = [...new Set([...viewColumnKeys(def, view, options.columns), options.sort.key].filter(isModuleColumn))];
   const cells: ModuleColumnValues = {};
   for (let i = 0; i < keys.length; i += COLUMN_BATCH) {
     Object.assign(cells, await ctx.app.call('projects.columnValues', { projectId: p.projectId, keys: keys.slice(i, i + COLUMN_BATCH) }));
