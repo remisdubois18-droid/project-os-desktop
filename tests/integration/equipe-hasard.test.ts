@@ -5,6 +5,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import type { TeamScope } from '../../src/core/contracts/team';
+import { timeScopeOf } from '../../src/backend/modules/team/changes/time-scope';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { hasard, type Hasard } from '../helpers/hasard';
 import { echanger, etat, ouvrirPoste, suivre, type Envoi, type Poste } from '../helpers/postes';
 
@@ -50,13 +52,30 @@ const GESTES_POSSIBLES: readonly [number, string, Geste][] = [
   [4, 'placer', (p, h, projet) => appel(p, 'board.placeCard', { itemId: fiche(p, h, projet)!.id, viewKey: 'kanban', columnId: un<{ id: string }>(p, h, 'SELECT id FROM board_columns WHERE project_id = ? ORDER BY id', projet)!.id })],
   [2, 'renommer le projet', (p, h, projet) => appel(p, 'projects.update', { id: projet, rev: p.s.projects.get(projet).rev, name: `Projet ${h.nombre(100)}` })],
 ];
-const TOTAL = GESTES_POSSIBLES.reduce((n, [poids]) => n + poids, 0);
+
+/** D-539 : temps, visas et affectations, mêlés aux gestes d'au-dessus (éléments effacés pour de bon, projets renommés) dans une autre portée. */
+const LUNDIS = ['2026-11-09', '2026-11-16', '2026-11-23'] as const;
+const plus = (jour: string, n: number): string => new Date(Date.parse(`${jour}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const personne = (p: Poste, h: Hasard): string => un<{ id: string }>(p, h, 'SELECT id FROM people ORDER BY id')!.id;
+const periode = (p: Poste, h: Hasard, projectId: string) => {
+  const start = h.parmi(LUNDIS)!;
+  return { projectId, personId: personne(p, h), start, end: plus(start, 6) };
+};
+const GESTES_DE_TEMPS: readonly [number, string, Geste][] = [
+  [30, 'saisir un temps', (p, h, projet) => appel(p, 'timesheets.setFor', { projectId: projet, personId: personne(p, h), entries: [{ itemId: fiche(p, h, projet)!.id, day: plus(h.parmi(LUNDIS)!, h.nombre(5)), quantity: h.parmi([null, 0.5, 1, 1.5])! }] })],
+  [14, 'viser', (p, h, projet) => appel(p, 'timesheets.approve', periode(p, h, projet))],
+  [5, 'ôter un visa', (p, h, projet) => { const v = un<{ person_id: string; period_start: string; period_end: string }>(p, h, 'SELECT person_id, period_start, period_end FROM timesheets_visas WHERE project_id = ? ORDER BY person_id, period_start', projet)!; return appel(p, 'timesheets.unapprove', { projectId: projet, personId: v.person_id, start: v.period_start, end: v.period_end }); }],
+  [5, 'refuser une période', (p, h, projet) => appel(p, 'timesheets.refuse', { ...periode(p, h, projet), reason: `Motif ${h.nombre(50)}` })],
+  [2, 'régler les visas', (p, h, projet) => appel(p, 'timesheets.setReviewSettings', { projectId: projet, mode: h.nombre(4) === 0 ? 'none' : 'visa', period: 'week' })],
+  [6, 'affecter', (p, h, projet) => appel(p, 'resources.assign', { projectId: projet, itemId: fiche(p, h, projet)!.id, parts: h.nombre(4) === 0 ? [] : [{ personId: personne(p, h), percent: 10 * (1 + h.nombre(10)) }] })],
+  [4, 'reste à faire', (p, h, projet) => appel(p, 'timesheets.setRemaining', { projectId: projet, itemId: fiche(p, h, projet)!.id, remaining: h.parmi([null, 2, 5])! })],
+];
 
 const faits = new Map<string, number>();
 const refus = new Map<string, string>();
-async function geste(p: Poste, h: Hasard, projet: string): Promise<void> {
-  let n = h.nombre(TOTAL);
-  const [, nom, faire] = GESTES_POSSIBLES.find(([poids]) => (n -= poids) < 0)!;
+async function geste(p: Poste, h: Hasard, projet: string, possibles: readonly [number, string, Geste][]): Promise<void> {
+  let n = h.nombre(possibles.reduce((t, [poids]) => t + poids, 0));
+  const [, nom, faire] = possibles.find(([poids]) => (n -= poids) < 0)!;
   try {
     await faire(p, h, projet);
     faits.set(nom, (faits.get(nom) ?? 0) + 1);
@@ -75,13 +94,21 @@ function verifier(p: Poste, scope: TeamScope): void {
 }
 
 describe('trois postes au hasard', () => {
-  it.each(GRAINES)('graine %i : le même état partout, et chez qui arrive après', async (graine) => {
+  it.each(GRAINES.flatMap((g) => [[g, ''], [g, ', avec des temps et des visas']] as const))('graine %i%s : le même état partout, et chez qui arrive après', async (graine, avec) => {
+    const possibles = avec ? [...GESTES_POSSIBLES, ...GESTES_DE_TEMPS] : GESTES_POSSIBLES;
     const h = hasard(graine);
     const postes = await Promise.all(['Ana', 'Bao', 'Cleo'].map((n) => ouvrirPoste(n)));
     ouverts.push(...postes);
     const [a] = postes as [Poste, Poste, Poste];
-    const projet = (await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: graine % 2 === 0 ? 'builtin.simple' : 'builtin.phases' })).id;
+    if (avec) await a.app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+    const projet = (await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: avec ? 'exemple.simple_pilotage' : graine % 2 === 0 ? 'builtin.simple' : 'builtin.phases' })).id;
     for (let i = 0; i < 6; i++) await a.app.call('items.create', { projectId: projet, typeKey: 'action', title: `Départ ${i}` });
+    if (avec) {
+      for (const name of ['Marie', 'Noé']) await a.app.call('people.add', { name });
+      const { id: itemId } = a.s.db.get<{ id: string }>('SELECT id FROM items WHERE project_id = ?', projet)!;
+      for (const { id: personId } of a.s.db.all<{ id: string }>('SELECT id FROM people')) await a.app.call('timesheets.setFor', { projectId: projet, personId, entries: LUNDIS.map((day) => ({ itemId, day, quantity: 1 })) });
+      await a.app.call('timesheets.setReviewSettings', { projectId: projet, mode: 'visa', period: 'week' });
+    }
     const scope = a.changes.shareProject(projet);
     suivre(postes.slice(1), scope);
     const tout: Envoi[] = [];
@@ -96,7 +123,7 @@ describe('trois postes au hasard', () => {
 
     for (let i = 0; i < GESTES; i++) {
       const p = h.parmi(postes)!;
-      await geste(p, h, projet);
+      await geste(p, h, projet, possibles);
       if (h.nombre(4) === 0) envoyer(p);
       if (h.nombre(4) === 0) {
         // Une partie seulement, dans le désordre, avec des lots déjà reçus.
@@ -120,9 +147,11 @@ describe('trois postes au hasard', () => {
     tard.changes.follow(scope);
     tard.recevoir(h.melanger(tout));
 
-    const reference = etat(a, scope);
+    const tel = (p: Poste): Record<string, unknown[]> => ({ ...etat(p, scope), ...(avec ? etat(p, timeScopeOf(scope as Parameters<typeof timeScopeOf>[0])) : {}) });
+    const reference = tel(a);
     for (const p of [...postes, tard]) verifier(p, scope);
-    for (const p of [...postes.slice(1), tard]) expect(etat(p, scope), `${p.nom}, graine ${graine}`).toEqual(reference);
+    for (const p of [...postes.slice(1), tard]) expect(tel(p), `${p.nom}, graine ${graine}`).toEqual(reference);
+    if (avec) for (const t of ['timesheets_entries', 'timesheets_visas', 'resources_assignments']) expect(reference[t]?.length ?? 0, t).toBeGreaterThan(0);
     const deCote = a.s.db.all<{ reason: string; n: number }>('SELECT reason, count(*) AS n FROM team_aside GROUP BY reason');
     const desaccords = a.s.db.all<{ tbl: string; cell: string; n: number }>('SELECT tbl, cell, count(*) AS n FROM team_conflicts GROUP BY tbl, cell');
     if (process.env.EQUIPE_GESTES) process.stderr.write(`${JSON.stringify({ deCote, desaccords })}\n${JSON.stringify([...faits])}\n${JSON.stringify([...refus].filter(([nom]) => !faits.has(nom)))}\n${JSON.stringify(Object.fromEntries(Object.entries(reference).map(([t, l]) => [t, l.length])))}\n`);
