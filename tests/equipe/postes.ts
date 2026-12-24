@@ -83,6 +83,8 @@ class Processus {
 
 export interface Etat {
   partage: Record<string, Record<string, string[]>>;
+  /** Ce que seuls les administrateurs de l'équipe s'échangent : vide chez les autres. */
+  entreAdministrateurs: Record<string, Record<string, string[]>>;
   /** Lignes à échanger que l'équipe ne connaît pas. */
   horsEquipe: string[];
   refuses: unknown[];
@@ -324,6 +326,8 @@ export async function memeEtat(...postes: Poste[]): Promise<Etat> {
     const { nom } = postes[i]!;
     expect({ horsEquipe: e.horsEquipe, refuses: e.refuses, attentes: e.attentes, liens: e.liens, sain: e.sain }, nom).toEqual({ horsEquipe: [], refuses: [], attentes: [], liens: [], sain: [{ integrity_check: 'ok' }] });
     expect(e.partage, nom).toEqual(etats[0]!.partage);
+    const premier = etats.find((x) => Object.keys(x.entreAdministrateurs).length > 0);
+    if (Object.keys(e.entreAdministrateurs).length > 0) expect(e.entreAdministrateurs, nom).toEqual(premier!.entreAdministrateurs);
     expect(await postes[i]!.call('team.exchange'), nom).toMatchObject({ toSend: 0, waiting: 0, problem: null });
   }
   return etats[0]!;
