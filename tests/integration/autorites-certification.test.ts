@@ -15,7 +15,6 @@ import { buildSync } from 'esbuild';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { configureTechLog } from '../../src/backend/app/tech-log';
 import { caldavPort } from '../../src/backend/modules/connectors/agenda/caldav-port';
-import { isCertificateRefusal } from '../../src/backend/modules/connectors/certificate';
 import { postToChannel } from '../../src/backend/modules/connectors/channels/post';
 import { googleSend } from '../../src/backend/modules/connectors/google/api';
 import { imapList } from '../../src/backend/modules/connectors/mail-wire';
@@ -26,6 +25,7 @@ import { webdavStore } from '../../src/backend/modules/connectors/storage/webdav
 import { askTool, type ToolAccess } from '../../src/backend/modules/connectors/writeback/exchange';
 import { ServerClient } from '../../src/backend/modules/team/transport/server/client';
 import { trustWindowsAuthorities } from '../../src/backend/process/authorities';
+import { isCertificateRefusal } from '../../src/backend/util/certificate';
 import { STORAGE_ROOT } from '../../src/core/connectors/storage/files';
 import type { RemoteConfig } from '../../src/core/contracts/api/connectors';
 import { pinOf } from '../../src/team-server/certificate';
@@ -139,6 +139,17 @@ describe('autorités de Windows ajoutées à celles de Node', () => {
     await expect(new ServerClient({ origin: await serveur(inconnue.serveur()), pin: null }).state(jamais)).rejects.toMatchObject({ why: 'certificate' });
   });
 
+  it('serveur d’équipe : un refus que Node ne sait pas nommer est dit comme un certificat, et l’empreinte décide toujours seule', async () => {
+    trustWindowsAuthorities('win32', magasin(() => [organisation.cert]));
+    const tls = organisation.serveur({ extensionInconnue: true });
+    const origin = await serveur(tls);
+    await expect(new ServerClient({ origin, pin: null }).state(jamais)).rejects.toMatchObject({ why: 'certificate' });
+    await expect(new ServerClient({ origin, pin: pinOf(organisation.serveur().cert) }).state(jamais)).rejects.toMatchObject({ why: 'pin' });
+    expect(recues).toBe(0);
+    await expect(new ServerClient({ origin, pin: pinOf(tls.cert) }).state(jamais)).rejects.toMatchObject({ why: 'notServer' });
+    expect(recues).toBe(1);
+  });
+
   it('la partie locale les ajoute à son démarrage, avant de construire l’application', () => {
     const service = readFileSync('src/backend/process/service.ts', 'utf8');
     expect(service).toMatch(/watchUncaught\(logTech\);\n(?:\s*\/\/[^\n]*\n)*\s+trustWindowsAuthorities\(\);\n/);
@@ -196,10 +207,12 @@ describe('processus neuf', () => {
       stdin: {
         contents: `
           import { exchangeTyped } from './src/backend/modules/connectors/remote';
+          import { ServerClient } from './src/backend/modules/team/transport/server/client';
           import { trustWindowsAuthorities } from './src/backend/process/authorities';
-          const [url, ajout, methode] = process.argv.slice(2);
+          const [url, ajout, methode, pin = null] = process.argv.slice(2);
           if (ajout === 'avec') trustWindowsAuthorities('win32');
-          void exchangeTyped({ kind: 'webdav', url, auth: 'none' }, null, methode ?? 'GET').then((r) => process.stdout.write(JSON.stringify(r.ok ? r.response.status : r.failure)));`,
+          if (methode === 'equipe') void new ServerClient({ origin: url, pin }).state(new AbortController().signal).catch((e) => process.stdout.write(JSON.stringify(e.why)));
+          else void exchangeTyped({ kind: 'webdav', url, auth: 'none' }, null, methode ?? 'GET').then((r) => process.stdout.write(JSON.stringify(r.ok ? r.response.status : r.failure)));`,
         resolveDir: resolve('.'),
         loader: 'ts',
       },
@@ -212,11 +225,20 @@ describe('processus neuf', () => {
   });
   const demande = async (url: string, ajout: 'avec' | 'sans', env?: NodeJS.ProcessEnv): Promise<unknown> => JSON.parse(await lance(process.execPath, [programme, `${url}/suivi.csv`, ajout], env));
 
+  const avecElectron = async (...args: string[]): Promise<unknown> =>
+    JSON.parse(await lance(createRequire(import.meta.url)('electron') as unknown as string, [programme, ...args], { ...process.env, NODE_OPTIONS: '', ELECTRON_RUN_AS_NODE: '1' }));
+
   it('moteur d’Electron : usage de clé refusé pendant la mise en liaison, donc rien n’est parti, même en écriture', async () => {
-    const electron = createRequire(import.meta.url)('electron') as unknown as string;
     const url = await serveur(organisation.serveur({ mauvaisUsage: true }));
-    const env = { ...process.env, NODE_OPTIONS: '', ELECTRON_RUN_AS_NODE: '1' };
-    expect(JSON.parse(await lance(electron, [programme, `${url}/suivi.csv`, 'sans', 'PUT'], env))).toEqual(refuse('ERR_SSL_KEY_USAGE_BIT_INCORRECT'));
+    expect(await avecElectron(`${url}/suivi.csv`, 'sans', 'PUT')).toEqual(refuse('ERR_SSL_KEY_USAGE_BIT_INCORRECT'));
+    expect(recues).toBe(0);
+  }, 90_000);
+
+  it('moteur d’Electron, serveur d’équipe : même refus, dit comme un certificat, avec ou sans empreinte', async () => {
+    const tls = organisation.serveur({ mauvaisUsage: true });
+    const url = await serveur(tls);
+    expect(await avecElectron(url, 'sans', 'equipe')).toBe('certificate');
+    expect(await avecElectron(url, 'sans', 'equipe', pinOf(tls.cert))).toBe('certificate');
     expect(recues).toBe(0);
   }, 90_000);
 
