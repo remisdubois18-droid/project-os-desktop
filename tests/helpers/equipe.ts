@@ -121,6 +121,22 @@ class TestLog implements TeamLog {
 
   ownDigest = (scope: string, seq: number): string | null => (scope === 'team' ? this.row(this.me().device_id, seq)?.sha256 ?? null : null);
 
+  /** Lots lus que rien ne permet encore de ranger. */
+  private unread: ReadonlyMap<string, readonly Uint8Array[]> = new Map();
+  pending(): ReturnType<TeamLog['pending']> {
+    const lots = [...this.unread.values()].flat();
+    return {
+      mark: String(lots.length),
+      acts: (keyOf) => lots.flatMap((bytes) => {
+        const { envelope } = readEnvelope(bytes)!;
+        const key = keyOf(envelope.header.keyId);
+        return (key && openOp(envelope, key)?.acts) ?? [];
+      }),
+    };
+  }
+  closers = (scope: string): readonly string[] =>
+    scope === 'team' ? [...new Set(this.db.all<{ bytes: string }>("SELECT bytes FROM essai_lots WHERE scope = 'team'").map((r) => readEnvelope(Buffer.from(r.bytes, 'base64'))!.envelope.header.keyId))] : [];
+
   waiting = (): boolean => this.db.get('SELECT 1 FROM essai_lots WHERE sent = 0 AND device_id = ?', this.me().device_id) !== undefined;
   /** Les lots des projets, que ce registre réduit ne porte pas, sont posés par l'essai. */
   readonly elsewhere = new Map<string, TeamHeads>();
@@ -152,6 +168,7 @@ class TestLog implements TeamLog {
     const heads = (await transport.heads(signal)).filter((h) => h.scope === 'team');
     const waiting = new Map<string, Uint8Array[]>();
     for (const h of heads) waiting.set(h.deviceId, await transport.read({ scope: 'team', deviceId: h.deviceId, from: this.lastSeq(h.deviceId) + 1, to: h.seq }, signal));
+    this.unread = waiting;
     for (let moved = true; moved; ) {
       moved = false;
       for (const [deviceId, lots] of waiting) {

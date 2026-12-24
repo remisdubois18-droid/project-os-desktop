@@ -126,9 +126,11 @@ export class TeamState {
   /** Décisions des administrateurs et de celui qui a partagé, puis celles des responsables nommés. */
   private readonly accessChanges = new Map<string, Change<TeamAccess>[]>();
   private readonly lesserAccessChanges = new Map<string, Change<TeamAccess>[]>();
-  private readonly keys = new Map<string, { keyId: string; stamp: string }[]>();
-  /** À qui chaque clé a été remise. */
+  private readonly keys = new Map<string, { keyId: string; stamp: string; by: string; seen: TeamSeen }[]>();
+  /** Qui tient chaque clé : ceux qui l'ont tirée, et ceux à qui elle a été remise. */
   private readonly keyHolders = new Map<string, Set<string>>();
+  /** Lots qui inscrivent chaque ordinateur au nom de chaque personne. */
+  private readonly enrolments = new Map<string, OpRef[]>();
   /** Premier numéro en double, par portée et ordinateur. */
   private readonly forks = new Map<string, number>();
   /** Actes refusés, pour l'historique : `ordinateur numéro` → places dans le lot. */
@@ -147,6 +149,7 @@ export class TeamState {
     this.members.set(open.member.id, open.member);
     this.devices.set(open.device.id, { device: open.device, added: opening, act: open });
     const accepted = new Set<TeamAct>([open]);
+    for (const op of all) for (const act of op.acts) if (act.kind === 'device-add' && proofs.device(act.device)) push(this.enrolments, `${act.device.id} ${act.device.memberId}`, { deviceId: op.deviceId, seq: op.seq });
     this.readForks(all, teamId, proofs, accepted);
     const byDevice = new Map<string, TeamActOp[]>();
     for (const op of all) {
@@ -235,6 +238,16 @@ export class TeamState {
         }),
     );
   }
+  /**
+   * Écarté par un autre ordinateur de la même personne, seul à dire jusqu'où valent ses lots dans au moins une portée : un administrateur peut redire ce
+   * retrait d'après ce qu'il a reçu lui-même (`outOf`).
+   */
+  isCutByOwn(deviceId: string): boolean {
+    const memberId = this.devices.get(deviceId)?.device.memberId;
+    if (memberId === undefined || this.memberRemovals.has(memberId)) return false;
+    const restated = new Set((this.deviceRemovals.get(deviceId) ?? []).flatMap((c) => Object.keys(c.cut)));
+    return (this.ownRemovals.get(deviceId) ?? []).some((c) => Object.keys(c.cut).some((scope) => !restated.has(scope)));
+  }
   listProfiles(): { id: string; name: string; cells: TeamProfileCells }[] {
     return [...this.profileChanges].flatMap(([id, changes]) => {
       const profile = latest(changes, null);
@@ -321,6 +334,14 @@ export class TeamState {
     return (this.keys.get(teamScopeKey(scope)) ?? []).map((k) => k.keyId);
   }
 
+  /** Ordinateur qui a tiré cette clé. */
+  drawerOf(scope: TeamScope, keyId: string): string | null {
+    return this.keys.get(teamScopeKey(scope))?.find((k) => k.keyId === keyId)?.by ?? null;
+  }
+  isHeldBy(scope: TeamScope, keyId: string, deviceId: string): boolean {
+    return this.keyHolders.get(pair(teamScopeKey(scope), keyId))?.has(deviceId) ?? false;
+  }
+
   /* ---------------------------------------------------------------- Règles */
 
   private isAdmin(memberId: string): boolean {
@@ -358,9 +379,11 @@ export class TeamState {
 
   /** Lot écarté par un double ou par un retrait déjà connu. */
   private outOf(ref: TeamOpRef, memberId: string): 'forked' | 'removed' | null {
-    const removals = this.removalsOf(ref.deviceId, memberId);
-    if (removals.some((c) => applies(c, ref))) return 'removed';
     const key = teamScopeKey(ref.scope);
+    // Un administrateur a dit lui-même jusqu'où il a reçu cet ordinateur : ce qu'en disait un autre de la même personne, peut-être volé, ne compte plus.
+    const isRestated = ref.scope.kind !== 'team' && (this.deviceRemovals.get(ref.deviceId) ?? []).some((c) => c.cut[key]);
+    const own = this.ownRemovals.get(ref.deviceId);
+    if (this.removalsOf(ref.deviceId, memberId).some((c) => !(isRestated && own?.includes(c)) && applies(c, ref))) return 'removed';
     const fork = this.forks.get(pair(key, ref.deviceId));
     if (fork === undefined || ref.seq < fork) return null;
     const pin = this.pinOf(ref.scope, ref.deviceId, memberId);
@@ -484,7 +507,7 @@ export class TeamState {
       if (!author.ok) continue;
       for (const act of op.acts) {
         if (accepted.has(act)) continue;
-        if (act.kind === 'device-add' && act.device.memberId === author.memberId && !this.devices.has(act.device.id) && proofs.device(act.device)) {
+        if (act.kind === 'device-add' && act.device.memberId === author.memberId && !this.devices.has(act.device.id) && !this.isRepeated(act, op) && proofs.device(act.device)) {
           this.devices.set(act.device.id, { device: act.device, added: { deviceId: op.deviceId, seq: op.seq }, act });
         } else if (act.kind === 'project-share' && act.project.by === op.deviceId && !this.projects.has(teamScopeKey(act.project))) {
           this.projects.set(teamScopeKey(act.project), act.project);
@@ -493,6 +516,12 @@ export class TeamState {
         accepted.add(act);
       }
     }
+  }
+
+  /** L'auteur avait déjà reçu cette inscription : la redire rend une part (`admittedDevices`), mais l'ordinateur est entré la première fois. */
+  private isRepeated({ device }: Act<'device-add'>, op: TeamActOp): boolean {
+    const seen = seqsOf(op.seen);
+    return this.enrolments.get(`${device.id} ${device.memberId}`)?.some((e) => (e.deviceId === op.deviceId ? e.seq < op.seq : (seen[e.deviceId] ?? 0) >= e.seq)) ?? false;
   }
 
   private readTeamAct(act: TeamAct, op: TeamActOp, authorId: string, admin: boolean, proofs: TeamProofs, ranked: ReadonlySet<string>, named: (memberId: string, stamp: string) => void): boolean {
@@ -523,7 +552,7 @@ export class TeamState {
         return true;
       case 'device-add': {
         const { device } = act;
-        if (this.devices.has(device.id) || !(device.memberId === authorId || over(device.memberId)) || !proofs.device(device)) return false;
+        if (this.devices.has(device.id) || this.isRepeated(act, op) || !(device.memberId === authorId || over(device.memberId)) || !proofs.device(device)) return false;
         this.devices.set(device.id, { device, added: { deviceId: op.deviceId, seq: op.seq }, act });
         return true;
       }
@@ -582,7 +611,11 @@ export class TeamState {
     return { deviceId: op.deviceId, seq: op.seq, scope: { kind: 'project', id: '', by: '' }, teamSeen: withOwn(op) };
   }
 
-  /** Une clé neuve vient d'un administrateur ou d'un responsable ; remettre une clé connue est permis à qui a accès à la portée. */
+  /**
+   * Une clé neuve vient d'un administrateur ou d'un responsable, qui se nomme parmi ceux qui la reçoivent. S'il ne se nomme pas, il ne fait que transmettre
+   * la clé d'un autre, pour relire des lots déjà fermés avec elle : elle ne se met pas en service pour autant. Remettre une clé connue est permis à qui a accès
+   * à la portée.
+   */
   private readKeys(all: readonly TeamActOp[], accepted: Set<TeamAct>): void {
     const turns = all.flatMap((op) => op.acts.filter((act): act is Act<'key-turn'> => act.kind === 'key-turn').map((act) => ({ op, act, ref: refOf(op) })));
     const verdicts = turns.map(({ act, ref }) => {
@@ -594,23 +627,45 @@ export class TeamState {
       return admin || access === 'owner' ? 'new' : access === 'profile' ? 'known' : 'no';
     });
     turns.forEach(({ op, act }, i) => {
-      if (verdicts[i] !== 'new') return;
+      if (verdicts[i] !== 'new' || !act.for.some((w) => w.deviceId === op.deviceId)) return;
       const key = teamScopeKey(act.scope);
-      if (!this.keys.get(key)?.some((k) => k.keyId === act.keyId)) push(this.keys, key, { keyId: act.keyId, stamp: op.stamp });
+      if (!this.keys.get(key)?.some((k) => k.keyId === act.keyId)) push(this.keys, key, { keyId: act.keyId, stamp: op.stamp, by: op.deviceId, seen: withOwn(op) });
+      // Qui tire une clé la tient, même s'il ne lit pas la portée.
+      this.hold(act, op.deviceId);
       accepted.add(act);
     });
     turns.forEach(({ act }, i) => {
-      if (verdicts[i] === 'known' && this.keyIdsOf(act.scope).includes(act.keyId)) accepted.add(act);
+      if (verdicts[i] !== 'no' && this.keyIdsOf(act.scope).includes(act.keyId)) accepted.add(act);
     });
   }
 
+  /**
+   * Une remise ne compte que si son destinataire lisait la portée, d'après ce qu'avaient reçu son auteur et celui qui a tiré la clé : nommer un ordinateur
+   * inventé ou écarté mettrait sinon la clé hors service pour tous. Qui veut livrer une clé à un tiers le fait hors de l'équipe, et rien ne le montre.
+   */
   private readKeyHolders(all: readonly TeamActOp[], accepted: ReadonlySet<TeamAct>): void {
-    for (const act of all.flatMap((op) => op.acts)) {
-      if (act.kind !== 'key-turn' || !accepted.has(act)) continue;
-      const at = pair(teamScopeKey(act.scope), act.keyId);
-      const holders = this.keyHolders.get(at) ?? new Set();
-      for (const { deviceId } of act.for) holders.add(deviceId);
-      this.keyHolders.set(at, holders);
+    for (const op of all) {
+      for (const act of op.acts) {
+        if (act.kind !== 'key-turn' || !accepted.has(act)) continue;
+        const seen = { ...withOwn(op) };
+        for (const [id, seq] of Object.entries(this.keys.get(teamScopeKey(act.scope))!.find((k) => k.keyId === act.keyId)!.seen)) seen[id] = Math.max(seen[id] ?? 0, seq);
+        for (const deviceId of new Set(act.for.map((w) => w.deviceId))) if (this.wasReader(act.scope, deviceId, op, seen)) this.hold(act, deviceId);
+      }
     }
+  }
+  private hold({ scope, keyId }: Act<'key-turn'>, deviceId: string): void {
+    const at = pair(teamScopeKey(scope), keyId);
+    this.keyHolders.set(at, (this.keyHolders.get(at) ?? new Set<string>()).add(deviceId));
+  }
+  private wasReader(scope: TeamScope, deviceId: string, op: TeamActOp, seen: TeamSeen): boolean {
+    const found = this.devices.get(deviceId);
+    if (!found || !covers(seen, { [found.added.deviceId]: found.added.seq })) return false;
+    const { memberId } = found.device;
+    if (this.removalsOf(deviceId, memberId).some((c) => knows(seen, c))) return false;
+    if (scope.kind === 'team') return true;
+    const at = { ...this.asKnownBy(op), teamSeen: seen };
+    if (scope.kind === 'admins') return this.isAdminFor(memberId, at);
+    const project = teamScopeKey({ ...scope, kind: 'project' });
+    return ruleFor(this.shares.get(project), at, false) && this.accessFor(project, memberId, at).kind !== 'none';
   }
 }

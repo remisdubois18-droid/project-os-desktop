@@ -77,7 +77,11 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     const live = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
     // Deux ordinateurs qui se sont retirés l'un l'autre : un administrateur dit lequel est perdu, et l'autre revient.
     const rivals = change.kind === 'removeDevice' ? membership.rivals().flat() : [];
-    const device = change.kind === 'removeDevice' ? [...live, ...rivals].find((d) => d.id === change.deviceId) : undefined;
+    // Écarté par un autre ordinateur de la même personne, qui a pu en dire n'importe quoi : en le retirant à son tour, un administrateur dit jusqu'où il a reçu
+    // son travail, et le rend. Jamais de lui-même : ce peut aussi être un ordinateur volé, écarté à raison.
+    const restated = change.kind === 'removeDevice' && rivals.every((d) => d.id !== change.deviceId) && state.isCutByOwn(change.deviceId);
+    const outByOwn = restated ? state.listDevices().map((d) => d.device).filter((d) => d.memberId !== membership.self()!.member_id) : [];
+    const device = change.kind === 'removeDevice' ? [...live, ...rivals, ...outByOwn].find((d) => d.id === change.deviceId) : undefined;
     const memberId = change.kind === 'removeDevice' ? device?.memberId : change.memberId;
     const member = state.listMembers().find((m) => m.id === memberId && !m.removed);
     if (!member) throw new PosError('NOT_FOUND', change.kind === 'removeDevice' ? 'Cet ordinateur n’est plus dans l’équipe.' : 'Cette personne n’est plus dans l’équipe.');
@@ -103,7 +107,7 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
       if (last && theirs.length === 1) {
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
       }
-      membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: change.deviceId, cut: {} }]);
+      membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: change.deviceId, cut: restated ? membership.receivedFrom(change.deviceId) : {} }]);
       entrance.tell('device_remove', { name: member.name, device: device!.label });
     }
   });
@@ -122,7 +126,10 @@ export function overviewOf(s: WorkspaceSession, ctx: ModuleContext): TeamOvervie
   const state = membership.state();
   // Admis, mais les lots de l'équipe arrivent encore : l'écran reste celui de l'entrée, sans mot à comparer.
   if (!state || standing === 'waiting') return { kind: 'joining', teamName: self.name, deviceLabel: self.device_label, controlWord: null, askedAt: self.since, refused: null };
-  if (standing === 'out') return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since };
+  if (standing === 'out') {
+    const toSettle = activeAdmins(state).length > 0 && membership.rivals().flat().some((d) => d.id === self.device_id);
+    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }) };
+  }
   return activeView(s, state, self.team_id, self.member_id, self.device_id, membership, entrance);
 }
 

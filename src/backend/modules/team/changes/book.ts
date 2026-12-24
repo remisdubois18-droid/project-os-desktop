@@ -5,12 +5,13 @@
  * Un lot reçu passe trois étapes, reprises telles quelles après un arrêt : contrôlé et rangé fermé (`Chain`), ouvert dès que sa clé est là, puis jugé et
  * montré par `TeamChanges`. Ce que le transport annonce ne sert qu'à savoir quoi lire.
  */
+import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, type TeamCell, type TeamHead, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TEAM_LIMITS, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamHead, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
-import { closeContent, contentName, openContent } from '../keys/content';
-import { isSignedBy, openOp, readEnvelope, sealOp, type ReadEnvelope } from '../keys/envelope';
+import { closeContent, contentName, notePlace, openContent, openNote } from '../keys/content';
+import { isSignedBy, openOp, readEnvelope, sealDigest, sealOp, type ReadEnvelope } from '../keys/envelope';
 import type { DeviceIdentity } from '../keys/identity';
 import { scopesOf, type Keyring, type ScopeKey } from '../keys/scope-keys';
 import type { TeamLog } from '../members/ports';
@@ -23,6 +24,14 @@ import type { AsideOp, TeamChanges, Unsealed } from './engine';
 const TEAM = 'team';
 const TEAM_SCOPE: TeamScope = { kind: 'team' };
 const RUN_BYTES = 32 * 1024 * 1024;
+/** `heldMs` : temps laissé à un envoi annoncé, le temps qu'un dossier synchronisé l'apporte. `textsMs` : entre deux contrôles des textes longs déposés. */
+export const BOOK_TIMES = { heldMs: 3_600_000, textsMs: 10 * 60_000, versionsMs: 5 * 60_000 };
+/** Textes relus à chaque contrôle. */
+const TEXTS_REREAD = 5;
+/** Note où un ordinateur dépose ses versions de lots contestés (`shareVersions`). */
+const VERSIONS = 'versions';
+const VERSIONS_MOST = 50;
+const VERSIONS_BYTES = 8 * 1024 * 1024;
 /** Lots ouverts par transaction. */
 const OPENED = 200;
 
@@ -52,6 +61,17 @@ export class TeamBook implements TeamLedger, TeamLog {
   private scopesNow: { state: TeamState; mine: ReadonlySet<string>; checks: boolean; all: ReadonlyMap<string, TeamScope> } | null = null;
   /** Le transport a, d'un autre ordinateur, autre chose que ce qui a été reçu ici. */
   private readonly suspects = new Map<string, { scope: string; deviceId: string }>();
+  /** Lectures incomplètes, et depuis quand. */
+  private readonly heldSince = new Map<string, number>();
+  /** Dernier contrôle des textes longs, et où reprendre leur relecture. */
+  private textsAt = -Infinity;
+  private textsFrom = 0;
+  /** Dernière note déposée, et dernière lecture de celles des autres. */
+  private versionsPut = '';
+  private versionsAt = -Infinity;
+  /** Actes déjà lus dans des lots qui attendent derrière un lot fermé. */
+  private readonly peeked = new Map<string, TeamAct[]>();
+  private readonly closersOf = new Map<string, { mark: string; keyIds: readonly string[] }>();
   /** Doubles déjà cherchés, sans résultat, dans cet état du transport. */
   private readonly searched = new Map<string, string>();
 
@@ -176,6 +196,39 @@ export class TeamBook implements TeamLedger, TeamLog {
     return this.unsent() > 0;
   }
 
+  pending(): ReturnType<TeamLog['pending']> {
+    const { db } = this.s;
+    const mark = JSON.stringify([
+      db.get("SELECT count(*) AS n, max(rowid) AS last, sha256 FROM team_ops WHERE scope = 'team' AND state = 'waiting'"),
+      db.get("SELECT count(*) AS n, max(rowid) AS last, sha256 FROM team_links WHERE scope = 'team' AND envelope IS NOT NULL"),
+    ]);
+    return {
+      mark,
+      acts: (keyOf) => [
+        ...db.all<{ acts: string }>("SELECT acts FROM team_ops WHERE scope = 'team' AND state = 'waiting' AND acts <> '[]' ORDER BY rowid").flatMap((r) => JSON.parse(r.acts) as TeamAct[]),
+        ...this.chain.closedKeys(TEAM).flatMap((keyId) => {
+          const key = keyOf(keyId);
+          if (!key) return [];
+          return this.chain.closedWith(TEAM, keyId).flatMap(({ sha256 }) => {
+            const known = this.peeked.get(sha256);
+            if (known) return known;
+            const acts = openOp(readEnvelope(Buffer.from(this.chain.envelope(TEAM, sha256)!, 'utf8'))!.envelope, key)?.acts ?? [];
+            this.peeked.set(sha256, acts);
+            return acts;
+          });
+        }),
+      ],
+    };
+  }
+  closers(scope: string): readonly string[] {
+    const mark = JSON.stringify(this.s.db.get('SELECT count(*) AS n, max(rowid) AS last, sha256 FROM team_links WHERE scope = ?', scope));
+    const known = this.closersOf.get(scope);
+    if (known?.mark === mark) return known.keyIds;
+    const keyIds = this.s.db.all<{ k: string }>("SELECT DISTINCT json_extract(seal, '$.header.keyId') AS k FROM team_links WHERE scope = ? ORDER BY k", scope).map((r) => r.k);
+    this.closersOf.set(scope, { mark, keyIds });
+    return keyIds;
+  }
+
   received(scope: string): TeamHeads | null;
   received(): Record<string, TeamSeen> | null;
   received(scope?: string): TeamHeads | null | Record<string, TeamSeen> {
@@ -192,7 +245,13 @@ export class TeamBook implements TeamLedger, TeamLog {
     // Un lot dont la clé manque est gardé fermé : il compte comme reçu, et s'ouvrira quand elle viendra.
     const followed = [...new Set([...this.changes.register.scopes().map((x) => x.key), ...scopesOf(state).map(teamScopeKey).filter((scope) => this.roleIn(state, scope) === 'check')])];
     const seen = followed.map((scope): [string, TeamSeen] => [scope, Object.fromEntries(Object.entries(this.chain.heads(scope)).map(([id, h]) => [id, h.seq]))]);
-    return Object.fromEntries(seen.filter(([, heads]) => Object.keys(heads).length > 0).sort(([a], [b]) => (a < b ? -1 : 1)));
+    // Une liste n'en tient qu'un nombre borné : les ordinateurs encore dans l'équipe d'abord.
+    const present = new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
+    const bounded = (heads: TeamSeen): TeamSeen => {
+      const all = Object.entries(heads);
+      return all.length <= TEAM_LIMITS.devices ? heads : Object.fromEntries(all.sort(([a], [b]) => Number(present.has(b)) - Number(present.has(a))).slice(0, TEAM_LIMITS.devices));
+    };
+    return Object.fromEntries(seen.filter(([, heads]) => Object.keys(heads).length > 0).map(([scope, heads]) => [scope, bounded(heads)] as const).sort(([a], [b]) => (a < b ? -1 : 1)));
   }
 
   /* ---------------------------------------------------------------- Fermer */
@@ -314,7 +373,10 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   counts(): { toSend: number; waiting: number } {
-    const waiting = this.s.db.get<{ n: number }>("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")!.n + this.chain.countClosed();
+    // Ce qu'un ordinateur écarté dépose encore ne se lira jamais : personne ne l'attend.
+    const out = new Set(this.membership.state()?.listDevices().filter((d) => d.removed).map((d) => d.device.id));
+    const closed = this.chain.countClosed().reduce((n, c) => n + (out.has(c.deviceId) ? 0 : c.n), 0);
+    const waiting = this.s.db.get<{ n: number }>("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")!.n + closed;
     return { toSend: this.isIn() ? this.unsent() : 0, waiting };
   }
   private unsent(): number {
@@ -382,7 +444,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     return null;
   }
 
-  receive(scope: string, deviceId: string, _from: number, envelopes: readonly Uint8Array[]): void {
+  receive(scope: string, deviceId: string, from: number, envelopes: readonly Uint8Array[]): void {
     const role = this.role(scope);
     if (role === null) return;
     if (role === 'read') this.chain.dropUnread(scope, deviceId);
@@ -396,6 +458,8 @@ export class TeamBook implements TeamLedger, TeamLog {
           bad = !isFrom(read, scope, deviceId);
           if (!read || bad) return true;
           const { header } = read.envelope;
+          // Un lot juste, mais à la place d'un autre : la suite ne se lirait jamais, sans rien dire.
+          if (header.seq !== from + i) return (bad = true);
           if (header.seq <= (last?.seq ?? 0)) continue;
           if (header.seq !== (last?.seq ?? 0) + 1) return true;
           const verdict = this.membership.verify(read);
@@ -431,10 +495,11 @@ export class TeamBook implements TeamLedger, TeamLog {
   /** Une demande d'instantané ne peut pas encore arriver : aucun lot n'est retiré du transport. */
   needsSnapshot(): void {}
 
-  /** Ouvre les lots dont la clé est là et les donne au registre. */
-  private open(scope: string): void {
+  /** Ouvre les lots dont la clé est là et les donne au registre. Vrai : il y en avait. */
+  private open(scope: string): boolean {
     const ring = this.ring();
-    if (!ring || !this.changes.register.isOpen(scope)) return;
+    if (!ring || !this.changes.register.isOpen(scope)) return false;
+    let opened = false;
     for (const deviceId of this.chain.closedDevices(scope)) {
       for (let more = true; more; ) {
         more = this.s.tx(() => {
@@ -446,16 +511,20 @@ export class TeamBook implements TeamLedger, TeamLog {
             if (!key) return false;
             this.changes.receive({ header, op: openOp(read.envelope, key), sha256: read.sha256 });
             this.chain.opened(scope, deviceId, lot.seq);
+            this.peeked.delete(lot.sha256);
+            opened = true;
           }
           return lots.length === OPENED;
         });
       }
     }
+    return opened;
   }
   private openAndJudge(): void {
+    // Un lot ouvert peut porter la clé d'un autre, même s'il attend encore son tour.
     for (let moved = true; moved; ) {
-      this.open(TEAM);
-      moved = this.changes.advance();
+      const opened = this.open(TEAM);
+      moved = this.changes.advance() || opened;
       this.syncTeam();
     }
   }
@@ -502,8 +571,9 @@ export class TeamBook implements TeamLedger, TeamLog {
   /** Juge et montre ce qui attend, un peu à la fois : l'écran reste disponible. */
   private async judge(local: InBase): Promise<void> {
     while (await local(() => {
-      for (const { key } of this.changes.register.scopes()) this.open(key);
-      const moved = this.changes.advance();
+      let opened = false;
+      for (const { key } of this.changes.register.scopes()) opened = this.open(key) || opened;
+      const moved = this.changes.advance() || opened;
       this.syncTeam();
       return moved;
     }));
@@ -526,20 +596,20 @@ export class TeamBook implements TeamLedger, TeamLog {
             // Rien n'a avancé : ce lot attend l'inscription de son auteur.
             const envelopes = from <= before || from < head.first ? [] : await transport.read({ scope, deviceId, from, to: seq }, signal);
             if (envelopes.length === 0) {
-              troubled.add(scope);
+              troubled.add(`${scope} ${deviceId}`);
               break;
             }
             before = from;
             await local(() => this.receive(scope, deviceId, from, envelopes));
             if ((await local(() => this.next(head))) === from) {
-              troubled.add(scope);
+              troubled.add(`${scope} ${deviceId}`);
               break;
             }
           }
         } catch (e) {
           if (!isLocal(e)) throw e;
           // Un lot faux l'est pour tous : ce qui le précède est lu, et rien de plus ne le sera.
-          if (!(e instanceof TeamTransportError && e.reason === 'damaged')) troubled.add(scope);
+          if (!(e instanceof TeamTransportError && e.reason === 'damaged')) troubled.add(`${scope} ${deviceId}`);
         }
       }
       await this.judge(local);
@@ -547,8 +617,25 @@ export class TeamBook implements TeamLedger, TeamLog {
     }
     await local(() => {
       const state = this.membership.state();
-      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!troubled.has(scope)) this.chain.look(scope);
+      const held = this.stillHeld(troubled);
+      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!held.has(scope)) this.chain.look(scope);
     });
+  }
+
+  /**
+   * Portées dont la lecture est vraiment incomplète. L'envoi d'un ordinateur que l'équipe ne connaît pas n'y compte pas : n'importe qui peut en poser un, et un
+   * retrait ne pourrait plus dire où s'arrête la personne écartée. Un envoi annoncé qui ne vient toujours pas finit par ne plus compter non plus.
+   */
+  private stillHeld(troubled: ReadonlySet<string>): Set<string> {
+    for (const at of this.heldSince.keys()) if (!troubled.has(at)) this.heldSince.delete(at);
+    const held = new Set<string>();
+    for (const at of troubled) {
+      const [scope, deviceId] = at.split(' ') as [string, string];
+      if (!this.membership.isAdmitted(deviceId)) continue;
+      if (!this.heldSince.has(at)) this.heldSince.set(at, performance.now());
+      if (performance.now() - this.heldSince.get(at)! < BOOK_TIMES.heldMs) held.add(scope);
+    }
+    return held;
   }
 
   /** Textes longs que des lots reçus citent. Absent ou abîmé : au passage suivant. */
@@ -602,9 +689,45 @@ export class TeamBook implements TeamLedger, TeamLog {
     const { membership, entrance } = this.members;
     if (this.halted || (await local(() => membership.self()?.status)) !== 'active') return;
     await this.settleForks(transport, signal, local);
+    const found = await this.shareVersions(transport, signal, local);
+    if (await local(() => membership.adoptProofs(found))) await this.judge(local);
     await local(() => membership.settle());
     await entrance.pass(transport, signal);
     if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
+    await this.keepTexts(transport, signal, local);
+  }
+
+  /**
+   * Redépose les textes longs que d'autres citent et que cet ordinateur a lus. Leur auteur a pu ne les remettre qu'à un seul poste, ou les retirer : les lots
+   * qui les citent, et ceux qui viennent après, attendraient sinon pour toujours chez les autres. Un texte effacé pour de bon n'est plus ici, et ne repart pas.
+   */
+  private async keepTexts(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
+    if (performance.now() - this.textsAt < BOOK_TIMES.textsMs || !(await local(() => this.isIn() && this.identity() !== null))) return;
+    const held = await local(() => {
+      const texts = new Map<string, { scope: string; place: Parameters<typeof closeContent>[0]; key: Buffer }>();
+      for (const { scope, deviceId, seq, sha256 } of this.changes.receivedTexts()) {
+        const seal = this.role(scope) === 'read' ? this.chain.seal(scope, deviceId, seq) : null;
+        const header = seal === null ? null : (JSON.parse(seal) as ReadEnvelope['seal']).header;
+        const key = header && this.ring()?.get(header.scope, header.keyId);
+        if (!header || !key) continue;
+        const place = { teamId: header.teamId, scope: header.scope, sha256 };
+        texts.set(contentName(place, key), { scope, place, key });
+      }
+      return texts;
+    });
+    const there = new Map<string, ReadonlySet<string>>();
+    for (const scope of new Set([...held.values()].map((t) => t.scope))) there.set(scope, new Set((await transport.listBlobs(scope, 'file', signal)).map((b) => b.name)));
+    // Un faux exemplaire peut porter le bon nom : quelques-uns se relisent à chaque fois, à tour de rôle.
+    const names = [...held.keys()].sort();
+    const reread = new Set(Array.from({ length: Math.min(TEXTS_REREAD, names.length) }, (_, i) => names[(this.textsFrom + i) % names.length]!));
+    this.textsFrom = names.length === 0 ? 0 : (this.textsFrom + TEXTS_REREAD) % names.length;
+    for (const [name, { scope, place, key }] of held) {
+      const ref = { scope, kind: 'file' as const, name };
+      if (there.get(scope)!.has(name) && (!reread.has(name) || (await transport.getBlob(ref, signal, (closed) => openContent(place, key, closed) !== null)) !== null)) continue;
+      const bytes = await local(() => (this.changes.register.hasText(place.sha256) ? closeContent(place, key, Buffer.from(this.changes.register.text(place.sha256), 'utf8')) : null));
+      if (bytes) await transport.putBlob(ref, bytes, signal);
+    }
+    this.textsAt = performance.now();
   }
 
   /** Ce que l'équipe a en commun (méthodes, modèles, jours de travail) part une fois, de l'ordinateur qui l'a ouverte. */
@@ -730,6 +853,70 @@ export class TeamBook implements TeamLedger, TeamLog {
     }
   }
 
+  /**
+   * Un lot attend quand il en cite un autre que celui d'ici : deux versions ont circulé, et chacun n'en tient peut-être qu'une. Celui qui attend dépose la
+   * sienne, sans son contenu, à une place que l'équipe connaît ; qui tient l'autre réunit les deux et en fait la preuve.
+   */
+  private async shareVersions(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<TeamAct[]> {
+    const mine = await local(() => {
+      const identity = this.identity();
+      const state = this.membership.state();
+      const key = state && this.isIn() ? this.currentTeamKey() : null;
+      return identity && state && key ? { identity, key, versions: this.contested(), devices: state.listDevices().filter((d) => !d.removed && d.device.id !== identity.deviceId).map((d) => d.device.id), keys: this.ring()!.keysOf(TEAM_SCOPE) } : null;
+    });
+    if (!mine) return [];
+    const { identity: { teamId, deviceId }, key, versions, devices, keys } = mine;
+    if (versions.length > 0) {
+      const text = JSON.stringify(versions);
+      const mark = `${key.keyId} ${text}`;
+      if (this.versionsPut !== mark) {
+        const place = notePlace(teamId, VERSIONS, deviceId);
+        const ref = { scope: TEAM, kind: 'file' as const, name: contentName(place, key.key) };
+        await transport.removeBlob(ref, signal);
+        await transport.putBlob(ref, closeContent(place, key.key, Buffer.from(text, 'utf8')), signal);
+        this.versionsPut = mark;
+      }
+    }
+    if (performance.now() - this.versionsAt < BOOK_TIMES.versionsMs) return [];
+    const there = new Set((await transport.listBlobs(TEAM, 'file', signal)).map((b) => b.name));
+    const found: TeamAct[] = [];
+    for (const place of there.size === 0 ? [] : devices.map((id) => notePlace(teamId, VERSIONS, id))) {
+      for (const k of keys) {
+        const name = contentName(place, k);
+        if (!there.has(name)) continue;
+        let seals: ReadEnvelope['seal'][] = [];
+        await transport.getBlob({ scope: TEAM, kind: 'file', name }, signal, (closed) => (seals = sealsIn(openNote(place, k, closed))).length > 0);
+        found.push(...(await local(() => seals.flatMap((second) => this.proofWith(second)))));
+      }
+    }
+    this.versionsAt = performance.now();
+    return found;
+  }
+  /** Versions tenues ici de lots que d'autres citent autrement. */
+  private contested(): ReadEnvelope['seal'][] {
+    const seals = new Map<string, ReadEnvelope['seal']>();
+    for (const w of this.s.db.all<{ scope: string; deviceId: string; seq: number }>("SELECT scope, device_id AS deviceId, seq FROM team_ops WHERE state = 'waiting' AND reason = 'fork' ORDER BY rowid")) {
+      const text = this.chain.seal(w.scope, w.deviceId, w.seq);
+      if (text === null) continue;
+      const { header } = JSON.parse(text) as ReadEnvelope['seal'];
+      for (const [scope, heads] of [[w.scope, header.seen], [TEAM, header.teamSeen]] as const) {
+        for (const [deviceId, { seq, sha256 }] of Object.entries(heads)) {
+          const here = this.chain.digest(scope, deviceId, seq);
+          const seal = here !== null && here !== sha256 && seals.size < VERSIONS_MOST ? this.chain.seal(scope, deviceId, seq) : null;
+          if (seal !== null) seals.set(`${scope} ${deviceId} ${seq}`, JSON.parse(seal) as ReadEnvelope['seal']);
+        }
+      }
+    }
+    return [...seals.values()];
+  }
+  private proofWith(second: ReadEnvelope['seal']): TeamAct[] {
+    const { scope, deviceId, seq } = second.header;
+    const at = teamScopeKey(scope);
+    const here = this.chain.digest(at, deviceId, seq);
+    const first = here === null || here === sealDigest(second) ? null : this.chain.seal(at, deviceId, seq);
+    return first === null ? [] : [{ kind: 'device-forked', first: JSON.parse(first) as ReadEnvelope['seal'], second }];
+  }
+
   /** Premier numéro où le transport et le registre ont deux versions signées : la preuve est déposée, tous écartent l'ordinateur. */
   private async reportFork(head: TeamHead, transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
     const { scope, deviceId, seq } = head;
@@ -784,6 +971,15 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 }
 
+/** Scellés d'une note de `shareVersions` ; vide : illisible, ou rien d'utile. */
+function sealsIn(note: Buffer | null): ReadEnvelope['seal'][] {
+  if (note === null || note.byteLength > VERSIONS_BYTES) return [];
+  try {
+    return z.array(teamSealSchema).max(VERSIONS_MOST).parse(JSON.parse(note.toString('utf8')));
+  } catch {
+    return [];
+  }
+}
 const isFrom = (read: ReadEnvelope | null, scope: string, deviceId: string): boolean => read?.envelope.header.deviceId === deviceId && teamScopeKey(read.envelope.header.scope) === scope;
 /** L'erreur ne dit rien des autres ordinateurs, ni du dossier entier. */
 const isLocal = (e: unknown): boolean => (e instanceof TeamTransportError && e.reason !== 'away') || isOneDevice(e);

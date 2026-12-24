@@ -4,7 +4,7 @@
  * d'échange. L'identifiant d'une clé est tiré d'elle : une fausse clé remise sous un identifiant connu se voit.
  */
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
-import { teamKeyText, teamScopeKey, type TeamAct, type TeamDevice, type TeamScope } from '../../../../core/contracts/team';
+import { TEAM_LIMITS, teamKeyText, teamScopeKey, type TeamAct, type TeamDevice, type TeamScope } from '../../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
 import { agree, drawPair } from './curves';
 import { teamIdOfKey } from './envelope';
@@ -55,9 +55,18 @@ export function openScopeKey(identity: DeviceIdentity, scope: TeamScope, keyId: 
 export class Keyring {
   private readonly keys = new Map<string, Map<string, Buffer>>();
 
+  /** `tried` : remises déjà essayées, justes ou non. Un trousseau neuf ne les rouvre pas toutes. */
+  constructor(private readonly tried = new Map<string, Buffer | null>()) {}
+
+  get size(): number {
+    return [...this.keys.values()].reduce((n, keys) => n + keys.size, 0);
+  }
   hold(scope: TeamScope, { keyId, key }: ScopeKey): void {
     const at = teamScopeKey(scope);
     this.keys.set(at, (this.keys.get(at) ?? new Map<string, Buffer>()).set(keyId, key));
+  }
+  keysOf(scope: TeamScope): Buffer[] {
+    return [...(this.keys.get(teamScopeKey(scope))?.values() ?? [])];
   }
   get(scope: TeamScope, keyId: string): Buffer | null {
     return this.keys.get(teamScopeKey(scope))?.get(keyId) ?? null;
@@ -66,10 +75,13 @@ export class Keyring {
   learn(identity: DeviceIdentity, acts: Iterable<TeamAct>): void {
     for (const act of acts) {
       if (act.kind !== 'key-turn' || this.get(act.scope, act.keyId)) continue;
-      for (const wrap of act.for) {
-        const key = openScopeKey(identity, act.scope, act.keyId, wrap);
-        if (key) this.hold(act.scope, { keyId: act.keyId, key });
-      }
+      // Une seule remise par ordinateur : un acte qui en compte des centaines pour le même ne ferait que ralentir.
+      const wrap = act.for.find((w) => w.deviceId === identity.deviceId);
+      if (!wrap) continue;
+      const at = [identity.deviceId, teamScopeKey(act.scope), act.keyId, wrap.ephemeral, wrap.iv, wrap.data, wrap.tag].join(' ');
+      let key = this.tried.get(at);
+      if (key === undefined) this.tried.set(at, (key = openScopeKey(identity, act.scope, act.keyId, wrap)));
+      if (key) this.hold(act.scope, { keyId: act.keyId, key });
     }
   }
   /** Clé qui ferme les prochains lots de cette portée ; `null` : à changer, ou pas encore reçue ici. Il faut attendre. */
@@ -89,18 +101,24 @@ export interface KeyDuty {
   ring: Keyring;
   identity: DeviceIdentity;
   memberId: string;
+  /** Clés qui ont fermé les lots reçus d'une portée. */
+  closers(scope: TeamScope): readonly string[];
 }
 
 /**
  * Remises et changements de clé que cet ordinateur doit faire, d'après l'état de l'équipe et non d'après le geste : un retrait reçu en même temps
  * qu'une remise se rattrape ainsi de lui-même.
- * - Une clé neuve est à tirer si aucune n'est employable (`usableKeyId`). Seul un administrateur ou un responsable la tire.
+ * - Une clé neuve est à tirer si aucune n'est employable (`usableKeyId`), ou si celle en service, remise ici, est fausse. Seul la tire un administrateur ou
+ *   un responsable qui lit la portée : qui tire une clé la connaît.
  * - Toute clé tenue ici est à remettre aux ordinateurs qui ont droit à la portée et ne l'ont pas reçue, les anciennes comprises (relire l'historique).
+ * - Qui remet une clé sans la tirer ne se nomme pas : elle ne se met pas en service pour autant (`TeamState`).
+ * - De même pour une clé que l'équipe ne reconnaît pas, si elle a fermé un lot lu ici (`closers`) : ce lot, cité par les suivants, arrêterait sinon ceux à
+ *   qui son auteur ne l'a pas remise. L'acte est refusé, mais la clé s'apprend quand même (`Keyring.learn`).
  *
  * Ne compte comme remise que celle faite par cet ordinateur, un administrateur ou un responsable : un membre pourrait sinon priver un autre de la clé en
  * lui remettant une fausse. Les clés neuves entrent dans `ring` : à rappeler avec un `ring` neuf si le geste est annulé.
  */
-export function dueKeyTurns({ state, ops, ring, identity, memberId }: KeyDuty): KeyTurn[] {
+export function dueKeyTurns({ state, ops, ring, identity, memberId, closers }: KeyDuty): KeyTurn[] {
   const { teamId, deviceId } = identity;
   const me = state.listMembers().find((m) => m.id === memberId);
   if (!me || me.removed || state.listDevices().find((d) => d.device.id === deviceId)?.removed !== false) return [];
@@ -108,7 +126,7 @@ export function dueKeyTurns({ state, ops, ring, identity, memberId }: KeyDuty): 
   const admins = new Set(state.listMembers().filter((m) => m.admin && !m.removed).map((m) => m.id));
   const turns = ops.flatMap((op) => {
     const refused = state.refusedActs.get(`${op.deviceId} ${op.seq}`) ?? [];
-    return op.acts.flatMap((act, i) => (act.kind === 'key-turn' && !refused.includes(i) ? [{ act, by: op.deviceId }] : []));
+    return op.acts.flatMap((act, i) => (act.kind === 'key-turn' && (!refused.includes(i) || !state.keyIdsOf(act.scope).includes(act.keyId)) ? [{ act, by: op.deviceId }] : []));
   });
 
   return scopesOf(state).flatMap((scope) => {
@@ -118,19 +136,25 @@ export function dueKeyTurns({ state, ops, ring, identity, memberId }: KeyDuty): 
     const trusted = turns.filter(({ act, by }) => teamScopeKey(act.scope) === teamScopeKey(scope) && (by === deviceId || owns(members.get(by))));
     const given = (keyId: string) => new Set(trusted.filter(({ act }) => act.keyId === keyId).flatMap(({ act }) => act.for.map((w) => w.deviceId)));
     const due: KeyTurn[] = [];
-    const turn = (key: ScopeKey, to: readonly TeamDevice[]) => void (to.length > 0 && due.push({ kind: 'key-turn', scope, keyId: key.keyId, for: to.map((d) => closeScopeKey(key, { teamId, scope }, d)) }));
+    const turn = (key: ScopeKey, to: readonly TeamDevice[]): void => {
+      for (let i = 0; i < to.length; i += TEAM_LIMITS.devices) due.push({ kind: 'key-turn', scope, keyId: key.keyId, for: to.slice(i, i + TEAM_LIMITS.devices).map((d) => closeScopeKey(key, { teamId, scope }, d)) });
+    };
 
+    const known = state.keyIdsOf(scope);
     if (allowed.has(deviceId)) {
-      for (const keyId of state.keyIdsOf(scope)) {
+      for (const keyId of new Set([...known, ...closers(scope)])) {
         const key = ring.get(scope, keyId);
         const has = given(keyId);
-        if (key) turn({ keyId, key }, readers.filter((d) => !has.has(d.id)));
+        if (key) turn({ keyId, key }, readers.filter((d) => d.id !== deviceId && !has.has(d.id)));
       }
     }
-    if (owns(memberId) && state.usableKeyId(scope) === null) {
+    const usable = state.usableKeyId(scope);
+    const isFalse = usable !== null && state.isHeldBy(scope, usable, deviceId) && !ring.get(scope, usable);
+    if (allowed.has(deviceId) && owns(memberId) && (usable === null || isFalse)) {
       const next = drawScopeKey();
-      if (allowed.has(deviceId)) ring.hold(scope, next);
-      turn(next, readers);
+      ring.hold(scope, next);
+      // Lui d'abord : c'est à cela qu'une clé neuve se reconnaît.
+      turn(next, [...readers].sort((a, b) => Number(b.id === deviceId) - Number(a.id === deviceId)));
     }
     return due;
   });

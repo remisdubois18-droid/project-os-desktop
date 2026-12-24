@@ -40,6 +40,13 @@ export interface TeamLog {
    * ce que le transport annonce : un retrait cite ces lots, et une annonce fausse laisserait la personne retirée continuer à écrire.
    */
   received(scope: string): TeamHeads | null;
+  /**
+   * Actes des lots de l'équipe reçus et contrôlés, mais pas encore jugés, ou encore fermés si `keyOf` a leur clé. Ils ne changent pas l'équipe ; une clé
+   * remise ou la preuve d'un double s'y contrôle pourtant seule, et peut lever ce qui les retient. `mark` : change avec eux.
+   */
+  pending(): { mark: string; acts(keyOf: (keyId: string) => Uint8Array | null): TeamAct[] };
+  /** Clés qui ont fermé les lots des autres reçus dans cette portée. */
+  closers(scope: string): readonly string[];
 }
 
 /** Place de l'équipe, fournie par le lot 4 (dossier partagé), puis par le petit serveur. Ses refus sont des `PosError` lisibles. */
