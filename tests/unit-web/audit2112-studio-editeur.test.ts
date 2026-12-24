@@ -526,5 +526,10 @@ describe('Volet « Formulaire » (ERG-01) : une ligne par section', () => {
       ['Section Procès-verbal de mise en production · 6 champs, repliée à l’ouverture', false],
       ['Section Dossier d’exploitation · 10 champs, repliée à l’ouverture', false],
     ]);
+    // Un problème dans une section repliée se compte sur sa ligne, quelle que soit l'écriture du chemin.
+    const issues = [`objectTypes.${ti}.form.sections.1.label`, `objectTypes[${ti}].form.sections[1]`, `objectTypes.${ti}.form.sections.10`, `objectTypes.${ti + 1}.form.sections.1`].map((path) => ({ path, message: 'À corriger' }));
+    const marked = renderToStaticMarkup(createElement(FormLayoutEditor, { type: phasesMethod.objectTypes[ti]!, ti, issues, onChange: () => undefined }));
+    const lines = [...marked.matchAll(/<summary>(Section .*?)<\/summary>/g)].map((m) => m[1]!.includes('2 '));
+    expect(lines).toEqual([false, true, false]);
   });
 });

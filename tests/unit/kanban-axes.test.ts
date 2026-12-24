@@ -107,6 +107,16 @@ describe('champ à plusieurs personnes (D-613)', () => {
     expect(plan(['Élise'], '=Élise', NO_VALUE)).toEqual(gives(null));
     expect(plan(['Élise', 'Sam'], '=Élise', NO_VALUE).ok).toBe(false);
     expect(plan(['Élise'], '=Élise', NO_VALUE, true).ok).toBe(false);
+    // Ajout dans « Non renseigné » d'une vue qui exige déjà quelqu'un : la carte paraîtrait ailleurs.
+    expect(plan(['Élise'], '', NO_VALUE).ok).toBe(false);
+  });
+  it('même clé, liste de choix dans un autre type : un choix n’est jamais écrit comme une personne', () => {
+    const base = people();
+    const other = { ...base.objectTypes.find((t) => t.key === 'action')!, key: 'autre', fields: [{ key: 'equipe', label: 'Équipe', type: 'enum' as const, options: [{ key: 'haute', label: 'Haute' }] }] };
+    const c = card('a', { equipe: ['Élise'] });
+    const ctx = ctxOf([c], { def: { ...base, objectTypes: [...base.objectTypes, other] } as MethodDefinition, typeKeys: ['action', 'autre'] });
+    expect(planAxisChange('field:equipe', c, '=Élise', '=haute', ctx)).toMatchObject({ ok: false, reason: expect.stringContaining('« Haute » n’en est pas une') });
+    expect(planAxisChange('field:equipe', c, '=Élise', '=Sam', ctx)).toEqual(gives(['Sam']));
   });
 });
 

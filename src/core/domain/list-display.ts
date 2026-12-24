@@ -2,8 +2,8 @@
  * Affichage d'une vue Liste (D-561, UC-16) : colonnes choisies et regroupement. Fonctions pures, partagées par l'écran et par l'export.
  * Un réglage qui ne convient plus à la méthode (colonne ou champ retiré) est ignoré : la liste se montre comme sans lui.
  */
-import type { Item } from '../contracts/entities';
-import type { FieldDef, MethodDefinition, ViewDef } from '../contracts/method';
+import type { FieldValue, Item } from '../contracts/entities';
+import type { FieldDef, MethodDefinition, ObjectTypeDef, ViewDef } from '../contracts/method';
 import { addDays } from './dates';
 import type { GroupLabel } from './card-groups';
 import { displayValue, isPersonField, namesIn } from './fields';
@@ -145,8 +145,9 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
     const field = fieldsOf(def, view).find((f) => f.key === key);
     if (!field || (!isPersonField(field) && field.type !== 'enum')) return null;
     // Plusieurs personnes (D-613) : un élément est dans le groupe de chacune, comme pour les étiquettes.
+    // Lu dans la valeur même : un autre type de la vue peut porter cette clé avec une seule personne, ou plusieurs.
     const many = field.type === 'people';
-    const values = (i: Item) => [...new Set((many || typeof i.fields[key] === 'string' ? namesIn(i.fields[key]) : []).map((v) => v.trim()))];
+    const values = (i: Item) => [...new Set(namesIn(i.fields[key]).map((v) => v.trim()))];
     const present = [...new Set(items.flatMap(values))];
     const known = field.type === 'enum' ? (field.options ?? []).map((o) => o.key) : [];
     const rest = present.filter((v) => !known.includes(v)).sort((x, y) => x.localeCompare(y, 'fr'));
@@ -166,4 +167,23 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
     const found = members.get(o.key);
     return found ? [{ ...o, items: found }] : [];
   });
+}
+
+/**
+ * Ce que la création écrit d'office : la valeur du groupe, seulement dans un champ que ce type possède et qui peut la recevoir. Deux types
+ * peuvent porter la même clé avec des genres différents (D-613). `start` : ce que la vue exige déjà ; ses personnes sont gardées.
+ */
+export function presetFields(type: ObjectTypeDef, preset: GroupPreset, types: readonly ObjectTypeDef[] = [type], start: Readonly<Record<string, FieldValue>> = {}): Record<string, FieldValue> {
+  const isChoice = (key: string, value: string) => types.some((t) => t.fields.some((f) => f.key === key && f.options?.some((o) => o.key === value)));
+  const out: Record<string, FieldValue> = {};
+  for (const [key, value] of Object.entries(preset.fields ?? {})) {
+    const field = type.fields.find((f) => f.key === key);
+    const names = namesIn(value);
+    const [first] = names;
+    if (!field || first === undefined) continue;
+    if (isPersonField(field) && isChoice(key, first)) continue;
+    if (field.type === 'enum' && !field.options?.some((o) => o.key === first)) continue;
+    out[key] = field.type === 'people' ? [...new Set([...namesIn(start[key]), ...names])] : first;
+  }
+  return out;
 }
