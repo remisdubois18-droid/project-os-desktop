@@ -455,6 +455,11 @@ describe('au nom d’un autre', () => {
     const lu = JSON.stringify({ typeKey: 'task', when: {}, only: [], then: [{ kind: 'create', typeKey: 'risk' }], steps: [] });
     expect(judge(pilote, row('insert', 'flows', ['n'], { id: 'n', project_id: P, spec: lu, enabled: 1 }))).toEqual(manque);
   });
+  it('une tâche répétée passe à une carte du même type, jamais d’un autre', () => {
+    const vers = (target_card: string) => judge(author({ taches: 'edit', risques: 'edit' }), row('update', 'automation_due_repeats', ['s1'], { target_card }));
+    expect(vers('t1')).toEqual({ code: 'unexpected', table: 'automation_due_repeats' });
+    expect(vers('r1')).toBeNull();
+  });
   it('une ligne vidée par une suppression définitive garde son verdict', () => {
     expect(judge(author({ taches: 'edit' }), row('insert', 'board_placements', ['t1', 'cartes'], { item_id: 't1', view_key: null, project_id: P }))).toBeNull();
     const ailleurs: RightsFacts = { ...facts, made: () => false };

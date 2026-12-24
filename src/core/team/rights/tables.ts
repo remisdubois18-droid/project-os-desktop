@@ -186,7 +186,7 @@ export const ACTING_TABLES: Readonly<Record<string, { does: string; setting: rea
   automation_rules: { does: 'spec', setting: ['spec', 'enabled'], back: 'archived_at' },
   automation_buttons: { does: 'steps', setting: ['steps', 'paused'], back: 'archived_at' },
   automation_card_repeats: { does: 'template_id', setting: ['template_id', 'target_column', 'unit', 'every', 'first_on', 'due_offset', 'paused'], back: 'archived_at' },
-  // La carte change à chaque avance, toujours pour une autre du même type : une avance ne défait pas une pause faite en même temps.
+  // La carte change à chaque avance, pour une autre du même type (`judge.ts` le vérifie) : une avance ne défait pas une pause faite en même temps.
   automation_due_repeats: { does: 'target_card', setting: [], back: 'archived_at' },
 };
 /** Colonnes à écrire avec celle-ci, elle comprise. */

@@ -284,6 +284,10 @@ class ProjectJudge {
       const seen = this.seen(row);
       if (seen === 'gone' || (seen === null && (row.table in ACTING_TABLES || row.table === 'doc_review_reviewers'))) return { code: 'unknown', table: row.table };
       if (row.cells.some((c) => writtenWith(row.table, c.column).some((x) => valueOf(row, x) === undefined))) return unexpected;
+      // La carte d'une série change à chaque avance, pour une autre du même type : la série reste dans sa rubrique.
+      const card = row.table === 'automation_due_repeats' ? valueOf(row, 'target_card') : null;
+      const before = card && this.shownTo(row)?.target_card;
+      if (card && before && this.lot.itemType(card) !== this.lot.itemType(before)) return unexpected;
     }
     if (row.cells.some((c) => (c.column === 'enabled' || c.column === 'paused') && ![0, 1, null].includes(shown(c) as number | null))) return unexpected;
     // La clé d'un tableau ajouté est tirée de son identifiant, et un relecteur ne se désigne que par son nom.
