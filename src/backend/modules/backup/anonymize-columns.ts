@@ -159,6 +159,7 @@ export const ADDRESS_LIST_COLUMNS: Readonly<Record<string, ReadonlySet<string>>>
  */
 export const JSON_IDENTIFIER_COLUMNS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   connector_connections: { remote: ['username'] },
+  connector_agenda_connections: { server: ['username'] },
   connector_mail_accounts: { imap: ['username'], smtp: ['username', 'from'] },
 };
 
@@ -167,6 +168,8 @@ export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_m365_accounts: new Set(['label']),
   connector_mail_accounts: new Set(['label']),
   connector_connections: new Set(['label']),
+  // D-586 : nom donné à l'agenda relié, et nom de l'agenda chez le service (souvent celui d'une personne).
+  connector_agenda_connections: new Set(['label', 'calendar_label']),
 };
 
 /**

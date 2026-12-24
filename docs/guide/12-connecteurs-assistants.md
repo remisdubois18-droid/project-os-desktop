@@ -836,3 +836,50 @@ Project OS ne promet donc jamais qu’un service en ligne ne garde rien : lisez 
   « Administration » ni « Réunion — résumé ». Il ne couvre pas la transcription audio, qui a son propre accord.
 - **Sans assistant, rien ne change.** Aucune IA n’est nécessaire ; tout le reste de l’application fonctionne sans
   connexion.
+
+## Relier un agenda dans les deux sens
+
+Un projet et un agenda peuvent s’échanger leurs dates. Project OS compare les deux côtés, vous montre chaque
+changement, puis attend votre accord. Rien ne part tout seul.
+
+**Relier.** « Connecteurs », « Nouvelle connexion », puis « Un agenda, dans les deux sens ». Choisissez le projet et le
+service :
+
+- **un serveur CalDAV** (Nextcloud et autres) : l’adresse, l’identifiant et un mot de passe d’application, donnés par votre
+  service informatique. Le mot de passe reste dans le coffre de ce poste ;
+- **Outlook** : un compte Microsoft 365 créé avec l’usage « Agenda dans les deux sens ». Votre service informatique doit
+  d’abord donner son accord ([ce qu’il doit fournir](../exploitation/microsoft-365-dsi.md)).
+
+« Chercher les agendas » montre ceux qui vous sont ouverts. Choisissez-en un, ce qui est échangé (réunions, échéances,
+jalons) et la période lue. Sans autre choix, elle va de 7 jours avant à 90 jours après aujourd’hui.
+
+**Comparer.** La ligne du haut dit ce qui est prêt et ce qui attend votre choix.
+
+| Ce qui s’est passé | Ce que Project OS propose |
+|---|---|
+| Changé dans le projet seulement | Mettre à jour l’agenda |
+| Changé dans l’agenda seulement | Mettre à jour le projet (titre, date, heures, lieu) |
+| Le même point changé des deux côtés | Rien : vous choisissez Project OS, l’agenda, ou de ne rien changer |
+| Nouvel élément daté dans le projet | L’envoyer dans l’agenda |
+| Nouvel événement dans l’agenda | Créer une réunion, si vous cochez la case |
+| Événement supprimé de l’agenda | L’envoyer de nouveau ou ne plus suivre ; l’élément du projet reste |
+| Élément supprimé du projet | Retirer l’événement ou ne plus suivre |
+
+Cochez « J’ai lu ces changements et je les accepte », puis « Appliquer ». Le résultat est dit événement par événement. Si
+l’un échoue, les autres sont quand même faits. Si l’agenda n’a pas répondu, comparez de nouveau : Project OS retrouve
+l’événement, sans créer de doublon.
+
+**À savoir.**
+
+- Un événement **privé** n’apparaît que comme « Occupé ». Project OS ne garde ni son titre ni son lieu.
+- Un événement **en série** est lu, jamais modifié. Vous pouvez créer une réunion pour une seule de ses dates.
+- Un agenda peut **prévenir les invités** d’un changement. Project OS ne modifie jamais d’office un événement qu’il n’a pas
+  écrit.
+- Une échéance ou un jalon n’a qu’un jour. L’heure ajoutée dans l’agenda y reste, sans changer le projet.
+- Le titre d’un jalon vient de la méthode : seule sa date se change depuis l’agenda.
+- Le lieu d’une réunion est échangé si sa fiche a un champ « Lieu ». Le lien d’accès n’est jamais envoyé.
+- Un événement déplacé dans un autre agenda est vu comme supprimé de celui-ci.
+- La liaison ne vaut que pour ce poste. Un même agenda ne peut pas servir aussi à « Publier un agenda ».
+
+**État.** Testé sur serveur simulé, pour CalDAV comme pour Outlook. Un essai avec un vrai compte reste à faire. Google
+Agenda n’est pas encore proposé ici.

@@ -119,7 +119,8 @@ export function allowedUrl(remote: RemoteConfig, url: string): string | null {
  *   parce que l'ancienne a été fermée entre-temps — sans effet de bord, puisqu'il s'agit d'une lecture.
  * Ni refus d'adresse, ni délai, ni serveur injoignable dès la connexion (`ECONNREFUSED`, nom inconnu…) ne sont repris.
  */
-const RETRYABLE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PROPFIND']);
+// `REPORT` (RFC 3253 § 3.6, sûre et idempotente) : lecture d'un agenda par période (D-586).
+const RETRYABLE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'REPORT']);
 const RESET_CODES = new Set(['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']);
 const KEEP_ALIVE_MAX_MS = 600_000;
 /** Dernier échange abouti par origine (horloge du poste, ms) : seule trace de ce qui peut rester gardé ouvert. */

@@ -6,6 +6,7 @@ import { expect, type Page } from '@playwright/test';
 
 const GENRES = {
   fichier: 'Un fichier ou un outil (tableur, agenda, GitHub, Jira…)',
+  agenda: 'Un agenda, dans les deux sens (Nextcloud, Outlook…)',
   messagerie: 'Un compte de messagerie',
   microsoft: 'Un compte Microsoft 365',
 } as const;

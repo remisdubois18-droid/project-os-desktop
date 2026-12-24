@@ -12,8 +12,8 @@ export const GRAPH_TIMEOUT_MS = 30_000;
 export const GRAPH_MAX_BYTES = 4 * 1024 * 1024;
 
 export interface GraphRequest {
-  /** `PUT` : dépôt d'un fichier OneDrive ou SharePoint (D-358). */
-  method: 'GET' | 'POST' | 'PUT';
+  /** `PUT` : dépôt d'un fichier OneDrive ou SharePoint (D-358) ; `PATCH`, `DELETE` : événement d'agenda (D-586). */
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Chemin relatif à la base (`me`, `me/events`…) ou adresse complète (page suivante). */
   target: string;
   headers?: Record<string, string>;
