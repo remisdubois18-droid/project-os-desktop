@@ -29,13 +29,14 @@ const TEAM_REFUSALS: Readonly<Record<TeamRefusal, string>> = {
 const HARMLESS: ReadonlySet<TeamAct['kind']> = new Set(['open', 'member-add', 'device-add', 'key-turn']);
 const TEAM = 'team';
 
-const BUILTIN = new Map(BUILTIN_METHODS.map((m) => [keyText([m.key, m.version]), m]));
+const BUILTIN = new Map(BUILTIN_METHODS.map((m) => [keyText([m.key, m.version]), readMethod(() => m)]));
 
 export function teamLawOf(session: WorkspaceSession): TeamLaw {
   return new RightsLaw(session);
 }
 
 class RightsLaw implements TeamLaw {
+  /** Méthodes déjà lues, par leur contenu. */
   private readonly methods = new Map<string, MethodFacts | null>();
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -113,7 +114,7 @@ class RightsLaw implements TeamLaw {
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.
       value: (table, key, column) => (scope === TEAM && TEAM_TABLE_RULES[table] ? changes.seenBy(scope, table, key, lot)?.[column] : birth(table, key)?.row[column]) ?? null,
-      seen: (table, key, column) => changes.seenBy(scope, table, key, lot)?.[column] ?? null,
+      seen: (table, key) => changes.seenBy(scope, table, key, lot),
       itemType: (id) => {
         const type = birth('items', [id])?.row.type_key;
         return typeof type === 'string' ? type : null;
@@ -132,17 +133,18 @@ class RightsLaw implements TeamLaw {
   private methodOf(lot: JudgedLot, projectId: string, key: string, version: string): MethodFacts | null {
     const id = keyText([key, version]);
     const builtin = BUILTIN.get(id);
-    if (builtin) return this.factsOf(id, () => builtin);
+    if (builtin) return builtin;
     const { register } = this.changes;
     const scope = teamScopeKey(lot.scope);
     const chosen = this.setBy(lot, 'projects', keyText([projectId]), 'method_version');
     const seens = chosen && register.seensOf(scope, chosen);
-    if (!seens) return null;
+    // Un lot qui tait un lot de l'équipe dont dépend ce choix ne se rejugerait pas avec lui : il n'a pas de méthode connue.
+    if (!seens || Object.entries(seens.teamSeen).some(([deviceId, seq]) => (lot.teamSeen[deviceId] ?? 0) < seq)) return null;
     // La sienne d'abord : une autre, datée d'avant, a pu lui arriver entre-temps.
     const own = register.writes(TEAM, 'method_versions', id).find((w) => w.kind === 'insert' && w.deviceId === chosen.deviceId && w.seq <= (seens.teamSeen[w.deviceId] ?? 0));
     const cell = own?.cells.find((c) => c.column === 'definition');
     const definition = cell ? ('large' in cell ? register.text(cell.large) : cell.value) : this.changes.seenBy(TEAM, 'method_versions', [key, version], { scope: lot.scope, refs: [chosen], ...seens })?.definition;
-    return typeof definition === 'string' ? this.factsOf(definition, () => JSON.parse(definition)) : null;
+    return typeof definition === 'string' ? this.factsOf(definition) : null;
   }
 
   /** Le lot qui a donné à cette colonne, dans la portée du geste, la valeur que son auteur voyait ; `null` : il n'en voyait pas. */
@@ -154,9 +156,9 @@ class RightsLaw implements TeamLaw {
     return writes.find((w) => w.stamp === stamp) ?? null;
   }
 
-  private factsOf(id: string, read: () => unknown): MethodFacts | null {
-    let facts = this.methods.get(id);
-    if (facts === undefined) this.methods.set(id, (facts = readMethod(read)));
+  private factsOf(definition: string): MethodFacts | null {
+    let facts = this.methods.get(definition);
+    if (facts === undefined) this.methods.set(definition, (facts = readMethod(() => JSON.parse(definition))));
     return facts;
   }
 }

@@ -25,6 +25,7 @@ import {
   type CircuitState,
   type ReviewCheck,
   type ReviewerFacts,
+  type TeamStanding,
   type VisaStanding,
   type VisaVerdict,
   whoseTurn,
@@ -156,6 +157,7 @@ export class DocReviewService {
   private thread(documentId: string): DocReviewList {
     const me = this.s.actor.id;
     const circuits = this.s.db.all<CircuitRow>('SELECT * FROM doc_review_circuits WHERE document_id = ? ORDER BY id DESC', documentId);
+    const team = circuits[0] ? this.standing(circuits[0].project_id) : null;
     return {
       documentId,
       circuits: circuits.map((c): DocReviewCircuit => {
@@ -193,9 +195,9 @@ export class DocReviewService {
               // j4b : membres présents seulement s'ils ont une valeur (la réponse d'un visa d'avant ne change pas).
               ...(standingOf(r.given_as) ? { givenAs: standingOf(r.given_as)! } : {}),
               ...(r.received_on ? { receivedOn: r.received_on } : {}),
-              canInscribe: guardInscribe(facts, f, me, waitsFor).ok,
+              canInscribe: guardInscribe(facts, f, me, waitsFor, team).ok,
               ...(waitsFor === null ? {} : { waitsFor }),
-              canChange: guardChange(facts, f, me).ok,
+              canChange: guardChange(facts, f, me, team).ok,
             };
           }),
         };
@@ -208,6 +210,11 @@ export class DocReviewService {
     if (Number(c.in_turn) !== 1 || c.state !== 'open' || r.verdict !== null) return null;
     const turn = whoseTurn(rows);
     return turn && turn.id !== r.id ? turn.reviewer_name : null;
+  }
+
+  private standing(projectId: string): TeamStanding | null {
+    const mine = this.s.teamRightsOf?.(this.s, projectId);
+    return mine ? { name: this.s.actor.name, owner: mine.owner } : null;
   }
 
   private record(d: { item: Item; project: Project }, action: string, c: Pick<CircuitRow, 'id' | 'version'>, summary: string, more: Record<string, unknown> = {}): void {
@@ -432,7 +439,7 @@ export class DocReviewService {
       const { reviewer, circuit } = this.reviewer(input.reviewerId);
       const d = this.writable(circuit.document_id);
       const rows = this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', circuit.id);
-      this.pass(guardInscribe(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id, this.waitsFor(circuit, reviewer, rows)));
+      this.pass(guardInscribe(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id, this.waitsFor(circuit, reviewer, rows), this.standing(circuit.project_id)));
       const source = this.pass(checkSource(input.source));
       const reason = this.reasonOf(input.verdict, input.reason);
       const receivedOn = this.receivedOn(input.receivedOn, circuit);
@@ -449,7 +456,7 @@ export class DocReviewService {
     return this.s.tx(() => {
       const { reviewer, circuit } = this.reviewer(input.reviewerId);
       const d = this.writable(circuit.document_id);
-      this.pass(guardChange(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id));
+      this.pass(guardChange(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id, this.standing(circuit.project_id)));
       const cause = this.pass(checkCause(input.cause));
       const source = input.source === undefined ? reviewer.source : this.pass(checkSource(input.source));
       const reason = this.reasonOf(input.verdict, input.reason);

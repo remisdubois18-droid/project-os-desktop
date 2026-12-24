@@ -61,8 +61,8 @@ export interface RightsFacts {
   writer(table: string, key: RowKey): string | null;
   /** Valeur de naissance d'une colonne de `FACT_COLUMNS`. */
   value(table: string, key: RowKey, column: string): TeamValue;
-  /** Valeur que l'auteur voyait juste avant ce lot ; `null` aussi après une suppression définitive. */
-  seen(table: string, key: RowKey, column: string): TeamValue;
+  /** La ligne que l'auteur voyait juste avant ce lot, vidée par une suppression définitive venue depuis ; `null` : elle n'y était pas, ou plus. */
+  seen(table: string, key: RowKey): Readonly<Record<string, TeamValue>> | null;
   /** Type de naissance d'un élément, gardé après sa suppression définitive. */
   itemType(itemId: string): string | null;
   /**
@@ -190,6 +190,7 @@ class ProjectJudge {
   /** Éléments que ce lot supprime définitivement. */
   private readonly purgedItems = new Set<string>();
   private known: MethodFacts | null | undefined;
+  private readonly views = new Map<TeamRow, Readonly<Record<string, TeamValue>> | null>();
 
   constructor(
     private readonly scope: TeamProjectScope | (Omit<TeamProjectScope, 'kind'> & { kind: 'time' }),
@@ -254,11 +255,9 @@ class ProjectJudge {
     // Sans sa trace, une suppression définitive est celle du projet entier, ou d'un lien vers un élément effacé dans un autre projet.
     if (row.kind === 'purge' && !this.purging && this.scope.kind !== 'time' && row.table !== 'projects' && row.table !== 'links') return unexpected;
     const fixed = FIXED_COLUMNS[row.table]!;
-    if (row.kind === 'update' && row.cells.some((c) => fixed.includes(c.column) || rule.key.includes(c.column))) return unexpected;
+    if (row.kind === 'update' && row.cells.some((c) => fixed.includes(c.column) || rule.settled?.includes(c.column) || rule.key.includes(c.column))) return unexpected;
     if (row.cells.some((c) => ('large' in c || c.key !== undefined) && PLAIN_COLUMNS[row.table]!.has(c.column))) return unexpected;
-    // Un tableau ajouté, le relecteur désigné et le nom affiché se fixent à la création.
-    if (row.table === 'board_extra' && (row.kind === 'update' ? row.cells.some((c) => c.column === 'view_key' || c.column === 'type_keys') : row.kind === 'insert' && addedBoardId(String(valueOf(row, 'view_key'))) !== row.key[0])) return unexpected;
-    if (row.table === 'doc_review_reviewers' && row.kind === 'update' && row.cells.some((c) => REVIEWER.has(c.column))) return unexpected;
+    // Le nom affiché se fixe à la création.
     if (row.kind === 'update' && rule.signer && row.cells.some((c) => c.column === rule.signer)) return unexpected;
     if (row.kind === 'insert') {
       if (!this.right.owner && !this.facts.known(row.table, row.key) && !this.isMade(row, rule)) return unexpected;
@@ -277,6 +276,12 @@ class ProjectJudge {
       // partage du projet le fait.
       if (!this.right.owner && (rule.once || rule.hides || rule.frozen || rule.addAnywhere) && this.facts.known(row.table, row.key)) return unexpected;
     }
+    // Changer une ligne retirée la ferait revenir : aucun écran ne le permet, et aucune règle ne la jugerait entière.
+    if (row.kind === 'update' && !this.right.owner && this.seen(row) === null) return { code: 'unknown', table: row.table };
+    if (row.cells.some((c) => (c.column === 'enabled' || c.column === 'paused') && ![0, 1, null].includes(shown(c) as number | null))) return unexpected;
+    // La clé d'un tableau ajouté est tirée de son identifiant, et un relecteur ne se désigne que par son nom.
+    if (row.table === 'board_extra' && row.kind === 'insert' && addedBoardId(String(valueOf(row, 'view_key'))) !== row.key[0]) return unexpected;
+    if (row.table === 'doc_review_reviewers' && row.kind === 'insert' && !this.right.owner && (valueOf(row, 'reviewer_account_id') ?? null) !== null) return unexpected;
     // Le Journal ne perd jamais une ligne : `purge` y efface un contenu.
     if (row.table === 'events' && row.kind === 'delete') return unexpected;
     // Un circuit terminé ou retiré ne se rouvre pas.
@@ -340,7 +345,7 @@ class ProjectJudge {
   private speaksForReviewer(row: TeamRow): boolean {
     if (row.table !== 'doc_review_reviewers' || isGone(row)) return false;
     const given = row.kind === 'insert' ? (valueOf(row, 'verdict') ?? null) !== null : row.cells.some((c) => VERDICT.has(c.column));
-    const name = row.kind === 'insert' ? valueOf(row, 'reviewer_name') : this.facts.seen(row.table, row.key, 'reviewer_name');
+    const name = row.kind === 'insert' ? valueOf(row, 'reviewer_name') : this.seen(row)?.reviewer_name;
     if (!given || typeof name !== 'string') return false;
     const key = memberNameKey(name);
     return key !== memberNameKey(this.author.name) && (this.author.otherNames.has(key) || valueOf(row, 'inscribed') !== 1);
@@ -435,10 +440,10 @@ class ProjectJudge {
   private workNeed(row: TeamRow): readonly MissingRight[] | Refusal {
     const work = WORKING_TABLES[row.table];
     if (!work || isGone(row)) return [];
-    const starts = work.starts.some(([column, value]) => valueOf(row, column) === value);
-    if (row.kind === 'update' && !starts && !work.content.some((c) => valueOf(row, c) !== undefined)) return [];
-    const read = (column: string): TeamValue => valueOf(row, column) ?? (row.kind === 'update' ? this.facts.seen(row.table, row.key, column) : null);
-    const [first, view] = work.content.map(read);
+    const before = row.kind === 'update' ? this.seen(row) : null;
+    if (before && row.cells.every((c) => isIdle(c, before))) return [];
+    const first = valueOf(row, work) ?? before?.[work];
+    const view = valueOf(row, 'view_key') ?? before?.view_key;
     // Une ligne vidée après une suppression définitive : elle n'agit plus.
     if (typeof first !== 'string') return [];
     const need = (types: readonly (string | null)[], right: TeamCellRight): readonly MissingRight[] | Refusal => {
@@ -456,6 +461,11 @@ class ProjectJudge {
     return need([...cards, ...(steps.template === null ? [] : [this.templateType(steps.template)])], right);
   }
 
+  private seen(row: TeamRow): Readonly<Record<string, TeamValue>> | null {
+    if (!this.views.has(row)) this.views.set(row, this.facts.seen(row.table, row.key));
+    return this.views.get(row)!;
+  }
+
   private templateType(id: string): string | null {
     const type = this.lot.birth('board_card_templates', ['id'], [id], 'type_key');
     return typeof type === 'string' ? type : null;
@@ -466,8 +476,9 @@ class ProjectJudge {
     const known = this.method()?.boards.get(view);
     if (known) return known;
     const id = addedBoardId(view);
-    const row = id === null ? undefined : this.lot.find('board_extra', [id]);
-    const keys = id === null ? null : ((row && valueOf(row, 'type_keys')) ?? this.facts.seen('board_extra', [id], 'type_keys'));
+    if (id === null) return null;
+    const row = this.lot.find('board_extra', [id]);
+    const keys = row?.kind === 'insert' ? valueOf(row, 'type_keys') : this.facts.seen('board_extra', [id])?.type_keys;
     try {
       const types: unknown = JSON.parse(String(keys));
       return Array.isArray(types) && types.every((t) => typeof t === 'string') ? types : null;
@@ -509,21 +520,44 @@ class ProjectJudge {
   }
 }
 
-/** Personne désignée pour relire : fixée à la création. */
-const REVIEWER: ReadonlySet<string> = new Set(['reviewer_name', 'reviewer_account_id']);
 /** Ce que dit un avis de relecture. */
 const VERDICT: ReadonlySet<string> = new Set(['verdict', 'reason', 'change_cause', 'source', 'inscribed', 'given_by_actor_id', 'given_at', 'given_as', 'received_on']);
 
-/**
- * Ce qui agit plus tard chez un autre : colonnes qui disent quoi faire (la première, puis le tableau concerné), et valeurs qui le mettent en service.
- */
-const WORKING_TABLES: Readonly<Record<string, { content: readonly string[]; starts: readonly (readonly [string, TeamValue])[] }>> = {
-  flows: { content: ['spec'], starts: [['enabled', 1], ['removed_at', null]] },
-  automation_rules: { content: ['spec', 'view_key'], starts: [['enabled', 1], ['archived_at', null]] },
-  automation_buttons: { content: ['steps', 'view_key'], starts: [['paused', 0], ['archived_at', null]] },
-  automation_card_repeats: { content: ['template_id'], starts: [['paused', 0], ['archived_at', null]] },
-  automation_due_repeats: { content: ['target_card'], starts: [['paused', 0], ['archived_at', null]] },
+/** Ce qui agit plus tard chez un autre, et la colonne qui dit quoi faire. */
+const WORKING_TABLES: Readonly<Record<string, string>> = {
+  flows: 'spec',
+  automation_rules: 'spec',
+  automation_buttons: 'steps',
+  automation_card_repeats: 'template_id',
+  automation_due_repeats: 'target_card',
 };
+/** Colonnes d'un automatisme qui ne changent rien à ce qu'il fait. Toute autre se juge, sauf pour l'arrêter. */
+const LABELS: ReadonlySet<string> = new Set(['name', 'title', 'position', 'archived_by', 'updated_at', 'updated_by']);
+
+/** Cette écriture nomme, range ou arrête l'automatisme, ou suit le nouveau nom d'une personne : elle ne lui fait rien faire de plus. */
+function isIdle(cell: TeamCell, before: Readonly<Record<string, TeamValue>>): boolean {
+  const value = shown(cell);
+  if (LABELS.has(cell.column)) return true;
+  if (cell.column === 'enabled') return value === 0;
+  if (cell.column === 'paused') return value === 1;
+  if (cell.column === 'archived_at' || cell.column === 'removed_at') return value !== null;
+  if (cell.column !== 'spec' && cell.column !== 'steps') return false;
+  const text = withoutPeople(value);
+  return text !== null && text === withoutPeople(before[cell.column] ?? null);
+}
+
+/** Les gestes sans le nom des personnes qu'ils citent. */
+function withoutPeople(text: TeamValue): string | null {
+  try {
+    const read = (_: string, v: unknown): unknown => {
+      const { kind, name } = (v ?? {}) as { kind?: unknown; name?: unknown };
+      return (kind === 'person' || kind === 'assignee') && typeof name === 'string' ? { ...(v as object), name: '' } : v;
+    };
+    return typeof text === 'string' ? JSON.stringify(JSON.parse(text, read)) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Gestes d'un automatisme, d'une règle ou d'un bouton. `types` : ce que change ou crée un automatisme ; un rappel n'écrit rien. `null` : illisible. */
 function workOf(text: string): { types: string[]; archives: boolean; template: string | null } | null {
@@ -544,15 +578,11 @@ const ADDED_BOARD = /^tableau_([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4
 /** La clé d'un tableau ajouté est tirée de son identifiant (D-606). */
 const addedBoardId = (view: string): string | null => ADDED_BOARD.exec(view)?.slice(1).join('-') ?? null;
 
-/** Nom d'un membre, sans ce qui ne se voit pas : casse, espaces, composition des accents, caractères sans dessin. */
-export const memberNameKey = (name: string): string =>
-  name
-    .normalize('NFKC')
-    .replace(/[\s\u2800]+/gu, ' ')
-    .replace(/[\p{Cc}\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}]/gu, '')
-    .replace(/ +/g, ' ')
-    .trim()
-    .toLocaleLowerCase('fr');
+/** Caractères sans dessin : commandes, mise en forme, à l'usage de chacun, et deux signes vides. */
+const BLANK = /[\p{Cc}\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}\p{Noncharacter_Code_Point}\u{16FE4}\u{1D159}]/gu;
+const visible = (text: string): string => text.replace(/[\s\u2800]+/gu, ' ').replace(BLANK, '');
+/** Nom d'un membre, sans ce qui ne se voit pas : casse, espaces, composition des accents, caractères sans dessin (avant et après la composition). */
+export const memberNameKey = (name: string): string => visible(visible(name).normalize('NFKC')).replace(/ +/g, ' ').trim().toLocaleLowerCase('fr');
 
 /* ------------------------------------------------------------------ Portée de l'équipe */
 

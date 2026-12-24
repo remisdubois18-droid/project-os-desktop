@@ -35,6 +35,7 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
   'automation_due_repeats/s1': { project_id: P },
   'doc_review_circuits/v1': { project_id: P, document_id: 't1', version_id: null },
   'flows/f1': { project_id: P },
+  'automation_buttons/b1': { project_id: P },
   'automation_rules/r1': { project_id: P },
   'board_card_templates/c1': { project_id: P, type_key: 'cost' },
   'doc_review_reviewers/alex': { project_id: P, circuit_id: 'v1' },
@@ -46,7 +47,10 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
 };
 const automatisme = (...then: Record<string, unknown>[]): string => JSON.stringify({ typeKey: 'task', when: { kind: 'created' }, only: [], then });
 const VUES: Record<string, Record<string, TeamValue>> = {
+  [`projects/${P}`]: {},
+  'automation_due_repeats/s1': { target_card: 'r1' },
   'automation_rules/r1': { spec: '{"then":[{"kind":"archive"}]}', view_key: 'tout' },
+  'automation_buttons/b1': { steps: '{"target":{"kind":"card"},"steps":[{"kind":"assignee","who":"person","name":"Dan Petit"},{"kind":"archive"}]}', view_key: 'cartes' },
   'flows/f1': { spec: automatisme({ kind: 'create', typeKey: 'risk' }) },
   'doc_review_reviewers/alex': { reviewer_name: 'Alex Petit' },
   'doc_review_reviewers/moi': { reviewer_name: 'Camille Martin' },
@@ -60,7 +64,7 @@ const facts: RightsFacts = {
     if (table === 'items') return column === 'project_id' ? (ITEMS[String(key[0])]?.[1] ?? null) : (ITEMS[String(key[0])]?.[0] ?? null);
     return ROWS[`${table}/${key.join(',')}`]?.[column] ?? null;
   },
-  seen: (table, key, column) => VUES[`${table}/${key.join(',')}`]?.[column] ?? null,
+  seen: (table, key) => VUES[`${table}/${key.join(',')}`] ?? (facts.known(table, key) ? {} : null),
   itemType: (id) => ITEMS[id]?.[0] ?? null,
   projectMethod: (id) => (id === P ? { traits: TYPES, boards: new Map([['cartes', ['task']], ['tout', ['task', 'risk']]]) } : null),
 };
@@ -384,7 +388,7 @@ describe('au nom d’un autre', () => {
   it('régler un automatisme demande la Modification de ce qu’il écrit', () => {
     expect(flow('insert', 'n', { spec: automatisme({ kind: 'comment', text: 'x' }, { kind: 'create', typeKey: 'task' }) })).toBeNull();
     expect(flow('insert', 'n', { spec: automatisme({ kind: 'state', to: 'fait' }, { kind: 'create', typeKey: 'risk' }) })).toEqual(manque);
-    expect(flow('update', 'f1', { spec: automatisme({ kind: 'create', typeKey: 'risk' }) })).toEqual(manque);
+    expect(flow('update', 'f1', { spec: automatisme({ kind: 'create', typeKey: 'risk', title: 'Autre' }) })).toEqual(manque);
     expect(judge(author({ pilotage: 'edit' }), row('insert', 'flows', ['n'], { id: 'n', project_id: P, spec: automatisme({ kind: 'comment', text: 'x' }) }))).toMatchObject({ code: 'right' });
     expect(judge(author({ pilotage: 'edit' }), row('insert', 'flows', ['n'], { id: 'n', project_id: P, spec: automatisme({ kind: 'remind', text: 'x' }) }))).toBeNull();
   });
@@ -404,13 +408,34 @@ describe('au nom d’un autre', () => {
     expect(neuf(pilote, 'automation_rules', regle('cartes', 'archive'))).toEqual({ code: 'right', missing: [{ rubric: 'taches', right: 'delete' }] });
     expect(neuf(pilote, 'automation_rules', regle('ailleurs', 'comment'))).toMatchObject({ code: 'right' });
     expect(judge(pilote, row('update', 'automation_rules', ['r1'], { enabled: 0 }))).toBeNull();
-    for (const cells of [{ enabled: 1 }, { view_key: 'cartes' }] as Record<string, TeamValue>[]) expect(judge(pilote, row('update', 'automation_rules', ['r1'], cells)), JSON.stringify(cells)).toMatchObject({ code: 'right' });
+    expect(judge(pilote, row('update', 'automation_rules', ['r1'], { enabled: 1 }))).toMatchObject({ code: 'right' });
+    expect(judge(pilote, row('update', 'automation_rules', ['r1'], { view_key: 'cartes' }))).toEqual({ code: 'unexpected', table: 'automation_rules' });
     const bouton = (target: Record<string, unknown>) => ({ view_key: 'cartes', steps: JSON.stringify({ target, steps: [{ kind: 'done', done: true }] }) });
     expect(neuf(pilote, 'automation_buttons', bouton({ kind: 'card' }))).toBeNull();
     expect(neuf(pilote, 'automation_buttons', bouton({ kind: 'new', template: 'c1', column: 'x' }))).toEqual({ code: 'right', missing: [{ rubric: 'budget', right: 'edit' }] });
     expect(neuf(pilote, 'automation_card_repeats', { template_id: 'c1' })).toEqual({ code: 'right', missing: [{ rubric: 'budget', right: 'edit' }] });
     const serie = (card: string) => judge(pilote, row('insert', 'automation_due_repeats', ['n'], { series: 'n', project_id: P, target_card: card }));
     expect([serie('t1'), serie('r1')]).toEqual([null, manque]);
+  });
+  it('tout ce qui change un automatisme se juge, sauf l’arrêter, le nommer ou suivre le nouveau nom d’une personne', () => {
+    const change = (cells: Record<string, TeamValue>, table = 'flows', id = 'f1') => judge(pilote, row('update', table, [id], cells));
+    for (const cells of [{ enabled: 0, since: '2026-01-01' }, { since: '2000-01-01' }] as Record<string, TeamValue>[]) expect(change(cells), JSON.stringify(cells)).toEqual(manque);
+    expect(change({ every: 1 }, 'automation_due_repeats', 's1')).toEqual(manque);
+    expect(judge(author({ pilotage: 'delete' }), row('update', 'flows', ['f1'], { removed_at: null }))).toEqual(manque);
+    for (const cells of [{ enabled: 0 }, { name: 'Autre', position: 2, updated_at: 'd', updated_by: 'Camille Martin' }, { removed_at: 'd' }] as Record<string, TeamValue>[]) {
+      expect(judge(author({ pilotage: 'delete' }), row('update', 'flows', ['f1'], cells)), JSON.stringify(cells)).toBeNull();
+    }
+    for (const enabled of [2, '1', -1]) expect(change({ enabled })).toEqual({ code: 'unexpected', table: 'flows' });
+    expect(change({ paused: 2 }, 'automation_buttons', 'b1')).toEqual({ code: 'unexpected', table: 'automation_buttons' });
+    const bouton = (name: string, ...plus: unknown[]) => JSON.stringify({ target: { kind: 'card' }, steps: [{ kind: 'assignee', who: 'person', name }, { kind: 'archive' }, ...plus] });
+    expect(change({ steps: bouton('Dan Leroy') }, 'automation_buttons', 'b1')).toBeNull();
+    expect(change({ steps: bouton('Dan Leroy', { kind: 'archive' }) }, 'automation_buttons', 'b1')).toMatchObject({ code: 'right' });
+  });
+  it('une ligne retirée ne revient pas par une modification', () => {
+    const partie: RightsFacts = { ...facts, seen: () => null };
+    for (const [table, id, cells] of [['flows', 'f1', { name: 'x' }], ['doc_review_reviewers', 'alex', { verdict: 'favorable', inscribed: 0 }], ['labels', 'l1', { name: 'x' }]] as const) {
+      expect(judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows: [row('update', table, [id], cells)] }, author({ pilotage: 'delete', documents: 'delete' }), partie), table).toEqual({ code: 'unknown', table });
+    }
   });
   it('un tableau ajouté garde ses types, et ses règles les suivent', () => {
     const id = '01a2a717-f948-7010-b96e-413721fb0f9a';
