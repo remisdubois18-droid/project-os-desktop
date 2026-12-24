@@ -19,11 +19,13 @@ const HINTS = {
   folder: {
     create: 'Choisissez un dossier vide, que toute l’équipe peut ouvrir et modifier. Les échanges y sont chiffrés.',
     join: 'C’est le dossier indiqué par la personne qui vous a invité.',
+    back: 'C’est le dossier où l’équipe échange. Sa place est écrite sur la feuille ; si elle a changé, demandez-la à un collègue.',
     move: 'Si le dossier a changé d’emplacement, déplacez-le d’abord en entier. Choisissez-le ensuite ici.',
   },
   server: {
     create: 'Collez l’adresse entière, avec son code. Le serveur l’affiche à la fin de son installation.',
     join: 'C’est l’adresse donnée par la personne qui vous a invité.',
+    back: 'Un collègue peut la copier en bas de sa page « Équipe », puis vous l’envoyer.',
     move: 'Un administrateur passe le premier, avec l’adresse et son code. Les autres collent ensuite l’adresse sans le code.',
   },
 } as const;
