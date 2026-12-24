@@ -69,7 +69,7 @@ export interface CopyOptions {
 }
 
 /** Refus portant sur cette saisie (code `VALIDATION`, détail à ce chemin) : `parentId` à la création (`checkParent` du module), `constraint` ensuite. */
-function isRefusalOn(path: string, e: unknown): boolean {
+export function isRefusalOn(path: string, e: unknown): boolean {
   const err = e as { code?: unknown; details?: unknown };
   return err?.code === 'VALIDATION' && Array.isArray(err.details) && err.details.some((d) => (d as { path?: unknown } | null)?.path === path);
 }

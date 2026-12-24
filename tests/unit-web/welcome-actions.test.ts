@@ -24,6 +24,12 @@ describe('actions de l’accueil (P-2)', () => {
     expect(html.indexOf('data-action="a"')).toBeLessThan(html.indexOf('data-action="b"'));
   });
 
+  it('repliée, la section annonce aussi l’export chiffré reçu, et l’action est bien déclarée', () => {
+    const html = renderToStaticMarkup(createElement(WelcomeActionList, { actions: [action('a')] }));
+    expect(html).toContain('Régler les accès enregistrés sur ce poste, ouvrir une archive de projet ou un export chiffré.');
+    expect(welcomeActions().map((a) => a.key)).toContain('backup-export-open');
+  });
+
   it('le registre trie les actions déclarées par ordre croissant', () => {
     const orders = welcomeActions().map((a) => a.order);
     expect(orders).toEqual([...orders].sort((x, y) => x - y));

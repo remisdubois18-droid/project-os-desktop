@@ -1845,6 +1845,10 @@ l’a pas été (éléments des types non cochés, cartes archivées, étiquette
 racine parce que leur parent n’est pas dupliqué, informations vidées parce qu’elles renvoyaient à un élément non dupliqué,
 dépendances non reprises). **Ouvrir le projet** ouvre le projet neuf.
 
+Un projet repris d’un fichier peut porter un nom presque pareil à celui d’une personne de votre liste : seuls un accent, une majuscule ou un
+espace changent. La duplication ne devine pas s’il s’agit de la même personne : elle laisse ce nom vide. Le bilan dit combien de noms sont
+laissés vides et où ; vous choisissez alors la bonne personne.
+
 ### Limites à connaître
 
 - **Tout ou rien** : si la duplication s’arrête avant la fin (vous l’arrêtez, une erreur survient, l’application se ferme), rien n’est créé.
