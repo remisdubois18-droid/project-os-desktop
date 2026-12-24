@@ -5,13 +5,14 @@
 import { useState } from 'react';
 import { formatAmount, roundAmount } from '../../../../core/finance/format';
 import { isIsoDate, toIsoDate } from '../../../../core/domain/dates';
-import { minutesText, readMinutes } from '../../../../core/domain/quick-add';
+import { readDuration, readMinutes, TOO_LONG } from '../../../../core/domain/quick-add';
 import { DAY_HOURS_DEFAULT, quantityOf, unitKind } from '../../../../core/timesheets/convert';
 import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useToast } from '../../../components/toast';
 import { addTime } from './add-time';
 import { tellMyDay } from './my-day-store';
+import { timerStart } from './timer-words';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../../components/ui';
 
 export interface TimedItem {
@@ -20,12 +21,11 @@ export interface TimedItem {
   ref: string;
   title: string;
 }
-/** Une journée comptée plus longue que ceci vient sans doute d'un minuteur oublié. */
-const LONG_MINUTES = 10 * 60;
 
 export function TimeDialog({ target, minutes, day: firstDay, timer = false, onSaved, onDrop, onClose }: { target: TimedItem; minutes?: number; day?: string; timer?: boolean; onSaved: () => void; onDrop?: () => void; onClose: () => void }) {
   const toast = useToast();
-  const [text, setText] = useState(minutes ? minutesText(minutes) : '');
+  // `null` : la personne n'a rien tapé, la durée du minuteur est proposée.
+  const [own, setText] = useState<string | null>(null);
   const [day, setDay] = useState(firstDay ?? toIsoDate(new Date()));
   const [hours, setHours] = useState(String(DAY_HOURS_DEFAULT));
   const [busy, setBusy] = useState(false);
@@ -36,6 +36,8 @@ export function TimeDialog({ target, minutes, day: firstDay, timer = false, onSa
   const data = validDay && week.data?.days.includes(day) ? week.data : null;
   const unit = data?.unit ?? null;
   const kind = unit === null ? null : unitKind(unit);
+  const start = timer && minutes ? timerStart(minutes, unit) : null;
+  const text = own ?? start?.text ?? '';
   const typed = Number(text.trim().replace(',', '.'));
   const read = kind ? readMinutes(text) : null;
   const dayHours = Number(hours.replace(',', '.'));
@@ -43,6 +45,7 @@ export function TimeDialog({ target, minutes, day: firstDay, timer = false, onSa
   const added = unit === null || !validHours ? null : kind ? (read === null ? null : quantityOf(read, unit, dayHours)) : typed > 0 ? roundAmount(typed) : null;
   const known = data?.rows.find((r) => r.itemId === target.itemId)?.cells.find((c) => c.day === day)?.quantity ?? 0;
   const person = data?.person ?? null;
+  const unreadable = !kind ? 'Écrivez un nombre plus grand que zéro.' : readDuration(text) === null ? 'Durée illisible.' : TOO_LONG;
   const blocked = !data ? null : !data.configured ? 'Ce projet ne suit pas les temps passés : sa méthode ne le prévoit pas.' : !person || data.self?.id !== person.id ? 'Dites d’abord qui vous êtes dans la liste des personnes : le temps est noté à votre nom.' : null;
 
   const save = async () => {
@@ -93,9 +96,9 @@ export function TimeDialog({ target, minutes, day: firstDay, timer = false, onSa
           <p role="status">{blocked}</p>
         ) : (
           <>
-            {timer && (minutes ?? 0) >= LONG_MINUTES && <p role="status">Le minuteur tourne depuis {minutesText(minutes!)}. L’avez-vous oublié ? Corrigez la durée avant d’enregistrer.</p>}
+            {start?.advice && <p role="status">{start.advice}</p>}
             <div className="time-dialog-fields">
-              <FormField label={kind || !unit ? 'Durée' : `Temps (${unit})`} htmlFor="time-spent" required hint={kind ? 'Par exemple : 45 min, 1 h 30.' : undefined} error={text.trim() && data && validHours && added === null ? 'Durée illisible.' : undefined}>
+              <FormField label={kind || !unit ? 'Durée' : `Temps (${unit})`} htmlFor="time-spent" required hint={kind ? 'Par exemple : 45 min, 1 h 30.' : undefined} error={text.trim() && data && validHours && added === null ? unreadable : undefined}>
                 <input id="time-spent" type="text" autoComplete="off" data-autofocus value={text} onChange={(e) => setText(e.target.value)} />
               </FormField>
               <FormField label="Jour" htmlFor="time-day" required>

@@ -6,12 +6,12 @@
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
 import { isIsoDate } from '../../domain/dates';
+import { MINUTES_MAX, TOO_LONG } from '../../domain/quick-add';
 import { idSchema, noParams, type ModuleApi } from './common';
 
 export const OWN_TASK_TITLE_MAX = 500;
 /** Une journée planifiée : très au-delà de l'usage, borne contre une entrée fabriquée. */
 export const DAY_ENTRIES_MAX = 200;
-export const TASK_MINUTES_MAX = 24 * 60;
 
 export type DayKind = 'item' | 'own';
 
@@ -66,7 +66,7 @@ export interface MyDay {
 
 const day = z.string().refine(isIsoDate, 'Date attendue au format AAAA-MM-JJ.');
 const kind = z.enum(['item', 'own']);
-const minutes = z.number().int().min(1, 'La durée est d’au moins une minute.').max(TASK_MINUTES_MAX, 'Une durée ne dépasse pas 24 heures.');
+const minutes = z.number().int().min(1, 'La durée est d’au moins une minute.').max(MINUTES_MAX, TOO_LONG);
 const title = z.string().trim().min(1, 'Écrivez ce qu’il y a à faire.').max(OWN_TASK_TITLE_MAX, `Un titre a ${OWN_TASK_TITLE_MAX} signes au plus.`);
 const target = z.strictObject({ kind, id: idSchema });
 
