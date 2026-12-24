@@ -200,3 +200,31 @@ describe('point d’extension', () => {
     expect(mark!.render({ projectId: 'p1', item, type: { key: 'note', traits: ['document'] } as unknown as ObjectTypeDef })).not.toBeNull();
   });
 });
+
+describe('projet partagé (D-535)', () => {
+  const moi = reviewer({ id: 'r1', mine: true, canGive: true, canInscribe: true });
+  const partage = (r: DocReviewReviewer): DocReviewList => ({ ...list([circuit({ reviewers: [r] })]), members: ['Lucie', 'Paul'] });
+
+  it('« Donner mon visa » remplace « Inscrire le visa reçu » ; ni source ni date', () => {
+    expect(reviewerActions(moi)).toEqual([{ action: 'give', label: 'Donner mon visa' }]);
+    expect(reviewerActions(reviewer({ mine: true, verdict: 'favorable', canChange: true }))).toEqual([{ action: 'changeOwn', label: 'Changer mon visa' }]);
+    const draft = { verdict: 'favorable' as const, reason: '', cause: '', source: '' };
+    const h = html({ list: partage(moi), mode: { kind: 'visa', action: 'give', reviewerId: 'r1', draft } });
+    expect(h).toContain('Donner ce visa');
+    expect(h).not.toContain('visa-source');
+    expect(h).not.toContain('visa-received-on');
+    expect(checkVisaDraft('give', draft)).toBeNull();
+    expect(checkVisaDraft('give', { ...draft, verdict: 'unfavorable' })?.path).toBe('reason');
+    expect(checkVisaDraft('changeOwn', draft)?.path).toBe('cause');
+    expect(visaParams('give', 'r1', draft)).toEqual({ reviewerId: 'r1', verdict: 'favorable' });
+    expect(visaParams('changeOwn', 'r1', { ...draft, cause: 'Vu' })).toEqual({ reviewerId: 'r1', verdict: 'favorable', cause: 'Vu' });
+  });
+
+  it('les membres sont proposés à l’ouverture ; aucun geste sans la Modification des Documents', () => {
+    const vide: DocReviewList = { ...list([]), members: ['Lucie', 'Paul'] };
+    expect(html({ list: vide, mode: { kind: 'open', draft: emptyOpenDraft([{ id: 'v2', version: 2 }], 2) } })).toContain('<option value="Lucie">');
+    expect(html({ list: vide })).toContain('visa-open');
+    expect(html({ list: vide, writable: false })).not.toContain('<button');
+    expect(html({ list: partage(moi), writable: false })).not.toContain('<button');
+  });
+});
