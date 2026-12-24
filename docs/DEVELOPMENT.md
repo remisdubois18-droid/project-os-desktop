@@ -94,6 +94,8 @@ ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de constr
   ciblée n'attend pas la fin d'une recette complète.
   Avec l'installateur, une machine de plus joue la recette de l'équipe (`tests/e2e/equipe-partage-reseau.spec.ts`) : trois applications installées, sur un
   vrai partage réseau que l'on coupe. `e2e_parts: equipe` la joue seule.
+  Une autre joue le passage de la version principale à celle-ci (`tests/e2e/mise-a-jour-version.spec.ts`) : les deux installateurs l'un par-dessus
+  l'autre, puis le retour en arrière. `e2e_parts: mise-a-jour` la joue seule ; ailleurs que sous Windows, deux dossiers construits suffisent (voir l'essai).
 - Essai sur un vrai dossier partagé (à la main seulement) : `.github/workflows/essai-dossier-partage.yml` et `tests/reseau/` ; constats et règles dans `docs/conception/DOSSIER_RESEAU_ESSAIS.md`.
 - **Navigation dans les e2e** (D-260, D-261, mise à jour pour les cinq parties D-348) : un essai (e2e, aide de
   `tests/fixtures/` ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne
