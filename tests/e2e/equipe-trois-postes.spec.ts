@@ -45,10 +45,6 @@ async function rouvrir(o: Ordinateur): Promise<void> {
   await ensureTestVault(page);
 }
 const vue = (o: Ordinateur): Promise<TeamOverview> => appelPont<TeamOverview>(o.page, 'team.overview');
-/** « Échanger maintenant », sur chacun de ces ordinateurs. */
-const echanger = async (...ordinateurs: Ordinateur[]): Promise<void> => {
-  for (const o of ordinateurs) await appelPont(o.page, 'team.exchangeNow');
-};
 const actions = async (o: Ordinateur, projectId: string): Promise<string[]> => (await appelPont<{ title: string }[]>(o.page, 'items.list', { projectId })).map((i) => i.title).sort();
 
 test('trois ordinateurs partagent un projet ; l’un s’arrête net et retrouve tout', async () => {
@@ -62,15 +58,11 @@ test('trois ordinateurs partagent un projet ; l’un s’arrête net et retrouve
     await appelPont(ana.page, 'team.create', { name: 'Projets communs', memberName: 'Ana', personId: null, deviceLabel: 'Ordinateur d’Ana', folderPath });
     for (const o of [bo, cleo]) {
       const { code } = await appelPont<{ code: string }>(ana.page, 'team.invite', { who: { kind: 'new', name: o.nom, personId: null, admin: false } });
-      // L'invitation doit être dans le dossier avant que la personne s'en serve.
-      await echanger(ana);
       await appelPont(o.page, 'team.join', { code, deviceLabel: `Ordinateur de ${o.nom}`, folderPath });
-      await echanger(o, ana, o);
       await expect.poll(async () => ((await vue(ana)) as TeamActiveView).requests.length, { timeout: 60_000 }).toBe(1);
       const [demande] = ((await vue(ana)) as TeamActiveView).requests;
       await expect.poll(() => vue(o), { timeout: 60_000 }).toMatchObject({ kind: 'joining', controlWord: demande!.controlWord });
       await appelPont(ana.page, 'team.answerRequest', { requestId: demande!.id, accept: true });
-      await echanger(ana, o);
       await expect.poll(async () => (await vue(o)).kind, { timeout: 60_000 }).toBe('active');
     }
     const { id: projet } = await appelPont<{ id: string }>(ana.page, 'projects.create', { name: 'Refonte du portail', methodKey: 'builtin.simple', fields: {} });
