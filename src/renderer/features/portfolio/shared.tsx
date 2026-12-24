@@ -52,7 +52,7 @@ export function NotApplicable({ reason }: { reason: string }) {
 
 export function ConflictFlag({ count }: { count: number }) {
   if (count === 0) return null;
-  return <span className="portfolio-flag portfolio-flag-danger"><Sign kind="warning" /> Conflit{count > 1 ? `s (${count})` : ''}</span>;
+  return <span className="portfolio-flag portfolio-flag-warning"><Sign kind="warning" /> Conflit{count > 1 ? `s (${count})` : ''}</span>;
 }
 
 /** Référence d'une extrémité vue depuis un projet : courte dans ce projet, précédée du code du sien sinon (RCD-19). */
