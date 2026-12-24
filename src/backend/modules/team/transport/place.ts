@@ -14,6 +14,7 @@ import { SHARED_FOLDER_RULES } from '../../../shared/rules';
 import { relationOf } from '../../../util/folder-relation';
 import { realPathOf } from '../../../util/paths';
 import { refuseBroadFolder } from '../../../util/system-folders';
+import { TEAM_DIR } from './folder/layout';
 import { teamFolderCause, teamFolderRefusal, type TeamFolderCause } from './folder/causes';
 
 export type TeamPlaceSetting = AppSettings['teamPlaces'][string];
@@ -38,6 +39,8 @@ export interface LookedPlace {
   real: string;
   /** Équipe qui s'en sert déjà ; `null` : aucune. */
   teamId: string | null;
+  /** Aucune équipe, et rien d'autre n'y est rangé. */
+  isBare: boolean;
 }
 
 /**
@@ -47,6 +50,7 @@ export interface LookedPlace {
 export function lookAtTeamPlace(chosen: string, workspaceDir: string, forTeam: string | null = null): Promise<LookedPlace> {
   if (!isAbsolute(chosen)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier de l’équipe.');
   const folder = resolve(chosen);
+  if (folder.split(/[\\/]/).includes(TEAM_DIR)) throw teamFolderRefusal('inside');
   refuseBroadFolder(folder, 'le dossier de l’équipe', 'Rien n’a changé.', { allowRoot: true, real: folder });
   if (relationOf(folder, workspaceDir) !== 'apart') throw teamFolderRefusal('inWorkspace');
   return awayFromQueue(async () => {
@@ -56,8 +60,7 @@ export function lookAtTeamPlace(chosen: string, workspaceDir: string, forTeam: s
     if (seen.inAnyWorkspace || relationOf(seen.real, realPathOf(workspaceDir)) !== 'apart') throw teamFolderRefusal('inWorkspace');
     const refusal = await ask(folder, 'writable', { folder });
     if (refusal !== null) throw teamFolderRefusal(WHY[refusal]);
-    const { teamId } = await ask(folder, 'openTeamFolder', { folder, create: forTeam });
-    return { folder, real: seen.real, teamId };
+    return { folder, real: seen.real, ...(await ask(folder, 'openTeamFolder', { folder, create: forTeam })) };
   });
 }
 const WHY: Record<FolderRefusal, TeamFolderCause> = { notAFolder: 'gone', absent: 'gone', silent: 'noAnswer', full: 'full', noRight: 'noWrite' };

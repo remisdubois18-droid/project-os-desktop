@@ -90,6 +90,8 @@ const TABLES_FIGEES = [
   'team_files_sent', 'team_files_known', 'team_files_doubted', 'team_files_posed',
   // D-533 : l'équipe, vue de cet ordinateur.
   'team_self', 'team_acts', 'team_invitations',
+  // D-547 : contenus fermés des feuilles de secours de l'équipe.
+  'team_sheets',
   // D-537 : saisies à vérifier.
   'team_review_kept', 'team_review_read', 'team_review_redone',
   // D-618 : avis de l'équipe.
@@ -104,6 +106,7 @@ const HORS_EXPORT: Record<string, string> = {
   team_self: 'place de cet ordinateur dans l’équipe, et sa demande d’entrée (D-533)',
   team_acts: 'actes signés de l’équipe reçus ici : ils se reçoivent de nouveau, jamais d’un export (D-533)',
   team_invitations: 'invitations faites sur ce poste, avec leur code (D-533)',
+  team_sheets: 'contenus fermés des feuilles de secours de l’équipe, gardés pour les remettre en place (D-547)',
   project_signers: 'personnes que ce poste a reconnues (F1B, D-88)',
   survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',

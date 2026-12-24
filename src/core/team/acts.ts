@@ -36,7 +36,7 @@ export interface TeamActOp extends OpRef {
 
 /** Contrôles de clés, faits par la partie locale. */
 export interface TeamProofs {
-  /** `id` tiré de `signKey`, et `proof` juste pour cette équipe. */
+  /** `id` tiré de `signKey`, `rescue` selon cet `id` (jamais un ordinateur ordinaire, même après coup), et `proof` juste pour cette équipe. */
   device(device: TeamDevice): boolean;
   /** Les deux scellés sont signés par l'ordinateur qu'ils citent. L'égalité d'équipe, de portée et de numéro est contrôlée ici. */
   seals(first: TeamSeal, second: TeamSeal): boolean;
@@ -112,13 +112,15 @@ export class TeamState {
   private readonly members = new Map<string, { id: string; name: string; personId: string | null }>();
   private readonly memberAdds = new Map<string, OpRef>();
   private readonly devices = new Map<string, { device: TeamDevice; added: OpRef; act: TeamAct }>();
-  private readonly founderId: string;
+  readonly founderId: string;
   private readonly adminChanges = new Map<string, Change<boolean>[]>();
   private readonly memberRemovals = new Map<string, Change<true>[]>();
   private readonly deviceRemovals = new Map<string, Change<true>[]>();
   /** Retraits d'un ordinateur par la même personne. */
   private readonly ownRemovals = new Map<string, Change<true>[]>();
   private readonly ownRemovalActs = new Set<TeamAct>();
+  /** Feuilles annulées par un ordinateur qu'elles disent perdu, sans s'être vus. */
+  private readonly cancelledReturns = new Map<string, { memberId: string; deviceIds: [string, string] }>();
   private readonly sha256s = new Map<string, string>();
   private readonly profileChanges = new Map<string, Change<{ name: string; cells: TeamProfileCells } | null>[]>();
   private readonly shares = new Map<string, Change<boolean>[]>();
@@ -138,6 +140,8 @@ export class TeamState {
   private readonly keyHolders = new Map<string, Set<string>>();
   /** Lots qui inscrivent chaque ordinateur au nom de chaque personne. */
   private readonly enrolments = new Map<string, (OpRef & { memberId: string })[]>();
+  /** Feuilles de secours (D-547), par ordinateur : le seul lot que chacune a signé dans la portée « équipe », ou `null` si elle a écrit autre chose. */
+  private readonly sheets = new Map<string, TeamActOp | null>();
   /** Premier numéro en double, par portée et ordinateur. */
   private readonly forks = new Map<string, number>();
   /** Lots qui portent la preuve d'un double, par ordinateur. */
@@ -160,12 +164,15 @@ export class TeamState {
     const accepted = new Set<TeamAct>([open]);
     for (const op of all) for (const act of op.acts) if (act.kind === 'device-add' && proofs.device(act.device)) push(this.enrolments, act.device.id, { deviceId: op.deviceId, seq: op.seq, memberId: act.device.memberId });
     this.readForks(all, teamId, proofs, accepted);
+    // Une fiche se signe avec sa propre clé : si une seule le dit, c'est une feuille, quoi qu'en dise une autre.
+    for (const op of all) for (const act of op.acts) if (act.kind === 'device-add' && act.device.rescue && proofs.device(act.device)) this.sheets.set(act.device.id, null);
     const byDevice = new Map<string, TeamActOp[]>();
     for (const op of all) {
       const at = pair(op.deviceId, String(op.seq));
       if (this.sha256s.has(at)) throw new Error('Deux versions du même lot : une seule se garde.');
       this.sha256s.set(at, op.sha256);
       push(byDevice, op.deviceId, op);
+      if (this.sheets.has(op.deviceId) && op.seq === 1) this.sheets.set(op.deviceId, op);
     }
 
     // Les administrateurs, par rang : quand vient le tour d'un membre, tout ce qui peut le toucher est déjà connu.
@@ -185,6 +192,7 @@ export class TeamState {
     // Tous les retraits décidés par d'autres sont connus : on relit, sans rien garder de la première lecture, ce que chacun retire chez lui.
     for (const op of all) for (const act of op.acts) if (this.ownRemovalActs.delete(act)) accepted.delete(act);
     this.ownRemovals.clear();
+    this.cancelledReturns.clear();
     this.dropLateDevices(accepted);
     for (const memberId of [...this.members.keys()].sort()) this.readOwnLimits(memberId, byDevice, proofs, accepted);
     this.dropLateDevices(accepted);
@@ -235,17 +243,52 @@ export class TeamState {
   listDevices(): { device: TeamDevice; removed: boolean }[] {
     return [...this.devices.values()].map(({ device }) => ({ device, removed: this.isDeviceOut(device.id) }));
   }
-  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre, sans qu'un administrateur ait encore dit lequel est perdu. */
+  isSheet(deviceId: string): boolean {
+    return this.sheets.has(deviceId);
+  }
+  /** De même, sans les feuilles de secours : les ordinateurs dont on attend un signe, ou sur lesquels quelqu'un peut travailler. */
+  listComputers(): { device: TeamDevice; removed: boolean }[] {
+    return this.listDevices().filter(({ device }) => !this.sheets.has(device.id));
+  }
+  /**
+   * Ordinateurs d'une même personne qui se sont retirés l'un l'autre, sans qu'un administrateur ait encore dit lequel est perdu. Avec une feuille de secours
+   * annulée, seul l'ordinateur neuf attend cette réponse.
+   */
   listConflicts(): { memberId: string; deviceIds: [string, string] }[] {
     const removedBy = (target: string, by: string): boolean => (this.ownRemovals.get(target) ?? []).some((c) => c.by.deviceId === by);
-    return [...this.ownRemovals.keys()].flatMap((a) =>
+    const isOpen = ({ memberId, deviceIds }: { memberId: string; deviceIds: readonly string[] }): boolean => !this.memberRemovals.has(memberId) && deviceIds.every((id) => this.devices.has(id) && !this.deviceRemovals.has(id));
+    const crossed = [...this.ownRemovals.keys()].flatMap((a) =>
       [...this.ownRemovals.keys()]
-        .filter((b) => a < b && removedBy(a, b) && removedBy(b, a) && !this.deviceRemovals.has(a) && !this.deviceRemovals.has(b))
+        .filter((b) => a < b && removedBy(a, b) && removedBy(b, a))
         .flatMap((b) => {
           const memberId = this.devices.get(a)?.device.memberId;
-          return memberId === undefined || this.memberRemovals.has(memberId) ? [] : [{ memberId, deviceIds: [a, b] as [string, string] }];
+          return memberId === undefined ? [] : [{ memberId, deviceIds: [a, b] as [string, string] }];
         }),
     );
+    // Un ordinateur tombé avec celui qui l'avait fait entrer n'est plus à départager.
+    return [...crossed, ...this.cancelledReturns.values()].filter(isOpen);
+  }
+  /**
+   * Ordinateurs sortis par une feuille de secours, sans annulation connue et sans qu'un administrateur l'ait encore dit lui aussi. Il le redit : l'ordinateur
+   * perdu, peut-être volé, ne défait plus ce retour par une annulation tardive. `entered` : avec ceux qu'a retirés depuis cet ordinateur, entré avec la
+   * feuille ; jamais d'office, car il a pu être volé à son tour.
+   */
+  listUnconfirmedReturns(entered?: string): { memberId: string; deviceId: string }[] {
+    const disputed = new Set(this.listConflicts().flatMap((c) => c.deviceIds));
+    return [...this.ownRemovals].flatMap(([deviceId, changes]) => {
+      const memberId = this.devices.get(deviceId)?.device.memberId;
+      const isOpen = memberId !== undefined && !this.memberRemovals.has(memberId) && !this.sheets.has(deviceId) && !this.deviceRemovals.has(deviceId);
+      return isOpen && changes.some((c) => this.sheets.has(c.by.deviceId) || (c.by.deviceId === entered && !c.self && !disputed.has(deviceId))) ? [{ memberId, deviceId }] : [];
+    });
+  }
+  /** Cet ordinateur, ou l'un de ceux qui l'ont fait entrer, est-il celui-là ? */
+  comesFrom(deviceId: string, origin: string): boolean {
+    const steps = new Set<string>();
+    for (let at: string | undefined = deviceId; at !== undefined && !steps.has(at); at = this.devices.get(at)?.added.deviceId) {
+      if (at === origin) return true;
+      steps.add(at);
+    }
+    return false;
   }
   /**
    * Écarté par un autre ordinateur de la même personne, seul à dire jusqu'où valent ses lots : un administrateur peut redire ce retrait d'après ce qu'il a
@@ -299,10 +342,10 @@ export class TeamState {
     const at = pair(teamScopeKey(project), memberId);
     return [...(this.accessChanges.get(at) ?? []), ...(this.lesserAccessChanges.get(at) ?? [])].some((c) => c.value.kind !== 'none');
   }
-  /** Ordinateurs à qui remettre la clé d'une portée. */
+  /** Ordinateurs à qui remettre la clé d'une portée. Une feuille de secours ne lit que la portée « équipe ». */
   readersOf(scope: TeamScope): TeamDevice[] {
     return this.listDevices()
-      .filter(({ device: { memberId }, removed }) => !removed && (scope.kind === 'team' || (scope.kind === 'admins' ? this.isAdmin(memberId) : this.accessOf({ ...scope, kind: 'project' }, memberId).kind !== 'none')))
+      .filter(({ device: { id, memberId }, removed }) => !removed && (scope.kind === 'team' || (!this.sheets.has(id) && (scope.kind === 'admins' ? this.isAdmin(memberId) : this.accessOf({ ...scope, kind: 'project' }, memberId).kind !== 'none'))))
       .map(({ device }) => device);
   }
   /**
@@ -322,6 +365,8 @@ export class TeamState {
     const open: { deviceId: string; scope: TeamScope }[] = [];
     for (const { device } of this.devices.values()) {
       const { id: deviceId, memberId } = device;
+      // Une feuille n'écrit dans aucune de ces portées : rien n'y est à couper.
+      if (this.sheets.has(deviceId)) continue;
       const removals = this.removalsOf(deviceId, memberId).filter((c) => !c.self);
       const own = this.ownRemovals.get(deviceId) ?? [];
       const out = this.isDeviceOut(deviceId);
@@ -425,8 +470,9 @@ export class TeamState {
   }
 
   /** Lot écarté par un double ou par un retrait déjà connu. `ownAside` : sans compter les retraits faits par un autre ordinateur de la même personne. */
-  private outOf(ref: TeamOpRef, memberId: string, ownAside = false): 'forked' | 'removed' | null {
+  private outOf(ref: TeamOpRef, memberId: string, ownAside = false): 'forked' | 'removed' | 'access' | null {
     const key = teamScopeKey(ref.scope);
+    if (this.sheets.has(ref.deviceId) && !this.isSheetLot(ref, memberId)) return 'access';
     // Un administrateur a dit lui-même jusqu'où il a reçu cet ordinateur, ou rendu ce projet : la coupure qu'en donnait un autre de la même personne,
     // peut-être volé, ne compte plus. Un lot du projet qui connaît ce retrait reste écarté : une coupure posée d'office ne le rend pas.
     const isTeam = ref.scope.kind === 'team';
@@ -443,15 +489,33 @@ export class TeamState {
   }
 
   /**
+   * Une feuille de secours ne signe qu'un lot, son premier : un ordinateur neuf de la même personne entre, d'autres d'elle sortent, la feuille en dernier, et la
+   * clé de l'équipe est remise au nouveau. Elle ne dit pas jusqu'où valent les lots des autres : ses coupures sont vides. Qui trouve la feuille n'en tire donc rien de plus, et rien d'autre ne s'y glisse.
+   */
+  private isSheetLot({ scope, deviceId, seq }: TeamOpRef, memberId: string): boolean {
+    if (scope.kind !== 'team' || seq !== 1) return false;
+    const [add, ...rest] = this.sheets.get(deviceId)?.acts ?? [];
+    // Pas encore écrit : `judge` peut le demander d'avance.
+    if (add === undefined) return true;
+    if (add.kind !== 'device-add' || add.device.memberId !== memberId || this.sheets.has(add.device.id)) return false;
+    const removed = rest.filter((act) => act.kind === 'device-remove');
+    const isTheirs = (id: string): boolean => id === deviceId || this.devices.get(id)?.device.memberId === memberId || (this.enrolments.get(id) ?? []).some((e) => e.memberId === memberId);
+    return (
+      removed.length > 0 && removed.every((act, i) => rest[i] === act && isTheirs(act.deviceId) && Object.keys(act.cut).length === 0) && removed.findIndex((act) => act.deviceId === deviceId) === removed.length - 1 &&
+      rest.slice(removed.length).every((act) => act.kind === 'key-turn' && act.scope.kind === 'team' && act.for.every((w) => w.deviceId === add.device.id))
+    );
+  }
+
+  /**
    * Dernier lot constaté par un témoin. D'abord un retrait fait par quelqu'un d'autre, puis une fin de nomination, puis, à défaut, un autre ordinateur de
-   * la même personne : qui écrit deux versions ne choisit pas la bonne. À égalité, le plus ancien l'emporte.
+   * la même personne, jamais une feuille de secours : qui écrit deux versions ne choisit pas la bonne. À égalité, le plus ancien l'emporte.
    */
   private pinOf(scope: TeamScope, deviceId: string, memberId: string): { seq: number; sha256: string } | null {
     const key = teamScopeKey(scope);
     const witnesses: Change<boolean>[][] = [
       [...(this.deviceRemovals.get(deviceId) ?? []), ...(this.memberRemovals.get(memberId) ?? [])],
       (this.adminChanges.get(memberId) ?? []).filter((c) => !c.value),
-      (this.ownRemovals.get(deviceId) ?? []).filter((c) => !c.self),
+      (this.ownRemovals.get(deviceId) ?? []).filter((c) => !c.self && !this.sheets.has(c.by.deviceId)),
     ];
     const heads = witnesses.flatMap((list) => list.sort(byPlace)).map((c) => (scope.kind === 'team' ? c.heads : c.cut[key])?.[deviceId]);
     return heads.find((h) => h !== undefined) ?? null;
@@ -506,16 +570,48 @@ export class TeamState {
       for (let step: TeamActOp | null = op; step && own.has(step.deviceId) && !steps.has(step.deviceId); step = own.get(step.deviceId) ?? null) steps.set(step.deviceId, step);
       return [...steps.values()];
     };
+    /**
+     * Deux ordinateurs se sont retirés l'un l'autre et un administrateur a tranché contre celui-ci : son retrait de l'autre tombe, même déjà reçu. Compte seulement ce
+     * qui suit l'autre : un ordinateur qu'il a fait entrer n'est pas de la suite écartée, même si l'autre en venait lui-même.
+     */
+    const settledAgainst = (op: TeamActOp, target: string): boolean => {
+      const line = origins(op);
+      const end = line.findIndex((at) => at.deviceId === target);
+      return (end < 0 ? line : line.slice(0, end)).some((at) => this.deviceRemovals.has(at.deviceId) && limits.some((l) => l.by === target && l.target === at.deviceId));
+    };
+    /**
+     * Feuille annulée par un ordinateur de la personne, qui ne l'avait pas vue servir : l'annulation l'emporte, pour qu'un papier égaré ne serve plus jamais. La
+     * feuille ne retire alors personne ; un administrateur qui retire l'ordinateur en cause fait revenir ce qu'elle a fait.
+     */
+    const cancels = (l: (typeof limits)[number], sheet: string): boolean => l.target === sheet && !isFrom(l.op, sheet) && !this.sheets.has(l.by) && !isSettled(l.op, sheet);
+    const isFrom = (op: TeamActOp, id: string): boolean => origins(op).some((at) => at.deviceId === id);
+    /** Un administrateur qui avait reçu le lot de la feuille a retiré l'ordinateur qui l'annule. Un retrait d'avant ne tranche rien. */
+    const isSettled = (op: TeamActOp, sheet: string): boolean => origins(op).some((at) => (this.deviceRemovals.get(at.deviceId) ?? []).some((c) => (c.seen[sheet] ?? 0) > 0) && limits.some((l) => l.target === at.deviceId && isFrom(l.op, sheet)));
+    /** Feuille annulée d'où vient ce lot : la sienne, ou celle qui a fait entrer son ordinateur. */
+    const cancelledSheet = (op: TeamActOp): string | undefined => origins(op).find((at) => this.sheets.has(at.deviceId) && limits.some((l) => cancels(l, at.deviceId)))?.deviceId;
+    /** Retrait qui vient d'une feuille annulée : il ne compte pas, sauf entre les ordinateurs qu'elle a fait entrer. */
+    const isVoid = (l: (typeof limits)[number]): boolean => {
+      const sheet = cancelledSheet(l.op);
+      return sheet !== undefined && l.target !== sheet && l.by !== l.target && !comesFrom(l.target, sheet);
+    };
+    const comesFrom = (id: string, sheet: string): boolean => {
+      const added = own.get(id);
+      return added != null && isFrom(added, sheet);
+    };
     /** L'auteur savait-il que son ordinateur, ou l'un de ceux dont il vient, avait été retiré ? */
-    const knewItWasOut = (op: TeamActOp): boolean => origins(op).some((at) => limits.some((l) => l.target === at.deviceId && applies(l.change, refOf(at)) && (knows(withOwn(op), l.change) || knows(withOwn(at), l.change))));
-    /** Deux ordinateurs se sont retirés l'un l'autre et un administrateur a tranché contre celui-ci : son retrait de l'autre tombe, même déjà reçu. */
-    const settledAgainst = (op: TeamActOp, target: string): boolean => origins(op).some((at) => this.deviceRemovals.has(at.deviceId) && limits.some((l) => l.by === target && l.target === at.deviceId));
+    const knewItWasOut = (op: TeamActOp): boolean => origins(op).some((at) => limits.some((l) => l.target === at.deviceId && !isVoid(l) && applies(l.change, refOf(at)) && (knows(withOwn(op), l.change) || knows(withOwn(at), l.change))));
     for (const op of mine) {
       if (this.outOf(refOf(op), memberId) || knewItWasOut(op)) continue;
       for (const act of op.acts) if (act.kind === 'device-remove' && own.has(act.deviceId)) limits.push({ by: op.deviceId, target: act.deviceId, op, act, change: changeOf(op, act, true as const, act.cut) });
     }
-    for (const { by, target, op, act, change } of limits) {
-      if (by !== target && settledAgainst(op, target)) continue;
+    for (const limit of limits) {
+      const { by, target, op, act, change } = limit;
+      if (isVoid(limit)) {
+        const sheet = cancelledSheet(op)!;
+        if (limits.some((l) => l.by === target && cancels(l, sheet))) this.cancelledReturns.set(pair(target, sheet), { memberId, deviceIds: [target, sheet] });
+        continue;
+      }
+      if (by !== target && (this.sheets.has(target) ? isSettled(op, target) : settledAgainst(op, target))) continue;
       const self = by === target;
       push(this.ownRemovals, target, self ? { ...change, cut: {}, self } : change);
       this.ownRemovalActs.add(act);
@@ -667,7 +763,8 @@ export class TeamState {
         return true;
       case 'device-add': {
         const { device } = act;
-        if (this.devices.has(device.id) || this.isRepeated(act, op) || !(device.memberId === authorId || over(device.memberId)) || !proofs.device(device)) return false;
+        // Personne n'inscrit la feuille de secours d'un autre.
+        if (this.devices.has(device.id) || this.isRepeated(act, op) || !(device.memberId === authorId || (over(device.memberId) && !this.sheets.has(device.id))) || !proofs.device(device)) return false;
         this.devices.set(device.id, { device, added: { deviceId: op.deviceId, seq: op.seq }, act });
         return true;
       }
@@ -794,6 +891,7 @@ export class TeamState {
   private wasReaderAs(memberId: string, scope: TeamScope, deviceId: string, op: TeamActOp, seen: TeamSeen): boolean {
     if (this.removalsOf(deviceId, memberId).some((c) => knows(seen, c)) || this.forkedBy.get(deviceId)?.some((by) => (seen[by.deviceId] ?? 0) >= by.seq)) return false;
     if (scope.kind === 'team') return true;
+    if (this.sheets.has(deviceId)) return false;
     const at = { ...this.asKnownBy(op), teamSeen: seen };
     if (scope.kind === 'admins') return this.isAdminFor(memberId, at);
     const project = teamScopeKey({ ...scope, kind: 'project' });

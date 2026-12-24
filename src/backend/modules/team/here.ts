@@ -2,6 +2,7 @@
  * Branche ensemble les lots du mode équipe sur un Espace de travail ouvert : registre des changements (D-532), membres et clés (D-533), dossier partagé
  * (D-534), droits (D-535). Aucune règle ici, seulement qui parle à qui, et quand les échanges commencent ou s'arrêtent.
  */
+import { NAME_MAX, NO_NAME } from '../../../core/domain/session-name';
 import { PosError } from '../../../core/contracts/errors';
 import { teamScopeKey } from '../../../core/contracts/team';
 import { TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
@@ -20,11 +21,13 @@ import { teamMembersOf } from './members/service';
 import { teamLawOf } from './rights/law';
 import { provideTeam, type TeamHere } from './rights/port';
 import { startTeamExchange, stopTeamExchange, teamExchangeOf } from './transport/exchange';
-import { storeTeamPlace } from './transport/place';
+import { storeTeamPlace, teamPlaceOf } from './transport/place';
 import { openTeamPlace, unfinishedTeam, type OpenedPlace } from './transport/places';
 
 /** Avant l'arrivée du coffre : calculer l'équipe n'en demande aucun secret. */
 const NO_VAULT: SecretStore = { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] };
+/** Un geste qui prévient les autres en passant n'attend pas plus longtemps une place qui se tait. */
+const ASIDE_MS = 4_000;
 const LOCKED = 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprendre les échanges de l’équipe.';
 const OUT_OF_SERVICE = 'Le coffre à mots de passe de cet ordinateur ne répond pas : les échanges de l’équipe attendent. Ouvrez Paramètres, puis Coffre.';
 /** Coffre verrouillé ou hors service : on regarde de temps en temps s'il a été ouvert. */
@@ -53,7 +56,7 @@ const wired = new WeakMap<WorkspaceSession, Wired>();
 export function openTeam(session: WorkspaceSession, modules: readonly BackendModule[]): void {
   openTeamChanges(session, modules);
   const changes = teamChangesOf(session);
-  const early = new Membership(session, NO_VAULT);
+  const early = new Membership(session, NO_VAULT, true);
   changes.useLaw(teamLawOf(session));
   changes.whenAway(() => early.standing() === 'out');
   changes.whenReturning((writer) => (early.self()?.device_id ?? writer) !== writer);
@@ -136,20 +139,28 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     if (session.inBatch || session.db.inTransaction) return void (timer = setTimeout(() => align(again), 100)).unref();
     const self = membership.self();
     const { state } = membership.identityState();
-    // Équipe quittée : le poste oublie la place.
-    if (!self && forgetting) stopTeamExchange(ctx, session);
+    // Équipe quittée, ou demande abandonnée pour une autre équipe : le poste oublie la place.
+    if (forgetting && (!self || teamPlaceOf(ctx.app.settings, session.info.id, self.team_id) === null)) stopTeamExchange(ctx, session);
     forgetting = false;
     // La création a abouti.
     if (self && ctx.app.settings.get().teamStarting[session.info.id]?.teamId === self.team_id) ctx.app.settings.update((draft) => void delete draft.teamStarting[session.info.id]);
     if (!self) return void (exchange().deviceId !== null && exchange().stop());
     // Verrouillé ou hors service, le coffre peut revenir sans prévenir.
     if (state === 'locked' || state === 'unavailable') (timer = setTimeout(() => align(), VAULT_LOOK.everyMs)).unref();
-    const key = `${self.device_id} ${self.status} ${state}`;
+    const as = membership.sheetInUse();
+    const key = `${self.device_id} ${self.status} ${state} ${as ?? ''}`;
     if (!again && running === key && exchange().deviceId === self.device_id) return;
     running = key;
+    nameProfile();
     book.resume();
     // Sans ses clés, rien ne part ni n'arrive : une base venue d'un autre ordinateur n'écrit jamais dans le sous-dossier du premier.
-    startTeamExchange(ctx, session, { teamId: self.team_id, deviceId: self.device_id, ledger: book }, state === 'locked' ? LOCKED : state === 'unavailable' ? OUT_OF_SERVICE : reasonOf(() => membership.identity()));
+    startTeamExchange(ctx, session, { teamId: self.team_id, deviceId: self.device_id, as, ledger: book }, state === 'locked' ? LOCKED : state === 'unavailable' ? OUT_OF_SERVICE : reasonOf(() => membership.identity()));
+  };
+  /** Qui n'a jamais dit son nom signe « Utilisateur » : l'équipe, elle, le connaît. Un nom choisi, ou lu du compte, ne change pas. */
+  const nameProfile = (): void => {
+    if (ctx.app.profile().name !== NO_NAME || ctx.app.settings.get().profileNameLock !== null || membership.standing() !== 'in') return;
+    const name = membership.state()?.listMembers().find((m) => m.id === membership.self()!.member_id)?.name.slice(0, NAME_MAX);
+    if (name && name !== NO_NAME) ctx.app.updateProfile(name);
   };
   let running = '';
   let filesTimer: NodeJS.Timeout | undefined;
@@ -157,7 +168,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   let forgetting = false;
   const cards = new CardsFollower(session, teamChangesOf(session));
   const book = new TeamBook(session, teamChangesOf(session), members, {
-    settled: () => (cards.pass(), settleNotices(session, ctx)),
+    settled: () => (cards.pass(), nameProfile(), settleNotices(session, ctx)),
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',
@@ -184,9 +195,17 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
       forgetting = true;
       setImmediate(() => align());
     },
+    firstLots: (of) => {
+      align();
+      return exchange().firstLots(of);
+    },
     soon: () => {
       align();
       exchange().soon();
+    },
+    aside: async (work) => {
+      const late = AbortSignal.timeout(ASIDE_MS);
+      await Promise.race([exchange().beside((transport, signal) => work(transport, AbortSignal.any([signal, late]))), new Promise((done) => late.addEventListener('abort', done))]);
     },
     lastSeenAt: (deviceId) => exchange().lastSeenAt(deviceId),
   };

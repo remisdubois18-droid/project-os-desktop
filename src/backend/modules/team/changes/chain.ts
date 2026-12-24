@@ -61,6 +61,19 @@ export class Chain {
     return this.db.get<{ seal: string }>('SELECT seal FROM team_links WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq)?.seal ?? null;
   }
 
+  /** Ce qui est gardé des lots d'un ordinateur, le sien compris, à partir de ce numéro : l'enveloppe entière (`isWhole`), ou son seul scellé. */
+  kept(scope: string, deviceId: string, from: number, limit: number): (Link & { text: string; isWhole: 0 | 1 })[] {
+    return this.db.all(
+      `SELECT seq, sha256, coalesce(envelope, seal) AS text, envelope IS NOT NULL AS isWhole FROM team_links WHERE scope = ?1 AND device_id = ?2 AND seq >= ?3
+       UNION ALL SELECT seq, sha256, envelope, json_extract(envelope, '$.data') <> '' FROM team_ops WHERE scope = ?1 AND device_id = ?2 AND seq >= ?3 AND envelope IS NOT NULL
+       ORDER BY seq LIMIT ?4`,
+      scope,
+      deviceId,
+      from,
+      limit,
+    );
+  }
+
   /** En-têtes des lots d'un ordinateur, entre deux numéros. */
   headers(scope: string, deviceId: string, from: number, to: number): TeamHeader[] {
     return this.db.all<{ seal: string }>('SELECT seal FROM team_links WHERE scope = ? AND device_id = ? AND seq BETWEEN ? AND ? ORDER BY seq', scope, deviceId, from, to).map((l) => (JSON.parse(l.seal) as ReadEnvelope['seal']).header);

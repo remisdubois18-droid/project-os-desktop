@@ -20,6 +20,8 @@ const place = { folderPath: z.string().min(1).max(4096).optional(), serverAddres
 const withPlace = <S extends z.ZodType<{ folderPath?: string; serverAddress?: string }>>(shape: S): S =>
   shape.refine((p) => (p.folderPath === undefined) !== (p.serverAddress === undefined), 'Indiquez un dossier partagé ou l’adresse d’un serveur.');
 
+const password = z.string().min(1).max(1024).optional();
+
 export const teamParams = {
   /* ---- Membres et ordinateurs : lot « membres et clés » (D-533) */
   /** L'équipe de cet Espace de travail, telle que cet ordinateur la connaît. Lecture locale : ne touche jamais au réseau. */
@@ -36,6 +38,25 @@ export const teamParams = {
   'team.join': withPlace(z.strictObject({ code: z.string().trim().min(1).max(200), deviceLabel: name, ...place })),
   /** Renonce à une demande d'entrée en attente ou refusée. */
   'team.cancelJoin': noParams,
+  /**
+   * Ferme l'équipe ici (`closable`), ou garde hors de l'équipe la copie d'un ordinateur à relier (`relink`). Rien n'est écrit pour les autres ; les projets
+   * restent, et ne se partagent plus.
+   */
+  'team.close': noParams,
+  /**
+   * Feuille de secours d'un administrateur (D-547) : elle fait entrer un ordinateur neuf quand le sien est perdu. `sheetPrepare` rend ses mots, une seule fois ;
+   * rien n'est écrit avant `sheetConfirm`, qui cite son repère et remplace la précédente. `password` : celui de l'Espace de travail, s'il en a un.
+   */
+  'team.sheetPrepare': z.strictObject({ password }),
+  'team.sheetConfirm': z.strictObject({ mark: z.string().min(1).max(16) }),
+  /** La sienne, ou, pour un administrateur, celle d'un collègue. */
+  'team.sheetCancel': z.strictObject({ sheetId: idSchema, password }),
+  /** Ordinateur neuf. Les mots recopiés voyagent sous le nom `passphrase`, qui les tient hors de tout journal (`SECRET_PARAM`). */
+  'team.sheetUse': withPlace(z.strictObject({ passphrase: z.string().min(1).max(1024), deviceLabel: name, ...place })),
+  /** `lost` : ordinateurs perdus, qui sortent. `anyway` : sans attendre les envois que d'autres ont reçus et qui manquent ici. */
+  'team.sheetFinish': z.strictObject({ lost: z.array(idSchema).max(1000), anyway: z.boolean() }),
+  /** Un administrateur reconnaît la personne revenue avec sa feuille : ce retour ne s'annonce plus sur cet ordinateur. */
+  'team.knowReturn': z.strictObject({ deviceId: idSchema }),
   /** Réponse d'un administrateur, après avoir comparé le mot de contrôle. */
   'team.answerRequest': z.strictObject({ requestId: idSchema, accept: z.boolean() }),
   /** Refusé sur soi-même et sur quelqu'un nommé administrateur avant soi. */
@@ -73,15 +94,16 @@ export const teamParams = {
   'team.exchangeNow': noParams,
   /**
    * L'équipe a changé de place : même équipe, vérifiée avant d'être adoptée. En passant à un serveur, ou d'un serveur à un dossier exporté, ce que
-   * l'ancienne place a de plus est repris. Chaque ordinateur de l'équipe fait ce geste.
+   * l'ancienne place a de plus est repris. Chaque ordinateur de l'équipe fait ce geste. `restart` : le dossier de l'équipe est perdu ou vidé, et un
+   * administrateur la fait repartir dans celui-ci (`canRestart`) ; jamais sans une question claire.
    */
-  'team.movePlace': withPlace(z.strictObject(place)),
+  'team.movePlace': withPlace(z.strictObject({ ...place, restart: z.literal(true).optional() })),
 };
 
 export interface TeamDeviceView {
   id: string;
   label: string;
-  /** Cet ordinateur-ci. */
+  /** Cet ordinateur-ci. Aucun quand il reste à relier (`relink`). */
   here: boolean;
   addedAt: string;
   /** Dernier signe reçu de lui ; `null` : rien encore. */
@@ -97,9 +119,52 @@ export interface TeamMemberView {
   me: boolean;
   /** Vide : la personne a quitté l'équipe ; elle reste ici jusqu'à son retrait ou un nouveau code. */
   devices: TeamDeviceView[];
+  /**
+   * Ordinateurs sortis par un autre ordinateur de la même personne, qui seul a dit jusqu'où leur travail compte. Un administrateur les retire pour de bon
+   * (`team.removeDevice`), d'après ce qu'il a reçu. Vide pour les autres, et pour soi ; ceux à départager sont dans `conflicts`.
+   */
+  cutDevices: { id: string; label: string }[];
   /** Projets partagés ouverts à cette personne et connus de cet ordinateur. */
   projectCount: number;
+  /** Feuille de secours encore bonne de cette personne ; `null` : aucune, ou pas à montrer ici (seulement la sienne, ou à un administrateur). */
+  sheet: TeamSheetView | null;
 }
+
+export interface TeamSheetView {
+  id: string;
+  /** Repère imprimé en haut de la feuille. */
+  mark: string;
+  printedAt: string;
+  /** Faux : ce qui l'attend n'est pas encore à l'endroit où l'équipe échange ; elle ne servirait pas. */
+  ready: boolean;
+}
+export interface TeamSheetDraft {
+  words: string[];
+  mark: string;
+  printedAt: string;
+  teamName: string;
+  memberName: string;
+}
+
+/** Retour en cours avec une feuille de secours. */
+export type TeamRescueView = {
+  kind: 'rescue';
+  teamName: string;
+  memberName: string;
+  deviceLabel: string;
+  printedAt: string;
+} & (
+  | { step: 'reading' }
+  /** Quels ordinateurs sont perdus. `gaps` : ordinateurs de l'équipe qui en savent plus que ce qui se lit ici ; un ordinateur dit perdu ne s'attend pas. */
+  | { step: 'choose'; devices: { id: string; label: string; lastSeenAt: string | null }[]; gaps: { id: string; memberName: string; deviceLabel: string }[] }
+  /** `signed` : la feuille a peut-être déjà servi, ce retour ne s'annule plus. */
+  | { step: 'finishing'; signed: boolean }
+  /**
+   * La feuille ne fera plus rien. `used` : elle a déjà servi ; `cancelled` : annulée ; `removed` : la personne n'est plus dans l'équipe ; `twice` : elle a servi
+   * sur deux ordinateurs ; `crossed` : un autre ordinateur de la personne l'avait annulée, et un administrateur peut encore trancher ; `unknown` : l'équipe lue ici ne la connaît pas.
+   */
+  | { step: 'spent'; why: 'used' | 'cancelled' | 'removed' | 'twice' | 'crossed' | 'unknown' }
+);
 
 export interface TeamInvitationView {
   id: string;
@@ -133,7 +198,8 @@ export interface TeamProfileView {
 export interface TeamDeviceConflictView {
   memberId: string;
   memberName: string;
-  devices: { id: string; label: string }[];
+  /** `isSheet` : une feuille de secours, qui tient la place de l'ordinateur neuf entré avec elle. */
+  devices: { id: string; label: string; isSheet: boolean }[];
 }
 
 /** Qui a accès à un projet partagé, et ce que la personne de cet ordinateur peut y régler. */
@@ -168,6 +234,15 @@ export interface TeamActiveView {
   name: string;
   /** La personne de cet ordinateur est administratrice de l'équipe. */
   admin: boolean;
+  /**
+   * Cet ordinateur n'a pas ses clés de l'équipe : jamais (`missing`, base remise d'un autre ordinateur ou coffre vidé), ou illisibles (`damaged`). Rien ne
+   * s'échange, aucun geste d'équipe ne passe : un code d'invitation le relie. Coffre seulement verrouillé : `null`.
+   */
+  relink: 'missing' | 'damaged' | null;
+  /** Aucun autre ordinateur dans l'équipe, celui de personne : elle peut se fermer ici (`team.close`). */
+  closable: boolean;
+  /** L'équipe ne tient qu'à cet ordinateur : le seul de son seul administrateur, alors que d'autres personnes y travaillent. Perdu, plus personne ne pourrait inviter ni retirer. */
+  alone: boolean;
   members: TeamMemberView[];
   profiles: TeamProfileView[];
   /** Projets partagés ouverts à la personne ; tous pour un administrateur. */
@@ -178,7 +253,13 @@ export interface TeamActiveView {
    */
   invitations: TeamInvitationView[];
   requests: TeamRequestView[];
-  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Vide pour les autres. */
+  /**
+   * Ordinateurs entrés avec une feuille de secours, le plus récent d'abord : celui-ci (`here`) trente jours, les autres jusqu'à ce qu'on les reconnaisse
+   * (`team.knowReturn`) ou les retire. `waiting` : des envois manquent encore ici, dont peut-être une annulation. Vide pour qui n'est pas administrateur.
+   */
+  returns: { deviceId: string; memberName: string; deviceLabel: string; at: string; here: boolean; waiting: boolean }[];
+  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Avec une feuille annulée puis employée
+   * (`isSheet`), seul l'ordinateur neuf attend. Vide pour les autres. */
   conflicts: TeamDeviceConflictView[];
 }
 
@@ -186,12 +267,15 @@ export type TeamOverview =
   | { kind: 'none' }
   /**
    * `controlWord` nul : l'ordinateur qui a créé l'invitation n'a pas encore répondu, ou la demande est acceptée et l'équipe arrive ; le mot n'existe qu'après, sinon un code intercepté
-   * suffirait à le fabriquer. `refused` : un administrateur a dit non, ou le code n'est plus valable.
+   * suffirait à le fabriquer. `refused` : un administrateur a dit non, ou le code n'est plus valable. `waitingFor` : l'ordinateur qui a créé l'invitation,
+   * et sa personne (`me` : la même que celle qui demande), d'après l'invitation ; `null` : pas connu.
    */
-  | { kind: 'joining'; teamName: string | null; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null }
+  | { kind: 'joining'; teamName: string | null; memberName?: string; deviceLabel: string; waitingFor: { name: string; deviceLabel: string; me: boolean } | null; controlWord: string | null; askedAt: string; refused: string | null }
   /** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
   /** `toSettle` : sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
-  | { kind: 'removed'; teamName: string; removedAt: string; toSettle?: boolean }
+  /** `stays` : la personne, elle, est encore dans l'équipe avec un autre ordinateur. */
+  | { kind: 'removed'; teamName: string; removedAt: string; toSettle?: boolean; stays?: boolean }
+  | TeamRescueView
   | TeamActiveView;
 
 /** Partage d'un projet, vu de cet ordinateur. */
@@ -206,6 +290,10 @@ export interface TeamProjectView extends TeamProjectRules {
 export interface TeamPlaceCheck {
   state: 'empty' | 'team' | 'unusable';
   message: string | null;
+  /** Dossier sans équipe, quand il y en a une ici : peut-elle y repartir (`team.movePlace`, `restart`) ? Sinon, `message` dit pourquoi. */
+  canRestart?: boolean;
+  /** L'équipe qui y échange n'est pas celle d'ici. */
+  isOther?: boolean;
 }
 
 export type TeamProblemKind = 'unreachable' | 'readOnly' | 'full' | 'otherTeam' | 'needsUpdate' | 'clock' | 'damaged' | 'other';
@@ -237,6 +325,13 @@ export interface TeamResults {
   'team.cancelInvitation': TeamOverview;
   'team.join': TeamOverview;
   'team.cancelJoin': TeamOverview;
+  'team.close': TeamOverview;
+  'team.sheetPrepare': TeamSheetDraft;
+  'team.sheetConfirm': TeamOverview;
+  'team.sheetCancel': TeamOverview;
+  'team.sheetUse': TeamOverview;
+  'team.sheetFinish': TeamOverview;
+  'team.knowReturn': TeamOverview;
   'team.answerRequest': TeamOverview;
   'team.setAdmin': TeamOverview;
   'team.removeMember': TeamOverview;

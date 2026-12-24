@@ -5,7 +5,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { TeamAccess } from '../../src/core/contracts/team';
-import type { TeamProjectView } from '../../src/core/contracts/api/team';
+import type { TeamMemberView, TeamProjectView } from '../../src/core/contracts/api/team';
 import { launch, sandbox, shot } from './app';
 import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, partage, repondre, SERVEUR, type Reponses } from './helpers/equipe';
 import { rubrique } from './helpers/espaces';
@@ -62,7 +62,7 @@ test('créer une équipe : le dossier est essayé avant, puis la page montre l�
 });
 
 test('rejoindre une équipe : attente, mots de contrôle, refus', async () => {
-  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', waitingFor: null, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
   const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } } });
   try {
     await rubrique(page, 'Équipe');
@@ -202,6 +202,104 @@ test('dernier administrateur, refus lisible et panne d’échange', async () => 
   }
 });
 
+test('ordinateur à relier : un code, ou une copie hors de l’équipe ; aucun geste qui échouerait', async () => {
+  const relier = equipe({ relink: 'missing', projects: [{ id: ID.lecture, name: 'Refonte du portail', here: false, ownerNames: ['Nadia Leroy'], memberCount: 2, ownerIds: [], canManage: false, canNameOwners: false, access: [] }] });
+  const attente = { kind: 'joining', teamName: 'Projets communs', deviceLabel: 'Neuf', waitingFor: { name: 'Nadia Leroy', deviceLabel: 'Ordinateur de Nadia', me: false }, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const { app, page } = await ouvrir({ 'team.overview': { data: relier }, 'team.exchange': { data: echange({ place: null }) }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } }, 'team.cancelJoin': { data: relier, next: { 'team.overview': relier } }, 'team.close': { data: { kind: 'none' }, next: { 'team.overview': { kind: 'none' } } } });
+  try {
+    await rubrique(page, 'Équipe');
+    const bandeau = page.getByTestId('team-relink');
+    await expect(bandeau).toContainText('Cet ordinateur n’est pas relié à l’équipe');
+    await expect(page.getByTestId('team-exchange')).toHaveCount(0);
+    await expect(page.locator('[data-member]')).toHaveCount(3);
+    await expect(page.getByRole('button', { name: /^(Gestes pour|Inviter une personne|Retirer)/ })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Projets partagés' }).click();
+    await expect(page.locator('[data-shared-project]')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Partager un projet…' })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Membres' }).click();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-a-relier', { hideNotifications: true });
+
+    await bandeau.getByRole('button', { name: 'J’ai reçu un code…' }).click();
+    const entrer = fenetre(page, 'Rejoindre une équipe');
+    await entrer.getByLabel('Code reçu').fill('ABCD-EFGH');
+    await entrer.getByLabel('Nom de cet ordinateur').fill('Neuf');
+    await entrer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await entrer.getByRole('button', { name: 'Demander à entrer' }).click();
+    const etat = page.getByTestId('team-joining');
+    await expect(etat).toContainText('Nous attendons l’ordinateur « Ordinateur de Nadia » de Nadia Leroy. Project OS doit y être ouvert.');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await etat.getByRole('button', { name: 'Renoncer…' }).click();
+    await fenetre(page, 'Renoncer à cette demande ?').getByRole('button', { name: 'Renoncer' }).click();
+
+    await bandeau.getByRole('button', { name: 'Garder cette copie hors de l’équipe…' }).click();
+    const garder = fenetre(page, 'Garder cette copie hors de l’équipe ?');
+    await expect(garder).toContainText('deviennent vos propres copies');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await garder.getByRole('button', { name: 'Garder hors de l’équipe' }).click();
+    await expect(page.getByRole('button', { name: 'Créer une équipe…' })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('seul administrateur : nommer quelqu’un d’autre ; ordinateur sorti par un autre : le retirer pour de bon', async () => {
+  const [hugo, nadia, camille] = equipe().members as [TeamMemberView, TeamMemberView, TeamMemberView];
+  const members = [hugo, { ...nadia, cutDevices: [{ id: ID.demande, label: 'Ancien portable' }] }, { ...camille, devices: camille.devices.slice(0, 1) }];
+  const seul = equipe({ alone: true, members });
+  const { app, page } = await ouvrir({ 'team.overview': { data: seul }, 'team.exchange': { data: echange() }, 'team.removeDevice': { data: seul }, 'team.setAdmin': { data: equipe(), next: { 'team.overview': equipe() } } });
+  try {
+    await rubrique(page, 'Équipe');
+    const risque = page.getByTestId('team-alone');
+    await expect(risque).toContainText('Si cet ordinateur se perd, plus personne ne pourra inviter ni retirer quelqu’un.');
+    const ligne = page.locator('[data-member="Nadia Leroy"]');
+    await ligne.getByText('1 ordinateur').click();
+    await expect(ligne).toContainText('Sorti par un autre ordinateur de Nadia Leroy');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-seul-administrateur', { hideNotifications: true });
+    await ligne.getByRole('button', { name: 'Retirer pour de bon l’ordinateur Ancien portable' }).click();
+    const retirer = fenetre(page, 'Retirer « Ancien portable » pour de bon ?');
+    await expect(retirer).toContainText('est rendu à l’équipe');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await retirer.getByRole('button', { name: 'Retirer pour de bon' }).click();
+    await expect.poll(() => dernierAppel(app, 'team.removeDevice')).toEqual({ deviceId: ID.demande });
+
+    await risque.getByRole('button', { name: 'Ajouter un ordinateur…' }).click();
+    await fenetre(page, 'Ajouter un ordinateur pour Camille Martin').getByRole('button', { name: 'Annuler' }).click();
+    await risque.getByRole('button', { name: 'Nommer un second administrateur…' }).click();
+    const nommer = fenetre(page, 'Nommer un second administrateur');
+    await expect(nommer.getByLabel('Personne').locator('option')).toHaveText(['Choisir une personne', 'Hugo Bernard', 'Nadia Leroy']);
+    await nommer.getByLabel('Personne').selectOption('Nadia Leroy');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await nommer.getByRole('button', { name: 'Nommer administrateur' }).click();
+    await expect(risque).toHaveCount(0);
+    expect(await dernierAppel(app, 'team.setAdmin')).toEqual({ memberId: ID.nadia, admin: true });
+  } finally {
+    await app.close();
+  }
+});
+
+test('plus personne d’autre dans l’équipe : elle se ferme, au lieu de se quitter', async () => {
+  const camille = equipe().members.find((m) => m.me)!;
+  const demain = new Date(Date.now() + 86_400_000).toISOString();
+  const invitation = { id: ID.invitation, name: 'Inès Petit', forMemberId: null, admin: false, createdAt: new Date().toISOString(), expiresAt: demain };
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ closable: true, invitations: [invitation], members: [{ ...camille, devices: camille.devices.slice(0, 1) }] }) }, 'team.exchange': { data: echange() }, 'team.close': { data: { kind: 'none' }, next: { 'team.overview': { kind: 'none' } } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Quitter l’équipe…' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Fermer cette équipe…' }).click();
+    const fermer = fenetre(page, 'Fermer l’équipe « Projets communs » ?');
+    await expect(fermer).toContainText('Les codes déjà donnés ne serviront plus. Le dossier de l’équipe garde les anciens envois : vous pourrez le supprimer.');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-fermer', { hideNotifications: true });
+    await fermer.getByRole('button', { name: 'Fermer l’équipe' }).click();
+    await expect(page.getByRole('button', { name: 'Créer une équipe…' })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
 test('partager un projet, changer un accès, et le lire dans la Fiche projet', async () => {
   const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() } });
   const acces = (nadia: TeamAccess): TeamProjectView => ({ projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: nadia }, { memberId: ID.hugo, access: { kind: 'none' } }] });
@@ -304,7 +402,7 @@ test('« Ses projets… » : vingt projets, un choix pour tous, une seule questi
 
 test('après l’entrée d’une personne, ses projets s’ouvrent seuls ; un refus se lit et garde les choix', async () => {
   const demande = { id: ID.demande, name: 'Inès Petit', forMemberId: null, deviceLabel: 'Ordinateur d’Inès', controlWord: 'ardoise · colline · pinceau', askedAt: new Date().toISOString() };
-  const ines = { id: idDe(90), name: 'Inès Petit', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: idDe(91), label: 'Ordinateur d’Inès', here: false, addedAt: new Date().toISOString(), lastSeenAt: null }] };
+  const ines = { id: idDe(90), name: 'Inès Petit', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: idDe(91), label: 'Ordinateur d’Inès', here: false, addedAt: new Date().toISOString(), lastSeenAt: null }], cutDevices: [], sheet: null };
   const projets = [partage(idDe(1), 'Archives'), partage(idDe(2), 'Site public')];
   const entree = (projects: typeof projets) => equipe({ projects, members: [...equipe().members, ines] });
   const accepte = (vue: ReturnType<typeof equipe>) => ({ 'team.answerRequest': { data: vue, next: { 'team.overview': vue } } });
@@ -497,7 +595,7 @@ test('verrouillage pendant la saisie du code : il n’est gardé nulle part', as
 });
 
 test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur dit lequel est perdu', async () => {
-  const conflicts = [{ memberId: ID.nadia, memberName: 'Nadia Leroy', devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia' }, { id: ID.posteHugo, label: 'Portable de Nadia' }] }];
+  const conflicts = [{ memberId: ID.nadia, memberName: 'Nadia Leroy', devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', isSheet: false }, { id: ID.posteHugo, label: 'Portable de Nadia', isSheet: false }] }];
   const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ conflicts }) }, 'team.exchange': { data: echange() }, 'team.removeDevice': { data: equipe(), next: { 'team.overview': equipe() } } });
   try {
     await rubrique(page, 'Projets');
@@ -546,7 +644,7 @@ test('sans être administrateur : son propre second ordinateur, rien pour les au
 test('un administrateur parti ne compte pas : le dernier présent ne peut pas quitter ; un membre en conflit n’est pas dit parti', async () => {
   const base = equipe();
   const members = base.members.map((m) => (m.me ? m : { ...m, admin: m.name === 'Nadia Leroy', devices: [] }));
-  const conflicts = [{ memberId: ID.hugo, memberName: 'Hugo Bernard', devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo' }, { id: ID.posteNadia, label: 'Portable de Hugo' }] }];
+  const conflicts = [{ memberId: ID.hugo, memberName: 'Hugo Bernard', devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', isSheet: false }, { id: ID.posteNadia, label: 'Portable de Hugo', isSheet: false }] }];
   const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ members, conflicts }) }, 'team.exchange': { data: echange() } });
   try {
     await rubrique(page, 'Équipe');
@@ -615,7 +713,7 @@ test('créer une équipe sur un petit serveur (D-541) : l’adresse suffit, un r
 });
 
 test('rejoindre une équipe par l’adresse de son serveur ; changer de choix vide l’endroit', async () => {
-  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', waitingFor: null, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
   const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } } });
   try {
     await rubrique(page, 'Équipe');
@@ -632,6 +730,41 @@ test('rejoindre une équipe par l’adresse de son serveur ; changer de choix vi
     await entrer.getByRole('button', { name: 'Demander à entrer' }).click();
     await expect(page.getByTestId('team-joining')).toContainText('Demande envoyée');
     expect(await dernierAppel(app, 'team.join')).toEqual({ code: 'ABCD-EFGH', deviceLabel: 'Portable', serverAddress: SERVEUR });
+  } finally {
+    await app.close();
+  }
+});
+
+test('dossier de l’équipe perdu : rien ne repart sans une réponse claire ; un simple membre sait à qui demander', async () => {
+  const demander = 'L’équipe n’est pas dans ce dossier. Demandez à un administrateur.';
+  const { app, page } = await ouvrir({
+    'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, ...choisirDossier, 'team.checkPlace': { data: { state: 'empty', message: demander, canRestart: false } }, 'team.movePlace': { data: { ...echange(), carried: 'whole' } },
+  });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'Dossier partagé de l’équipe' }).click();
+    await page.getByRole('button', { name: 'Changer d’endroit…' }).click();
+    const changer = fenetre(page, 'Échanger à un autre endroit');
+    await changer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await expect(changer).toContainText(demander);
+    await expect(changer.getByRole('button', { name: 'Échanger à cet endroit' })).toBeDisabled();
+
+    await repondre(app, { 'team.checkPlace': { data: { state: 'empty', message: null, canRestart: true } } });
+    await changer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await changer.getByRole('button', { name: 'Échanger à cet endroit' }).click();
+    const question = fenetre(page, 'Faire repartir l’équipe dans ce dossier ?');
+    await expect(question).toContainText('seulement si le sien est perdu ou vidé');
+    await expect(question.getByRole('button', { name: 'Annuler' })).toBeFocused();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-dossier-perdu', { hideNotifications: true });
+    await question.getByRole('button', { name: 'Annuler' }).click();
+    await expect(question).toBeHidden();
+    expect(await dernierAppel(app, 'team.movePlace')).toBeUndefined();
+
+    await changer.getByRole('button', { name: 'Échanger à cet endroit' }).click();
+    await question.getByRole('button', { name: 'Faire repartir l’équipe ici' }).click();
+    await expect(changer).toBeHidden();
+    expect(await dernierAppel(app, 'team.movePlace')).toEqual({ folderPath: DOSSIER, restart: true });
   } finally {
     await app.close();
   }

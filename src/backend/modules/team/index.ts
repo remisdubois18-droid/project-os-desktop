@@ -34,5 +34,5 @@ export const teamModule: BackendModule = {
   teamNamesOf: namesOf,
   beforeClose: async (session, hurry) => void (await Promise.all([leavePresence(session), settleTeamExchange(session, hurry)])),
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx), ...createLifeHandlers(ctx), ...createReviewHandlers(ctx) }),
-  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations', ...REVIEW_STATION_TABLES, ...FILES_STATION_TABLES, ...LIFE_STATION_TABLES], stationEventKinds: ['team'] },
+  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations', 'team_sheets', ...REVIEW_STATION_TABLES, ...FILES_STATION_TABLES, ...LIFE_STATION_TABLES], stationEventKinds: ['team'] },
 };

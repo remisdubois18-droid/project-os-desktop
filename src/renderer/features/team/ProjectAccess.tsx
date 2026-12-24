@@ -104,7 +104,9 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
   const runner = useTeamRunner();
   const [sharing, setSharing] = useState(false);
   const { error } = q;
-  const view: TeamProjectView | undefined = q.data?.projectId === project.id ? q.data : undefined;
+  const read: TeamProjectView | undefined = q.data?.projectId === project.id ? q.data : undefined;
+  // Ordinateur à relier : aucun accès ne se change d'ici.
+  const view = read && team.relink !== null ? { ...read, canManage: false, canNameOwners: false } : read;
   if (!view) return error ? <ErrorBanner error={error} /> : <Spinner />;
 
   if (!view.shared) {

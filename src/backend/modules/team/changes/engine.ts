@@ -107,6 +107,9 @@ const CHUNK_ROWS = 2_000;
 const NOBODY: Head = { seq: 0, sha256: null, stamp: '', seen: {}, teamSeen: {} };
 const TRASHED = new Set(['items', 'progress_reports', 'survey_defs', 'projects']);
 
+/** Empreinte des migrations appliquées ici (`TeamOp.schema`). */
+export const schemaOf = (db: WorkspaceSession['db']): string => sha256(JSON.stringify(db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
+
 export class TeamChanges {
   readonly register: Register;
   private readonly capture: Capture;
@@ -143,7 +146,7 @@ export class TeamChanges {
       doubtReceived(s.db, table, row);
       catalog.byName.get(table)?.received?.written?.(s.db, row, isMadeHere);
     });
-    this.schema = sha256(JSON.stringify(s.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
+    this.schema = schemaOf(s.db);
     this.afterErasing = () => trash().removeNotedFiles();
     if (this.register.writer()) this.start();
   }
@@ -230,10 +233,9 @@ export class TeamChanges {
   leave(): void {
     this.s.tx(() => {
       this.commit();
+      if (this.unsettled.length > 0) this.arranger.settle(this.unsettled.splice(0));
       for (const t of ['team_scopes', 'team_seens', 'team_texts', 'team_writer']) this.s.db.run(`DELETE FROM ${t}`);
-      this.unsettled = [];
     });
-    this.s.setTransactionHooks(null);
     setIdMaker(null);
     this.capture.uninstall();
   }
@@ -654,7 +656,7 @@ export class TeamChanges {
     };
   }
 
-  /** L'enveloppe est faite ; elle se garde jusqu'à ce que le ménage la retire. */
+  /** L'enveloppe est faite ; elle se garde entière jusqu'à ce que le ménage n'en laisse que le scellé. */
   sealed(scope: string, seq: number, sha: string, envelope: string): void {
     const { deviceId } = this.requireWriter();
     this.s.tx(() => {
@@ -670,10 +672,10 @@ export class TeamChanges {
     return { seq: (this.register.received(TEAM)[writer.deviceId] ?? own?.seq ?? 0) + 1, stamp: formatHlc(tick(parseHlc(writer.stamp), this.wallClock())), seen };
   }
 
-  /** Enveloppes d'ici à partir de ce numéro, dans l'ordre. */
-  envelopes(scope: string, from: number, limit = 100): { seq: number; sha256: string; envelope: string }[] {
-    const deviceId = this.register.writer()?.deviceId ?? '';
-    return this.s.db.all('SELECT seq, sha256, envelope FROM team_ops WHERE scope = ? AND device_id = ? AND seq >= ? AND envelope IS NOT NULL ORDER BY seq LIMIT ?', scope, deviceId, from, limit);
+  /** Contenu d'un lot tel que le registre le garde ; `null` : pas au registre. */
+  contentOf(scope: string, ref: OpRef): TeamOp | null {
+    const op = this.register.op(scope, ref);
+    return op && this.bodyOf(op);
   }
 
   /** Une opération en plusieurs étapes, si elle s'annule, emporterait ce qui vient d'être envoyé ou reçu : l'échange attend sa fin. */

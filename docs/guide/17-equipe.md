@@ -22,9 +22,13 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 
 1. Cliquez sur **Créer une équipe…**.
 2. Donnez le nom de l’équipe, votre nom et le nom de cet ordinateur.
-3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **vide** ; il est essayé tout de suite. **Un petit serveur** :
+3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **réservé à l’équipe**, qui est sauvegardé ; il est essayé tout de suite. **Un petit serveur** :
    collez son adresse entière, avec son code. Si l’endroit ne convient pas, l’écran dit pourquoi.
 4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
+
+**Ne restez pas seul administrateur.** Si votre seul ordinateur se perd, plus personne ne pourra inviter ni retirer quelqu’un. Dès
+qu’une personne est entrée, la page le rappelle en tête. Elle propose d’imprimer [une feuille de secours](#feuille-de-secours),
+de **Nommer un second administrateur…** ou d’**Ajouter un ordinateur…**.
 
 ## Inviter une personne
 
@@ -40,6 +44,9 @@ Inviter est réservé aux **administrateurs** de l’équipe.
    fenêtre du code se ferme seule quand la demande arrive. Comparez les mots de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
 6. Dès son entrée, la fenêtre de ses projets s’ouvre. Choisissez l’accès de chaque projet, puis **Enregistrer les accès**. Vous pouvez aussi le
    faire plus tard. Si vous n’avez aucun projet partagé à lui ouvrir, la fenêtre ne s’ouvre pas.
+
+Tant que rien ne s’affiche, l’écran de la personne qui entre nomme l’ordinateur attendu : Project OS doit y être ouvert. Si elle renonce, ou si
+vous annulez l’invitation, l’autre écran le dit au prochain échange.
 
 Si un code fait sur cet ordinateur attend déjà cette personne, Project OS demande s’il faut le remplacer. L’ancien ne sert alors plus.
 
@@ -134,6 +141,80 @@ administrateur passe le premier.
 
 Ce qui était à l’ancien endroit est repris. Si une partie n’a pas pu suivre, l’écran le dit. Gardez alors l’ancien endroit tel quel. Si le
 serveur a seulement changé d’adresse, collez la nouvelle : rien n’est à reprendre.
+
+## Changer d’ordinateur
+
+Une sauvegarde contient vos projets, mais pas ce qui relie un ordinateur à l’équipe. Sur le nouvel ordinateur, un code le remplace.
+
+1. Sur l’ancien ordinateur, attendez **Tout est à jour**, puis faites une sauvegarde. Sur le nouveau, [restaurez-la](02-espace-sauvegarde.md#restaurer).
+2. Ouvrez **Équipe**. La page dit **Cet ordinateur n’est pas relié à l’équipe**. Vous pouvez travailler : vos modifications attendent.
+3. Demandez un code à un administrateur : menu de votre ligne, **Ajouter un ordinateur…**, et non **Inviter une personne…**. Si votre
+   ancien ordinateur marche encore, il peut donner ce code lui-même.
+4. Cliquez sur **J’ai reçu un code…**, puis comparez les trois mots. Vos projets sont toujours là, et vos modifications partent.
+5. Retirez l’ancien ordinateur : dépliez « ordinateurs » sur votre ligne, puis **Retirer…**.
+
+La même page paraît si les mots de passe gardés par Windows ont été effacés : les étapes 3 à 5 suffisent.
+
+**Personne ne peut donner de code ?** Servez-vous de votre [feuille de secours](#feuille-de-secours). Sans elle, **Garder cette copie hors de l’équipe…** fait des projets partagés vos propres copies. Elles ne se
+mettent plus à jour, même si vous revenez plus tard dans cette équipe. Vous pouvez ensuite créer une autre équipe et les y partager.
+
+## Feuille de secours
+
+Votre ordinateur est perdu, volé ou en panne ? Une feuille imprimée fait entrer un ordinateur neuf à sa place, sans code d’invitation. Chaque
+personne imprime la sienne. Ce n’est pas la clé de secours de l’Espace de travail : elle n’ouvre ni un Espace de travail, ni une sauvegarde.
+
+**L’imprimer et la garder**
+
+1. Onglet **Membres**, sous votre nom, cliquez sur **Imprimer une feuille de secours…**.
+2. Imprimez-la sur du papier, ou recopiez les mots à la main. Ils ne seront plus jamais montrés. Ne gardez pas de fichier PDF.
+3. Recopiez les trois mots demandés, puis cliquez sur **Garder cette feuille**. Elle servira après le prochain échange.
+4. Gardez-la sous clé, loin de l’ordinateur. Qui la trouve peut prendre votre place dans l’équipe.
+
+Avec un dossier partagé, la feuille porte son chemin. Avec un serveur, notez-y à qui demander l’adresse.
+
+**S’en servir**
+
+1. Sur l’ordinateur neuf, installez Project OS et ouvrez **Équipe**. Cliquez sur **J’ai une feuille de secours…**.
+2. Recopiez les mots dans l’ordre, nommez l’ordinateur, puis choisissez l’endroit où l’équipe échange.
+3. Cochez les ordinateurs perdus : ils sortent de l’équipe. Cliquez sur **Revenir dans l’équipe**.
+4. Si des envois manquent, la page dit quel ordinateur les a. Mieux vaut attendre qu’il ouvre Project OS.
+5. Vos projets partagés arrivent dès qu’un collègue qui les a ouvre Project OS.
+6. Détruisez la feuille : elle ne sert qu’une fois. Imprimez-en une autre.
+
+Les administrateurs voient ce retour en tête de leur page. Ils vous appellent, puis cliquent sur **C’est bien cette personne**. Si vous n’y êtes
+pour rien, qu’ils retirent tout de suite cet ordinateur.
+
+**L’annuler**
+
+Feuille égarée ? Sous votre nom, cliquez sur **Annuler cette feuille…**. En imprimer une autre annule aussi l’ancienne. Un administrateur
+peut annuler celle d’un collègue, depuis le menu de sa ligne.
+
+**Ce qu’elle ne rend pas :** ce que l’ordinateur perdu n’avait pas encore envoyé, et un projet que personne d’autre n’avait. Pour cela, il
+faut une [sauvegarde](02-espace-sauvegarde.md#restaurer).
+
+## Si le dossier partagé est perdu ou vidé
+
+**Pour l’éviter :** faites sauvegarder ce dossier avec les autres fichiers de l’équipe. Ne le videz jamais, et n’y effacez rien, même ce qui paraît
+ancien.
+
+Si cela arrive, chacun garde tout sur son ordinateur et continue à travailler. Si une sauvegarde du dossier existe, remettez-la à la même place :
+les ordinateurs y ajoutent ce qui manque. Sinon :
+
+1. Un **administrateur**, et un seul, prépare un dossier **vide** que toute l’équipe peut ouvrir et modifier. Si l’ancien dossier est toujours là,
+   mais vidé, il garde celui-là.
+2. Il clique sur **Changer d’endroit…**, choisit ce dossier, puis **Échanger à cet endroit**. L’écran pose une question :
+   **Faire repartir l’équipe ici**.
+3. Les autres choisissent ensuite ce même dossier avec **Changer d’endroit…**. S’il n’a pas changé de place, ils n’ont rien à faire.
+
+Chaque ordinateur y remet ce qu’il avait envoyé, et ce qu’il avait reçu des collègues partis ou absents. Un ordinateur resté éteint rejoint l’équipe
+plus tard, sans rien perdre. Un serveur perdu se remplace de la même façon par un dossier vide.
+
+**À savoir :**
+
+- Vérifiez d’abord que le dossier est vraiment perdu. Un lecteur débranché se rebranche, et tout reprend.
+- Deux administrateurs qui choisissent deux dossiers coupent l’équipe en deux. Rien n’est perdu : l’un choisit alors le dossier de l’autre.
+- Si le dossier a changé de place, une personne qui avait déjà demandé à entrer a besoin d’un nouveau code.
+- Ce qu’un collègue avait envoyé, et que personne n’a eu le temps de recevoir, n’existe que sur son ordinateur.
 
 ## Qui est là, qui modifie cette fiche
 
@@ -273,3 +354,14 @@ administrateur doit d’abord en nommer un autre. Quitter l’équipe fait sorti
 Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
 d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
 lequel est perdu ; le travail de l’autre revient.
+
+Un ordinateur sorti par un autre de la même personne reste visible des administrateurs. **Retirer pour de bon…** l’empêche de revenir, et rend
+à l’équipe ce qu’il avait envoyé avant sa sortie. S’il a été volé, parlez-en d’abord avec la personne.
+
+## Fermer l’équipe
+
+Quand il n’y a plus que votre ordinateur dans l’équipe, le menu de votre ligne propose **Fermer cette équipe…** au lieu de **Quitter l’équipe…**.
+Vos projets restent chez vous et ne sont plus partagés. Les codes déjà donnés ne servent plus, et ce qui attend dans **À vérifier** disparaît.
+
+Le dossier partagé n’est pas effacé : vous pouvez le supprimer. Vous pouvez ensuite créer une autre équipe, dans un **autre dossier**, ou en
+rejoindre une, et y partager les mêmes projets.
