@@ -715,6 +715,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     version_id: ID,
     version: NOMBRE,
     due_on: DATE,
+    in_turn: ETAT,
     state: ETAT,
     created_at: DATE,
     ended_at: DATE,
