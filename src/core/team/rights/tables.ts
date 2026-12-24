@@ -157,8 +157,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   document_versions: { key: byId, project: { column: 'document_id', table: 'items' }, place: at.documents, remove: 'delete', frozen: true },
   document_folders: { key: byId, place: at.documents, remove: 'delete' },
   document_shelves: { key: ['document_id'], place: at.documents, remove: 'edit', parents: { document_id: 'items' } },
-  doc_review_circuits: { key: byId, place: at.documents, remove: 'delete', once: true, settled: ['version'], parents: { document_id: 'items', version_id: 'document_versions' } },
-  doc_review_reviewers: { key: byId, place: at.documents, remove: 'delete', once: true, settled: ['reviewer_name', 'reviewer_account_id'], parents: { circuit_id: 'doc_review_circuits' } },
+  doc_review_circuits: { key: byId, place: at.documents, remove: 'delete', once: true, settled: ['version', 'in_turn'], parents: { document_id: 'items', version_id: 'document_versions' } },
+  doc_review_reviewers: { key: byId, place: at.documents, remove: 'delete', once: true, settled: ['reviewer_name', 'reviewer_account_id', 'position'], parents: { circuit_id: 'doc_review_circuits' } },
 
   /* Temps, dans leur propre portée */
   timesheets_entries: { scope: 'time', key: ['item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
