@@ -15,7 +15,7 @@ import { computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValu
 import type { Item, Link } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { hasItemRight, projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -91,7 +91,9 @@ function AffectsCell({
   const linked = new Set(mine.map((l) => l.toId));
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
   const changeTypes = new Set(ctx.method.definition.objectTypes.filter((t) => t.traits.includes('change')).map((t) => t.key));
-  const candidates = ctx.items.filter((i) => !changeTypes.has(i.typeKey) && !linked.has(i.id));
+  // Un lien se pose sur ses deux éléments : l'autre doit se modifier aussi.
+  const mayLink = (i: Item | undefined) => !i || hasItemRight(ctx.project, ctx.method.definition, i.typeKey);
+  const candidates = ctx.items.filter((i) => mayLink(i) && !changeTypes.has(i.typeKey) && !linked.has(i.id));
   const run = async (f: () => Promise<unknown>, done: string) => {
     setBusy(true);
     setError(null);
@@ -123,7 +125,7 @@ function AffectsCell({
                 ) : (
                   <span className="muted">(élément non lisible)</span>
                 )}
-                {writable && (
+                {writable && mayLink(it) && (
                   <Button size="sm" variant="ghost" disabled={busy} aria-label={`Délier ${it?.ref ?? 'l’élément'} de ${row.ref}`} onClick={() => void run(() => call('links.delete', { id: l.id }), 'Lien retiré')}>
                     Délier
                   </Button>
@@ -270,7 +272,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
                         <span className="ref">{row.ref}</span> {row.title}
                       </button>
                       <ChangeSigns row={row} follow={follow.get(row.id)} onOpenItem={ctx.openItem} />
-                      {writable && row.status === 'approved' && actionLinks.data && <ChangeAction projectId={ctx.project.id} def={def} row={row} offered={!follow.get(row.id)?.actions.length} onOpenItem={ctx.openItem} />}
+                      {writable && row.status === 'approved' && actionLinks.data && <ChangeAction project={ctx.project} def={def} row={row} offered={!follow.get(row.id)?.actions.length} onOpenItem={ctx.openItem} />}
                     </td>
                     <td>
                       {stateLabel(ctx, row)} <span className="small muted">({STATUS_LABEL[row.status]})</span>

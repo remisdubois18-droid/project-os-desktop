@@ -38,11 +38,13 @@ export interface KanbanDisplayDialogProps {
   config: BoardViewConfig;
   /** Garder, renommer ou supprimer un affichage : projet modifiable. */
   canSave: boolean;
+  /** Pourquoi « Supprimer » un affichage est grisé ; `null` : permis. */
+  removeNote?: string | null;
   onApply: (view: BoardSavedView) => void;
   onClose: () => void;
 }
 
-export function KanbanDisplayDialog({ projectId, viewKey, display, onChange, axes, fields, sums, hasStates, views, config, canSave, onApply, onClose }: KanbanDisplayDialogProps) {
+export function KanbanDisplayDialog({ projectId, viewKey, display, onChange, axes, fields, sums, hasStates, views, config, canSave, removeNote = null, onApply, onClose }: KanbanDisplayDialogProps) {
   const id = useId();
   const set = (patch: Partial<BoardDisplay>) => onChange({ ...display, ...patch });
   const axisOptions = (other: string | null) =>
@@ -129,13 +131,13 @@ export function KanbanDisplayDialog({ projectId, viewKey, display, onChange, axe
             </select>
           </FormField>
         )}
-        {(canSave || views.length > 0) && <SavedViews projectId={projectId} viewKey={viewKey} views={views} config={config} canSave={canSave} onApply={onApply} />}
+        {(canSave || views.length > 0) && <SavedViews projectId={projectId} viewKey={viewKey} views={views} config={config} canSave={canSave} removeNote={removeNote} onApply={onApply} />}
       </div>
     </Modal>
   );
 }
 
-function SavedViews({ projectId, viewKey, views, config, canSave, onApply }: Pick<KanbanDisplayDialogProps, 'projectId' | 'viewKey' | 'views' | 'config' | 'canSave' | 'onApply'>) {
+function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, onApply }: Pick<KanbanDisplayDialogProps, 'projectId' | 'viewKey' | 'views' | 'config' | 'canSave' | 'onApply'> & { removeNote: string | null }) {
   const id = useId();
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
@@ -210,7 +212,7 @@ function SavedViews({ projectId, viewKey, views, config, canSave, onApply }: Pic
                         <Button size="sm" variant="ghost" aria-label={`Renommer « ${v.name} »`} onClick={() => setEditing({ id: v.id, name: v.name })}>
                           Renommer
                         </Button>
-                        <Button size="sm" variant="ghost" aria-label={`Supprimer « ${v.name} »`} onClick={() => setRemoving(v.id)}>
+                        <Button size="sm" variant="ghost" disabled={!!removeNote} title={removeNote ?? undefined} aria-label={`Supprimer « ${v.name} »`} onClick={() => setRemoving(v.id)}>
                           Supprimer
                         </Button>
                       </>

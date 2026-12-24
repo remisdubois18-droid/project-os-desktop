@@ -31,7 +31,7 @@ import { criticalPath, type ScheduledTask } from '../../../../core/domain/critic
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { findType } from '../../../../core/domain/method-model';
-import { typesWritable } from '../../../../core/domain/project-writable';
+import { hasItemRight, itemRightNote, typesWritable } from '../../../../core/domain/project-writable';
 import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -96,6 +96,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const dueDays = useQuery(async () => ({ of: await loadDueDays(toIsoDate(new Date()), projectId) }), [projectId], dueDaysRefresh(projectId));
   const canEdit = !copy && writableProject;
   const readOnlySentence = M.readOnlySentence(copy);
+  /** Dans un projet partagé, une ligne se modifie selon le type de son élément (D-535) : une tâche, mais pas un jalon. */
+  const rightNote = (id: string): string | null => {
+    const item = ctx.items.find((i) => i.id === id);
+    return item ? itemRightNote(ctx.project, def, item.typeKey) : null;
+  };
+  const canEditRow = (id: string): boolean => canEdit && rightNote(id) === null;
 
   // Parents pliés (arbre) : état de l'écran, rien d'enregistré.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -240,7 +246,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       }),
     );
   };
-  const refusal = (row: GanttRow): string | null => (row.phase ? M.PHASE_READONLY : !canEdit ? readOnlySentence : null);
+  const refusal = (row: GanttRow): string | null => (row.phase ? M.PHASE_READONLY : !canEdit ? readOnlySentence : rightNote(row.id));
 
   const keyMove = (row: GanttRow, n: number, resize: boolean) => {
     // Suite de BAO-3 : un geste ignoré le dit (écriture en cours, élément introuvable).
@@ -322,6 +328,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   };
 
   const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }) => {
+    const denied = rightNote(pred) ?? rightNote(succ);
+    if (denied) return say(denied);
     void run(
       async () => {
         const c = await createLink(gcall, { projectId, pred, succ, existing: model.links, timing });
@@ -403,7 +411,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     writeFields(item, fields, M.announcePlanned(item.ref, Object.values(fields)[0]!));
   };
   /** Type créé par la ligne d'ajout : le premier du planning qui a un début, sinon le premier qui a une date. */
-  const addable = view.typeKeys.map((k) => findType(def, k)).filter((t) => t !== undefined && firstDates(def, t.key, '2027-01-04', null) !== null);
+  const addable = view.typeKeys.map((k) => findType(def, k)).filter((t) => t !== undefined && hasItemRight(ctx.project, def, t.key) && firstDates(def, t.key, '2027-01-04', null) !== null);
   const addType = addable.find((t) => t!.roles?.start) ?? addable[0];
   const addItem = async (title: string): Promise<boolean> => {
     if (busyRef.current || !addType) return false;
@@ -419,6 +427,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     return added;
   };
   const removeLink = (linkId: string, pred: string, succ: string, timing?: Timing) => {
+    const denied = rightNote(pred) ?? rightNote(succ);
+    if (denied) return say(denied);
     void run(() => deleteLink(gcall, { projectId, linkId, pred, succ, ...(timing ? { timing } : {}) }), (undo) => ({ text: M.announceUnlinked(refOf(succ), refOf(pred)), undo }));
   };
 
@@ -562,7 +572,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       title: r.title,
       level: r.level ?? 1,
       expanded: r.expanded,
-      fixed: !canEdit || r.phase || r.hasChildren === true,
+      fixed: !canEditRow(r.id) || r.phase || r.hasChildren === true,
       phase: r.phase,
       parent: r.hasChildren === true,
       milestone: r.milestone,
@@ -573,7 +583,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       days: scheduled.get(r.id)?.duration ?? null,
       percent: progress.get(r.id)?.percent ?? null,
       person: r.assignee,
-      personEditable: canEdit && !!typeOf(r.id)?.roles?.assignee,
+      personEditable: canEditRow(r.id) && !!typeOf(r.id)?.roles?.assignee,
       blocked: blocked.get(r.id) ?? null,
       late: late.has(r.id),
       alert,
@@ -603,7 +613,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     [calendar, scalePlan],
   );
 
-  const linkable = model.rows.filter((r) => !r.phase);
+  const linkable = model.rows.filter((r) => !r.phase && canEditRow(r.id));
   const [succSel, setSuccSel] = useState('');
   const [predSel, setPredSel] = useState('');
   const [typeSel, setTypeSel] = useState<DependencyType>('fs');
@@ -1006,7 +1016,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       <button
                         type="button"
                         className="link-button"
-                        aria-keyshortcuts={canEdit ? M.KEYSHORTCUTS : undefined}
+                        aria-keyshortcuts={canEditRow(r.id) ? M.KEYSHORTCUTS : undefined}
                         aria-describedby={`gantt-keys-${view.key}`}
                         onKeyDown={onRowKey(r)}
                         onClick={() => ctx.openItem(r.id)}
@@ -1041,7 +1051,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                         {preds.map((l) => (
                           <li key={l.id} data-testid="gantt-pred">
                             <span data-testid="gantt-pred-text">{M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)}</span>
-                            {canEdit && (
+                            {canEditRow(l.pred) && canEditRow(l.succ) && (
                               <button
                                 type="button"
                                 className="btn btn-link btn-sm"
@@ -1053,7 +1063,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                                 {M.CHANGE_LINK_TEXT}
                               </button>
                             )}
-                            {canEdit && (
+                            {canEditRow(l.pred) && canEditRow(l.succ) && (
                               <button type="button" className="btn btn-link btn-sm" onClick={() => removeLink(l.id, l.pred, l.succ, effectiveTiming(l))} disabled={busy} aria-label={M.REMOVE_LINK(refOf(l.pred))}>
                                 <Sign kind="no" />
                               </button>
@@ -1125,7 +1135,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   <td data-testid="gantt-percent">
                     {r.phase ? '—' : M.percentText(progress.get(r.id)?.computed ? (progress.get(r.id)?.percent ?? null) : (progress.get(r.id)?.percent ?? 0))}
                     {progress.get(r.id)?.computed && <span className="muted small"> ({M.PERCENT_COMPUTED})</span>}
-                    {!r.phase && !r.hasChildren && canEdit && !model.cancelled.has(r.id) && (
+                    {!r.phase && !r.hasChildren && canEditRow(r.id) && !model.cancelled.has(r.id) && (
                       <>
                         {' '}
                         <button
@@ -1268,7 +1278,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
                     <span className="ref">{item.ref}</span> {item.title}
                   </button>
-                  {canEdit && firstDates(def, item.typeKey, today, calOf(item.id)) !== null && (
+                  {canEditRow(item.id) && firstDates(def, item.typeKey, today, calOf(item.id)) !== null && (
                     <button type="button" className="btn btn-link btn-sm" disabled={busy} aria-label={M.planItLabel(item.ref)} onClick={() => planUndated(item.id)}>
                       {M.PLAN_IT}
                     </button>

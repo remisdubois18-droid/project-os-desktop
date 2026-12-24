@@ -9,13 +9,13 @@
  */
 import type { ReactNode } from 'react';
 import type { Item, Project } from '../../../core/contracts/entities';
-import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import type { ObjectTypeDef } from '../../../core/contracts/method';
 import type { RaidSectionKey } from '../../../core/raid/overview';
 import { actionDraft, ASSUMPTION_RISK_NOTE, assumptionCanBecomeRisk, problemDraft, REALIZED_NOTE, riskFromAssumptionDraft, type RaidTreatments, type TreatmentRef } from '../../../core/raid/treatments';
 import type { RaidConfigState } from '../../../core/raid/config';
-import { hasItemRight, itemRightNote } from '../../../core/domain/project-writable';
+import { hasItemRight } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
-import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
+import { LinkedCreate, linkedRights, type LinkedCall } from '../../components/linked-create';
 import type { ProjectContext } from '../types';
 
 export const TREATMENT_HEAD = 'Traitement';
@@ -48,9 +48,6 @@ export interface ChainTypes {
 
 /** Ce que la cellule d'un risque lit du projet : l'onglet « RAID » et la fiche du risque (ERG-12) le fournissent. */
 export type RiskCellContext = Pick<ProjectContext, 'openItem'> & { project: { id: string } & TeamInput; method: Pick<ProjectContext['method'], 'definition'> };
-
-/** Créer relie aussi à l'élément d'origine, que l'appelant a déjà vérifié ; « Annuler » met à la corbeille. */
-const linkedRights = (project: TeamInput, def: MethodDefinition, typeKey: string) => ({ offered: hasItemRight(project, def, typeKey), undoNote: itemRightNote(project, def, typeKey, 'delete') });
 
 export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatments; types: ChainTypes; writable: boolean }) {
   const { ctx, risk, t, types } = p;
