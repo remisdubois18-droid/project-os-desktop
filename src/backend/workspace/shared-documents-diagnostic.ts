@@ -17,7 +17,6 @@
  * échouer la restauration ; seule l'annulation (`checkAborted`) interrompt le calcul. Hors des modules backend (aucun
  * import de `src/backend/modules/**`) : progression et annulation sont passées en fonctions.
  */
-import { keptDocument } from './document-contents';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -27,7 +26,7 @@ import { lstatOrNull } from '../util/ancestry';
 import { sha256File } from '../util/hash';
 import { fileStateOf } from '../util/managed-file';
 import { SharedPieces } from './shared-pieces';
-import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles, resolveDocumentPath } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles, resolveDocumentPath, keptFile } from './integrity';
 
 /** Nombre maximal de lignes de la liste rendue (le total est toujours donné). */
 export const DIAGNOSTIC_LIST_MAX = 50;
@@ -146,7 +145,7 @@ export function folderReadable(folder: string): boolean {
  */
 export function sharedFolderPieces(db: Db): string[] {
   if (documentsFolderOf(db) === null) return [];
-  return [...new Set(requiredFiles(db).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && keptDocument(db, { rel: f.path, sha256: f.sha256 ?? '' }) === null).map((f) => f.path))].sort();
+  return [...new Set(requiredFiles(db).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && keptFile(db, f) === null).map((f) => f.path))].sort();
 }
 
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });

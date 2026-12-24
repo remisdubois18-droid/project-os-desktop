@@ -127,6 +127,14 @@ describe('chemin d’un fichier', () => {
     expect(a.s.db.all('SELECT id FROM card_files')).toEqual([{ id: juste }]);
   }, 90_000);
 
+  it('taille qu’aucun fichier n’a : la pièce ne se montre pas', async () => {
+    const { a, b, projet, fiche: id } = await equipe({ taches: 'edit' });
+    const piece = (cle: string, size: number): TeamRow => plein(b, 'card_files', { id: cle, item_id: id, project_id: projet, file_name: 'x.pdf', relative_path: `files/cards/${id}/${cle}-x.pdf`, sha256: 'a'.repeat(64), size, added_at: quand, added_by: 'Bao' });
+    const juste = idDe(b);
+    a.recevoir([await forger(b, projet, [piece(juste, 0), piece(idDe(b), -5), piece(idDe(b), 2.5)])]);
+    expect(a.s.db.all('SELECT id FROM card_files')).toEqual([{ id: juste }]);
+  }, 90_000);
+
   it('déjà dans la base, il ne ferme pas l’Espace de travail et n’empêche pas la sauvegarde', async () => {
     const { a, fiche: id, projet } = await equipe({});
     a.s.tx(() => a.s.db.run("INSERT INTO document_versions (id, document_id, project_id, version, source, file_name, relative_path, size, sha256, content_text, created_at, created_by) VALUES (?, ?, ?, 1, 'imported', 'v1-x.docx', '../../x.docx', 1, ?, '', ?, 'Bao')", newId(), id, projet, 'a'.repeat(64), quand));
