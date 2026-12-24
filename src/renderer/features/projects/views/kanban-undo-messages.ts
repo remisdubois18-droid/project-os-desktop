@@ -4,6 +4,8 @@ import { plural } from '../../../components/text';
 export const UNDO_MOVE = 'Annuler';
 export const UNDO_HINT = 'Ctrl + Z annule le dernier déplacement.';
 export const UNDO_GONE = 'Aucun déplacement à annuler.';
+/** Projet clôturé ou droit retiré depuis le geste. */
+export const UNDO_LOCKED = 'Le tableau est en lecture seule : rien n’est annulé.';
 export const UNDO_CHANGED_SINCE = (ref: string): string => `${ref} a changé depuis : rien n’est annulé.`;
 /** Déplacement de plusieurs cartes : ce qui est revenu, puis ce qui a changé depuis et n'est pas touché. */
 export const groupBack = ({ back, changed }: { back: number; changed: number }): string =>

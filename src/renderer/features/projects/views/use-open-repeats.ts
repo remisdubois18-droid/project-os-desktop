@@ -26,12 +26,21 @@ import { readScreenScope } from './use-current-person';
 const opened = new Set<string>();
 /** Bandeau d'un tableau quitté pendant l'écriture : ce qu'elle a créé se dit au retour sur ce tableau, jamais sur un autre. */
 const waiting = new Map<string, OpenNote>();
+/** Tableaux à l'écran, et de quoi y montrer un bandeau : la personne a pu quitter la page et y revenir pendant l'écriture. */
+const showing = new Map<string, (note: OpenNote) => void>();
 type Board = { projectId: string; viewKey: string };
 const boardOf = (b: Board): string => `${b.projectId} ${b.viewKey}`;
+/** Montre le bandeau sur son tableau : tout de suite, ou quand la personne y revient. */
+const tell = (b: Board, note: OpenNote): void => {
+  const show = showing.get(boardOf(b));
+  if (show) show(note);
+  else waiting.set(boardOf(b), note);
+};
 /** Essais seulement : repartir d'une session neuve. */
 export const resetOpenedForTests = (): void => {
   opened.clear();
   waiting.clear();
+  showing.clear();
 };
 
 export interface OpenNote {
@@ -88,22 +97,17 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
   const [busy, setBusy] = useState(false);
   const live = useRef({ projectId, viewKey, def, skip, writable });
   live.current = { projectId, viewKey, def, skip, writable };
-  const shown = useRef(true);
   // État propre à chaque tableau (L6) : rien de l'ancien ne reste affiché ; ce qui attendait ici se montre.
   useEffect(() => {
     const board = boardOf({ projectId, viewKey });
-    shown.current = true;
+    showing.set(board, setNote);
     setNote(waiting.get(board) ?? null);
     waiting.delete(board);
     setBusy(false);
     return () => {
-      shown.current = false;
+      if (showing.get(board) === setNote) showing.delete(board);
     };
   }, [projectId, viewKey]);
-  /** Le tableau `b` n'est plus à l'écran : la personne en regarde un autre, ou une autre page. */
-  const leftBoard = useCallback((b: Board) => !shown.current || boardOf(live.current) !== boardOf(b), []);
-  /** Montre le bandeau sur son tableau : tout de suite, ou quand la personne y revient. */
-  const tell = useCallback((b: Board, next: OpenNote) => (leftBoard(b) ? void waiting.set(boardOf(b), next) : setNote(next)), [leftBoard]);
 
   const open = useCallback(async (): Promise<void> => {
     const cur = live.current;
@@ -111,7 +115,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
       // Tableau quitté avant d'avoir rien écrit : il aura son ouverture la prochaine fois qu'il s'affiche.
-      if (leftBoard(cur)) return void opened.delete(boardOf(cur));
+      if (!showing.has(boardOf(cur))) return void opened.delete(boardOf(cur));
       const today = toIsoDate(new Date());
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '' });
@@ -136,14 +140,14 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
         tell(cur, { lines: [blockedAtOpening(due, why)], created: [], missed: [] });
         return;
       }
-      if (leftBoard(cur)) return void opened.delete(boardOf(cur));
+      if (!showing.has(boardOf(cur))) return void opened.delete(boardOf(cur));
       const result = await runOpening(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION });
       const lines = linesOf(result, () => '');
       if (lines.length > 0) tell(cur, { lines, created: result.created, missed: result.missed });
     } catch (e) {
       tell(cur, { lines: [toApiError(e).message], created: [], missed: [] });
     }
-  }, [leftBoard, tell]);
+  }, []);
 
   useEffect(() => {
     const board = boardOf({ projectId, viewKey });
@@ -176,7 +180,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
     } finally {
       setBusy(false);
     }
-  }, [note, tell]);
+  }, [note]);
 
   const makeMissed = useCallback(async (): Promise<void> => {
     const cur = live.current;
@@ -198,7 +202,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
     } finally {
       setBusy(false);
     }
-  }, [note, tell]);
+  }, [note]);
 
   return { note, busy, undo, createMissed: makeMissed, close: () => setNote(null) };
 }

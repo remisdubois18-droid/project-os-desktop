@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../src/renderer/api/client';
 import { refusal, refusalText } from '../../src/renderer/api/refusal';
-import { groupBack, UNDO_GONE } from '../../src/renderer/features/projects/views/kanban-undo-messages';
+import { groupBack, UNDO_GONE, UNDO_LOCKED } from '../../src/renderer/features/projects/views/kanban-undo-messages';
 import { groupedWillKeep } from '../../src/renderer/features/projects/views/kanban-status-messages';
 import { undoStack, type UndoStep } from '../../src/renderer/features/projects/views/undo-stack';
 import { groupedMoveSplit } from '../../src/renderer/features/projects/views/use-status-follow';
@@ -79,12 +79,15 @@ describe('Ctrl + Z', () => {
     for (let i = 1; i <= 12; i++) stack.push(step(String(i)));
     await Promise.all([stack.last(), stack.last()]);
     expect(log).toEqual(['info 12']);
+    const button = stack.push(step('13'));
     voice.active = false;
     await stack.last();
     expect(log).toHaveLength(1);
+    await button();
+    expect(log.splice(1)).toEqual([`info ${UNDO_LOCKED}`]);
     voice.active = true;
     for (let i = 0; i < 10; i++) await stack.last();
-    expect(log.slice(1)).toEqual([...[11, 10, 9, 8, 7, 6, 5, 4, 3].map((n) => `info ${n}`), `info ${UNDO_GONE}`]);
+    expect(log.slice(1)).toEqual([13, 11, 10, 9, 8, 7, 6, 5, 4, 3].map((n) => `info ${n}`));
   });
 });
 

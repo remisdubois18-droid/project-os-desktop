@@ -11,6 +11,7 @@
  * Rien n'est écrit par cette règle : c'est un affichage dérivé, identique sur tous les postes qui ont le même état. En mode « Non », la
  * règle d'avant s'applique (D-66) ; sans réponse, c'est « Oui » (D-321, `followsStatusOf`).
  */
+import type { BoardState } from '../contracts/api/boards';
 import type { MethodDefinition, ViewDef, WorkflowDef } from '../contracts/method';
 import { boardMode } from './board';
 
@@ -159,4 +160,17 @@ export function statusChoiceSummary(follows: boolean): string {
   return follows
     ? 'Déplacer une carte change désormais son statut et l’avancement du projet (choix du chef de projet)'
     : 'Déplacer une carte ne change plus son statut ni l’avancement du projet (choix du chef de projet)';
+}
+
+/** Disposition que lit la règle d'affichage, d'après l'état lu du tableau ; `null` : tableau sans statuts communs (ou non lu). */
+export function layoutFromBoard(board: BoardState | null, archived: ReadonlySet<string>): StatusLayout | null {
+  if (!board || !board.statusColumns) return null;
+  const known = board.columns.map((c) => c.id);
+  return {
+    follows: followsStatusOf(board.statusChoice),
+    statusColumns: board.statusColumns.filter((c) => !archived.has(c.columnId)),
+    archivedStatusColumns: board.statusColumns.filter((c) => archived.has(c.columnId)),
+    visibleIds: new Set(known.filter((id) => !archived.has(id))),
+    knownIds: new Set(known),
+  };
 }

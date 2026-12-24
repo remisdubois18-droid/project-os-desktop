@@ -55,6 +55,16 @@ describe('items.undoTransition', () => {
     expect(await refusal(app.call('items.undoTransition', { id: card.id, rev: start.rev }))).toBe('CONFLICT');
   });
 
+  it('colonne d’origine archivée depuis : la carte revient dans celle où la personne la voyait', async () => {
+    const { app, project, card, column, placed, go, move, undo } = await setup();
+    const started = await go(card, 'en_cours');
+    await app.call('board.archiveColumn', { projectId: project.id, viewKey: VIEW, id: column('Bloquée').id });
+    await go(started, 'terminee');
+    await app.call('board.placeCard', { itemId: card.id, viewKey: VIEW, columnId: column('Terminée').id });
+    expect(await undo(move(started, { state: 'terminee', rawColumn: column('Bloquée').id, fromColumn: { key: column('En cours').id, label: 'En cours' }, toColumn: column('Terminée').id }))).toBe(true);
+    expect(await placed()).toBe(column('En cours').id);
+  });
+
   it('un autre passage a eu lieu entre-temps et a fini au même statut : rien n’est annulé', async () => {
     const { app, card, go, move, undo } = await setup();
     const started = await go(card, 'en_cours');

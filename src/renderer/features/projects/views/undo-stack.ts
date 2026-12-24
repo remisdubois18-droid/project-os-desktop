@@ -5,7 +5,7 @@
 import type { ErrorCode } from '../../../../core/contracts/errors';
 import { toApiError } from '../../../api/client';
 import { refusal, refusalText } from '../../../api/refusal';
-import { UNDO_GONE } from './kanban-undo-messages';
+import { UNDO_GONE, UNDO_LOCKED } from './kanban-undo-messages';
 
 const KEPT = 10;
 
@@ -81,7 +81,11 @@ export function undoStack(voice: () => UndoVoice): UndoStack {
   return {
     push: (step) => {
       steps = [...steps.filter((s) => s.viewKey === step.viewKey), step].slice(-KEPT);
-      return () => run(step);
+      return async () => {
+        if (voice().active) return run(step);
+        voice().info(UNDO_LOCKED);
+        voice().say(UNDO_LOCKED);
+      };
     },
     forget,
     has: (step) => steps.includes(step),

@@ -107,7 +107,9 @@ export async function undoMove(move: DoneMove, batch: Atomic<CallFn>): Promise<b
     now = await writeChanges(inBatch, now, invertChanges(move.base ?? item, move.changes));
     if (move.state !== null) now = await inBatch('items.undoTransition', { id: item.id, rev: now.rev, ...(item.state === null ? {} : { to: item.state }) });
     // Un rangement ne se retire pas : une carte qui n'en avait pas est rangée dans la colonne où elle était affichée.
-    const back = rawColumn ?? fromColumn?.key ?? null;
+    // Colonne archivée depuis, ou dont le rangement ne valait plus : la carte revient là où la personne la voyait.
+    const archived = toColumn === null ? [] : (await inBatch('board.getArchive', { projectId: item.projectId, viewKey })).columns.map((c) => c.columnId);
+    const back = (rawColumn !== null && !archived.includes(rawColumn) ? rawColumn : fromColumn?.key) ?? null;
     if (toColumn !== null && back && column !== back) await inBatch('board.placeCard', { itemId: item.id, viewKey, columnId: back });
     if (item.rank && now.rank !== item.rank) await inBatch('items.reorder', { id: item.id, rank: item.rank });
     return true;

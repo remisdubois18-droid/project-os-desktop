@@ -35,9 +35,10 @@ import {
 } from '../../../core/domain/board-archive';
 import { validateSelection } from '../../../core/domain/board-selection';
 import type { WorkspaceSession } from '../../workspace/session';
-import { effectivePlacement, needsIntake, stateOfColumn } from '../../../core/domain/board-status';
+import { effectivePlacement, followsStatusOf, needsIntake, stateOfColumn } from '../../../core/domain/board-status';
 import { ownBoardOf } from '../../../core/domain/project-boards';
-import { statusLayout } from './status-choice';
+import { startColumnId } from './migrations';
+import { readStatusChoice, statusLayout } from './status-choice';
 
 interface CardRow {
   id: string;
@@ -338,11 +339,15 @@ export class BoardArchiveService {
       if (archived.has(p.id)) return this.state(b.project, b.view, b.def);
       const problem = validateArchiveColumn(columns, archived, this.chosenIntake(b.project.id, b.view.key), p.id);
       if (problem) throw new PosError('VALIDATION', problem);
-      // Colonne d'un statut : les cartes qu'elle montre y sont rangées pour partir avec elle ; celles qui prendront ce statut resteront visibles.
+      // Colonne d'un statut : les cartes qu'elle montre y sont rangées pour partir avec elle ; une carte qui y était rangée mais paraît ailleurs
+      // en sort. Celles qui prendront ce statut resteront visibles.
       const layout = statusLayout(this.s, b.project, b.view, b.def);
       if (layout.follows && stateOfColumn(layout, p.id) !== null) {
         const now = this.s.now();
-        for (const itemId of this.shownCards(b, p.id)) this.upsertPlacement(b.project.id, b.view.key, itemId, p.id, now, this.s.actor.name);
+        for (const [itemId, at] of this.columnByCard(b)) {
+          if (at === p.id) this.upsertPlacement(b.project.id, b.view.key, itemId, p.id, now, this.s.actor.name);
+          else this.s.db.run('DELETE FROM board_placements WHERE item_id = ? AND view_key = ? AND column_id = ?', itemId, b.view.key, p.id);
+        }
       }
       this.s.db.run('INSERT INTO board_archived_columns (column_id, project_id, view_key, archived_at, archived_by) VALUES (?, ?, ?, ?, ?)', p.id, b.project.id, b.view.key, this.s.now(), this.s.actor.name);
       this.s.record({ projectId: b.project.id, entityKind: 'board', entityId: b.project.id, action: 'board.columnArchived', data: { summary: columnArchivedSummary(cutColumnName(column.label)) } });
@@ -354,20 +359,17 @@ export class BoardArchiveService {
    * Une carte qui change de statut quitte la colonne archivée d'un statut où elle était rangée : si elle retrouve ce statut plus tard, elle
    * reste visible (une carte bloquée ne disparaît jamais). Dans la transaction du changement ; le choix « Non » garde le rangement.
    */
-  leaveArchivedStatus(item: Pick<Item, 'id' | 'projectId'>): void {
-    const filed = this.s.db.all<{ view_key: string; column_id: string }>(
-      'SELECT p.view_key, p.column_id FROM board_placements p JOIN board_archived_columns a ON a.column_id = p.column_id WHERE p.item_id = ? ORDER BY p.view_key',
-      item.id,
-    );
-    if (filed.length === 0) return;
-    const project = this.s.projects.get(item.projectId);
-    const def = this.s.projects.boardMethodOf(project);
-    for (const f of filed) {
-      const view = def.views.find((v) => v.kind === 'kanban' && v.key === f.view_key);
-      const layout = view ? statusLayout(this.s, project, view, def) : null;
-      if (!layout?.follows || !layout.archivedStatusColumns.some((c) => c.columnId === f.column_id)) continue;
-      this.s.db.run('DELETE FROM board_placements WHERE item_id = ? AND view_key = ?', item.id, f.view_key);
-    }
+  leaveArchivedStatus(item: Pick<Item, 'id' | 'projectId'>, states: readonly (string | null)[]): void {
+    const filed = this.s.db
+      .all<{ view_key: string; column_id: string }>(
+        'SELECT p.view_key, p.column_id FROM board_placements p JOIN board_archived_columns a ON a.column_id = p.column_id WHERE p.item_id = ? ORDER BY p.view_key',
+        item.id,
+      )
+      // Colonne d'un statut, y compris sur un tableau retiré du projet : il peut y être remis.
+      .filter((f) => states.some((state) => state !== null && startColumnId(item.projectId, f.view_key, state) === f.column_id));
+    if (filed.length === 0 || !followsStatusOf(readStatusChoice(this.s, item.projectId))) return;
+    for (const f of filed) this.s.db.run('DELETE FROM board_placements WHERE item_id = ? AND view_key = ?', item.id, f.view_key);
+    this.s.notify({ entityKind: 'board', entityId: item.projectId, projectId: item.projectId, action: 'board.cardPlaced' });
   }
 
   restoreColumn(p: { projectId: string; viewKey: string; id: string }): BoardArchiveState {
