@@ -68,6 +68,7 @@ export async function exportProjectPlanXml(ctx: ModuleContext, p: ApiParams<'doc
   const def = detail.method.definition;
   const view = def.views.find((v) => v.key === p.viewKey);
   if (!view) throw new PosError('NOT_FOUND', `La vue « ${p.viewKey} » n’existe pas dans la méthode du projet.`, { viewKey: p.viewKey });
+  session.items.requireWhole(p.projectId);
   const projectItems = (await ctx.app.call('items.list', { projectId: p.projectId })).filter((i) => !i.deletedAt);
   const viewItems = projectItems.filter((i) => view.typeKeys.includes(i.typeKey));
   const links = await ctx.app.call('links.list', { projectId: p.projectId, kind: DEPENDENCY_KIND });
