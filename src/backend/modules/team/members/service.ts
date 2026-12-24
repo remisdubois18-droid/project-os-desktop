@@ -128,6 +128,9 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
       if (last && theirs.length === 1) {
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
       }
+      if (restated && membership.isBehindOn(change.deviceId)) {
+        throw new PosError('CONFLICT', `Rendre ce travail d’ici en effacerait une partie : cet ordinateur était en retard quand il a appris le retrait. Demandez à un autre administrateur, ou attendez le prochain échange de ${member.name}. Rien n’a changé.`, { reason: 'teamBehind' });
+      }
       const removal: TeamAct = { kind: 'device-remove', deviceId: change.deviceId, cut: restated ? membership.receivedFrom(change.deviceId) : {} };
       const { op } = membership.commit('team.removeDevice', restated ? [removal, ...accessesToRestate(s, membership, state, removal)] : [removal]);
       entrance.tell('device_remove', { name: member.name, device: device!.label }, op);
