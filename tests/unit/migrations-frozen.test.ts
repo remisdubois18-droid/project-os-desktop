@@ -462,6 +462,8 @@ const INTEGRATED: Record<string, string> = {
   'imports.0005_contents': 'a0c176868c9b091d4b22c21ab079737aa817383a7afe4d71b4a8bac628d8063c',
   // Chantier `accord-envoi` : empreinte du contenu d'un envoi, sans l'heure de son aperçu ; colonnes ajoutées, aucune lecture.
   'connectors.0014_envoi_contenu': '31d99935bc0458ac6df3fc5aedf4c95ed0a3c58ea3c5121127429ed6a3ecde47',
+  // Rappels posés par la personne (D-602) : table nouvelle, aucune lecture.
+  'reminders.0001_personal': '8a7a7c1d325cebf4b3e8b9c8b6c82c509f1ea5907b73aaf902a4a7362c399302',
 };
 
 /**

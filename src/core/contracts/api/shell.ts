@@ -191,6 +191,10 @@ export const shellParams = {
     overdue: z.number().int().min(0).max(REMINDER_COUNT_MAX),
     soon: z.number().int().min(0).max(REMINDER_COUNT_MAX),
   }),
+  /** Rappels posés par la personne et arrivés à l'heure (D-602) : leur nombre seulement, aucun texte. Suit l'interrupteur « Notification de bureau ». */
+  'shell.notifyPersonal': z.strictObject({ count: z.number().int().min(1).max(REMINDER_COUNT_MAX) }),
+  /** Heure du prochain rappel posé, sans rien d'autre : gardée en mémoire du poste pour inviter à ouvrir l'Espace de travail s'il est verrouillé à cette heure. */
+  'shell.expectPersonal': z.strictObject({ at: z.iso.datetime().nullable() }),
   /**
    * Ouvre le lien d'une description dans le navigateur ou la messagerie du poste (EDITEUR, EDITEUR-D1, CH-129). Le processus
    * principal rejuge l'adresse par la règle du noyau (`core/domain/rich-text-links.ts` : `https:`, `http:`, `mailto:` seulement),
@@ -257,6 +261,8 @@ export interface ShellResults {
   'shell.setShortcutSettings': ShortcutSettings;
   /** Comme `shell.notifyDesktop` : `shown` faux, `reason` dit pourquoi. */
   'shell.notifyBoardCards': { shown: boolean; reason?: DesktopReminderSkip };
+  'shell.notifyPersonal': { shown: boolean; reason?: DesktopReminderSkip };
+  'shell.expectPersonal': { at: string | null };
   /** `opened` faux : la personne a répondu « Ne pas ouvrir », ou une confirmation était déjà ouverte. */
   'shell.openExternal': { opened: boolean };
   'shell.getUpdateState': UpdateState;
