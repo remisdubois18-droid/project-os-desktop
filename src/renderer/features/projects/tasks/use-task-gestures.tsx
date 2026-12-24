@@ -13,7 +13,7 @@ import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { linkAdvance, publishStatusReached, takeAdvance } from '../status-repeat/status-events';
 import { undoStatus } from '../status-repeat/status-repeat-screen';
-import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, setLabel, stateByLabel, undoGesture, type GestureResult, type Skipped, type TaskPatch, type TaskUndo } from './task-gestures';
+import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, isChecked, setLabel, stateByLabel, undoGesture, type GestureResult, type Skipped, type TaskPatch, type TaskUndo } from './task-gestures';
 
 const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!.title} » (${items[0]!.ref})` : plural(items.length, 'élément', 'éléments'));
 
@@ -28,7 +28,8 @@ export interface TaskGestures {
   busy: boolean;
   /** Coche ou décoche des tâches. */
   check(items: readonly Item[], done: boolean): Promise<boolean>;
-  status(items: readonly Item[], label: string): Promise<boolean>;
+  /** `from` : statut que la personne voyait ; s'il a changé depuis, rien n'est écrit. */
+  status(items: readonly Item[], label: string, from?: string): Promise<boolean>;
   /** `what` : ce qui a changé, en quelques mots (« responsable changé »). */
   values(items: readonly Item[], patchOf: (item: Item) => TaskPatch | { why: string }, what: string): Promise<boolean>;
   parent(items: readonly Item[], parent: Item | null): Promise<boolean>;
@@ -98,8 +99,9 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
         if ('needsComment' in r) return false;
       }
       for (const i of r.changed) {
-        linkAdvance(i.id);
+        const unlink = isChecked(def, i) ? linkAdvance(i.id) : null;
         publishStatusReached({ projectId, itemId: i.id, state: i.state });
+        unlink?.();
       }
       const first = r.changed[0];
       return tell(r, first ? `${nameOf(r.changed)} : ${findState(findWorkflow(def, first.typeKey), first.state)?.label ?? first.state}.` : '');
@@ -114,7 +116,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
       asked.current.add(key);
       return move(items, (item, options) => doneTarget(def, item, options, done)).finally(() => asked.current.delete(key));
     },
-    status: (items, label) => move(items, stateByLabel(def, label)),
+    status: (items, label, from) => move(items, stateByLabel(def, label, from)),
     values: (items, patchOf, what) =>
       guarded(async () => {
         const r = await changeValues(withBatch, items, patchOf);

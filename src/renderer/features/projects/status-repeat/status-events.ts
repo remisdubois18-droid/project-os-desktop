@@ -65,10 +65,14 @@ export const isRepeatClaimed = (itemId: string): boolean => inSheet.has(itemId);
  */
 const linked = new Map<string, Promise<StatusUndoInfo | null> | null>();
 const LINKED_MAX = 200;
-export function linkAdvance(itemId: string): void {
+export function linkAdvance(itemId: string): () => void {
   linked.delete(itemId);
   linked.set(itemId, null);
   if (linked.size > LINKED_MAX) linked.delete(linked.keys().next().value!);
+  // Après la publication (synchrone) : personne n'a rien créé, le lien ne doit pas servir au geste suivant.
+  return () => {
+    if (linked.get(itemId) === null) linked.delete(itemId);
+  };
 }
 /** Range la création en cours ; rend `false` si aucun geste ne la porte (elle a alors son propre « Annuler »). */
 export function keepAdvance(itemId: string, made: Promise<StatusUndoInfo | null>): boolean {

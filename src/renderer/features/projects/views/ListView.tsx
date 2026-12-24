@@ -151,14 +151,18 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const lastPicked = useRef<string | null>(null);
   const chosenRows = useMemo(() => rows.filter((i) => picked.has(i.id)), [rows, picked]);
   const [editing, setEditing] = useState<{ row: string; column: string } | null>(null);
-  const backTo = useRef<string | null>(null);
+  const backTo = useRef<{ cell: string; until: number } | null>(null);
   useEffect(() => {
     if (editing || !backTo.current) return;
     // La personne est peut-être déjà ailleurs quand l'écriture finit : le curseur ne lui est pas repris.
     const free = document.activeElement === null || document.activeElement === document.body;
-    if (free) [...document.querySelectorAll<HTMLElement>('.view-list [data-cell]')].find((c) => c.dataset.cell === backTo.current)?.focus();
-    backTo.current = null;
-  }, [editing]);
+    const { cell, until } = backTo.current;
+    // Le nouveau statut a pu changer la ligne de groupe : même élément, même colonne, à sa nouvelle place, après la relecture.
+    const cells = [...document.querySelectorAll<HTMLElement>('.view-list [data-cell]')];
+    const place = cell.split(' ').slice(-2).join(' ');
+    if (free) (cells.find((c) => c.dataset.cell === cell) ?? cells.find((c) => c.dataset.cell?.endsWith(` ${place}`)))?.focus();
+    if (Date.now() > until) backTo.current = null;
+  }, [editing, rows]);
 
   const [gestures, latest] = useStableCallbacks(NO_GESTURES);
   latest.current = {
@@ -170,14 +174,14 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     check: (item, done) => void tasks.check([item], done),
     edit: (row, column) => setEditing({ row, column }),
     save: (item, { column, value, from }) => {
-      if (column === 'state') return tasks.status([item], String(value));
+      if (column === 'state') return tasks.status([item], String(value), typeof from === 'string' ? from : undefined);
       const label = `« ${viewColumn(def, view, column).label} » changé`;
       return tasks.values([item], cellPatch(def, column, value, from), label);
     },
     done: (row, column, refocus) => {
       // Une autre case est peut-être déjà ouverte : seule celle qui finit se ferme.
       if (editing?.row !== row || editing.column !== column) return;
-      backTo.current = refocus ? `${row} ${column}` : null;
+      backTo.current = refocus ? { cell: `${row} ${column}`, until: Date.now() + 2000 } : null;
       setEditing(null);
     },
   };
