@@ -387,7 +387,7 @@ export class TeamReview {
       const project = this.project(projectId);
       const message = `${why.trim().replace(/[.\s]*$/, '.')} Votre saisie n’est pas dans le projet : si vous y avez de nouveau accès, refaites-la.`;
       return [
-        this.make(place, markOf(why), project, { text: rowWord(sealed.table), itemId: null }, { kind: 'refused', message, lines: [{ label: rowWord(sealed.table), text: 'Changement non retenu', now: null }], more: false, at, mine: true, actions: ['seen'] }, markOf(why)),
+        this.make(place, markOf(why), project, { text: rowWord(sealed.table), itemId: null }, { kind: 'refused', message, lines: [{ label: rowWord(sealed.table), text: this.changes.noteIn(sealed) ?? 'Changement non retenu', now: null }], more: false, at, mine: true, actions: ['seen'] }, markOf(why)),
       ];
     }
     // Une trace seule du Journal, ou un contenu effacé pour de bon depuis : rien à reprendre.
@@ -401,6 +401,11 @@ export class TeamReview {
       lines.push(...this.lines(r, this.rowFor(r), project, r !== main));
     }
     if (lines.length === 0) return [];
+    // La note partie fermée avec ces heures : son auteur la relit (D-544).
+    for (const r of rows) {
+      const note = r.table === 'sealed_notes' ? this.changes.noteIn(r) : null;
+      if (note !== null) lines.push({ label: rowWord(r.table), text: note, now: null });
+    }
     // Ajoutés entre-temps par qui gère les temps : ils comptent, il n'y a plus rien à dire.
     if (useful.every((r) => r.table === HOURS && !['delete', 'purge'].includes(r.kind) && this.rowFor(r).quantity === this.rowOf(HOURS, keyText(r.key))?.quantity)) return [];
     if (lines.length > MAX_LINES) {

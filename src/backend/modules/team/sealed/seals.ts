@@ -58,7 +58,7 @@ export function open(teamId: string, place: SealedPlace, key: Uint8Array, sealed
   const keyId = keyIdOf(sealed);
   if (keyId === null) return null;
   try {
-    const bytes = Buffer.from(sealed.slice(37), 'base64');
+    const bytes = Buffer.from(sealed.slice(37).split('~')[0]!, 'base64');
     const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12), { authTagLength: 16 });
     decipher.setAAD(valueText(teamId, place, keyId));
     decipher.setAuthTag(bytes.subarray(12, 28));

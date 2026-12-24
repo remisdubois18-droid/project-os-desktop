@@ -15,7 +15,23 @@ const text = (bytes: number): RegExp => new RegExp(`^[A-Za-z0-9+/]{${base64Lengt
 const WRAP = text(32 + 12 + 16 + 32);
 /** Identifiant de la clé, puis nonce, sceau et contenu. */
 const SEALED = text(12 + 16 + SEALED_BYTES);
+/**
+ * Date de la saisie, quand elle n'est pas celle du lot : écrite coffre verrouillé, refermée sous une identité neuve, ou venue seule de la liste d'un
+ * responsable (vide : avant toute saisie). Une valeur partie d'elle-même ne remplace ainsi jamais une saisie plus récente.
+ */
+const AS_OF = /^(?:\d{15}:[0-9a-f]{4}:[A-Za-z0-9_-]{1,64})?$/;
 const KEY_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export const isWrap = (value: unknown): value is string => typeof value === 'string' && WRAP.test(value);
-export const isSealed = (value: unknown): value is string => typeof value === 'string' && value[36] === '.' && KEY_ID.test(value.slice(0, 36)) && SEALED.test(value.slice(37));
+export const isSealed = (value: unknown): value is string => {
+  if (typeof value !== 'string' || value[36] !== '.' || !KEY_ID.test(value.slice(0, 36))) return false;
+  const [content, asOf, ...rest] = value.slice(37).split('~');
+  return SEALED.test(content!) && rest.length === 0 && (asOf === undefined || AS_OF.test(asOf));
+};
+export const withAsOf = (sealed: string, asOf: string | null): string => (asOf === null ? sealed : `${sealed}~${asOf}`);
+/** Rang d'une valeur fermée parmi celles écrites sans s'être vues : la date de sa saisie, jamais après celle de son lot. */
+export function sealedRank(value: unknown, stamp: string): string {
+  const at = typeof value === 'string' ? value.indexOf('~') : -1;
+  const asOf = at < 0 ? stamp : (value as string).slice(at + 1);
+  return asOf < stamp ? asOf : stamp;
+}
