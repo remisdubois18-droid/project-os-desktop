@@ -246,6 +246,25 @@ demandes tiennent dans le budget ?
 
 Les réglages d’un essai s’enregistrent tout seuls. Rien ne change dans les projets ni dans les demandes.
 
+## Rapports
+
+La rubrique **Rapports** (partie **Portefeuille**) montre tous les projets en une page.
+
+- La première fois, choisissez un modèle : **Santé des projets**, **Qui fait quoi** ou **Budget et demandes**. **Rapport vide**
+  laisse tout composer. **Nouveau rapport** en ajoute un autre ; le dernier ouvert revient à la visite suivante.
+- **Filtrer** : les listes en haut (projet, programme, direction, personne) agissent sur toute la page. Un clic sur une barre fait la
+  même chose avec sa valeur ; un second clic ou **Tout afficher** revient à l’ensemble. Un cadre qui ne connaît pas un filtre le dit.
+- **Voir d’où vient un nombre** : un clic sur le nombre, ou **Voir les lignes**, ouvre la liste. Ce qui est bloqué vient d’abord, puis
+  ce qui est en retard. Un clic sur une ligne ouvre la tâche, le projet ou la demande.
+- **Modifier** ouvre la composition : **Ajouter un cadre**, **Régler**, déplacer avec les flèches, **Retirer**. Un cadre est un nombre,
+  des barres, une courbe ou un tableau. L’aperçu suit chaque réglage. Tout s’enregistre tout seul ; **Terminer** revient à la lecture.
+- **Garder ces filtres dans le rapport** les applique à chaque ouverture. Un filtre sur une personne ne se garde jamais.
+- **Exporter…** donne le rapport en PDF ou en Excel, avec les filtres affichés. **Mettre ce rapport de côté** le range ; **Remettre** le
+  fait revenir.
+
+Les projets clôturés et archivés ne comptent pas, sauf si vous cochez la case. Les montants d’une autre devise ne sont pas
+convertis : le cadre dit combien de lignes manquent.
+
 ## Arbitrages
 
 La vue **Arbitrages** du Portefeuille (sous **Autres vues**) garde les décisions de comité qui touchent plusieurs projets, avec les priorités

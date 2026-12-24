@@ -16,13 +16,13 @@ import { OtherActions } from '../../../components/OtherActions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
 import { ProgressBar } from '../../../components/progress-bar';
 import { plural } from '../../../components/text';
+import { useSaveQueue } from '../../../components/use-save-queue';
 import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { useNavigation } from '../../../shell/navigation';
 import { ArbitrationForm, type ArbitrationDraft } from '../arbitrations/ArbitrationsPanel';
 import { Rules, useOpenProject } from '../shared';
 import { CompareSelections } from './CompareSelections';
-import { useSelectionEdits } from './use-selection';
 import './selection.css';
 
 const MODE_LABELS: Record<SelectionMode, string> = { auto: 'Automatique', in: 'Toujours retenir', out: 'Toujours écarter' };
@@ -199,7 +199,10 @@ function arbitrationDraft(s: PortfolioSelection, o: SelectionOutcome): Arbitrati
 
 export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today: string; onRecorded: () => void; onShowPriorities: () => void }) {
   const q = useQuery(() => call('portfolio.selections', { today }), [today]);
-  const edits = useSelectionEdits(q.reload);
+  const edits = useSaveQueue<PortfolioSelection>(
+    (s) => call('portfolio.saveSelection', { id: s.id, rev: s.rev, name: s.name, budget: s.budget, currency: s.currency, loadDays: s.loadDays, note: s.note, entries: s.entries }),
+    q.reload,
+  );
   const actions = useRunner({ once: true });
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [comparing, setComparing] = useState(false);
@@ -301,7 +304,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
               intro={`L’essai « ${current.name} » : ses limites, son résultat et la raison de chaque ligne.`}
               fileStem={`${current.name} ${today}`}
               onExport={async (format, target) => {
-                const { refused } = await edits.settled();
+                const { refused } = await edits.settled(saved.id);
                 if (refused) throw refused;
                 return call('documents.exportSheet', { sheet: { kind: 'selection', id: saved.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed });
               }}
@@ -310,7 +313,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
               variant="primary"
               onClick={() => {
                 // L'essai joint est celui qui est enregistré : après un refus, on relit d'abord ce qui l'est vraiment.
-                void edits.settled().then(({ refused }) => {
+                void edits.settled(saved.id).then(({ refused }) => {
                   if (refused) return;
                   const last = edits.shown(saved);
                   setDeciding(arbitrationDraft(last, solveSelection(last, candidates)));

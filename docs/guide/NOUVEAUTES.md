@@ -656,6 +656,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   tête de page ; une demande qui ressemble à une autre est signalée pendant la saisie ; la liste s’exporte en PDF ou en Excel.
 - Portefeuille, « Choix selon le budget » : donnez un budget, l’application montre quels projets et quelles demandes retenir.
   Vous pouvez en imposer ou en écarter, comparer plusieurs essais, puis garder la décision avec ses chiffres.
+- Portefeuille, nouvelle rubrique « Rapports » : tous vos projets en une page. Cliquez une barre pour filtrer, un nombre pour voir
+  les tâches concernées. Partez d’un modèle, puis ajoutez vos propres graphiques et tableaux.
 
 ## 0.9.0
 
