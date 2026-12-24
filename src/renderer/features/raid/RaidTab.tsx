@@ -351,7 +351,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               <RiskRows section={sort === 'level' ? byLevel(s, levels.data) : s} ctx={ctx} columns={sectionColumns(s, ctx, { lead: chainColumn('risks'), levels: levels.data })} />
             ) : (
               (() => {
-                const columns = sectionColumns(s, ctx, s.key === 'decisions' ? { extra: decisions ? decisionColumns(ctx, decisions, writable && hasTeamRight(ctx.project, 'decisions') && hasTeamRight(ctx.project, 'reunions')) : undefined } : { lead: chainColumn(s.key) });
+                const columns = sectionColumns(s, ctx, s.key === 'decisions' ? { extra: decisions ? decisionColumns(ctx, decisions, writable && (hasTeamRight(ctx.project, 'decisions') || hasTeamRight(ctx.project, 'reunions'))) : undefined } : { lead: chainColumn(s.key) });
                 return <Rows section={s} ctx={ctx} columns={columns} shown={new Set(columns.map((c) => c.key))} />;
               })()
             ))}

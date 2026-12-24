@@ -31,7 +31,7 @@ import { criticalPath, type ScheduledTask } from '../../../../core/domain/critic
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { findType } from '../../../../core/domain/method-model';
-import { hasItemRight, itemRightNote, typesWritable } from '../../../../core/domain/project-writable';
+import { hasItemRight, hasTeamRight, itemRightNote, typesWritable } from '../../../../core/domain/project-writable';
 import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -97,9 +97,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const canEdit = !copy && writableProject;
   const readOnlySentence = M.readOnlySentence(copy);
   /** Dans un projet partagé, une ligne se modifie selon le type de son élément (D-535) : une tâche, mais pas un jalon. */
-  const rightNote = (id: string): string | null => {
-    const item = ctx.items.find((i) => i.id === id);
-    return item ? itemRightNote(ctx.project, def, item.typeKey) : null;
+  const itemById = useMemo(() => new Map<string, Item>(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  const rightNote = (id: string, right: 'edit' | 'delete' = 'edit'): string | null => {
+    const item = itemById.get(id);
+    return item ? itemRightNote(ctx.project, def, item.typeKey, right) : null;
   };
   const canEditRow = (id: string): boolean => canEdit && rightNote(id) === null;
 
@@ -156,10 +157,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const planFinish = cpm.finish;
   const refFinish = refMap ? referenceFinish(cpm.tasks.map((t) => t.id).filter((id) => !model.parentIds.has(id)), refMap) : null;
   const refFinishGap = refFinish && planFinish && calendar ? endGap(calendar, { end: planFinish }, { start: refFinish, end: refFinish }) : null;
-  const itemById = useMemo(() => new Map<string, Item>(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const refOf = (id: string): string => itemById.get(id)?.ref ?? M.OTHER_PROJECT_END;
 
   const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null }>({ text: '', undo: null });
+  /** Annuler un ajout met à la corbeille : la Suppression est demandée (D-535). */
+  const undoNote = message.undo?.kind === 'created' ? rightNote(message.undo.itemId, 'delete') : null;
   /** Une phrase qui n'est pas un changement réussi (refus, échec) : l'annulation précédente reste offerte (I1, relance 1). */
   const say = useCallback((text: string) => setMessage((prev) => ({ text, undo: prev.undo })), []);
   const [busy, setBusy] = useState(false);
@@ -309,6 +311,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // D-337 : « travail en retard » reporté après le jour du poste, au choix de la personne (décoché par défaut, comme Microsoft Project).
   const proposeNow = (mode: RescheduleMode, late: boolean) => proposeReschedule({ ...shiftCtx(), parentIds: model.parentIds }, mode, late ? { today: toIsoDate(new Date()) } : null);
   const openRecalc = (mode: RescheduleMode, late = recalc?.late ?? false) => setRecalc({ mode, late, proposal: proposeNow(mode, late) });
+  /** Première tâche de la proposition que la personne ne peut pas modifier : tout ou rien, donc « Appliquer » est grisé. */
+  const recalcNote = recalc?.proposal.ok ? (recalc.proposal.writes.map((w) => rightNote(w.item.id)).find((n) => n !== null) ?? null) : null;
   const applyRecalc = () => {
     if (!recalc) return;
     // Relue au moment d'appliquer : si elle diffère de ce qui est montré, elle est remontrée et rien n'est écrit.
@@ -732,7 +736,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             <button type="button" className="btn btn-link btn-sm" onClick={() => void exportMsp()} disabled={busy} title={M.EXPORT_MSP_HINT} data-testid="gantt-export-msp">
               {M.EXPORT_MSP}
             </button>
-            {canEdit && references.data !== null && capture === null && (
+            {canEdit && hasTeamRight(ctx.project, 'pilotage') && references.data !== null && capture === null && (
               <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(M.refDefaultName(toIsoDate(new Date())))} disabled={busy} data-testid="gantt-ref-capture">
                 {M.REF_CAPTURE}
               </button>
@@ -891,7 +895,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             )}
             <div className="gantt-recalc-actions">
               {recalc.proposal.ok && recalc.proposal.lines.length > 0 && (
-                <button type="button" className="btn btn-primary btn-sm" onClick={applyRecalc} disabled={busy} data-testid="gantt-recalc-apply">
+                <button type="button" className="btn btn-primary btn-sm" onClick={applyRecalc} title={recalcNote ?? undefined} disabled={busy || recalcNote !== null} data-testid="gantt-recalc-apply">
                   {M.RESCHEDULE_APPLY}
                 </button>
               )}{' '}
@@ -910,7 +914,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {message.text}
         </span>
         {message.undo && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void undo()} disabled={busy} data-testid="gantt-undo">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void undo()} title={undoNote ?? undefined} disabled={busy || undoNote !== null} data-testid="gantt-undo">
             {undoLabel}
           </button>
         )}

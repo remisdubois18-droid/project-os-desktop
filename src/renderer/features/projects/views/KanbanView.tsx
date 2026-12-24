@@ -112,7 +112,7 @@ import { SORT_BAR_CLOSE, SORT_UNDO, sortBarText, undoSortName } from './kanban-s
 import { ALL_FOLDED, ALL_UNFOLDED, FOLD_HELP, columnFolded, columnUnfolded } from './kanban-fold-messages';
 import { HEADER_HINT } from './kanban-arrange-messages';
 import { useExportOffer } from '../../../components/ExportProjectPanel';
-import { hasItemRight, hasTeamRight, typesWritable } from '../../../../core/domain/project-writable';
+import { hasItemRight, hasTeamRight, projectWritable, typesWritable } from '../../../../core/domain/project-writable';
 import { stateOfColumn, statusEligibility, switchPreview } from '../../../../core/domain/board-status';
 import { KanbanStatusDialog } from './KanbanStatusDialog';
 import { KanbanTransitionDialog } from './KanbanTransitionDialog';
@@ -137,7 +137,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const toast = useToast();
   const info = boardMode(def, view);
   const workflow = info.workflow;
-  const board = useBoardState(ctx, view.key, info.mode, readOnly);
+  const board = useBoardState(ctx, view.key, info.mode, !projectWritable(ctx.project));
   const labels = useLabelsState(ctx, readOnly);
   const closure = useClosureEntry(ctx);
   const cardCounts = useCardCounts(ctx);
@@ -182,7 +182,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Repli en lecture seule (copie partielle) : aucune carte ne se déplace, rien ne se range.
   const moveLocked = readOnly || board.fallback;
   /** Régler le tableau, ses colonnes et ses affichages demande la rubrique Pilotage dans un projet partagé (D-535). */
-  const canPilot = !moveLocked && hasTeamRight(ctx.project, 'pilotage');
+  const canPilot = !board.fallback && projectWritable(ctx.project, 'pilotage');
   const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy });
   // T12a : les règles automatiques agissent à l'occasion d'un geste de la personne, sur ce poste (rien n'est publié pour ce qu'un autre poste envoie).
   const rulesUi = useRulesState({ projectId: ctx.project.id, viewKey: view.key, skip: copy, writable: !moveLocked && !copy });
@@ -265,7 +265,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Projet clos ou archivé par un autre poste, repli en lecture seule : un renommage ou un ajout en tête ouvert se referme
   // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
   useEffect(() => {
-    if (moveLocked && (menus.renaming !== null || menus.topFor !== null)) menus.closeAll();
+    if ((!canPilot && menus.renaming !== null) || (moveLocked && menus.topFor !== null)) menus.closeAll();
   });
   // Dernière position du pointeur pendant un glisser : le défilement vertical continue même quand la main ne bouge plus.
   const pointerY = useRef<number | null>(null);
@@ -374,7 +374,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // T6a : colonnes repliées (état d'écran) et rangement des colonnes (hors lecture seule).
   const foldedNow: ReadonlySet<string> = grid ? new Set() : effectiveFolded(visibleIds, fold.ids);
   const foldInfo = foldRules(visibleIds, fold.ids);
-  const canRangeColumns = board.canArrange && !moveLocked && !board.fallback;
+  const canRangeColumns = board.canArrange && !board.fallback;
   const allColumnCount = board.board?.columns.length ?? 0;
   // Choix de plusieurs cartes (T5a) : seules les cartes réellement affichées peuvent rester choisies (`pruneSelection`, règle du noyau).
   const shownIds = grid ? [...new Set(openCells.flatMap((c) => c.shown.map((i) => i.id)))] : shownColumns.filter((c) => !foldedNow.has(c.key)).flatMap((c) => c.shown.map((i) => i.id));
@@ -467,7 +467,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canExportProject,
   });
   // T5b : modèles de carte actifs et lisibles dont le type est dans ce tableau (« Ajouter une carte depuis un modèle… » n'est proposée que s'il y en a).
-  const usableTemplates = (templates.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey)).length;
+  const usableTemplates = (templates.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey) && hasItemRight(ctx.project, def, t.typeKey)).length;
   const onColumnEntry = (columnId: string, key: ColumnMenuKey) => {
     if (key === 'rename') menus.startRename(columnId);
     else if (key === 'addTop') menus.openTop(columnId);
@@ -562,8 +562,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       canRename: canPilot,
       canAddTop: !moveLocked && createHere(col.key),
       canLimit: board.canArrange,
-      canLook: board.canArrange && !moveLocked && look !== null,
-      canArchive: archive.canWrite && hasTeamRight(ctx.project, 'pilotage', 'delete') && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
+      canLook: board.canArrange && look !== null,
+      canArchive: canPilot && archive.ready && !archive.failed && hasTeamRight(ctx.project, 'pilotage', 'delete') && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
       canArchiveCards: archive.canWrite && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
       canIntake: canPilot && archive.ready && !archive.failed && !board.fallback && !col.provisional,
       canSelectAll: select.active && !col.provisional && col.shown.length > 0,
@@ -780,7 +780,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         // Les touches « f » et « x » du filtre (TL3) restent servies : mon gestionnaire s'ajoute au sien, il ne le remplace pas.
         filterKeys.frameProps.onKeyDown(e);
         const target0 = e.target as HTMLElement;
-        const own = e.defaultPrevented || moveLocked || select.active ? undefined : items.find((i) => i.id === cardIdOf(target0));
+        const own = e.defaultPrevented || moveLocked || select.active ? undefined : items.find((i) => i.id === cardIdOf(target0) && hasItemRight(ctx.project, def, i.typeKey));
         const shortcut = own && cardShortcut({ key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, isComposing: e.nativeEvent.isComposing, target: target0 }, filterKeys.keys.enabled, document.querySelector('[role="dialog"]') !== null);
         if (own && shortcut && (shortcut !== 'labels' || labels.canEdit)) {
           e.preventDefault();
@@ -829,7 +829,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               ? {
                   follow: {
                     mode: followMode(board.board?.statusChoice),
-                    canChange: board.canArrange && !moveLocked && !copy,
+                    canChange: board.canArrange && !copy,
                     noStatusColumn: statusEligibilityHere === 'no-status-column',
                     onChange: () => {
                       statusChoice.clearError();
@@ -1004,7 +1004,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           focus={focus}
           guard={guard}
           gestures={gestures}
-          readOnly={readOnly}
           labels={labels}
           onLabelsState={onLabelsState}
           onLabelsAnnounce={onLabelsAnnounce}

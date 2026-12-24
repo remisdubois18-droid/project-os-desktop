@@ -7,7 +7,7 @@ import { extraFieldChoices, sumChoices, type BoardDisplay } from '../../../../co
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { NO_LOOK } from '../../../../core/domain/board-look';
 import { useToast } from '../../../components/toast';
-import { hasTeamRight, teamRightNote } from '../../../../core/domain/project-writable';
+import { projectWritable, teamRightNote } from '../../../../core/domain/project-writable';
 import type { ProjectContext } from '../../types';
 import { KanbanBoardsDialog } from './KanbanBoardsDialog';
 import { KanbanCoverDialog, KanbanMoveDialog, KanbanQuickEdit } from './KanbanCardDialogs';
@@ -39,7 +39,7 @@ export interface KanbanLookDialogsProps {
 export function KanbanLookDialogs({ ctx, labels, scope, open, show, look, display, setDisplay, axes, config, onApplyView, flow, workflow, today, onOpenItem, onMove }: KanbanLookDialogsProps) {
   const toast = useToast();
   const { projectId, view, def, items, columns, moveLocked } = scope;
-  const canPilot = !moveLocked && hasTeamRight(ctx.project, 'pilotage');
+  const canPilot = projectWritable(ctx.project, 'pilotage');
   const column = columns.find((c) => c.key === open.lookFor);
   const card = open.card && items.find((i) => i.id === open.card!.itemId);
   const closeCard = () => show({ card: null });

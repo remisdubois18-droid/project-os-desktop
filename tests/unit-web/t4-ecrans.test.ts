@@ -65,8 +65,8 @@ describe('panneau « Éléments archivés »', () => {
       { itemId: 'i2', archivedAt: '2026-11-13T10:00:00.000Z', archivedBy: 'Paul', columnId: null },
     ],
     items: [
-      { id: 'i1', ref: 'A-1', title: 'Première carte' },
-      { id: 'i2', ref: 'A-2', title: 'Seconde carte' },
+      { id: 'i1', ref: 'A-1', title: 'Première carte', typeKey: 'action' },
+      { id: 'i2', ref: 'A-2', title: 'Seconde carte', typeKey: 'action' },
     ],
     columns: [{ id: 'c1', label: 'À faire' }, { id: 'c2', label: 'Fait' }],
     ready: true,

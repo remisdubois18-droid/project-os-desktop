@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
-import { hasItemRight, itemRightNote, readOnlyNote, typesWritable } from '../../../../core/domain/project-writable';
+import { hasItemRight, itemRightNote, projectWritable, typesWritable } from '../../../../core/domain/project-writable';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { call, withBatch } from '../../../api/client';
@@ -79,7 +79,7 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
   // Copie ou projet non modifiable : jamais de geste.
   const can = !copy && writable;
   const canMove = (item: Item): boolean => can && hasItemRight(ctx.project, def, item.typeKey);
-  const refusal = can ? null : (readOnlyNote(ctx.project) ?? itemRightNote(ctx.project, def, typeKeys[0] ?? '') ?? M.readOnlySentence(copy));
+  const refusal = can ? null : ((!copy && projectWritable(ctx.project) ? itemRightNote(ctx.project, def, typeKeys[0] ?? '') : null) ?? M.readOnlySentence(copy));
 
   // Lectures des jours et des liens : seulement si le geste est offert (aucune lecture inutile).
   const team = useQuery(() => (can ? loadTeamCalendar(projectId) : Promise.resolve(null)), [projectId, can], planRefresh(projectId));
@@ -300,6 +300,9 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
     ...(canMove(item) ? { 'aria-keyshortcuts': M.KEYSHORTCUTS } : {}),
   });
 
+  /** Annuler un ajout met à la corbeille : la Suppression est demandée (D-535). */
+  const added = message.undo?.kind === 'created' ? currentItem(message.undo.itemId) : undefined;
+  const undoNote = added ? itemRightNote(ctx.project, def, added.typeKey, 'delete') : null;
   const bar = (
     <div className="calendar-move" ref={barRef} data-testid="calendar-move">
       <p className="muted small calendar-move-hint">{can ? hint : refusal}</p>
@@ -312,7 +315,7 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
         </button>
       )}
       {message.undo && (
-        <button type="button" className="btn btn-secondary btn-sm" ref={undoRef} onClick={undo} disabled={busy}>
+        <button type="button" className="btn btn-secondary btn-sm" ref={undoRef} onClick={undo} title={undoNote ?? undefined} disabled={busy || undoNote !== null}>
           {busy ? G.WORKING : G.UNDO}
         </button>
       )}
