@@ -119,6 +119,9 @@ export function convertFillReply(def: FieldDef, reply: string): FillConversion {
       if (line.length > FILL_TEXT_MAX) return refused('la réponse est trop longue pour ce champ');
       candidate = line;
       break;
+    case 'people':
+      candidate = raw.split('\n').map((l) => l.replace(/^\s*-\s*/, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+      break;
     case 'number': {
       // Un montant retraduit (« 12 500 euros », « 12 k€ ») est un nombre écrit avec sa devise : sa valeur est prise
       // (relance 2), sauf écriture à deux lectures (« 12.500 € » : 12 500 ou 12,5) — dans le doute, rien n'est écrit.

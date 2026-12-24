@@ -69,6 +69,7 @@ import { NavigationContext } from '../../shell/navigation';
 import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
 import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
+import { isWideField } from '../../../core/domain/fields';
 import './item-editor-lead.css';
 import './item-sheet.css';
 
@@ -646,7 +647,7 @@ export function ItemEditor({
   const leadSet = new Set(leadFields.map((f) => f.key));
   // Frise (D-514) : une information courte est une case sous le statut ; un texte long vient après. Les sections nommées de la méthode
   // restent telles quelles.
-  const isLong = (f: FieldDef) => f.type === 'longtext' || f.type === 'multienum';
+  const isLong = isWideField;
   const sections = formSections({ ...type, fields: shown }).map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }));
   const tileFields = [...leadFields, ...sections.filter((section) => section.label === null).flatMap((section) => section.fields.filter((f) => !isLong(f)))];
   const restSections = sections

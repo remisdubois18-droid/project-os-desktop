@@ -3,6 +3,7 @@
  * `KEPT_HERE` ; une table de l'espace ne voyage que si `TEAM_TABLES` la nomme. Colonnes, clés et liens se lisent du schéma ; seules les règles que
  * le schéma ne dit pas sont écrites ici. Un essai refuse une table, une valeur unique ou une protection sans règle.
  */
+import { writtenWith } from '../../../../core/team/rights/tables';
 import type { Db } from '../../../db/sqlite';
 import type { BackendModule, ProjectPath } from '../../types';
 import { classifyTables, orderByDependencies } from '../../projectfile/select';
@@ -256,6 +257,8 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
     const together = new Map<string, readonly string[]>();
     for (const c of columns) if (c.endsWith('_at') && columns.includes(`${c.slice(0, -3)}_by`)) for (const x of [c, `${c.slice(0, -3)}_by`]) together.set(x, [c, `${c.slice(0, -3)}_by`]);
     for (const group of TOGETHER[name] ?? []) for (const c of group) together.set(c, group);
+    // Un automatisme s'écrit avec tout son réglage (D-535).
+    for (const c of columns) if (writtenWith(name, c).length > 0) together.set(c, [...new Set([...(together.get(c) ?? []), ...writtenWith(name, c)])]);
     const quiet = new Set(columns.filter((c) => QUIET.test(c) || QUIET_NAMES.has(c)));
     const trash = columns.includes('deleted_at') ? 'deleted_at' : null;
     const notNull = new Set(info.columns.filter((c) => c.notNull || c.pk > 0).map((c) => c.name));

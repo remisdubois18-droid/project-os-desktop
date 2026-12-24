@@ -14,7 +14,8 @@ export function effectsFor(f: FieldDef): TransitionEffect['to'][] {
   return [
     ...(f.type === 'date' ? (['today'] as const) : []),
     ...(f.type === 'person' ? (['me'] as const) : []),
-    ...(f.type === 'reference' ? [] : (['value'] as const)),
+    // Des personnes appartiennent à un projet, pas à une méthode (D-613).
+    ...(f.type === 'reference' || f.type === 'people' ? [] : (['value'] as const)),
     ...(f.required ? [] : (['clear'] as const)),
   ];
 }
@@ -29,7 +30,7 @@ function startValue(f: FieldDef): NonNullable<TransitionEffect['value']> {
   if (f.type === 'number') return f.min ?? 0;
   if (f.type === 'boolean') return true;
   const first = f.options?.find((o) => !o.retired)?.key ?? '';
-  return f.type === 'multienum' ? [first] : first;
+  return f.type === 'people' ? [] : f.type === 'multienum' ? [first] : first;
 }
 
 /** Mise à jour neuve ou changée de nature : la valeur n'existe que pour « prend la valeur ». */

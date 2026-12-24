@@ -111,12 +111,13 @@ export class TeamChanges {
   ) {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
-    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), (method, typeKey, values) => {
+    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), (method) => {
       try {
-        return fieldIssues(s.methods.definition(method.key, method.version), typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null;
+        const definition = s.methods.definition(method.key, method.version);
+        return (typeKey, values) => fieldIssues(definition, typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null;
       } catch (e) {
         // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
-        if (PosError.is(e)) return [];
+        if (PosError.is(e)) return () => [];
         throw e;
       }
     });
@@ -466,7 +467,7 @@ export class TeamChanges {
       if (!t || !row || scope === null) throw new PosError('NOT_FOUND', 'Cette ligne n’est plus là.');
       const out: TeamCell[] = [];
       const loud = t.columns.find((c) => !t.quiet.has(c) && !t.split.has(c) && c !== t.trash && !t.key.includes(c) && !t.frozen.has(c) && c !== 'project_id' && !this.requireLaw().guards(table, c));
-      for (const cell of cells) {
+      for (const cell of new Set(cells.flatMap((c) => [c, ...(t.together.get(c === '' ? (loud ?? '') : c) ?? [])]))) {
         const at = cell.indexOf('/');
         const column = cell === '' ? loud : at < 0 ? cell : cell.slice(0, at);
         if (column === undefined || !t.columns.includes(column) || t.frozen.has(column)) throw new PosError('VALIDATION', 'Cette valeur ne se confirme pas.');
@@ -627,7 +628,7 @@ export class TeamChanges {
   /** Textes longs que des lots en attente citent et qui ne sont pas encore là. */
   missingTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
     const out = new Map<string, { scope: string; deviceId: string; seq: number; sha256: string }>();
-    for (const r of this.s.db.all<{ scope: string; deviceId: string; seq: number; cells: string }>("SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state = 'waiting' AND r.cells LIKE '%\"large\"%'")) {
+    for (const r of this.s.db.all<{ scope: string; deviceId: string; seq: number; cells: string }>("SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_ops o CROSS JOIN team_rows r ON r.scope = o.scope AND r.device_id = o.device_id AND r.seq = o.seq WHERE o.state = 'waiting' AND r.cells LIKE '%\"large\"%'")) {
       for (const c of JSON.parse(r.cells) as TeamCell[]) if ('large' in c && !this.register.hasText(c.large)) out.set(c.large, { scope: r.scope, deviceId: r.deviceId, seq: r.seq, sha256: c.large });
     }
     return [...out.values()];
@@ -673,9 +674,11 @@ export class TeamChanges {
     return moved;
   }
 
+  private examined = false;
   /** Juge et montre au plus `limit` lignes, ou un seul geste de `only`, en une transaction. Vrai : quelque chose a été jugé. */
   private judgeSome(limit: number, only?: { key: string; deviceId: string }): boolean {
     let judged = 0;
+    let settled = false;
     this.asReceiver(() => {
       const places: Place[] = [];
       for (let moved = true; moved && judged < limit; ) {
@@ -693,8 +696,12 @@ export class TeamChanges {
           }
         }
       }
-      if (places.length > 0) this.arranger.settle(places);
+      if (places.length === 0) return;
+      // Une fois par ouverture, tout : une version plus récente de l'application lit peut-être ce que l'ancienne avait mis de côté.
+      this.arranger.settle(places, !this.examined);
+      settled = true;
     });
+    this.examined ||= settled;
     return judged > 0;
   }
 
@@ -926,7 +933,18 @@ export class TeamChanges {
     const { deviceId, seq } = refs[0]!;
     const gone = this.s.db.all<{ id: string; target: number }>('SELECT id, target FROM team_purged WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
     this.s.db.run('DELETE FROM team_purged WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
-    return this.citing(scope, gone.map((r) => ({ id: r.id, target: r.target === 1 })));
+    return [...this.citing(scope, gone.map((r) => ({ id: r.id, target: r.target === 1 }))), ...this.orphans(scope, gone.map((r) => r.id))];
+  }
+  /** Lignes que cet effacement avait emportées sans les connaître : rien ne les a mises de côté, leur parent ne devait pas revenir. */
+  private orphans(scope: string, parents: readonly string[]): Place[] {
+    const project = this.register.scopes().find((x) => x.key === scope)?.project;
+    if (project && parents.includes(project)) return this.s.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ?', scope).map((r) => ({ scope, table: r.tbl, key: r.key }));
+    const tables = this.catalog.tables.filter((t) => t.references.some((r) => r.required)).map((t) => t.name);
+    return parents.flatMap((id) =>
+      this.s.db
+        .all<{ tbl: string; key: string }>(`SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ? AND kind = 'insert' AND instr(cells, ?) > 0 AND tbl IN (${tables.map(() => '?').join(', ')})`, scope, id, ...tables)
+        .map((r) => ({ scope, table: r.tbl, key: r.key })),
+    );
   }
 
   private citing(scope: string, ids: readonly { id: string; target: boolean }[]): Place[] {
@@ -937,7 +955,12 @@ export class TeamChanges {
       // Le registre, pas la table : un contenu déjà effacé ici n'y cite plus rien.
       if (target) for (const r of db.all<{ key: string }>("SELECT key FROM team_rows WHERE scope = ? AND tbl = 'events' AND instr(cells, ?) > 0", scope, id)) out.push({ scope, table: 'events', key: r.key });
     }
-    if (ids.length > 0) for (const t of this.catalog.tables) if (t.scrubbed.length > 0) for (const r of db.all<{ key: string }>('SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = ?', scope, t.name)) out.push({ scope, table: t.name, key: r.key });
+    // Un texte long est à part : la ligne ne dit pas ce qu'il cite.
+    for (const t of this.catalog.tables) {
+      if (t.scrubbed.length === 0) continue;
+      const keys = new Set(ids.flatMap(({ id }) => db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = ? AND (instr(cells, ?) > 0 OR instr(cells, '\"large\"') > 0)", scope, t.name, id).map((r) => r.key)));
+      for (const key of keys) out.push({ scope, table: t.name, key });
+    }
     return out;
   }
 
