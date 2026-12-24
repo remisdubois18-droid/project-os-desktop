@@ -15,6 +15,7 @@ import { formatAmount, roundAmount } from '../finance/format';
 import { otherUnitEstimatesText, otherUnitText, timesheetMeasures, unknownRemainingText, type TimesheetMeasuresInput } from '../timesheets';
 import { computeWbsRollups, WBS_NO_LOAD_TEXT } from './wbs-rollup';
 import { buildWbsTree } from './wbs-tree';
+import type { BoardMarks } from './work-due';
 
 export interface CockpitEntry {
   id: string;
@@ -91,18 +92,22 @@ function byDateThenRef(a: CockpitEntry, b: CockpitEntry): number {
  * Encart « liste d'une vue » d'un tableau de bord composé (UC-08, écart EC-13) : éléments des types de la vue dont la
  * catégorie d'état est retenue (éléments ouverts par défaut, types sans workflow compris), triés par date utile puis
  * par référence. Retourne le total et les `limit` premiers.
+ * `marks` : repères du tableau sur les cartes sans statuts ; une carte archivée n'est pas listée, une carte cochée « Terminé » compte comme
+ * terminée. Seul cet encart, qui liste une vue, les reçoit : aucun nombre du projet n'en dépend (D-66, D-69).
  */
 export function viewCardEntries(
   def: MethodDefinition,
   typeKeys: readonly string[],
   items: Item[],
-  opts: { categories?: readonly StateCategory[] | undefined; limit: number; /** Condition et période de la vue (D-597, D-612) : l'encart liste ce qu'elle montre. */ scope?: (ViewScope & { today: string }) | undefined },
+  opts: { categories?: readonly StateCategory[] | undefined; limit: number; /** Condition et période de la vue (D-597, D-612) : l'encart liste ce qu'elle montre. */ scope?: (ViewScope & { today: string }) | undefined; marks?: BoardMarks | null | undefined },
 ): { total: number; entries: CockpitEntry[] } {
   const wanted = opts.categories;
   const matches = items
     .filter((i) => !i.deletedAt && typeKeys.includes(i.typeKey) && (!opts.scope || viewShows(def, opts.scope, i, opts.scope.today)))
     .filter((i) => {
-      const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
+      const workflow = findWorkflow(def, i.typeKey);
+      if (!workflow && opts.marks?.archived.has(i.id)) return false;
+      const category = !workflow && opts.marks?.done.has(i.id) ? 'done' : (findState(workflow, i.state)?.category ?? null);
       // Sans catégorie (type sans workflow) : élément ouvert, retenu dès qu'un état ouvert l'est (NOUVEAU-C-10).
       if (!wanted) return OPEN.includes(category);
       return category === null ? wanted.some((c) => OPEN_STATE_CATEGORIES.includes(c)) : wanted.includes(category);

@@ -58,8 +58,9 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
         title: project.name,
         project: project.name,
         due: null,
-        late: late.size,
-        blocked: blocked.size,
+        // Non suivi par la méthode : sans valeur, comme « Sans objet » dans la vue d'ensemble ; jamais 0 (D-577).
+        late: row.overdue.applicable ? late.size : null,
+        blocked: row.blocked.applicable ? blocked.size : null,
         done: progress?.done ?? 0,
         counted: progress?.counted ?? 0,
         nums: {
