@@ -64,7 +64,7 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
   it('essai sur un vrai poste : la consigne protège l’Espace de travail avant l’installation', () => {
     const page = readFileSync('docs/exploitation/REMISE_INSTALLATEUR.md', 'utf8');
     const consigne = page.slice(page.indexOf("\n## Avant d'installer un essai sur son poste\n"));
-    const etapes = ['1. **Sauvegardez** votre vrai', "2. **Créez un Espace de travail d'essai et ouvrez-le.**", '3. **Quittez complètement**', 'Installez ensuite'].map((e) => consigne.indexOf(e));
+    const etapes = ['3. **Sauvegardez** votre vrai', '5. **Gardez l\'installateur', "7. **Créez un Espace de travail d'essai et ouvrez-le.**", '8. **Quittez complètement**', 'Installez ensuite'].map((e) => consigne.indexOf(e));
     expect(Math.min(...etapes)).toBeGreaterThan(0);
     expect(etapes).toEqual([...etapes].sort((a, b) => a - b));
   });
