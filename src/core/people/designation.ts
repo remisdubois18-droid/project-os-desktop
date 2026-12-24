@@ -10,6 +10,8 @@
 import type { FieldValues } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { isPersonField } from '../domain/fields';
+import { roleValue, findType } from '../domain/method-model';
+import { sameName } from '../domain/workcal-resolve';
 
 /**
  * Champs qui désignent, par type : pour chaque type de `method` qui porte le trait `action`, les clés de ses champs de
@@ -47,4 +49,14 @@ export function designatedOn(
     if (Array.isArray(value) ? value.includes(personName) : value === personName) return true;
   }
   return false;
+}
+
+/**
+ * « Ce qui me concerne » (« Mon travail ») : l'élément est au nom de la personne (rôle « responsable » de son type, quel qu'il soit, comme
+ * la recherche et les rapports), ou une action la désigne (`designatedOn`). N'ouvre aucun droit et ne prévient personne : ces règles-là
+ * restent celles de `designatedOn`.
+ */
+export function concernsPerson(item: { typeKey: string; subject: { fields: FieldValues } }, personName: string, method: MethodDefinition): boolean {
+  const assignee = roleValue(findType(method, item.typeKey), 'assignee', item.subject.fields);
+  return (typeof assignee === 'string' && sameName(assignee, personName)) || designatedOn(item, personName, method);
 }

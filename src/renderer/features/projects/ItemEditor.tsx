@@ -54,6 +54,7 @@ import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
+import { conflictsAfterDeletion } from './removal-conflicts';
 import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemRollups } from './ItemRollups';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
@@ -619,10 +620,8 @@ export function ItemEditor({
     // La saisie du titre vient peut-être de partir : la question nomme ce qui est enregistré, pas la version affichée au clic.
     const current = engine.snapshot().item ?? item;
     // Dépendances entrantes (UC-21) : d'autres éléments, éventuellement d'autres projets, attendent celui-ci.
-    const incoming = await call('links.list', { projectId, itemId: item.id, kind: 'depends_on', includeIncoming: true })
-      .then((links) => links.filter((l) => l.toId === item.id).length)
-      .catch(() => 0);
-    const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '') + childrenWarning(items, item.id);
+    const incoming = await conflictsAfterDeletion(projectId, [item.id]).catch(() => 0);
+    const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'dépendance sera signalée', 'dépendances seront signalées')} en conflit, car un autre élément attend celui-ci.` : '') + childrenWarning(items, item.id);
     if (!(await askConfirm({ title: 'Supprimer cet élément ?', message: `Supprimer ${current.ref} « ${current.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }))) return;
     try {
       const deleted = await engine.exclusive((latest) => call('items.delete', { id: latest.id, rev: latest.rev }));

@@ -184,7 +184,7 @@ export function handoverPlan(person: string, projects: readonly HandoverProjectI
       const sameLine = typeof written === 'string' && who !== '' && resolver.canonical(written) === who;
       const personField = assigneeKey !== undefined && (designationFieldsOf(p.def).get(item.typeKey) ?? []).includes(assigneeKey);
       if (citing.length > 0) plan.review.push({ ...base, fields: citing.map(labelOf) });
-      // Responsable de type texte qui porte le nom : jamais réécrit (« Ce qui me concerne » ne le lit pas), à revoir dans la fiche.
+      // Responsable de type texte qui porte le nom : jamais réécrit, à revoir dans la fiche.
       else if (sameLine && !personField) plan.review.push({ ...base, fields: [labelOf(assigneeKey!)] });
       // Nom approchant (autre écriture, espaces de bord) dans le champ « personne » du responsable : compté, jamais coché.
       else if (sameLine) plan.close.push({ ...base, name: written });

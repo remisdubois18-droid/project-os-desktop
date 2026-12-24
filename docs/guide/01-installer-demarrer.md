@@ -105,9 +105,10 @@ actif, les éléments terminés, une barre, les blocages et les retards. Quand r
 une seule phrase le dit.
 Chaque ligne citée ouvre l’élément dans son projet. Un projet qui n’a pas pu
 être lu en entier est signalé en bas de page.
-« Mon travail » s’ouvre sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
-dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que
-vos projets contiennent. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
+« Mon travail » s’ouvre sur **Ce qui me concerne** : les éléments dont vous êtes responsable (action, document, risque,
+décision…), les actions où votre nom figure, les réunions dont vous êtes participant et les propositions de ces réunions.
+Le bouton **Tous mes projets** montre tout ce que
+vos projets contiennent ; ce choix reste tant que l’application est ouverte. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
 Plus bas, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
 projets : voir « Temps passés », [chapitre 6](06-risques-budget.md).
 

@@ -131,13 +131,10 @@ export function compareRows(sort: RaidSort): (a: RaidRow, b: RaidRow) => number 
 
 function noteOf(key: RaidSectionKey, configured: boolean, state: RaidConfigState): string | null {
   if (configured) return null;
-  if (key === 'assumptions') {
-    if (state.issues.length) return 'Le bloc « modules.raid » de la méthode est invalide : aucun type d’hypothèse n’est reconnu (corrigez-le dans Méthodes).';
-    return 'La méthode ne désigne aucun type d’hypothèse (bloc « modules.raid ») : la section « Hypothèses » est vide.';
-  }
-  if (key !== 'problems') return `La méthode de ce projet n’a aucun type « ${RAID_SECTION_LABELS[key].toLowerCase()} ».`;
-  if (state.issues.length) return 'Le bloc « modules.raid » de la méthode est invalide : aucun type de problème n’est reconnu (corrigez-le dans Méthodes).';
-  return 'La méthode ne désigne aucun type de problème (bloc « modules.raid ») : la section « Problèmes » est vide.';
+  if (key !== 'assumptions' && key !== 'problems') return `La méthode de ce projet n’a aucun type « ${RAID_SECTION_LABELS[key].toLowerCase()} ».`;
+  const what = RAID_SECTION_LABELS[key].toLowerCase();
+  if (state.issues.length) return `Le suivi des ${what} est mal réglé dans la méthode : corrigez-le dans « Méthodes ».`;
+  return `La méthode de ce projet ne suit pas ${key === 'assumptions' ? 'd’' : 'de '}${what}.`;
 }
 
 export function computeRaidOverview(

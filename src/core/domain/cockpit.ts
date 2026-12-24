@@ -53,6 +53,10 @@ export interface Cockpit {
   pendingDecisions: CockpitEntry[];
   nextMeeting: CockpitEntry | null;
   nextMilestone: CockpitEntry | null;
+  /** Éléments ouverts à échéance aujourd'hui ou plus tard : mêmes types que `overdue` ; un élément bloqué reste dans `blocked`. */
+  upcoming: CockpitEntry[];
+  /** Jalons ouverts dont la date est passée, du plus ancien au plus récent (`nextMilestone` ne montre que le prochain à venir). */
+  lateMilestones: CockpitEntry[];
   /** Vrai si la méthode ne définit aucun type de trait `milestone`. */
   noMilestoneType: boolean;
   /** Vrai si la méthode ne définit aucun type de trait `meeting`. */
@@ -77,6 +81,19 @@ function entry(def: MethodDefinition, item: Item, date: string | null): CockpitE
     date,
     assignee: typeof assignee === 'string' ? assignee : null,
   };
+}
+
+/**
+ * **Règle unique** des échéances : éléments ouverts, quel que soit leur type, dont le rôle « échéance » porte une date, par date puis par
+ * référence. « En retard » et « À venir » (tableau de bord, export) comme « À faire cette semaine » (« Mon travail ») la lisent : un risque
+ * qui passera en retard est annoncé avant.
+ */
+export function openDue(def: MethodDefinition, items: readonly Item[]): (CockpitEntry & { date: string })[] {
+  return items
+    .filter((i) => !i.deletedAt && OPEN.includes(findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null))
+    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
+    .filter((e): e is CockpitEntry & { date: string } => e.date !== null)
+    .sort(byDateThenRef);
 }
 
 /** Ordre des références, créé une seule fois (EC-19, R-5) : même ordre que `localeCompare(…, 'fr', { numeric: true })`. */
@@ -212,16 +229,14 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
 
   const progress = typeProgress(def, live, excluded);
 
-  const overdue = live
-    .filter((i) => isOpen(i))
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
-    .filter((e) => e.date !== null && e.date < today)
-    .sort(byDateThenRef);
+  const due = openDue(def, live);
+  const overdue = due.filter((e) => e.date < today);
 
   const blocked = live
     .filter((i) => findState(findWorkflow(def, i.typeKey), i.state)?.blocked === true)
     .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
     .sort(byDateThenRef);
+  const blockedIds = new Set(blocked.map((e) => e.id));
 
   const openActions = live
     .filter((i) => hasTrait(i, 'action') && isOpen(i) && findState(findWorkflow(def, i.typeKey), i.state)?.blocked !== true)
@@ -233,12 +248,14 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'date', 'due')))
     .sort(byDateThenRef);
 
-  const upcoming = (trait: 'meeting' | 'milestone') =>
+  const dated = (trait: 'meeting' | 'milestone') =>
     live
       .filter((i) => hasTrait(i, trait) && isOpen(i))
       .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'date', 'due', 'start')))
-      .filter((e) => e.date !== null && e.date >= today)
-      .sort(byDateThenRef)[0] ?? null;
+      .filter((e) => e.date !== null)
+      .sort(byDateThenRef);
+  const next = (list: CockpitEntry[]) => list.find((e) => e.date! >= today) ?? null;
+  const milestones = dated('milestone');
 
   const warnings = live
     .filter((i) => isOpen(i))
@@ -259,8 +276,10 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     nextAction: openActions[0] ?? null,
     nextActionOnTime: openActions.find((a) => !overdue.some((o) => o.id === a.id)) ?? null,
     pendingDecisions,
-    nextMeeting: upcoming('meeting'),
-    nextMilestone: upcoming('milestone'),
+    nextMeeting: next(dated('meeting')),
+    nextMilestone: next(milestones),
+    upcoming: due.filter((e) => e.date >= today && !blockedIds.has(e.id)),
+    lateMilestones: milestones.filter((e) => e.date! < today),
     noMilestoneType: !def.objectTypes.some((t) => t.traits.includes('milestone')),
     noMeetingType: !def.objectTypes.some((t) => t.traits.includes('meeting')),
   };

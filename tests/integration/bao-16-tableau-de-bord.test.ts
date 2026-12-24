@@ -88,8 +88,8 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(html).toContain(`Blocages (${cockpit.blocked.length})`);
     // Chaque encart porte sa propre liste (celle de `computeCockpit`). D-513 : blocages, puis retards.
     const section = (from: string, to: string) => html.slice(html.indexOf(`<h2>${from}`), html.indexOf(`<h2>${to}`));
-    expect(section('En retard', 'Décisions attendues')).toContain('Recenser les besoins');
-    expect(section('En retard', 'Décisions attendues')).not.toContain('Rédiger le cahier');
+    expect(section('En retard', 'À venir')).toContain('Recenser les besoins');
+    expect(section('En retard', 'À venir')).not.toContain('Rédiger le cahier');
     expect(section('Blocages', 'En retard')).toContain('Rédiger le cahier');
     expect(section('Blocages', 'En retard')).not.toContain('Recenser les besoins');
     expect(html.slice(html.indexOf('<h2>Décisions attendues'))).toContain('Choisir l’hébergeur');
@@ -106,17 +106,17 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(html).not.toContain('Retard du prestataire');
     expect(html).toContain('Non demandé pour ce fichier.');
     expect(html).not.toContain('Secret ailleurs');
-    // Disposition de la méthode (aucune personnalisation) : 7 encarts de base, Météo (E3), Risques, Budget, Documents à
+    // Disposition de la méthode (aucune personnalisation) : 8 encarts de base, Météo (E3), Risques, Budget, Documents à
     // examiner (E2), « À vérifier », Propositions, Dernières modifications ; plus rien d'omis (méthode sans marchés). Mandat D-288,
     // l3-4b : la méthode de l'essai suit la charge, l'encart « Avancement » ajoute ses deux tableaux de mesures (retouche de la coordination).
-    expect(r.tables).toBe(16);
+    expect(r.tables).toBe(17);
     expect(r.omitted).toEqual([]);
     expect(html).not.toContain('Encarts non repris');
   });
 
   it('classeur : une feuille, valeurs du même calcul, relu par le lecteur du produit', async () => {
     const r = await exportTo('tdb.xlsx', { format: 'xlsx' });
-    expect(r).toMatchObject({ format: 'xlsx', tables: 16 });
+    expect(r).toMatchObject({ format: 'xlsx', tables: 17 });
     expect(printer.calls).toHaveLength(0);
     const rows = xlsxRows(r.path);
     expect(rows[0]).toEqual(['Tableau de bord — PRJ — Refonte intranet']);
