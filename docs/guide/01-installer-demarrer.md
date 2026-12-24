@@ -270,7 +270,7 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
   Avec un de ces critères ou un mot à écarter, la liste ne montre que des éléments et des réunions. Un élément bloqué et en retard
   montre les deux, le blocage en premier.
 - **Projets clôturés ou archivés.** Avec un statut ou une date, la recherche lit seulement les projets actifs. Pour lire aussi les autres,
-  cochez **Chercher aussi dans les éléments archivés** ou choisissez le projet. Par les mots, leurs éléments restent trouvés, avec la mention
+  cochez **Chercher aussi dans les éléments archivés et les projets clôturés** ou choisissez le projet. Par les mots, leurs éléments restent trouvés, avec la mention
   « Projet clôturé » ou « Projet archivé ».
 - **Une référence avec son projet.** « SITE · A-2 » ou « SITE A-2 » ouvre l’élément A-2 du projet de code SITE.
 - **Ce qui se cherche ailleurs.** Les demandes, les rapports, les programmes et les objectifs ne se cherchent pas ici : la fenêtre dit où les
@@ -279,7 +279,7 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
   À l’ouverture, la fenêtre montre vos recherches et quatre recherches prêtes, comme **Ce qui est bloqué**. « Moi » désigne
   toujours la personne qui utilise l’application. 40 recherches au plus.
 - **Archivées et corbeille.** Par défaut on cherche ce qui est en cours. Sous **Plus de critères**, après les résultats, les
-  deux cases **Chercher aussi dans les éléments archivés** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
+  deux cases **Chercher aussi dans les éléments archivés et les projets clôturés** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
   porte le mot **Archivée** ou **Dans la corbeille**. La première case ajoute aussi les versions d’un document archivé, la seconde
   celles d’un document supprimé. Cliquer un résultat de la corbeille ou des archivées ouvre l’élément sans rien restaurer ni désarchiver : la restauration reste le geste de la rubrique **Éléments supprimés** ou de la liste des projets supprimés. Rien
   n’est jamais effacé pour de bon.

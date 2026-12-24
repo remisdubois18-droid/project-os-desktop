@@ -24,7 +24,7 @@ describe('t10 — phrases', () => {
     // S8 (D-444) : une seule entrée « Rechercher ou demander ».
     expect(messages.SEARCH_BUTTON).toBe('Rechercher ou demander');
     expect(messages.SEARCH_TITLE).toBe('Rechercher ou demander');
-    expect(messages.SEARCH_ARCHIVED_LABEL).toBe('Chercher aussi dans les éléments archivés');
+    expect(messages.SEARCH_ARCHIVED_LABEL).toBe('Chercher aussi dans les éléments archivés et les projets clôturés');
     expect(messages.SEARCH_TRASH_LABEL).toBe('Chercher aussi dans la corbeille');
     expect(messages.SEARCH_NOT_KEPT).toBe('Seules les recherches que vous enregistrez sont gardées.');
     expect(messages.STATE_LABEL).toEqual({ archived: 'Archivée', trash: 'Dans la corbeille' });
@@ -43,7 +43,7 @@ describe('t10 — phrases', () => {
     expect(both).toBe('Aucun résultat pour « kiwi ».');
     for (const [a, t] of [[false, false], [true, false], [false, true]] as const) {
       const text = messages.noResultText('  kiwi ', a, t);
-      expect(text).toBe('Aucun résultat pour « kiwi ». Vous pouvez aussi chercher dans les archivées et dans la corbeille.');
+      expect(text).toBe('Aucun résultat pour « kiwi ». Vous pouvez aussi chercher dans les archives, les projets clôturés et la corbeille.');
       expect(text.replace('kiwi', '')).not.toMatch(/\d/);
     }
   });

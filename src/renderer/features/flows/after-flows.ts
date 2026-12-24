@@ -1,6 +1,7 @@
 /**
  * Suites d'un automatisme (D-603), dites ou menées par l'écran de l'ordinateur où il vient d'agir :
- * - il a terminé un élément qui se répète : la tâche suivante est créée, comme si la personne l'avait terminé (D-564) ; le geste annulé, elle repart ;
+ * - il a terminé un élément qui se répète : la tâche suivante est créée, comme si la personne l'avait terminé (D-564) ; le geste annulé, elle repart.
+ *   Fiche ouverte : c'est elle qui crée la suivante, et son propre « Annuler » qui la reprend ;
  * - la limite de l'heure a laissé des éléments de côté pendant un geste : dit une fois, avec leur nombre ;
  * - l'annulation d'un geste a dû laisser ce qui avait changé depuis.
  */

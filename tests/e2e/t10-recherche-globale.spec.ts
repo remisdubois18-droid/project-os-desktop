@@ -118,7 +118,7 @@ test('archivées, corbeille et quatre tris : cliquer puis attendre l’état et 
   // Par défaut : ce qui est en cours (projet, plan, réunion).
   await announces(page, '3 résultats');
   await expect(options(page).filter({ hasText: 'Carton ancien' })).toHaveCount(0);
-  const archivees = dialog(page).getByLabel('Chercher aussi dans les éléments archivés');
+  const archivees = dialog(page).getByLabel('Chercher aussi dans les éléments archivés et les projets clôturés');
   const corbeille = dialog(page).getByLabel('Chercher aussi dans la corbeille');
   await expect(archivees).not.toBeChecked();
   await expect(corbeille).not.toBeChecked();
@@ -168,7 +168,7 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
     d.getByLabel('Projet', { exact: true }),
     d.getByLabel('Sans les mots'),
     d.getByLabel('Ordre des résultats'),
-    d.getByLabel('Chercher aussi dans les éléments archivés'),
+    d.getByLabel('Chercher aussi dans les éléments archivés et les projets clôturés'),
     d.getByLabel('Chercher aussi dans la corbeille'),
   ];
   for (const stop of stops) {

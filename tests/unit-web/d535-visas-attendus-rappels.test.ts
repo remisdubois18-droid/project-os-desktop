@@ -35,7 +35,7 @@ describe('panneau et nombre du bouton', () => {
   it('comptés dans le nombre du bouton et cités dans sa phrase', () => {
     expect(buttonTotal(some, 1, 2)).toBe(5);
     expect(totalBreakdown(none, 0, 1)).toBe('Le nombre 1 du bouton additionne : 1 visa attendu de vous.');
-    expect(totalBreakdown(some, 1, 2)).toBe('Le nombre 5 du bouton additionne : 2 en retard, dans tous vos projets actifs (pas seulement ce qui vous concerne), 2 visas attendus de vous, et 1 rappel demandé pour maintenant.');
+    expect(totalBreakdown(some, 1, 2)).toBe('Le nombre 5 du bouton additionne : 2 en retard, 2 visas attendus de vous, 1 rappel pour maintenant. Tous vos projets actifs comptent, pas seulement ce qui vous concerne.');
     expect(skippedMessages({ failed: 0, phases: 0, visas: 1 })).toEqual(['Les visas attendus de vous dans 1 projet n’ont pas pu être lus.']);
   });
 });
