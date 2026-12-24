@@ -550,10 +550,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // UX-N10 : jours, semaines (au lundi) ou mois selon la durée du planning montré, comme « Automatique » de la Frise.
   const shownDates = shownRows.map((r) => ({ start: localDate(r.start), end: svarEnd(r.end) }));
   const days = spanDays(shownDates);
-  const range = shownRange(shownDates);
+  const shown = shownRange(shownDates);
+  const [from, to] = [shown?.start.getTime() ?? 0, shown?.end.getTime() ?? 0];
   // D-440 : choix de la personne, « Automatique » si le niveau choisi est trop fin pour la durée montrée.
   const scaleChoice: TimelineScale = ganttScaleAvailable(display.scale, days) ? display.scale : 'auto';
-  const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice, range), [days, scaleChoice, range?.start.getTime(), range?.end.getTime()]);
+  const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice, to > from ? { start: new Date(from), end: new Date(to) } : null), [days, scaleChoice, from, to]);
   // Autre échelle : le diagramme revient sur aujourd'hui, sinon le défilement gardé en points montre une autre période (D-555).
   useEffect(() => {
     const before = levelRef.current;
