@@ -18,8 +18,8 @@ import { SHARED_FOLDER_RULES } from '../../../../shared/rules';
 import { withPassage } from '../../../../workspace/passage';
 import { isOneDevice, teamFolderCause, TeamFolderAway } from './causes';
 import {
-  BLOB_DIRS, blobFile, blobNameOf, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lastStretch, openContainer, packContainer, parseHead, parseReceived,
-  payloadSize, receivedText, runName, runsOf, sealDigest, stretchFrom, TEAM_DIR, type Head, type HeadScope, type Received, type Run,
+  BLOB_DIRS, blobFile, blobNameOf, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, openContainer, packContainer, parseHead, parseReceived,
+  payloadSize, receivedText, runName, runsOf, sealDigest, stretchFrom, stretchOf, TEAM_DIR, type Head, type HeadScope, type Received, type Run,
 } from './layout';
 
 /** Rythme de l'écoute ; les essais le raccourcissent. */
@@ -458,16 +458,6 @@ function explained(e: unknown, name: GestureName, workspace: string): unknown {
     return new PosError('STORAGE', 'Le disque de cet ordinateur n’a pas pu être écrit ou lu : les échanges de l’équipe attendent. Vérifiez la place libre.', { reason: 'localDisk', code });
   }
   return cause === null ? e : new TeamFolderAway(cause);
-}
-
-/**
- * Lots de cet ordinateur sans trou. La portée « équipe » se garde depuis le premier ; ailleurs, `first` est ce que sa fiche dit avoir gardé. Une
- * fiche qui dit plus loin que ses fichiers est fausse.
- */
-function stretchOf(scope: string, runs: readonly Run[], first: number): { first: number; last: number } {
-  const there = lastStretch(runs);
-  if (scope === 'team') return stretchFrom(runs, 1);
-  return first >= 1 && (there === null || first <= there.last) ? stretchFrom(runs, first) : (there ?? { first: 1, last: 0 });
 }
 
 const sameScopes = (a: Record<string, HeadScope>, b: Record<string, HeadScope>): boolean => {
