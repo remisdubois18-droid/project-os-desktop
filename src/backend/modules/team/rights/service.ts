@@ -90,7 +90,7 @@ export class TeamRightsService {
       const access = wanted.get(m.id) ?? { kind: 'none' as const };
       return sameAccess(reopened.accessOf(scope, m.id), access) ? [] : [this.accessAct(here, scope, m.id, access)];
     });
-    this.s.tx(() => here.share(p.projectId, sets));
+    this.write(() => here.share(p.projectId, sets));
     return this.project(p.projectId);
   }
 
@@ -98,7 +98,7 @@ export class TeamRightsService {
     const { here, scope } = this.managed(p.projectId);
     if (!this.namesOwners(here, scope)) throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet arrêtent le partage.');
     const devices = here.state.listDevices().map(({ device }) => device.id);
-    this.s.tx(() => here.unshare(scope, [{ kind: 'project-unshare', project: scope, cut: this.cut(here, scope, devices) }]));
+    this.write(() => here.unshare(scope, [{ kind: 'project-unshare', project: scope, cut: this.cut(here, scope, devices) }]));
     return this.project(p.projectId);
   }
 
@@ -191,6 +191,14 @@ export class TeamRightsService {
   }
 
   private commit(here: TeamHere, acts: readonly TeamAct[]): void {
-    this.s.tx(() => here.act(acts));
+    this.write(() => here.act(acts));
+  }
+
+  /** Ces gestes n'écrivent aucun événement : sans cet avis, ni l'échange ni les écrans ne les verraient avant le passage suivant. */
+  private write(work: () => void): void {
+    this.s.tx(() => {
+      work();
+      this.s.notify({ entityKind: 'workspace', entityId: this.s.info.id, projectId: null, action: 'updated' });
+    });
   }
 }
