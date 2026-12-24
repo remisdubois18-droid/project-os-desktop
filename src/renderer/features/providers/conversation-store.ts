@@ -68,6 +68,9 @@ function subscribe(listener: () => void): () => void {
       scopes.clear();
       tell();
     });
+    onAppEvent('data.changed', (notices) => {
+      if (notices.some((n) => n.entityKind === 'provider')) dropWaitingPreviews();
+    });
   }
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -126,6 +129,16 @@ function giveBack(scope: string, question: string, stillShown: boolean): void {
   if (!draft.trim()) writeDraft(scope, question);
   // L'échange a disparu de l'écran : la question précède ce qui a été tapé, sinon elle serait perdue.
   else if (!stillShown) writeDraft(scope, `${question}\n\n${draft}`);
+}
+
+/** Réglage de l'IA ou connexion modifiés : un aperçu qui attend ne dit plus ce qui partirait. Il s'en va, sa question revient dans le champ. */
+function dropWaitingPreviews(): void {
+  for (const [scope, s] of [...scopes])
+    for (const [configId, c] of Object.entries(s.byConfig)) {
+      if (!c.pending) continue;
+      update({ scope, configId, id: c.id }, { pending: null });
+      giveBack(scope, c.pending.question, true);
+    }
 }
 
 /** Envoi d'une demande dont l'aperçu vient d'être fait (jamais sans aperçu : l'empreinte l'exige). */
