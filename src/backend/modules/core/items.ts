@@ -4,7 +4,7 @@
  * Toutes les vues lisent et écrivent ces mêmes objets : il n'existe aucune copie par vue.
  */
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import type { FieldValues, Item, Project, Provenance, TransitionOption } from '../../../core/contracts/entities';
+import type { FieldValues, Item, Project, Provenance, TransitionOption, UnreadableItem } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
@@ -171,12 +171,25 @@ export class ItemService {
     return this.rowsOf(params, (row, definition) => this.readListed(row, definition));
   }
 
+  /** Fiches abîmées, hors corbeille : absentes de `listReadable`, ou montrées sans ce qui ne se lit pas. `get` les refuse toutes. */
+  unreadable(projectId: string): UnreadableItem[] {
+    return this.rowsOf({ projectId }, (row, definition) => {
+      try {
+        this.readItem(row, definition);
+        return [];
+      } catch (e) {
+        if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') throw e;
+        return [{ id: row.id, ref: row.ref, title: row.title, reason: findType(definition, row.type_key) ? 'values' : 'type', shown: this.readListed(row, definition).length > 0 }];
+      }
+    });
+  }
+
   /** Avant de figer ou d'écrire dans un fichier ce que l'API a rendu (`items.list`, qui montre) : refuse si une fiche abîmée y manquerait. */
   requireWhole(projectId: string): void {
     this.list({ projectId });
   }
 
-  private rowsOf(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => Item[]): Item[] {
+  private rowsOf<T>(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => T[]): T[] {
     const project = this.s.projects.get(params.projectId);
     const definition = this.s.projects.methodOf(project);
     const rows = this.s.db.all<ItemRow>(

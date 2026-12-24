@@ -42,6 +42,10 @@ l’application reprend la dernière rubrique ouverte et les options de la vue e
 masqués, tri). Ces repères sont gardés **en mémoire seulement** : ils sont effacés au changement de projet ou de
 compte, et ne sont **pas** retrouvés après une fermeture complète de l’application.
 
+**« 1 fiche de ce projet ne peut pas être lue en entier. »** Cette phrase, en haut du projet, ne paraît que si une donnée enregistrée est
+abîmée ou ne correspond pas à la méthode. **Voir laquelle** donne la référence, la raison et quoi faire. Rien n’est effacé, et les
+autres fiches restent utilisables. L’export et les rapports de ce projet sont refusés en attendant.
+
 ## Créer et modifier des actions
 
 Onglet **Actions**, **+ Action** : **Titre**, **Responsable**, **Début**, **Échéance**, **Priorité**, puis **Créer**.

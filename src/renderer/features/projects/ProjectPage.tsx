@@ -49,6 +49,7 @@ import { addedOutsideList } from './views/kanban-filter-messages';
 import { staysInView, viewStartFields } from './views/use-view-condition';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
+import { UnreadableItems } from './UnreadableItems';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
@@ -447,6 +448,7 @@ export function ProjectPage({
           <strong>Consultation seule.</strong> {teamNote}
         </p>
       )}
+      {!copy && <UnreadableItems projectId={projectId} concerns={concerns} />}
       {itemNotice && (
         <p className="muted small" role="status" data-testid="item-notice">
           {itemNotice}
