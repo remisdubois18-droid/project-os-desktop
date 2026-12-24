@@ -49,10 +49,15 @@ import {
   hiddenByFilter,
   hiddenByFilterOf,
   sharedFilterSummary,
+  VIEW_CONDITION_APPLY,
+  VIEW_CONDITION_LIFT,
+  viewConditionOff,
+  viewConditionOn,
   type FilterNoun,
 } from './kanban-filter-messages';
 import type { FilterKeys } from './use-shared-filter';
 import { SmallWindowGroup } from '../../../components/SmallWindowGroup';
+import type { ViewConditionInfo } from './use-view-condition';
 import { useViewToolbarExtra } from './view-toolbar-extra';
 import { DUE_RANGES, EMPTY_FILTER, FILTER_MAX_TEXT, dueRangesOf, isFilterActive, type DueRange, type KanbanFilter } from './kanban-filter';
 
@@ -90,11 +95,13 @@ export interface KanbanFilterBarProps {
    * au lieu d'une ligne à eux. Les actions de la page (« Exporter… ») viennent ensuite, au bout de la ligne.
    */
   inline?: ReactNode;
+  /** Condition de la vue réglée par la méthode (D-597) : dite sous la barre, levée ou remise d'un clic. */
+  condition?: ViewConditionInfo | null;
 }
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, keys, inline }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, keys, inline, condition = null }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
   const extra = useViewToolbarExtra();
   const active = isFilterActive(filter);
@@ -154,6 +161,14 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
           </SmallWindowGroup>
         )}
       </div>
+      {condition && (condition.hidden > 0 || !condition.on) && (
+        <p className="kanban-filter-condition small muted" data-testid="view-condition" data-hidden-count={condition.on ? condition.hidden : 0}>
+          {condition.on ? viewConditionOn(condition.text, condition.hidden, what) : viewConditionOff(what)}{' '}
+          <button type="button" className="link-button" onClick={() => condition.setOn(!condition.on)}>
+            {condition.on ? VIEW_CONDITION_LIFT : VIEW_CONDITION_APPLY}
+          </button>
+        </p>
+      )}
       {/* Frise (D-514) : une personne se choisit d'un clic ; le filtre est celui de la fenêtre « Filtrer ». */}
       {!otherView && shared && people.length > 1 && (
         <div className="kanban-people" role="group" aria-label={PEOPLE_ROW}>

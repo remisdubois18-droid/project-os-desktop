@@ -59,6 +59,9 @@ export const ID = { camille: uuid(1), nadia: uuid(2), hugo: uuid(3), poste: uuid
 
 export const DOSSIER = '\\\\serveur\\partage\\Équipe projets';
 
+/** Adresse d'un petit serveur, telle que l'équipe la garde : sans le code d'installation. */
+export const SERVEUR = `https://serveur-equipe:8743/#empreinte=${'ab12'.repeat(16)}`;
+
 export const echange = (plus: Partial<TeamExchangeView> = {}): TeamExchangeView => ({ place: { kind: 'folder', folderPath: DOSSIER }, running: false, lastOkAt: avant(3), toSend: 0, waiting: 0, problem: null, ...plus });
 
 /** Équipe d'exemple : Camille (cet ordinateur, administrateur), Nadia et Hugo. */

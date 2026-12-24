@@ -520,6 +520,17 @@ export const ViewSchema = z.strictObject({
       }),
     )
     .optional(),
+  /**
+   * Départ de la vue (D-597) : ce qu'elle montre, son tri, son regroupement. Une présentation : aucun élément n'est changé, et la personne
+   * peut toujours choisir autrement. `showWhen` : champs des types de la vue, `title` et `state` ; jamais `linked`.
+   */
+  showWhen: z.lazy(() => ConditionSchema).optional(),
+  /** Liste : colonne de tri à la première ouverture. */
+  sort: z.strictObject({ key: z.string().min(1).max(120), dir: z.enum(['asc', 'desc']) }).optional(),
+  /** Liste : groupes (`state`, `due`, `phase`, `field:<clé>`). Kanban : lignes (`person`, `priority`, `due`, `type`, `phase`, `field:<clé>`). */
+  groupBy: z.string().min(1).max(120).optional(),
+  /** Liste : éléments terminés ou annulés cachés à la première ouverture. */
+  hideClosed: z.boolean().optional(),
 });
 export type ViewDef = z.infer<typeof ViewSchema>;
 

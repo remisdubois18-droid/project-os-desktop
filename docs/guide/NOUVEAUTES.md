@@ -9,9 +9,13 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Vie d’équipe : la page « Équipe » dit qui est là, et une fiche dit qui l’a ouverte ou la modifie. « Mon travail » montre ce que
+  vos collègues vous ont confié. Une notification signale une mention. Vous pouvez masquer votre présence.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
-  ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé. Vous choisissez les projets
-  partagés et ce que chaque personne peut y faire. Les fichiers joints ne sont pas encore envoyés aux collègues.
+  ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
+  projets partagés et ce que chaque personne peut y faire. Les fichiers joints ne sont pas encore envoyés aux collègues.
+- Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
+  Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
@@ -61,6 +65,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
   une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
+- Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
+  fait que ce que vos droits permettent.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
   récent est proposé et essayé tout seul. Avec votre compte ChatGPT, le modèle est choisi aussi, et un bouton montre votre
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.
@@ -737,13 +743,19 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   note par ligne de texte, des votes et un minuteur. Les notes choisies deviennent des tâches en un geste.
 - Une page s’enregistre aussi en OpenDocument, page web, Markdown ou texte, et peut partir d’un fichier Markdown ou texte.
 - Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
+- Documents : dans une page, ajoutez des images, colorez ou surlignez des mots, et alignez le texte. Une image se choisit, se colle
+  ou se dépose. Le fichier Word, le PDF, la page web et l’OpenDocument les reprennent.
+- Documents : une page peut partir d’une page web ou d’un fichier OpenDocument, en plus de Markdown et du texte.
+- Visas : les relecteurs peuvent être consultés l’un après l’autre, dans l’ordre que vous choisissez.
 - Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
-- Équipe (en construction) : une nouvelle rubrique du Portefeuille montre les personnes, les projets partagés et l’état des échanges. Les
-  échanges entre ordinateurs ne fonctionnent pas encore.
+- Équipe : le petit serveur s’installe sur une machine de votre choix et ne peut rien lire de vos projets. On passe du dossier au
+  serveur, ou l’inverse, par « Changer d’endroit… ».
 - Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
+- Studio, vues : une vue peut ne montrer que certains éléments, par exemple les risques forts. Elle peut aussi s’ouvrir
+  triée et regroupée. Dans votre projet, « Tout montrer » et vos propres choix passent devant.
 - Studio, statuts : un changement de statut peut demander des champs (« Solution » pour terminer). Il peut aussi en remplir seul,
-  comme la date du jour ou la personne qui le fait.
+  comme la date du jour ou la personne qui le fait. La demande s’ouvre aussi depuis une liste et « Mon travail ».
 - Méthodes : une recherche au-dessus des cartes. « Partir d’un projet » fait une méthode d’un projet qui a bien marché, avec ses
   éléments. Sur la page d’une méthode, « Projets » dit qui la suit et fait passer plusieurs projets à la nouvelle version.
   « Fiche à imprimer… » écrit toute la méthode en PDF ou en Excel.

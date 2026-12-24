@@ -2,17 +2,32 @@
  * Lecture commune des paragraphes de l'éditeur natif (D-590) : mises en forme d'un passage et numéros d'une liste. Employée par
  * l'écran, la comparaison, l'impression et les exports, pour que tous montrent la même chose. Logique pure.
  */
-import { NATIVE_FORMATS, type NativeBlock, type NativeFormat, type NativeSpan } from '../contracts/api/documents-native';
+import { NATIVE_ALIGNS, NATIVE_FORMATS, type NativeBlock, type NativeFormat, type NativeSpan } from '../contracts/api/documents-native';
 
 /** Mises en forme d'un passage, dans l'ordre de `NATIVE_FORMATS`. */
 export const spanFormats = (s: Pick<NativeSpan, 'kind' | 'plus'>): NativeFormat[] => NATIVE_FORMATS.filter((f) => s.kind === f || s.plus?.includes(f));
 
+/** Couleurs d'un passage (D-608). */
+export type Paint = Pick<NativeSpan, 'color' | 'fill'>;
+export const paintOf = ({ color, fill }: Paint): Paint => ({ ...(color ? { color } : {}), ...(fill ? { fill } : {}) });
+
+/** Couleurs d'un passage en déclarations de style ; vide s'il n'en a pas, ou si elles ne sont pas des couleurs. */
+export const paintCss = ({ color, fill }: Paint): string =>
+  [['color', color], ['background-color', fill]].flatMap(([name, value]) => (value && /^[\dA-F]{6}$/i.test(value) ? [`${name}: #${value}`] : [])).join('; ');
+/** Alignement en déclaration de style ; vide : à gauche. */
+export const alignCss = (align: string | undefined): string => ((NATIVE_ALIGNS as readonly (string | undefined)[]).includes(align) ? `text-align: ${align}` : '');
+/** Une image dite en texte. */
+export const imageText = (alt: string): string => (alt.trim() ? `[Image : ${oneLineText(alt)}]` : '[Image]');
+
 /** Passage écrit de la façon attendue par le contrat : première mise en forme dans `kind`, les autres dans `plus`. */
-export function spanOf(text: string, formats: readonly NativeFormat[], href?: string): NativeSpan {
+export function spanOf(text: string, formats: readonly NativeFormat[], href?: string, paint: Paint = {}): NativeSpan {
   const on = NATIVE_FORMATS.filter((f) => formats.includes(f));
-  if (href !== undefined) return { kind: 'link', text, href, ...(on.length ? { plus: on } : {}) };
-  return on.length === 0 ? { kind: 'text', text } : { kind: on[0]!, text, ...(on.length > 1 ? { plus: on.slice(1) } : {}) };
+  if (href !== undefined) return { kind: 'link', text, href, ...(on.length ? { plus: on } : {}), ...paintOf(paint) };
+  return on.length === 0 ? { kind: 'text', text, ...paintOf(paint) } : { kind: on[0]!, text, ...(on.length > 1 ? { plus: on.slice(1) } : {}), ...paintOf(paint) };
 }
+
+/** Deux passages ont-ils le même aspect (mise en forme, lien, couleurs) ? */
+export const sameSpanLook = (a: Omit<NativeSpan, 'text'>, b: Omit<NativeSpan, 'text'>): boolean => a.href === b.href && a.color === b.color && a.fill === b.fill && spanFormats(a).join() === spanFormats(b).join();
 
 /** Passages voisins de même mise en forme réunis, passages vides retirés. */
 export function joinSpans(spans: readonly NativeSpan[]): NativeSpan[] {
@@ -20,8 +35,8 @@ export function joinSpans(spans: readonly NativeSpan[]): NativeSpan[] {
   for (const s of spans) {
     if (s.text === '') continue;
     const prev = out[out.length - 1];
-    if (prev && prev.href === s.href && spanFormats(prev).join() === spanFormats(s).join()) prev.text += s.text;
-    else out.push(spanOf(s.text, spanFormats(s), s.href));
+    if (prev && sameSpanLook(prev, s)) prev.text += s.text;
+    else out.push(spanOf(s.text, spanFormats(s), s.href, s));
   }
   return out;
 }

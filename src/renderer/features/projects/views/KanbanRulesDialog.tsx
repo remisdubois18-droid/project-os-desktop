@@ -20,7 +20,7 @@ import './kanban-rules.css';
 
 const stateOf = (r: RuleRecord): keyof typeof RULE_STATE => (r.archivedAt !== null ? 'aside' : r.problem !== null ? 'fix' : r.enabled ? 'active' : 'disabled');
 
-export function KanbanRulesDialog({ ui, onClose }: { ui: RulesUi; onClose: () => void }) {
+export function KanbanRulesDialog({ ui, asideNote = null, onClose }: { ui: RulesUi; /** Pourquoi mettre de côté ou remettre est grisé (D-535). */ asideNote?: string | null; onClose: () => void }) {
   const [editing, setEditing] = useState<RuleRecord | 'new' | null>(null);
   const [note, setNote] = useState('');
   const listRef = useRef<HTMLUListElement>(null);
@@ -60,7 +60,7 @@ export function KanbanRulesDialog({ ui, onClose }: { ui: RulesUi; onClose: () =>
             {live.length === 0 && <p data-testid="rules-none">{RULES_NONE}</p>}
             <ul className="rules-list" ref={listRef} tabIndex={-1} aria-label={RULES_TITLE} data-testid="rules-list">
               {live.map((r) => (
-                <RuleRow key={r.id} rule={r} ui={ui} onEdit={() => setEditing(r)} onAct={act} />
+                <RuleRow key={r.id} rule={r} ui={ui} asideNote={asideNote} onEdit={() => setEditing(r)} onAct={act} />
               ))}
             </ul>
             {ui.writable && (
@@ -73,7 +73,7 @@ export function KanbanRulesDialog({ ui, onClose }: { ui: RulesUi; onClose: () =>
                 <h3>{RULES_ASIDE_TITLE}</h3>
                 <ul className="rules-list" data-testid="rules-aside">
                   {aside.map((r) => (
-                    <RuleRow key={r.id} rule={r} ui={ui} onEdit={() => setEditing(r)} onAct={act} />
+                    <RuleRow key={r.id} rule={r} ui={ui} asideNote={asideNote} onEdit={() => setEditing(r)} onAct={act} />
                   ))}
                 </ul>
               </>
@@ -120,7 +120,7 @@ export function KanbanRulesDialog({ ui, onClose }: { ui: RulesUi; onClose: () =>
   );
 }
 
-function RuleRow({ rule, ui, onEdit, onAct }: { rule: RuleRecord; ui: RulesUi; onEdit: () => void; onAct: (fn: () => Promise<string | null>, done?: string, focusList?: boolean) => Promise<void> }) {
+function RuleRow({ rule, ui, asideNote, onEdit, onAct }: { rule: RuleRecord; ui: RulesUi; asideNote: string | null; onEdit: () => void; onAct: (fn: () => Promise<string | null>, done?: string, focusList?: boolean) => Promise<void> }) {
   const st = stateOf(rule);
   const sentence = rule.spec ? ruleSentence(rule.spec, ui.names) : RULE_UNNAMED;
   return (
@@ -140,9 +140,9 @@ function RuleRow({ rule, ui, onEdit, onAct }: { rule: RuleRecord; ui: RulesUi; o
             </Button>
           )}
           {st !== 'aside' ? (
-            <Button size="sm" disabled={ui.busy} onClick={() => void onAct(() => ui.setAside(rule.id, true), undefined, true)} data-testid="rules-aside-btn">{RULE_SET_ASIDE}</Button>
+            <Button size="sm" title={asideNote ?? undefined} disabled={ui.busy || !!asideNote} onClick={() => void onAct(() => ui.setAside(rule.id, true), undefined, true)} data-testid="rules-aside-btn">{RULE_SET_ASIDE}</Button>
           ) : (
-            <Button size="sm" disabled={ui.busy} onClick={() => void onAct(() => ui.setAside(rule.id, false), undefined, true)} data-testid="rules-restore">{RULE_RESTORE}</Button>
+            <Button size="sm" title={asideNote ?? undefined} disabled={ui.busy || !!asideNote} onClick={() => void onAct(() => ui.setAside(rule.id, false), undefined, true)} data-testid="rules-restore">{RULE_RESTORE}</Button>
           )}
         </span>
       )}

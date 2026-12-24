@@ -32,7 +32,7 @@ vi.mock('../../src/renderer/api/client', async () => ({
 
 const data = await import('../../src/renderer/features/my-work/data');
 const { SupersededLoadError } = await import('../../src/renderer/api/load-generations');
-const { cancelMyWork, currentPerson, defaultScope, hasMine, hasWatching, loadMyWork, mineIncomplete, myWorkEncarts, MY_WORK_MILESTONES, MY_WORK_PROJECTS, scopeWork, watchMeta, watchRows, watchUnreadOf } = data;
+const { cancelMyWork, currentPerson, defaultScope, hasMine, hasWatching, loadMyWork, mineIncomplete, myWorkEncarts, MY_WORK_HANDED, MY_WORK_MILESTONES, MY_WORK_PROJECTS, scopeWork, watchMeta, watchRows, watchUnreadOf } = data;
 const { orderedEncarts, visibleEncarts } = await import('../../src/renderer/features/my-work/MyWorkPage');
 
 const today = toIsoDate(new Date());
@@ -224,9 +224,10 @@ describe('Place de l’encart', () => {
       MY_WORK_MILESTONES,
       'proposals',
       'this-week',
+      MY_WORK_HANDED,
       MY_WORK_PROJECTS,
     ]);
-    expect(visibleEncarts(home([{ key: MY_WORK_MILESTONES }, { key: 'overdue' }, { key: 'decisions', hidden: true }]))).toEqual([MY_WORK_MILESTONES, 'overdue', 'meetings-week', 'proposals', 'this-week', MY_WORK_PROJECTS]);
+    expect(visibleEncarts(home([{ key: MY_WORK_MILESTONES }, { key: 'overdue' }, { key: 'decisions', hidden: true }]))).toEqual([MY_WORK_MILESTONES, 'overdue', 'meetings-week', 'proposals', 'this-week', MY_WORK_HANDED, MY_WORK_PROJECTS]);
     expect(orderedEncarts(home([{ key: 'overdue' }]))).toEqual([
       { key: 'overdue', hidden: false },
       { key: 'meetings-week', hidden: false },
@@ -234,6 +235,7 @@ describe('Place de l’encart', () => {
       { key: MY_WORK_MILESTONES, hidden: false },
       { key: 'proposals', hidden: false },
       { key: 'this-week', hidden: false },
+      { key: MY_WORK_HANDED, hidden: false },
       { key: MY_WORK_PROJECTS, hidden: false },
     ]);
   });
