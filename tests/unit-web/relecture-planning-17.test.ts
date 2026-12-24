@@ -213,7 +213,7 @@ describe('ligne d’ajout', () => {
     const host = doc.createElement('div');
     doc.body.appendChild(host);
     root = createRoot(host as unknown as Element);
-    root.render(createElement(PlanQuickAdd, { busy: false, typeLabel: 'Nouvelle ligne', onAdd: async () => true }));
+    root.render(createElement(PlanQuickAdd, { typeLabel: 'Nouvelle ligne', onAdd: async () => true }));
     await settle();
     doc.body.querySelector('input')!.focus();
     await person.type('Vernis');

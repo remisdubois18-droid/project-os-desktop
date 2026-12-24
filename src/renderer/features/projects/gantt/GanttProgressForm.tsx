@@ -65,6 +65,7 @@ export function GanttProgressForm(props: {
       data-testid={`${tp}-form`}
       onSubmit={(e) => {
         e.preventDefault();
+        if (props.busy) return;
         const full = completeDraft(draft, props.planned, props.today);
         setDraft(full);
         const r = readDraft(full, props.today);
@@ -81,7 +82,7 @@ export function GanttProgressForm(props: {
       {field('percent', M.PROGRESS_PERCENT, `${tp}-percent`, { inputMode: 'numeric', size: 4 })}{' '}
       {field('actualStart', M.PROGRESS_START, `${tp}-start`, { size: 11, placeholder: 'AAAA-MM-JJ' })}{' '}
       {field('actualEnd', M.PROGRESS_END, `${tp}-end`, { size: 11, placeholder: 'AAAA-MM-JJ' })}{' '}
-      <button type="submit" className="btn btn-secondary btn-sm" disabled={props.busy} data-testid={`${tp}-submit`}>
+      <button type="submit" className="btn btn-secondary btn-sm" aria-disabled={props.busy || undefined} data-testid={`${tp}-submit`}>
         {M.PROGRESS_SUBMIT}
       </button>{' '}
       <button type="button" className="btn btn-link btn-sm" onClick={props.onClose}>
