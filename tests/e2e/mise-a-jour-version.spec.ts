@@ -34,6 +34,7 @@ const VOULUES: { raison: string; est: (e: Ecart) => boolean }[] = [
 const RESTAURE: typeof VOULUES = [
   { raison: 'Une copie a son propre identifiant et son nom, et le Journal dit la restauration.', est: ({ ou, apres }) => /^espace \/ (id|name)$/.test(ou) || (ou.startsWith('journal[+') && (apres as HistoryEvent).action === 'backup.restored_as_copy') },
   { raison: 'La sauvegarde manuelle est faite avant que le Journal ne la dise.', est: ({ ou, avant, apres }) => ou.startsWith('journal[') && apres === undefined && (avant as HistoryEvent).action === 'backup.created' },
+  { raison: 'Windows : le dossier neuf d’une restauration reçoit ses droits, et le Journal le dit. Un échec de ces droits reste un écart.', est: ({ ou, apres }) => ou.startsWith('journal[+') && (apres as HistoryEvent).action === 'security.acl.hardened' },
   { raison: 'Emplacement d’un fichier dans le dossier : une restauration le range autrement. Son contenu est comparé par son empreinte.', est: ({ ou }) => ou.endsWith(' / absolutePath') },
 ];
 const imprevus = (ecarts: Ecart[], ...voulues: typeof VOULUES) => ecarts.filter((e) => !voulues.some((v) => v.est(e)));
