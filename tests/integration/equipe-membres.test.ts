@@ -228,6 +228,18 @@ describe('administrer', () => {
     expect((await cy.view()).members.map((m) => [m.name, m.devices.length])).toEqual([['Ana', 1], ['Bo', 1], ['Cy', 1]]);
     expect(keyOf(cy)).toBe(keyOf(ana));
   });
+  it('un administrateur parti ne compte plus : le dernier qui a un ordinateur reste ; l’ordinateur unique d’une autre personne se retire', async () => {
+    const [bo, cy] = [await post('bo'), await post('cy')];
+    await admit(ana, bo, newcomer('Bo', true));
+    await admit(ana, cy, newcomer('Cy'));
+    await passAll([ana, bo, cy]);
+    const [boId, cyDevice] = [bo.members.membership.self()!.member_id, cy.members.membership.self()!.device_id];
+    await bo.call('team.removeMember', { memberId: boId });
+    await passAll([bo, ana]);
+    await expect(ana.call('team.removeMember', { memberId: ana.members.membership.self()!.member_id })).rejects.toThrow(/dernier administrateur/);
+    await ana.call('team.removeDevice', { deviceId: cyDevice });
+    expect((await ana.view()).members.map((m) => [m.name, m.devices.length])).toEqual([['Ana', 1], ['Bo', 0], ['Cy', 0]]);
+  });
   it('un administrateur nommé, démis, puis nommé de nouveau : tous le voient, et la clé réservée suit', async () => {
     const bo = await post('bo');
     await admit(ana, bo, newcomer('Bo'));
