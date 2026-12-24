@@ -78,6 +78,9 @@ export class TeamRightsService {
     const project = this.s.projects.get(p.projectId);
     if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', 'Ce projet est dans la corbeille : il ne se partage pas.');
     if (!projectWritable({ ...project, ...(this.s.handedBack(project.id) ? { handedBack: { to: null, at: '' } } : {}) })) throw new PosError('FORBIDDEN', 'Seul un projet en cours, modifiable ici, se partage.');
+    if (this.s.db.get("SELECT 1 AS x FROM project_relays WHERE project_id = ? AND state = 'open' AND (role = 'gave' OR kind = 'lend')", project.id)) {
+      throw new PosError('CONFLICT', 'Ce projet est prêté ou donné par un fichier : terminez d’abord ce prêt, dans « Partage de projets », puis partagez-le.');
+    }
     if (sharedScope(here, p.projectId)) throw new PosError('CONFLICT', 'Ce projet est déjà partagé.');
     const scope: TeamProjectScope = { kind: 'project', id: p.projectId, by: here.deviceId };
     const share: TeamAct = { kind: 'project-share', project: scope };

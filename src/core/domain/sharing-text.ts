@@ -86,6 +86,8 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
   handed_back_update: { finding: 'Ce projet a été rendu depuis ce poste : seul un nouveau prêt ou don de ce projet peut être repris ici.', advice: `Gardez votre copie en lecture. ${NOTHING_CHANGED}` },
   handed_back_give: { finding: 'Ce projet a été rendu depuis ce poste.', advice: `Le donner ou le prêter revient à la personne qui le tient maintenant. ${NOTHING_WRITTEN}` },
   handed_back_redo: { finding: 'Ce projet a changé depuis son rendu.', advice: `Le fichier de retour n’est pas refait. ${NOTHING_WRITTEN}` },
+  team_shared: { finding: 'Ce projet est partagé avec votre équipe : il ne se passe pas aussi par un fichier.', advice: `Ouvrez-le à la personne depuis « Équipe », ou arrêtez d’abord le partage. ${NOTHING_WRITTEN}` },
+  team_received: { finding: 'Ce projet vous arrive par votre équipe.', advice: `Il se met à jour tout seul, sans fichier. ${NOTHING_CHANGED}` },
   in_trash: { finding: 'Ce projet est dans la corbeille de ce poste.', advice: `Restaurez-le d’abord, puis recommencez. ${NOTHING_WRITTEN}` },
   // Signature des fichiers (F1B). Aucune phrase ne reprend un nom ni un repère du fichier.
   unsigned: {
