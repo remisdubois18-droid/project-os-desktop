@@ -1,0 +1,60 @@
+/**
+ * Identité de cet ordinateur dans une équipe (D-533) : ses deux clés privées, dans le coffre à mots de passe du poste seulement. Jamais dans
+ * la base, une sauvegarde, un export, un journal ni un message : une base restaurée ou copiée ailleurs n'emporte donc pas l'identité.
+ *
+ * Une entrée par ordinateur déclaré (`team/<équipe>.<ordinateur>`) : quand une base restaurée prend une identité neuve, l'ancienne reste
+ * jusqu'à ce que la neuve soit admise. La base dit laquelle sert (`team_self.device_id`).
+ */
+import { z } from 'zod';
+import { PosError } from '../../../../core/contracts/errors';
+import { newId, UUID_PATTERN } from '../../../../core/domain/ids';
+import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
+import { drawPair, pairFrom, secretOf, type Pair } from './curves';
+
+export interface DeviceIdentity {
+  teamId: string;
+  deviceId: string;
+  signing: Pair;
+  exchange: Pair;
+}
+
+/** Ce que le coffre dit d'une identité, sans jamais en créer une ni demander à l'ouvrir. */
+export type IdentityState = { state: 'ready'; identity: DeviceIdentity } | { state: 'none' } | { state: 'locked' } | { state: 'unavailable' };
+
+const storedSchema = z.strictObject({ v: z.literal(1), signing: z.string(), exchange: z.string() });
+
+function entryOf(teamId: string, deviceId: string): string {
+  if (!UUID_PATTERN.test(teamId) || !UUID_PATTERN.test(deviceId)) throw new TypeError('Identifiant attendu.');
+  return `team/${teamId}.${deviceId}`;
+}
+
+const unavailable = (): PosError =>
+  new PosError('VALIDATION', 'Le coffre à mots de passe de cet ordinateur ne peut pas garder les clés de l’équipe. Rien n’a changé. Ouvrez Paramètres, puis Coffre, pour le mettre en service.', { reason: 'teamVault' });
+
+/** Tire une identité et la garde dans le coffre. Coffre verrouillé : son erreur remonte telle quelle (l'écran demande à l'ouvrir) et rien n'est écrit. */
+export function drawIdentity(secrets: SecretStore, teamId: string): DeviceIdentity {
+  if (!secrets.available()) throw unavailable();
+  const identity: DeviceIdentity = { teamId, deviceId: newId(), signing: drawPair('ed25519'), exchange: drawPair('x25519') };
+  try {
+    secrets.set(entryOf(teamId, identity.deviceId), JSON.stringify({ v: 1, signing: secretOf(identity.signing), exchange: secretOf(identity.exchange) }));
+  } catch (e) {
+    if (isVaultLockedError(e)) throw e;
+    throw unavailable();
+  }
+  return identity;
+}
+
+/** `none` : cet ordinateur n'a pas cette identité (base copiée depuis un autre) ; `unavailable` : coffre hors service ou entrée abîmée, jamais réécrite. */
+export function readIdentity(secrets: SecretStore, teamId: string, deviceId: string): IdentityState {
+  try {
+    const text = secrets.get(entryOf(teamId, deviceId));
+    if (text === null) return secrets.available() ? { state: 'none' } : { state: 'unavailable' };
+    const stored = storedSchema.parse(JSON.parse(text));
+    return { state: 'ready', identity: { teamId, deviceId, signing: pairFrom('ed25519', stored.signing), exchange: pairFrom('x25519', stored.exchange) } };
+  } catch (e) {
+    return isVaultLockedError(e) ? { state: 'locked' } : { state: 'unavailable' };
+  }
+}
+
+/** Efface une identité qui ne sert plus : demande d'entrée abandonnée, ordinateur retiré. */
+export const forgetIdentity = (secrets: SecretStore, teamId: string, deviceId: string): boolean => secrets.delete(entryOf(teamId, deviceId));
