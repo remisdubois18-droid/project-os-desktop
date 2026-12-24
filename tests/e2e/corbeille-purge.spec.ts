@@ -89,5 +89,20 @@ test('point restauré depuis la corbeille, élément supprimé définitivement, 
   const hist = await api<{ action: string }[]>(page, 'history.list', { entityId: projectId });
   expect(hist.filter((h) => h.action === 'purged')).toHaveLength(2);
   await shot(page, 'corbeille-purge-03-vide', { hideNotifications: true });
+
+  // Supprimé depuis sa fiche, puis la corbeille vidée : l'annonce ne propose plus un « Annuler » qui échouerait.
+  await api(page, 'items.create', { projectId, typeKey: 'action', title: 'Supprimée depuis sa fiche' });
+  await ongletProjet(page, 'Actions');
+  await page.getByRole('button', { name: 'Supprimée depuis sa fiche' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Supprimer', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Supprimer cet élément ?' }).getByRole('button', { name: 'Supprimer l’élément' }).click();
+  const undo = page.getByRole('button', { name: 'Annuler', exact: true });
+  await expect(undo).toBeVisible();
+  await page.getByRole('button', { name: 'Voir les éléments supprimés' }).click();
+  await page.getByRole('button', { name: 'Vider la corbeille du projet Projet purge' }).click();
+  await expect(empty).toContainText('avec tout ce qui lui appartient');
+  await empty.getByRole('button', { name: 'Vider la corbeille' }).click();
+  await expect(trash).toContainText('Aucun élément supprimé dans ce projet.');
+  await expect(undo).toHaveCount(0);
   await app.close();
 });

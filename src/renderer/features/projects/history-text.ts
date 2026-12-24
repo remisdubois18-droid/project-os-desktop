@@ -111,8 +111,11 @@ export function withFlowNames(events: readonly HistoryEvent[], describe: (ev: Hi
   return (ev) => (by.has(ev.id) ? `${describe(ev)}, par l’automatisme « ${by.get(ev.id)} »` : describe(ev));
 }
 
+/** Changement de statut, jalon ou clôture passé par exception justifiée (même règle que le filtre `derogations` de `history.list`). */
 export function isDerogation(ev: HistoryEvent): boolean {
-  return ev.action === 'transitioned' && !!(ev.data as { derogation?: unknown } | null)?.derogation;
+  const data = ev.data as { derogation?: unknown; kind?: unknown } | null;
+  if (ev.action === 'milestone_decided' || ev.action === 'closed') return data?.kind === 'derogation';
+  return ev.action === 'transitioned' && !!data?.derogation;
 }
 
 /**
