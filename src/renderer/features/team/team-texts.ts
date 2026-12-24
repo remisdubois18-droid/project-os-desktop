@@ -150,10 +150,23 @@ export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'
 export function placeRefusal(check: TeamPlaceCheck, purpose: 'create' | 'join' | 'move'): string | null {
   if (check.state === 'unusable') return check.message ?? 'Ce dossier ne convient pas.';
   if (check.state === 'team' && purpose === 'create') return 'Une équipe se sert déjà de ce dossier. Pour y entrer, demandez un code à l’un de ses administrateurs.';
-  if (check.state === 'empty' && purpose === 'move') return 'L’équipe n’est pas dans ce dossier. Elle doit d’abord y être déplacée ou copiée en entier.';
+  if (check.state === 'empty' && purpose === 'move') return check.canRestart === true ? null : (check.message ?? 'L’équipe n’est pas dans ce dossier. Elle doit d’abord y être déplacée ou copiée en entier.');
   if (check.state === 'empty' && purpose === 'join') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec la personne qui vous a invité.';
   return null;
 }
+
+/** Avant de faire repartir l'équipe dans un dossier vide (D-546). `isSame` : celui où elle échangeait, vidé sur place. */
+export const restartQuestion = (isSame: boolean): ConfirmRequest => ({
+  title: 'Faire repartir l’équipe dans ce dossier ?',
+  message: [
+    'L’équipe n’est pas dans ce dossier. Continuez seulement si le sien est perdu ou vidé. S’il existe encore, branchez son lecteur, ou copiez-le ici en entier.',
+    `Chaque ordinateur remettra ici ce qu’il a envoyé et ce qu’il a reçu des autres. ${isSame ? 'Les autres personnes n’ont rien à faire.' : 'Chaque personne choisira ensuite ce même dossier.'}`,
+    `Un seul administrateur le fait : dans deux dossiers différents, l’équipe serait coupée en deux.${isSame ? '' : ' Une demande d’entrée en cours sera à refaire, avec un nouveau code.'}`,
+  ].join('\n\n'),
+  confirmLabel: 'Faire repartir l’équipe ici',
+  cancelLabel: 'Annuler',
+  danger: false,
+});
 
 /** À lire après un changement de place incomplet ; `null` : tout a suivi. */
 export function carriedNote(carried: TeamCarried): string | null {
