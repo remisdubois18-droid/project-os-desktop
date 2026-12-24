@@ -13,6 +13,7 @@ import type { Db } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
 import type { ExchangedTable, Row } from './catalog';
 import type { Write } from './fold';
+import { projectOf } from './time-scope';
 
 export const keyText = (key: readonly (string | number)[]): string => JSON.stringify(key);
 export const keyOf = (table: ExchangedTable, row: Row): string => keyText(table.key.map((c) => row[c] as string | number));
@@ -98,8 +99,9 @@ export class Register {
 
   scopes(): { key: string; scope: TeamScope; project: string | null }[] {
     return this.db
-      .all<{ scope: string; descriptor: string; of_project: string | null }>('SELECT scope, descriptor, of_project FROM team_scopes WHERE closed_at IS NULL ORDER BY scope')
-      .map((r) => ({ key: r.scope, scope: JSON.parse(r.descriptor) as TeamScope, project: r.of_project }));
+      .all<{ scope: string; descriptor: string }>('SELECT scope, descriptor FROM team_scopes WHERE closed_at IS NULL ORDER BY scope')
+      .map((r) => ({ key: r.scope, scope: JSON.parse(r.descriptor) as TeamScope }))
+      .map((x) => ({ ...x, project: projectOf(x.scope) }));
   }
   isOpen(scope: string): boolean {
     return this.db.get('SELECT 1 AS x FROM team_scopes WHERE scope = ? AND closed_at IS NULL', scope) !== undefined;
@@ -281,13 +283,13 @@ export class Register {
   /** Portées ouvertes où cette ligne est connue : une seule, sauf identifiant copié. */
   scopesOf(table: string, key: string): { key: string; project: string | null }[] {
     return this.db
-      .all<{ scope: string; of_project: string | null }>(
-        `SELECT DISTINCT r.scope, s.of_project FROM team_rows r JOIN team_scopes s ON s.scope = r.scope JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
+      .all<{ scope: string; descriptor: string }>(
+        `SELECT DISTINCT r.scope, s.descriptor FROM team_rows r JOIN team_scopes s ON s.scope = r.scope JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
          WHERE r.tbl = ? AND r.key = ? AND s.closed_at IS NULL AND o.state = 'accepted' ORDER BY r.scope`,
         table,
         key,
       )
-      .map((r) => ({ key: r.scope, project: r.of_project }));
+      .map((r) => ({ key: r.scope, project: projectOf(JSON.parse(r.descriptor) as TeamScope) }));
   }
   /** Noms de tous ceux qui sont ou ont été dans l'équipe, par `memberNameKey` ; aussi d'un acte refusé, qu'un autre peut rétablir. */
   memberNames(): ReadonlySet<string> {
