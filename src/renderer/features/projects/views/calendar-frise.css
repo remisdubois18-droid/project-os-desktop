@@ -22,6 +22,8 @@
 .calendar-items > li.is-lane-end > .calendar-chip { display: flex; align-items: center; gap: 6px; height: 24px; min-height: 24px; white-space: nowrap; }
 .calendar-items > li.is-lane-end > .calendar-chip .ref { display: none; }
 .calendar-items > li.is-lane-end .calendar-chip-title { overflow: hidden; text-overflow: ellipsis; }
+/* Le titre est déjà écrit au début de la barre, sur la même semaine : il reste lu, pas répété à l'œil. Un blocage ou un retard le garde. */
+.calendar-items > li.is-lane-end > .calendar-chip:not(.is-blocked, .is-overdue) .calendar-chip-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 .calendar-items > li.calendar-gap { min-height: 24px; }
 .calendar-add { flex: none; width: 24px; height: 24px; margin-left: auto; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-size: var(--size-body); line-height: 1; opacity: 0; cursor: pointer; }
 .calendar-absent + .calendar-add { margin-left: 0; }
