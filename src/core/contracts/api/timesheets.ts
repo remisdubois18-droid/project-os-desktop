@@ -167,6 +167,8 @@ export interface TimesheetSummary {
   notReviewed?: number;
   /** Personnes retirées de la liste qui gardent des temps dans le projet, et le nombre de ces temps (ils peuvent être effacés). */
   removedPeople?: { personId: string; entries: number }[];
+  /** D-539 : personnes sans accès au projet partagé dont des temps, notés sans le savoir, sont arrivés après le retrait. */
+  lateTimes?: { personId: string; name: string; entries: number }[];
 }
 
 /** Ce qu'une saisie a écrit. */

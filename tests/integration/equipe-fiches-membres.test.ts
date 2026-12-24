@@ -156,11 +156,13 @@ describe('reprise après un retrait (D-278)', () => {
     await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(bo)).id, access: { kind: 'none' } });
     await tour(ana, bo, ana);
     expect(heures(ana)).toEqual([{ person_id: await idDe(ana, 'Bo'), quantity: 5 }]);
+    expect((await ana.call('timesheets.summary', { projectId: projet })).lateTimes).toEqual([{ personId: await idDe(ana, 'Bo'), name: 'Bo', entries: 1 }]);
     // Et plus rien ensuite.
     await expect(saisir(bo, projet, await idDe(bo, 'Bo'), item, LUN, 6)).rejects.toThrow();
     // Ana garde la main sur ce qu'elle a accepté.
     await saisir(ana, projet, await idDe(ana, 'Bo'), item, LUN, 0);
     expect(heures(ana)).toEqual([]);
+    expect(await ana.call('timesheets.summary', { projectId: projet })).not.toHaveProperty('lateTimes');
   });
 
   it('un projet non partagé ne signale personne', async () => {

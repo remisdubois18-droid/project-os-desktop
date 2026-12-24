@@ -71,7 +71,7 @@ différent, ou absent, chez un collègue.
 - Si deux personnes répartissent le même élément en même temps, les deux saisies sont gardées. L’écran dit alors « % de trop ».
 
 **Quand une personne n’a plus accès au projet**, les heures qu’elle a faites restent à son nom, même notées juste
-avant de l’apprendre. Son travail encore ouvert l’attend, et le
+avant de l’apprendre ; l’onglet **Temps** les signale alors, pour que vous les vérifiiez. Son travail encore ouvert l’attend, et le
 projet le signale dans la rubrique **Ressources** et sous **Partage avec l’équipe**. **Choisir qui reprend…** le donne à quelqu’un en une fois.
 
 ## Les profils

@@ -12,6 +12,7 @@ import { birthFacts, idMark } from '../../src/backend/modules/team/changes/regis
 import { teamLawOf } from '../../src/backend/modules/team/rights/law';
 import { provideTeam } from '../../src/backend/modules/team/rights/port';
 import { sha256 } from '../../src/backend/util/hash';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { hasard } from '../helpers/hasard';
 import { lotOf } from '../helpers/lot-ecran';
 import { creer, echanger, effacer, fermerPostes, lire, memeEtat, modifier, postes, regles, supprimer, suivre, type Envoi, type Poste } from '../helpers/postes';
@@ -25,21 +26,22 @@ const stateOf = (ops: readonly TeamActOp[]): TeamState =>
 const CLE = `${'A'.repeat(43)}=`;
 const membre = (p: Poste): string => p.changes.register.writer()!.memberId;
 const ordinateur = (p: Poste): TeamDevice => ({ id: p.deviceId, memberId: membre(p), label: p.nom, signKey: CLE, exchangeKey: CLE, proof: `${'A'.repeat(86)}==` });
-const fiche = (p: Poste, admin: boolean) => ({ id: membre(p), name: p.nom, personId: null, admin });
+const personneDe = (p: Poste): string => membre(p);
+const fiche = (p: Poste, admin: boolean, avecFiche = false) => ({ id: membre(p), name: p.nom, personId: avecFiche ? personneDe(p) : null, admin });
 /** Un identifiant que cet ordinateur aurait pu faire. */
 const idDe = (p: Poste): string => `${newId().slice(0, 24)}${idMark(p.deviceId)}`;
 const partout = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(TEAM_RUBRICS.map((r) => [r, right]));
 
 /** Ana ouvre l'équipe et partage un projet ; Bao a ces droits, Cleo tous en Modification. */
-async function equipe(cells: TeamProfileCells, methode: (p: Poste) => Promise<string> = () => Promise.resolve('builtin.simple')) {
+async function equipe(cells: TeamProfileCells, methode: (p: Poste) => Promise<string> = () => Promise.resolve('builtin.simple'), avecFiches = false) {
   const liste = (await postes('Ana', 'Bao', 'Cleo')) as [Poste, Poste, Poste];
   const [a, b, c] = liste;
   for (const p of liste) {
     provideTeam(p.s, () => ({ state: stateOf(p.changes.teamOps()), memberId: membre(p), deviceId: p.deviceId, stateOf, nextRef: (scope: TeamScope) => ({ deviceId: p.deviceId, seq: (p.changes.received()[teamScopeKey(scope)]?.[p.deviceId] ?? 0) + 1, scope, teamSeen: p.changes.received().team! }) } as never));
     p.changes.useLaw(teamLawOf(p.s));
   }
-  a.changes.act([{ kind: 'open', name: 'Équipe', member: fiche(a, true), device: ordinateur(a) }]);
-  a.changes.act([b, c].flatMap((p): TeamAct[] => [{ kind: 'member-add', member: fiche(p, false) }, { kind: 'device-add', device: ordinateur(p) }]));
+  a.changes.act([{ kind: 'open', name: 'Équipe', member: fiche(a, true, avecFiches), device: ordinateur(a) }]);
+  a.changes.act([b, c].flatMap((p): TeamAct[] => [{ kind: 'member-add', member: fiche(p, false, avecFiches) }, { kind: 'device-add', device: ordinateur(p) }]));
   const projet = (await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: await methode(a) })).id;
   const premiere = await creer(a, projet, 'Écrire le cahier des charges');
   const scope = a.changes.shareProject(projet) as TeamProjectScope;
@@ -64,6 +66,50 @@ async function fabriquer(p: Poste, id: string, rows: TeamRow[]): Promise<Envoi> 
   const [lot] = p.envoyer() as [Envoi];
   return { ...lot, op: { ...lot.op, rows, files: [] }, sha256: sha256(newId()) };
 }
+
+describe('heures notées après un retrait (D-539)', () => {
+  it('qui a cité le retrait ne peut plus dire qu’il l’ignorait ; un responsable enlève les heures de qui le tait', async () => {
+    const { a, b, c, scope, projet, fiche: id, donner } = await equipe(partout('edit'), async (p) => {
+      await p.app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+      return 'exemple.simple_pilotage';
+    }, true);
+    const moi = personneDe(b);
+    const time: TeamScope = { ...scope, kind: 'time' };
+    b.changes.useLaw(regles());
+    const noter = (jour: string, n: number): Envoi[] => {
+      b.s.tx(() => b.s.db.run("INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, 'j', '2026-12-01T00:00:00.000Z', 'Bao')", projet, id, moi, jour, n));
+      return b.envoyer();
+    };
+    const heures = (p: Poste) => p.s.db.all<{ day: string }>('SELECT day FROM timesheets_entries ORDER BY day').map((r) => r.day);
+    donner(b, 'none');
+    const retrait = a.envoyer();
+    c.recevoir(retrait);
+    // Il tait le retrait : ses propres heures passent, tant qu'il ne le cite pas.
+    for (const jour of ['2026-11-16', '2026-11-17']) {
+      const envoi = noter(jour, 1);
+      for (const p of [a, c]) p.recevoir(envoi);
+    }
+    expect(heures(a)).toEqual(['2026-11-16', '2026-11-17']);
+    memeEtat([a, c], time);
+    a.s.tx(() => a.s.db.run('DELETE FROM timesheets_entries'));
+    const efface = a.envoyer();
+    for (const p of [b, c]) p.recevoir(efface);
+    expect(heures(c)).toEqual([]);
+    // Il l'a maintenant reçu et cité : ni un lot ordinaire, ni un lot qui prétend revenir en arrière.
+    b.recevoir(retrait);
+    const [suivant] = noter('2026-11-18', 1) as [Envoi];
+    const cite = suivant.header.teamSeen[a.deviceId]!;
+    expect(cite.seq).toBeGreaterThan(1);
+    for (const p of [a, c]) p.recevoir([suivant]);
+    const [menteur] = noter('2026-11-19', 1) as [Envoi];
+    for (const p of [a, c]) p.recevoir([{ ...menteur, header: { ...menteur.header, teamSeen: { [a.deviceId]: { ...cite, seq: 1 } } } }]);
+    for (const p of [a, c]) {
+      expect(heures(p), p.nom).toEqual([]);
+      expect(refus(p), p.nom).toHaveLength(2);
+    }
+    memeEtat([a, c], time);
+  }, 60_000);
+});
 
 describe('droits entre plusieurs ordinateurs', () => {
   it('un geste permis passe partout ; un geste refusé ne s’enregistre même pas chez son auteur', async () => {

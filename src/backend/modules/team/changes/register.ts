@@ -197,6 +197,18 @@ export class Register {
   settledSince(stamp: string): { scope: string; deviceId: string; seq: number }[] {
     return this.db.all("SELECT scope, device_id AS deviceId, seq FROM team_ops WHERE stamp >= ? AND part_n = 1 AND state <> 'waiting' ORDER BY stamp, scope = 'team' DESC", stamp);
   }
+  /** Dernier lot accepté qui a écrit cette ligne. */
+  lastWriter(scope: string, table: string, key: string): OpRef | null {
+    return (
+      this.db.get<OpRef>(
+        `SELECT o.device_id AS deviceId, o.seq AS seq FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
+         WHERE r.tbl = ? AND r.key = ? AND r.scope = ? AND o.state = 'accepted' ORDER BY o.stamp DESC LIMIT 1`,
+        table,
+        key,
+        scope,
+      ) ?? null
+    );
+  }
   seensOf(scope: string, { deviceId, seq }: OpRef): { seen: TeamSeen; teamSeen: TeamSeen } | null {
     const r = this.db.get<{ a: number; at: string; b: number; bt: string }>(
       `SELECT a.id AS a, a.seen AS at, b.id AS b, b.seen AS bt FROM team_ops o JOIN team_seens a ON a.id = o.seen_id JOIN team_seens b ON b.id = o.team_seen_id
