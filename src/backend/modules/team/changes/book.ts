@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamHead, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamCut, type TeamHead, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
 import { boundedHeads } from '../../../../core/team/devices';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -295,6 +295,12 @@ export class TeamBook implements TeamLedger, TeamLog {
   received(): Record<string, TeamSeen> | null;
   received(scope?: string): TeamHeads | null | Record<string, TeamSeen> {
     return scope === undefined ? this.receipt() : this.headsOf(scope);
+  }
+  heldFrom(deviceId: string): TeamCut {
+    return this.chain.headsFrom(deviceId);
+  }
+  digestOf(scope: string, { deviceId, seq }: { deviceId: string; seq: number }): string | null {
+    return this.chain.digest(scope, deviceId, seq);
   }
   private headsOf(scope: string): TeamHeads | null {
     const role = this.role(scope);
@@ -827,9 +833,11 @@ export class TeamBook implements TeamLedger, TeamLog {
     await local(() => (this.followProjects(), this.rereadOpened()));
     const budget = fullBudget();
     const troubled = new Set<string>();
+    let announced: TeamHead[] = [];
     for (let moved = true; moved; ) {
       moved = false;
       const heads = (await transport.heads(signal)).sort((a, b) => Number(b.scope === TEAM) - Number(a.scope === TEAM));
+      announced = heads;
       for (const head of heads) {
         const { scope, deviceId, seq } = head;
         try {
@@ -866,6 +874,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     await local(() => {
       const state = this.membership.state();
       const held = this.stillHeld(troubled);
+      if (held.size === 0) this.membership.caughtUp(announced);
       for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!held.has(scope)) this.chain.look(scope);
     });
   }

@@ -409,7 +409,8 @@ export class TeamReview {
     const removes = r.kind === 'delete' || r.kind === 'purge';
     // La note seule a changé : elle ne se reprend pas ici.
     if (!removes && !cells.has('quantity') && !cells.has('unit')) return true;
-    if (kind === 'lot' && this.changes.register.writes(scope, HOURS, key).some((w) => sawOp(w, refOf(of)))) return true;
+    const lot = kind === 'lot' ? this.changes.register.op(scope, refOf(of)) : null;
+    if (lot && this.changes.register.writes(scope, HOURS, key).some((w) => knewOp(w, lot))) return true;
     const now = this.rowOf(HOURS, key);
     if (removes || now === null) return removes && now === null;
     return ['quantity', 'unit'].every((c) => !cells.has(c) || cells.get(c) === now[c]);
