@@ -1,11 +1,11 @@
 /**
- * Chantier ASSISTANT-IA-CLAUDE : connexion à Claude en une étape (`providers.connectClaude`) et conversation avec
+ * Chantier ASSISTANT-IA-CLAUDE : connexion à Claude en une étape (`providers.connectKey`) et conversation avec
  * l'assistant Projet (échanges précédents joints à la demande). Serveur simulé local du protocole Anthropic, clé
  * factice : la compatibilité avec le service réel d'Anthropic n'est PAS vérifiée ici.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CONSENT_ASSISTANTS } from '../../src/core/providers/consent';
-import { CLAUDE_MAX_TOKENS, CLAUDE_TEST_MAX_TOKENS, CLAUDE_TIMEOUT_SECONDS } from '../../src/core/providers/claude';
+import { CLAUDE_MAX_TOKENS, CLAUDE_TEST_MAX_TOKENS } from '../../src/core/providers/claude';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -41,15 +41,15 @@ async function workspace() {
 describe('connexion à Claude en une étape', () => {
   it('crée la connexion, garde la clé, lit les modèles, propose le premier « Opus » et teste', async () => {
     const { app } = await workspace();
-    const r = await app.call('providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic });
+    const r = await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY, baseUrl: server.base.anthropic });
     expect(r.models).toEqual([...MODELS].sort());
     expect(r.config.providerId).toBe('anthropic');
     expect(r.config.label).toBe('Claude');
     expect(r.config.model).toBe('claude-opus-simule-2');
     expect(r.config.hasKey).toBe(true);
     expect(r.config.enabled).toBe(false);
-    expect(r.config.options.maxTokens).toBe(CLAUDE_MAX_TOKENS);
-    expect(r.config.options.timeoutSeconds).toBe(CLAUDE_TIMEOUT_SECONDS);
+    // Limite et délai par défaut du service, jamais recopiés dans les réglages.
+    expect(r.config.options.maxTokens).toBeUndefined();
     expect(r.test.ok).toBe(true);
     // Le test de connexion d'une connexion Anthropic laisse la place à la réflexion du modèle.
     const testBody = JSON.parse(server.requests.filter((q) => q.method === 'POST').at(-1)!.body) as { max_tokens: number };
@@ -61,8 +61,8 @@ describe('connexion à Claude en une étape', () => {
 
   it('reprend la connexion existante et respecte un modèle demandé', async () => {
     const { app } = await workspace();
-    const first = await app.call('providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic });
-    const again = await app.call('providers.connectClaude', { key: KEY, model: 'claude-sonnet-simule' });
+    const first = await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY, baseUrl: server.base.anthropic });
+    const again = await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY, model: 'claude-sonnet-simule' });
     expect(again.config.id).toBe(first.config.id);
     expect(again.config.model).toBe('claude-sonnet-simule');
     expect((await app.call('providers.list', {})).filter((c) => c.providerId === 'anthropic')).toHaveLength(1);
@@ -70,14 +70,14 @@ describe('connexion à Claude en une étape', () => {
 
   it('changer de clé garde le modèle choisi s’il est toujours offert', async () => {
     const { app } = await workspace();
-    await app.call('providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic, model: 'claude-sonnet-simule' });
-    const again = await app.call('providers.connectClaude', { key: KEY });
+    await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY, baseUrl: server.base.anthropic, model: 'claude-sonnet-simule' });
+    const again = await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY });
     expect(again.config.model).toBe('claude-sonnet-simule');
   });
 
   it('une clé refusée : erreur claire, sans la clé, rien d’activé', async () => {
     const { app } = await workspace();
-    await expect(app.call('providers.connectClaude', { key: 'sk-ant-mauvaise-cle-0000', baseUrl: server.base.anthropic })).rejects.toThrow(/Accès refusé par le fournisseur/);
+    await expect(app.call('providers.connectKey', { providerId: 'anthropic', key: 'sk-ant-mauvaise-cle-0000', baseUrl: server.base.anthropic })).rejects.toThrow(/Accès refusé par le fournisseur/);
     const c = (await app.call('providers.list', {})).find((x) => x.providerId === 'anthropic')!;
     expect(c.enabled).toBe(false);
   });
@@ -86,7 +86,7 @@ describe('connexion à Claude en une étape', () => {
 describe('conversation avec l’assistant Projet par Claude', () => {
   it('accord pour tous les assistants, puis une question de suite part avec l’échange précédent', async () => {
     const { app, projectId, item } = await workspace();
-    const r = await app.call('providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic });
+    const r = await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY, baseUrl: server.base.anthropic });
     const c = await app.call('providers.enable', { id: r.config.id, rev: r.config.rev, consent: true, assistants: [...CONSENT_ASSISTANTS] });
     expect(c.consent?.assistants?.sort()).toEqual([...CONSENT_ASSISTANTS].sort());
 
@@ -96,6 +96,7 @@ describe('conversation avec l’assistant Projet par Claude', () => {
     const a1 = await app.call('providers.ask', { ...q1, fingerprint: p1.fingerprint });
     expect(a1.answer?.text).toBe('Première réponse : voir A-1.');
     expect(p1.request.body).not.toContain('Question précédente');
+    expect(JSON.parse(p1.request.body)).toMatchObject({ max_tokens: CLAUDE_MAX_TOKENS });
 
     const q2 = { ...base, question: 'Et ensuite ?', history: [{ question: q1.question, answer: a1.answer!.text }] };
     const p2 = await app.call('providers.askPreview', q2);
