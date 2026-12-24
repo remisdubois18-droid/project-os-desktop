@@ -1,9 +1,9 @@
 /** Textes et petites règles des écrans de l'équipe (D-536) : fonctions pures, essayées à part. */
-import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind, TeamProjectRules, TeamSharedProjectView } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
 import type { ConfirmRequest } from '../../components/confirm-dialog';
-import { plural } from '../../components/text';
+import { ofPerson, plural } from '../../components/text';
 import { formatDateTime } from '../../components/dates';
 import type { PresentPerson } from './presence-store';
 
@@ -36,6 +36,7 @@ const PROBLEM_TITLES: Readonly<Record<TeamProblemKind, string>> = {
   full: 'Dossier de l’équipe plein',
   otherTeam: 'Ce dossier est celui d’une autre équipe',
   needsUpdate: 'Project OS est à mettre à jour',
+  clock: 'Heure d’un ordinateur à régler',
   damaged: 'Envois de l’équipe à vérifier',
   other: 'Échange à vérifier',
 };
@@ -51,7 +52,7 @@ export const problemTitle = (kind: TeamProblemKind, place: TeamExchangeView['pla
 const records = (n: number): string => plural(n, 'modification', 'modifications');
 
 export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): ExchangeSummary {
-  const last = e.lastOkAt === null ? 'Aucun échange réussi pour le moment.' : `Dernier échange ${agoText(e.lastOkAt, now)}.`;
+  const last = e.lastOkAt === null ? (e.problem ? 'Aucun échange réussi pour le moment.' : 'Premier échange en cours.') : `Dernier échange ${agoText(e.lastOkAt, now)}.`;
   if (e.problem) {
     const kept = e.toSend > 0 ? ` ${records(e.toSend)} à envoyer, ${e.toSend > 1 ? 'gardées' : 'gardée'} ici en attendant.` : '';
     return { tone: 'problem', title: problemTitle(e.problem.kind, e.place), detail: `${e.problem.message}${kept} ${last}` };
@@ -108,9 +109,21 @@ export function accessChoices(team: Pick<TeamActiveView, 'profiles'>): { value: 
   return [
     { value: 'none', label: 'Aucun accès' },
     ...team.profiles.map((p) => ({ value: `profile:${p.id}`, label: p.name })),
-    { value: 'owner', label: 'Responsable (tous les droits)' },
+    { value: 'owner', label: 'Responsable (peut tout changer)' },
   ];
 }
+
+/** « Responsable : Ana · pas encore reçu sur cet ordinateur ». */
+export const ownersText = (p: Pick<TeamSharedProjectView, 'ownerNames' | 'here'>): string =>
+  `${p.ownerNames.length > 1 ? 'Responsables' : 'Responsable'} : ${p.ownerNames.join(', ') || 'aucun'}${p.here ? '' : ' · pas encore reçu sur cet ordinateur'}`;
+
+export const NO_ACCESS: TeamAccess = { kind: 'none' };
+export const accessIn = (project: Pick<TeamProjectRules, 'access'>, memberId: string): TeamAccess => project.access.find((a) => a.memberId === memberId)?.access ?? NO_ACCESS;
+/** Sa propre ligne ne se change que par un administrateur ; celle d'un responsable, par qui peut en nommer. */
+export const canChangeAccess = (project: TeamProjectRules, team: Pick<TeamActiveView, 'admin'>, m: Pick<TeamMemberView, 'id' | 'me'>): boolean =>
+  project.canManage && (m.me ? team.admin : project.canNameOwners || accessIn(project, m.id).kind !== 'owner');
+
+const OWNER_CAN = 'Un responsable peut tout changer dans le projet, et l’ouvrir à d’autres personnes de l’équipe.';
 
 /**
  * Question posée avant un accès qui ne se reprend pas (ce qui est reçu reste reçu), qui donne la main sur le projet, ou qui le retire.
@@ -120,16 +133,21 @@ export function accessQuestion(member: Pick<TeamMemberView, 'name' | 'me'>, befo
   if (after.kind === 'none') {
     return member.me
       ? { title: 'Retirer votre propre accès ?', message: 'Vous ne recevrez plus rien de ce projet. Ce que vous avez déjà reçu reste ici.', confirmLabel: 'Retirer mon accès', cancelLabel: 'Annuler' }
-      : { title: `Retirer l’accès de ${member.name} ?`, message: `Plus rien de ce projet ne lui sera envoyé. ${KEEPS_RECEIVED}`, confirmLabel: 'Retirer l’accès', cancelLabel: 'Annuler' };
+      : { title: `Retirer l’accès ${ofPerson(member.name)} ?`, message: `Plus rien de ce projet ne lui sera envoyé. ${KEEPS_RECEIVED}`, confirmLabel: 'Retirer l’accès', cancelLabel: 'Annuler' };
   }
   if (after.kind === 'owner') {
     return {
       title: member.me ? 'Devenir responsable du projet ?' : `Nommer ${member.name} responsable ?`,
-      message: 'Un responsable peut tout changer dans le projet, et l’ouvrir à d’autres personnes de l’équipe.',
+      message: OWNER_CAN,
       confirmLabel: member.me ? 'Devenir responsable' : 'Nommer responsable',
       cancelLabel: 'Annuler',
       danger: false,
     };
+  }
+  if (before.kind === 'owner') {
+    return member.me
+      ? { title: 'Ne plus être responsable ?', message: 'Vous n’aurez plus tous les droits sur ce projet.', confirmLabel: 'Ne plus être responsable', cancelLabel: 'Annuler' }
+      : { title: `${member.name} ne sera plus responsable ?`, message: 'Cette personne n’aura plus tous les droits sur ce projet.', confirmLabel: 'Retirer ce rôle', cancelLabel: 'Annuler' };
   }
   if (before.kind === 'none' && !member.me) {
     return {
@@ -142,6 +160,41 @@ export function accessQuestion(member: Pick<TeamMemberView, 'name' | 'me'>, befo
   }
   return null;
 }
+
+export interface AccessChange {
+  /** Nom du projet. */
+  name: string;
+  before: TeamAccess;
+  after: TeamAccess;
+}
+const someNames = (changes: readonly AccessChange[]): string => {
+  const names = changes.map((c) => `« ${c.name} »`);
+  return names.length > 4 ? `${names.slice(0, 3).join(', ')} et ${names.length - 3} autres` : names.join(', ');
+};
+/** Une seule question pour tous les accès d'une personne. `null` : seulement d'autres profils, ils s'enregistrent tout de suite. */
+export function accessChangesQuestion(person: string, changes: readonly AccessChange[]): ConfirmRequest | null {
+  const named = changes.filter((c) => c.after.kind === 'owner');
+  const closed = changes.filter((c) => c.after.kind === 'none');
+  const opened = changes.filter((c) => c.after.kind === 'profile' && c.before.kind === 'none');
+  if (named.length + closed.length + opened.length === 0) return null;
+  const onlyOpened = named.length + closed.length === 0;
+  const lines = [
+    ...(opened.length > 0 ? [`À ouvrir : ${someNames(opened)}.`] : []),
+    ...(named.length > 0 ? [`Responsable de : ${someNames(named)}. ${OWNER_CAN}`] : []),
+    ...(closed.length > 0 ? [`Accès retiré : ${someNames(closed)}. ${KEEPS_RECEIVED}`] : []),
+    ...([...opened, ...named].some((c) => c.before.kind === 'none') ? ['Cette personne recevra tout le contenu des projets ouverts. Elle gardera ce qu’elle a reçu, même si vous retirez son accès ensuite.'] : []),
+  ];
+  return {
+    title: onlyOpened ? `Ouvrir ${plural(opened.length, 'projet', 'projets')} à ${person} ?` : `Enregistrer les accès ${ofPerson(person)} ?`,
+    message: lines.join('\n\n'),
+    confirmLabel: !onlyOpened ? 'Enregistrer les accès' : opened.length > 1 ? 'Ouvrir les projets' : 'Ouvrir le projet',
+    cancelLabel: 'Revenir',
+    danger: closed.length > 0,
+  };
+}
+
+/** Sous les choix d'un partage : combien de personnes le recevront. */
+export const sharedWithText = (n: number): string => (n === 0 ? 'Personne d’autre ne verra ce projet pour le moment. Vous pourrez l’ouvrir plus tard.' : `Ce projet sera ouvert à ${plural(n, 'personne', 'personnes')}.`);
 
 export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'>): string =>
   accessChoices(team).find((c) => c.value === accessKey(a))?.label ?? 'Profil inconnu ici';
@@ -162,11 +215,12 @@ export function carriedNote(carried: TeamCarried): string | null {
   return 'À l’ancien endroit, des envois étaient abîmés ou mal signés. Ils n’ont pas été repris. Gardez l’ancien endroit tel quel. Chaque ordinateur renverra ce qu’il peut quand il aura changé à son tour.';
 }
 
-/** « Ordinateur de Camille », « Ordinateur d’Inès » (le h, muet ou non, garde « de »). */
+export { ofPerson };
+
+/** « Ordinateur de Camille », « Ordinateur d’Inès ». Sans nom connu, rien : « Mon ordinateur » se lirait de travers chez les autres. */
 export function defaultDeviceLabel(person: string): string {
   const name = person.trim();
-  if (name === '') return 'Mon ordinateur';
-  return /^[aeiouyœæ]/iu.test(name.normalize('NFD')) ? `Ordinateur d’${name}` : `Ordinateur de ${name}`;
+  return name === '' ? '' : `Ordinateur ${ofPerson(name)}`;
 }
 
 /** Nom posé par l'application tant que la personne n'a pas dit le sien : jamais proposé à une équipe. */
@@ -177,7 +231,6 @@ export const knownName = (name: string | undefined): string => (name === undefin
 
 export const PRESENCE_LABEL = 'Montrer à l’équipe quand je suis là et la fiche que j’ai ouverte';
 export const HIDDEN_NOTE = 'Seules les personnes qui ont accès au projet voient la fiche ouverte. Rien n’est gardé. Si vous décochez la case, vous ne voyez plus non plus qui est là. Le choix vaut pour cet ordinateur.';
-export const HERE_NOW = 'Là maintenant';
 
 export interface SheetLine {
   key: string;
@@ -203,10 +256,14 @@ export function sheetLines(people: readonly PresentPerson[], itemId: string): Sh
 
 /** « Là maintenant : Bo (dans ce projet), Cléo ». */
 export const withPresent = (people: readonly { name: string; here: boolean }[]): string =>
-  `${HERE_NOW} : ${[...people].sort((a, b) => Number(b.here) - Number(a.here)).map((p) => (p.here ? `${p.name} (dans ce projet)` : p.name)).join(', ')}.`;
+  `Là maintenant : ${[...people].sort((a, b) => Number(b.here) - Number(a.here)).map((p) => (p.here ? `${p.name} (dans ce projet)` : p.name)).join(', ')}.`;
 
-/** Où en est une personne présente, dans la liste des membres. */
+/** Un nom entre guillemets, qui ne s'en sépare pas en fin de ligne. */
+export const quoted = (name: string): string => `«\u00a0${name}\u00a0»`;
+
+/** Où en est une personne présente, dans la liste des membres : la suite d'une ligne. */
 export function presentText(person: PresentPerson, projects: readonly { id: string; name: string }[]): string {
   const names = projects.filter((p) => person.computers.some((c) => c.opened.some((o) => o.projectId === p.id))).map((p) => p.name);
-  return names.length > 0 ? `${HERE_NOW}, dans ${names.map((n) => `« ${n} »`).join(' et ')}` : HERE_NOW;
+  if (names.length === 0) return 'là maintenant';
+  return `là maintenant, dans ${names.length > 2 ? `${names.length} projets` : names.map(quoted).join(' et ')}`;
 }

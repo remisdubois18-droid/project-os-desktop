@@ -6,7 +6,7 @@ import { scryptSync } from 'node:crypto';
 import { teamScopeKey, type TeamAct, type TeamCell, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
-import { sawOp, type OpRef } from '../../../../core/team/merge';
+import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { eraseLines } from '../../../../core/team/rights/erased';
 import { memberNameKey } from '../../../../core/team/rights/judge';
 import type { Db } from '../../../db/sqlite';
@@ -124,6 +124,9 @@ export class Register {
   }
   addScope(scope: TeamScope, at: string): void {
     this.db.run('INSERT INTO team_scopes (scope, descriptor, of_project, since) VALUES (?, ?, ?, ?)', teamScopeKey(scope), JSON.stringify(scope), scope.kind === 'project' ? scope.id : null, at);
+  }
+  closedAt(scope: string): string | null {
+    return this.db.get<{ at: string | null }>('SELECT closed_at AS at FROM team_scopes WHERE scope = ?', scope)?.at ?? null;
   }
   closeScope(scope: string, at: string): void {
     this.db.run('UPDATE team_scopes SET closed_at = ? WHERE scope = ?', at, scope);
@@ -349,18 +352,18 @@ export class Register {
   /**
    * Identifiants de naissance d'une ligne, et l'ordinateur qui l'a créée, parmi les lots que voyait l'auteur de `at`, refusés compris. D'abord une
    * création de l'ordinateur dont l'identifiant porte la marque ; sinon de celui qui a partagé (`by`) ; sinon la première acceptée ; sinon la première.
-   * Un lot mal formé ne crée rien.
+   * Un lot mal formé ne crée rien, ni un lot écarté (`mayBear`).
    */
-  birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen }, by: string | null): { row: Row; deviceId: string } | null {
+  birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen; stamp: string }, mayBear: (ref: OpRef) => boolean, by: string | null): { row: Row; deviceId: string } | null {
     const all = this.db
-      .all<{ device_id: string; seq: number; state: OpState; cells: string }>(
-        `SELECT r.device_id, r.seq, o.state, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
+      .all<{ device_id: string; seq: number; stamp: string; state: OpState; cells: string }>(
+        `SELECT r.device_id, r.seq, o.stamp, o.state, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
          WHERE r.tbl = ? AND r.key = ? AND r.scope = ? AND r.kind = 'insert' AND o.state <> 'waiting' AND coalesce(o.reason, '') NOT IN ('malformed', 'dated') ORDER BY o.stamp`,
         table,
         key,
         scope,
       )
-      .filter((r) => sawOp(at, { deviceId: r.device_id, seq: r.seq }));
+      .filter((r) => knewOp(at, { deviceId: r.device_id, seq: r.seq, stamp: r.stamp }) && (r.state === 'accepted' || mayBear({ deviceId: r.device_id, seq: r.seq })));
     const own = keyValues(key).length === 1 ? String(keyValues(key)[0]) : '';
     const first = all.find((r) => isMadeBy(own, r.device_id)) ?? all.find((r) => r.device_id === by) ?? all.find((r) => r.state === 'accepted') ?? all[0];
     return first ? { row: birthFacts(JSON.parse(first.cells) as TeamCell[]), deviceId: first.device_id } : null;

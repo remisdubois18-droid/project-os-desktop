@@ -177,6 +177,27 @@ export const changesMigrations: Migration[] = [
     },
   },
   {
+    id: 'team.0204_kept',
+    description: 'Mode équipe : enveloppes des lots reçus et lus, à redonner à un ordinateur qui ne les a pas',
+    up(db) {
+      db.exec(`
+        CREATE TABLE team_kept (
+          scope TEXT NOT NULL,
+          device_id TEXT NOT NULL,
+          seq INTEGER NOT NULL,
+          sha256 TEXT NOT NULL,
+          envelope TEXT NOT NULL,
+          PRIMARY KEY (scope, device_id, seq)
+        );
+        -- Lots redonnés par ce poste, encore dans le dossier.
+        CREATE TABLE team_given (
+          name TEXT PRIMARY KEY,
+          scope TEXT NOT NULL
+        );
+      `);
+    },
+  },
+  {
     id: 'team.0206_purged_rows',
     description: 'Mode équipe : un effacement définitif dit aussi de quelle table vient la ligne effacée',
     up(db) {
@@ -207,4 +228,4 @@ export const changesMigrations: Migration[] = [
     },
   },
 ];
-export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent'] as const;
+export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_kept', 'team_given', 'team_unsent'] as const;

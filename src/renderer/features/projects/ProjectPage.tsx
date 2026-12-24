@@ -17,6 +17,8 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
+import { DropCopyButton } from '../../components/ClosedCopy';
+import { useRunner } from '../../components/use-runner';
 import { ErrorBoundary } from '../../components/error-boundary';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { ProjectMenu } from './project-menu/ProjectMenu';
@@ -54,7 +56,7 @@ import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
-import { hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
+import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
@@ -105,6 +107,7 @@ export function ProjectPage({
   initialAnchor?: string | undefined;
 }) {
   const { navigate, route } = useNavigation();
+  const dropping = useRunner({ once: true });
   const toast = useToast();
   const menuSlot = useProjectMenuSlot();
   // Changement d'espace : les lectures du projet repartent.
@@ -375,7 +378,8 @@ export function ProjectPage({
     else ctx.createItem(typeKey);
   };
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
-  const teamNote = copy ? null : teamTabNote(project, def, active);
+  const closed = copy ? undefined : project.teamRights?.closed;
+  const teamNote = copy ? null : closed ? closedNote(closed) : teamTabNote(project, def, active);
   const creatable = def.objectTypes.filter((t) => hasItemRight(project, def, t.key));
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
   // S6 (D-443) puis audit du 21/12/2026 (ERG-06, choix du propriétaire du 21/12) : la frise et le Gantt proposent le seul bouton du
@@ -450,9 +454,10 @@ export function ProjectPage({
       {copy && <CopyBanner projectName={project.name} />}
       {teamNote && (
         <p className="banner banner-info" role="note" data-testid="team-right-note">
-          <strong>Consultation seule.</strong> {teamNote}
+          <strong>Consultation seule.</strong> {teamNote} {closed?.removable && <DropCopyButton project={project} runner={dropping} onDone={() => navigate({ kind: 'projects' })} />}
         </p>
       )}
+      <ErrorBanner error={dropping.error} />
       {!copy && <UnreadableItems items={unreadable ?? []} />}
       {itemNotice && (
         <p className="muted small" role="status" data-testid="item-notice">

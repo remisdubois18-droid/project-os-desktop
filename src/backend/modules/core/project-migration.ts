@@ -407,11 +407,12 @@ export class ProjectMigrationService {
 
   /**
    * Annulable tant que rien n'a été fait dans le projet depuis la migration. Un ancien refus d'accès inscrit à l'historique
-   * (`access_denial`) n'est pas un geste : il ne compte pas. Un ancien changement de droits ou de propriétaire compte (CH-207).
+   * (`access_denial`) n'est pas un geste, une ligne d'équipe (`team`, D-548) ne change rien au projet : ils ne comptent
+   * pas. Un ancien changement de droits ou de propriétaire compte (CH-207).
    */
   private revertible(row: MigrationRow): boolean {
     if (row.reverted_at) return false;
-    const later = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind <> 'access_denial' AND ${liveEvent(this.s.db, 'events')}`, row.project_id, row.event_seq);
+    const later = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind NOT IN ('access_denial', 'team') AND ${liveEvent(this.s.db, 'events')}`, row.project_id, row.event_seq);
     return Number(later?.n ?? 0) === 0;
   }
 

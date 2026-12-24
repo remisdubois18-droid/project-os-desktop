@@ -85,13 +85,15 @@ const TABLES_FIGEES = [
   'stored_contents',
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
   // D-532 : registre des changements de l'équipe.
-  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent',
+  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_kept', 'team_given', 'team_unsent',
   // D-538 : fichiers échangés avec l'équipe.
   'team_files_sent', 'team_files_known', 'team_files_doubted', 'team_files_posed',
   // D-533 : l'équipe, vue de cet ordinateur.
   'team_self', 'team_acts', 'team_invitations',
   // D-537 : saisies à vérifier.
   'team_review_kept', 'team_review_read', 'team_review_redone',
+  // D-618 : avis de l'équipe.
+  'team_notices_seen',
 ];
 
 /**
@@ -151,6 +153,8 @@ const HORS_EXPORT: Record<string, string> = {
   team_sent: 'dernier lot déposé par ce poste (D-532)',
   team_looked: 'projets de l’équipe lus en entier sur ce poste (D-532)',
   team_links: 'suite contrôlée des lots reçus, encore chiffrés (D-532)',
+  team_kept: 'lots reçus, encore chiffrés, à redonner à un autre ordinateur de l’équipe (D-533)',
+  team_given: 'noms des lots redonnés par ce poste, encore dans le dossier partagé (D-533)',
   team_unsent: 'saisies jamais parties, à redonner sous une identité neuve (D-532)',
   team_files_sent: 'fichiers que ce poste a déposés pour l’équipe (D-538)',
   team_files_known: 'fichiers déjà échangés par ce poste, par projet (D-538)',
@@ -159,6 +163,7 @@ const HORS_EXPORT: Record<string, string> = {
   team_review_kept: 'lignes gardées malgré une suppression, à lire par la personne (D-537)',
   team_review_read: 'saisies à vérifier déjà lues sur ce poste (D-537)',
   team_review_redone: 'identifiant neuf d’une création refusée puis proposée à nouveau (D-537)',
+  team_notices_seen: 'ce que la personne de ce poste a déjà vu des changements de l’équipe : des identifiants seulement (D-618)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
