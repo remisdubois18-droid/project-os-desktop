@@ -75,6 +75,8 @@ const TABLES_FIGEES = [
   // D-500 : à qui sert chaque contenu gardé par l'application.
   'stored_contents',
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
+  // D-532 : registre des changements de l'équipe.
+  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_births',
 ];
 
 /**
@@ -114,6 +116,17 @@ const HORS_EXPORT: Record<string, string> = {
   project_takes_begun: 'reprises de dossier commencées sur ce poste et pas finies (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
+  team_scopes: 'projets que ce poste échange avec l’équipe (D-532)',
+  team_writer: 'identité sous laquelle ce poste écrit dans l’équipe (D-532)',
+  team_seens: 'listes de numéros de lots (D-532)',
+  team_ops: 'en-têtes des lots échangés, et enveloppes prêtes à partir (D-532)',
+  team_rows: 'copie des lignes échangées : l’export les a déjà dans leurs tables (D-532)',
+  team_heads: 'dernier lot reçu de chaque ordinateur (D-532)',
+  team_texts: 'textes longs des lignes échangées (D-532)',
+  team_aside: 'lignes mises de côté en réunissant les changements (D-532)',
+  team_conflicts: 'saisies faites en même temps, à vérifier (D-532)',
+  team_purged: 'identifiants des objets effacés pour de bon (D-532)',
+  team_births: 'identifiants des lignes dont le contenu est parti (D-532)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };

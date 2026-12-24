@@ -33,7 +33,7 @@ import type { BackendModule, PurgeOwned, TrashSource } from '../types';
 export const TRASH_IN_BATCH_MESSAGE = 'Une opération en plusieurs étapes est en cours : la suppression définitive se fait en dehors, rien n’a été effacé.';
 
 /** Dossiers de fichiers rangés par objet : `files/<dossier>/<id de l'élément>/…` (cartes, réunions, documents, enregistrements). */
-export const OBJECT_FILE_DIRS: ReadonlySet<string> = new Set(['cards', 'meetings', 'documents', 'recordings']);
+const OBJECT_FILE_DIRS: ReadonlySet<string> = new Set(['cards', 'meetings', 'documents', 'recordings']);
 
 /**
  * Chemin relatif d'un fichier à effacer, ou `null` s'il ne doit pas être touché. Le chemin vient d'une ligne de la base, qui peut
