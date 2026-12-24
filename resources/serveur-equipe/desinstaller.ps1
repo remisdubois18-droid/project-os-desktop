@@ -10,21 +10,29 @@ if (-not $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) 
   throw 'Ouvrez PowerShell « en tant qu''administrateur », puis relancez ce script.'
 }
 $donnees = ''
+$copie = ''
 foreach ($tache in @($nom, "$nom - sauvegarde")) {
   $posee = Get-ScheduledTask -TaskName $tache -ErrorAction SilentlyContinue
   if ($posee) {
     $lu = [regex]::Match([string]$posee.Actions[0].Arguments, '--donnees "([^"]+)"')
     if ($lu.Success) { $donnees = $lu.Groups[1].Value }
+    $vers = [regex]::Match([string]$posee.Actions[0].Arguments, 'sauvegarder "([^"]+)"').Groups[1].Value
+    if ($vers -ne '') {
+      # installer.ps1 ajoute lui-même le dernier dossier à ce qu'on donne à -Sauvegarde.
+      $copie = "La copie de nuit vers $vers est arrêtée. Pour la reprendre à la réinstallation, redonnez -Sauvegarde `"$([IO.Path]::GetDirectoryName($vers))`" avec -Reprendre."
+      if ($posee.State -eq 'Running') { $copie += ' Elle était en cours : cette dernière copie est incomplète.' }
+    }
     Stop-ScheduledTask -TaskName $tache
     Unregister-ScheduledTask -TaskName $tache -Confirm:$false
   }
 }
 Get-NetFirewallRule -DisplayName $nom -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-# Dit avant la suite, qui peut échouer : les tâches parties, plus rien d'autre ne dit où sont les données.
+# Dit avant la suite, qui peut échouer : les tâches parties, plus rien d'autre ne dit où sont les données et leur copie.
 $ou = if ($donnees -eq '') { "Aucune tâche ne dit où sont les données de l'équipe. Par défaut : $(Join-Path $env:ProgramData $nom)." }
 elseif (Test-Path -LiteralPath $donnees) { "Les données de l'équipe sont toujours là ($donnees) : effacez-les vous-même si elles ne servent plus." }
 else { "Le dossier des données de l'équipe est introuvable : $donnees. Ce script n'efface jamais de données." }
 Write-Host "Le serveur est arrêté. $ou"
+if ($copie -ne '') { Write-Host $copie }
 # Lancé depuis le dossier à retirer, ce script le tiendrait lui-même.
 Set-Location -LiteralPath $env:SystemRoot
 [Environment]::CurrentDirectory = $env:SystemRoot
