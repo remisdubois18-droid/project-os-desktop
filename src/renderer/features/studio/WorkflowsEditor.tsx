@@ -450,14 +450,16 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
                       })
                     }
                   />
-                  <span className="sr-only">Le statut {s.label} </span>signale un blocage
+                  <span className="sr-only">Le statut {s.label} </span>
+                  {/* La colonne s'appelle « Blocage » : la phrase ne se répète à l'œil que sans les titres (fenêtre étroite). */}
+                  <span className="studio-table-word">signale un blocage</span>
                 </label>
               </td>
               <td>
                 <code className="studio-key">{s.key}</code>
                 {s.key === workflow.initial && <span className="muted small"> (initial)</span>}
               </td>
-              <td className="nowrap">
+              <td className="nowrap studio-table-gestures">
                 <Button size="sm" variant="ghost" aria-label={`Monter le statut ${s.label}`} disabled={i === 0} onClick={() => setWf({ ...workflow, states: move(workflow.states, i, -1) })}>
                   ↑
                 </Button>
