@@ -207,6 +207,9 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-540 | Équipe : mentions, avis, éléments confiés et présence de chacun, sans rien garder de la présence | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-540.md) |
 | D-541 | Équipe : petit serveur, autre lieu d'échange au choix de l'équipe, qui garde les lots sans pouvoir les lire | Demande du propriétaire (« les deux, au choix de l'équipe »), 2026-12-24. [détail](decisions/D-541.md) |
 | D-542 | Équipe : preuve à trois ordinateurs, un programme chacun, avec arrêts brutaux, coupures et lots falsifiés | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-542.md) |
+| D-543 | Équipe : demandes et arbitrages du portefeuille partagés entre administrateurs seulement | Décision du propriétaire, forme choisie par la session, 2026-12-24. [détail](decisions/D-543.md) |
+| D-544 | Équipe : taux vus du seul responsable du projet, notes des temps lues par qui gère les temps ; les deux voyagent fermés | Décision du propriétaire, forme choisie par la session, 2026-12-24. [détail](decisions/D-544.md) |
+| D-548 | Équipe : un administrateur débloque un projet partagé sans le lire, et un départ dit qui reprend | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-548.md) |
 | D-550 | Kanban : regroupement au choix pour les lignes et pour les colonnes | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-550.md) |
 | D-551 | Kanban : contenu des cartes au choix et affichages gardés dans le projet | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-551.md) |
 | D-552 | Kanban : couverture de carte, couleur ou image déjà jointe | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-552.md) |
@@ -268,3 +271,4 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-615 | « Toutes les tâches » : un calendrier pour les dates de tous les projets | Demande du propriétaire (un Kanban de tous les projets), construction choisie par la session, 2026-12-24. [détail](decisions/D-615.md) |
 | D-616 | « Toutes les tâches » : un planning pour les périodes de tous les projets | Demande du propriétaire (un Kanban de tous les projets), construction choisie par la session, 2026-12-24. [détail](decisions/D-616.md) |
 | D-617 | Certificats installés dans Windows acceptés pour les échanges avec un serveur | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-617.md) |
+| D-618 | Équipe : avis de ce qu'un collègue a ouvert, changé ou arrêté pour la personne d'ici | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-618.md) |
