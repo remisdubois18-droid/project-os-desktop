@@ -16,7 +16,7 @@ import { idMark } from '../changes/register';
 import type { DeviceIdentity } from '../keys/identity';
 import type { Keyring } from '../keys/scope-keys';
 import { teamMembersOf } from '../members/service';
-import { sharedScope } from '../rights/gate';
+import { linkedScope } from '../rights/gate';
 import { teamHere, type TeamHere } from '../rights/port';
 import { teamExchangeOf, type TeamExchange } from '../transport/exchange';
 import { closePulse, openBox, readPulse, type PulseBox, type PulseOpened, type SignedPulse } from './pulse';
@@ -249,7 +249,7 @@ export class TeamPresence {
     if (team === null) return [];
     const byScope = new Map<string, { scope: TeamProjectScope; opened: Opened[] }>();
     for (const o of [...this.sources.values()].flat()) {
-      const scope = sharedScope(here, o.projectId);
+      const scope = linkedScope(this.s, here, o.projectId);
       if (scope === null || here.state.accessOf(scope, here.memberId).kind === 'none') continue;
       const at = teamScopeKey(scope);
       const found = byScope.get(at) ?? { scope, opened: [] };
