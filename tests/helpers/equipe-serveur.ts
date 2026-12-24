@@ -21,6 +21,7 @@ export class ServeurEssai {
   store!: TeamStore;
   access!: Access;
   pin!: string;
+  cert!: string;
   port = 0;
   /** Heure du serveur, avancée par l'essai. */
   avance = 0;
@@ -31,6 +32,7 @@ export class ServeurEssai {
     this.access = await Access.open(this.dossier, this.store.teamId);
     const tls = await serverCertificate(join(this.dossier, SERVER_DIR));
     this.pin = tls.pin;
+    this.cert = tls.cert;
     this.server = new TeamServer({ store: this.store, access: this.access, tls, origin: null, listenMs: 1_500, now: () => Date.now() + this.avance });
     if (this.store.isEmpty && (await this.access.code()) === null) await this.access.drawCode();
     this.port = await this.server.listen(this.port, '127.0.0.1');
