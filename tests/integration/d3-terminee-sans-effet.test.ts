@@ -137,6 +137,10 @@ const READERS = [
   // dans le chargeur de l'écran des rappels ; le calcul du projet (cockpit, rappels du projet, portefeuille…) ne cite toujours jamais la marque
   // (l'essai suivant le prouve). Passage accordé par ORCH le 2026-10-30.
   'src/renderer/features/reminders/data.ts',
+  // D-614 (« Toutes les tâches ») : Kanban de tous les projets ; la marque y range la carte dans « Terminé », et le déplacement la pose ou la
+  // retire par `board.setDone`, comme dans le Kanban du projet ; jamais un calcul du projet.
+  'src/renderer/features/all-tasks/data.ts',
+  'src/renderer/features/all-tasks/ProjectMover.tsx',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

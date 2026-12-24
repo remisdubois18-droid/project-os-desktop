@@ -11,6 +11,7 @@ import { MenuButton } from '../../components/Menu';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { useTaskGestures, type TaskGestures } from '../projects/tasks/use-task-gestures';
+import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { writeMyDay } from '../projects/time/my-day-store';
 import type { MyWorkRow } from './data';
 import { DayDialog, nextMonday } from './DayDialogs';
@@ -75,7 +76,7 @@ function DefinedRowMenu({ row, def, today }: { row: MyWorkRow; def: MethodDefini
         bare
         floating
         label={<Sign kind="more" />}
-        ariaLabel={`Actions pour ${row.e.ref} « ${row.e.title} »`}
+        ariaLabel={`Actions pour ${qualifiedRef(row.p.project, row.e.ref)} « ${row.e.title} »`}
         entries={[
           { key: 'plan', label: 'Mettre dans mon plan du jour', onSelect: () => run(() => writeMyDay('myday.plan', { day: today, targets: [{ kind: 'item', id: row.e.id }] })) },
           { key: 'tomorrow', label: 'Reporter l’échéance à demain', separatorBefore: true, onSelect: () => to(addDays(today, 1)) },

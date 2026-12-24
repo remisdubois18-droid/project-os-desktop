@@ -79,7 +79,8 @@ const keyInFolder = () => (JSON.parse(readFileSync(keyPath, 'utf8')) as { keyId:
 const newest = async (proof: FolderProof, folderPath = folder) => (await opened(proof, folderPath)).continuations.map((c) => c.at);
 
 beforeEach(async () => {
-  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000 });
+  // `answerMs` : sur une machine lente, un dépôt passe trois secondes ; l’essai attend la réponse du geste, pas l’état du moment.
+  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000, answerMs: 60_000 });
   env = testEnv();
   folder = join(env.root, 'entreprise', 'École');
   mkdirSync(folder, { recursive: true });
