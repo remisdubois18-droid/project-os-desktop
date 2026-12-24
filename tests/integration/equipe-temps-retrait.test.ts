@@ -20,6 +20,7 @@ const idDe = async (o: Ordinateur, name: string) => (await personnes(o)).find((p
 const saisir = (o: Ordinateur, projectId: string, personId: string, itemId: string, day: string, quantity: number) => o.call('timesheets.setFor', { projectId, personId, entries: [{ itemId, day, quantity }] });
 const heures = (o: Ordinateur) => o.s.db.all<{ day: string; quantity: number }>('SELECT day, quantity FROM timesheets_entries ORDER BY day').map((r) => `${r.day} ${r.quantity}`);
 const visas = (o: Ordinateur) => o.s.db.all('SELECT state, created_by FROM timesheets_visas ORDER BY person_id');
+const revDe = async (o: Ordinateur, id: string) => o.s.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', id)!.rev;
 const refusDe = (o: Ordinateur, qui: Ordinateur, scope: string) => o.s.db.all<{ reason: string }>("SELECT reason FROM team_ops WHERE state = 'refused' AND scope LIKE ? AND device_id = ? ORDER BY seq", scope, soi(qui).device_id).map((r) => r.reason);
 const aVerifier = async (o: Ordinateur, kind: string) => (await o.call('team.review', {})).entries.filter((e) => e.kind === kind);
 const acces = async (o: Ordinateur, projectId: string, qui: Ordinateur, nom: string | null) =>
@@ -138,6 +139,94 @@ describe('heures notées après la coupure', () => {
     await tour(ana);
     expect((await aVerifier(ana, 'late')).map((e) => e.lines.map((l) => l.text))).toEqual([['1 j']]);
     expect(heures(ana)).toEqual([]);
+    // Ajoutées, elles comptent aussi chez leur auteur, encore en Lecture : son avis part.
+    const [ajout] = await aVerifier(ana, 'late');
+    await ana.call('team.proposeAgain', { id: ajout!.id, mark: ajout!.mark });
+    await tour(ana, bo, bo);
+    expect(heures(bo)).toContain(`${MER} 1`);
+    expect((await aVerifier(bo, 'refused')).flatMap((e) => e.lines.map((l) => l.text))).not.toContain('1');
+  });
+
+  it('ce qui est effacé n’est pas proposé ; une horloge qui recule ne change pas la dernière valeur', async () => {
+    const { bo, projet, item, lui } = await monter();
+    fige();
+    await acces(ana, projet, bo, null);
+    await tour(ana);
+    await saisir(bo, projet, lui, item, LUN, 7);
+    await bo.call('timesheets.setFor', { projectId: projet, personId: lui, entries: [{ itemId: item, day: LUN, quantity: null }] });
+    await saisir(bo, projet, lui, item, MAR, 7);
+    bo.s.db.run("UPDATE team_ops SET at = '2030-01-01T00:00:00.000Z' WHERE state = 'accepted' AND scope LIKE 'time.%' AND seq = (SELECT max(seq) FROM team_ops WHERE scope LIKE 'time.%' AND device_id = ?)", soi(bo).device_id);
+    await saisir(bo, projet, lui, item, MAR, 2);
+    await enCachette(bo);
+    await tour(ana);
+    expect((await aVerifier(ana, 'late')).map((e) => e.lines.map((l) => l.text))).toEqual([['2 j']]);
+  });
+
+  it('un jour validé attend son visa, une fiche réunie se compte, un élément à la corbeille revient avec ses temps', async () => {
+    const { bo, projet, item, lui } = await monter();
+    const autre = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Essai', fields: { charge: 1 } })).id;
+    await ana.call('timesheets.setReviewSettings', { projectId: projet, mode: 'visa', period: 'week' });
+    await saisir(bo, projet, lui, item, LUN, 1);
+    const bob = (await ana.call('people.add', { name: 'Bob' })).people.find((p) => p.name === 'Bob')!.id;
+    const suivant = '2026-11-24';
+    await saisir(ana, projet, bob, item, suivant, 3);
+    await ana.call('people.merge', { keep: 'Bo', absorb: 'Bob', confirmed: true });
+    await tour(ana, bo, ana);
+    await ana.call('timesheets.approve', semaine(projet, lui));
+    await tour(ana, bo);
+    fige();
+    await acces(ana, projet, bo, null);
+    await ana.call('items.delete', { id: autre, rev: await revDe(ana, autre) });
+    await tour(ana);
+    await bo.call('timesheets.setFor', { projectId: projet, personId: lui, entries: [{ itemId: item, day: suivant, quantity: 5 }, { itemId: autre, day: suivant, quantity: 2 }] });
+    triche(bo, 'time', ligne('insert', 'timesheets_entries', [item, lui, MAR], { project_id: projet, item_id: item, person_id: lui, day: MAR, quantity: 4, unit: 'j', updated_at: '2026-12-01T00:00:00.000Z', updated_by: 'Bo' }));
+    await enCachette(bo);
+    await tour(ana);
+    const [carte] = await aVerifier(ana, 'late');
+    expect(carte!.lines).toMatchObject([{ text: '4 j', now: null }, { text: '5 j', now: '3 j' }]);
+    expect(carte!.message).toContain('retirez d’abord son visa');
+    await ana.call('team.proposeAgain', { id: carte!.id, mark: carte!.mark });
+    expect(heures(ana)).toEqual([`${LUN} 1`, `${suivant} 5`]);
+    const [reste] = await aVerifier(ana, 'late');
+    expect(reste).toMatchObject({ actions: ['seen'], lines: [{ text: '4 j' }] });
+    await ana.call('timesheets.unapprove', semaine(projet, lui));
+    const [libre] = await aVerifier(ana, 'late');
+    expect(libre!.actions).toEqual(['again', 'seen']);
+    await ana.call('team.readReview', { entries: [{ id: libre!.id, mark: libre!.mark }] });
+    expect(await aVerifier(ana, 'late')).toEqual([]);
+    await ana.call('items.restore', { id: autre, rev: await revDe(ana, autre) });
+    expect((await aVerifier(ana, 'late')).map((e) => e.lines.map((l) => l.text))).toEqual([['2 j']]);
+  });
+
+  it('écarter une heure n’en cache pas d’autres, refusées plus tard par un retrait plus ancien', async () => {
+    const dan = await ordinateur('Dan');
+    const bo = await ordinateur('Bo');
+    await admet(ana, dan);
+    await admet(ana, bo);
+    await ana.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+    const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'exemple.simple_pilotage' })).id;
+    const item = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Migration', fields: { charge: 10 } })).id;
+    await ana.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(dan)).id, access: { kind: 'owner' } }, { memberId: (await membre(bo)).id, access: { kind: 'profile', profileId: (await profil('Modification')).id } }] });
+    await tour(ana, dan, bo, ana);
+    const lui = await idDe(bo, 'Bo');
+    await acces(dan, projet, bo, null);
+    await saisir(bo, projet, lui, item, LUN, 5);
+    await saisir(bo, projet, lui, item, MAR, 6);
+    await tour(bo, ana);
+    expect(heures(ana)).toEqual([`${LUN} 5`, `${MAR} 6`]);
+    fige();
+    await acces(ana, projet, bo, 'Lecture');
+    await tour(ana);
+    await saisir(bo, projet, lui, item, MER, 1);
+    await enCachette(bo);
+    await tour(ana);
+    const [carte] = await aVerifier(ana, 'late');
+    expect(carte!.lines.map((l) => l.text)).toEqual(['1 j']);
+    await ana.call('team.readReview', { entries: [{ id: carte!.id, mark: carte!.mark }] });
+    await tour(dan, ana);
+    const apres = (await aVerifier(ana, 'late')).flatMap((e) => e.lines.map((l) => l.text));
+    expect(apres).toEqual(heures(ana).length === 0 ? ['5 j', '6 j'] : []);
+    expect(heures(ana)).toEqual([]);
   });
 
   it.each([['membre', true], ['ordinateur', true], ['membre', false]] as const)('exclusion (%s, accès retiré d’abord : %s) : rien n’est écrit, rien n’est proposé', async (quoi, dAbord) => {
@@ -216,6 +305,32 @@ describe('écritures d’un programme modifié', () => {
     expect(await idDe(bo, 'Bo Martin')).toBe(lui);
   });
 
+  it('ni un visa ni un temps ne s’efface « pour de bon », même avec la Suppression : la case resterait fermée à tous', async () => {
+    const eve = await ordinateur('Eve');
+    const { bo, projet, item, lui } = await monter([eve, 'Suppression']);
+    await ana.call('timesheets.setReviewSettings', { projectId: projet, mode: 'visa', period: 'week' });
+    const elle = await idDe(eve, 'Eve');
+    await saisir(eve, projet, elle, item, LUN, 3);
+    await saisir(bo, projet, lui, item, MAR, 4);
+    await tour(eve, bo, ana);
+    await ana.call('timesheets.approve', semaine(projet, elle));
+    await tour(ana, eve);
+    triche(eve, 'time', ligne('purge', 'timesheets_visas', [projet, elle, LUN, DIM]));
+    triche(eve, 'time', ligne('purge', 'timesheets_entries', [item, lui, MAR]));
+    await tour(eve, ana, bo);
+    for (const o of [ana, bo]) expect([visas(o).length, heures(o)], o.nom).toEqual([1, [`${LUN} 3`, `${MAR} 4`]]);
+    expect(refusDe(ana, eve, 'time.%')).toHaveLength(2);
+    // Un élément effacé pour de bon emporte encore ses temps, partout.
+    const autre = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Essai', fields: { charge: 1 } })).id;
+    await saisir(ana, projet, await idDe(ana, 'Ana'), autre, MER, 2);
+    await tour(ana, bo);
+    expect(heures(bo)).toContain(`${MER} 2`);
+    await ana.call('items.delete', { id: autre, rev: await revDe(ana, autre) });
+    await ana.call('trash.purge', { projectId: projet, targets: [{ kind: 'item', id: autre }] });
+    await tour(ana, bo);
+    for (const o of [ana, bo]) expect(heures(o), o.nom).not.toContain(`${MER} 2`);
+  });
+
   it('un visa : ni changé sous la signature d’un autre, ni retiré par la personne visée ; elle lève un refus en corrigeant', async () => {
     const { bo, projet, item, lui, elle } = await monter();
     await ana.call('timesheets.setReviewSettings', { projectId: projet, mode: 'visa', period: 'week' });
@@ -246,12 +361,17 @@ describe('écritures d’un programme modifié', () => {
     expect(cardIdOf(soi(bo).team_id, 'Cousine Zoé')).toBe(cousine);
     triche(bo, 'time', ligne('insert', 'people_cited', [projet, cousine], { project_id: projet, person_id: cousine, name: 'Autre', capacities: '[{"unit":"j","period":"week","capacity":99}]' }));
     const temps = (day: string, quantity: number) => ligne('insert', 'timesheets_entries', [item, lui, day], { project_id: projet, item_id: item, person_id: lui, day, quantity, unit: 'j', updated_at: '2026-12-01T00:00:00.000Z', updated_by: 'Bo' });
-    for (const [jour, n] of [['pas un jour', 5], ['2026-02-30', 5], [MAR, -500], [MAR, 1e9]] as const) triche(bo, 'time', temps(jour, n));
+    for (const [jour, n] of [['pas un jour', 5], ['2026-02-30', 5], [MAR, -500], [MAR, 1e9], [MAR, 0.001]] as const) triche(bo, 'time', temps(jour, n));
     triche(bo, 'time', temps(LUN, 1));
     await tour(bo, ana);
     expect((await personnes(ana)).find((p) => p.id === cousine)).toMatchObject({ name: 'Cousine Zoé', aliases: [] });
     expect((await ana.call('resources.capacities', undefined)).map((c) => c.capacity)).toEqual([4]);
+    // En deux envois non plus.
+    triche(bo, 'time', ligne('update', 'people_cited', [projet, cousine], { name: 'Encore autre', capacities: '[{"unit":"j","period":"week","capacity":98}]' }));
+    await tour(bo, ana);
+    expect((await personnes(ana)).find((p) => p.id === cousine)).toMatchObject({ name: 'Cousine Zoé', aliases: [] });
+    expect((await ana.call('resources.capacities', undefined)).map((c) => c.capacity)).toEqual([4]);
     expect(heures(ana)).toEqual([`${LUN} 1`]);
-    expect(refusDe(ana, bo, 'time.%')).toHaveLength(4);
+    expect(refusDe(ana, bo, 'time.%')).toHaveLength(5);
   });
 });

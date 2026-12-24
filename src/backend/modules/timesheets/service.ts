@@ -56,6 +56,7 @@ import {
   type ValuedItemActual,
   valueActuals,
   type WorkloadRemaining,
+  type TimeCellNow,
 } from '../../../core/timesheets';
 import type { WorkspaceSession } from '../../workspace/session';
 import { sha256 } from '../../util/hash';
@@ -418,6 +419,23 @@ export class TimesheetsService {
       .filter((r) => !nameOf.has(keeper(r.person_id)))
       .map((r) => ({ personId: r.person_id, entries: Number(r.n) }));
     return out;
+  }
+
+  /** Voir `TimesheetsNotePort.look`. */
+  look(projectId: string, personId: string, cells: readonly { itemId: string; day: string }[]): (TimeCellNow | null)[] {
+    const { workload, items } = this.scope(projectId);
+    const person = this.directory().people.find((p) => p.id === personId);
+    if (!workload || !person) return cells.map(() => null);
+    const loadTypes = new Set(workload.types.map((t) => t.typeKey));
+    const open = new Set(items.filter((i) => loadTypes.has(i.typeKey)).map((i) => i.id));
+    const people = idsOf(person);
+    const visas = this.reviewOf(projectId).mode === 'visa' ? people.flatMap((id) => this.visasOf(projectId, id)).map((v) => this.visaLine(v)) : [];
+    return cells.map(({ itemId, day }) => {
+      if (!open.has(itemId)) return null;
+      const rows = this.together(this.s.db.all<NotedRow>('SELECT item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE item_id = ? AND day = ? AND person_id IN (SELECT value FROM json_each(?))', itemId, day, JSON.stringify(people)), personId);
+      const now = rows.find((r) => r.unit === workload.unit) ?? rows[0];
+      return { now: now ? { quantity: now.quantity, unit: now.unit } : null, people, locked: lockingVisa(day, visas) !== null };
+    });
   }
 
   /**
