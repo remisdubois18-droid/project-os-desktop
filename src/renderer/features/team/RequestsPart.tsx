@@ -1,10 +1,12 @@
 /** Demandes d'entrée : à répondre d'abord, après avoir comparé les mots de contrôle avec la personne. */
+import { useState } from 'react';
 import type { TeamActiveView, TeamRequestView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { Runner } from '../../components/use-runner';
 import { ControlWord } from './ControlWord';
+import { MemberProjects } from './MemberProjects';
 import { agoText } from './team-texts';
 import { useTeamRunner } from './use-team';
 
@@ -17,7 +19,7 @@ const isMine = (team: TeamActiveView, r: TeamRequestView): boolean => team.membe
 export const requestTitle = (team: TeamActiveView, r: TeamRequestView): string =>
   isMine(team, r) ? 'Votre autre ordinateur demande à entrer' : r.forMemberId === null ? `${r.name} demande à entrer` : `${r.name} ajoute un ordinateur`;
 
-function Actions({ team, request: r, first, runner }: { team: TeamActiveView; request: TeamRequestView; first: boolean; runner: Runner }) {
+function Actions({ team, request: r, first, runner, onEntered }: { team: TeamActiveView; request: TeamRequestView; first: boolean; runner: Runner; onEntered: (memberId: string | null) => void }) {
   const accept = async () => {
     const ok = await askConfirm({
       title: 'Les mots sont-ils les mêmes ?',
@@ -26,7 +28,11 @@ function Actions({ team, request: r, first, runner }: { team: TeamActiveView; re
       cancelLabel: 'Revenir',
       danger: false,
     });
-    if (ok) await runner.run(() => call('team.answerRequest', { requestId: r.id, accept: true }), r.forMemberId === null ? `${r.name} est dans l’équipe` : `« ${r.deviceLabel} » est ajouté`);
+    if (!ok) return;
+    const known = new Set(team.members.map((m) => m.id));
+    const now = await runner.run(() => call('team.answerRequest', { requestId: r.id, accept: true }), r.forMemberId === null ? `${r.name} est dans l’équipe` : `« ${r.deviceLabel} » est ajouté`);
+    // Décidé maintenant : sans projet à ouvrir, la fenêtre ne doit pas paraître plus tard, au premier partage.
+    if (now?.kind === 'active' && r.forMemberId === null && now.projects.some((p) => p.canManage)) onEntered(now.members.find((m) => m.name === r.name && !known.has(m.id))?.id ?? null);
   };
   const refuse = async () => {
     const ok = await askConfirm({
@@ -51,6 +57,14 @@ function Actions({ team, request: r, first, runner }: { team: TeamActiveView; re
 
 export function RequestsPart({ team }: { team: TeamActiveView }) {
   const runner = useTeamRunner();
+  /** Personne qui vient d'entrer : ses projets s'ouvrent dans la foulée. */
+  const [entered, setEntered] = useState<string | null>(null);
+  const newcomer = team.members.find((m) => m.id === entered);
+  const closeProjects = () => {
+    setEntered(null);
+    // « Faire entrer… » n'est plus là pour reprendre le focus : l'onglet ouvert, « Membres » au départ.
+    document.querySelector<HTMLElement>('.team-page [role="tab"][aria-selected="true"]')?.focus();
+  };
   const { requests } = team;
   const one = requests.length === 1 ? requests[0]! : null;
   const from = (r: TeamRequestView) => `Depuis « ${r.deviceLabel} », ${agoText(r.askedAt)}.`;
@@ -78,13 +92,14 @@ export function RequestsPart({ team }: { team: TeamActiveView }) {
                     </span>
                   </div>
                   <ControlWord word={r.controlWord} />
-                  <Actions team={team} request={r} first={i === 0} runner={runner} />
+                  <Actions team={team} request={r} first={i === 0} runner={runner} onEntered={setEntered} />
                 </li>
               ))}
             </ul>
           </article>
         </section>
       )}
+      {newcomer && <MemberProjects team={team} member={newcomer} onClose={closeProjects} />}
     </>
   );
 }

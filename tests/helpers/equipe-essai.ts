@@ -116,6 +116,8 @@ export class TeamStory {
   shareFromAna(projectId: string, access: TeamAccess): void {
     const project = scopeOf(projectId, DEVICE);
     this.write(DEVICE, [{ kind: 'project-share', project }, { kind: 'access-set', project, memberId: ME, access, cut: {} }]);
+    // Ouvert à la personne : la copie d'ici s'échange sous cette portée.
+    if (access.kind !== 'none') this.changes.follow(project, true);
   }
 
   profile(name: string, cells: TeamProfileCells): string {

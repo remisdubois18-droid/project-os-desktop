@@ -9,6 +9,7 @@ import type { TeamInvitationView, TeamRequestView } from '../../../../core/contr
 import { PosError } from '../../../../core/contracts/errors';
 import type { TeamAct, TeamTransport } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
+import type { TeamActOp } from '../../../../core/team/acts';
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { awayFromQueue } from '../../../shared/call-place';
@@ -19,6 +20,7 @@ import {
   type EntryAnswer, type EntryContents, type EntryOffer, type EntryRequest, type EntryStep,
 } from './entry-blobs';
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
+import { lineOf } from '../rights/journal';
 import { isOneDevice } from '../transport/folder/causes';
 import type { Membership } from './membership';
 import { teamCards, teamPort } from './ports';
@@ -152,6 +154,7 @@ export class Entrance {
       const request = JSON.parse(row.request!) as EntryRequest;
       const { device } = request;
       let keys: EntryAnswer['keys'] = [];
+      let signed: TeamActOp | undefined;
       if (accept) {
         if (!row.is_new && this.team.state()?.listMembers().find((m) => m.id === row.member_id)?.removed !== false) {
           throw new PosError('CONFLICT', 'Cette personne n’est plus dans l’équipe : son ordinateur ne peut pas être ajouté. Refusez la demande.', { reason: 'teamMemberGone' });
@@ -162,12 +165,13 @@ export class Entrance {
         const personId = this.team.state()!.listMembers().some((m) => !m.removed && m.personId === card) ? null : card;
         const add: TeamAct = { kind: 'member-add', member: { id: row.member_id, name: row.name, personId, admin: row.admin === 1 } };
         const { op } = this.team.commit('team.answerRequest', [...(row.is_new ? [add] : []), { kind: 'device-add', device }]);
+        signed = op;
         if (personId !== null) cards?.share(personId);
         keys = op.acts.flatMap((act) => (act.kind === 'key-turn' && act.scope.kind === 'team' ? [{ ...act, for: act.for.filter((w) => w.deviceId === device.id) }] : [])).filter((act) => act.for.length > 0);
       }
       const answer = signAnswer(this.signerOf(offer), offer, { request: digestOf(request), accepted: accept, keys });
       this.s.db.run(`UPDATE team_invitations SET status = 'answered', answer = ? WHERE id = ?`, JSON.stringify(answer), id);
-      this.tell(accept ? 'member_accept' : 'member_refuse', { name: row.name, device: device.label });
+      this.tell(accept ? 'member_accept' : 'member_refuse', { name: row.name, device: device.label }, signed);
     });
     teamPort(this.s, 'places').soon();
   }
@@ -422,7 +426,9 @@ export class Entrance {
   }
 
   /** Trace au Journal de cet ordinateur, qui prévient aussi les écrans. Jamais un code ni une clé. */
-  tell(action: string, { name, device }: { name: string; device?: string }): void {
-    this.s.record({ projectId: null, entityKind: 'team', entityId: this.team.self()?.team_id ?? 'team', action, data: { summary: device === undefined ? name : `${name} (${device})` } });
+  tell(action: string, { name, device }: { name: string; device?: string }, op?: TeamActOp): void {
+    const summary = device === undefined ? name : `${name} (${device})`;
+    // `op` : le lot du geste. Ce que les autres en liront (`rights/journal.ts`) est ainsi déjà dit ici.
+    this.s.record({ projectId: null, entityKind: 'team', entityId: this.team.self()?.team_id ?? 'team', action, ...(op ? lineOf(op, summary) : { data: { summary } }) });
   }
 }

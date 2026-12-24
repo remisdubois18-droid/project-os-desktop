@@ -504,15 +504,21 @@ const INTEGRATED: Record<string, string> = {
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   'team.0203_waiting': '1c97a233af2fa7931b4ad93c0ee6ee4307de32e8c6ddf30ac13d19606526e48b',
+  // Équipe : enveloppes gardées pour les redonner (D-533) : table nouvelle, aucune lecture.
+  'team.0204_kept': '6e7fc7b73f0557b4fbb4b3f4df79d151505aeb5915c1a577b0c5512cbfb6808c',
   'team.0206_purged_rows': 'd30eaf44a92199e010d404d655b109e18e01ade43de919e61a6867a7fd3e4676',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
+  // Équipe : ce qui était tenu d'un ordinateur en apprenant son retrait (D-533) ; colonne vide, aucune lecture.
+  'team.0301_held': '3fb7e1184c1c488ec635619255e0112bfa5fbb1351a3d6b2ff8de03d5ca7e91c',
   'team.0801_files': '88edce9c24c777da22e805bf983cf608dd3a4310bd43f2f0a7906af7a210f06b',
   // D-539 : fiche fusionnée, dernier nom suivi, personnes citées dans un projet partagé, empreinte d'un visa ; ajouts vides, aucune lecture.
   'people.0007_team': 'e85dcc32224885ca715cd9be146c364c6f100c041920e3411e69d78d4abcc8c3',
   'timesheets.0006_visa_covered': '83f974ebc2b43d66be84d547207dae30d84132102cf5fed0c20119c8d4ebd664',
   // Équipe : avis à lire et déjà lus de « À vérifier » (D-537).
   'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
+  // Équipe : ce que la personne de ce poste a déjà vu des avis (D-618).
+  'team.1001_notices': 'ee1ecb49a0d55bd5b915e4cbc992f02f462982884205496dfd2ff4591f91f9f3',
 };
 
 /**

@@ -417,6 +417,21 @@ export class FolderAccess implements ProjectFolderAccess {
 
   /* ------------------------------------------------------------------ Sauvegarde et effacement */
 
+  forgetProject(projectId: string): void {
+    this.dropRows(projectId);
+    this.s.db.run('DELETE FROM project_copy_folders WHERE of_project = ?', projectId);
+  }
+
+  dropRows(projectId: string): number {
+    this.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ?', projectId));
+    pendingWritesOf(this.s).eraseSoon();
+    let rows = 0;
+    for (const table of ['project_folder_move_files', 'project_folder_moves', 'project_folder_files', 'project_folder_traces', 'project_folder_asides', 'project_folder_minutes', 'project_folders']) {
+      rows += this.s.db.run(`DELETE FROM ${table} WHERE project_id = ?`, projectId).changes;
+    }
+    return rows;
+  }
+
   noteRemoval(target: Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' | 'real_folder' | 'created_dirs'>, files: readonly { dir: string; file_name: string; other: string | null; sha256?: string }[], whole: boolean): void {
     const placed = files.flatMap((f) => [f.file_name, ...(f.other?.startsWith('file:') ? [f.other.slice('file:'.length)] : [])].map((file_name) => ({ dir: f.dir, file_name, sha256: f.sha256 ?? null })));
     this.insertRemoval(newId(), target, placed, whole);

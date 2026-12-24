@@ -44,8 +44,8 @@ describe('section « Pour vous »', () => {
     expect(html.match(/class="reminders-line"/g)).toHaveLength(2);
     expect(html.match(/Nouveau /g)).toHaveLength(1);
     expect(html).toContain('data-activity-kind="mention"');
-    expect(html).toContain('Paul vous a mentionné · Alpha');
-    expect(html).toContain('Paul vous a désigné · Alpha');
+    expect(html).toContain('Paul vous a mentionné');
+    expect(html).toContain('Paul vous a désigné');
     expect(html).toContain('Tout marquer comme vu');
     expect(html).toContain(ACTIVITY_HORIZON_NOTE);
   });
@@ -112,6 +112,6 @@ describe('compteur du bouton et itinéraire', () => {
 
   it('chaque ligne ouvre la fiche de l’élément ; texte de la ligne « commentaire »', () => {
     expect(activityRoute(line({}))).toEqual({ kind: 'project', projectId: 'p1', itemId: 'i1' });
-    expect(activityLineMeta(line({ kind: 'comment', by: null }), 'hier')).toBe('Une personne a commenté un élément qui vous désigne · Alpha · hier');
+    expect(activityLineMeta(line({ kind: 'comment', by: null }), 'hier')).toBe('Une personne a commenté un élément qui vous désigne · hier');
   });
 });

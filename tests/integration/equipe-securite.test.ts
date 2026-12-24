@@ -651,8 +651,6 @@ describe('clés, versions et remises sans fin', () => {
   it('des milliers de fausses preuves dans un lot qui attend se contrôlent une fois, et n’alertent personne', async () => {
     const { bo, cy } = await trois();
     const vieille = cleEnService(bo)!;
-    await ana.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
-    await tour(ana, cy);
     const { header } = readEnvelope(Buffer.from(dernier(ana, 'team').envelope))!.seal;
     const faux = (i: number) => ({ header: { ...header, seq: 1 }, iv: Buffer.alloc(12, i).toString('base64'), tag: Buffer.alloc(16, i >> 8).toString('base64'), data: 'a'.repeat(64), signature: Buffer.alloc(64, i).toString('base64') });
     const acts = Array.from({ length: 1_000 }, (_, i) => ({ kind: 'device-forked', first: faux(i), second: faux(i + 1) }) as TeamAct);
@@ -661,6 +659,10 @@ describe('clés, versions et remises sans fin', () => {
     const precedent = bo.s.db.get<{ seq: number; sha256: string }>("SELECT seq, sha256 FROM team_ops WHERE scope = 'team' AND device_id = ? ORDER BY seq DESC LIMIT 1", suite.device_id);
     const attente = sealOp(moi(bo).identity(), { format: 'project-os/team-op', version: 1, teamId: suite.team_id, scope: TEAM, deviceId: suite.device_id, seq: (precedent?.seq ?? 0) + 1, previous: precedent?.sha256 ?? null, stamp: formatHlc({ wall: Date.now(), counter: 0, node: suite.device_id }), seen: { [soi(cy).device_id]: { seq: 9_999, sha256: '0'.repeat(64) } }, teamSeen: {}, keyId: vieille.keyId }, corps, vieille.key);
     await depot(bo, suite.device_id).append('team', (precedent?.seq ?? 0) + 1, [attente.bytes], signal);
+    await tour(cy);
+    // Le lot est déjà chez Cy quand son auteur est retiré ; déposé après, il ne se lirait plus.
+    await ana.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
+    await tour(ana);
     EXCHANGE_TIMES.stalledMs = 0;
     await tour(cy, cy);
     expect(cy.s.db.get("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")).toEqual({ n: 1 });
@@ -724,7 +726,7 @@ it('un envoi qui attend trop longtemps se dit à l’écran', async () => {
   expect(await passage(cy)).toMatchObject({ waiting: 0, problem: null });
 }, 60_000);
 
-it('un envoi d’un Project OS plus récent : l’écran dit de mettre cet ordinateur à jour', async () => {
+it('un envoi d’un Project OS plus récent : l’écran dit aussitôt lequel, et de mettre celui-ci à jour', async () => {
   const { bo, cy } = await trois();
   force(bo, []);
   const { seq, envelope } = dernier(bo, 'team');
@@ -733,10 +735,10 @@ it('un envoi d’un Project OS plus récent : l’écran dit de mettre cet ordin
   const op = openOp(lu, cle.key)!;
   const recent = sealOp(moi(bo).identity(), lu.header, { ...op, schema: '0'.repeat(64), rows: [{ table: 'table_de_demain', key: [randomUUID()], kind: 'insert', cells: [] }] }, cle.key);
   await depot(bo, soi(bo).device_id).append('team', seq, [recent.bytes], signal);
-  expect(await passage(cy)).toMatchObject({ waiting: 1, problem: null });
-  EXCHANGE_TIMES.stalledMs = 0;
-  for (let i = 0; i < 2; i++) await passage(cy);
-  expect((await passage(cy)).problem?.message).toMatch(/Mettez Project OS à jour sur cet ordinateur/);
+  // Dès le premier passage : la raison est certaine.
+  const vue = await passage(cy);
+  expect(vue).toMatchObject({ waiting: 1, problem: { kind: 'needsUpdate' } });
+  expect(vue.problem?.message).toBe('Des envois de l’ordinateur « Poste Bo » (Bo) viennent d’une version plus récente de Project OS. Mettez Project OS à jour sur cet ordinateur : ils arriveront ensuite.');
 }, 60_000);
 
 describe('accès, clés et retraits qui se croisent', () => {
@@ -847,9 +849,9 @@ describe('accès, clés et retraits qui se croisent', () => {
     const { bo, bo2, cy, projet } = await quatre();
     await tour(bo, bo2, ana, cy, bo, bo2, ana, cy);
     await bo.call('team.unshareProject', { projectId: projet });
-    // Bo le retire depuis son autre ordinateur, sans avoir reçu l'arrêt ; Ana aussi, sans avoir reçu ce retrait.
-    await bo2.call('team.removeDevice', { deviceId: id(bo) });
     await tour(bo, ana);
+    // Bo le retire depuis son autre ordinateur, sans avoir reçu l'arrêt ; Ana aussi, sans avoir reçu ce retrait : il part de lui-même, elle ne relit rien avant.
+    await bo2.call('team.removeDevice', { deviceId: id(bo) });
     await ana.call('team.removeDevice', { deviceId: id(bo) });
     await tour(bo2, ana, cy, bo2, ana, cy, bo2, ana, cy);
     for (const o of [ana, cy]) expect((await o.equipe()).projects).toHaveLength(1);

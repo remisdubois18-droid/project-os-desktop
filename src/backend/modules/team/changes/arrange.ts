@@ -13,9 +13,9 @@ import { newId } from '../../../../core/domain/ids';
 import { rowWithoutProjects } from '../../../../core/portfolio/shared-rows';
 import type { TrashPort } from '../../../../core/trash/port';
 import { quoteIdent as q, SqliteDb, type Db } from '../../../db/sqlite';
-import { extendEventChain, forgetChainCheck, lastEventSeq, rebuildEventChain } from '../../../workspace/event-chain';
+import { extendEventChain, fitsChain, forgetChainCheck, lastEventSeq, rebuildEventChain } from '../../../workspace/event-chain';
 import { ADMINS, erasedProjects } from './admin-scope';
-import type { Capture } from './capture';
+import { isErased, type Capture } from './capture';
 import type { Catalog, ExchangedTable, Row, UniqueRule, Value } from './catalog';
 import { foldRow, type RowView } from './fold';
 import { homeOf, isForeign } from './ownership';
@@ -112,7 +112,7 @@ export class Arranger {
         if (next.length === 0) break;
       }
       // Protections encore levées : elles l'ont été pour retirer la ligne.
-      if (pass.eventsRemoved.length > 0) rebuildEventChain(this.db, pass.eventsRemoved);
+      if (pass.eventsRemoved.length + pass.eventsRewritten.length > 0) rebuildEventChain(this.db, pass.eventsRemoved, pass.eventsRewritten);
     } finally {
       pass.end();
     }
@@ -140,11 +140,12 @@ export class Arranger {
     return db;
   }
 
+  /** Un modèle choisi pour un livrable ne retient pas ce modèle : ce choix s'échange aussi, et se règle après lui. */
   private isCited(table: ExchangedTable, row: Row): boolean {
     let refs = this.citing.get(table.name);
     if (!refs) {
       refs = this.db.all<{ table: string; from: string; to: string | null }>(
-        `SELECT m.name AS "table", f."from", f."to" FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f WHERE m.type = 'table' AND f."table" = ?`,
+        `SELECT m.name AS "table", f."from", f."to" FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f WHERE m.type = 'table' AND f."table" = ? AND m.name <> 'document_template_links'`,
         table.name,
       ).map((r) => ({ table: r.table, from: r.from, to: r.to ?? table.key[0]! }));
       this.citing.set(table.name, refs);
@@ -175,6 +176,7 @@ class Pass {
   private deferred: Place[] = [];
   /** Lignes du Journal retirées, leur lot refusé après coup. */
   readonly eventsRemoved: { seq: number; data: Value }[] = [];
+  readonly eventsRewritten: number[] = [];
   private restore: (() => void) | null = null;
   private started = false;
 
@@ -781,8 +783,14 @@ class Pass {
     for (const { e, changed } of updates) {
       const columns = Object.keys(changed);
       if (columns.some((c) => table.frozen.has(c))) this.lift();
+      const erased = table.name === 'events' && isErased(this.db.get<Row>(`SELECT * FROM events WHERE ${where}`, ...keyValues(e.key))!);
       this.db.run(`UPDATE ${q(table.name)} SET ${columns.map((c) => `${q(c)} = ?`).join(', ')}${table.hasRev ? ', rev = rev + 1' : ''} WHERE ${where}`, ...columns.map((c) => changed[c]), ...keyValues(e.key));
-      if (table.name === 'events') forgetChainCheck(this.db);
+      if (table.name === 'events') {
+        forgetChainCheck(this.db);
+        // Vidé ici avec une copie qui le disait autrement : un fichier de projet n'emporte pas tout. Son maillon suit le texte de l'équipe.
+        const now = this.db.get<Row>(`SELECT * FROM events WHERE ${where}`, ...keyValues(e.key))!;
+        if (erased && !isErased(now) && !fitsChain(this.db, Number(now.seq), { changes: String(now.changes), data: now.data as string | null })) this.eventsRewritten.push(Number(now.seq));
+      }
       if (columns.some((c) => ['id', 'project_id', 'sha256', 'action', 'data'].includes(c))) this.received(table.name, e.show!, () => this.isMadeHere(e));
       this.wroteRow(e, e.show!);
     }

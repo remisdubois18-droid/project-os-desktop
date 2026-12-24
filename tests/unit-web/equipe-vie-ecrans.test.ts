@@ -29,8 +29,8 @@ describe('qui est là', () => {
   });
   it('où est la personne, sans nommer un projet inconnu ici', () => {
     const [hugo] = byPerson([present('Hugo', [['a', true]])]);
-    expect(presentText(hugo!, [{ id: 'p1', name: 'Site public' }])).toBe('Là maintenant, dans « Site public »');
-    expect(presentText(hugo!, [])).toBe('Là maintenant');
+    expect(presentText(hugo!, [{ id: 'p1', name: 'Site public' }])).toBe('là maintenant, dans «\u00a0Site public\u00a0»');
+    expect(presentText(hugo!, [])).toBe('là maintenant');
     expect(withPresent([{ name: 'Nadia', here: false }, { name: 'Hugo', here: true }])).toBe('Là maintenant : Hugo (dans ce projet), Nadia.');
   });
 });

@@ -49,7 +49,7 @@ async function essai(cells: TeamProfileCells, prep: (m: Monde) => Promise<TeamRo
       const op = register.op(cle, ref)!;
       return {
         raison: op.reason,
-        avis: teamLawOf(p.s).judge({ scope, refs: [ref], deviceId: b.deviceId, memberId: op.memberId, ...register.seensOf(cle, ref)!, rows: register.rowsOf(cle, ref), acts: op.acts }),
+        avis: teamLawOf(p.s).judge({ scope, refs: [ref], deviceId: b.deviceId, memberId: op.memberId, stamp: op.stamp, ...register.seensOf(cle, ref)!, rows: register.rowsOf(cle, ref), acts: op.acts }),
       };
     });
   };
@@ -293,7 +293,7 @@ const avisDe = (p: Poste, b: Poste, scope: TeamScope, cle: string) => {
     const ref = { deviceId: b.deviceId, seq };
     const op = register.op(cle, ref)!;
     const rows = register.rowsOf(cle, ref);
-    return `${seq} ${[...new Set(rows.map((r) => `${r.table}:${r.kind}`))].join()} => ${teamLawOf(p.s).judge({ scope, refs: [ref], deviceId: b.deviceId, memberId: op.memberId, ...register.seensOf(cle, ref)!, rows, acts: op.acts }) ?? 'ACCEPTE'}`;
+    return `${seq} ${[...new Set(rows.map((r) => `${r.table}:${r.kind}`))].join()} => ${teamLawOf(p.s).judge({ scope, refs: [ref], deviceId: b.deviceId, memberId: op.memberId, stamp: op.stamp, ...register.seensOf(cle, ref)!, rows, acts: op.acts }) ?? 'ACCEPTE'}`;
   });
 };
 const changerAcces = (m: Awaited<ReturnType<typeof equipe>>, cells: TeamProfileCells, cut: Record<string, Record<string, never>>) => {

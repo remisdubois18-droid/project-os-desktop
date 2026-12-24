@@ -6,7 +6,7 @@ import { askConfirm } from '../../../components/confirm-dialog';
 import { Button, ErrorBanner } from '../../../components/ui';
 import type { Runner } from '../../../components/use-runner';
 import { NavigationContext } from '../../../shell/navigation';
-import { agoText } from '../team-texts';
+import { agoText, ofPerson } from '../team-texts';
 import { dropQuestion, joined, saidBy, valueText } from './review-texts';
 
 function Value({ value, tag, action }: { value: TeamReviewValue; tag: string | null; action: React.ReactNode }) {
@@ -78,7 +78,7 @@ function Entry({ entry: e, message, runner, locked }: { entry: TeamReviewEntry; 
               tag={null}
               action={
                 can('other') && (
-                  <Button size="sm" disabled={off} aria-label={`Prendre ${o.mine ? 'votre valeur' : `la valeur de ${o.memberName ?? 'l’autre personne'}`} : ${about}`} onClick={() => void settle({ kind: 'other', key: o.key }, `${about} : ${valueText(o.text).slice(0, 60)}`)}>
+                  <Button size="sm" disabled={off} aria-label={`Prendre ${o.mine ? 'votre valeur' : `la valeur ${o.memberName ? ofPerson(o.memberName) : 'de l’autre personne'}`} : ${about}`} onClick={() => void settle({ kind: 'other', key: o.key }, `${about} : ${valueText(o.text).slice(0, 60)}`)}>
                     Prendre celle-ci
                   </Button>
                 )

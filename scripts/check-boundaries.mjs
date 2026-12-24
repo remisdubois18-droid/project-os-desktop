@@ -165,6 +165,11 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/select.ts', names: ['classifyTables', 'orderByDependencies'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'ForeignKeyInfo'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },
+  // D-548 : une copie mise à part emporte ce que le fichier du projet emporterait, choisi par la même règle ; ses anciens fichiers partent par la liste
+  // de l'effacement, reprise après un arrêt.
+  { from: 'backend/modules/team/changes/set-aside.ts', to: 'backend/modules/projectfile/select.ts', names: ['planProject', 'PlannedTable'] },
+  { from: 'backend/modules/team/changes/set-aside.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'TableInfo'] },
+  { from: 'backend/modules/team/changes/set-aside.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
 ];
 // `--exceptions <fichier.json>` remplace la liste (essais du script seulement, sur un arbre témoin).
 const exceptionsArg = process.argv.indexOf('--exceptions');

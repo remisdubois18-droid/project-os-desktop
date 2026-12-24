@@ -1,7 +1,7 @@
 /** Services « membres et clés » d'un Espace de travail ouvert (D-533) : ce que les lots voisins et les gestionnaires emploient. */
 import type { TeamActiveView, TeamOverview } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
-import { teamScopeKey } from '../../../../core/contracts/team';
+import { teamScopeKey, type TeamAct } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
 import { TEAM_BASE_PROFILES } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
@@ -10,6 +10,8 @@ import { awayFromQueue } from '../../../shared/call-place';
 import type { ModuleContext } from '../../types';
 import { deviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity } from '../keys/identity';
+import { projectsLeft, releaseProjects } from '../rights/departure';
+import { isErased, sharedProjects } from '../rights/shared-projects';
 import { Entrance } from './entrance';
 import { instantOf, Membership } from './membership';
 import { lastSeenAt, teamCards, teamPort } from './ports';
@@ -71,6 +73,22 @@ function activeAdmins(state: TeamState): string[] {
 const founderOf = (membership: Membership): string | undefined => membership.ops().flatMap((op) => (op.sha256 === membership.self()!.root ? op.acts : [])).flatMap((act) => (act.kind === 'open' ? [act.member.id] : []))[0];
 const NO_ADMIN = 'C’est le dernier administrateur de l’équipe. Nommez d’abord un autre administrateur : sans lui, personne ne pourrait plus inviter ni retirer quelqu’un.';
 
+/** Pour chaque projet à rendre avec le retrait redit de cet ordinateur, un accès à redire dans le même lot (`TeamState.sharesToRestate`), tel qu'il sera. */
+function accessesToRestate(s: WorkspaceSession, membership: Membership, state: TeamState, removal: Extract<TeamAct, { kind: 'device-remove' }>): TeamAct[] {
+  const projects = state.sharesToRestate(removal.deviceId);
+  if (projects.length === 0) return [];
+  // Un accès sans destinataire rend les projets, à l'essai, sans rien changer à leurs accès.
+  const blank = projects.map((project): TeamAct => ({ kind: 'access-set', project, memberId: '', access: { kind: 'owner' }, cut: {} }));
+  const after = membership.stateFrom([...membership.ops(), { deviceId: membership.self()!.device_id, ...teamPort(s, 'log').draft(), sha256: 'à venir', acts: [removal, ...blank] }])!;
+  const back = new Set(after.listProjects().map(teamScopeKey));
+  const sharer = after.listDevices().find((d) => d.device.id === removal.deviceId)!.device.memberId;
+  const members = after.listMembers().filter((m) => !m.removed).sort((a, b) => Number(b.id === sharer) - Number(a.id === sharer));
+  return projects.flatMap((project) => {
+    const reader = back.has(teamScopeKey(project)) && members.find((m) => after.accessOf(project, m.id).kind !== 'none');
+    return reader ? [{ kind: 'access-set', project, memberId: reader.id, access: after.accessOf(project, reader.id), cut: {} }] : [];
+  });
+}
+
 /** Ce que la personne demande sur un membre : relu dans la transaction, puis écrit d'un seul lot. */
 export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { kind: 'admin'; memberId: string; admin: boolean } | { kind: 'remove'; memberId: string } | { kind: 'removeDevice'; deviceId: string }): void {
   const { membership, entrance } = teamMembersOf(s, ctx);
@@ -81,7 +99,7 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     // Deux ordinateurs qui se sont retirés l'un l'autre : un administrateur dit lequel est perdu, et l'autre revient.
     const rivals = change.kind === 'removeDevice' ? membership.rivals().flat() : [];
     // Écarté par un autre ordinateur de la même personne, qui a pu en dire n'importe quoi : en le retirant à son tour, un administrateur dit jusqu'où il a reçu
-    // son travail, et le rend. Jamais de lui-même : ce peut aussi être un ordinateur volé, écarté à raison.
+    // son travail, et le rend avec les projets partagés de là. Jamais de lui-même : ce peut aussi être un ordinateur volé, écarté à raison.
     const restated = change.kind === 'removeDevice' && rivals.every((d) => d.id !== change.deviceId) && state.isCutByOwn(change.deviceId);
     const outByOwn = restated ? state.listDevices().map((d) => d.device).filter((d) => d.memberId !== membership.self()!.member_id) : [];
     const device = change.kind === 'removeDevice' ? [...live, ...rivals, ...outByOwn].find((d) => d.id === change.deviceId) : undefined;
@@ -99,20 +117,26 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     if (change.kind === 'admin') {
       if (change.admin === member.admin) return;
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
-      membership.commit('team.setAdmin', [{ kind: 'member-admin', memberId: member.id, admin: change.admin, cut: {} }]);
-      entrance.tell(change.admin ? 'admin_add' : 'admin_remove', { name: member.name });
+      const { op } = membership.commit('team.setAdmin', [{ kind: 'member-admin', memberId: member.id, admin: change.admin, cut: {} }]);
+      entrance.tell(change.admin ? 'admin_add' : 'admin_remove', { name: member.name }, op);
     } else if (change.kind === 'remove') {
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
       // Partir, c'est retirer ses propres ordinateurs : un ordinateur volé ne doit pas pouvoir exclure la personne.
-      membership.commit('team.removeMember', leaving ? theirs.map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
-      entrance.tell('member_remove', { name: member.name });
+      const { op } = membership.commit('team.removeMember', leaving ? theirs.map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
+      entrance.tell('member_remove', { name: member.name }, op);
     } else {
       if (last && theirs.length === 1) {
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
       }
-      membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: change.deviceId, cut: restated ? membership.receivedFrom(change.deviceId) : {} }]);
-      entrance.tell('device_remove', { name: member.name, device: device!.label });
+      const cut = restated ? membership.cutInTime(change.deviceId) : {};
+      if (!cut) {
+        throw new PosError('CONFLICT', 'Rendre ce travail d’ici en effacerait une partie : cet ordinateur était en retard quand il a appris le retrait. Demandez à un autre administrateur. Rien n’a changé.', { reason: 'teamBehind' });
+      }
+      const removal = { kind: 'device-remove' as const, deviceId: change.deviceId, cut };
+      const { op } = membership.commit('team.removeDevice', restated ? [removal, ...accessesToRestate(s, membership, state, removal)] : [removal]);
+      entrance.tell('device_remove', { name: member.name, device: device!.label }, op);
     }
+    releaseProjects(s);
   });
   // Ce qu'un retrait doit citer (dernier lot de chaque ordinateur écarté) se complète au passage, d'après le transport.
   teamPort(s, 'places').soon();
@@ -131,7 +155,7 @@ export function overviewOf(s: WorkspaceSession, ctx: ModuleContext): TeamOvervie
   if (!state || standing === 'waiting') return { kind: 'joining', teamName: self.name, deviceLabel: self.device_label, controlWord: null, askedAt: self.since, refused: null };
   if (standing === 'out') {
     const toSettle = activeAdmins(state).length > 0 && membership.rivals().flat().some((d) => d.id === self.device_id);
-    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }) };
+    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }), ...projectsLeft(s) };
   }
   return activeView(s, state, self.team_id, self.member_id, self.device_id, membership, entrance);
 }
@@ -142,11 +166,9 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const members = state.listMembers().filter((m) => !m.removed);
   const devices = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
   const admin = members.some((m) => m.id === memberId && m.admin);
-  const shared = state.listProjects().map((project) => ({ project, access: new Map(members.map((m) => [m.id, state.accessOf(project, m.id)])) })).filter(({ access }) => admin || access.get(memberId)?.kind !== 'none');
-  const names = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects WHERE deleted_at IS NULL').map((p) => [p.id, p.name]));
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr');
-  // Un même projet partagé depuis deux ordinateurs : une seule ligne, la première.
-  const projects = [...new Map([...shared].sort((a, b) => (teamScopeKey(a.project) < teamScopeKey(b.project) ? 1 : -1)).map((p) => [p.project.id, p])).values()];
+  const projects = sharedProjects(s, state, membership.ops(), memberId);
+  const accesses = state.listProjects().filter((p) => !isErased(s, p) && (admin || state.accessOf(p, memberId).kind !== 'none')).flatMap((p) => members.map((m) => state.accessOf(p, m.id)));
   return {
     kind: 'active',
     id: teamId,
@@ -163,13 +185,8 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
       }))
       .sort(byName),
-    profiles: state.listProfiles().map((p) => ({ ...p, usedBy: shared.reduce((n, { access }) => n + [...access.values()].filter((a) => a.kind === 'profile' && a.profileId === p.id).length, 0) })).sort(byName),
-    projects: projects
-      .map(({ project, access }) => {
-        const inside = members.filter((m) => access.get(m.id)?.kind !== 'none');
-        return { id: project.id, name: names.get(project.id) ?? 'Projet pas encore reçu', here: names.has(project.id), ownerNames: inside.filter((m) => access.get(m.id)?.kind === 'owner').map((m) => m.name).sort((a, b) => a.localeCompare(b, 'fr')), memberCount: inside.length };
-      })
-      .sort(byName),
+    profiles: state.listProfiles().map((p) => ({ ...p, usedBy: accesses.filter((a) => a.kind === 'profile' && a.profileId === p.id).length })).sort(byName),
+    projects: projects.map((p) => p.view),
     invitations: entrance.invitations(),
     requests: entrance.requests(),
     conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label })) })) : [],

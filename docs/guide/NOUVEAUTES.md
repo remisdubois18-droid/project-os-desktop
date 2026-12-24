@@ -39,16 +39,31 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
   projets partagés et ce que chaque personne peut y faire.
-- Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
+- Équipe : un administrateur règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. La liste signale un
+  projet qui n’a plus de responsable, un projet à la corbeille, ou une autre copie déjà présente sur l’ordinateur.
+- Équipe : avant de quitter l’équipe ou d’en retirer quelqu’un, l’écran demande qui reprend les projets qui n’auraient plus de responsable.
+- Équipe : le Journal dit qui a partagé un projet, changé un accès ou un profil, ou arrêté un partage, et quand, même depuis un autre ordinateur.
+- Équipe, bouton « Prendre celle de l’équipe… » : votre copie reste à part, sous un autre nom, et le projet de l’équipe arrive à sa place.
+- Équipe, fenêtre « Accès » : chaque ligne dit ce que permet le profil choisi. Au moment de partager, « Toute l’équipe » règle toutes les lignes.
+- Équipe : un partage arrêté puis repris avec moins de droits relie de nouveau les copies. Ce qui dépasse vos droits va dans « À vérifier ».
+- Équipe : un projet qui ne vous est plus ouvert le dit et se retire de votre ordinateur. En quittant l’équipe, vous gardez la main sur vos projets.
+- Équipe : « Ses projets… », dans le menu d’une personne, montre à quoi elle a accès et lui ouvre plusieurs projets en une fois.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic. Les
   désaccords d’une même fiche sont réunis, et ce qui est seulement à lire est rangé à part, sous « Pour information ».
   Une fiche mise à la corbeille pendant que vous y travailliez vous est signalée.
+- Équipe : un avis en haut de l’écran dit qu’un collègue vous a ouvert un projet, ou a changé ou retiré votre accès. Un partage
+  arrêté ou un retrait de l’équipe s’annonce aussi. L’avis reste jusqu’à « C’est vu ».
+- Équipe : une heure fausse ou une version différente de Project OS se dit aussitôt, avec le nom de l’ordinateur et quoi faire.
+- Équipe : une personne en Lecture peut commenter un élément et répondre à une mention, sans rien changer d’autre au projet.
+- Équipe : le modèle de document choisi pour un livrable est désormais le même pour toutes les personnes de l’équipe.
 - Inviter dans l’équipe : écrivez simplement le nom de la personne. La fenêtre du code se ferme seule quand sa demande arrive.
 - Projets partagés : une pastille « Partagé » les signale. Un geste que vous n’avez pas le droit de faire ne se propose plus, et l’écran
   dit à qui demander. Quand tous vos projets sont partagés, « Mon travail » s’ouvre sur ce qui vous concerne. Un membre
   de l’équipe porte la pastille « Équipe » dans la liste des personnes, et sa fiche ne s’y retire plus par erreur. Beaucoup d’éléments confiés d’un coup font une seule ligne dans « Pour vous ».
+- Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
+- Équipe : quitter l’équipe se dit aux autres, même après une coupure. Si vous revenez, votre projet et vos saisies restent à l’écran.
 - Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
@@ -59,6 +74,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   combien de fiches ils ne comptent pas, et le tableau de bord imprimé porte l’avertissement.
 - Supprimer un projet partagé : la fenêtre dit chez qui il disparaîtra aussi, et ce que chacun perdrait à l’effacement. Un bouton
   arrête d’abord le partage, pour que chacun garde sa copie. Les durées de conservation n’effacent plus un projet partagé.
+- Un projet partagé avec l’équipe ne se donne plus aussi par un fichier : l’écran le dit et mène à la page « Équipe ». Un projet prêté ou
+  donné par un fichier ne se partage pas tant que le prêt est ouvert.
+- Sondages d’un projet partagé : l’écran dit, dès la création, où l’on vote et qui lira les réponses. Un sondage anonyme se vote sur un
+  seul ordinateur, celui qui l’ouvre. Le guide liste ce qui est commun à l’équipe et ce qui reste chez vous.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour

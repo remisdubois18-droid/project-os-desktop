@@ -57,6 +57,8 @@ export interface ProjectFolderAccess {
   hasFolder(projectId: string): boolean;
   /** Ces éléments vont être effacés pour de bon, dans la transaction de l'appelant : leurs versions sont encore dans la base. */
   versionsLeaving(projectId: string, itemIds: readonly string[]): void;
+  /** Ce poste quitte le projet, dans la transaction de l'appelant : il oublie ses dossiers sans rien y retirer, d'autres s'en servent peut-être. */
+  forgetProject(projectId: string): void;
   /** Refait le contrôle si le dernier est trop ancien ; `null` : ce projet n'a pas de dossier, rien à attendre. */
   ready(projectId: string): Promise<void> | null;
   /** Pour une page relue souvent : comme `ready`, mais n'attend presque pas un dossier qui ne répondait déjà pas. */

@@ -180,6 +180,34 @@ describe('rubrique et droit d’une ligne', () => {
     expect(judge(author({}), trace)).toBeNull();
     expect(judge(author({}), trace, row('insert', 'automation_runs', ['a'], { id: 'a', project_id: P }))).toEqual({ code: 'readOnly' });
   });
+  describe('commenter en Lecture', () => {
+    const lit = author({});
+    const ecrit = (item = 't1') => row('insert', 'card_comments', ['n'], { id: 'n', project_id: P, item_id: item, author_id: ME, created_by: 'Camille Martin', text: 'Vu' });
+    const trace = (item = 't1', kind: TeamValue = 'comment') => row('insert', 'events', ['e'], { id: 'e', project_id: P, actor_id: ME, entity_kind: kind, entity_id: item });
+    const change = (id: string, cells: Record<string, TeamValue>) => row('update', 'card_comments', [id], cells);
+    it('laisse écrire, corriger et retirer les siens, sur tout élément du projet', () => {
+      for (const qui of [lit, edits]) for (const item of ['t1', 'c1']) expect(judge(qui, ecrit(item), trace(item))).toBeNull();
+      expect(judge(lit, change('mine', { text: 'Revu', edited_at: 'd' }), trace())).toBeNull();
+      expect(judge(lit, change('mine', { text: '', deleted_at: 'd' }), trace())).toBeNull();
+    });
+    it('garde le commentaire d’un autre, et la suppression définitive', () => {
+      expect(judge(lit, change('theirs', { text: 'Refait' }), trace())).toEqual({ code: 'notYours' });
+      expect(judge(lit, row('delete', 'card_comments', ['mine']), trace())).toMatchObject({ code: 'right' });
+    });
+    it('ne laisse rien passer d’autre avec lui', () => {
+      expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { title: 'x' }))).toMatchObject({ code: 'right' });
+      expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { updated_at: 'x' }))).toMatchObject({ code: 'right' });
+      expect(judge(lit, ecrit(), trace(), row('insert', 'automation_runs', ['a'], { id: 'a', project_id: P }))).toEqual({ code: 'readOnly' });
+      for (const faux of [trace('t1', 'item'), trace(P, 'project'), trace('t1', 'document'), trace('r1')]) expect(judge(lit, ecrit(), faux)).toEqual({ code: 'readOnly' });
+      expect(judge(lit, trace())).toEqual({ code: 'readOnly' });
+      expect(judge(lit, trace('t1', 'document'))).toBeNull();
+      expect(judge(lit, ecrit('away'), trace('away'))).toMatchObject({ code: 'unexpected' });
+    });
+    it('attend avec une fiche que l’équipe n’a pas retenue', () => {
+      const sans: RightsFacts = { ...facts, seen: (table, key) => (table === 'items' ? null : facts.seen(table, key)) };
+      expect(judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows: [ecrit(), trace()] }, lit, sans)).toMatchObject({ code: 'right' });
+    });
+  });
   it('rattache un élément à une réunion avec le droit sur l’un des deux', () => {
     const link = row('insert', 'links', ['k'], { id: 'k', project_id: P, from_id: 'm1', to_id: 'r1' });
     expect(judge(author({ reunions: 'edit' }), link)).toBeNull();
