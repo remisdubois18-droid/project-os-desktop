@@ -55,6 +55,7 @@ export const FIELD_TYPES = [
   'enum', // une option parmi `options`
   'multienum', // plusieurs options parmi `options`
   'person', // v1 : nom libre ; deviendra une référence d'acteur avec UC-36
+  'people', // plusieurs noms de fiches de personnes (D-613) ; jamais le responsable
   'reference', // identifiant d'un objet du même projet, du type `refType`
   'url',
 ] as const;

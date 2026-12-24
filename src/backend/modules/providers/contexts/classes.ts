@@ -24,6 +24,7 @@ import { plannedSplitEntries, validateFinanceConfig } from '../../../../core/fin
 import { validateRisksConfig } from '../../../../core/risks/config';
 import { classNouns, DATA_CLASS_KEYS, dataClass, LONG_TEXT_MAX, PERSON_MAX, type DataClassKey } from '../../../../core/providers/data-classes';
 import { CONTEXT_MAX_CHARS, type ContextPack } from '../context-pack';
+import { isPersonField, namesIn } from '../../../../core/domain/fields';
 
 /** Valeur d'une classe portée par un élément : libellé du champ et valeur brute (neutralisée à l'ajout). */
 export interface ClassValue {
@@ -76,11 +77,10 @@ export function classValuesOf(method: MethodDefinition, typeKey: string, fields:
   const out: ClassValue[] = [];
   const amounts = amountFields(method, typeKey);
   for (const key of ['project.long-text', 'project.people'] as const) {
-    const wanted = key === 'project.long-text' ? 'longtext' : 'person';
     for (const f of type.fields) {
-      if (f.type !== wanted) continue;
-      const value = fields[f.key];
-      if (typeof value === 'string' && value.trim()) out.push({ key, label: f.label, value });
+      if (key === 'project.long-text' ? f.type !== 'longtext' : !isPersonField(f)) continue;
+      // Plusieurs personnes (D-613) : une valeur par nom, pour que chacun soit remplacé avant un envoi.
+      for (const value of namesIn(fields[f.key])) out.push({ key, label: f.label, value });
     }
   }
   for (const fieldKey of amounts.keys) {
