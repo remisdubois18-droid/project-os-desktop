@@ -1030,7 +1030,7 @@ plus de 200 signes aussi (il n'est jamais coupé). Échap ou « Annuler » ferme
 
 **Les trois champs.** Dans la fiche de la carte : **Responsable** (un seul nom libre), **Début** et **Échéance**, tous facultatifs. Ils
 se voient sur la carte, dans la fiche, dans la **Liste**, le **Calendrier** (la carte est placée à son échéance ; une carte qui n'a
-qu'un début n'y figure pas), le **Planning** (une barre du début à l'échéance) et dans les filtres du tableau (« Cette semaine », par
+qu'un début est à son début), le **Planning** (une barre du début à l'échéance) et dans les filtres du tableau (« Cette semaine », par
 personne).
 
 **Ce que l'échéance ne fait pas.** Elle est une information de la carte, rien de plus : elle **ne change ni l'avancement, ni aucun
@@ -1152,7 +1152,7 @@ répartition des cartes » la replie.
 
 **Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
 
-**Calendrier : plusieurs jours, jours non travaillés, absences.** Un élément qui a un début est une **barre**, du début à l'échéance ; la pastille à glisser est au bout, le jour de l'échéance. Les jours non travaillés de l'équipe sont grisés et un jour férié porte son nom. Les initiales entourées de pointillés, en haut d'une case, sont les responsables du projet qui ne travaillent pas ce jour-là.
+**Calendrier : plusieurs jours, jours non travaillés, absences.** Un élément qui a un début est une **barre**, du début à l'échéance ; la pastille à glisser est au bout, le jour de l'échéance. Sans échéance, l'élément est à son début. Un élément qui a des **sous-éléments** va du premier au dernier jour de ceux-ci, comme dans la frise et le Gantt, même si le filtre les cache. Les jours non travaillés de l'équipe sont grisés et un jour férié porte son nom. Les initiales entourées de pointillés, en haut d'une case, sont les responsables du projet qui ne travaillent pas ce jour-là.
 
 **Ajouter depuis le calendrier.** Passez sur un jour et cliquez sur **+** : tapez un titre, puis Entrée. L'élément est créé à cette date, avec un « Annuler ». Au clavier, le bouton + du jour courant s'atteint avec Tab.
 
@@ -1164,6 +1164,8 @@ Dans la vue **Calendrier**, une pastille se change de jour **à la souris** ou *
 - **Au clavier** : placez-vous sur la pastille, puis **Alt + flèche gauche / droite** la déplace d'un jour, **Alt + flèche haut / bas** d'une semaine (le même geste que pour déplacer une carte du Kanban). Le curseur reste sur la pastille à sa nouvelle place ; si la nouvelle date sort du mois ou de la semaine affichés, il va sur « Annuler » et la phrase le dit.
 
 **Quelle date change.** Celle que le calendrier montre : la date de l'élément (une réunion, une décision, un jalon), sinon son échéance. Elle prend **exactement** le jour choisi, même un jour qui n'est pas travaillé : la date n'est jamais déplacée par le logiciel, et la phrase le dit (« Le 13/03/2027 n’est pas un jour de travail (…) : la date est gardée telle quelle. »). Si l'élément a aussi une **date de début**, elle suit : sa **durée en jours de travail est gardée**, comptée sur les jours de la personne responsable de l'élément, sinon sur ceux de l'équipe (la phrase dit lesquels, comme dans le Gantt) ; si les jours de l'équipe ne se lisent pas depuis ce poste, la durée est gardée en jours du calendrier, et la phrase le dit.
+
+**Ce qui ne se glisse pas.** La pastille d'un élément qui a des sous-éléments : elle suit leurs dates, changez celles-ci. Celle d'un élément qui n'a qu'un début : changez-le dans le Gantt ou dans sa fiche. Une phrase le dit sous la grille.
 
 **Chaque changement** est enregistré dans l'élément (il figure à l'historique du projet), annoncé par une phrase lue par les lecteurs d'écran, et suivi d'un bouton **« Annuler »**, atteignable au clavier. « Annuler » remet la date d'avant, sauf si quelqu'un l'a changée entre-temps : il le dit et ne touche à rien. La Liste, le Planning et la fiche montrent la nouvelle date sous la même référence.
 
