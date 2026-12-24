@@ -6,7 +6,7 @@ import type { Item, Project } from '../../src/core/contracts/entities';
 import type { TeamCellRight, TeamProfileCells } from '../../src/core/team/profiles';
 import { TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { ANA, BO, BO_DEVICE, MY_DEVICE, scopeOf, TeamStory } from '../helpers/equipe-essai';
+import { ANA, BO, BO_DEVICE, DEVICE, MY_DEVICE, scopeOf, TeamStory } from '../helpers/equipe-essai';
 
 let env: TestEnv | undefined;
 afterEach(() => {
@@ -42,11 +42,12 @@ describe('profils', () => {
   });
   it('un profil qui sert ne se retire pas, et son changement cite ce qui était déjà reçu', async () => {
     const { app, project, team } = await world({ admin: true });
+    team.fromBo = 7;
     await app.call('team.saveProfile', { profileId: null, name: 'Budget', cells: { budget: 'edit' } });
     const profileId = team.state.listProfiles()[0]!.id;
     await app.call('team.shareProject', { projectId: project.id, access: [{ memberId: BO, access: { kind: 'profile', profileId } }] });
     await expect(app.call('team.removeProfile', { profileId })).rejects.toThrow('sert encore à un accès');
-    team.received = 9;
+    team.fromBo = 9;
     await app.call('team.saveProfile', { profileId, name: 'Budget', cells: {} });
     const scope = scopeOf(project.id, MY_DEVICE);
     const at = (seq: number) => team.state.judge({ deviceId: BO_DEVICE, seq, scope, teamSeen: Object.fromEntries(team.ops.map((o) => [o.deviceId, team.ops.filter((x) => x.deviceId === o.deviceId).length])) });
@@ -84,6 +85,17 @@ describe('partage et accès', () => {
     await app.call('team.setAccess', { projectId: project.id, memberId: BO, access: { kind: 'owner' } });
     expect(accessOf(await leave(), team.me)).toEqual({ kind: 'none' });
   });
+  it('un collègue qui partage sa copie sans rien ouvrir à la personne ne limite pas le projet qu’elle tient', async () => {
+    const { app, project, team } = await world();
+    team.shareFromAna(project.id, { kind: 'none' });
+    expect((await app.call('projects.get', { id: project.id })).project.teamRights).toBeUndefined();
+    expect(await app.call('team.shareProject', { projectId: project.id, access: [] })).toMatchObject({ shared: true, canNameOwners: true });
+    // Un accès donné puis retiré, lui, laisse le projet en lecture.
+    const other = await app.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' });
+    team.shareFromAna(other.id, { kind: 'owner' });
+    team.write(DEVICE, [{ kind: 'access-set', project: scopeOf(other.id, DEVICE), memberId: team.me, access: { kind: 'none' }, cut: {} }]);
+    expect((await app.call('projects.get', { id: other.id })).project.teamRights).toMatchObject({ owner: false, rights: { taches: 'read' } });
+  });
   it('un projet partagé une seconde fois ne rouvre pas ses anciens accès', async () => {
     const { app, project, team } = await world();
     const profileId = team.profile('Budget', { budget: 'edit' });
@@ -94,7 +106,7 @@ describe('partage et accès', () => {
   });
   it('un responsable nommé règle les accès, mais ne nomme personne et n’arrête pas le partage', async () => {
     const { app, project, team } = await world();
-    team.share(project.id, 'owner');
+    team.shareFromAna(project.id, { kind: 'owner' });
     const profileId = team.profile('Budget', { budget: 'edit' });
     expect(await app.call('team.project', { projectId: project.id })).toMatchObject({ canManage: true, canNameOwners: false });
     await app.call('team.setAccess', { projectId: project.id, memberId: BO, access: { kind: 'profile', profileId } });
@@ -138,7 +150,6 @@ describe('refus avant l’enregistrement', () => {
     const item = (await w.app.call('items.create', { projectId: w.project.id, typeKey: 'action', title: 'Trier les cartons', fields: {} })) as Item;
     const other = (await w.app.call('items.create', { projectId: w.project.id, typeKey: 'action', title: 'Louer un camion', fields: {} })) as Item;
     w.team.share(w.project.id, cells);
-    w.team.guard();
     return { ...w, item, other, titles: async () => (await w.app.call('items.list', { projectId: w.project.id })).filter((i) => !i.deletedAt).map((i) => i.title).sort() };
   };
   const RIGHT = /Modification|Suppression/;

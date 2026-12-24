@@ -19,4 +19,13 @@ export interface ProjectEraseOptions {
 export interface TrashPort {
   /** Efface un projet **clôturé ou archivé** ; tout ou rien. Refusé pour un projet en cours, un projet prêté, ou pendant un lot. */
   eraseClosedProject(projectId: string, options: ProjectEraseOptions): ProjectPurgeResult;
+  /**
+   * Effacements décidés sur un autre ordinateur de l'équipe (D-532), dans la transaction ouverte de l'appelant. Les fichiers sont seulement notés :
+   * `removeNotedFiles` les retire une fois la transaction validée.
+   */
+  lift(): () => void;
+  eraseReceivedProject(projectId: string, purgeId: string): void;
+  /** Ce que les modules gardent pour ces objets, dont les données propres au poste. Protections levées (`lift`) exigées. */
+  dropReceived(kind: 'item' | 'survey', projectId: string, purgeId: string, ids: readonly string[]): void;
+  removeNotedFiles(): void;
 }

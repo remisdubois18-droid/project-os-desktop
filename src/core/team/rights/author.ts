@@ -14,7 +14,7 @@ export function lotAuthor(team: TeamState, ref: TeamOpRef): AuthorVerdict {
   if (ref.scope.kind === 'team') for (const [key, access] of team.projectsAt(ref)) projects.set(key, projectRight(access));
   else if (ref.scope.kind !== 'admins' && verdict.access !== null) projects.set(projectKey(ref.scope), projectRight(verdict.access));
   const mine = memberNameKey(member.name);
-  const otherNames = new Set(members.filter((m) => m.id !== member.id).map((m) => memberNameKey(m.name)).filter((name) => name !== mine));
+  const otherNames = new Set(team.membersKnownBy(ref).filter((m) => m.id !== member.id).map((m) => memberNameKey(m.name)).filter((name) => name !== mine));
   return { ok: true, author: { otherNames, memberId: member.id, personId: member.personId, name: member.name, admin: verdict.admin, projects } };
 }
 

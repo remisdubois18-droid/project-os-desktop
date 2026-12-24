@@ -97,6 +97,14 @@ export function extendEventChain(db: Db, writtenAfter?: number): number {
   }
 }
 
+/** Des lignes du Journal reçues d'une équipe ont été retirées, leur lot refusé après coup (D-532) : la chaîne se refait à partir de `from`. */
+export function rebuildEventChain(db: Db, from: number): void {
+  if (!hasEventChain(db)) return;
+  db.run('DELETE FROM event_chain WHERE seq >= ?', from);
+  extendEventChain(db, from - 1);
+  forgetChainCheck(db);
+}
+
 export interface ChainCheck {
   /** Lignes du Journal dont le maillon est présent et juste. */
   chained: number;

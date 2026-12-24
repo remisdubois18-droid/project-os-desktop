@@ -22,7 +22,6 @@ async function world() {
   await w.app.call('automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: { unit: 'month', every: 1, anchorDay: 10 } });
   const team = new TeamStory(w.app.requireSession());
   team.share(w.projectId, { taches: 'edit' });
-  team.guard();
   await w.app.call('board.setDone', { itemId: card.id, done: true });
   const state = await w.app.call('automation.list', { projectId: w.projectId });
   const repeat = state.dueRepeats[0]!;

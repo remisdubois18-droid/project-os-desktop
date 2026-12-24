@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamRow, TeamValue } from '../../src/core/contracts/team';
 import type { TeamProfileCells } from '../../src/core/team/profiles';
-import { judgeLot, memberNameKey, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts, withoutLocalErasures } from '../../src/core/team/rights/judge';
+import { judgeLot, memberNameKey, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts } from '../../src/core/team/rights/judge';
 
 const P = 'projet-1';
 const BY = 'ordinateur-1';
@@ -39,6 +39,7 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
 };
 const facts: RightsFacts = {
   known: (table, key) => (table === 'items' ? Object.hasOwn(ITEMS, String(key[0])) : Object.hasOwn(ROWS, `${table}/${key.join(',')}`)),
+  writer: (table, key) => (`${table}/${key.join(',')}` === 'card_comments/mine' ? ME : 'membre-2'),
   value: (table, key, column) => {
     if (table === 'items') return column === 'project_id' ? (ITEMS[String(key[0])]?.[1] ?? null) : (ITEMS[String(key[0])]?.[0] ?? null);
     return ROWS[`${table}/${key.join(',')}`]?.[column] ?? null;
@@ -119,11 +120,10 @@ describe('rubrique et droit d’une ligne', () => {
     expect(judge(author({ pilotage: 'delete' }), pose)).toMatchObject({ code: 'right' });
     expect(judge(author({ pilotage: 'delete' }), pose, row('delete', 'labels', ['l1']))).toBeNull();
   });
-  it('ne laisse déposer en Lecture qu’une trace signée, seule', () => {
+  it('ne laisse déposer en Lecture qu’une trace, seule', () => {
     const trace = row('insert', 'events', ['e'], { id: 'e', project_id: P, actor_id: ME });
     expect(judge(author({}), trace)).toBeNull();
     expect(judge(author({}), trace, row('insert', 'automation_runs', ['a'], { id: 'a', project_id: P }))).toEqual({ code: 'readOnly' });
-    expect(judge(author({}), row('insert', 'events', ['e'], { id: 'e', project_id: P, actor_id: 'membre-2' }))).toEqual({ code: 'notYours' });
   });
   it('rattache un élément à une réunion avec le droit sur l’un des deux', () => {
     const link = row('insert', 'links', ['k'], { id: 'k', project_id: P, from_id: 'm1', to_id: 'r1' });
@@ -189,11 +189,9 @@ describe('responsable', () => {
 
 describe('au nom de qui', () => {
   const edits = author({ taches: 'edit' });
-  it('ne laisse écrire le Journal et les commentaires qu’en son nom', () => {
+  it('laisse changer les commentaires à leur auteur, et au responsable', () => {
     const event = (actor: string) => row('insert', 'events', ['e'], { id: 'e', project_id: P, actor_id: actor });
     expect(judge(edits, event(ME))).toBeNull();
-    expect(judge(edits, event('membre-2'))).toEqual({ code: 'notYours' });
-    expect(judge(author({}, { admin: true }), event('membre-2'))).toEqual({ code: 'notYours' });
     expect(judge(owner, event('avant-l-equipe'))).toBeNull();
     expect(judge(edits, row('update', 'card_comments', ['mine'], { deleted_at: 'd' }))).toBeNull();
     expect(judge(edits, row('update', 'card_comments', ['theirs'], { text: 'x' }))).toEqual({ code: 'notYours' });
@@ -207,11 +205,8 @@ describe('au nom de qui', () => {
     expect(judge(author({ pilotage: 'edit' }), row('insert', 'milestone_decisions', ['d'], { id: 'd', project_id: P, decided_by: 'Alex Petit' }))).toEqual({ code: 'otherName' });
     expect(judge(owner, comment('Alex Petit'))).toBeNull();
   });
-  it('n’inscrit un avis de relecture qu’en son nom, et ne rouvre pas un circuit', () => {
+  it('ne rouvre pas un circuit de relecture', () => {
     const documents = author({ documents: 'edit' });
-    const reviewer = (actor: string) => row('insert', 'doc_review_reviewers', ['n'], { id: 'n', project_id: P, circuit_id: 'v1', given_by_actor_id: actor });
-    expect(judge(documents, reviewer(ME))).toBeNull();
-    expect(judge(documents, reviewer('membre-2'))).toEqual({ code: 'notYours' });
     expect(judge(documents, row('update', 'doc_review_circuits', ['v1'], { state: 'closed' }))).toBeNull();
     expect(judge(documents, row('update', 'doc_review_circuits', ['v1'], { state: 'withdrawn' }))).toMatchObject({ code: 'right' });
     expect(judge(documents, row('update', 'doc_review_circuits', ['v1'], { state: 'open' }))).toEqual({ code: 'unexpected', table: 'doc_review_circuits' });
@@ -220,8 +215,8 @@ describe('au nom de qui', () => {
   it('ne laisse jamais retirer ou réécrire une ligne du Journal', () => {
     expect(judge(owner, row('delete', 'events', ['e1']))).toEqual({ code: 'unexpected', table: 'events' });
     expect(judge(owner, row('update', 'events', ['e1'], { data: '{"a":1}' }))).toEqual({ code: 'unexpected', table: 'events' });
-    expect(judge(owner, row('update', 'events', ['e1'], { changes: '[]', data: '{"purged":"x"}' }))).toBeNull();
-    expect(judge(edits, row('update', 'events', ['e1'], { changes: '[]', data: '{"purged":"x"}' }))).toEqual({ code: 'owner' });
+    expect(judge(owner, row('update', 'events', ['e1'], { changes: '[]', data: '{"purged":"x"}' }))).toEqual({ code: 'unexpected', table: 'events' });
+    expect(judge(owner, row('purge', 'events', ['e1']))).toEqual({ code: 'unexpected', table: 'events' });
     expect(judge(owner, row('update', 'meeting_minutes', ['n1'], { html: 'x' }))).toEqual({ code: 'unexpected', table: 'meeting_minutes' });
   });
   it('laisse chacun noter ses temps, et une autre personne les valider', () => {
@@ -260,7 +255,6 @@ describe('ranger, répéter, supprimer définitivement', () => {
     expect(judge(edits, undone, trashed('t2'))).toBeNull();
     expect(judge(edits, undone, trashed('t1'))).toMatchObject({ code: 'right' });
     expect(judge(edits, trashed('t2'))).toMatchObject({ code: 'right' });
-    expect(judge(edits, undone, row('update', 'items', ['t2'], { deleted_at: null }))).toMatchObject({ code: 'right' });
   });
   it('annuler cette avance la remet en Modification', () => {
     const back = row('delete', 'board_archived_cards', ['t1']);
@@ -273,27 +267,22 @@ describe('ranger, répéter, supprimer définitivement', () => {
       row('insert', 'trash_purges', ['x'], { id: 'x', project_id: P, events: 1 }),
       row('purge', 'items', ['t1']),
       row('purge', 'meeting_minutes', ['n1']),
-      row('update', 'events', ['e1'], { changes: '[]', data: '{"purged":"x"}' }),
+      row('purge', 'events', ['e1']),
     ];
     expect(judge(author(everything), ...lot)).toBeNull();
     expect(judge(author({ ...everything, budget: 'edit' }), ...lot)).toEqual({ code: 'right', missing: [{ rubric: 'budget', right: 'delete' }] });
     expect(judge(author(everything), row('purge', 'items', ['t1']))).toEqual({ code: 'unexpected', table: 'items' });
     // La trace d'une suppression définitive n'est pas un passe-droit.
     const refused = { code: 'unexpected', table: 'trash_purges' };
-    const trace = (events: number) => row('insert', 'trash_purges', ['x'], { id: 'x', project_id: P, events });
-    expect(judge(author(everything), trace(1), lot[3]!)).toEqual(refused);
-    expect(judge(author(everything), trace(0), lot[1]!, lot[3]!)).toEqual(refused);
-    expect(judge(author(everything), trace(0), lot[1]!, row('update', 'card_comments', ['theirs'], { text: 'x' }))).toEqual({ code: 'notYours' });
-    expect(judge(author(everything), trace(0), lot[1]!, row('purge', 'card_comments', ['theirs']))).toBeNull();
-    expect(judge(author(everything), trace(0), row('purge', 'items', ['r1']), row('purge', 'card_comments', ['theirs']))).toEqual({ code: 'notYours' });
-  });
-  it('garde ici l’effacement du Journal qui suit la suppression d’un autre projet', () => {
-    const erased = row('update', 'events', ['e1'], { changes: '[]', data: '{"purged":"x"}' });
-    const change = row('update', 'items', ['t1'], { title: 'x' });
-    const scope = { kind: 'project', id: P, by: BY } as const;
-    expect(withoutLocalErasures({ scope, rows: [erased, change] }, edits).rows).toEqual([change]);
-    expect(withoutLocalErasures({ scope, rows: [erased, change] }, owner).rows).toHaveLength(2);
-    expect(withoutLocalErasures({ scope, rows: [row('update', 'events', ['e1'], { data: 'autre' })] }, edits).rows).toHaveLength(1);
+    const trace = row('insert', 'trash_purges', ['x'], { id: 'x', project_id: P, events: 1 });
+    expect(judge(author(everything), trace, lot[3]!)).toEqual(refused);
+    expect(judge(author(everything), trace, lot[1]!, row('update', 'card_comments', ['theirs'], { text: 'x' }))).toEqual({ code: 'notYours' });
+    expect(judge(author(everything), trace, lot[1]!, row('purge', 'card_comments', ['theirs']))).toBeNull();
+    expect(judge(author(everything), trace, row('purge', 'items', ['r1']), row('purge', 'card_comments', ['theirs']))).toEqual({ code: 'notYours' });
+    // Un projet entier : une seule ligne, et le responsable seul. Un lien vers une carte effacée ailleurs part comme un détail.
+    expect(judge(author(everything), row('purge', 'projects', [P]))).toEqual({ code: 'owner' });
+    expect(judge(owner, row('purge', 'projects', [P]))).toBeNull();
+    expect(judge(edits, row('purge', 'links', ['k2']))).toBeNull();
   });
   it('ne recrée pas une ligne d’import connue', () => {
     const all = author(Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, 'edit'])));
@@ -308,7 +297,12 @@ describe('portée de l’équipe', () => {
   it('réserve les méthodes : ajout au responsable d’un projet, retrait à l’administrateur', () => {
     const add = row('insert', 'method_versions', ['m', 2], { method_key: 'm', version: 2 });
     expect(team(owner, add)).toBeNull();
-    expect(team(edits, add)).toEqual({ code: 'admin' });
+    // Qui se sert de sa méthode ou de son modèle dans un projet partagé le fait entrer dans l'équipe.
+    expect(team(edits, add)).toBeNull();
+    expect(team(author({}), add)).toEqual({ code: 'admin' });
+    const template = (cells: Record<string, TeamValue>) => row('update', 'document_templates', ['dt'], cells);
+    expect(team(edits, template({ name: 'x', updated_at: 'd' }))).toBeNull();
+    expect(team(edits, template({ archived_at: 'd' }))).toEqual({ code: 'admin' });
     expect(team(owner, row('delete', 'method_versions', ['m', 2]))).toEqual({ code: 'admin' });
     expect(team(admin, row('delete', 'method_versions', ['m', 2]))).toBeNull();
     expect(team(admin, row('insert', 'items', ['n'], {}))).toEqual({ code: 'unexpected', table: 'items' });

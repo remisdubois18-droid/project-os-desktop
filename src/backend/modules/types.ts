@@ -219,6 +219,8 @@ export interface BackendModule {
   id: string;
   migrations: Migration[];
   createHandlers?(ctx: ModuleContext): HandlerTable;
+  /** Appelé avant tous les `onSessionOpen` : le mode équipe relève aussi ce que les modules écrivent à l'ouverture (D-532). */
+  onSessionStart?(session: WorkspaceSession, modules: readonly BackendModule[]): void;
   /** Appelé après ouverture ou création d'un espace (installation de données par défaut…). */
   onSessionOpen?(session: WorkspaceSession): void;
   /**

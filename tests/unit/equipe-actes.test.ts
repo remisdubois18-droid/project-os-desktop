@@ -183,10 +183,23 @@ describe('ordinateur volé', () => {
       expect(state.listDevices().some((d) => d.device.id === 'd-evil' && !d.removed)).toBe(false);
       expect(out(s)).toEqual(aware ? ['d-bo'] : ['d-bo', 'd-bo2']);
       // Un administrateur retire l'ordinateur volé : tout ce que le voleur a fait ensuite tombe, le travail écarté revient.
-      s.write('d-ana', [{ kind: 'device-remove', deviceId: 'd-bo', cut: {} }]);
+      const settle: TeamAct = { kind: 'device-remove', deviceId: 'd-bo', cut: {} };
+      s.write('d-ana', [settle]);
       expect(out(s)).toEqual(['d-bo']);
+      // Même s'il avait déjà reçu les actes du voleur.
+      s.ops.pop();
+      s.sync('d-ana');
+      s.write('d-ana', [settle]);
+      expect(out(s)).toEqual(['d-bo']);
+      expect(s.state().listDevices().map((d) => d.device.id)).not.toContain('d-evil');
       expect(s.judge('d-bo2', 5, share('p', 'd-bo2')).ok).toBe(true);
     }
+  });
+  it('un ordinateur qui s’est retiré lui-même ne retire plus les autres', () => {
+    const s = stolen();
+    s.write('d-bo', [{ kind: 'device-remove', deviceId: 'd-bo', cut: {} }]);
+    s.write('d-bo', [{ kind: 'device-remove', deviceId: 'd-bo2', cut: {} }]);
+    expect(out(s)).toEqual(['d-bo']);
   });
   it('personne ne se démet ni ne se retire lui-même comme membre : un voleur le ferait', () => {
     const s = stolen();
@@ -394,6 +407,18 @@ describe('double', () => {
     expect(names(s.state(other))).toEqual(['ana*', 'bo-']);
     expect(s.state(other).wantedVersions({ kind: 'team' })).toEqual([{ deviceId: 'd-bo', seq: 1, sha256: 'd-bo-1' }]);
     expect(() => s.state([...s.ops, other.find((op) => op.sha256 === 'autre')!])).toThrow(/Deux versions/);
+  });
+  it('qui écrit deux versions ne choisit pas la bonne avec son second ordinateur', () => {
+    const s = new Story().join('d-ana', 'bo', true);
+    s.write('d-ana', [{ kind: 'device-add', device: device('d-bo2', 'ana') }]);
+    s.write('d-bo', [{ kind: 'device-add', device: device('d-bo3', 'bo') }]);
+    s.write('d-bo', [{ kind: 'member-add', member: member('cy') }]);
+    s.sync('d-ana', 'd-bo3');
+    const b = s.write('d-bo3', [{ kind: 'device-remove', deviceId: 'd-bo', cut: {} }]);
+    b.seen = { ...b.seen, 'd-bo': { seq: 2, sha256: 'autre' } };
+    s.write('d-ana', [{ kind: 'member-admin', memberId: 'bo', admin: false, cut: {} }, { kind: 'device-forked', first: teamSeal('x', 2), second: teamSeal('y', 2) }]);
+    expect(s.state().wantedVersions({ kind: 'team' })).toEqual([{ deviceId: 'd-bo', seq: 2, sha256: 'd-bo-2' }]);
+    expect(names(s.state())).toEqual(['ana*', 'bo', 'cy']);
   });
   it('un administrateur démis n’efface pas non plus son passé', () => {
     const s = new Story().join('d-ana', 'bo', true);
