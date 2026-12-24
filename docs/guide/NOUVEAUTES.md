@@ -39,13 +39,20 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - « Exporter… » écrit les risques, les décisions, les changements ou les livrables d’un projet en PDF ou en Excel.
 - Gantt : un tableau à gauche des barres, à changer d’un clic. Titre, personne, début, fin, durée et avancement sont à la
   hauteur de chaque barre, et une ligne en bas ajoute une tâche. Ce qui est bloqué est en rouge, ce qui est en retard en jaune.
+- Gantt, corrections : une tâche déplacée garde sa durée, même depuis un jour chômé. Le recalcul écrit exactement les dates
+  montrées. Une tâche commencée ne bouge plus toute seule, et un lien posé sur un groupe vaut pour ses sous-tâches.
+- Gantt au clavier : tout le tableau se parcourt et se corrige sans souris. Un élément terminé est montré à 100 %.
 - Dates imposées : dans la fiche d’une tâche, dites qu’elle ne peut pas commencer avant une date, ou qu’elle doit finir au
-  plus tard à une autre. Une date limite prévient sans rien bloquer. « Pourquoi cette date ? » dit ce qui retient la tâche.
+  plus tard à une autre. Une date limite prévient sans rien bloquer. « Pourquoi cette date ? » dit ce qui retient la tâche,
+  même dans un autre projet. Un geste qui dépasse une de ces dates le signale, dans tous les affichages.
 - Plan de l’équipe : dans le Planning, le bouton « Équipe » montre une ligne par personne, avec ses tâches, ses absences et
-  ses jours pris. Glissez une tâche d’une personne à l’autre pour la lui donner.
+  ses jours pris. Glissez une tâche d’une personne à l’autre pour la lui donner. Les jours pris ailleurs sont les mêmes partout.
 - Calendrier : une tâche de plusieurs jours est une barre, du début à la fin. Les jours fériés portent leur nom, les absences
-  se voient, un « + » dans une case ajoute une tâche, et « Liste » donne le mois ligne par ligne.
+  se voient, un « + » dans une case ajoute une tâche, et « Liste » donne le mois ligne par ligne. Une tâche a les mêmes dates
+  dans le Calendrier, la Frise et le Gantt.
 - Échange avec Microsoft Project : les contraintes de date et les dates limites partent et reviennent avec le planning.
+  L’import reconnaît les fins et les responsables. Un aller et retour ne crée pas de doublon, et « Annuler » remet l’avancement d’avant.
+- Export d’une vue : le début, l’échéance et le responsable y sont écrits. Dans la frise en PDF, un jalon est un losange.
 - Agenda dans les deux sens : un projet et un agenda (Nextcloud, Outlook, Google…) s’échangent leurs dates. Vous voyez chaque
   changement avant de l’accepter, et vous tranchez quand les deux côtés ont changé. Outlook demande l’accord du service informatique.
 - Nouveaux outils à relier : Jira Data Center, Azure DevOps en ligne, Asana et Todoist. GLPI 11 se relie aussi par sa page de

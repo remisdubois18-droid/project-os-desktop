@@ -11,12 +11,13 @@
  * - ses successeurs suivent la règle de GANTT-LIENS : `planSuccessorShift` (`core/domain/successor-shift.ts`), importé tel quel, **appelé en boucle**
  *   sur chaque élément concerné repoussé (le plan ne prend qu'une tâche bougée) ; un élément atteint plusieurs fois prend **le plus grand
  *   repoussement** (chaque plan respecte ses liens et un écart de lien croît avec le repoussement du successeur : le plus grand les respecte tous) ;
- *   aucun second calcul de décalage (CH-12) : le décalage d'un élément concerné est `shifted` (`successor-shift.ts`, sur `shiftWorkdays`) ;
+ *   aucun second calcul de décalage (CH-12) : le décalage d'un élément concerné est `shifted` (`link-timing.ts`) ;
  * - **borne de `SHIFT_MAX` (200) éléments repoussés sur le total du report** : au-delà, aucun plan, rien n'est écrit ;
  * - dépendances en boucle : refus (règle de GANTT-LIENS) ; jours de l'équipe non lus : aucun repoussement ;
  * - les jalons d'étape (`phases.overview`) ne sont pas des éléments : jamais déplacés (question 3 au propriétaire).
  */
-import { planSuccessorShift, shifted, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
+import { shifted } from '../domain/link-timing';
+import { planSuccessorShift, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
 import type { FieldValue } from '../contracts/entities';
 import { countWorkdays, type WorkCalendar } from '../domain/workdays';
 import type { ChangeStatus, ImpactValue } from './impacts';
@@ -79,7 +80,7 @@ export function reportDays(approved: boolean, delay: ImpactValue): { ok: true; d
 
 /**
  * Dates d'un élément concerné repoussé de `n` jours de travail de `cal` (jalon : d'un bloc, à sa date) ; `null` hors de 2000 à 2999. Le décalage est
- * `shifted` de GANTT-LIENS (`successor-shift.ts`, aide commune, CH-12, BAO-15 demande 5) ; seule la remise en ordre de deux dates inversées est ici.
+ * `shifted` (`link-timing.ts`, aide commune, CH-12, BAO-15 demande 5) ; seule la remise en ordre de deux dates inversées est ici.
  */
 function pushed(cal: WorkCalendar, t: ShiftTask & { start: string; end: string }, n: number): { start: string; end: string } | null {
   const [s, e] = t.start <= t.end ? [t.start, t.end] : [t.end, t.start];

@@ -8,7 +8,7 @@
  * (`workloadDaysResolver` : calendrier de chaque ressource et capacité d'une période réduite des jours non travaillés). Rien n'est recompté autrement :
  * - une période d'une ressource est en surcharge quand sa charge dépasse sa capacité (celle de la cellule quand elle est réduite, sinon la capacité
  *   saisie), exactement comme dans la charge ;
- * - repousser un élément de `k` jours de travail décale son début et sa fin de `k` jours de **son** calendrier (`shiftWorkdays`, la durée en jours de
+ * - repousser un élément de `k` jours de travail avance son début de `k` jours de **son** calendrier (`shifted`, la durée en jours de
  *   travail est gardée) ; sa charge est répartie de nouveau par `distributeLoadDetailed` avec le calendrier de chaque ressource qui la porte (BAO-5 :
  *   chaque part sous sa personne) ;
  * - les tâches qui suivent sont repoussées par le plan de GANTT-LIENS (`planSuccessorShift`), jamais par un second calcul ;
@@ -30,7 +30,7 @@ import type { MethodDefinition, StateCategory } from '../contracts/method';
 import type { WorkloadConfig, WorkloadPeriod, WorkloadPeriodKind, WorkloadSummary } from '../contracts/api/finance';
 import { criticalPath } from '../domain/critical-path';
 import { isIsoDate } from '../domain/dates';
-import { shiftWorkdays } from '../domain/link-timing';
+import { shifted } from '../domain/link-timing';
 import { planSuccessorShift, type ShiftLink } from '../domain/successor-shift';
 import type { WorkCalendar } from '../domain/workdays';
 import { roundAmount } from '../finance/format';
@@ -317,9 +317,9 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   const trial = (id: string, k: number, target: { resource: string; period: string }, allowed: ReadonlySet<LevelMargin>): Trial | 'stop' | null => {
     const cur = dates.get(id)!;
     const cal = calOf(id);
-    const start = shiftWorkdays(cal, cur.start, k);
-    const end = shiftWorkdays(cal, cur.end, k);
-    if (start === null || end === null) return 'stop';
+    const next = shifted(cal, { ...cur, milestone: taskById.get(id)!.milestone }, k);
+    if (next === null) return 'stop';
+    const { start, end } = next;
     if (constraintBreach(taskById.get(id)?.constraint ?? null, { start, end }, cal) === 'late') return 'stop';
     const plan = planSuccessorShift({
       moved: { id, start, end },

@@ -101,7 +101,7 @@ export interface GanttModel {
    * GANTT-LIENS : entrée du plan de repoussement — tous les éléments du Planning (annulés compris, avec leur catégorie : le plan ne déplace ni un
    * terminé ni un annulé), leur période (`planningSpan`) et s'ils sont des jalons.
    */
-  planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null; constraint?: TaskConstraint }[];
+  planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null; started: boolean; constraint?: TaskConstraint }[];
   /** Éléments qui ont des sous-éléments dans le Planning (tâches récapitulatives : jamais déplacées par le recalcul, D-323). */
   parentIds: ReadonlySet<string>;
 }
@@ -248,7 +248,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   const cpmTasks: GanttModel['cpmTasks'] = [];
   for (const item of a.viewItems) {
     const span0 = planningSpan(a.def, item);
-    planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state), // Un parent suit ses sous-éléments : sa contrainte, posée avant qu'il en ait, n'agit plus.
+    planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state), started: !!item.actualStart, // Un parent suit ses sous-éléments : sa contrainte, posée avant qu'il en ait, n'agit plus.
       ...(item.constraintType && !tree.byId.get(item.id)?.children.length ? { constraint: schedulingOf(item).constraint! } : {}) });
     if (stateCategory(a.def, item.typeKey, item.state) === 'cancelled') {
       cancelled.add(item.id);
@@ -283,24 +283,27 @@ function keysOf(def: MethodDefinition, item: Item) {
 }
 
 /**
- * Déplacer toute la barre : chaque date réellement écrite est décalée par `shift` (jours de travail au clavier, jours du calendrier à la souris) ; une
- * date absente reste absente. `shift` rend `null` hors bornes.
+ * Donner à l'élément la période `to` : son début va sur la clé de début, sa fin sur la clé de fin, jamais d'après l'ancienne valeur (début et fin
+ * peuvent être le même jour). Une date absente reste absente ; deux dates écrites à l'envers le restent. `to` nul : hors bornes.
  */
-export function planMove(def: MethodDefinition, item: Item, shift: (iso: string) => string | null): DatePlan {
+export function planSpan(def: MethodDefinition, item: Item, to: { start: string; end: string } | null): DatePlan {
   const { startKey, endKey, realStart, realEnd } = keysOf(def, item);
+  if (realStart === null && realEnd === null) return { ok: false, why: NO_DATE_ROLE };
+  if (to === null) return { ok: false, why: 'date hors de 2000 à 2999' };
+  const reversed = realStart !== null && realEnd !== null && realStart > realEnd;
   const fields: Record<string, string> = {};
   const before: Record<string, string | null> = {};
-  for (const [key, value] of [[startKey, realStart], [endKey, realEnd]] as const) {
-    if (!key || value === null) continue;
-    const next = shift(value);
-    if (next === null) return { ok: false, why: 'date hors de 2000 à 2999' };
-    fields[key] = next;
-    before[key] = value;
+  if (startKey && realStart !== null) {
+    fields[startKey] = reversed ? to.end : to.start;
+    before[startKey] = realStart;
   }
-  if (Object.keys(fields).length === 0) return { ok: false, why: NO_DATE_ROLE };
-  const s = (startKey && fields[startKey]) ?? (endKey && fields[endKey])!;
-  const e = (endKey && fields[endKey]) ?? s;
-  return { ok: true, fields, before, start: s <= e ? s : e, end: s <= e ? e : s };
+  if (endKey && realEnd !== null) {
+    fields[endKey] = reversed ? to.start : to.end;
+    before[endKey] = realEnd;
+  }
+  // Une seule date écrite : la période se réduit à elle.
+  const one = realEnd === null ? to.start : realStart === null ? to.end : null;
+  return { ok: true, fields, before, start: one ?? to.start, end: one ?? to.end };
 }
 
 /** Allonger ou raccourcir par la fin : le type doit avoir un début, et le début doit être écrit. La fin ne passe jamais avant le début. */

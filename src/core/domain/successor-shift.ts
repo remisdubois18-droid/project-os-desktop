@@ -10,15 +10,15 @@
  *   `link-timing.ts` (type, décalage, calendrier du lien), les mêmes que le chemin critique ;
  * - parcours dans l'ordre des liens ; un successeur atteint par plusieurs liens prend le plus grand repoussement ;
  * - repoussement = le plus petit nombre k de jours de travail **du successeur** (sa personne responsable, sinon l'équipe) qui rend l'écart du lien
- *   positif ou nul ; début et fin sont repoussés ensemble de k jours de travail (sa durée en jours de travail est gardée) ; un jalon bouge d'un bloc ;
- * - jamais déplacés, et dits : élément terminé ou annulé (seulement si le lien le demanderait ; ses propres successeurs suivent ses dates réelles),
+ *   positif ou nul ; son début avance de k jours de travail et sa durée en jours de travail est gardée (`shifted`) ; un jalon bouge d'un bloc ;
+ * - jamais déplacés, et dits : élément commencé (comme le recalcul), terminé ou annulé (seulement si le lien le demanderait),
  *   sans dates, hors de la vue, dans un autre projet ; un repoussement qui sortirait de 2000 à 2999 ;
  * - plus de `SHIFT_MAX` éléments à repousser : aucun plan (« trop d'éléments ») ; dépendances en boucle atteintes : refus, aucun plan ;
  * - jours de l'équipe non lus : aucun repoussement (jamais de repli sur les jours du calendrier).
  */
 import type { StateCategory } from '../contracts/method';
 import { isIsoDate } from './dates';
-import { effectiveTiming, linkCalendar, linkGap, shiftWorkdays, type DependencyType, type TimedTask } from './link-timing';
+import { effectiveTiming, linkCalendar, linkGap, shifted, type DependencyType, type TimedTask } from './link-timing';
 import { constraintBreach, isCeiling, type TaskConstraint } from './task-constraint';
 import type { WorkCalendar } from './workdays';
 
@@ -35,6 +35,8 @@ export interface ShiftTask {
   end: string | null;
   milestone: boolean;
   category: StateCategory | null;
+  /** Un début réel est noté : la tâche est commencée, même si son statut ne le dit pas. */
+  started?: boolean;
   /** Jours de la ligne (personne responsable, sinon équipe) ; `null` : ceux de l'équipe (`ShiftInput.calendar`). */
   calendar: WorkCalendar | null;
   /** Repli sur l'équipe faute de lire les jours de la personne : la mention de la ligne, rendue avec le repoussement. */
@@ -62,12 +64,15 @@ export interface ShiftInput {
   calendar: WorkCalendar | null;
   /** Éléments du projet (pour dire « hors de la vue » plutôt que « autre projet ») ; absent : tout lien non externe vers un inconnu est « hors de la vue ». */
   projectItemIds?: ReadonlySet<string>;
-  /** Lien ajouté ou changé dans le Gantt : seul ce lien est suivi depuis la tâche `moved` (ses autres liens ne sont pas rouverts). */
-  via?: { pred: string; succ: string };
+  /**
+   * Lien ajouté ou changé dans le Gantt : seul ce lien est suivi depuis la tâche `moved` (ses autres liens ne sont pas rouverts). Plusieurs suivantes :
+   * un lien posé sur un parent vaut pour ses sous-éléments.
+   */
+  via?: { succs: ReadonlySet<string> };
   max?: number;
 }
 
-export type KeptReason = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range' | 'constraint';
+export type KeptReason = 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range' | 'constraint';
 
 export interface ShiftStep {
   id: string;
@@ -95,17 +100,6 @@ const ordered = (t: ShiftTask): TimedTask | null => {
   return { start: t.milestone ? end : start, end, milestone: t.milestone };
 };
 
-/** Dates de `t` repoussées de `k` jours de travail de `cal` (jalon : d'un bloc, à sa date) ; `null` hors bornes. Aide commune (CH-12) : aussi appelée par le report d'une demande de changement (`core/changes/report-plan.ts`). */
-export function shifted(cal: WorkCalendar, t: TimedTask, k: number): TimedTask | null {
-  if (t.milestone) {
-    const d = shiftWorkdays(cal, t.end, k);
-    return d === null ? null : { start: d, end: d, milestone: true };
-  }
-  const start = shiftWorkdays(cal, t.start, k);
-  const end = shiftWorkdays(cal, t.end, k);
-  return start === null || end === null ? null : { start, end, milestone: false };
-}
-
 export function planSuccessorShift(a: ShiftInput): ShiftPlan {
   if (a.calendar === null) return { status: 'no_calendar' };
   const team = a.calendar;
@@ -132,10 +126,13 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
   const keep = (id: string, reason: KeptReason) => {
     if (!kept.some((k) => k.id === id)) kept.push({ id, reason });
   };
-  /** Un successeur qui peut être repoussé : dans la vue, daté, ni terminé ni annulé. */
+  /** Même règle que le recalcul (`reschedule.ts`) : ce qui est commencé, terminé ou annulé ne bouge pas. */
+  const heldBy = (t: ShiftTask): 'started' | 'done' | 'cancelled' | null =>
+    t.category === 'done' || t.category === 'cancelled' ? t.category : t.category === 'active' || t.started ? 'started' : null;
+  /** Un successeur qui peut être repoussé : dans la vue, daté, ni commencé, ni terminé, ni annulé. */
   const movable = (id: string): boolean => {
     const t = byId.get(id);
-    return !!t && dates.has(id) && t.category !== 'done' && t.category !== 'cancelled';
+    return !!t && dates.has(id) && heldBy(t) === null;
   };
 
   // Éléments atteignables depuis la tâche du geste par des successeurs déplaçables ; dépendances en boucle : refus.
@@ -190,7 +187,7 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
     if (!changed.has(id)) continue;
     const p = dates.get(id)!;
     const via = a.via;
-    for (const l of (out.get(id) ?? []).filter((x) => !via || id !== a.moved.id || x.succ === via.succ)) {
+    for (const l of (out.get(id) ?? []).filter((x) => !via || id !== a.moved.id || via.succs.has(x.succ))) {
       const timing = effectiveTiming({ type: l.type, lag: l.lag });
       if (l.external) {
         keep(l.succ, 'other_project');
@@ -212,8 +209,9 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
         continue;
       }
       if (gap >= 0) continue;
-      if (target.category === 'done' || target.category === 'cancelled') {
-        keep(l.succ, target.category);
+      const held = heldBy(target);
+      if (held !== null) {
+        keep(l.succ, held);
         continue;
       }
       // Le plus petit k (jours de travail du successeur) qui rend l'écart positif ou nul : départ à −écart, puis ajusté (l'écart croît avec k).

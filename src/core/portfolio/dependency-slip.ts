@@ -20,10 +20,10 @@ import type { SharedWorkload, WorkloadScenarioRequest, WorkloadScenarioSlipChang
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, toIsoDate } from '../domain/dates';
-import { dependencyGap, timingShort, type DependencyType, type TimedTask } from '../domain/link-timing';
+import { dependencyGap, shifted, timingShort, type DependencyType, type TimedTask } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
 import { schedulingOf } from '../domain/task-constraint';
-import { planSuccessorShift, shifted, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
+import { planSuccessorShift, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
 import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from '../finance';
 import { REPLACEMENT_END_LABEL, timedTaskOf } from './dependencies';
@@ -151,6 +151,7 @@ const localDay = (at: string): string => {
 const refused = (why: string): SlipResult => ({ status: 'refused', text: `Glissement non simulé : ${why}.`, rules: [...SLIP_RULES] });
 
 const KEPT_WORDS: Record<KeptReason | 'deleted' | 'no_days' | 'unread', string> = {
+  started: 'déjà commencé : non déplacé, à vérifier',
   done: 'terminé : non déplacé (ses dates réelles comptent), à vérifier',
   cancelled: 'annulé : non déplacé, à vérifier',
   no_dates: 'sans dates : non déplacé, à vérifier',
@@ -208,6 +209,7 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
       milestone: t?.milestone ?? false,
       category: stateCategory(r.input.def, r.item.typeKey, r.item.state),
       calendar: d.calendar,
+      started: !!r.item.actualStart,
       mention: d.mention,
       constraint: schedulingOf(r.item).constraint,
     });
