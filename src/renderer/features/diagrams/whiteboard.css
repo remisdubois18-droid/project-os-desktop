@@ -15,6 +15,11 @@
   border-color: var(--focus);
   font-weight: var(--weight-strong);
 }
+.whiteboard-arrange { flex-wrap: wrap; }
+.whiteboard-tools__group select { width: auto; min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+.whiteboard-timer { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.whiteboard-votes { margin: 0 0 8px; padding-left: 20px; }
+.whiteboard-votes .muted { margin-left: 8px; }
 .whiteboard-plan__line {
   display: block;
   padding-left: 14px;

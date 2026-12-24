@@ -1561,7 +1561,11 @@ Le plan numérote les étapes dans l’ordre de lecture et écrit les décisions
 Un tableau blanc se dessine librement : rien n’est rangé automatiquement. Il est enregistré, versionné, exporté et
 imprimé comme les autres schémas.
 
-**Ce que montre l’écran.** En haut, **Ajouter** (note, texte, rectangle, ellipse, losange) et les **outils** :
+À la création, **Point de départ** propose un tableau vide ou des sections déjà posées : idées, retour d’expérience, pour et
+contre, effort et effet. Elles se changent librement.
+
+**Ce que montre l’écran.** En haut, **Ajouter** (note, texte, rectangle, ellipse, losange, section, plusieurs notes), les
+**outils** et le **minuteur** :
 
 - **Sélection** : choisir un élément, le déplacer, le redimensionner par ses poignées, tirer une flèche d’un élément vers
   un autre ; glisser le fond déplace la vue ; la molette et les boutons en bas du dessin zooment.
@@ -1571,10 +1575,25 @@ imprimé comme les autres schémas.
 - **Crayon** : un tracé à main levée, à la souris, au stylet ou au doigt, avec la couleur et l’épaisseur choisies
   (fin, moyen, épais). Un tracé très long est coupé et l’écran le dit sous le dessin.
 - **Gomme** : un clic sur un tracé le retire entier.
+- **Vote** : un clic sur une note ajoute un vote, Maj + clic en retire un.
 
 À droite, le **plan du tableau blanc** : les textes des éléments de haut en bas, puis de gauche à droite ; les flèches
 (« A → B ») ; puis le nombre de tracés à main levée, qui n’ont pas d’équivalent en texte. Sous le plan, l’**élément
 choisi** : son texte, sa couleur, la tâche reliée (pour une note), ses flèches.
+
+**Sections.** Une section est un cadre titré. Prenez-la par son titre : tout ce qu’elle contient la suit. Agrandir une section ne
+déplace rien, et la supprimer garde son contenu.
+
+**Plusieurs éléments.** Tirez un cadre en tenant **Maj**, ou cliquez en tenant **Ctrl**. À droite, vous pouvez alors :
+
+- **Aligner** ou répartir à distance égale ;
+- **Grouper** : un clic choisit ensuite tout le groupe, un second clic un seul élément ;
+- **Dupliquer**, **Verrouiller** la position, ou supprimer ;
+- **Changer ces notes en tâches** : chaque note libre donne un élément du projet, relié à la note. Le tableau blanc est
+  enregistré en même temps ; en cas d’échec, rien n’est écrit.
+
+**Atelier.** **Plusieurs notes…** pose une note par ligne de texte. Les notes les plus votées sont classées à droite. Les votes
+sont un simple compte : aucun nom n’est gardé. Le minuteur n’est pas enregistré.
 
 **Notes.** Une note est jaune tant qu’on ne lui donne pas d’autre couleur, et son texte peut tenir sur plusieurs lignes
 (30 lignes et 2 000 signes au plus). Dans le texte d’une note, **Entrée fait un retour à la ligne** ; **Ctrl + Entrée**
@@ -1587,16 +1606,18 @@ titre suit la tâche. Une forme ou un texte reste libre.
 | Geste | Touches |
 |---|---|
 | Choisir un élément | flèches haut et bas |
-| Ajouter une note, un texte ou une forme | Alt + N, flèches gauche et droite pour choisir, Entrée |
+| Choisir plusieurs éléments | Maj + flèches haut et bas ; Ctrl + A pour tout |
+| Ajouter une note, un texte, une forme ou une section | Alt + N, flèches gauche et droite pour choisir, Entrée |
 | Modifier le texte | F2, saisir, Entrée (dans une note : Ctrl + Entrée) |
 | Tirer une flèche vers un autre élément | Alt + L, choisir l’élément, puis « Relier » |
 | Déplacer | Alt + flèches (avec Maj : grand pas) |
 | Supprimer (avec ses flèches) | Suppr |
-| Annuler le dernier changement | Ctrl + Z |
+| Dupliquer | Ctrl + D |
+| Annuler le dernier changement, le rétablir | Ctrl + Z, Ctrl + Y |
 | Enregistrer | Ctrl + S |
 
 **Le crayon n’a pas d’équivalent au clavier** : un tracé se dessine à la souris, au stylet ou au doigt. Tout le reste se
-fait aussi au clavier. L’écran le rappelle sous les outils.
+fait aussi au clavier. L’écran le rappelle quand le crayon est pris.
 
 **Exports.** **SVG**, **PDF** et **PNG**, comme les autres schémas. L’export pour Visio (.vsdx) n’est pas proposé pour
 un tableau blanc.
@@ -1626,6 +1647,8 @@ un tableau blanc.
   l’application dit « écrit par une version plus récente » et l’ouvre en lecture seule sur sa dernière version
   lisible. Sans image, rien ne change. Dans un SVG exporté, l’image est incluse dans le fichier ; un logiciel ancien peut ne pas
   l’afficher.
+- Une section, un groupe, un verrou ou un vote demandent aussi un format plus récent, avec le même message sur une version plus
+  ancienne.
 - Tout autre fichier ne se colle ni ne se dépose sur un tableau blanc.
 - Un tableau blanc compte au plus 2 000 éléments, 2 000 tracés et 100 000 points de tracé en tout ; son fichier, 4 Mio.
 - **Image PNG d’un grand tableau blanc** : elle est réduite comme celle des schémas, et l’application le dit (« Schéma

@@ -22,12 +22,12 @@ Relevé du 24/12/2026. « Fait » veut dire : dans le code de `version-2` et ess
 
 | Ce que font les autres | Où | Project OS |
 | --- | --- | --- |
-| Sections qui déplacent leur contenu | Miro, Confluence | prévu (D-592) |
-| Choisir plusieurs éléments, aligner, répartir, grouper, dupliquer, verrouiller | Miro | prévu (D-592) |
-| Plusieurs notes d'un coup, une idée par ligne | Miro | prévu (D-592) |
-| Votes et minuteur | Miro, Confluence | prévu (D-592) |
-| Modèles de départ | Miro | prévu (D-592) |
-| Notes changées en tâches | Confluence | une branche donne déjà une tâche ; plusieurs notes, prévu (D-592) |
+| Sections qui déplacent leur contenu | Miro, Confluence | fait (D-592) |
+| Choisir plusieurs éléments, aligner, répartir, grouper, dupliquer, verrouiller | Miro | fait (D-592) |
+| Plusieurs notes d'un coup, une idée par ligne | Miro | fait (D-592) |
+| Votes et minuteur | Miro, Confluence | fait (D-592) |
+| Modèles de départ | Miro | fait (D-592) |
+| Notes changées en tâches | Confluence | fait (D-592) |
 
 ## Sources
 
