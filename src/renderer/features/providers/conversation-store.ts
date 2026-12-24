@@ -61,6 +61,8 @@ interface AskTarget {
 }
 const ALL: AskTarget = { scope: 'all', projectId: '' };
 let target = ALL;
+/** Dernière question recopiée depuis « Rechercher ou demander ». */
+let copied = '';
 const listeners = new Set<() => void>();
 /** Dernier numéro donné (conversation, échange, arrivée) : jamais repris, même après un oubli. */
 let last = 0;
@@ -75,6 +77,7 @@ function subscribe(listener: () => void): () => void {
     onAppEvent('workspace.changed', () => {
       scopes.clear();
       target = ALL;
+      copied = '';
       tell();
     });
     onAppEvent('data.changed', (notices) => {
@@ -104,14 +107,16 @@ export function useAskTarget(): [AskTarget, (patch: Partial<AskTarget>) => void]
 
 /**
  * S8 (D-444) : question écrite dans « Rechercher ou demander », avant l'affichage de la rubrique ou pendant. Elle est recopiée en entier
- * pour « Tous mes projets », devant un texte déjà tapé, et cette conversation s'affiche ; rien ne part seul.
+ * pour « Tous mes projets », et cette conversation s'affiche ; rien ne part seul. Un texte tapé par la personne est gardé à la suite ; une
+ * question recopiée de même et laissée telle quelle est remplacée.
  */
 export function useAssistantQuestion(): void {
   useEffect(() => {
     const receive = (question: string) => {
       target = { ...target, scope: 'all' };
       const { draft } = scopeOf('portfolio');
-      writeDraft('portfolio', draft.trim() && draft.trim() !== question ? `${question}\n\n${draft}` : question);
+      writeDraft('portfolio', draft.trim() && draft !== copied && draft !== question ? `${question}\n\n${draft}` : question);
+      copied = question;
     };
     const asked = takeAssistantQuestion();
     if (asked !== null) receive(asked);
