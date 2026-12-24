@@ -453,6 +453,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.setAccess',
   'team.exchangeNow',
   'team.movePlace',
+  'team.here',
+  'team.setPresence',
 ]);
 
 /** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */

@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FOLDER_LIMITS, HEAD_FILE, runName, TEAM_DIR, TEAM_MARKER } from '../../src/backend/modules/team/transport/folder/layout';
+import { FOLDER_LIMITS, HEAD_FILE, PULSE_FILE, runName, TEAM_DIR, TEAM_MARKER } from '../../src/backend/modules/team/transport/folder/layout';
 import { retirableUpTo, snapshotDue, type Situation } from '../../src/backend/modules/team/transport/folder/housekeeping';
 import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { sharedFolders } from '../../src/backend/shared/folders';
+import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import { DossierEquipe, empreinte, jamais, lot, lots, octets, textes } from '../helpers/equipe-dossier';
 
 let e: DossierEquipe;
@@ -227,6 +228,36 @@ describe('contenus et ménage', () => {
     await e.poste(a.deviceId).transport.append(projet, 6, lots(6, 6), jamais);
     expect(await b.transport.heads(jamais)).toMatchObject([{ first: 5, seq: 6 }]);
     await expect(a.transport.retire('team', 1, jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('signes passagers (D-540)', () => {
+  const lus = async (p: { transport: { pulses: (s: AbortSignal) => Promise<{ deviceId: string; bytes: Uint8Array }[]> } }) =>
+    Object.fromEntries((await p.transport.pulses(jamais)).map((x) => [x.deviceId, Buffer.from(x.bytes).toString('utf8')]));
+  it('le dernier remplace le précédent ; retiré, il disparaît ; il n’annonce aucun lot', async () => {
+    const [a, b] = [e.poste(), e.poste()];
+    await a.transport.pulse(Buffer.from('un'), jamais);
+    expect(await lus(b)).toEqual({ [a.deviceId]: 'un' });
+    await a.transport.pulse(Buffer.from('de'), jamais);
+    await b.transport.pulse(Buffer.from('b'), jamais);
+    expect(await lus(b)).toEqual({ [a.deviceId]: 'de', [b.deviceId]: 'b' });
+    expect(await b.transport.heads(jamais)).toEqual([]);
+    await a.transport.pulse(null, jamais);
+    expect(await lus(b)).toEqual({ [b.deviceId]: 'b' });
+  });
+
+  it('trop gros : refusé à l’écriture, ignoré à la lecture ; abîmé ou d’un autre ordinateur : ignoré, sans cacher les autres', async () => {
+    const [a, b, c] = [e.poste(), e.poste(), e.poste()];
+    await expect(a.transport.pulse(Buffer.alloc(TEAM_LIMITS.pulseBytes + 1), jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
+    for (const p of [a, b, c]) await p.transport.pulse(Buffer.from('ok'), jamais);
+    const fiche = (p: { deviceId: string }) => join(e.partage, TEAM_DIR, p.deviceId, PULSE_FILE);
+    const texte = readFileSync(fiche(a), 'utf8');
+    writeFileSync(fiche(b), texte);
+    expect(await lus(c)).toEqual({ [a.deviceId]: 'ok', [c.deviceId]: 'ok' });
+    writeFileSync(fiche(b), texte.replaceAll(a.deviceId, b.deviceId).replace('b2s=', Buffer.alloc(TEAM_LIMITS.pulseBytes + 3).toString('base64')));
+    expect(await lus(c)).toEqual({ [a.deviceId]: 'ok', [c.deviceId]: 'ok' });
+    writeFileSync(fiche(b), ' '.repeat(FOLDER_LIMITS.pulseBytes + 1));
+    expect(await lus(c)).toEqual({ [a.deviceId]: 'ok', [c.deviceId]: 'ok' });
   });
 });
 
