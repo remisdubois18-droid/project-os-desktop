@@ -102,6 +102,8 @@ export class TeamExchange {
   private problem: TeamExchangeView['problem'] = null;
   private failures = 0;
   private lastOkAt: string | null = null;
+  /** Dernier échange réussi depuis l'ouverture. */
+  private heard: string | null = null;
   private noted = 0;
   private said: { text: string; at: number } | null = null;
   private readonly unlisten: () => void;
@@ -151,7 +153,7 @@ export class TeamExchange {
     this.timers = {};
     this.again = false;
     this.signs = new Map();
-    this.who = this.place = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = this.held = null;
+    this.who = this.place = this.heard = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = this.held = null;
     this.failures = this.unfinished = this.left = this.noted = this.signsAt = 0;
   }
 
@@ -247,6 +249,11 @@ export class TeamExchange {
     this.wake('any', 0);
   }
 
+  /** Dernier échange réussi depuis l'ouverture : avant lui, ce que les autres ont fait entre-temps n'est pas connu ici. */
+  heardAt(): string | null {
+    return this.heard;
+  }
+
   /** Dernier signe connu d'un ordinateur, sans rien demander au réseau. */
   lastSeenAt(deviceId: string): string | null {
     return this.signs.get(deviceId) ?? null;
@@ -319,7 +326,7 @@ export class TeamExchange {
       this.left = whole ? this.toSend() : 0;
       if (done.problem === null) {
         this.problem = null;
-        this.lastOkAt = this.s.now();
+        this.lastOkAt = this.heard = this.s.now();
         this.note(false);
       } else this.fail(done.problem);
       this.planNext(whole);
@@ -535,6 +542,9 @@ export function teamExchangeOf(session: WorkspaceSession, settings: AppSettingsS
     return made;
   });
 }
+
+/** Dernier échange réussi depuis l'ouverture ; `null` : aucun, ou pas d'équipe. */
+export const lastExchangeAt = (session: WorkspaceSession): string | null => live.get(session)?.heardAt() ?? null;
 
 /** À appeler quand l'Espace de travail a une équipe active : à l'ouverture, après une création et après une entrée. */
 export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity, held: string | null = null): void => teamExchangeOf(session, ctx.app.settings).start({ ...who, door: who.door ?? teamDoor(session, ctx, who) }, held);
