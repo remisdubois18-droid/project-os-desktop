@@ -105,6 +105,7 @@ describe('mêmes règles dans l’essai et dans l’import', () => {
   it('import d’un tableau', () => {
     const base = { workflow: FLUX_INCIDENT, type: TYPE_INCIDENT, title: 'x', from: 'ouvert', path: ['resolu'], linked: () => null, today: '2026-12-24' };
     expect(walkStates({ ...base, fields: {} }).errors[0]).toContain('Passage de « Ouvert » à « Résolu » impossible');
+    expect(walkStates({ ...base, fields: {} }).errors[0]).toMatch(/Associez une colonne à chaque champ demandé/);
     expect(walkStates({ ...base, fields: { solution: 'ok' } })).toMatchObject({ errors: [], fields: { cloture: '2026-12-24', clos_par: 'Import' } });
   });
 });

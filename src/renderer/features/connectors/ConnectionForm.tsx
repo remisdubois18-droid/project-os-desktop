@@ -435,7 +435,7 @@ export function ConnectionForm({ existing, tool = false, onDone, onCancel }: { e
         <>
           <div className="connectors-grid">
             <FormField
-              label="Type d’objet synchronisé"
+              label="Type d’élément synchronisé"
               htmlFor={`${uid}-type`}
               required
               hint={

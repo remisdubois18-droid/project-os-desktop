@@ -35,7 +35,7 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError, errorMessages, type ErrorCode } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { buildIcs, buildSheetFile, policyVerdict, serverNotice, sheetText, countRows, itemValue, planCalendar, planSheetSync, writtenDuplicateKeys, settleReferences, settleCreations, explainCreationClashes, columnIndex, predictedItem, type CalendarLinkBase, type PlannedSheetRow, type SheetLink, type TargetValue } from '../../../core/connectors';
-import { toIsoDate } from '../../../core/domain/dates';
+import { toIsoDate, formatDateFr } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { SOURCE_CELL_MAX } from '../../../core/connectors/descriptor';
 import { LOOKUP_DESCRIPTORS } from '../../../core/connectors/descriptors/index';
@@ -614,7 +614,7 @@ export class ConnectorService extends ConnectorSettings {
             summary:
               this.summaryText(a, counts, pending) +
               (decisionConfirmation ? ` — dont ${plural(decisionConfirmation.count, 'décision arrivant', 'décisions arrivant')} dans un état terminé, confirmation distincte de ${decisionConfirmation.confirmedBy}` : '') +
-              (policyApplied ? ` — appliquée sans confirmation selon la politique configurée par ${policyApplied.configuredBy} le ${policyApplied.configuredAt.slice(0, 10)}` : ''),
+              (policyApplied ? ` — appliquée sans confirmation selon la politique configurée par ${policyApplied.configuredBy} le ${formatDateFr(toIsoDate(new Date(policyApplied.configuredAt)))}` : ''),
             connectionId: a.conn.id,
             counts,
             fileBefore: a.fileSha,

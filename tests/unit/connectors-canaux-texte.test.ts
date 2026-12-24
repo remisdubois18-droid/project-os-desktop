@@ -1,11 +1,12 @@
 /** D-588 — adresse, texte et taille d'un message de canal (fonctions pures). */
 import { describe, expect, it } from 'vitest';
 import type { ChannelMessage } from '../../src/core/connectors/channels/content';
-import { itemMessage, minutesMessage } from '../../src/core/connectors/channels/content';
+import { itemMessage, minutesMessage, progressMessage } from '../../src/core/connectors/channels/content';
 import { renderChannelMessage } from '../../src/core/connectors/channels/render';
 import { defuse } from '../../src/core/connectors/channels/text';
 import { CHANNEL_LIMITS, CHANNEL_TOOLS, checkChannelAddress } from '../../src/core/connectors/channels/tools';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
+import { phasesMethod } from '../../src/core/methods/builtin/phases';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 
 describe('adresse d’un webhook', () => {
@@ -74,6 +75,9 @@ describe('élément : la date porte le nom de son champ', () => {
     ['decision', { date_decision: '2026-12-16' }, ['Date de décision : 16/12/2026']],
     ['ligne_budgetaire', { date_commande: '2026-12-04' }, ['Date de commande : 04/12/2026']],
     ['decision', {}, []],
+    // Pas encore prise : la date avant laquelle décider.
+    ['decision', { date_limite: '2026-12-20', decideur: 'Camille' }, ['À décider avant le : 20/12/2026', 'Décideur : Camille']],
+    ['decision', { date_limite: '2026-12-20', date_decision: '2026-12-16' }, ['Date de décision : 16/12/2026']],
   ] as [string, FieldValues, string[]][])('%s %j', (typeKey, fields, expected) => {
     expect(lines(typeKey, fields)).toEqual(expected);
   });
@@ -90,4 +94,17 @@ describe('élément : la date porte le nom de son champ', () => {
       expect(r!.readable).toContain('14 h 00 – 15 h 30');
     }
   });
+});
+
+it('point d’avancement : la fin prévue d’une étape est un jalon, comme au tableau de bord', () => {
+  const step = (label: string, plannedEnd: string | null, passed = false, milestoneLabel = `Validation : ${label}`) => ({ label, milestoneLabel, plannedEnd, passed });
+  const item = { ref: 'J-1', title: 'Ouverture', typeKey: 'jalon', state: null, fields: { date: '2027-01-05' }, deletedAt: null, projectId: 'p', id: 'j' } as unknown as Item;
+  const lines = (steps: Parameters<typeof progressMessage>[0]['steps'], items: Item[] = []) => progressMessage({ projectName: 'P', def: phasesMethod, items, today: '2026-12-24', steps }).sections.at(-1)!.lines;
+  expect(lines([step('Passée', '2026-12-30', true), step('Cadrage', '2027-01-08'), step('Étude', '2026-12-20', false, 'Choix'), step('Recette', null)])).toEqual([
+    'Choix, fin de l’étape « Étude » (le 20/12/2026, date dépassée)',
+    'Validation : Cadrage (le 08/01/2027)',
+  ]);
+  expect(lines([])).toEqual(['Aucun jalon à venir.']);
+  const type = phasesMethod.objectTypes.find((t) => t.traits.includes('milestone'));
+  if (type) expect(lines([step('Cadrage', '2027-01-08')], [{ ...item, typeKey: type.key, fields: { [type.roles!.date ?? type.roles!.due!]: '2027-01-05' } }])[0]).toContain('J-1 — Ouverture');
 });

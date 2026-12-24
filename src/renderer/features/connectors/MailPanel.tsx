@@ -34,6 +34,7 @@ import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../com
 import { useRunner } from '../../components/use-runner';
 
 type Security = 'tls' | 'starttls' | 'none';
+const SECURITY_WORDS: Record<Security, string> = { tls: 'TLS', starttls: 'STARTTLS', none: 'liaison non chiffrée' };
 
 function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const uid = useId();
@@ -283,8 +284,8 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
       <p className="muted small" data-mail-kind={a.imap ? 'boite' : 'envoi-seul'}>
         {project.data?.project.name ?? '…'} —{' '}
         {a.imap
-          ? `IMAP ${a.imap.host}:${a.imap.port} (${a.imap.security}), boîte « ${a.imap.mailbox} » en lecture seule${a.smtp ? ` ; envoi par ${a.smtp.host}:${a.smtp.port} (${a.smtp.security}) depuis ${a.smtp.from}` : ' ; pas d’envoi'}`
-          : `envoi seul par ${a.smtp?.host ?? ''}:${a.smtp?.port ?? ''} (${a.smtp?.security ?? ''}) depuis ${a.smtp?.from ?? ''} ; aucune boîte lue`}
+          ? `IMAP ${a.imap.host}:${a.imap.port} (${SECURITY_WORDS[a.imap.security]}), boîte « ${a.imap.mailbox} » en lecture seule${a.smtp ? ` ; envoi par ${a.smtp.host}:${a.smtp.port} (${SECURITY_WORDS[a.smtp.security]}) depuis ${a.smtp.from}` : ' ; pas d’envoi'}`
+          : `envoi seul par ${a.smtp?.host ?? ''}:${a.smtp?.port ?? ''} (${SECURITY_WORDS[a.smtp?.security ?? 'tls']}) depuis ${a.smtp?.from ?? ''} ; aucune boîte lue`}
       </p>
       {!a.archivedAt && (
         <>
@@ -431,7 +432,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
  */
 export function MailPanel({ creating, onCreatingChange }: { creating: boolean; onCreatingChange: (creating: boolean) => void }) {
   const uid = useId();
-  const accounts = useQuery(() => call('connectors.mailAccounts'), [], (n) => n.some((x) => x.entityKind === 'mail_account'));
+  const accounts = useQuery(() => call('connectors.mailAccounts'), [], (n) => n.some((x) => x.entityKind === 'mail_account' || x.entityKind === 'project'));
   if (!creating && !accounts.error && (accounts.data ?? []).length === 0) return null;
   const active = (accounts.data ?? []).filter((a) => !a.archivedAt);
   const removed = (accounts.data ?? []).filter((a) => a.archivedAt);

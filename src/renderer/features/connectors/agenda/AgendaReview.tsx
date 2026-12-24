@@ -256,6 +256,11 @@ export function AgendaReview({ connection, round, onClose, onApplied }: { connec
                 <Button variant="primary" disabled={busy || !consent} onClick={() => void apply()}>
                   Appliquer
                 </Button>
+                {busy && (
+                  <span role="status" data-agenda-progress>
+                    Mise à jour en cours : {plural(doing, 'élément', 'éléments')}. Laissez cette page ouverte.
+                  </span>
+                )}
               </div>
             </>
           )}

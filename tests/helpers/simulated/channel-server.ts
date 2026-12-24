@@ -13,6 +13,8 @@ export interface SimulatedChannels {
   received: { url: string; type: string; raw: string; body: Record<string, unknown> }[];
   /** Réponse imposée à la prochaine demande ; `cut` coupe la liaison une fois le corps reçu. */
   next: { status: number; body?: string; headers?: Record<string, string> } | 'cut' | null;
+  /** Attente avant la réponse, en millisecondes (serveur lent). */
+  delayMs: number;
   close(): Promise<void>;
 }
 
@@ -27,15 +29,16 @@ const PATHS: Record<ChannelTool, string> = {
 };
 
 export async function startSimulatedChannels(): Promise<SimulatedChannels> {
-  const sim: SimulatedChannels = { port: 0, address: (tool) => `http://127.0.0.1:${sim.port}${PATHS[tool]}`, received: [], next: null, close: () => Promise.resolve() };
+  const sim: SimulatedChannels = { port: 0, address: (tool) => `http://127.0.0.1:${sim.port}${PATHS[tool]}`, received: [], next: null, delayMs: 0, close: () => Promise.resolve() };
   const server = createServer((req, res) => {
     const parts: Buffer[] = [];
     req.on('data', (d: Buffer) => parts.push(d));
-    req.on('end', () => {
+    req.on('end', async () => {
       const raw = Buffer.concat(parts).toString('utf8');
       sim.received.push({ url: req.url ?? '', type: String(req.headers['content-type'] ?? ''), raw, body: JSON.parse(raw) as Record<string, unknown> });
       const forced = sim.next;
       sim.next = null;
+      if (sim.delayMs) await new Promise((done) => setTimeout(done, sim.delayMs));
       if (forced === 'cut') return void req.socket.destroy();
       if (forced) return void res.writeHead(forced.status, forced.headers ?? {}).end(forced.body ?? '');
       const url = req.url ?? '';

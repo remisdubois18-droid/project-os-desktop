@@ -52,6 +52,17 @@ const filesUnder = (dir: string): string[] =>
   });
 
 describe('canaux de discussion (D-588)', () => {
+  it('point d’avancement d’un projet par étapes : la fin d’étape prévue est citée', async () => {
+    const id = (await app.call('projects.create', { name: 'Par étapes', methodKey: 'builtin.phases' })).id;
+    const o = await app.call('phases.overview', { projectId: id });
+    await app.call('phases.plan', { projectId: id, phaseKey: o.current!, plannedEnd: '2027-01-08', previousPlannedEnd: null });
+    const c = await channel('slack', id);
+    const { readable } = await app.call('connectors.channelPreview', { id: c.id, content: { kind: 'progress' } });
+    expect(readable).toContain('le 08/01/2027');
+    expect(readable).toContain(o.milestoneLabel!);
+    expect(readable).not.toContain('Aucun jalon à venir');
+  });
+
   it('l’adresse va au coffre du poste, jamais dans la base, le Journal ni une réponse', async () => {
     const c = await channel();
     expect(c).toMatchObject({ ready: true, host: `127.0.0.1:${sim.port}`, tool: 'slack', projectName: 'Refonte intranet' });

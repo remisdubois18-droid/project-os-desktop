@@ -110,7 +110,7 @@ test('UC-38 : extension à code isolé — installation, accord, exécution, ref
     await consent.getByLabel(/Accorder « Lire des données »/).check();
     await consent.getByLabel('Portée').selectOption({ label: 'Un type d’objet' });
     await consent.getByLabel('Projet').selectOption({ label: 'Projet accordé' });
-    await consent.getByLabel('Type d’objet').fill('action');
+    await consent.getByLabel('Type d’élément').fill('action');
     await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const detail = page.getByRole('region', { name: 'Extension Lecture d’un projet (exemple)' });
