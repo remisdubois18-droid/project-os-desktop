@@ -53,6 +53,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   aux documents, réponses des invités et annulation d’une invitation.
 - Connecteurs : vos changements peuvent repartir vers Jira, GitLab, OpenProject, Redmine, GitHub, Trello ou Azure DevOps. Vous
   l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
+- Connecteurs sous Windows : un serveur interne est reconnu quand le certificat de votre organisation est installé dans Windows. Un
+  certificat refusé est dit clairement, et rien n’est alors envoyé.
 - Fichiers en ligne : le nom proposé pour enregistrer un fichier sur ce poste est toujours accepté par Windows.
 - Documents et pièces jointes : un fichier provisoire encore tenu par l’antivirus ne fait plus échouer une opération réussie.
 - Kanban en lignes : le bouton « Affichage » range les cartes par responsable, priorité, échéance ou étiquette. Glisser une
