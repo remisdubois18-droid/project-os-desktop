@@ -204,7 +204,7 @@ describe('canaux de discussion (D-588)', () => {
     expect(await refused('teams', `https://exemple.webhook.office.com/webhookb2/${SECRET}`)).toMatch(/ancien connecteur Teams/);
     expect(await refused('slack', `http://hooks.slack.com/services/T/B/${SECRET}`)).toMatch(/https/);
     const m = await refused('slack', `https://piege.test/services/T/B/${SECRET}`);
-    expect(m).toMatch(/hooks\.slack\.com/);
+    expect(m).toContain('hooks.slack.com');
     expect(m).not.toContain(SECRET);
     expect(await app.call('connectors.channels')).toEqual([]);
   });

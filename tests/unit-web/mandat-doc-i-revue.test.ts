@@ -14,6 +14,7 @@ import { PageWidget } from '../../src/renderer/features/documents/PageWidget';
 import { NativeReviewNotes, NativeReviewResult, NativeReviewSection, pdfRefusal, runningLabel } from '../../src/renderer/features/documents/NativeReviewNotes';
 import documentViewSource from '../../src/renderer/features/documents/DocumentView.tsx?raw';
 import reviewSource from '../../src/renderer/features/documents/NativeReviewNotes.tsx?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 /** Réponse de `documents.readNative` pour `writeAnnotatedDocx` (extrait ; la lecture est prouvée par l'intégration). */
 const annotated: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> = {
@@ -28,7 +29,7 @@ const annotated: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted'
   ],
 };
 const html = (doc: typeof annotated) => renderToStaticMarkup(createElement(NativeReviewNotes, { doc }));
-const visible = (markup: string) => markup.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const visible = (markup: string) => withoutTags(markup).replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
   it('liste les commentaires : auteur, date, passage visé, texte', () => {
