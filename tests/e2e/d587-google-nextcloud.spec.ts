@@ -26,6 +26,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 test('Google Agenda et Drive, puis un dossier Nextcloud (serveurs simulés)', async () => {
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'application installée : POS_GOOGLE_AUTH_BASE et POS_GOOGLE_API_BASE y sont ignorés, aucun Google simulé à joindre ; essai joué sur les sources construites');
   const google = await startSimulatedGoogle();
   const dav = await startSimulatedWebdav({ auth: 'basic:camille:mot-de-passe-application' });
   dav.folder('/remote.php/dav/files/camille/');

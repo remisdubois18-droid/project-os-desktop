@@ -5,7 +5,7 @@
  */
 import { BOARD_LEAD_DAYS, type BoardReminderSettings, type DesktopReminderSkip } from '../core/contracts/api/shell';
 import { plural } from '../core/domain/text';
-import type { NotificationPort } from './desktop-reminders';
+import { displayNotification, type NotificationPort } from './desktop-reminders';
 
 export type { BoardReminderSettings };
 
@@ -66,7 +66,8 @@ export interface BoardDesktopRemindersDeps {
   workspaceId: () => string | null;
   /** Dernier jour notifié pour cet espace, et son inscription (`boardReminderDays`, propre à cette notification). */
   lastDay: (workspaceId: string) => string | null;
-  setLastDay: (workspaceId: string, day: string) => void;
+  /** `null` : le jour noté est repris, la notification a été refusée. */
+  setLastDay: (workspaceId: string, day: string | null) => void;
   /** Clic sur la notification : fenêtre au premier plan. */
   focusWindow: () => void;
   title: string;
@@ -88,15 +89,10 @@ export class BoardDesktopReminders {
     if (this.deps.lastDay(workspace) === day) return { shown: false, reason: 'already' };
     const body = boardReminderText(counts);
     if (body === null) return { shown: false, reason: 'nothing' };
-    if (!this.deps.port.isSupported()) return { shown: false, reason: 'unsupported' };
-    try {
-      const n = this.deps.port.create({ title: this.deps.title, body });
-      n.onClick(this.deps.focusWindow);
-      n.show();
-    } catch {
-      // Le système a refusé l'affichage : rien n'est inscrit, un prochain tour peut réessayer.
-      return { shown: false, reason: 'unsupported' };
-    }
+    const before = this.deps.lastDay(workspace);
+    // Le système a refusé l'affichage, tout de suite ou un peu après : rien ne reste inscrit, un prochain tour peut réessayer.
+    const shown = displayNotification(this.deps.port, { title: this.deps.title, body }, this.deps.focusWindow, () => this.deps.setLastDay(workspace, before));
+    if (!shown) return { shown: false, reason: 'unsupported' };
     this.deps.setLastDay(workspace, day);
     return { shown: true };
   }

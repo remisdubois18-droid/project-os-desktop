@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { open, rename, rm, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isTransientFsError } from '../core/backup/errors';
 
 export const TEMPORARY = '.en-cours-';
 
@@ -16,6 +17,19 @@ async function syncDir(dir: string): Promise<void> {
   }
 }
 
+const RENAME_ATTEMPTS = 8;
+/** Sous Windows, un antivirus tient parfois un instant le fichier neuf, ou un autre programme lit l'ancien : quelques nouveaux essais suffisent. */
+async function renameOver(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await rename(from, to);
+    } catch (e) {
+      if (attempt >= RENAME_ATTEMPTS || !isTransientFsError((e as NodeJS.ErrnoException).code)) throw e;
+      await new Promise((done) => setTimeout(done, 50 * (attempt + 1)));
+    }
+  }
+}
+
 /** `fill` écrit le contenu ; s'il lève, rien n'est posé. Le fichier du même nom est remplacé. */
 export async function placeFile(dir: string, name: string, fill: (file: FileHandle) => Promise<void>): Promise<void> {
   const temporary = join(dir, `${TEMPORARY}${randomBytes(8).toString('hex')}`);
@@ -27,7 +41,7 @@ export async function placeFile(dir: string, name: string, fill: (file: FileHand
     } finally {
       await file.close();
     }
-    await rename(temporary, join(dir, name));
+    await renameOver(temporary, join(dir, name));
   } catch (e) {
     await rm(temporary, { force: true });
     throw e;
