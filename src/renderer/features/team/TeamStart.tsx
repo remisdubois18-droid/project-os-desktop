@@ -1,10 +1,11 @@
-/** Avant d'être dans une équipe : en créer une, en rejoindre une, ou attendre la réponse d'un administrateur. */
+/** Avant d'être dans une équipe : en créer une, en rejoindre une, y revenir avec une feuille de secours (D-547), ou attendre la réponse d'un administrateur. */
 import { useId, useState, type FormEvent } from 'react';
 import type { TeamOverview } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
+import { emptyRecoveryWords, recoveryWordsComplete, RecoveryWordsInput, unknownWordsOf } from '../../components/recovery/RecoveryWordsInput';
 import { Button, EmptyState, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
 import { ControlWord } from './ControlWord';
 import { PlaceField, type PlaceChoice } from './PlaceField';
@@ -119,9 +120,58 @@ export function JoinDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Les deux chemins, sous une explication courte ; aussi après un retrait. */
+/** Ordinateur perdu : les mots de la feuille font entrer celui-ci à sa place. */
+export function UseSheetDialog({ onClose }: { onClose: () => void }) {
+  const id = useId();
+  const me = useMyself();
+  const runner = useTeamRunner();
+  const [words, setWords] = useState(emptyRecoveryWords);
+  const [typedDevice, setDevice] = useState<string | null>(null);
+  const [place, setPlace] = useState<PlaceChoice | null>(null);
+  const device = typedDevice ?? defaultDeviceLabel(me.name);
+  // Verrouillage : les mots quittent l'écran et ne sont gardés nulle part ; ils se recopient depuis la feuille.
+  useLockGuard(words.some((w) => w !== ''), 'save', () => {
+    setWords(emptyRecoveryWords());
+    return Promise.resolve(true);
+  });
+  const ready = me.ready && recoveryWordsComplete(words) && device.trim() !== '' && place !== null;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    if (await runner.run(() => call('team.sheetUse', { passphrase: words.join(' '), deviceLabel: device.trim(), ...place }))) onClose();
+  };
+  return (
+    <Modal
+      title="Revenir avec une feuille de secours"
+      wide
+      onClose={runner.busy ? stay : onClose}
+      footer={
+        <>
+          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
+            Se servir de la feuille
+          </Button>
+          <Button disabled={runner.busy} onClick={onClose}>
+            Annuler
+          </Button>
+        </>
+      }
+    >
+      <form id={id} onSubmit={(e) => void submit(e)}>
+        <p>Votre ordinateur est perdu, volé ou en panne : cette feuille fait entrer celui-ci à sa place. C’est celle de l’équipe, pas la clé de secours de l’Espace de travail.</p>
+        <RecoveryWordsInput words={words} onChange={setWords} unknown={unknownWordsOf(runner.error)} disabled={runner.busy} />
+        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
+          <input id={`${id}-device`} value={device} maxLength={200} onChange={(e) => setDevice(e.target.value)} />
+        </FormField>
+        <PlaceField purpose="back" place={place} onChange={setPlace} runner={runner} />
+        <ErrorBanner error={runner.error} />
+      </form>
+    </Modal>
+  );
+}
+
+/** Les trois chemins, sous une explication courte ; aussi après un retrait. */
 export function TeamStart({ removed }: { removed: Extract<TeamOverview, { kind: 'removed' }> | null }) {
-  const [open, setOpen] = useState<'create' | 'join' | null>(null);
+  const [open, setOpen] = useState<'create' | 'join' | 'sheet' | null>(null);
   return (
     <>
       {removed && (
@@ -139,6 +189,9 @@ export function TeamStart({ removed }: { removed: Extract<TeamOverview, { kind: 
               Créer une équipe…
             </Button>
             <Button onClick={() => setOpen('join')}>J’ai reçu un code…</Button>
+            <Button variant="ghost" onClick={() => setOpen('sheet')}>
+              J’ai une feuille de secours…
+            </Button>
           </div>
         }
       >
@@ -147,6 +200,7 @@ export function TeamStart({ removed }: { removed: Extract<TeamOverview, { kind: 
       </EmptyState>
       {open === 'create' && <CreateDialog onClose={() => setOpen(null)} />}
       {open === 'join' && <JoinDialog onClose={() => setOpen(null)} />}
+      {open === 'sheet' && <UseSheetDialog onClose={() => setOpen(null)} />}
     </>
   );
 }

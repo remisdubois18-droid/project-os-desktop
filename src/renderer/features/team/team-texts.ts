@@ -90,7 +90,7 @@ export function relinkText(team: Pick<TeamActiveView, 'relink' | 'members'>): { 
       'Plus rien ne s’échange avec l’équipe. Vous pouvez continuer à travailler : vos modifications partiront une fois l’ordinateur relié.',
       others
         ? 'Demandez un code à un administrateur. Il ouvre les gestes de votre ligne et choisit « Ajouter un ordinateur… ». Un autre de vos ordinateurs peut aussi donner ce code.'
-        : 'Un autre de vos ordinateurs peut donner un code : ouvrez-y les gestes de votre ligne et choisissez « Ajouter un ordinateur… ». Si vous n’en avez plus aucun, gardez cette copie hors de l’équipe.',
+        : 'Un autre de vos ordinateurs peut donner un code : ouvrez-y les gestes de votre ligne et choisissez « Ajouter un ordinateur… ». Si vous n’en avez plus aucun, servez-vous de votre feuille de secours. Sans elle, gardez cette copie hors de l’équipe.',
     ],
   };
 }
@@ -189,11 +189,12 @@ export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'
   accessChoices(team).find((c) => c.value === accessKey(a))?.label ?? 'Profil inconnu ici';
 
 /** Ce que le dossier choisi permet, pour créer une équipe ou pour y entrer ; `null` : rien à dire, on peut continuer. */
-export function placeRefusal(check: TeamPlaceCheck, purpose: 'create' | 'join' | 'move'): string | null {
+export function placeRefusal(check: TeamPlaceCheck, purpose: 'create' | 'join' | 'back' | 'move'): string | null {
   if (check.state === 'unusable') return check.message ?? 'Ce dossier ne convient pas.';
   if (check.state === 'team' && purpose === 'create') return 'Une équipe se sert déjà de ce dossier. Pour y entrer, demandez un code à l’un de ses administrateurs.';
   if (check.state === 'empty' && purpose === 'move') return 'L’équipe n’est pas dans ce dossier. Elle doit d’abord y être déplacée ou copiée en entier.';
   if (check.state === 'empty' && purpose === 'join') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec la personne qui vous a invité.';
+  if (check.state === 'empty' && purpose === 'back') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec un collègue.';
   return null;
 }
 
