@@ -85,6 +85,8 @@ export interface AsideOp {
 type WrittenAs = Partial<Pick<AsideOp, 'method' | 'at' | 'seen'>> & {
   /** Listes incomplètes, dans un lot vide seulement. */
   upTo?: { seen: TeamSeen; teamSeen: TeamSeen };
+  /** Un geste que les droits refusent reste au registre, refusé ; ses lignes s'ajoutent ici, à remettre en accord. */
+  refused?: Place[];
 };
 
 const TEAM = 'team';
@@ -324,9 +326,9 @@ export class TeamChanges {
   /**
    * Suit de nouveau un projet dont le partage s'était arrêté, sous la même portée ou sous une neuve de la même personne. Faux : la copie d'ici a changé
    * depuis, et ces saisies ne peuvent pas partir ; elle reste telle quelle. `since` : date de l'entrée dans l'équipe ; ce qui a changé ici pendant une
-   * absence ne part pas non plus.
+   * absence ne part pas non plus. Reprise avec moins de droits : ce qui dépasse les nouveaux va dans « À vérifier », le reste part.
    */
-  resume(scope: TeamScope, before: TeamScope, since: string): boolean {
+  resume(scope: TeamScope, before: TeamScope, since: string, apart = false): boolean {
     const [key, old] = [teamScopeKey(scope), teamScopeKey(before)];
     if (scope.kind !== 'project' || before.kind !== 'project') return false;
     const [times, oldTimes] = [timeScopeOf(scope), timeScopeOf(before)];
@@ -367,8 +369,10 @@ export class TeamChanges {
         // Ce qui a changé ici pendant une absence ne part pas non plus. Rien ne reste de cet essai : la date de la sortie est gardée.
         if (changed.length > 0 && (key !== old || away)) throw new PosError('CONFLICT', 'La copie d’ici a changé depuis l’arrêt du partage.');
         if (key === old) {
-          this.writeAll(changed);
-          this.arrangeQuietly(() => this.arranger.settle([...places, ...erased]));
+          const refused: Place[] = [];
+          if (apart) for (const c of changed) for (const rows of tied(c.rows, scope.id)) this.writeAll([{ ...c, rows, files: filesOf(rows, c.files) }], { refused });
+          else this.writeAll(changed);
+          this.arrangeQuietly(() => this.arranger.settle([...places, ...erased, ...refused]));
         } else {
           for (const x of olds) this.register.closeScope(x, this.s.now());
           this.openScope(scope);
@@ -379,7 +383,7 @@ export class TeamChanges {
       return true;
     } catch (e) {
       if (!PosError.is(e)) throw e;
-      return false;
+      return !apart && e.code === 'FORBIDDEN' && this.resume(scope, before, since, true);
     }
   }
 
@@ -418,11 +422,11 @@ export class TeamChanges {
     if (changed.length > 0) this.s.notify({ entityKind: 'workspace', entityId: this.s.info.id, projectId: null, action: 'updated' });
   }
 
-  private writeAll(captured: readonly Captured[]): void {
+  private writeAll(captured: readonly Captured[], as: WrittenAs = {}): void {
     const gestureId = newId();
     const places = this.asideTouchedBy(captured);
     for (const { scope, rows, files } of captured) {
-      places.push(...this.write(scope, rows, files, [], gestureId));
+      places.push(...this.write(scope, rows, files, [], gestureId, as));
       const known = this.s.db.get('SELECT 1 AS x FROM team_conflicts WHERE scope = ? LIMIT 1', scope) !== undefined;
       for (const r of rows) {
         const key = keyText(r.key);
@@ -518,7 +522,12 @@ export class TeamChanges {
     this.register.setStamp(formatHlc(clock));
     const lot = { scope: descriptor, refs, deviceId: writer.deviceId, memberId: writer.memberId, seen, teamSeen, rows: [...rows], acts: [...acts] };
     const refusal = this.requireLaw().judge(lot);
-    if (refusal !== null) throw new PosError('FORBIDDEN', refusal);
+    if (refusal !== null) {
+      if (!as.refused) throw new PosError('FORBIDDEN', refusal);
+      for (const r of refs) this.register.setVerdict(scope, r, 'refused', `rights:${refusal}`);
+      as.refused.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
+      return [];
+    }
     const places = this.notePurges(scope, refs, gestureId, first, rows);
     if (scope === TEAM) places.push(...this.rejudge(this.requireLaw().reopened(lot)));
     return places;
@@ -1101,3 +1110,20 @@ const filesOf = (rows: readonly TeamRow[], files: TeamOp['files']): TeamOp['file
   const cited = new Set(rows.flatMap((r) => r.cells.map((c) => ('large' in c ? c.large : c.value))));
   return files.filter((f) => cited.has(f.sha256));
 };
+
+/** Les lignes qui se citent restent ensemble, une fiche et ce qui en dépend ; dans leur ordre. Le projet, que tout cite, ne lie rien. */
+function tied(rows: readonly TeamRow[], projectId: string): TeamRow[][] {
+  const groups: { ids: Set<string>; rows: { at: number; row: TeamRow }[] }[] = [];
+  const own = new Set(rows.flatMap((r) => r.key.filter((k) => typeof k === 'string' && k !== projectId)).map(String));
+  rows.forEach((row, at) => {
+    const ids = new Set([...row.key, ...row.cells.map((c) => ('large' in c ? null : c.value))].filter((v) => typeof v === 'string' && own.has(v)).map(String));
+    const mine = { ids, rows: [{ at, row }] };
+    for (const g of groups.filter((x) => [...ids].some((id) => x.ids.has(id)))) {
+      for (const id of g.ids) ids.add(id);
+      mine.rows.push(...g.rows);
+      groups.splice(groups.indexOf(g), 1);
+    }
+    groups.push(mine);
+  });
+  return groups.map((g) => g.rows.sort((a, b) => a.at - b.at)).sort((a, b) => a[0]!.at - b[0]!.at).map((g) => g.map((x) => x.row));
+}

@@ -131,6 +131,11 @@ export function accessQuestion(member: Pick<TeamMemberView, 'name' | 'me'>, befo
       danger: false,
     };
   }
+  if (before.kind === 'owner') {
+    return member.me
+      ? { title: 'Ne plus être responsable ?', message: 'Vous n’aurez plus tous les droits sur ce projet.', confirmLabel: 'Ne plus être responsable', cancelLabel: 'Annuler' }
+      : { title: `${member.name} ne sera plus responsable ?`, message: 'Cette personne n’aura plus tous les droits sur ce projet.', confirmLabel: 'Retirer ce rôle', cancelLabel: 'Annuler' };
+  }
   if (before.kind === 'none' && !member.me) {
     return {
       title: `Ouvrir ce projet à ${member.name} ?`,
