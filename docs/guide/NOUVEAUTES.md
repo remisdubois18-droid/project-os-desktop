@@ -84,7 +84,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   réponse gardée. La consommation du mois est affichée sous la connexion.
 - Copier une saisie retrouvée ou le repère d’une personne fonctionne de nouveau.
 - Fermer une fenêtre où vous avez tapé un texte pose d’abord une question, avec Échap, la croix, « Fermer » ou un clic à côté. Un
-  commentaire commencé et vos temps de la semaine sont protégés de la même façon.
+  commentaire commencé et vos temps de la semaine sont protégés de la même façon. Archiver ou supprimer une fiche vous
+  prévient aussi si un texte commencé n’est pas enregistré.
 - Partir avec un raccourci comme Ctrl + 1, ou fermer l’application, enregistre d’abord la case où vous écrivez, comme un clic ailleurs.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
