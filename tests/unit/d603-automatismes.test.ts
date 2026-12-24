@@ -30,7 +30,7 @@ describe('phrases', () => {
   it('se lisent en français', () => {
     expect([dueText(-1), dueText(0), dueText(3)]).toEqual(['1 jour avant l’échéance', 'le jour de l’échéance', '3 jours après l’échéance']);
     expect([inDaysText(0), inDaysText(1), inDaysText(7)]).toEqual(['à aujourd’hui', 'à demain', 'dans 7 jours']);
-    expect(flowSentence(base, def)).toEqual({ when: `un élément « ${action.label} » est créé`, only: '', then: ['me prévenir : « {titre} »'] });
+    expect(flowSentence(base, def)).toEqual({ when: `Quand un élément « ${action.label} » est créé`, only: '', then: ['alors me prévenir : « {titre} »'] });
   });
   it('les repères sont remplacés, même avec un « $ » dans le titre', () => {
     expect(fillText('{référence} : {titre}', { title: 'Coût $& total', ref: 'A-1' }, null)).toBe('A-1 : Coût $& total');
@@ -90,6 +90,27 @@ describe('créer un élément', () => {
     const make = (days: number | null): FlowSpec => ({ ...base, then: [{ kind: 'create', typeKey: 'action', title: 'x', days, samePerson: false, child: false }] });
     expect(flowProblem(make(null), strict)).toContain(due.label);
     expect(flowProblem(make(3), strict)).toBeNull();
+  });
+  it('une règle de la méthode sur l’échéance se juge avec la date que l’élément aura', () => {
+    const dated = structuredClone(def);
+    const type = dated.objectTypes.find((t) => t.key === 'action')!;
+    type.rules = [...(type.rules ?? []), { key: 'annee', severity: 'error', message: 'Pas avant 2027.', condition: { op: 'gte', field: 'echeance', value: '2027-01-01' } }];
+    const make = (days: number): FlowSpec => ({ ...base, then: [{ kind: 'create', typeKey: 'action', title: 'x', days, samePerson: false, child: false }] });
+    expect(flowProblem(make(3), dated, '2026-12-24')).toContain('Pas avant 2027.');
+    expect(flowProblem(make(20), dated, '2026-12-24')).toBeNull();
+    expect(creatableTypes(dated, '2027-06-01').map((t) => t.key)).toContain('action');
+  });
+});
+
+describe('phrase montrée', () => {
+  it('une échéance ouvre la phrase ; ailleurs « Quand…, alors… »', () => {
+    const say = (when: FlowSpec['when']) => {
+      const p = flowSentence({ ...base, when, then: [{ kind: 'remind', text: 'x' }] }, def);
+      return `${p.when}, ${p.then.join(', puis ')}`;
+    };
+    expect(say({ kind: 'due', days: -3 })).toBe('3 jours avant l’échéance d’un élément « Action », me prévenir : « x »');
+    expect(say({ kind: 'due', days: 0 })).toBe('Le jour de l’échéance d’un élément « Action », me prévenir : « x »');
+    expect(say({ kind: 'created' })).toBe('Quand un élément « Action » est créé, alors me prévenir : « x »');
   });
 });
 

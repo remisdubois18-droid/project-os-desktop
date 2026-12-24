@@ -20,8 +20,8 @@ it('recherche globale et choix d’un élément à relier : code et référence 
     const targets = await app.call('portfolio.targets', { projectId: alpha.id, query });
     expect(targets.map((t) => t.itemId)).toEqual([relance.id]);
   }
-  // Recopiée entre guillemets ou suivie d'une virgule : la même référence.
-  for (const query of ['« BET\u00a0·\u00a0A-1 »', '"BET · A-1",', 'BET · A-1,']) {
+  // Recopiée entre guillemets, suivie d'une virgule ou tapée sans le point central (automv-4) : la même référence.
+  for (const query of ['« BET\u00a0·\u00a0A-1 »', '"BET · A-1",', 'BET · A-1,', 'BET A-1', 'bet a-1']) {
     expect((await app.call('search.run', { query })).hits.map((h) => h.title), query).toEqual(['Relance']);
   }
   // Référence seule : les deux projets, comme avant.

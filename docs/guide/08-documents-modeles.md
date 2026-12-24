@@ -589,7 +589,7 @@ rôle tenu ce jour-là (avec la délégation), mais le jalon ne compte plus le v
 n’exige pas pour ce document informe et ne bloque rien.
 
 L’encart écrit l’état en toutes lettres, par exemple « Circuit ouvert — 2 visas sur 3, 1 réserve ». Ce décompte n’est pas une
-décision. Une demande de visa et les visas posés sur vos demandes apparaissent aussi dans **Pour vous** (bouton « Rappels »).
+décision. Dans un projet partagé, **Rappels** montre les visas attendus de vous et les compte dans le nombre du bouton.
 
 Limites connues :
 

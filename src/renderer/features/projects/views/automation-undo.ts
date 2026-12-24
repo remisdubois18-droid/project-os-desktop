@@ -86,7 +86,7 @@ export async function undoRun(call: RunCall, a: { ctx: ButtonContext; runId: str
             const fresh = (await call('items.get', { id: item.id })) as typeof item;
             const now = key ? (typeof fresh.fields[key] === 'string' && fresh.fields[key] !== '' ? (fresh.fields[key] as string) : null) : null;
             if (!key || now !== ch.after) problems.push(ch.kind === 'due' ? 'l’échéance a été changée à la main depuis' : 'le responsable a été changé à la main depuis');
-            else await call('items.update', { id: item.id, rev: fresh.rev, fields: { [key]: ch.before } });
+            else await call('items.update', { id: item.id, rev: fresh.rev, fields: { [key]: ch.before }, undo: true });
             break;
           }
           case 'archive':

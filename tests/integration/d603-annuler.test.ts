@@ -7,7 +7,9 @@ import { FLOW_CAP, flowRecipes } from '../../src/core/domain/flows';
 import { flowsModule } from '../../src/backend/modules/flows';
 import type { Atomic, CallFn } from '../../src/renderer/api/atomic';
 import { changeStatus, changeValues, doneTarget, undoGesture } from '../../src/renderer/features/projects/tasks/task-gestures';
+import { undoChange, writeDates, type GanttCall } from '../../src/renderer/features/projects/gantt/gantt-write';
 import { undoMove } from '../../src/renderer/features/projects/views/move-undo';
+import { FlowMemory, STATE_KEY, type Fired } from '../../src/backend/modules/flows/undo';
 import { monde, nettoyer } from '../helpers/automatismes';
 import { lotOf } from '../helpers/lot-ecran';
 
@@ -79,7 +81,7 @@ describe('annuler un geste défait ce que les automatismes avaient fait à cause
     const moved = await app.call('items.transition', { id: a.id, rev: now.rev, to: 'en_cours' });
     const done = { viewKey: 'kanban', item: now, rawColumn: null, fromColumn: null, toColumn: null, rank: null, state: 'en_cours', changes: [] };
     expect(await undoMove(done, atomic)).toBe(false);
-    expect(await undoMove({ ...done, landed: moved.state }, atomic)).toBe(true);
+    expect(await undoMove({ ...done, landed: moved }, atomic)).toBe(true);
     expect(await lire(a.id)).toMatchObject({ state: a.state, fields: a.fields });
   });
 
@@ -143,6 +145,169 @@ describe('annuler un geste défait ce que les automatismes avaient fait à cause
   });
 });
 
+describe('annuler : jamais plus, jamais moins que le geste', () => {
+  const PRIORITE: FlowAction = { kind: 'value', field: 'priorite', value: 'haute' };
+
+  it('la valeur de départ revient, même quand le statut ou le champ de départ réveille un automatisme (liste, fiche, planning)', async () => {
+    const { app, regle, action, lire, vers, cocher, defaire, etat } = await ecran();
+    const a = await action('Mettre en ligne', { priorite: 'haute', echeance: addDays(today, 5) });
+    const b = await action('Cartons');
+    await vers(b.id, 'en_cours');
+    await regle({ when: { kind: 'state', to: 'en_cours' }, then: [{ kind: 'date', field: 'echeance', days: 14 }] });
+    await regle({ when: { kind: 'field', field: 'echeance' }, then: [{ kind: 'value', field: 'priorite', value: 'basse' }] });
+    const start = await lire(b.id);
+    await defaire(await cocher(start));
+    expect(await lire(b.id)).toMatchObject({ state: 'en_cours', fields: start.fields });
+    const call = ((method: never, params: never) => app.call(method, params)) as unknown as GanttCall;
+    const dates = await writeDates(call, a, { echeance: addDays(today, 9) }, { echeance: addDays(today, 5) });
+    expect((await lire(a.id)).fields.priorite).toBe('basse');
+    if (!dates.ok) throw new Error(dates.why);
+    expect(await undoChange(call, dates.value)).toMatchObject({ ok: true });
+    expect((await lire(a.id)).fields).toEqual(a.fields);
+    expect((await etat()).runs).toEqual([]);
+  });
+
+  it('fiche : plusieurs enregistrements du même champ annulés d’un coup défont ce que chacun avait réveillé', async () => {
+    const { app, regle, action, lire, titres } = await ecran();
+    await regle({ when: { kind: 'field', field: 'priorite' }, then: [VERIFIER] });
+    const a = await action('Devis', { priorite: 'basse' });
+    const ecrire = async (priorite: string, undo?: true) => app.call('items.update', { id: a.id, rev: (await lire(a.id)).rev, fields: { priorite }, ...(undo ? { undo } : {}) });
+    await ecrire('normale');
+    await ecrire('haute');
+    expect(await titres()).toEqual(['Devis', 'Vérifier : Devis', 'Vérifier : Devis']);
+    await ecrire('basse', true);
+    expect(await titres()).toEqual(['Devis']);
+  });
+
+  it('un passage qui remplit un champ : le remettre ensuite ne défait pas un geste plus ancien sur ce champ', async () => {
+    const { app } = await ecran();
+    const memory = new FlowMemory(app.requireSession());
+    const fired = (name: string): Fired[] => [{ run: name, flow: name, name, item: 'i', effects: [] }];
+    const names = (f: Fired[]) => f.map((x) => x.name);
+    memory.keep('i', { echeance: null }, fired('ancien'));
+    memory.keep('i', { [STATE_KEY]: 'a_faire', echeance: '2027-01-01' }, fired('passage'));
+    expect(names(memory.take('i', { fields: { echeance: '2027-01-01' } }))).toEqual([]);
+    expect(names(memory.take('i', { state: 'a_faire' }))).toEqual(['passage']);
+    expect(names(memory.take('i', { fields: { echeance: '2027-01-01' } }))).toEqual([]);
+    expect(names(memory.take('i', { fields: { echeance: null } }))).toEqual(['ancien']);
+    // D'un coup depuis le tableau : statut et champs reviennent ensemble.
+    memory.keep('i', { echeance: null }, fired('ancien'));
+    memory.keep('i', { [STATE_KEY]: 'a_faire', echeance: '2027-01-01' }, fired('passage'));
+    expect(names(memory.take('i', null))).toEqual(['passage']);
+    expect(names(memory.take('i', { fields: { echeance: null } }))).toEqual(['ancien']);
+  });
+
+  it('équipe : sans le droit de supprimer, l’élément créé reste et l’annulation passe quand même', async () => {
+    const { app, regle, action, cocher, defaire, lire, titres, dits } = await ecran();
+    await regle({ when: FINI, then: [VERIFIER, PRIORITE] });
+    const a = await action('Camion');
+    const r = await cocher(a);
+    const session = app.requireSession() as unknown as { teamRightsOf: unknown };
+    session.teamRightsOf = () => ({ owner: false, rights: { pilotage: 'edit', taches: 'edit', risques: 'edit', decisions: 'edit', budget: 'edit', temps: 'edit', reunions: 'edit', documents: 'edit', autres: 'edit' } });
+    await defaire(r);
+    expect(await lire(a.id)).toMatchObject({ state: a.state, fields: a.fields });
+    expect(await titres()).toEqual(['Camion', 'Vérifier : Camion']);
+    expect(dits('flows.kept')).toEqual([a.id]);
+  });
+
+  it.each(['commentaire', 'sous-élément', 'lien'])('l’élément créé reste dès qu’il porte un travail fait depuis : %s', async (quoi) => {
+    const { app, p, regle, action, cocher, defaire, titres, dits } = await ecran();
+    await regle({ when: FINI, then: [VERIFIER] });
+    const a = await action('Camion');
+    const r = await cocher(a);
+    const made = (await app.call('items.list', { projectId: p.id })).find((i) => i.id !== a.id)!;
+    if (quoi === 'commentaire') await app.call('comment.add', { itemId: made.id, text: 'Vu avec le loueur' });
+    else if (quoi === 'lien') await app.call('links.create', { projectId: p.id, fromId: a.id, toId: made.id, kind: 'relates_to' });
+    else await action('Appeler', {}, { parentId: made.id });
+    await defaire(r);
+    expect(await titres()).toContain('Vérifier : Camion');
+    expect(dits('flows.kept')).toEqual([a.id]);
+    // Rien n'est revenu : le Journal ne dit pas le contraire.
+    expect(app.requireSession().db.all("SELECT 1 FROM events WHERE action = 'flows.undone'")).toEqual([]);
+  });
+
+  it('commentaire : c’est le sien qui part, même avec un commentaire daté plus tard par une autre horloge', async () => {
+    const { app, regle, action, cocher, defaire } = await ecran();
+    await regle({ when: FINI, then: [{ kind: 'comment', text: 'Fini' }] });
+    const a = await action('Camion');
+    await app.call('comment.add', { itemId: a.id, text: 'À garder' });
+    app.requireSession().tx(() => app.requireSession().db.run("UPDATE card_comments SET id = 'zz' || id WHERE item_id = ?", a.id));
+    await defaire(await cocher(a));
+    expect((await app.call('comment.list', { itemId: a.id })).comments.filter((c) => !c.deletedAt).map((c) => c.text)).toEqual(['À garder']);
+  });
+
+  it('rappel reporté par la personne : il reste', async () => {
+    const { app, regle, action, cocher, defaire, dits } = await ecran();
+    await regle({ when: FINI, then: [{ kind: 'remind', text: '{titre}' }] });
+    const a = await action('Camion');
+    const r = await cocher(a);
+    const [rappel] = await app.call('reminder.list');
+    await app.call('reminder.update', { id: rappel!.id, rev: rappel!.rev, note: 'Rappeler le loueur' });
+    await defaire(r);
+    expect((await app.call('reminder.list')).map((x) => x.note)).toEqual(['Rappeler le loueur']);
+    expect(dits('flows.kept')).toEqual([a.id]);
+  });
+
+  it('deux gestes annulés l’un après l’autre depuis la liste ramènent au départ, effets compris', async () => {
+    const { p, app, regle, action, lire, atomic, def, defaire, etat } = await ecran();
+    await regle({ when: { kind: 'state', to: 'en_cours' }, then: [{ kind: 'state', to: 'terminee' }] });
+    const a = await action('Relevé');
+    const vers = async (to: string) => {
+      const r = await changeStatus(atomic, def, [await lire(a.id)], () => to);
+      if ('waiting' in r) throw new Error();
+      return r;
+    };
+    const un = await vers('en_cours');
+    expect((await lire(a.id)).state).toBe('terminee');
+    const { id, rev } = (await etat()).flows[0]!;
+    await app.call('flow.setEnabled', { projectId: p.id, id, rev, enabled: false });
+    const deux = await vers('en_cours');
+    await defaire(deux);
+    expect((await lire(a.id)).state).toBe('terminee');
+    expect(await defaire(un)).toMatchObject({ restored: 1, skipped: [] });
+    expect((await lire(a.id)).state).toBe(a.state);
+  });
+
+  it('tableau groupé : un automatisme a changé la valeur du groupe, l’annulation la remet quand même', async () => {
+    const { app, regle, action, lire, atomic } = await ecran();
+    await regle({ when: { kind: 'field', field: 'priorite' }, then: [{ kind: 'value', field: 'priorite', value: 'haute' }] });
+    const a = await action('Carte', { priorite: 'basse' });
+    const landed = await app.call('items.update', { id: a.id, rev: a.rev, fields: { priorite: 'normale' } });
+    expect(landed.fields.priorite).toBe('haute');
+    const move = { viewKey: 'kanban', item: a, rawColumn: null, fromColumn: null, toColumn: null, rank: null, state: null, changes: [{ fields: { priorite: 'normale' } }], landed };
+    expect(await undoMove(move, atomic)).toBe(true);
+    expect((await lire(a.id)).fields).toEqual(a.fields);
+  });
+});
+
+describe('sous-éléments créés par l’automatisme', () => {
+  it('« quand tous sont terminés, créer un sous-élément » : terminer celui-ci n’en crée pas un autre', async () => {
+    const { p, app, regle, action, vers, titres } = await ecran();
+    await regle({ when: { kind: 'children' }, then: [{ ...VERIFIER, title: 'Relire', child: true }] });
+    const parent = await action('Lot');
+    await vers((await action('Un', {}, { parentId: parent.id })).id, 'en_cours', 'terminee');
+    const made = (await app.call('items.list', { projectId: p.id })).find((i) => i.title === 'Relire')!;
+    await vers(made.id, 'en_cours', 'terminee');
+    expect(await titres()).toEqual(['Lot', 'Relire', 'Un']);
+  });
+
+  it('une case « Terminé » restée d’une ancienne méthode ne compte pas pour un type qui a des statuts', async () => {
+    const { p, app, regle, action, vers, lire } = await ecran();
+    await regle({ when: { kind: 'children' }, then: [{ kind: 'state', to: 'terminee' }] });
+    const parent = await action('Lot');
+    const [x, y] = [await action('Un', {}, { parentId: parent.id }), await action('Deux', {}, { parentId: parent.id })];
+    const s = app.requireSession();
+    const cols = s.db.all<{ name: string }>('PRAGMA table_info(board_done)').map((c) => c.name);
+    const cocherEnBase = (id: string) => s.tx(() => s.db.run(`INSERT INTO board_done (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...cols.map((c) => (c === 'item_id' ? id : c === 'project_id' ? p.id : c.endsWith('_at') ? s.now() : 'Essai'))));
+    cocherEnBase(y.id);
+    await vers(x.id, 'en_cours', 'terminee');
+    expect((await lire(parent.id)).state).toBe(parent.state);
+    cocherEnBase(parent.id);
+    await vers(y.id, 'en_cours', 'terminee');
+    expect((await lire(parent.id)).state).toBe('terminee');
+  });
+});
+
 describe('un automatisme qui crée n’agit pas sur ce qui vient de lui', () => {
   it('modèle « Créer une vérification » : la terminer clôt le sujet', async () => {
     const { p, app, action, vers, titres, def } = await ecran();
@@ -201,7 +366,7 @@ describe('« tous ses sous-éléments sont terminés »', () => {
     // La méthode n'a pas de passage direct de terminée à annulée : une autre pourrait en avoir un.
     s.tx(() => {
       s.db.run("UPDATE items SET state = 'annulee' WHERE id = ?", y.id);
-      flowsModule.afterItemTransition!(s, { item: s.items.get(y.id), from: 'terminee', to: 'annulee' });
+      flowsModule.afterItemTransition!(s, { item: s.items.get(y.id), before: { ...s.items.get(y.id), state: 'terminee' }, from: 'terminee', to: 'annulee' });
     });
     expect((await etat()).runs).toHaveLength(1);
   });

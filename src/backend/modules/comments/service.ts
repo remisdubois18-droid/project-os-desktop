@@ -131,6 +131,14 @@ export class CommentService {
 
   add(itemId: string, raw: string): CommentThread {
     return this.s.tx(() => {
+      this.write(itemId, raw);
+      return this.thread(itemId);
+    });
+  }
+
+  /** Rend l'identifiant du commentaire écrit. */
+  write(itemId: string, raw: string): string {
+    return this.s.tx(() => {
       const c = this.writable(itemId);
       let text = raw;
       const checked = validateCommentText(raw);
@@ -147,7 +155,7 @@ export class CommentService {
         id, itemId, c.project.id, this.s.actor.id, text, now, who, now, who,
       );
       this.record(c, 'added', `Commentaire ajouté sur ${c.item.ref}`, id, null, text);
-      return this.thread(itemId);
+      return id;
     });
   }
 

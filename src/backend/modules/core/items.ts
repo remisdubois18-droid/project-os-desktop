@@ -20,6 +20,7 @@ import { parseJson } from '../../util/json';
 import { logTech } from '../../app/tech-log';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
+import type { UndoTarget } from '../types';
 import { notFound, requireRev } from './errors';
 import { instantOfId, isValidRank, rankForNewItem } from '../../../core/domain/rank';
 import { decideCreation, decideTransition, rejectComputedFields } from '../../../core/domain/item-decisions';
@@ -37,6 +38,10 @@ export const UNDO_TRANSITION_MS = 10 * 60 * 1000;
 const UNDO_CHANGED = 'Le statut ou une valeur a changé depuis : rien n’est annulé.';
 const UNDO_NOT_HERE = 'Ce changement de statut a eu d’autres effets : changez le statut dans la fiche.';
 const UNDO_TOO_LATE = 'Un changement de statut s’annule dans les dix minutes, par la personne qui l’a fait. Changez le statut dans la fiche.';
+
+type Change = { field: string; before: unknown; after: unknown };
+const changesOf = (e: StateEvent | undefined): Change[] => (e ? parseJson<Change[]>(e.changes, []) : []);
+const stateChange = (e: StateEvent | undefined): Change | undefined => changesOf(e).find((c) => c.field === 'state');
 
 interface StateEvent {
   action: string;
@@ -372,7 +377,7 @@ export class ItemService {
     correlationId?: string | undefined;
   }): Item {
     return this.s.tx(() => {
-      const current = this.target(params, Object.keys(params.fields ?? {}));
+      const current = this.target(params, { fields: params.fields ?? {} });
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de le modifier.');
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
@@ -434,11 +439,11 @@ export class ItemService {
   }
 
   /** L'élément à écrire, sa révision vérifiée. Pour une annulation, les modules ont d'abord défait ce qu'ils avaient fait à cause du geste. */
-  private target(p: { id: string; rev: number; undo?: boolean | undefined }, fields: readonly string[] | null): Item {
+  private target(p: { id: string; rev: number; undo?: boolean | undefined }, to: UndoTarget): Item {
     const item = this.get(p.id);
     requireRev(item.rev, p.rev);
     if (!p.undo || item.deletedAt) return item;
-    for (const hook of this.s.itemHooks.undoing) hook(this.s, { item, fields });
+    for (const hook of this.s.itemHooks.undoing) hook(this.s, { item, to });
     return this.get(p.id);
   }
 
@@ -457,7 +462,7 @@ export class ItemService {
     correlationId?: string | undefined;
   }): Item {
     return this.s.tx(() => {
-      const current = this.target(params, null);
+      const current = this.target(params, { state: params.to });
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
       if (params.rank !== undefined) this.assertRank(params.rank);
       const { project, def, type } = this.context(current.projectId, current.typeKey);
@@ -490,6 +495,9 @@ export class ItemService {
         params.rank ?? null,
         current.id,
       );
+      // Le retour au statut d'avant annule le passage qui tenait encore : le suivant annulé retrouve celui d'avant (`lastTransition`).
+      const back = params.undo ? stateChange(this.lastTransition(project.id, current.id)) : undefined;
+      const undo = back?.after === current.state && back.before === params.to;
       this.s.record({
         projectId: project.id,
         entityKind: 'item',
@@ -497,11 +505,11 @@ export class ItemService {
         action: 'transitioned',
         // Le statut d'abord : les lectures du Journal prennent la première ligne.
         changes: [{ field: 'state', before: current.state, after: params.to }, ...diffRecords(current.fields, values, 'fields.')],
-        data: { ref: current.ref, comment, ...(derogation ? { derogation } : {}), ...Object.assign({}, ...this.s.itemTransitionFacts.map((facts) => facts(this.s, current) ?? {})) },
+        data: { ref: current.ref, comment, ...(undo ? { undo } : {}), ...(derogation ? { derogation } : {}), ...Object.assign({}, ...this.s.itemTransitionFacts.map((facts) => facts(this.s, current) ?? {})) },
         correlationId: params.correlationId ?? null,
       });
       const updated = this.get(current.id);
-      for (const hook of this.s.itemTransitionHooks.values()) hook(this.s, { item: updated, from: current.state, to: params.to, undo: params.undo === true });
+      for (const hook of this.s.itemTransitionHooks.values()) hook(this.s, { item: updated, before: current, from: current.state, to: params.to, undo: params.undo === true });
       return this.get(current.id);
     });
   }
@@ -519,8 +527,8 @@ export class ItemService {
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
       const last = this.lastTransition(project.id, current.id);
-      const changes = last ? parseJson<{ field: string; before: unknown; after: unknown }[]>(last.changes, []) : [];
-      const change = changes.find((c) => c.field === 'state');
+      const changes = changesOf(last);
+      const change = stateChange(last);
       const known = typeof change?.before === 'string' && findWorkflow(def, type.key)?.states.some((st) => st.key === change.before);
       if (!last || !known || last.action !== 'transitioned' || change.after !== current.state) {
         throw new PosError('CONFLICT', UNDO_CHANGED);

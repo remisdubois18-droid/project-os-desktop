@@ -5,7 +5,9 @@
 import type { FieldValues, Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { jsonEqual } from '../../../core/domain/canonical';
+import { hasItemRight } from '../../../core/domain/project-writable';
 import type { WorkspaceSession } from '../../workspace/session';
+import type { UndoTarget } from '../types';
 
 /** Une chose écrite par un automatisme. */
 export type Effect =
@@ -31,34 +33,68 @@ export class FlowMemory {
   constructor(private readonly s: WorkspaceSession) {}
 
   open(): void {
-    this.s.db.exec('CREATE TEMP TABLE IF NOT EXISTS flow_memory (n INTEGER PRIMARY KEY, item TEXT NOT NULL, keys TEXT NOT NULL, fired TEXT NOT NULL)');
+    this.s.db.exec('CREATE TEMP TABLE IF NOT EXISTS flow_memory (n INTEGER PRIMARY KEY, item TEXT NOT NULL, was TEXT NOT NULL, fired TEXT NOT NULL)');
   }
 
-  /** Après un geste d'une personne. Sans effet, il est quand même retenu s'il en recouvre un autre : annuler le second ne défait pas le premier. */
-  keep(item: string, keys: readonly string[], fired: readonly Fired[]): void {
-    if (keys.length === 0 || (fired.length === 0 && !this.last(item, keys))) return;
-    this.s.db.run('INSERT INTO flow_memory (item, keys, fired) VALUES (?, ?, ?)', item, JSON.stringify(keys), JSON.stringify(fired));
+  /**
+   * Après un geste d'une personne ; `was` : ce qu'il a changé, tel que c'était avant. Sans effet, il est quand même retenu s'il en recouvre un
+   * autre : annuler le second ne défait pas le premier.
+   */
+  keep(item: string, was: FieldValues, fired: readonly Fired[]): void {
+    const keys = Object.keys(was);
+    if (keys.length === 0 || (fired.length === 0 && this.over(item, keys).length === 0)) return;
+    this.s.db.run('INSERT INTO flow_memory (item, was, fired) VALUES (?, ?, ?)', item, JSON.stringify(was), JSON.stringify(fired));
     this.s.db.run('DELETE FROM flow_memory WHERE n <= (SELECT MAX(n) FROM flow_memory) - ?', KEPT);
   }
 
-  /** Ce que le dernier geste sur ces champs (ou sur le statut) avait réveillé ; oublié aussitôt. */
-  take(item: string, keys: readonly string[]): Fired[] {
-    const row = this.last(item, keys);
-    if (!row) return [];
-    this.s.db.run('DELETE FROM flow_memory WHERE n = ?', row.n);
-    return JSON.parse(row.fired) as Fired[];
+  /**
+   * Ce que le geste annulé avait réveillé, dans l'ordre ; oublié aussitôt. Une fiche annule d'un coup plusieurs enregistrements du même champ :
+   * tous ceux qui séparent la valeur d'aujourd'hui de celle qui revient. Un changement de statut peut revenir en deux appels, ses champs
+   * ensuite : ils restent notés, sans effet, pour ne pas défaire à la place un geste plus ancien.
+   */
+  take(item: string, to: UndoTarget): Fired[] {
+    const goal: FieldValues = to === null ? {} : 'state' in to ? { [STATE_KEY]: to.state } : to.fields;
+    const keys = to === null ? [STATE_KEY] : Object.keys(goal);
+    const rows = this.over(item, keys);
+    // Un champ remis seul n'annule pas le changement de statut qui l'avait rempli.
+    const barrier = keys.includes(STATE_KEY) ? -1 : rows.findIndex((r) => STATE_KEY in r.was);
+    const mine = barrier < 0 ? rows : rows.slice(0, barrier);
+    const start = to === null ? -1 : mine.findIndex((r) => keys.every((k) => !(k in r.was) || jsonEqual(r.was[k] ?? null, goal[k] ?? null)));
+    const taken = mine.slice(0, Math.max(start, 0) + 1);
+    for (const r of taken) {
+      const rest = to === null ? [] : Object.entries(r.was).filter(([k]) => !keys.includes(k));
+      if (rest.length === 0) this.s.db.run('DELETE FROM flow_memory WHERE n = ?', r.n);
+      else this.s.db.run("UPDATE flow_memory SET was = ?, fired = '[]' WHERE n = ?", JSON.stringify(Object.fromEntries(rest)), r.n);
+    }
+    return taken.reverse().flatMap((r) => r.fired);
   }
 
-  private last(item: string, keys: readonly string[]): { n: number; fired: string } | undefined {
+  /** Gestes retenus sur ces champs, le dernier d'abord. */
+  private over(item: string, keys: readonly string[]): { n: number; was: FieldValues; fired: Fired[] }[] {
     return this.s.db
-      .all<{ n: number; keys: string; fired: string }>('SELECT n, keys, fired FROM flow_memory WHERE item = ? ORDER BY n DESC', item)
-      .find((r) => (JSON.parse(r.keys) as string[]).some((k) => keys.includes(k)));
+      .all<{ n: number; was: string; fired: string }>('SELECT n, was, fired FROM flow_memory WHERE item = ? ORDER BY n DESC', item)
+      .map((r) => ({ n: r.n, was: JSON.parse(r.was) as FieldValues, fired: JSON.parse(r.fired) as Fired[] }))
+      .filter((r) => keys.some((k) => k in r.was));
   }
 }
 
 /** Champs que deux lectures d'un élément ne portent pas pareil. */
 export const changedKeys = (a: FieldValues, b: FieldValues): string[] => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !jsonEqual(a[k] ?? null, b[k] ?? null));
 export const pickFields = (item: Pick<Item, 'fields'>, keys: readonly string[]): FieldValues => Object.fromEntries(keys.map((k) => [k, item.fields[k] ?? null]));
+
+/** Une personne s'en est servie depuis : sous-élément, commentaire, lien, déplacement. Le supprimer emporterait son travail. */
+const usedSince = (s: WorkspaceSession, id: string, flow: string): boolean =>
+  !!s.db.get(
+    `SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM events WHERE entity_id = ?1 AND correlation_id IS NOT ?2)
+     OR EXISTS (SELECT 1 FROM items WHERE parent_id = ?1 AND deleted_at IS NULL) OR EXISTS (SELECT 1 FROM links WHERE from_id = ?1 OR to_id = ?1)`,
+    id, flow,
+  );
+
+/** Le droit de supprimer se vérifie avant : un refus à la validation annulerait aussi le geste de la personne. */
+function mayDelete(s: WorkspaceSession, item: Item): boolean {
+  const teamRights = s.teamRightsOf?.(s, item.projectId);
+  return !teamRights || hasItemRight({ teamRights }, s.projects.methodOf(s.projects.get(item.projectId)), item.typeKey, 'delete');
+}
 
 /** Défait une chose écrite par l'automatisme `flow` ; `false` : elle a changé depuis, ou ne se défait plus. */
 export function revert(s: WorkspaceSession, e: Effect, flow: string): boolean {
@@ -73,7 +109,7 @@ export function revert(s: WorkspaceSession, e: Effect, flow: string): boolean {
       const at = { id: item.id, rev: item.rev, correlationId: flow };
       switch (e.kind) {
         case 'create':
-          if (item.rev !== e.rev) return false;
+          if (item.rev !== e.rev || usedSince(s, item.id, flow) || !mayDelete(s, item)) return false;
           s.items.delete(at);
           return true;
         case 'state':

@@ -34,7 +34,7 @@ describe('écrire les dates puis annuler', () => {
     expect(u).toEqual({ ok: true, value: null });
     expect(f.calls.slice(1)).toEqual([
       ['items.get', { id: 'a' }],
-      ['items.update', { id: 'a', rev: 5, fields: { debut: '2031-10-13', echeance: null } }],
+      ['items.update', { id: 'a', rev: 5, fields: { debut: '2031-10-13', echeance: null }, undo: true }],
     ]);
   });
 

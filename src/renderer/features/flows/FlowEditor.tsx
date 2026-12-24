@@ -275,8 +275,8 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
         )}
         {ready && (
           <p className="flow-preview" data-testid="flow-preview">
-            Quand {said.when}
-            {said.only && `, si ${said.only}`}, alors {said.then.join(', puis ')}.
+            {said.when}
+            {said.only && `, si ${said.only}`}, {said.then.join(', puis ')}.
           </p>
         )}
         <FormField label="Nom (facultatif)" htmlFor={`${id}-name`}>

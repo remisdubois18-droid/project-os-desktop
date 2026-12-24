@@ -26,9 +26,9 @@ describe('mots-10 — les noms autour des automatismes', () => {
 
   it('aucun ancien nom ne reste dans le code', () => {
     const old = /automatisations?\b(?!`)|Règles automatiques…|Tout mettre en pause|[Rr]ègles?( automatique)? mises? de côté/i;
-    // `description` d'une migration livrée : figée.
+    // `description` d'une migration livrée : figée. `words` d'une fiche de l'Aide : ce que la personne peut taper, jamais affiché.
     const files = Object.keys(SOURCES).map((f) => f.replace('../../src/', '')).filter((f) => !f.endsWith('migrations.ts'));
     expect(files.length).toBeGreaterThan(500);
-    expect(files.filter((f) => old.test(code(f)))).toEqual([]);
+    expect(files.filter((f) => old.test(code(f).replace(/^ *words: '.*',$/gm, '')))).toEqual([]);
   });
 });

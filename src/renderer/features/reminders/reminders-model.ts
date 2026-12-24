@@ -28,7 +28,7 @@ export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
   meetings: 'Réunions',
   soon: 'Échéances proches',
   decisions: 'Décisions à prendre',
-  modules: 'Échéances des modules',
+  modules: 'Risques, marchés et décisions à revoir',
 };
 
 /**

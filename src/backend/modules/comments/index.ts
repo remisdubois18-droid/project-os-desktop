@@ -29,7 +29,7 @@ export const commentsModule: BackendModule = {
   /** Geste « commenter » des automatismes (D-603). */
   itemGestures: {
     comment: {
-      run: (session, e) => commentsOf(session).add(e.itemId, e.text).comments.at(-1)!.id,
+      run: (session, e) => commentsOf(session).write(e.itemId, e.text),
       undo: (session, id) => commentsOf(session).withdraw(id),
     },
   },

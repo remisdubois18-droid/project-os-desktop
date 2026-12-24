@@ -64,6 +64,19 @@ describe('tâche qui se répète, terminée par un automatisme', () => {
     expect(dueRepeats.map((r) => r.cardId)).toEqual([parent.id]);
   });
 
+  it('suivante déjà annulée par la personne : annuler ensuite le geste ne la reprend pas une seconde fois', async () => {
+    const { app, vers, dits, attendre, parentRepete, ouverts } = await ecran();
+    const { parent, enfant } = await parentRepete();
+    const fini = await vers(enfant.id, 'en_cours', 'terminee');
+    await attendre(1);
+    dits[0]!.gestes![0]!.run();
+    await attendre(2);
+    await app.call('items.undoTransition', { id: enfant.id, rev: fini.rev });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(dits).toHaveLength(2);
+    expect((await ouverts()).map((i) => i.id)).toEqual([parent.id]);
+  });
+
   it('sa fiche est ouverte : elle s’en charge, rien n’est créé deux fois', async () => {
     const { vers, dits, parentRepete, ouverts } = await ecran();
     const { parent, enfant } = await parentRepete();

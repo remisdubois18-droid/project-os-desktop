@@ -33,7 +33,7 @@ export function afterFlows(tell: () => ToastApi): { hear(notices: readonly Chang
     const note = await advanceStatus({ projectId, def: method.definition }, itemId, () => true);
     if (!note) return null;
     const { undo } = note;
-    tell().info(note.text, undo ? { actions: [{ label: 'Annuler la suivante', run: () => void undoStatus(projectId, undo).then((t) => tell().info(t)) }] } : undefined);
+    tell().info(note.text, undo ? { actions: [{ label: 'Annuler la suivante', run: () => { made.delete(itemId); void undoStatus(projectId, undo).then((t) => tell().info(t)); } }] } : undefined);
     return undo;
   };
   const reopened = async (projectId: string, itemId: string) => {
