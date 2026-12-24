@@ -28,12 +28,14 @@ export interface KanbanColumnDialogsProps {
   moveByKey: (id: string, delta: -1 | 1, opts?: { focus?: boolean }) => Promise<boolean>;
   arrangeable: boolean;
   filtering: boolean;
+  /** Seule la condition de la vue cache des cartes (D-597). */
+  byView: boolean;
   /** Cartes qui comptent dans la limite de la colonne ; `doneIn` : celles qui n'y comptent pas. */
   countedIn: (col: DoneColumn) => number;
   doneIn: (col: DoneColumn) => number;
 }
 
-export function KanbanColumnDialogs({ project, scope, open, show, work, sort, gestures, arrangeColumns, moveByKey, arrangeable, filtering, countedIn, doneIn }: KanbanColumnDialogsProps) {
+export function KanbanColumnDialogs({ project, scope, open, show, work, sort, gestures, arrangeColumns, moveByKey, arrangeable, filtering, byView, countedIn, doneIn }: KanbanColumnDialogsProps) {
   const { projectId, view, def, board, visibleBoard, items, statusLayout, intakeKey, archive, columns } = scope;
   // Une colonne retirée par ailleurs referme la fenêtre ouverte sur elle.
   const at = (key: string | null | undefined): DoneColumn | undefined => (key === null || key === undefined ? undefined : columns.find((c) => c.key === key));
@@ -91,6 +93,7 @@ export function KanbanColumnDialogs({ project, scope, open, show, work, sort, ge
           label={sorted.label}
           cards={sorted.cards.map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, createdAt: i.createdAt, due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date') }))}
           filtering={filtering}
+          byView={byView}
           busy={work.sorting}
           error={work.sortError}
           onConfirm={(kind) => void gestures.confirmSort(sorted, kind)}
@@ -103,6 +106,7 @@ export function KanbanColumnDialogs({ project, scope, open, show, work, sort, ge
           cardCount={copied.cards.length}
           cardsNote={copied.cards.map((i) => itemRightNote(project, def, i.typeKey)).find((n) => n !== null) ?? null}
           filtering={filtering}
+          byView={byView}
           busy={work.copying}
           error={work.copyError}
           onConfirm={(choice) => void gestures.confirmCopy(copied, choice)}

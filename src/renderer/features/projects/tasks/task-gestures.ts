@@ -4,8 +4,9 @@
  * que le geste ne peut pas toucher sont laissés de côté **avant** d'écrire, et la raison est rendue. « Annuler » relit chaque élément et ne
  * remet que ce qui porte encore la valeur écrite.
  */
-import type { FieldValue, Item, TransitionOption } from '../../../../core/contracts/entities';
+import type { FieldValue, FieldValues, Item, TransitionOption } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { isEmpty } from '../../../../core/domain/empty';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import type { Atomic, CallFn } from '../../../api/atomic';
 
@@ -29,12 +30,13 @@ export interface TaskPatch {
 
 export type TaskUndo =
   | { kind: 'values'; rows: { id: string; ref: string; before: TaskPatch; after: TaskPatch }[] }
-  | { kind: 'status'; rows: { id: string; ref: string; from: string; to: string }[] }
+  | { kind: 'status'; rows: { id: string; ref: string; from: string; to: string; /** Champs changés par le passage (D-596) : réponses, mises à jour automatiques, choix dépendants vidés. */ values?: { before: FieldValues; after: FieldValues } }[] }
   | { kind: 'parent'; rows: { id: string; ref: string; before: string | null; after: string | null }[] }
   | { kind: 'deleted'; rows: { id: string; ref: string }[] }
   | { kind: 'label'; projectId: string; labelId: string; ids: string[]; attached: boolean };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const pick = (item: Item, keys: readonly string[]): FieldValues => Object.fromEntries(keys.map((k) => [k, item.fields[k] ?? null]));
 /** Refus propre à un élément (règle de la méthode, champ obligatoire, niveaux) : le lot continue sans lui, chaque appel s'annule seul. */
 const ITEM_REFUSALS = new Set(['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'TRANSITION_BLOCKED']);
 async function attempt<T>(skipped: Skipped[], ref: string, write: () => Promise<T>): Promise<T | null> {
@@ -52,7 +54,7 @@ export const CHANGED_SINCE = 'a changé depuis';
 const IN_BIN = 'est dans la corbeille';
 
 /** Écrit `patchOf(élément)` sur chaque élément ; `null` ou une valeur déjà en place : l'élément n'est pas touché. */
-export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[], patchOf: (item: Item) => TaskPatch | { why: string }): Promise<GestureResult> {
+export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[], patchOf: (item: Item) => TaskPatch | { why: string }, def?: MethodDefinition): Promise<GestureResult> {
   return atomic(async (call) => {
     const changed: Item[] = [];
     const skipped: Skipped[] = [];
@@ -71,15 +73,18 @@ export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[
         continue;
       }
       const before: TaskPatch = {
-        ...(after.fields ? { fields: Object.fromEntries(Object.keys(after.fields).map((k) => [k, item.fields[k] ?? null])) } : {}),
+        ...(after.fields ? { fields: pick(item, Object.keys(after.fields)) } : {}),
         ...(after.phase !== undefined ? { phase: item.phase ?? null } : {}),
       };
       const saved = await attempt(skipped, item.ref, () => call('items.update', { id, rev: item.rev, ...after }));
       if (!saved) continue;
       changed.push(saved);
       // Ce qui est gardé, pas ce qui est demandé : une espace retirée ou un nom corrigé n'empêchent pas « Annuler ».
+      // Un choix qui dépendait du champ changé (D-595) a été vidé avec lui : « Annuler » le remet aussi.
+      const cleared = def ? (findType(def, item.typeKey)?.fields ?? []).filter((f) => f.optionsFrom && !(after.fields && f.key in after.fields) && !same(item.fields[f.key], saved.fields[f.key])).map((f) => f.key) : [];
+      if (cleared.length > 0) before.fields = { ...before.fields, ...pick(item, cleared) };
       const kept: TaskPatch = {
-        ...(after.fields ? { fields: Object.fromEntries(Object.keys(after.fields).map((k) => [k, saved.fields[k] ?? null])) } : {}),
+        ...(after.fields ? { fields: pick(saved, [...Object.keys(after.fields), ...cleared]) } : {}),
         ...(after.phase !== undefined ? { phase: saved.phase ?? null } : {}),
       };
       rows.push({ id, ref: item.ref, before, after: kept });
@@ -88,16 +93,31 @@ export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[
   });
 }
 
-/** Un statut demande un motif : rien n'est écrit, l'écran le demande puis recommence avec lui. */
-export interface NeedsComment {
-  needsComment: string[];
+/** Un statut demande un motif, ou des champs (D-596) : rien n'est écrit, l'écran les demande puis recommence avec les réponses. */
+export interface NeedsAnswers {
+  waiting: string[];
+  /** Un seul élément, et des champs demandés : ce qu'il faut pour les saisir. À plusieurs, chacun a ses réponses : la fiche les demande. */
+  one: { item: Item; option: TransitionOption } | null;
 }
+
+export interface StatusAnswers {
+  comment?: string | undefined;
+  fields?: FieldValues | undefined;
+}
+
+/** À plusieurs, aucune réponse commune : l'élément à qui il manque un champ exigé attend d'être changé seul. */
+const asksInSheet = (def: MethodDefinition, item: Item, asks: NonNullable<TransitionOption['ask']>): string | null => {
+  const fields = findType(def, item.typeKey)?.fields ?? [];
+  const names = asks.filter((a) => a.required && isEmpty(item.fields[a.field])).map((a) => `« ${fields.find((f) => f.key === a.field)?.label ?? a.field} »`);
+  return names.length === 0 ? null : `ce statut demande ${names.join(', ')} : changez-le seul`;
+};
 
 const reasonOf = (o: TransitionOption | undefined): string => (o ? o.reasons.join(' ') || 'conditions non remplies' : 'ce passage n’est pas prévu par la méthode');
 
 /** Statut choisi par son mot : deux types peuvent avoir le même mot avec des clés à eux. */
-export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition, items: readonly Item[], target: (item: Item, options: readonly TransitionOption[]) => string | { why: string } | null, comment?: string): Promise<GestureResult | NeedsComment> {
+export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition, items: readonly Item[], target: (item: Item, options: readonly TransitionOption[]) => string | { why: string } | null, answers?: StatusAnswers): Promise<GestureResult | NeedsAnswers> {
   const waiting: string[] = [];
+  let one: NeedsAnswers['one'] = null;
   const stop = new Error('motif demandé');
   try {
     return await atomic(async (call) => {
@@ -121,20 +141,33 @@ export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition
           skipped.push({ ref: item.ref, why: reasonOf(option) });
           continue;
         }
-        if (option.commentRequired && !comment) {
+        const asks = option.ask ?? [];
+        if (asks.length > 0 && items.length === 1 && !answers) {
+          one = { item, option };
           waiting.push(item.ref);
           continue;
         }
-        const saved = await attempt(skipped, item.ref, () => call('items.transition', { id, rev: item.rev, to, ...(comment ? { comment } : {}) }));
+        const alone = items.length > 1 ? asksInSheet(def, item, asks) : null;
+        if (alone) {
+          skipped.push({ ref: item.ref, why: alone });
+          continue;
+        }
+        if (option.commentRequired && !answers?.comment) {
+          waiting.push(item.ref);
+          continue;
+        }
+        const { comment, fields } = answers ?? {};
+        const saved = await attempt(skipped, item.ref, () => call('items.transition', { id, rev: item.rev, to, ...(comment ? { comment } : {}), ...(fields ? { fields } : {}) }));
         if (!saved) continue;
         changed.push(saved);
-        rows.push({ id, ref: item.ref, from: item.state!, to });
+        const written = (findType(def, item.typeKey)?.fields ?? []).filter((f) => !f.formula && !same(item.fields[f.key], saved.fields[f.key])).map((f) => f.key);
+        rows.push({ id, ref: item.ref, from: item.state!, to, ...(written.length > 0 ? { values: { before: pick(item, written), after: pick(saved, written) } } : {}) });
       }
       if (waiting.length > 0) throw stop;
       return { changed, skipped, undo: rows.length > 0 ? { kind: 'status', rows } : null };
     });
   } catch (e) {
-    if (e === stop) return { needsComment: waiting };
+    if (e === stop) return { waiting, one };
     throw e;
   }
 }
@@ -253,11 +286,21 @@ export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promi
         if ((item.parentId ?? null) !== after) keep(CHANGED_SINCE);
         else await put(() => call('items.setParent', { id: item.id, parentId: before }));
       } else {
-        const { from, to } = row as (typeof undo.rows)[number];
+        const { from, to, values } = row as (typeof undo.rows)[number];
         const back = item.state === to ? (await call('items.availableTransitions', { id: item.id })).find((o) => o.to === from) : undefined;
         if (item.state !== to) keep(CHANGED_SINCE);
         else if (!back?.allowed) keep(reasonOf(back));
-        else await put(() => call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }));
+        else {
+          const done = await attempt(skipped, row.ref, () => call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }));
+          if (!done) continue;
+          restoredIds.push(item.id);
+          // Ce que le passage avait changé revient aussi, sauf ce qui a été changé depuis.
+          const mine = values ? Object.keys(values.before).filter((k) => same(item.fields[k], values.after[k]) && !same(done.fields[k], values.before[k])) : [];
+          if (mine.length === 0) continue;
+          const refused: Skipped[] = [];
+          await attempt(refused, row.ref, () => call('items.update', { id: done.id, rev: done.rev, fields: Object.fromEntries(mine.map((k) => [k, values!.before[k] ?? null])) }));
+          for (const r of refused) keep(`son statut est remis, mais pas les champs changés avec lui : ${r.why}`);
+        }
       }
     }
     return { restored: restoredIds.length, skipped, restoredIds };

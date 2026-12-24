@@ -135,6 +135,8 @@ Dans un projet modifiable, la vue **Liste** se remplit et se corrige sans ouvrir
   sont nommées, avec la raison. Un seul « Annuler » défait tout le geste.
 - **Ajouter une ligne** : sous la liste, un titre et Entrée. Dans un groupe, « Ajouter » donne à la nouvelle ligne la
   personne, la priorité ou l'étiquette de ce groupe.
+- **Vue réglée par la méthode** : une ligne sous la barre dit ce que la vue montre et combien d’éléments elle cache.
+  **Tout montrer** les affiche jusqu’à la fermeture de l’application ou au changement de projet.
 - **Affichage…** : regroupez les lignes (par statut, échéance, personne, étape, étiquette…), choisissez les colonnes et leur
   ordre, et gardez cet affichage sous un nom. Ces choix sont les vôtres : ils ne changent ni la méthode ni le projet. L'export
   reprend les colonnes affichées et l'ordre des groupes.

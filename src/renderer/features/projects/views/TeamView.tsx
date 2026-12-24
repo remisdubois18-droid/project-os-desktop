@@ -53,7 +53,7 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const blocked = useMemo(() => blockedWords(def, ctx.items, today), [def, ctx.items, today]);
 
   const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
-  const filter = useViewFilter(ctx, view.typeKeys, viewItems);
+  const filter = useViewFilter(ctx, view, viewItems);
   const { tasks, undated } = useMemo(() => {
     const parents = new Set(ctx.items.map((i) => i.parentId).filter(Boolean));
     const out: PlanTask[] = [];
@@ -80,8 +80,8 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     return { blocked: own.filter((t) => blocked.has(t.id)).length, late: own.filter((t) => late.has(t.id) && !blocked.has(t.id)).length };
   };
   const exportScope = useMemo<ViewExportScope>(
-    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived, undated }),
-    [viewItems, filter.kept, filter.active, filter.archived, undated],
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, undated }),
+    [viewItems, filter.kept, filter.narrowed, filter.byView, filter.archived, undated],
   );
 
   /** Tâche tenue et jour où elle a été prise : la date montrée suit l'écart, pas le bord de la barre. */

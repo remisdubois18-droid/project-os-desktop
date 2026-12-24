@@ -43,6 +43,8 @@ import { uiScopeSchema, type DashboardOverlay } from '../../../core/ui/layout';
 import { usePrefs, type Preferences } from '../../shell/menu/usePreferences';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
+import { isCopy } from './copy-text';
+import { readsState } from '../../../core/domain/view-start';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
 import { committeeIndicators } from '../../../core/reports/report-values';
@@ -88,9 +90,11 @@ function ViewListCard({ card, index, ctx }: { card: Extract<DashboardCardDef, { 
   const def = ctx.method.definition;
   const view = def.views.find((v) => v.key === card.view);
   const limit = card.limit ?? DEFAULT_VIEW_CARD_LIMIT;
+  // Une copie partielle ne porte pas les statuts : une condition sur le statut y cacherait tout.
+  const showWhen = view?.showWhen && !(isCopy(ctx.project) && readsState(view.showWhen)) ? view.showWhen : undefined;
   const list = useMemo(
-    () => viewCardEntries(def, view?.typeKeys ?? [], ctx.items, { categories: card.categories, limit }),
-    [def, view, ctx.items, card.categories, limit],
+    () => viewCardEntries(def, view?.typeKeys ?? [], ctx.items, { categories: card.categories, limit, showWhen }),
+    [def, view, ctx.items, card.categories, limit, showWhen],
   );
   if (!view) return null;
   return (
