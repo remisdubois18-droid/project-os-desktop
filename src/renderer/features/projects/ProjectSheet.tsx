@@ -2,6 +2,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { ApiError, call, toApiError } from '../../api/client';
+import { useShownFields } from '../../components/use-shown-fields';
 import { FieldInput } from '../../components/FieldInput';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
@@ -9,6 +10,7 @@ import { useToast } from '../../components/toast';
 import { useAnchorFocus } from '../../components/anchor-focus';
 import type { ProjectContext } from '../types';
 import { projectFormSections } from '../../../core/domain/method-model';
+import { changeField } from '../../../core/domain/field-rules';
 import { evaluateProjectRules } from '../../../core/domain/rules';
 import { ClosurePanel } from './ClosurePanel';
 import { FormSections } from './FormSections';
@@ -33,6 +35,7 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
   const inFlight = useRef(false);
   const readOnly = project.status !== 'active' || project.handedBack !== undefined;
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
+  const shown = useShownFields(method.definition.projectFields, fields, { title: name }, project.id);
   // Contrôles de la fiche (FUN-N27) : aperçu immédiat, la partie locale reste l'autorité à l'enregistrement.
   const ruleCheck = readOnly ? { errors: [], warnings: [] } : evaluateProjectRules(method.definition, { name, fields });
 
@@ -106,13 +109,13 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
       </div>
       {/* Champs de la méthode, dans les sections de la fiche projet (EC-10 : `projectForm`). */}
       <FormSections
-        sections={projectFormSections(method.definition)}
+        sections={projectFormSections({ ...method.definition, projectFields: shown })}
         hasError={(f) => issues.has(`fields.${f.key}`)}
         openSection={openSection}
         renderField={(f) => (
           <div key={f.key} className={f.type === 'longtext' ? 'span-2' : ''}>
             <FormField label={f.label} htmlFor={`ps-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>
-              <FieldInput def={f} id={`ps-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} disabled={readOnly} referenceOptions={projectReferenceOptions(ctx.items, f.refType)} />
+              <FieldInput def={f} id={`ps-f-${f.key}`} value={fields[f.key]} siblings={fields} onChange={(v) => setFields(changeField(method.definition.projectFields, fields, f.key, v))} disabled={readOnly} referenceOptions={projectReferenceOptions(ctx.items, f.refType)} />
             </FormField>
           </div>
         )}

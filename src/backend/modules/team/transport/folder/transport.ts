@@ -1,0 +1,462 @@
+/**
+ * Passage des changements par un dossier partagé (D-534). Tout accès au dossier passe par le programme à part (`backend/shared`, D-490) :
+ * un serveur muet ne fige jamais l'application, et le geste est refusé avec sa raison (`teamFolderCause`).
+ *
+ * Le transport ne juge ni l'auteur, ni la suite, ni le droit : c'est au poste qui reçoit. Il écarte seulement un fichier abîmé, coupé ou
+ * changé de place. Les envois passent par le dossier de passage de l'Espace de travail : le programme à part ne reçoit que des fichiers déjà
+ * chiffrés et des fiches sans contenu.
+ */
+import { open, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { PosError } from '../../../../../core/contracts/errors';
+import { TEAM_BLOB_KINDS, TeamTransportError, type TeamBlobRef, type TeamHead, type TeamSign, type TeamTransport } from '../../../../../core/contracts/team';
+import { awayFromQueue, inBackground } from '../../../../shared/call-place';
+import { sharedFolders, type SharedFolders } from '../../../../shared/folders';
+import type { GestureArgs, GestureName, GestureResult } from '../../../../shared/gestures';
+import { locationOf } from '../../../../shared/location';
+import { SHARED_FOLDER_RULES } from '../../../../shared/rules';
+import { withPassage } from '../../../../workspace/passage';
+import { teamFolderCause, TeamFolderAway } from './causes';
+import {
+  BLOB_DIRS, blobFile, blobNameOf, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lastStretch, openContainer, packContainer, parseHead, parseReceived,
+  payloadSize, receivedText, runName, runsOf, sealDigest, stretchFrom, TEAM_DIR, type Head, type HeadScope, type Received, type Run,
+} from './layout';
+
+/** Rythme de l'écoute ; les essais le raccourcissent. */
+export const TEAM_WATCH = { everyMs: 10_000 };
+
+export interface TeamFolderOptions {
+  /** Dossier choisi par la personne, et son chemin réel. */
+  folder: string;
+  real: string;
+  teamId: string;
+  deviceId: string;
+  /** Espace de travail ouvert : son dossier de passage sert aux envois. */
+  workspace: string;
+  /** Avant chaque écriture : l'Espace de travail est ouvert, et n'a pas été repris ailleurs (`FolderAccess.requireOwned`). */
+  requireOwned: () => void;
+  shared?: SharedFolders;
+}
+
+const emptyScope = (): HeadScope => ({ first: 0, seq: 0, sha256: null });
+const isUnfit = (e: unknown): boolean => PosError.is(e) && e.code === 'VALIDATION';
+
+export class FolderTransport implements TeamTransport {
+  private readonly shared: SharedFolders;
+  /** Dernière fiche lue de chaque ordinateur, tant qu'elle ne change pas. */
+  private readonly heads_ = new Map<string, { stamp: string; at: number; head: Head | null }>();
+  /** Fiche de cet ordinateur, contrôlée avec ses fichiers ; `null` : à refaire avant d'écrire. */
+  private mine: Head | null = null;
+  /** Plus haut numéro de fiche essayé : une fiche plus basse sur le serveur est une ancienne, à remettre à jour. */
+  private tried = 0;
+  /** Écritures de cet ordinateur, l'une après l'autre. */
+  private last: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly o: TeamFolderOptions) {
+    if (!isDeviceId(o.deviceId) || !isDeviceId(o.teamId)) throw new PosError('VALIDATION', 'Identifiant d’équipe ou d’ordinateur invalide.');
+    this.shared = o.shared ?? sharedFolders;
+  }
+
+  /* ------------------------------------------------------------------ Contrat */
+
+  heads(signal: AbortSignal): Promise<TeamHead[]> {
+    return this.call(signal, async () => {
+      await this.refresh(signal);
+      const own = this.heads_.get(this.o.deviceId)?.head ?? null;
+      // Première fois, fiche perdue, ou ancienne fiche remise par une écriture restée en suspens.
+      if (this.mine === null || own === null || own.n !== this.mine.n || !sameScopes(own.scopes, this.mine.scopes)) await this.alone(() => this.settleOwn(signal, true));
+      const all = [...this.heads_.entries()].map(([deviceId, { head }]) => ({ deviceId, scopes: deviceId === this.o.deviceId ? this.mine?.scopes : head?.scopes }));
+      if (!this.heads_.has(this.o.deviceId) && this.mine !== null) all.push({ deviceId: this.o.deviceId, scopes: this.mine.scopes });
+      return all.sort((a, b) => (a.deviceId < b.deviceId ? -1 : 1)).flatMap(({ deviceId, scopes }) =>
+        Object.entries(scopes ?? {}).flatMap(([scope, { first, seq, sha256 }]) => (seq > 0 && sha256 !== null ? [{ scope, deviceId, first, seq, sha256 }] : [])));
+    });
+  }
+
+  read({ scope, deviceId, from, to }: { scope: string; deviceId: string; from: number; to: number }, signal: AbortSignal): Promise<Uint8Array[]> {
+    return this.call(signal, async () => {
+      this.requireNames(scope, deviceId);
+      if (to < from) return [];
+      const runs = await this.runs(deviceId, scope, signal);
+      const { envelopes, damaged } = await this.collect(deviceId, scope, runs, from, to, signal);
+      if (envelopes.length > 0) return envelopes;
+      if (damaged) throw new TeamTransportError('damaged', 'Un envoi d’un ordinateur de l’équipe est abîmé dans le dossier partagé. Les envois suivants de cet ordinateur attendent.', from - 1);
+      if (runs.some((r) => r.from > from)) throw retired();
+      return [];
+    });
+  }
+
+  append(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal): Promise<void> {
+    return this.call(signal, () => {
+      this.requireNames(scope);
+      if (envelopes.length === 0) return Promise.resolve();
+      if (!Number.isSafeInteger(from) || from < 1 || from + envelopes.length > 9_999_999_999) throw new PosError('VALIDATION', 'Numéro d’envoi invalide.');
+      if (envelopes.some((e) => e.length === 0 || e.length > FOLDER_LIMITS.envelopeBytes)) throw new PosError('VALIDATION', 'Un envoi à l’équipe est vide ou trop gros.', { reason: 'tooBig' });
+      return this.alone(() => this.appendOwn(scope, from, envelopes, signal));
+    });
+  }
+
+  acknowledge(received: Received, signal: AbortSignal): Promise<void> {
+    return this.call(signal, () =>
+      this.alone(async () => {
+        this.receipts += 1;
+        const text = receivedText(this.o.teamId, this.o.deviceId, received, this.receipts);
+        if (Buffer.byteLength(text) > FOLDER_LIMITS.receivedBytes || parseReceived(text, this.o.teamId, this.o.deviceId) === null) throw new PosError('VALIDATION', 'Liste des envois reçus invalide ou trop longue.');
+        await this.writeSheet(text, true, signal);
+      }));
+  }
+  private receipts = Math.floor(Math.random() * 61);
+
+  /** `at` : horloge du serveur, la même pour tous. Une fiche là, mais illisible ou tenue, dit « rien reçu » : l'ordinateur retient alors tous les lots. */
+  signs(signal: AbortSignal): Promise<TeamSign[]> {
+    return this.call(signal, async () => {
+      const sheets = await this.ask('readTeamSheets', { ...this.place, known: {}, received: true }, signal);
+      const latest = Math.max(0, ...sheets.map((s) => s.at));
+      return sheets.map(({ deviceId, stamp, at, text }) => ({
+        deviceId, at: new Date(stamp === null ? latest : at).toISOString(), received: parseReceived(text ?? '', this.o.teamId, deviceId) ?? {},
+      }));
+    });
+  }
+
+  retire(scope: string, upTo: number, signal: AbortSignal): Promise<void> {
+    return this.call(signal, () => {
+      this.requireNames(scope);
+      if (scope === 'team') throw new PosError('VALIDATION', 'Les envois de la portée « équipe » se gardent tous.');
+      return this.alone(async () => {
+        const head = await this.settleOwn(signal, false);
+        const runs = await this.runs(this.o.deviceId, scope, signal);
+        const now = head.scopes[scope] ?? emptyScope();
+        const leaving = runs.filter((r) => r.to <= upTo && r.to < now.seq);
+        if (leaving.length === 0) return;
+        const first = Math.max(now.first, ...leaving.map((r) => r.to + 1));
+        // La fiche d'abord : personne ne vient plus chercher ce qui part.
+        if (first !== now.first) await this.writeHead({ ...head.scopes, [scope]: { ...now, first } }, signal);
+        await this.drop([scope], leaving.map((r) => r.name), signal);
+      });
+    });
+  }
+
+  putBlob(ref: TeamBlobRef, bytes: Uint8Array, signal: AbortSignal): Promise<void> {
+    return this.call(signal, async () => {
+      const { sub, file } = this.blobAt(ref);
+      if (bytes.length > FOLDER_LIMITS.blobBytes) throw new PosError('VALIDATION', 'Ce contenu est trop gros pour être échangé avec l’équipe.', { reason: 'tooBig' });
+      const parts = packContainer({ teamId: this.o.teamId, deviceId: this.o.deviceId, scope: ref.scope, name: file }, [bytes]);
+      await this.alone(() => this.placeFile(sub, file, parts, true, signal));
+    });
+  }
+
+  /** Déposé par plusieurs ordinateurs : le premier exemplaire entier que `fits` accepte. */
+  getBlob(ref: TeamBlobRef, signal: AbortSignal, fits: (bytes: Uint8Array) => boolean = () => true): Promise<Uint8Array | null> {
+    return this.call(signal, async () => {
+      const { sub, file } = this.blobAt(ref);
+      for (const { deviceId } of await this.ask('findTeamFiles', { ...this.place, sub, name: file }, signal)) {
+        const parts = await this.fetch(deviceId, sub, file, ref.scope, FOLDER_LIMITS.blobBytes, signal);
+        if (parts !== 'absent' && parts?.[0] && fits(parts[0])) return parts[0];
+      }
+      return null;
+    });
+  }
+
+  listBlobs(scope: string, kind: TeamBlobRef['kind'], signal: AbortSignal): Promise<{ name: string; size: number }[]> {
+    return this.call(signal, async () => {
+      const { sub } = this.blobAt({ scope, kind, name: '-' });
+      const found = new Map<string, { name: string; size: number }>();
+      for (const file of await this.ask('findTeamFiles', { ...this.place, sub, name: null }, signal)) {
+        const name = blobNameOf(file.name);
+        const size = payloadSize({ teamId: this.o.teamId, deviceId: file.deviceId, scope, name: file.name }, file.size);
+        if (name !== null && size !== null && !found.has(name)) found.set(name, { name, size });
+      }
+      return [...found.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
+    });
+  }
+
+  /** Seulement ce que **cet** ordinateur a déposé : l'exemplaire d'un autre reste. */
+  removeBlob(ref: TeamBlobRef, signal: AbortSignal): Promise<void> {
+    return this.call(signal, async () => {
+      const { sub, file } = this.blobAt(ref);
+      if ((await this.alone(() => this.drop(sub, [file], signal))) === 0) throw new TeamFolderAway('busy');
+    });
+  }
+
+  /** Regarde les fiches toutes les dix secondes, et prévient quand celle d'un autre ordinateur change ou que le dossier répond de nouveau. */
+  watch(onNews: () => void): () => void {
+    let stopped = false;
+    let timer: NodeJS.Timeout | undefined;
+    let before: string | null = null;
+    const look = async (): Promise<void> => {
+      let now: string | null = null;
+      try {
+        await this.refresh(undefined);
+        now = JSON.stringify([...this.heads_].filter(([id]) => id !== this.o.deviceId).map(([id, { stamp }]) => [id, stamp]).sort());
+      } catch {
+        /* injoignable : le prochain passage réussi préviendra */
+      }
+      if (stopped) return;
+      const news = now !== null && now !== before;
+      before = now;
+      plan();
+      if (news) onNews();
+    };
+    const plan = (): void => {
+      timer = setTimeout(() => void look(), TEAM_WATCH.everyMs);
+      timer.unref();
+    };
+    inBackground(plan);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }
+
+  /* ------------------------------------------------------------------ Dossier de cet ordinateur */
+
+  private async appendOwn(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal): Promise<void> {
+    const sealed = sealDigest(envelopes.at(-1)!);
+    if (sealed === null) throw new PosError('VALIDATION', 'Ce qui est déposé n’est pas un envoi à l’équipe.');
+    const head = await this.settleOwn(signal, false);
+    const runs = await this.runs(this.o.deviceId, scope, signal);
+    const now = head.scopes[scope] ?? emptyScope();
+    const { first, last } = stretchOf(scope, runs, now.first);
+    if (from > last + 1) throw new TeamTransportError('gap', 'Le dossier de l’équipe n’a pas tous les envois précédents de cet ordinateur.', last);
+    if (from < first) throw retired(last);
+    let same = 0;
+    // Déjà déposés : chacun doit être le même. Un fichier abîmé ne dit rien, il est redéposé.
+    while (from + same <= last && same < envelopes.length) {
+      const { envelopes: there } = await this.collect(this.o.deviceId, scope, runs, from + same, Math.min(last, from + envelopes.length - 1), signal);
+      if (there.length === 0) break;
+      there.forEach((bytes, i) => {
+        if (digest(bytes) !== digest(envelopes[same + i]!)) throw taken(last);
+      });
+      same += there.length;
+    }
+    for (const run of cut(from + same, envelopes.slice(same))) await this.placeRun(scope, run, signal);
+    const end = from + envelopes.length - 1;
+    if (end < last && now.seq === last) return;
+    const then = end >= last ? { first, seq: end, sha256: sealed } : await this.sound(scope, await this.runs(this.o.deviceId, scope, signal), first, signal);
+    if (now.seq === then.seq && now.sha256 === then.sha256) return;
+    await this.writeHead({ ...head.scopes, [scope]: then }, signal);
+  }
+
+  private async placeRun(scope: string, run: { from: number; to: number; envelopes: Uint8Array[] }, signal: AbortSignal): Promise<void> {
+    const name = runName(run.from, run.to);
+    const parts = packContainer({ teamId: this.o.teamId, deviceId: this.o.deviceId, scope, name }, run.envelopes);
+    if ((await this.placeFile([scope], name, parts, false, signal)) !== 'taken') return;
+    // Ce nom a déjà un autre contenu : un envoi arrivé après coup, ou un fichier abîmé, le seul qui se remplace.
+    const { envelopes } = await this.collect(this.o.deviceId, scope, [{ name, from: run.from, to: run.to }], run.from, run.to, signal);
+    if (envelopes.some((e, i) => digest(e) !== digest(run.envelopes[i]!))) throw taken(run.from - 1);
+    if (envelopes.length < run.envelopes.length) await this.placeFile([scope], name, parts, true, signal);
+  }
+
+  private async placeFile(sub: string[], name: string, parts: readonly Uint8Array[], replace: boolean, signal: AbortSignal): Promise<'written' | 'same' | 'taken'> {
+    this.o.requireOwned();
+    return withPassage(this.o.workspace, async (source) => {
+      const output = await open(source, 'wx', 0o600);
+      try {
+        for (const part of parts) await output.writeFile(part);
+      } finally {
+        await output.close();
+      }
+      this.o.requireOwned();
+      return this.ask('placeTeamFile', { ...this.place, deviceId: this.o.deviceId, sub, source, name, replace }, signal);
+    });
+  }
+
+  /**
+   * Fiche de cet ordinateur, refaite d'après ses fichiers si elle manque ou s'ils disent autre chose : un arrêt entre un dépôt et sa fiche, un
+   * dossier restauré. Celle du serveur est alors remplacée. `again` : même si tout paraissait en ordre.
+   */
+  private async settleOwn(signal: AbortSignal, again: boolean): Promise<Head> {
+    const { deviceId } = this.o;
+    if (this.mine !== null && !again) return this.mine;
+    if (this.mine === null && !this.heads_.has(deviceId)) await this.refresh(signal);
+    const read = this.heads_.get(deviceId)?.head ?? null;
+    const [scopes] = await this.ask('listTeamDirs', { ...this.place, dirs: [{ deviceId, sub: [] }] }, signal);
+    const known = [...new Set([...scopes!.filter(isScope), ...Object.keys(this.mine?.scopes ?? read?.scopes ?? {})])].slice(0, FOLDER_LIMITS.scopes);
+    const dirs = known.length === 0 ? [] : await this.ask('listTeamDirs', { ...this.place, dirs: known.map((scope) => ({ deviceId, sub: [scope] })) }, signal);
+    const found: Record<string, HeadScope> = {};
+    for (const [i, scope] of known.entries()) {
+      const runs = runsOf(dirs[i]!);
+      found[scope] = await this.sound(scope, runs, (this.mine?.scopes[scope] ?? read?.scopes[scope])?.first ?? 0, signal);
+    }
+    // Un numéro démesuré écrit par un autre ne doit pas empêcher de compter plus loin.
+    this.tried = Math.max(this.tried, (read?.n ?? 0) % 1e12);
+    const settled: Head = { format: 'project-os/team-head', version: 1, teamId: this.o.teamId, deviceId, n: Math.max(this.tried, 1), scopes: found };
+    this.mine = settled;
+    const same = read !== null && read.n === settled.n && sameScopes(read.scopes, found);
+    if (!same && known.length > 0) await this.writeHead(found, signal);
+    return this.mine;
+  }
+
+  /** Ce qui peut être annoncé d'une portée : jusqu'au dernier lot qui se relit. L'empreinte vient du fichier, jamais d'une fiche. */
+  private async sound(scope: string, all: readonly Run[], first: number, signal: AbortSignal): Promise<HeadScope> {
+    let runs = all;
+    let at = stretchOf(scope, runs, first);
+    for (let tries = 0; at.last >= at.first && tries < 8; tries++) {
+      const { last } = at;
+      const { envelopes } = await this.collect(this.o.deviceId, scope, runs, last, last, signal);
+      const sha256 = envelopes[0] === undefined ? null : sealDigest(envelopes[0]);
+      if (sha256 !== null) return { first: at.first, seq: last, sha256 };
+      runs = runs.filter((r) => r.to < last);
+      at = stretchFrom(runs, at.first);
+    }
+    return { first: at.first, seq: 0, sha256: null };
+  }
+
+  private async writeHead(scopes: Record<string, HeadScope>, signal: AbortSignal): Promise<void> {
+    this.tried += 1;
+    const head = { teamId: this.o.teamId, deviceId: this.o.deviceId, n: this.tried, scopes };
+    const text = headText(head);
+    if (Buffer.byteLength(text) > FOLDER_LIMITS.headBytes) throw new PosError('VALIDATION', 'Trop de projets partagés pour ce dossier d’équipe.', { reason: 'tooBig' });
+    // Sans réponse, on ne sait pas ce qui est écrit : la fiche se refait d'après les fichiers.
+    this.mine = null;
+    await this.writeSheet(text, false, signal);
+    this.mine = { format: 'project-os/team-head', version: 1, ...head };
+  }
+
+  private async writeSheet(text: string, received: boolean, signal: AbortSignal): Promise<void> {
+    this.o.requireOwned();
+    await this.ask('writeTeamSheet', { ...this.place, deviceId: this.o.deviceId, text, received }, signal);
+  }
+
+  private async drop(sub: string[], names: string[], signal: AbortSignal): Promise<number> {
+    if (names.length === 0) return 0;
+    this.o.requireOwned();
+    return this.ask('dropTeamFiles', { ...this.place, deviceId: this.o.deviceId, sub, names }, signal);
+  }
+
+  /* ------------------------------------------------------------------ Lecture */
+
+  private async refresh(signal: AbortSignal | undefined): Promise<void> {
+    const known = Object.fromEntries([...this.heads_].map(([id, { stamp }]) => [id, stamp]));
+    const sheets = await this.ask('readTeamSheets', { ...this.place, known, received: false }, signal);
+    const present = new Set(sheets.map((s) => s.deviceId));
+    for (const deviceId of [...this.heads_.keys()]) if (!present.has(deviceId)) this.heads_.delete(deviceId);
+    for (const { deviceId, stamp, at, text } of sheets) {
+      if (text === null || stamp === null) continue;
+      const head = parseHead(text, this.o.teamId, deviceId);
+      // Fiche abîmée : la dernière bonne reste, elle sera relue au passage suivant.
+      if (head !== null || deviceId === this.o.deviceId || !this.heads_.has(deviceId)) this.heads_.set(deviceId, { stamp: head === null ? '' : stamp, at, head });
+    }
+  }
+
+  private async runs(deviceId: string, scope: string, signal: AbortSignal): Promise<Run[]> {
+    const [names] = await this.ask('listTeamDirs', { ...this.place, dirs: [{ deviceId, sub: [scope] }] }, signal);
+    return runsOf(names!);
+  }
+
+  /** Lots de `from` à `to`, jusqu'au premier qui manque ou qui est abîmé, `readBytes` au plus. */
+  private async collect(deviceId: string, scope: string, runs: readonly Run[], from: number, to: number, signal: AbortSignal): Promise<{ envelopes: Uint8Array[]; damaged: boolean }> {
+    const envelopes: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const need = from + envelopes.length;
+      if (need > to || size >= FOLDER_LIMITS.readBytes) return { envelopes, damaged: false };
+      const candidates = runs.filter((r) => r.from <= need && r.to >= need).sort((a, b) => b.to - a.to);
+      const before = envelopes.length;
+      let damaged = false;
+      for (const run of candidates) {
+        const parts = await this.fetch(deviceId, [scope], run.name, scope, FOLDER_LIMITS.runBytes + FOLDER_LIMITS.envelopeBytes, signal);
+        if (parts === 'absent') continue;
+        for (const part of parts?.slice(need - run.from, to - run.from + 1) ?? []) {
+          if (part === null || (size > 0 && size + part.length > FOLDER_LIMITS.readBytes)) break;
+          envelopes.push(part);
+          size += part.length;
+        }
+        if (envelopes.length > before) break;
+        damaged = true;
+      }
+      if (envelopes.length === before) return { envelopes, damaged };
+    }
+  }
+
+  /** Apporte un contenant sur ce poste et l'ouvre ; `null` : abîmé. */
+  private fetch(deviceId: string, sub: string[], name: string, scope: string, maxBytes: number, signal: AbortSignal): Promise<(Uint8Array | null)[] | null | 'absent'> {
+    return withPassage(this.o.workspace, async (target) => {
+      try {
+        const from = { root: join(this.o.folder, TEAM_DIR), name: [deviceId, ...sub, name].join('/') };
+        const brought = await this.ask('bring', { from, target, reread: false, maxBytes: maxBytes + FOLDER_LIMITS.containerHeaderBytes }, signal);
+        if (brought === null) return 'absent';
+      } catch (e) {
+        // Lien, dossier ou fichier trop gros à cette place.
+        if (isUnfit(e)) return null;
+        throw e;
+      }
+      return openContainer({ teamId: this.o.teamId, deviceId, scope, name }, await readFile(target));
+    });
+  }
+
+  /* ------------------------------------------------------------------ Outils */
+
+  private get place(): { folder: string; teamId: string } {
+    return { folder: this.o.folder, teamId: this.o.teamId };
+  }
+
+  private requireNames(scope: string, deviceId?: string): void {
+    if (!isScope(scope) || (deviceId !== undefined && !isDeviceId(deviceId))) throw new PosError('VALIDATION', 'Portée ou ordinateur invalide.');
+  }
+
+  private blobAt({ scope, kind, name }: TeamBlobRef): { sub: string[]; file: string } {
+    if (!isScope(scope) || !TEAM_BLOB_KINDS.includes(kind) || !isBlobName(name)) throw new PosError('VALIDATION', 'Contenu invalide.');
+    return { sub: [scope, BLOB_DIRS[kind]], file: blobFile(name) };
+  }
+
+  private async ask<N extends GestureName>(name: N, args: GestureArgs<N>, signal: AbortSignal | undefined): Promise<GestureResult<N>> {
+    // Un gros envoi avance morceau par morceau ; le reste est bref.
+    const silenceMs = name === 'placeTeamFile' || name === 'bring' ? SHARED_FOLDER_RULES.chunkMs : SHARED_FOLDER_RULES.gestureMs;
+    try {
+      return await this.shared.ask(locationOf(this.o.real), this.o.folder, name, args, { signal, silenceMs });
+    } catch (e) {
+      throw explained(e, name, this.o.workspace);
+    }
+  }
+
+  /** Une écriture à la fois dans le dossier de cet ordinateur. */
+  private alone<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.last.then(work, work);
+    this.last = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Un geste du transport, hors de la file des opérations de l'écran . Abandonné, il rend la raison de l'abandon. */
+  private call<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+    return awayFromQueue(async () => {
+      signal.throwIfAborted();
+      try {
+        return await work();
+      } catch (e) {
+        signal.throwIfAborted();
+        throw e;
+      }
+    });
+  }
+}
+
+const retired = (last?: number) => new TeamTransportError('retired', 'Ces envois ont déjà quitté le dossier de l’équipe. L’état complet doit être repris.', last);
+const taken = (last: number) => new TeamTransportError('taken', 'Un autre envoi porte déjà ce numéro : cet Espace de travail a été restauré ou copié.', last);
+const WRITES: ReadonlySet<GestureName> = new Set(['placeTeamFile', 'writeTeamSheet', 'dropTeamFiles']);
+
+/** Une erreur du disque dite avec sa raison : le dossier de l'équipe, ou le disque de cet ordinateur. */
+function explained(e: unknown, name: GestureName, workspace: string): unknown {
+  const cause = teamFolderCause(e, WRITES.has(name));
+  if (PosError.is(e)) return cause === null ? e : new TeamFolderAway(cause);
+  const { code, path } = e as NodeJS.ErrnoException;
+  // Lire le dossier ne remplit pas un disque : c'est celui du poste.
+  if (path?.startsWith(workspace) || (name === 'bring' && ['ENOSPC', 'EDQUOT'].includes(code ?? ''))) {
+    return new PosError('STORAGE', 'Le disque de cet ordinateur n’a pas pu être écrit ou lu : les échanges de l’équipe attendent. Vérifiez la place libre.', { reason: 'localDisk', code });
+  }
+  return cause === null ? e : new TeamFolderAway(cause);
+}
+
+/**
+ * Lots de cet ordinateur sans trou. La portée « équipe » se garde depuis le premier ; ailleurs, `first` est ce que sa fiche dit avoir gardé. Une
+ * fiche qui dit plus loin que ses fichiers est fausse.
+ */
+function stretchOf(scope: string, runs: readonly Run[], first: number): { first: number; last: number } {
+  const there = lastStretch(runs);
+  if (scope === 'team') return stretchFrom(runs, 1);
+  return first >= 1 && (there === null || first <= there.last) ? stretchFrom(runs, first) : (there ?? { first: 1, last: 0 });
+}
+
+const sameScopes = (a: Record<string, HeadScope>, b: Record<string, HeadScope>): boolean => {
+  const text = (s: Record<string, HeadScope>) => JSON.stringify(Object.keys(s).sort().map((k) => [k, s[k]]));
+  return text(a) === text(b);
+};
