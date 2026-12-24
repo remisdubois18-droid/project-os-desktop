@@ -504,6 +504,8 @@ const INTEGRATED: Record<string, string> = {
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   'team.0203_waiting': '1c97a233af2fa7931b4ad93c0ee6ee4307de32e8c6ddf30ac13d19606526e48b',
+  // D-619 : capacité réglée pour soi avant d’entrer dans l’équipe ; colonne nulle.
+  'team.0206_arrival': 'ccd8b3385d7bb7b47877940485d232771ac2cad71e5ff94be460170154ab7319',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
   'team.0801_files': '88edce9c24c777da22e805bf983cf608dd3a4310bd43f2f0a7906af7a210f06b',

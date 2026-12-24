@@ -12,8 +12,9 @@ import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { canonicalSpans, normalizeName, normalizeRhythm, sameName } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, selfEntryOf, type PeopleDirectorySource } from '../../../core/people';
+import type { Db } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
-import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
+import { parseRhythm, readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
 import { sha256 } from '../../util/hash';
 
 export interface SetTeamInput {
@@ -310,6 +311,27 @@ export class WorkcalService {
 }
 
 const WEEKDAY_WORDS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+/** Les jours de travail communs d'ici, une ligne par réglage ; vide : le départ (lundi à vendredi, fériés de métropole). */
+export function teamDayLines(db: Db): string[] {
+  const { team, days, rhythms } = readTeamRows(db);
+  const words = (text: string | null): string => {
+    const rhythm = parseRhythm(text);
+    return rhythm === null ? 'lundi à vendredi' : rhythmSummary(rhythm);
+  };
+  const label = { closed: 'fermeture', worked: 'jour travaillé', holiday_off: 'férié retiré' } as const;
+  return [
+    ...(team && team.rhythm !== null ? [`rythme : ${words(team.rhythm)}`] : []),
+    ...rhythms.filter((r) => r.removed_at === null).map((r) => `rythme à partir du ${r.from_day} : ${words(r.rhythm)}`),
+    ...(team?.alsace_moselle === 1 ? ['jours fériés d’Alsace-Moselle'] : []),
+    ...days.filter((d) => d.removed_at === null).map((d) => `${label[d.kind]} ${rowText(d)}`),
+  ];
+}
+
+/** À l'entrée dans une équipe, ils laissent la place aux siens (D-619). L'appelant les écrit d'abord au Journal. */
+export function dropTeamDays(db: Db): void {
+  for (const table of ['workcal_team', 'workcal_team_days', 'workcal_team_rhythms']) db.run(`DELETE FROM ${table}`);
+}
+
 function rhythmSummary(r: WorkcalRhythm): string {
   const week = (w: WorkcalRhythm['weeks'][number]) => (w.length === 0 ? 'aucun jour' : w.map((d) => `${WEEKDAY_WORDS[d.day - 1]!}${PART_TEXT[d.part]}`).join(', '));
   return r.weeks.length === 2 ? `semaine du ${r.anchor ?? ''} : ${week(r.weeks[0]!)} ; semaine suivante : ${week(r.weeks[1]!)}` : week(r.weeks[0]!);
