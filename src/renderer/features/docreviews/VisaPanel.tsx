@@ -14,7 +14,6 @@ import { useQuery } from '../../api/hooks';
 import { readSectionsToWrite } from '../projects/ExpectedDocuments';
 import type { ItemFieldMarksContext } from '../types';
 import { VisaPanelView, VisasUnread } from './VisaPanelView';
-import { hasTeamRight } from '../../../core/domain/project-writable';
 import { dayOfInstant } from '../../../core/domain/obligations';
 import { checkOpenDraft, checkVisaDraft, localToday, openCircuit, openParams, visaParams, type FieldIssue, type VersionChoice, type VisaMode } from './visa-model';
 import './docreviews.css';
@@ -75,7 +74,8 @@ const DONE: Readonly<Record<string, string>> = {
 export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const documentId = ctx.item.id;
   const concerns = (notices: readonly { entityKind: string }[]) => notices.some((n) => n.entityKind === 'document_review' || n.entityKind === 'document');
-  const query = useQuery(() => loadVisaPanel(documentId), [ctx.projectId, documentId], concerns);
+  // Projet clos ou rouvert, document supprimé ou restauré pendant que la fiche est ouverte : les gestes offerts changent.
+  const query = useQuery(() => loadVisaPanel(documentId), [ctx.projectId, documentId, ctx.sheet?.writable, ctx.item.deletedAt], concerns);
   const sectionsKey = query.data ? `${query.data.files.map((v) => `${v.id}${v.intact ? '' : '!'}`).join('.')}|${query.data.currentVersion}|${query.data.list.circuits.map((c) => c.version).join('.')}` : '';
   const sections = useQuery(() => loadVisaSections(ctx.projectId, documentId, query.data), [ctx.projectId, documentId, sectionsKey], concerns);
   // Une attribution de rôle (notice du projet) relit les rôles ; l'encart lui-même n'est pas relu.
@@ -147,7 +147,6 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       error={error}
       fieldError={fieldError}
       notice={notice}
-      writable={!ctx.sheet || hasTeamRight(ctx.sheet, 'documents')}
       onMode={(next, issue = null) => {
         setMode(next);
         setFieldError(issue);

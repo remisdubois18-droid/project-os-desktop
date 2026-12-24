@@ -4,6 +4,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
+import { ofName } from '../../../core/domain/text';
 import { call } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
 import { ATTENDANCE_LABELS } from './common';
@@ -60,7 +61,7 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
                 </td>
                 <td>
                   <label className="sr-only" htmlFor={`meetings-att-${p.id}`}>
-                    Présence de {p.name}
+                    Présence {ofName(p.name)}
                   </label>
                   <select
                     id={`meetings-att-${p.id}`}
@@ -140,11 +141,11 @@ function ParticipantEmail({ participant: p, editable, busy, onSave }: { particip
       }}
     >
       <label className="sr-only" htmlFor={`meetings-email-${p.id}`}>
-        Adresse de {p.name}
+        Adresse {ofName(p.name)}
       </label>
       <input id={`meetings-email-${p.id}`} type="text" inputMode="email" value={value} placeholder="Facultative" maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
       {changed && (
-        <Button data-shortcut="save" size="sm" type="submit" disabled={busy} aria-label={`Enregistrer l’adresse de ${p.name}`}>
+        <Button data-shortcut="save" size="sm" type="submit" disabled={busy} aria-label={`Enregistrer l’adresse ${ofName(p.name)}`}>
           Enregistrer
         </Button>
       )}

@@ -612,7 +612,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await ouvrir.getByTestId('visa-open-add').click();
     await ouvrir.getByTestId('visa-open-submit').click();
     await expect(visas.getByTestId('visa-notice')).toHaveText('Circuit de visa ouvert.');
-    await visas.getByRole('button', { name: 'Inscrire le visa reçu de Marie Martin' }).click();
+    await visas.getByRole('button', { name: 'Inscrire le visa reçu : Marie Martin' }).click();
     const form = visas.getByTestId('visa-form');
     await form.getByTestId('visa-verdict-favorable').check();
     await form.getByLabel('Source du visa reçu').fill('courriel du 2 décembre');

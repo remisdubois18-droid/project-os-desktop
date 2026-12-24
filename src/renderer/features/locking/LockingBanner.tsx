@@ -6,6 +6,7 @@ import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { afterLeaveGuards, confirmLeaveGuards } from '../../components/leave-guard';
 import { onOldNoteRemoved, removeOldNote, takeOldNotes, type OldNote } from '../../components/old-meeting-notes';
+import { confirmDropDraft, dropWaitingDraft, useWaitingDrafts } from '../../components/draft-copy';
 import { useToast } from '../../components/toast';
 import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
 import { Button } from '../../components/ui';
@@ -328,6 +329,61 @@ function OldNotes() {
   );
 }
 
+/**
+ * Documents dont l'écriture a été coupée par un arrêt de l'application : dits à la réouverture. La reprise elle-même se fait dans le
+ * document, où la personne voit ce qu'elle reprend. Un brouillon de méthode se retrouve en ouvrant la méthode dans le Studio.
+ */
+function InterruptedDrafts() {
+  const nav = useContext(NavigationContext);
+  const toast = useToast();
+  const [, redraw] = useState(0);
+  const shown = useWaitingDrafts().drafts.filter((d) => !closedNotices.has(d.id));
+  const open = (d: (typeof shown)[number]) =>
+    afterLeaveGuards(() => {
+      if (d.projectId === null) {
+        nav?.navigate({ kind: 'section', key: 'studio', anchor: d.subjectId });
+        return;
+      }
+      requestDocument(d.projectId, d.subjectId, '');
+      nav?.navigate({ kind: 'project', projectId: d.projectId, tab: 'tab:documents', anchor: `brouillon-${++openings}` });
+    });
+  const discard = async (d: (typeof shown)[number]) => {
+    if (!(await confirmDropDraft(d))) return;
+    await dropWaitingDraft(d.id).catch((e: unknown) => toast.error('Suppression impossible', [String((e as Error).message)]));
+  };
+  return (
+    <>
+      {shown.map((d) => (
+        <section key={d.id} className="banner banner-info unsaved-copy" aria-label={`Brouillon de ${d.ref} ${d.title}`} data-interrupted-draft={d.subjectId}>
+          <p>
+            <strong>L’application s’est arrêtée pendant que vous écriviez « {d.ref} {d.title} ».</strong> Votre texte du {formatDateTime(d.at)} est gardé.
+          </p>
+          <p className="unsaved-copy-actions">
+            {nav && (
+              <Button size="sm" onClick={() => open(d)}>
+                {d.kind === 'method' ? 'Ouvrir la méthode' : 'Ouvrir le document'}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                closedNotices.add(d.id);
+                redraw((x) => x + 1);
+              }}
+            >
+              Plus tard
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => void discard(d)}>
+              Supprimer…
+            </Button>
+          </p>
+        </section>
+      ))}
+    </>
+  );
+}
+
 export function LockingBanner() {
   const route = useContext(NavigationContext)?.route;
   const routeRef = useRef(route);
@@ -357,6 +413,7 @@ export function LockingBanner() {
       {(copies.data ?? []).map((c) => (
         <Recovered key={c.id} copy={c} onGone={copies.reload} />
       ))}
+      <InterruptedDrafts />
       <Waiting items={waiting.data ?? []} onChange={reloadAll} />
       <OldNotes />
     </>

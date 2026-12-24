@@ -119,7 +119,7 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       await openForm.getByTestId('visa-open-add').click();
       await openForm.getByTestId('visa-open-submit').click();
       await expect(visas.getByTestId('visa-notice')).toHaveText('Circuit de visa ouvert.');
-      await visas.getByRole('button', { name: 'Inscrire le visa reçu de Marie Martin' }).click();
+      await visas.getByRole('button', { name: 'Inscrire le visa reçu : Marie Martin' }).click();
       const visaForm = visas.getByTestId('visa-form');
       await visaForm.getByTestId('visa-verdict-favorable').check();
       await visaForm.getByLabel('Source du visa reçu').fill('courriel du 3 décembre');

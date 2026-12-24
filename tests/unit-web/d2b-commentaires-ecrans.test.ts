@@ -45,7 +45,7 @@ describe('bloc « Commentaires »', () => {
     const html = render(model());
     expect(html.match(/data-action="edit"/g)).toHaveLength(2); // c1 et c4 ; pas c2 (Nina) ni c3 (supprimé)
     expect(html.match(/data-action="delete"/g)).toHaveLength(2);
-    expect(html).toContain('Modifier le commentaire de Camille');
+    expect(html).toContain('Modifier le commentaire écrit par Camille');
   });
   it('« modifié le … » et ligne « Commentaire supprimé par … le … » sans texte', () => {
     const html = plain(render(model()));
@@ -63,7 +63,7 @@ describe('bloc « Commentaires »', () => {
     expect(html).toContain('Aucun commentaire. Écrivez ici ce qu’il faut savoir sur cette carte : une décision, une question, un point d’attention.');
   });
   it('aucun formulaire ni bouton sans droit d’écriture, ni sur une carte supprimée ni dans un projet clos ; la raison est dite', () => {
-    for (const note of [null, text.COMMENTS_CARD_DELETED, text.COMMENTS_PROJECT_CLOSED]) {
+    for (const note of [null, text.commentsDeleted('card'), text.COMMENTS_PROJECT_CLOSED]) {
       const html = render(model({ canWrite: false, readOnlyNote: note }));
       expect(html).not.toContain('<form');
       expect(html).not.toContain('<textarea');
@@ -81,11 +81,12 @@ describe('bloc « Commentaires »', () => {
     expect(edit).toContain('Enregistrer');
   });
   it('aucun mot interne, aucun « (s) », aucune icône dans le bloc ni dans les textes', () => {
-    for (const html of [render(model()), render(model({ confirming: 'c1' })), render(model({ editing: { id: 'c1', text: 'x' } })), render(model({ canWrite: false, readOnlyNote: text.COMMENTS_CARD_DELETED }))]) {
+    for (const html of [render(model()), render(model({ confirming: 'c1' })), render(model({ editing: { id: 'c1', text: 'x' } })), render(model({ canWrite: false, readOnlyNote: text.commentsDeleted('card') }))]) {
       expect(plain(html).replace(/Premier|Celui de Nina/g, '')).not.toMatch(INTERNAL);
       expect(html).not.toContain('<svg');
     }
     const all = Object.values(text as Record<string, unknown>).filter((v): v is string => typeof v === 'string');
+    for (const about of ['card', 'document'] as const) all.push(text.commentsEmpty(about), text.commentDeleteAsk(about), text.commentsDeleted(about));
     all.push(text.commentHint(), text.commentsCount(1), text.commentsCount(3), text.cardFilesBadge(1), text.cardFilesBadge(2));
     for (const t of all) expect(t, t).not.toMatch(INTERNAL);
   });
