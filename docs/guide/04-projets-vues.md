@@ -1778,13 +1778,13 @@ Dans la fenêtre, choisissez le projet, puis :
 
 - le **nom** du projet neuf (proposé : « Copie de … », 200 signes au plus) ;
 - les **types d’éléments** à dupliquer (tous cochés au départ ; les réunions ne sont jamais proposées) ;
-- les **dates** : les garder, les **décaler de N jours** ou les **vider**. Le choix vaut pour les dates des éléments et pour les fins
-  prévues des étapes ; la fiche du projet garde ses propres dates. Le décalage compte les **jours du calendrier**, pas les jours de
+- les **dates** : les garder, les **décaler de N jours** ou les **vider**. Le choix vaut pour les dates des éléments, leurs
+  contraintes de date, leurs dates limites et les fins prévues des étapes ; la fiche du projet garde ses propres dates. « Le plus tard possible » n’a pas de date : il est toujours gardé. Le décalage compte les **jours du calendrier**, pas les jours de
   travail (de −3650 à 3650). Une date obligatoire n’est jamais vidée : le bilan le dit.
 
 **Ce qui est dupliqué** : la fiche du projet et sa description (sans le code) ; les fins prévues des étapes ; les étiquettes
 **posées sur un élément dupliqué** (les autres étiquettes du projet ne sont pas recréées) ; pour chaque élément des types cochés,
-son titre, ses informations saisies, son étape, ses étiquettes et ses listes à cocher (cases **décochées**) ; le rangement des éléments sous leur parent ; les dépendances entre éléments dupliqués, avec leur type et leur
+son titre, ses informations saisies, sa contrainte de date et sa date limite, son étape, ses étiquettes et ses listes à cocher (cases **décochées**) ; le rangement des éléments sous leur parent ; les dépendances entre éléments dupliqués, avec leur type et leur
 décalage. Une information qui renvoie à un autre élément est réécrite vers l’élément dupliqué.
 
 **Ce qui n’est jamais dupliqué** : les statuts (chaque élément part au **statut de départ** de la méthode, même s’il était terminé),

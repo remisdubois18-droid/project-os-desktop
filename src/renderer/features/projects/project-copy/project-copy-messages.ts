@@ -25,7 +25,7 @@ export const PROJECT_COPY_DATES_KEEP = 'Garder les dates';
 export const PROJECT_COPY_DATES_SHIFT = 'Décaler les dates de';
 export const PROJECT_COPY_DATES_DAYS = 'jours du calendrier';
 export const PROJECT_COPY_DATES_CLEAR = 'Vider les dates';
-export const PROJECT_COPY_DATES_HELP = `Le choix s’applique aux dates des éléments et aux fins prévues des étapes ; la fiche du projet garde les siennes. Le décalage compte les jours du calendrier (de −${PROJECT_COPY_SHIFT_MAX} à ${PROJECT_COPY_SHIFT_MAX}), pas les jours de travail. Une date obligatoire n’est jamais vidée.`;
+export const PROJECT_COPY_DATES_HELP = `Le choix s’applique aux dates des éléments, à leurs contraintes de date et dates limites, et aux fins prévues des étapes. La fiche du projet garde ses dates. Le décalage compte les jours du calendrier (de −${PROJECT_COPY_SHIFT_MAX} à ${PROJECT_COPY_SHIFT_MAX}), pas les jours de travail. Une date obligatoire n’est jamais vidée.`;
 export const PROJECT_COPY_SUBMIT = 'Dupliquer';
 export const PROJECT_COPY_CANCEL = 'Annuler';
 export const PROJECT_COPY_STOP = 'Arrêter';
@@ -38,6 +38,7 @@ export const PROJECT_COPY_COPIED: readonly string[] = [
   'La même méthode, dans la même version ; la fiche du projet et sa description (sans le code).',
   'Les éléments des types cochés : titre, informations saisies, étape, étiquettes, listes à cocher (cases décochées).',
   'Les étiquettes posées sur un élément dupliqué ; les autres étiquettes du projet ne sont pas recréées.',
+  'Les contraintes de date et les dates limites des éléments. « Le plus tard possible » est gardé, même si vous videz les dates.',
   'Le rangement des éléments (parent) et les dépendances entre eux, avec leur type et leur décalage.',
   'Les fins prévues des étapes.',
 ];
@@ -90,7 +91,8 @@ export function projectCopyOutcome(r: ProjectCopyResult, name: string): string {
   const skipped = skippedSentences(r.skipped);
   const tail = skipped.length > 0 ? ` ${skipped.join(' ')}` : '';
   if (r.complete) {
-    const parts = [plural(r.itemsDone, 'élément', 'éléments'), plural(r.linksDone, 'dépendance', 'dépendances'), plural(r.phasesDone, 'fin d’étape prévue', 'fins d’étape prévues')];
+    const imposed = r.schedulingDone > 0 ? ` (dont ${r.schedulingDone} avec une contrainte de date ou une date limite)` : '';
+    const parts = [`${plural(r.itemsDone, 'élément', 'éléments')}${imposed}`, plural(r.linksDone, 'dépendance', 'dépendances'), plural(r.phasesDone, 'fin d’étape prévue', 'fins d’étape prévues')];
     return `Le projet « ${shown} » est créé : ${parts.join(', ')}.${tail}`;
   }
   const why = r.failure ? ` ${r.failure.message}` : '';

@@ -14,11 +14,12 @@
  */
 import type { AutomationState, RunRecord } from '../../../../core/contracts/api/automations';
 import type { Item } from '../../../../core/contracts/entities';
-import { advanceDates, advanceWorkdayDates, dueKeyOf, startKeyOf, type RepeatRule } from '../../../../core/domain/automation-dates';
+import { advanceDates, advanceScheduling, advanceWorkdayDates, dueKeyOf, startKeyOf, type RepeatRule } from '../../../../core/domain/automation-dates';
 import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { DUE_DAYS_UNREAD, serializeEffects, type RunEffects } from '../../../../core/domain/automation-steps';
 import type { BoardState } from '../../../../core/contracts/api/boards';
 import { findType } from '../../../../core/domain/method-model';
+import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { LENT_REASON, type ButtonContext } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { planCopyPlacements, runCardCopy, type CopyCall } from './card-copy-run';
@@ -128,7 +129,7 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
   result.run = run;
 
   // (c) La carte propre : la recette de la copie (titre, champs, étiquettes, cases décochées ; ni commentaires, ni pièces, ni « Terminé »),
-  // avec l'échéance (et le début) suivants, rangée juste sous l'occurrence.
+  // avec l'échéance (et le début, la contrainte de date, la date limite) suivants, rangée juste sous l'occurrence.
   const fields = { ...item.fields, [plan.dueKey]: plan.due };
   if (plan.startKey) {
     if (plan.start !== null) fields[plan.startKey] = plan.start;
@@ -156,10 +157,10 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
     const f = errOf(e);
     result.failures.push({ stage: 'place', message: f.message, reason: f.reason });
   }
-  const copy = await runCardCopy(call, { ...item, fields }, type, placement);
+  const copy = await runCardCopy(call, { ...item, fields }, type, placement, { scheduling: advanceScheduling(schedulingOf(item), oldDue, plan.due) });
   for (const f of copy.failures) result.failures.push({ stage: f.stage === 'create' ? 'create' : f.stage === 'place' ? 'place' : 'copy', message: f.message, reason: f.reason });
   result.next = copy.item;
-  const complete = copy.item !== null && copy.labelsDone === copy.labelsTotal && copy.entriesDone === copy.entriesTotal;
+  const complete = copy.item !== null && copy.failures.every((f) => f.stage === 'place');
 
   const cards: RunEffects['cards'] = [];
   if (copy.item) cards.push({ id: copy.item.id, created: true, changes: [] });

@@ -6,7 +6,8 @@
  * Avant toute écriture : source lue (lectures seulement : le projet source n'est jamais touché), refus de la source (`sourceRefusal`), plan vérifié en entier (`planProjectCopy`).
  *
  * Ordre d'écriture : (1) `projects.create` (nom, description, champs de la fiche, **sans code**, même méthode **et même version**) ; (2) fin prévue des étapes (`phases.plan`) ; (3) étiquettes (`label.create`) ; (4) éléments, **parents d'abord** : `items.create`
- * (type, titre, champs, étape, document attendu, `parentId` **neuf**), étiquettes posées par leur nom (`label.attach`), listes à cocher décochées
+ * (type, titre, champs, étape, document attendu, `parentId` **neuf**), contrainte de date et date limite (`items.setScheduling`, D-555, **avant** ses
+ * sous-éléments : une tâche parente refuse une contrainte), étiquettes posées par leur nom (`label.attach`), listes à cocher décochées
  * (`checklist.addList`, `checklist.add`) ; (5) champs `reference` vers un élément copié plus bas (`items.get` puis `items.update`) ; (6) dépendances
  * internes (`links.create`, `depends_on`, type et décalage de GANTT-LIENS).
  *
@@ -25,6 +26,8 @@ import { findWorkflow } from '../../../../core/domain/method-model';
 import {
   isLentToHere, planProjectCopy, sourceRefusal, type DateChoice, type ProjectCopyInput, type ProjectCopyPlan, type PlanSkipped,
 } from '../../../../core/domain/project-copy';
+import { schedulingOf } from '../../../../core/domain/task-constraint';
+import { writeScheduling } from '../views/card-copy-run';
 
 export type CopyCall = (method: string, params?: unknown) => Promise<unknown>;
 
@@ -53,6 +56,8 @@ export interface ProjectCopyResult {
   labelsTotal: number;
   itemsDone: number;
   itemsTotal: number;
+  /** Éléments créés avec une contrainte de date ou une date limite (D-555). */
+  schedulingDone: number;
   refsDone: number;
   refsTotal: number;
   linksDone: number;
@@ -97,6 +102,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
     labelsTotal: plan.labels.length,
     itemsDone: 0,
     itemsTotal: plan.items.length,
+    schedulingDone: 0,
     refsDone: 0,
     refsTotal: plan.items.filter((i) => Object.keys(i.laterRefs).length > 0).length,
     linksDone: 0,
@@ -166,6 +172,11 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
         ...(item.parentSourceId !== null ? { parentId: mapped(item.parentSourceId) } : {}),
       })) as Item;
       newId.set(item.sourceId, made.id);
+      if (item.scheduling) {
+        check();
+        await writeScheduling(call, made.id, item.scheduling);
+        result.schedulingDone += 1;
+      }
       for (const name of item.labelNames) {
         check();
         const labelId = labelIds.get(name);
@@ -270,6 +281,7 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
         deletedAt: i.deletedAt,
         ...(i.methodElement !== undefined ? { methodElement: i.methodElement } : {}),
         ...(i.parentId !== undefined ? { parentId: i.parentId } : {}),
+        scheduling: schedulingOf(i),
       })),
       labels: labels.labels,
       assignments: labels.assignments,
@@ -339,7 +351,7 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
     } catch (e) {
       const r = partial as ProjectCopyResult | null;
       if (!r) throw e;
-      return { refusal: null, result: { ...r, project: null, rolledBack: true, phasesDone: 0, labelsDone: 0, itemsDone: 0, refsDone: 0, linksDone: 0 } };
+      return { refusal: null, result: { ...r, project: null, rolledBack: true, phasesDone: 0, labelsDone: 0, itemsDone: 0, schedulingDone: 0, refsDone: 0, linksDone: 0 } };
     }
   } catch (e) {
     return { refusal: (e as { message?: string })?.message ?? 'La duplication n’a pas pu commencer.', result: null };
