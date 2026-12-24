@@ -1,9 +1,10 @@
 /** Rubrique « Équipe » (D-536) : l'état des échanges d'abord, les demandes à répondre, puis les personnes, les projets et les profils. */
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { TeamActiveView, TeamExchangeView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { OtherActions } from '../../components/OtherActions';
 import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
+import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { ConflictsPart } from './ConflictsPart';
 import { ExchangeLine } from './ExchangeLine';
 import { MembersPart } from './MembersPart';
@@ -12,8 +13,11 @@ import { PlaceLine } from './PlaceLine';
 import { ProfilesPart } from './ProfilesPart';
 import { ProjectsPart } from './ProjectsPart';
 import { RequestsPart } from './RequestsPart';
+import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
+import { ReviewPart } from './review/ReviewPart';
+import { useReview } from './review/use-review';
 import { TeamJoining, TeamStart } from './TeamStart';
-import { carriedNote, TEAM_SECTION_LABEL } from './team-texts';
+import { carriedNote, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
 import { useExchange, useTeam, stay, useTeamRunner } from './use-team';
 
 const PARTS = [
@@ -21,7 +25,7 @@ const PARTS = [
   { key: 'projects', label: 'Projets partagés' },
   { key: 'profiles', label: 'Profils' },
 ] as const;
-type PartKey = (typeof PARTS)[number]['key'];
+type PartKey = (typeof PARTS)[number]['key'] | 'review';
 
 type Place = TeamExchangeView['place'];
 
@@ -106,7 +110,9 @@ function PlacePart({ place }: { place: Place }) {
 }
 
 function ActiveTeam({ team }: { team: TeamActiveView }) {
-  const [part, setPart] = useState<PartKey>('members');
+  const nav = useContext(NavigationContext);
+  const [part, setPart] = useState<PartKey>(nav && sectionAnchorOf(nav.route, TEAM_SECTION_KEY) === REVIEW_ANCHOR ? 'review' : 'members');
+  const review = useReview();
   const exchange = useExchange(team);
   const place = exchange.data?.place ?? null;
   return (
@@ -114,10 +120,11 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
       <ExchangeLine exchange={exchange} />
       <ConflictsPart team={team} />
       <RequestsPart team={team} />
-      <Tabs tabs={[...PARTS]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
+      <Tabs tabs={[...PARTS, { key: 'review', label: reviewTabLabel(review.data) }]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
         {part === 'members' && <MembersPart team={team} place={place} />}
         {part === 'projects' && <ProjectsPart team={team} />}
         {part === 'profiles' && <ProfilesPart team={team} />}
+        {part === 'review' && <ReviewPart review={review} />}
       </Tabs>
       {exchange.data && <PlacePart place={place} />}
     </>

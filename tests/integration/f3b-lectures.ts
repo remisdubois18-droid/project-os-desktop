@@ -90,6 +90,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'team.overview',
   'team.presence',
   'team.project',
+  // D-537 : ce qui est à vérifier, lu du registre de ce poste.
+  'team.review',
   'trash.list',
   'docReview.list',
   'docReview.pending',

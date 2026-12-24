@@ -146,6 +146,11 @@ BY_SERVICE.core!.push('items.setProgress');
 // D-555 (ajout seul) : `items.setScheduling` passe par `assertWritable` dans le service (`ItemService.setScheduling`).
 BY_SERVICE.core!.push('items.setScheduling');
 
+// D-537 (ajout seul) : choisir entre deux saisies et refaire une saisie refusée (`team/review/service.ts`) passent par `assertWritable` ; « C'est vu »
+// n'écrit au Journal du projet qu'après le même contrôle.
+MODULE_DIR.team = 'src/backend/modules/team/review';
+BY_SERVICE.team = ['team.settleReview', 'team.readReview', 'team.proposeAgain'];
+
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.archiveDraft', 'methods.restoreDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),
