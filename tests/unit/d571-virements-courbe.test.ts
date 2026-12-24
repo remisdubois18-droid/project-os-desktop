@@ -1,7 +1,10 @@
 /** D-571 (UC-18) : virements entre lignes, quantité × prix, réserve pour imprévus, courbe des dépenses. */
 import { describe, expect, it } from 'vitest';
+import type { BudgetTypeConfig } from '../../src/core/contracts/api/finance';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
-import { computeBudget, resolveFinanceConfig } from '../../src/core/finance';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { budgetExportDocument, computeBudget, plannedSplitEntries, resolveFinanceConfig } from '../../src/core/finance';
+import { budgetLineYearsText } from '../../src/core/finance/budget-outlook';
 import { computeBudgetCurve } from '../../src/core/finance/budget-curve';
 import { computeTransfers } from '../../src/core/finance/budget-transfers';
 import { budgetLineTypes, savingLineCandidates } from '../../src/core/changes/report-budget';
@@ -99,5 +102,84 @@ describe('courbe des dépenses', () => {
     expect(computeBudgetCurve(budget(line({ montant_prevu: 1 })), '2026-02-15')).toBeNull();
     expect(computeBudgetCurve(budget(line({ montant_prevu: 1, date_prevue: '2026-02-01' })), '2026-02-15')).toBeNull();
     expect(computeBudgetCurve(budget(line({ montant_prevu: 1, date_prevue: '1926-02-01' })), '2026-02-15')).toBeNull();
+  });
+});
+
+/* Relecture d'ensemble, registres-2 : la même dépense était en 01/2027 sur la courbe et en 2026 (ou « Sans année ») dans les tableaux. */
+describe('année du prévu : « Paiement prévu le », sinon date de la ligne, partout', () => {
+  const rows = (s: ReturnType<typeof budget>) => s.outlook!.byYear.map((g) => [g.label, g.count, g.totals.planned, g.totals.committed, g.totals.actual, g.forecast]);
+  /** Méthode qui a aussi une fin de ligne et une répartition par année. */
+  const withSplit = (change: (cfg: BudgetTypeConfig) => void = () => undefined) => {
+    const d = structuredClone(def) as MethodDefinition;
+    d.objectTypes.find((t) => t.key === 'ligne_budgetaire')!.fields.push({ key: 'fin_ligne', label: 'Fin de la ligne', type: 'date' }, { key: 'repartition', label: 'Répartition prévue', type: 'text' });
+    const cfg = (d.modules!.finance as { budget: { types: BudgetTypeConfig[] } }).budget.types[0]!;
+    Object.assign(cfg, { endDateField: 'fin_ligne', plannedSplitField: 'repartition' });
+    change(cfg);
+    return { d, cfg, run: (...items: Item[]) => computeBudget(d, resolveFinanceConfig(d), items) };
+  };
+
+  it('une dépense prévue en 2028, sans date de commande, compte en 2028 comme sur la courbe', () => {
+    const s = budget(line({ montant_prevu: 2500, date_prevue: '2028-02-10' }));
+    expect(rows(s)).toEqual([['2028', 1, 2500, 0, 0, 2500]]);
+    expect(budgetLineYearsText(s.lines[0]!)).toBe('2028');
+    const c = computeBudgetCurve(s, '2027-12-15')!;
+    expect([c.months.at(-1), c.planned.at(-1), c.forecast.at(-1)]).toEqual(['2028-02', 2500, 2500]);
+  });
+
+  it('commandée en 2026, à payer en 2027 : le prévu et le coût final en 2027, le commandé et le payé gardent leur date', () => {
+    const s = budget(line({ montant_prevu: 55000, montant_engage: 33500, montant_realise: 21000, date_commande: '2026-12-04', date_prevue: '2027-01-13' }));
+    expect(rows(s)).toEqual([
+      ['2026', 0, 0, 33500, 21000, 0],
+      ['2027', 1, 55000, 0, 0, 33500],
+    ]);
+    // Fin 2026, la courbe et le tableau disent le même cumul.
+    const c = computeBudgetCurve(s, '2027-02-01')!;
+    expect([c.planned[0], c.committed[0], c.actual[0]]).toEqual([0, 33500, 21000]);
+    const text = s.outlook!.explanations.find((e) => e.key === 'by_year')!.text;
+    expect(text).toContain('« Paiement prévu le »');
+  });
+
+  it('un commandé sans date de commande reste « Sans année », comme il reste hors de la courbe ; les sommes égalent les totaux', () => {
+    const s = budget(line({ montant_prevu: 100, montant_engage: 80, date_prevue: '2027-01-13' }), line({ montant_prevu: 40, date_commande: '2026-05-01' }), line({ montant_prevu: 7 }));
+    expect(rows(s)).toEqual([
+      ['2026', 1, 40, 0, 0, 40],
+      ['2027', 1, 100, 0, 0, 80],
+      ['Sans année', 1, 7, 80, 0, 7],
+    ]);
+    expect(computeBudgetCurve(s, '2026-06-01')!.undated).toEqual({ planned: 7, committed: 80, actual: 0 });
+    const sum = (k: 'planned' | 'committed') => s.outlook!.byYear.reduce((t, g) => t + g.totals[k], 0);
+    expect([sum('planned'), sum('committed')]).toEqual([s.totals.planned, s.totals.committed]);
+  });
+
+  it('une répartition par année reste prioritaire ; elle peut citer l’année du paiement prévu', () => {
+    const { d, cfg, run } = withSplit();
+    const l = line({ montant_prevu: 1000, date_commande: '2026-11-02', date_prevue: '2027-03-01', repartition: '2026 : 300 ; 2027 : 600' });
+    const s = run(l);
+    expect(s.lines[0]!.plannedSplitIssue).toBeNull();
+    expect(s.outlook!.byYear.map((g) => [g.label, g.count, g.totals.planned])).toEqual([['2026', 0, 300], ['2027', 1, 600], ['Non réparti', 0, 100]]);
+    expect(plannedSplitEntries(d.objectTypes.find((t) => t.key === 'ligne_budgetaire'), cfg, l.fields)).toHaveLength(2);
+    expect(run(line({ montant_prevu: 1000, date_commande: '2026-11-02', date_prevue: '2027-03-01', repartition: '2029 : 300' })).lines[0]!.plannedSplitIssue).toBe('unreadable');
+  });
+
+  it('une ligne sur deux ans dont le paiement est prévu en 2027 : tout le prévu en 2027, plus rien de « Non réparti »', () => {
+    const s = withSplit().run(line({ montant_prevu: 1000, montant_engage: 400, date_commande: '2026-11-02', fin_ligne: '2027-12-31', date_prevue: '2027-03-01' }));
+    expect(s.outlook!.byYear.map((g) => [g.label, g.count, g.totals.planned, g.totals.committed])).toEqual([['2027', 1, 1000, 0], ['Année non connue', 0, 0, 400]]);
+  });
+
+  it('une méthode sans date de paiement prévu ne change pas : la date de la ligne seule compte', () => {
+    const { run } = withSplit((cfg) => delete cfg.plannedDateField);
+    const s = run(line({ montant_prevu: 55000, montant_engage: 100, date_commande: '2026-12-04', date_prevue: '2027-01-13' }), line({ montant_prevu: 9, date_prevue: '2027-01-13' }));
+    expect(rows(s)).toEqual([['2026', 1, 55000, 100, 0, 100], ['Sans année', 1, 9, 0, 0, 9]]);
+    expect(s.outlook!.explanations.find((e) => e.key === 'by_year')!.text).toMatch(/^Chaque ligne compte pour l’année civile de sa date/);
+  });
+
+  it('export : « Date », « Paiement prévu le » et « Année » côte à côte, aussi quand aucune ligne n’a de date de commande', () => {
+    const table = (s: ReturnType<typeof budget>) => budgetExportDocument({ summary: s, projectName: 'Projet', projectCode: null, today: '2026-12-24', footer: '' }).doc.tables.find((t) => /^Lignes/.test(t.heading ?? ''))!;
+    const both = table(budget(line({ montant_prevu: 1, date_commande: '2026-12-04', date_prevue: '2027-01-13' })));
+    const at = both.columns.indexOf('Date');
+    expect(both.columns.slice(at, at + 3)).toEqual(['Date', 'Paiement prévu le', 'Année']);
+    expect(both.rows[0]!.slice(at, at + 3)).toEqual(['04/12/2026', '13/01/2027', '2027']);
+    const only = table(budget(line({ montant_prevu: 1, date_prevue: '2028-02-10' })));
+    expect(only.rows[0]![only.columns.indexOf('Année')]).toBe('2028');
   });
 });

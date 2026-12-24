@@ -162,6 +162,8 @@ d’une ligne vers une autre, sans changer le total.
   risques demandent.
 - **Dépenses cumulées, mois par mois**, sous « Détail des calculs » : le prévu, le commandé et le payé, puis en pointillé les
   dépenses à venir. Un montant sans date est indiqué sous la courbe.
+- **Paiement prévu le** donne le mois du prévu sur la courbe et son année dans les tableaux, avec le coût final estimé. Le
+  commandé et le payé gardent leur propre date.
 
 ### Graphiques du budget
 
@@ -286,8 +288,12 @@ d’avant sont moins sûrs (la section le dit). Une ligne copiée sans son histo
 
 ### Par année et par nature
 
-Chaque ligne compte pour l’**année civile de sa date** : le champ désigné par la méthode (Studio, bloc Finance, « Date
-de la ligne »), sinon la date ou l’échéance du type ; sans date, « Sans année ». Un graphique et un tableau **par
+Chaque ligne compte pour l’**année de son paiement prévu** (« Paiement prévu le »), avec son prévu, son coût final estimé et ses
+restes. Son commandé et son payé comptent pour l’année de sa date de commande. Exemple : une ligne commandée le 04/12/2026 et à payer
+le 13/01/2027 compte son commandé en 2026 et son prévu en 2027.
+
+Sans paiement prévu, ou si la méthode n’a pas ce champ, tout compte pour l’**année civile de sa date** : le champ désigné par la
+méthode (Studio, bloc Finance, « Date de la ligne »), sinon la date ou l’échéance du type ; sans date, « Sans année ». Un graphique et un tableau **par
 année** suivent le graphique par catégorie (le coût final estimé est dans le tableau, pas dans le graphique). Un
 tableau **par nature** apparaît quand la méthode désigne un champ liste de nature (Studio, « Nature (liste) ») ; la
 méthode d’exemple propose « Investissement » et « Fonctionnement », options modifiables.
@@ -310,12 +316,14 @@ forme « année : montant », séparée par « ; » ou un retour à la ligne : �
   quelle (« 2026 : 4 000 € » sur 10 000 € prévus : 2026 : 4 000 €, Non réparti : 6 000 €) ;
 - une ligne **sans date** dont la répartition est lisible prend ses années de la répartition elle-même ; sinon elle reste
   « Sans année » ;
+- une ligne dont le **paiement prévu** est daté peut aussi citer l’année de ce paiement. Sans répartition, tout son prévu va à cette
+  année, même si la ligne couvre plusieurs années ;
 - un prévu saisi négatif ne compte ni dans « Non réparti » ni dans les années de la répartition : il reste avec la ligne.
 
 Le commandé et le payé d’une ligne d’une seule année restent dans son année ; ceux d’une ligne sur plusieurs années, ou
 d’une ligne sans date à répartition lisible, vont en « **Année non connue** » (un montant saisi négatif y garde son signe).
-La ligne entière — son nombre, son coût final estimé, ses restes et son écart — compte dans la rangée qui porte son
-commandé et son payé ; les rangées nées de la seule répartition ne portent que du prévu. Pour chaque colonne, la somme des
+La ligne entière (son nombre, son coût final estimé, ses restes et son écart) compte à l’année de son paiement prévu, sinon dans la
+rangée qui porte son commandé et son payé ; les rangées nées de la seule répartition ne portent que du prévu. Pour chaque colonne, la somme des
 rangées égale les totaux du projet. Les tableaux par année de l’écran et de l’export ont les mêmes rangées.
 
 **Pièces d’achat liées à une ligne.** Quand la méthode a aussi le module « Marchés et achats », les commandes et les

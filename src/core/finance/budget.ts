@@ -17,12 +17,11 @@ import type {
   FinanceConfigState,
 } from '../contracts/api/finance';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from './format';
 import { computeTransfers, invalidTransferText, negativePlannedText, plannedOf } from './budget-transfers';
-import { computeBudgetOutlook, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
+import { computeBudgetOutlook, enteredPlannedDate, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
 import { lineYearsOutlook } from './budget-years';
 
 const FIELD_OF: Record<BudgetMeasure, keyof BudgetTypeConfig> = { planned: 'plannedField', committed: 'committedField', actual: 'actualField' };
@@ -234,7 +233,6 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       // D-571 : prévu saisi, sinon quantité × prix unitaire ; les virements validés s'y ajoutent.
       const transferred = net.get(i.id);
       const { planned, initial: initialPlanned, fromQuantity } = plannedOf(cfg, i.fields, transferred);
-      const plannedDate = cfg.plannedDateField ? i.fields[cfg.plannedDateField] : undefined;
       const linked = extra?.lines?.[i.id];
       const enteredCommitted = num(i.fields, cfg.committedField);
       const enteredActual = num(i.fields, cfg.actualField);
@@ -259,7 +257,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
         actual,
         ...(transferred !== undefined ? { initialPlanned, transferred } : {}),
         ...(fromQuantity ? { plannedFromQuantity: true } : {}),
-        ...(cfg.plannedDateField ? { plannedDate: isIsoDate(plannedDate) ? plannedDate : null } : {}),
+        ...(cfg.plannedDateField ? { plannedDate: enteredPlannedDate(cfg, i.fields) } : {}),
         ...(catKey !== null && reserveKeys.has(catKey) ? { reserve: true } : {}),
         excluded: st?.category === 'cancelled',
         overruns,
