@@ -78,6 +78,7 @@ const STUCK: Problem = {
   message: 'L’endroit où l’équipe échange a perdu des envois que cet ordinateur ne peut plus remettre. Demandez à la personne qui le gère de remettre une sauvegarde.',
 };
 const HELD_IN: Problem = { kind: 'other', message: 'Des envois de l’équipe attendent depuis plus d’une heure. Il manque une clé ou l’envoi d’un autre ordinateur. Prévenez un administrateur de l’équipe.' };
+const OUTDATED: Problem = { kind: 'other', message: 'Des envois de l’équipe viennent d’une version plus récente de Project OS. Mettez Project OS à jour sur cet ordinateur pour les recevoir.' };
 const HELD_OUT: Problem = {
   kind: 'other',
   message: 'Des enregistrements faits ici attendent une clé de l’équipe depuis plus d’une heure. Ils partiront après le prochain échange d’un administrateur ou d’un responsable du projet.',
@@ -175,11 +176,13 @@ export class TeamExchange {
   /** Dernier passage connu : rien n'est demandé au réseau. */
   view(): TeamExchangeView {
     if (this.who === null) return { place: null, running: false, lastOkAt: null, toSend: 0, waiting: 0, problem: null };
+    const { toSend, waiting } = this.who.ledger.counts();
     return {
       place: this.place === null ? null : 'server' in this.place ? { kind: 'server', address: this.place.server } : { kind: 'folder', folderPath: this.place.folder },
       running: this.pass !== null,
       lastOkAt: this.lastOkAt,
-      ...this.who.ledger.counts(),
+      toSend,
+      waiting,
       problem: this.problem,
     };
   }
@@ -347,11 +350,12 @@ export class TeamExchange {
   }
 
   private heldBack(): Problem | null {
-    const { toSend, waiting } = this.who!.ledger.counts();
+    const { toSend, waiting, outdated } = this.who!.ledger.counts();
     const n = toSend + waiting;
     if (n === 0) this.waits = null;
     else if (this.waits === null || n < this.waits.n) this.waits = { n, at: performance.now() };
     if (this.waits === null || performance.now() - this.waits.at < EXCHANGE_TIMES.heldMs) return null;
+    if (outdated) return OUTDATED;
     return waiting > 0 ? HELD_IN : HELD_OUT;
   }
 

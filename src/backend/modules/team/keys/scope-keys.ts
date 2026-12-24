@@ -125,7 +125,8 @@ export interface PendingAct {
  *   qui attend : ce lot écarte peut-être quelqu'un.
  *
  * Ne compte comme remise que celle faite par cet ordinateur, un administrateur ou un responsable : un membre pourrait sinon priver un autre de la clé en
- * lui remettant une fausse. Les clés neuves entrent dans `ring` : à rappeler avec un `ring` neuf si le geste est annulé.
+ * lui remettant une fausse. Un administrateur, et la personne qui a partagé le projet, ne se fient qu'à leurs propres remises et à celles des administrateurs : ils
+ * refont donc celles des autres responsables. Les clés neuves entrent dans `ring` : à rappeler avec un `ring` neuf si le geste est annulé.
  */
 export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pending }: KeyDuty): Generator<KeyTurn> {
   const { teamId, deviceId } = identity;
@@ -161,9 +162,10 @@ export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pe
       owners.set(id, known);
       return known;
     };
+    const refersTo = admins.has(memberId) || ('by' in scope && members.get(scope.by) === memberId) ? (id: string | undefined) => id === memberId || (id !== undefined && admins.has(id)) : owns;
     const given = new Map<string, Set<string>>();
     for (const { act, by } of turnsOf.get(at) ?? []) {
-      if (by !== deviceId && !owns(members.get(by))) continue;
+      if (by !== deviceId && !refersTo(members.get(by))) continue;
       const has = given.get(act.keyId) ?? new Set<string>();
       for (const w of act.for) has.add(w.deviceId);
       given.set(act.keyId, has);

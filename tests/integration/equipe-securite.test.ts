@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BOOK_TIMES } from '../../src/backend/modules/team/changes/book';
+import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { contentName, notePlace } from '../../src/backend/modules/team/keys/content';
 import { deviceCard, openOp, readEnvelope, sealOp } from '../../src/backend/modules/team/keys/envelope';
 import { drawIdentity, type DeviceIdentity } from '../../src/backend/modules/team/keys/identity';
@@ -243,6 +244,40 @@ describe('un membre ne peut pas arrêter les autres', () => {
     }
     expect(await cy.fiches(projet)).toContain('Honnête');
     expect((await cy.call('items.get', { id: fiche })).fields.description).toContain('mot mot');
+  }, 120_000);
+  it('un texte redéposé, puis effacé pour de bon, quitte les postes au ménage et ne repart plus', async () => {
+    const { bo, projet, fiche } = await projetPartage();
+    Object.assign(TEAM_LIMITS, { cellChars: 1_000 });
+    const contenus = () => readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.includes('contenus') && f.parentPath.includes(teamScopeKey(etat(ana).listProjects()[0]!).slice(8)));
+    const avant = contenus().length;
+    const item = await bo.call('items.get', { id: fiche });
+    await bo.call('items.update', { id: fiche, rev: item.rev, fields: { ...item.fields, description: 'mot '.repeat(2_000) } });
+    await tour(bo, ana);
+    const effaces = () => { for (const f of contenus()) rmSync(join(f.parentPath, f.name)); };
+    expect(contenus().length).toBeGreaterThan(avant);
+    effaces();
+    const rythme = BOOK_TIMES.textsMs;
+    BOOK_TIMES.textsMs = 0;
+    try {
+      await tour(ana);
+      expect(contenus().some((f) => f.parentPath.includes(soi(ana).device_id))).toBe(true);
+      await ana.call('items.delete', { id: fiche, rev: (await ana.call('items.get', { id: fiche })).rev });
+      await ana.call('trash.purge', { projectId: projet, targets: [{ kind: 'item', id: fiche }] });
+      await tour(ana, bo, ana, bo);
+      const cle = portee(ana);
+      const textes = (o: Ordinateur) => o.s.db.get<{ n: number }>("SELECT count(*) AS n FROM team_texts WHERE text LIKE '%mot mot%'")!.n;
+      expect([textes(ana), textes(bo)]).not.toContain(0);
+      const recus = (o: Ordinateur) => teamChangesOf(o.s).received()[cle]!;
+      for (const [o, autre] of [[ana, bo], [bo, ana]] as const) {
+        expect(teamChangesOf(o.s).tidy(cle, { deposited: 1e6, others: [{ deviceId: soi(autre).device_id, received: recus(autre), made: recus(o)[soi(autre).device_id] ?? 0, teamMade: 0 }] })).toBe(true);
+        expect(textes(o)).toBe(0);
+      }
+      effaces();
+      await tour(ana, bo, ana, bo);
+      expect(contenus()).toEqual([]);
+    } finally {
+      BOOK_TIMES.textsMs = rythme;
+    }
   }, 120_000);
 });
 
@@ -630,4 +665,18 @@ it('un envoi qui attend trop longtemps se dit à l’écran', async () => {
   expect((await passage(cy)).problem?.message).toMatch(/attendent depuis plus d’une heure/);
   await bo.echange();
   expect(await passage(cy)).toMatchObject({ waiting: 0, problem: null });
+}, 60_000);
+
+it('un envoi d’un Project OS plus récent : l’écran dit de mettre cet ordinateur à jour', async () => {
+  const { bo, cy } = await trois();
+  force(bo, []);
+  const { seq, envelope } = dernier(bo, 'team');
+  const cle = cleEnService(bo)!;
+  const lu = readEnvelope(Buffer.from(envelope))!.envelope;
+  const op = openOp(lu, cle.key)!;
+  const recent = sealOp(moi(bo).identity(), lu.header, { ...op, schema: '0'.repeat(64), rows: [{ table: 'table_de_demain', key: [randomUUID()], kind: 'insert', cells: [] }] }, cle.key);
+  await depot(bo, soi(bo).device_id).append('team', seq, [recent.bytes], signal);
+  expect(await passage(cy)).toMatchObject({ waiting: 1, problem: null });
+  EXCHANGE_TIMES.heldMs = 0;
+  expect((await passage(cy)).problem?.message).toMatch(/Mettez Project OS à jour sur cet ordinateur/);
 }, 60_000);

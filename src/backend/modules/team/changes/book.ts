@@ -377,13 +377,14 @@ export class TeamBook implements TeamLedger, TeamLog {
     return verdict;
   }
 
-  counts(): { toSend: number; waiting: number } {
+  counts(): { toSend: number; waiting: number; outdated: boolean } {
     // Ce qu'un ordinateur écarté dépose encore, ou celui qu'il inscrit, ne se lira jamais : personne ne l'attend.
     const state = this.membership.state();
     const present = state && new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
     const lots = [...this.s.db.all<{ deviceId: string; n: number }>("SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' GROUP BY device_id"), ...this.chain.countClosed()];
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
-    return { toSend: this.isIn() ? this.unsent() : 0, waiting };
+    const outdated = this.s.db.all<{ d: string }>("SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version'").some(({ d }) => present === null || present.has(d));
+    return { toSend: this.isIn() ? this.unsent() : 0, waiting, outdated };
   }
   private unsent(): number {
     const state = this.membership.state();
