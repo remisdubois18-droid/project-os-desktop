@@ -134,7 +134,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const first = page.locator('[data-proposal="Envoyer le compte rendu aux participants"]');
     await expect(first).toContainText('Responsable : Alice');
     await shot(page, 'm03-propositions');
-    await first.getByRole('button', { name: 'Valider' }).click();
+    await first.getByRole('button', { name: 'Accepter' }).click();
     await page.locator('[data-proposal="Préparer le budget révisé"]').getByRole('button', { name: 'Rejeter' }).click();
     await expect(page.getByText('Aucune proposition en attente.')).toBeVisible();
     const after = await api<{ title: string; origin: { kind: string; sourceKind?: string; validatedBy?: string } }[]>(page, 'items.list', { projectId: project.id });
