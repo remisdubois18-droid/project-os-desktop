@@ -59,14 +59,14 @@ describe('descripteur et catalogue fournis', () => {
     expect(entry).toMatchObject({ id: 'jira', status: 'simulated', evidence: 'tests/integration/conn-jt-jira.test.ts', descriptor: { id: 'jira-cloud-issues', version: 2 } });
     expect(entry.verification).toBeUndefined();
     expect(connectorActivatable('jira')).toBe(true);
-    expect(connectorStatusLabel(entry)).toBe('testé sur serveur simulé');
+    expect(connectorStatusLabel(entry)).toBe('à essayer avec votre compte');
     expect(availableDescriptors(null).map((a) => [a.descriptor.id, a.entryId, a.activatable])).toContainEqual(['jira-cloud-issues', 'jira', true]);
     // Requête JQL ajoutée au projet : second descripteur, porté par l'entrée « jira-jql », même état.
     expect(parseDescriptor(JSON.parse(JSON.stringify(JIRA_JQL_DESCRIPTOR)))).toEqual(JIRA_JQL_DESCRIPTOR);
     const jql = CONNECTOR_CATALOG.find((e) => e.descriptor?.id === 'jira-cloud-issues-jql')!;
     expect(jql).toMatchObject({ id: 'jira-jql', status: 'simulated', evidence: 'tests/integration/conn-jt-jira.test.ts', descriptor: { id: 'jira-cloud-issues-jql', version: 1 } });
     expect(jql.verification).toBeUndefined();
-    expect(connectorStatusLabel(jql)).toBe('testé sur serveur simulé');
+    expect(connectorStatusLabel(jql)).toBe('à essayer avec votre compte');
     expect(availableDescriptors(null).map((a) => [a.descriptor.id, a.entryId, a.activatable])).toContainEqual(['jira-cloud-issues-jql', 'jira-jql', true]);
   });
 

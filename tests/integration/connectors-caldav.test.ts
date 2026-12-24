@@ -69,7 +69,7 @@ function filesUnder(dir: string): string[] {
 describe('connecteur CalDAV', () => {
   it('catalogue : CalDAV testé sur serveur simulé, activable ; toute entrée non activable est « conçue »', async () => {
     const cat = await app.call('connectors.catalog');
-    expect(cat.find((c) => c.id === 'caldav')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true, transport: 'network' });
+    expect(cat.find((c) => c.id === 'caldav')).toMatchObject({ statusLabel: 'à essayer avec votre compte', activatable: true, transport: 'network' });
     // Témoin sans entrée nommée (tranche CF0) : il reste vrai quand une tranche rend une entrée activable.
     const designed = cat.filter((c) => !c.activatable);
     expect(designed.length).toBeGreaterThan(0);
