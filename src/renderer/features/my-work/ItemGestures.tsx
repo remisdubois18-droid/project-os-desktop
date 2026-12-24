@@ -5,7 +5,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { addDays } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { call, toApiError } from '../../api/client';
-import { shortDay } from '../../components/dates';
+import { formatDayOf } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
 import { useToast } from '../../components/toast';
@@ -54,7 +54,7 @@ export async function postpone(gestures: TaskGestures, rows: readonly MyWorkRow[
       const due = def ? findType(def, item.typeKey)?.roles?.due : undefined;
       return due ? { fields: { [due]: day } } : { why: 'n’a pas d’échéance à reporter' };
     },
-    `échéance le ${shortDay(day)}`,
+    `échéance le ${formatDayOf(day)}`,
   );
 }
 
