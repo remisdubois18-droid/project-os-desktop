@@ -4,6 +4,7 @@
  * Une lecture facultative n’est faite que si elle est demandée dans `sections` et que son encart est affiché.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
+import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { computeCockpit, computeProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { committeeIndicators } from '../../../core/reports/report-values';
@@ -11,6 +12,7 @@ import { editionIdsOf, editionsOutOfProgress } from '../../../core/reports/editi
 import { DASHBOARD_ACTIVITY_LIMIT, dashboardExportPlan, dashboardPrintDocument, type DashboardPhaseMilestone } from '../../../core/documents/dashboard-print';
 import { printedBy } from '../../../core/documents/print-html';
 import type { DashboardOverlay } from '../../../core/ui/layout';
+import { boardMarks } from '../../workspace/board-marks';
 import type { ModuleContext } from '../types';
 import { screenExportTarget, writeScreenExport } from './bao16-common';
 
@@ -68,6 +70,10 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   // Étape E4 : marchés et achats (même lecture que l'encart).
   const procurement = sections.has('procurement') ? await ctx.app.call('procurement.summary', { projectId: p.projectId }) : undefined;
 
+  // Encart d'une vue à cartes sans statuts : leur case « Terminé » et leur archive, lues seulement pour lui, comme à l'écran.
+  const cards = !detail.project.copy && plan.cards.some((c) => c.kind === 'view' && c.typeKeys.some((k) => cardHasDoneBox(def, k)));
+  const marks = cards ? boardMarks(ctx.requireSession(), detail.project) : undefined;
+
   const doc = dashboardPrintDocument({
     projectName: detail.project.name,
     projectCode: detail.project.code ?? null,
@@ -76,6 +82,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     def,
     cockpit,
     items,
+    ...(marks ? { marks } : {}),
     cards: plan.cards,
     omitted: plan.omitted,
     ...(phase ? { phase } : {}),

@@ -19,6 +19,7 @@ import { isCleanRow, parseProjectFileBody } from '../../../core/domain/project-f
 import { dbStamp } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
+import { RowRules } from './row-rules';
 import { LENT_COPY_TABLES, orderOf, planProject, ident, readingRows, type PlannedTable } from './select';
 import { fileOfRow, headerFor, metaOf, requireMethod, requireProject, tooBig, unwritable } from './service';
 import { applySigning, type Signing } from './signature';
@@ -125,11 +126,12 @@ export async function flowProjectFile(input: FlowInput, limits: ProjectFileLimit
     const counts: Record<string, number> = {};
     let head: ProjectFileHeader['history']['head'] = null;
     let rowsTotal = 0;
+    const rules = new RowRules(project.id);
 
     const useRow = (t: PlannedTable, row: Record<string, unknown>): string | null => {
       const values = plan.values(t, row);
       if (values === null) return null;
-      if (!isCleanRow(values, t.columns.length)) throw unwritable();
+      if (!isCleanRow(values, t.columns.length) || !rules.accepts(t.name, Object.fromEntries(t.columns.map((c, i) => [c, values[i]])))) throw unwritable(project.id, t.name);
       if (t.name === 'events') head = { eventId: String(row.id), at: String(row.at) };
       for (const d of managed) {
         if (d.table !== t.name) continue;
@@ -163,6 +165,9 @@ export async function flowProjectFile(input: FlowInput, limits: ProjectFileLimit
       await breathe();
     }
 
+    const broken = rules.broken();
+    if (broken !== null) throw unwritable(project.id, broken);
+
     for (const f of files) {
       if (f.owner !== null) f.entry.itemRef = db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ? AND project_id = ?', f.owner, project.id)?.ref ?? null;
       await breathe();
@@ -172,7 +177,7 @@ export async function flowProjectFile(input: FlowInput, limits: ProjectFileLimit
     const rest = { method, files: files.map((f) => f.entry), notCarried: plan.leftOut(), meta };
     // Ce que l'on écrit doit pouvoir être relu par le lecteur du même logiciel ; chaque ligne l'a déjà été.
     const judged = parseProjectFileBody({ ...rest, tables: plan.tables.map(({ name, columns }) => ({ name, columns, rows: [] })) } satisfies ProjectFileBody, limits);
-    if (!judged.ok) throw unwritable();
+    if (!judged.ok) throw unwritable(project.id);
     body.add(`${plan.tables.length === 0 ? '{"tables":[' : ''}],${JSON.stringify(rest).slice(1)}`);
     const sha256 = await body.end();
     input.check?.();

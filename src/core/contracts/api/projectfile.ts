@@ -381,8 +381,9 @@ export const projectfileParams = {
    * facultatif. Jamais d'écrasement ; un seul relais ouvert par projet.
    */
   'projectfile.give': z.strictObject({ projectId: idSchema, plain: z.boolean().optional(), to: z.string().max(20_000).nullable().optional(), until: z.string().max(40).nullable().optional() }),
-  /** Rend un projet prêté (F3) : écrit un fichier de retour dans le dossier partagé et ferme le prêt. `plain: true` obligatoire. */
-  'projectfile.handBack': z.strictObject({ projectId: idSchema, plain: z.boolean().optional() }),
+  /** Rend un projet prêté (F3) : écrit un fichier de retour dans le dossier partagé et ferme le prêt. `plain: true` obligatoire.
+   * `redo: true` : refait le retour du dernier prêt déjà rendu, dans un nouveau fichier. */
+  'projectfile.handBack': z.strictObject({ projectId: idSchema, plain: z.boolean().optional(), redo: z.literal(true).optional() }),
   /** Reprend la main sur un projet donné (F3) : ferme le relais de ce poste, motif obligatoire ; le fichier donné reste dans le dossier. */
   'projectfile.reclaim': z.strictObject({ projectId: idSchema, motive: z.string().max(5_000) }),
   /** Prolonge un prêt (F3) : change **la date de ce poste** seulement ; l'autre poste garde celle qu'il a lue. */

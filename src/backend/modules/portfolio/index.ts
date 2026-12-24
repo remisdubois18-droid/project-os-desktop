@@ -4,6 +4,7 @@
  * Indicateurs, dépendances et charge partagée sont recalculés à la lecture ; la capacité est celle de la fiche de chaque personne (D-328).
  */
 import type { PortfolioApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import {
   archiveProgram,
@@ -25,6 +26,7 @@ import { portfolioDecisions } from './decisions';
 import { exportDependenciesVsdx } from './export-vsdx';
 import { archiveGoal, listGoals, measureGoal, saveGoal } from './goals';
 import { portfolioMigrations } from './migrations';
+import { addPortfolioNames } from './person-names';
 import { archiveCriterion, portfolioPriorities, saveCriterion, setScore } from './priorities';
 import { purgePortfolioProject } from './purge-project';
 import { archiveReport, computeReport, computeReportRows, listReports, saveReport } from './reports';
@@ -93,6 +95,7 @@ export const portfolioModule: BackendModule = {
   /** Registre unique des décisions (D-317) : arbitrages enregistrés et suites données aux demandes (D-320). */
   readDecisions: (session, scope) => portfolioDecisions(session, scope),
   createHandlers: createPortfolioHandlers,
+  onSessionOpen: (session) => addPortfolioNames(session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()), session),
   purgeProjectData: (session, projectId) => purgePortfolioProject(session, projectId),
   /**
    * Réplication (tranche T6 de la fiche `sync-documents` §2.15) : `portfolio.exportDependenciesVsdx` n'écrit rien dans l'espace et porte

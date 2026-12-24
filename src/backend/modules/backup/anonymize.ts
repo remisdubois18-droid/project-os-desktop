@@ -145,9 +145,9 @@ import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, Project
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
-import { type TableDumpLike, PERSON_NAME_COLUMNS, PERSON_NAME_TABLE_COLUMNS, PERSON_NAME_JSON_COLUMNS, jsonPathValues, speakerLabel, PERSON_ID_COLUMN, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, WITHHELD_COLUMNS, fictitiousAddress, pseudonym, numberOf, ID_NAME_BINDINGS, NON_PERSON_LABELS, norm, isIdentityId, tableExists, personFieldValues } from './anonymize-columns';
+import { type TableDumpLike, PERSON_NAME_COLUMNS, PERSON_NAME_TABLE_COLUMNS, PERSON_NAME_JSON_COLUMNS, jsonPathValues, eventPersonNames, speakerLabel, PERSON_ID_COLUMN, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, WITHHELD_COLUMNS, fictitiousAddress, pseudonym, numberOf, ID_NAME_BINDINGS, NON_PERSON_LABELS, norm, isIdentityId, tableExists, personFieldValues } from './anonymize-columns';
 import { addressShaped, addressKey, escapeRegExp, columnOnlyWord, NUMERIC, NAME_AFTER, PROTECTED_AFTER, NAME_BEFORE, PROTECTED_BEFORE, AFTER_ESCAPE, multiWord, gapped, foldKey, CASE_UNSAFE, loweredForNames, wordIn, portAt, partOfDateOrAmount, jsonStrings, jsonSegments, SENDER_EXCERPT, NAMED_ADDRESS, NAME_BEFORE_ADDRESS, LOCAL_CHAR, HOST_CHAR, parseStored, eachText, type Span } from './anonymize-text';
-import { isPersonField } from '../../../core/domain/fields';
+import { isPersonField, NAME_SEPARATOR } from '../../../core/domain/fields';
 
 export interface ExportAnonymizer {
   /** Nombre de numéros attribués (autres comptes, noms orphelins, identifiants de connexion, libellés, adresses sans personne connue). */
@@ -435,6 +435,29 @@ export function buildExportAnonymizer(
   // (`DATE_LIKE` et `loggedName` sont déclarés plus haut, avant la boucle des colonnes de personnes, qui les emploie aussi.)
   const itemById = new Map(data.items.map((i) => [i.id, i] as const));
   const projectById = new Map(data.projects.map((p) => [p.id, p] as const));
+  // Valeurs de champs rangées hors d'un élément, relevées par le genre du champ : modèle de carte, dernières valeurs échangées avec un fichier ou un outil.
+  for (const row of rowsOf('board_card_templates')) {
+    const fields = parseStored(row.fields) as Record<string, FieldValue> | null | undefined;
+    if (typeof row.project_id === 'string' && typeof row.type_key === 'string') for (const k of personKeysOf(row.project_id, row.type_key)) for (const v of personFieldValues(fields?.[k])) orphan(v);
+  }
+  for (const row of rowsOf('connector_links')) {
+    const base = parseStored(row.base) as Record<string, FieldValue> | null | undefined;
+    const item = typeof row.item_id === 'string' ? itemById.get(row.item_id) : undefined;
+    // Une source entrante range des empreintes, jamais des valeurs.
+    if (item) for (const k of personKeysOf(item.projectId, item.typeKey)) for (const v of personFieldValues(base?.[`field:${k}`])) if (!/^(?:hmac1:|rekeyed$)/.test(v)) loggedName(v);
+  }
+  // Compte rendu d'une synchronisation : valeurs montrées des deux côtés, un nom du fichier jamais repris compris.
+  const connections = new Map(rowsOf('connector_connections').map((c) => [c.id, c] as const));
+  for (const row of rowsOf('connector_syncs')) {
+    const connection = connections.get(row.connection_id);
+    const typeKey = (parseStored(connection?.config) as { typeKey?: unknown } | null | undefined)?.typeKey;
+    if (typeof connection?.project_id !== 'string' || typeof typeKey !== 'string') continue;
+    const targets = new Set([...personKeysOf(connection.project_id, typeKey)].map((k) => `field:${k}`));
+    for (const c of jsonPathValues(parseStored(row.details), 'rows[].changes[]') as { target?: unknown; base?: unknown; project?: unknown; file?: unknown }[]) {
+      if (typeof c?.target !== 'string' || !targets.has(c.target)) continue;
+      for (const shown of [c.base, c.project, c.file]) if (typeof shown === 'string') shown.split(NAME_SEPARATOR).forEach((v) => loggedName(v.trim()));
+    }
+  }
   /** Changements de version de la méthode de chaque projet (migration, retour arrière), du plus récent au plus ancien. */
   const versionChanges = new Map<string, { seq: number; at: string; key: unknown; version: unknown }[]>();
   for (const e of data.events) {
@@ -480,8 +503,8 @@ export function buildExportAnonymizer(
       if (c.field.startsWith('fields.') && keys.has(c.field.slice('fields.'.length))) for (const v of [...personFieldValues(c.before as FieldValue), ...personFieldValues(c.after as FieldValue)]) loggedName(v);
     }
   }
-  // D-565 : intervenant d'un point d'ordre du jour ; l'ancien nom ne reste que dans le Journal, champ `agenda.<id>.presenter`.
-  for (const e of data.events) for (const c of e.changes ?? []) if (/^agenda\..+\.presenter$/.test(c.field)) for (const v of [c.before, c.after]) if (typeof v === 'string') loggedName(v);
+  // Hors champs de la méthode : intervenant, rôle, portefeuille, participant, taux, temps passés… (`eventPersonNames`).
+  for (const e of data.events) for (const v of eventPersonNames(e)) loggedName(v);
   const reports = data.tables.find((t) => t.name === 'progress_reports');
   for (const row of reports && reports.columns.includes('snapshot') ? reports.rows : []) {
     if (typeof row.snapshot !== 'string') continue;

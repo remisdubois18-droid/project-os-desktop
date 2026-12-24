@@ -382,6 +382,7 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
     <Modal
       title="Créer ma méthode"
       onClose={close}
+      ownQuestion
       wide
       footer={
         <>

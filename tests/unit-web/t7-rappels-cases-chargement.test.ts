@@ -32,7 +32,6 @@ interface W {
   done?: string[];
   archived?: string[];
   countsFail?: boolean;
-  states?: Record<string, string>;
 }
 function world(w: W): Fn {
   return (method) => {
@@ -48,7 +47,7 @@ function world(w: W): Fn {
       case 'projects.get':
         return { project: { id: 'a' }, method: { definition: simpleMethod } };
       case 'items.list':
-        return [...['1', '2', '3'].map((id) => item(id, w.states?.[id] ? { state: w.states[id] } : {})), item('4', { deletedAt: 't' })];
+        return [...['1', '2', '3'].map((id) => item(id)), item('4', { deletedAt: 't' })];
       case 'checklist.counts':
         if (w.countsFail) throw new Error('boom');
         return { projectId: 'a', counts: w.counts ?? {} };
@@ -80,8 +79,9 @@ describe('lecture des cases en retard', () => {
     expect(r.caseProjects[0]!.cards.map((x) => x.id)).toEqual(['3']);
   });
 
-  it('élément au statut terminé ou annulé : exclu, sans case « Terminé » cochée au tableau', async () => {
-    impl = world({ counts: { '1': c([PAST]), '2': c([PAST]), '3': c([PAST]) }, states: { '1': 'terminee', '2': 'annulee', '3': 'en_cours' } });
+  it('une case d’une action terminée ou annulée n’attend plus rien : exclue comme une carte cochée', async () => {
+    const base = world({ counts: { '1': c([PAST]), '2': c([PAST]), '3': c([PAST]) } });
+    impl = (method, params) => (method === 'items.list' ? [item('1', { state: 'terminee' }), item('2', { state: 'annulee' }), item('3', { state: 'en_cours' })] : base(method, params));
     const r = await load();
     expect(r.caseProjects[0]!.cards.map((x) => x.id)).toEqual(['3']);
   });

@@ -126,6 +126,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ». Le bouton compte tout ce qui est arrivé.
 - Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
+- Rappels : la case d’une liste à cocher n’est plus « en retard » quand sa tâche est terminée ou annulée.
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
   une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont. « Annuler » défait aussi ce
   qu’ils ont fait, et l’historique les nomme.
@@ -137,6 +138,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Assistant IA : un bouton « Arrêter » pendant la réponse, « Copier la réponse », et « Reprendre la conversation » sur une
   réponse gardée. La consommation du mois est affichée sous la connexion.
 - Copier une saisie retrouvée, le repère d’une personne ou un ordre du jour fonctionne de nouveau.
+- Fermer une fenêtre où vous avez tapé un texte pose d’abord une question, avec Échap, la croix, « Fermer » ou un clic à côté. Un
+  commentaire commencé et vos temps de la semaine sont protégés de la même façon.
+- Partir avec un raccourci comme Ctrl + 1, ou fermer l’application, enregistre d’abord la case où vous écrivez, comme un clic ailleurs.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à
@@ -185,10 +189,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Listes d’un projet : cochez une tâche pour la terminer, cliquez dans une case pour changer une date ou un responsable.
   Choisissez plusieurs lignes pour les changer d’un coup, avec « Annuler ». Le bouton « Affichage… » regroupe les lignes,
   choisit les colonnes et garde vos vues sous un nom.
+- Listes et exports : une colonne comme « Sprint » ou « Fournisseur » montre la référence et le titre de l’élément lié. Les grands
+  nombres se lisent par milliers, et un montant porte sa devise.
 - « Mon travail » a un plan du jour. Écrivez une phrase comme « appeler Paul demain 30 min #projet » : l’application en tire la
   date, la durée et le projet, et vous montre ce qu’elle a compris. Sans projet, la tâche reste personnelle.
 - « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les
   retards se reportent en une fois.
+- Tableau libre : une carte datée se retrouve dans « Mon travail », dans votre plan du jour et dans la recherche par échéance.
+  Cochée « Terminé » ou archivée, elle n’est plus à faire, et son rappel de la veille s’arrête. Un automatisme peut la dater.
+  Une tâche reprise de Microsoft Planner y garde son échéance.
+- Tableau libre : l’encart « Cartes » du tableau de bord laisse de côté les cartes terminées ou archivées. La page « Projets » dit
+  combien le tableau a d’éléments, et un rapport n’écrit plus « 0 en retard » quand rien n’est suivi.
 - Temps passé : un minuteur se lance depuis la fiche d’une tâche ou le plan du jour, et se voit sur tous les écrans. Le temps
   s’ajoute aussi à la main dans la fiche, quand la méthode du projet suit la charge. Si un temps change pendant que vous remplissez
   la feuille de la semaine, vous choisissez lequel garder. Des temps tapés dans « Mon travail » ne se perdent plus sans question.
@@ -638,6 +649,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Liste des personnes, « Tout ce qui la concerne » : cherche le nom d’une personne et ses autres écritures dans tout
   l’espace (champs, commentaires, notes, comptes rendus, Journal) et l’enregistre dans un fichier chiffré, pour répondre à
   une demande d’accès. Un surnom ou une faute de frappe n’est pas trouvé : le résultat est à relire par une personne.
+- Renommer ou fusionner une personne met son nom à jour partout où elle est choisie, y compris dans les réunions, les visas attendus,
+  le portefeuille, les modèles de carte et les filtres. Un compte rendu validé, un visa donné et le Journal gardent le nom du jour.
+- Liste des personnes : une personne déjà renommée peut être fusionnée avec une autre, et son ancien nom la suit.
+- Retirer une personne retire aussi son taux et sa capacité. Le retrait est refusé tant qu’elle est choisie quelque part, par
+  exemple dans une réunion à venir ou un programme.
 - Paramètres, nouvelle rubrique « Durées de conservation » : combien d’années garder un projet après sa clôture. Rien ne
   change tant que vous n’avez rien choisi. La durée choisie signale d’abord les projets dépassés ; l’effacement à
   l’échéance s’active par un second geste, avec deux rappels (30 jours, puis 7 jours avant), le gel d’un projet et une copie
@@ -778,15 +794,24 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Export anonymisé : quelques noms y restaient lisibles, ils sont remplacés comme les autres. Par exemple, la personne à qui un projet a été prêté.
 - Un export chiffré se rouvre : « Ouvrir un export chiffré », dans « Sauvegarde et restauration » et à l’accueil. Il dit ce que le fichier
   contient, puis en enregistre une copie en clair si vous le demandez. Avant, rien ne relisait un export des données ou du Journal.
+- Export anonymisé : les noms gardés dans un modèle de carte, un affichage, un arbitrage ou le Journal y sont remplacés aussi,
+  même quand la personne a quitté la liste.
 - « Ouvrir le projet d’un dossier… », à l’accueil et dans Projets : sur un nouvel ordinateur, un second poste ou chez un collègue, le dossier
   du projet et la feuille de secours suffisent à le retrouver. S’il a changé des deux côtés, vous comparez et choisissez ; l’autre suite est gardée,
   jusqu’à ce que vous supprimiez définitivement quelque chose dans ce projet (l’écran prévient).
 - « Partager ce projet… », dans la Fiche projet : un mot de passe permet à un collègue qui a accès au dossier d’ouvrir le projet chez lui.
   « Changer la clé du projet » empêche une personne qui l’a eu d’ouvrir les copies suivantes.
+- Reprise d’un projet, par un fichier ou depuis son dossier : elle n’est plus refusée à cause de réunions qui se répètent, d’une image de
+  couverture retirée ou d’une étiquette supprimée. Les fichiers déjà faits se reprennent aussi.
+- Projet prêté : le retour n’est plus refusé quand l’autre personne a supprimé quelque chose pour de bon. L’écran nomme ce qui disparaîtra aussi
+  chez vous. « Refaire le retour » écrit un nouveau fichier, si le premier est perdu ou refusé.
+- Un projet supprimé pour de bon ici ne fait plus passer son fichier pour dangereux : l’écran dit de l’ouvrir depuis un autre Espace de travail.
 - Gros projets : le Kanban et la Liste s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez, ou avec « Afficher plus ».
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
 - Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.
   Les absences déjà notées sous un autre nom y restent : l’écran le dit, pour que vous les notiez aussi sur votre fiche.
+- Jours de travail : les absences d’une personne renommée ou fusionnée comptent toujours, au planning comme dans les échéances.
+- Connecteurs et imports : l’ancien nom d’une personne y est lu comme son nom d’aujourd’hui, sans annoncer de changement.
 - Une extension qui lit vos données et peut les envoyer sur Internet ne lit plus qu’un seul projet à la fois, jamais tout l’espace. Pour un
   autre projet, « Choisir le projet à lire… » demande un nouvel accord, qui remplace le précédent. Un accord déjà donné sur tout l’espace ou
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.

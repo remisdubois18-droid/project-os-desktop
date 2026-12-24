@@ -9,6 +9,7 @@ import type { FieldDef } from '../../core/contracts/method';
 import { NavigationContext } from '../shell/navigation';
 import { askConfirm } from './confirm-dialog';
 import { nextRank } from './typing-ledger';
+import { LEAVE_TITLE, windowTyping } from './window-typing';
 
 export const LEAVE_FORM_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?';
 
@@ -66,14 +67,10 @@ export function useLockGuard(dirty: boolean, onLock: LockChoice, save?: () => Pr
 
 let leaving: Promise<boolean> | null = null;
 
-/**
- * Confirmation de sortie, dans la fenêtre de l'application (W5-1) : aucune fenêtre quand rien n'est à perdre ; une seule fenêtre
- * à la fois (une demande de plus pendant qu'elle est ouverte reçoit la même réponse). `true` = quitter, `false` = continuer.
- */
-export function confirmLeaveGuards(): Promise<boolean> {
-  if (dirtyGuards().length === 0) return Promise.resolve(true);
+/** La question elle-même, une seule fenêtre à la fois : une demande de plus pendant qu'elle est ouverte reçoit la même réponse. */
+export function askLeaveForm(): Promise<boolean> {
   leaving ??= askConfirm({
-    title: 'Quitter sans enregistrer ?',
+    title: LEAVE_TITLE,
     message: LEAVE_FORM_MESSAGE,
     confirmLabel: 'Quitter sans enregistrer',
     cancelLabel: 'Continuer la saisie',
@@ -81,6 +78,14 @@ export function confirmLeaveGuards(): Promise<boolean> {
     leaving = null;
   });
   return leaving;
+}
+
+/**
+ * Confirmation de sortie, dans la fenêtre de l'application (W5-1) : aucune fenêtre quand rien n'est à perdre. `true` = quitter,
+ * `false` = continuer.
+ */
+export function confirmLeaveGuards(): Promise<boolean> {
+  return dirtyGuards().length === 0 ? Promise.resolve(true) : askLeaveForm();
 }
 
 /** Fait `go` seulement si la personne accepte de quitter (ou si rien n'est à perdre) ; sinon l'écran et la saisie restent intacts. */
@@ -238,9 +243,9 @@ export function answerClose(close: boolean): void {
 
 /** Traitement d'une demande de fermeture (exporté pour l'essai). */
 export function handleCloseRequest(): void {
-  // Aucun écran à protéger : on ne touche à rien (ni focus, ni champ actif dont la sortie écrirait pendant l'arrêt).
-  // Le dialogue général n'entre en jeu que si un formulaire est déclaré (`guards`) : sans lui, rien n'est à perdre.
-  if (!presenter && !(general && guards.size > 0)) {
+  // Aucun écran à protéger, aucun formulaire déclaré (`guards`) ni fenêtre où l'on a tapé : réponse tout de suite. Le champ où est le curseur
+  // est quitté ensuite, avec les écritures à finir avant l'arrêt (`registerBeforeClose`, `typing-shelter.ts`).
+  if (!presenter && !(general && (guards.size > 0 || windowTyping()))) {
     answerClose(true);
     return;
   }
@@ -252,7 +257,7 @@ export function handleCloseRequest(): void {
   setTimeout(() => {
     // L'écran propre d'abord (brouillon du Studio) ; sinon toute saisie gardée par `dirtyGuards()` (V2-6, D-9 d'AUD-8).
     const own = presenter && presenter.dirty() ? presenter : null;
-    const ask = own ? () => own.ask() : general && dirtyGuards().length > 0 ? general : null;
+    const ask = own ? () => own.ask() : general && (dirtyGuards().length > 0 || windowTyping()) ? general : null;
     if (ask) {
       answerClose(false);
       // Le `blur` a rendu le focus au corps de la page : on le rend au champ juste avant le dialogue, qui mémorise alors

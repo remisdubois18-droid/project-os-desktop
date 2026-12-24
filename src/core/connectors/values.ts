@@ -12,9 +12,10 @@ import type { ImportTargetOption } from '../contracts/api/imports';
 import type { FieldValue, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { canonicalJson, jsonEqual } from '../domain/canonical';
-import { displayValue } from '../domain/fields';
+import { displayValue, isPersonField } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
 import { importTargets, readTargetCell } from '../imports';
+import { currentName, type PersonResolver } from '../people';
 
 /** Valeur d'une cible : titre (texte), statut ou phase (clé), champ (valeur du champ) ; `null` = vide. */
 export type TargetValue = FieldValue;
@@ -61,6 +62,8 @@ export interface ValueContext {
   valueMappings?: Record<string, Record<string, string>> | undefined;
   /** Jour local, pour les mises à jour automatiques d'un changement de statut (D-596). */
   today?: string | undefined;
+  /** Liste des personnes : une autre écriture lue vaut le nom de la fiche, comme à l'écriture (D-319). */
+  people?: PersonResolver | undefined;
 }
 
 /** Index des références des objets non supprimés, construit une fois par liste d'objets (pas à chaque cellule). */
@@ -90,9 +93,9 @@ function targetOf(ctx: ValueContext, target: string): ImportTargetOption | undef
 
 /**
  * Lecture d'une cellule (déjà relue par `readCsvCell` pour un fichier écrit par Project OS) : règle de lecture de
- * l'import (`readTargetCell`, CH-31), sans copie.
+ * l'import (`readTargetCell`, CH-31), sans copie. `asWritten` : une personne garde l'écriture du fichier, pour y porter son nouveau nom.
  */
-export function readTarget(ctx: ValueContext, target: string, raw: string): ReadResult {
+export function readTarget(ctx: ValueContext, target: string, raw: string, asWritten = false): ReadResult {
   const t = targetOf(ctx, target);
   if (!t) return { ok: false, error: `Champ inconnu : ${target}.` };
   const byRef = refIndex(ctx.items);
@@ -102,8 +105,21 @@ export function readTarget(ctx: ValueContext, target: string, raw: string): Read
       const it = byRef.get(ref.trim().toUpperCase());
       return it ? { id: it.id, typeKey: it.typeKey } : null;
     },
+    personName: asWritten ? undefined : currentName(ctx.people),
   });
   return read.error ? { ok: false, error: read.error } : { ok: true, value: read.value };
+}
+
+/** La valeur et ses écritures d'avant : une personne renommée ou fusionnée depuis la dernière synchronisation n'est pas une modification. */
+export function spellings(ctx: ValueContext, target: string, value: TargetValue): TargetValue[] {
+  const def = fieldOf(ctx.type, target);
+  const { people } = ctx;
+  if (!def || !isPersonField(def) || !people?.hasAliases || value === null) return [value];
+  if (!Array.isArray(value)) return [...new Set([value, ...people.namesOf(String(value))])];
+  // Liste : chaque personne sous une même position de ses écritures (ancien nom d'une seule, ou de toutes).
+  const names = value.map((n) => people.namesOf(n));
+  const each = names.flatMap((own, i) => own.slice(1).map((other) => value.map((n, k) => (k === i ? other : n))));
+  return [value, ...each, names.map((own) => own.at(-1)!)];
 }
 
 const SEPARATOR = /[;,|]/;

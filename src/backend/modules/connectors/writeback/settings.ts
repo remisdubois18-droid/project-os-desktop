@@ -13,6 +13,7 @@ import { targetLabel, type ValueContext } from '../../../../core/connectors/valu
 import { proposedStatuses, statusReadsBack, writebackAdapterOf, type AdapterContext, type StatusMap, type WriteKind, type WritebackAdapter } from '../../../../core/connectors/writeback';
 import { parseJson } from '../../../util/json';
 import { requireRev } from '../../core/errors';
+import { peopleNames } from '../../core/person-names';
 import { ConnectorServiceBase } from '../service-base';
 import { CONNECTOR_ENTITY, type ConnectionRow } from '../service-support';
 import { remoteProblems } from '../remote';
@@ -113,7 +114,7 @@ export abstract class WritebackSettingsService extends ConnectorServiceBase {
   }
 
   protected values(t: Target, items: Item[]): ValueContext {
-    return { def: t.def, type: t.type, items, valueMappings: t.config.valueMappings };
+    return { def: t.def, type: t.type, items, valueMappings: t.config.valueMappings, people: peopleNames(this.s) };
   }
 
   protected statesOf(t: Target): { key: string; label: string }[] {

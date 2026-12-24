@@ -31,6 +31,8 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'card_comments', owner: 'comments', columns: ['id', 'item_id', 'project_id', 'text', 'created_at', 'edited_at', 'deleted_at'] },
   { table: 'checklist_items', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'list_id', 'text', 'updated_at'] },
   { table: 'checklist_lists', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'title'] },
+  // Case « Terminé » d'une carte sans statuts : elle n'est plus à faire ni en retard (critères de la recherche).
+  { table: 'board_done', owner: 'boards', columns: ['item_id', 'project_id'] },
   // Mandat D-288, tranche X-S (S32-a) : texte de chaque version d'un document (lu tel que le module Documents l'a gardé à
   // l'écriture), archivage du document, état des visas de la version. Lecture seule.
   { table: 'document_versions', owner: 'documents', columns: ['id', 'document_id', 'project_id', 'version', 'content_text', 'created_at'] },
@@ -56,6 +58,8 @@ export const SQL = {
   /** Participants des réunions d'un projet (FUN-N22), joints à `items` avec ce projet. */
   meetingParticipants: 'SELECT p.meeting_id AS meeting_id, p.name AS name FROM meeting_participants p JOIN items i ON i.id = p.meeting_id WHERE i.project_id = ? ORDER BY p.position',
   agendaPoints: 'SELECT a.meeting_id AS meeting_id, a.title AS title, a.notes AS notes FROM meeting_agenda a JOIN items i ON i.id = a.meeting_id WHERE i.project_id = ?',
+  /** Cartes cochées « Terminé », jointes à `items` avec le même projet. */
+  doneCards: 'SELECT d.item_id AS item_id FROM board_done d JOIN items i ON i.id = d.item_id AND i.project_id = d.project_id WHERE d.project_id = ?',
   /** Commentaires non supprimés d'un projet, avec leur carte (jointure sur le même projet : un commentaire discordant est ignoré). */
   commentsPage:
     'SELECT c.id AS id, c.item_id AS item_id, c.text AS text, c.created_at AS created_at, c.edited_at AS edited_at, ' +

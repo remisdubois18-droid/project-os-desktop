@@ -4,9 +4,11 @@ import type { ApiParsedParams } from '../../../core/contracts/api';
 import type { PersonalReminder } from '../../../core/contracts/api/reminders';
 import { newId } from '../../../core/domain/ids';
 import { addDays } from '../../../core/domain/dates';
-import { findType, findWorkflow, roleDate, stateCategory } from '../../../core/domain/method-model';
+import { findType, roleDate, stateCategory } from '../../../core/domain/method-model';
 import { withProjectCode } from '../../../core/domain/qualified-ref';
+import { isClosedItem, isSetAside } from '../../../core/domain/work-due';
 import { reminderInstant, REMINDERS_MAX, type ReminderWhen } from '../../../core/reminders/personal';
+import { boardMarks } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface Row {
@@ -29,12 +31,10 @@ interface Row {
   code: string | null;
   method_key: string | null;
   method_version: string | null;
-  /** Case « Terminé » du tableau, pour un type sans statuts. */
-  marked: number;
 }
 
-const SELECT = `SELECT r.*, i.title, i.ref, i.type_key, i.state, i.fields, p.name AS project_name, p.status AS project_status, p.code, p.method_key, p.method_version, d.item_id IS NOT NULL AS marked
-  FROM personal_reminders r LEFT JOIN items i ON i.id = r.item_id LEFT JOIN board_done d ON d.item_id = r.item_id LEFT JOIN projects p ON p.id = r.project_id`;
+const SELECT = `SELECT r.*, i.title, i.ref, i.type_key, i.state, i.fields, p.name AS project_name, p.status AS project_status, p.code, p.method_key, p.method_version
+  FROM personal_reminders r LEFT JOIN items i ON i.id = r.item_id LEFT JOIN projects p ON p.id = r.project_id`;
 const LIVE = '(r.item_id IS NULL OR (i.deleted_at IS NULL AND p.deleted_at IS NULL AND i.id IS NOT NULL AND p.id IS NOT NULL))';
 
 export class RemindersService {
@@ -168,14 +168,15 @@ export class RemindersService {
     };
   }
 
-  /** Un rappel d'échéance n'a plus d'objet une fois l'élément terminé ou annulé, ou le projet arrêté ; un moment choisi par la personne sonne toujours. */
+  /** Un rappel d'échéance n'a plus d'objet une fois l'élément terminé, annulé ou archivé, ou le projet arrêté ; un moment choisi par la personne sonne toujours. */
   private waitingOf(r: Row, due: string | null): PersonalReminder['waiting'] {
     if (due === null) return 'no-due';
     if (r.project_status !== 'active') return 'project';
     const def = this.s.methods.definition(r.method_key!, r.method_version!);
-    if (!findWorkflow(def, r.type_key!)) return r.marked === 1 ? 'done' : undefined;
-    const category = stateCategory(def, r.type_key!, r.state);
-    return category === 'done' || category === 'cancelled' ? category : undefined;
+    const item = { id: r.item_id!, typeKey: r.type_key!, state: r.state };
+    if (isClosedItem(def, item, false)) return stateCategory(def, item.typeKey, item.state) === 'cancelled' ? 'cancelled' : 'done';
+    const marks = boardMarks(this.s, this.s.projects.get(r.project_id!));
+    return isSetAside(def, item, marks) ? (marks.done.has(item.id) ? 'done' : 'archived') : undefined;
   }
 
   private dueOf(r: Row): string | null {
@@ -192,6 +193,7 @@ const REFUSED: Record<NonNullable<PersonalReminder['waiting']>, string> = {
   'no-due': 'Cet élément n’a pas d’échéance : choisissez une date.',
   done: 'Cet élément est terminé : choisissez une date.',
   cancelled: 'Cet élément est annulé : choisissez une date.',
+  archived: 'Cette carte est archivée : choisissez une date.',
   project: 'Ce projet n’est plus en cours : choisissez une date.',
 };
 

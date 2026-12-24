@@ -2,7 +2,7 @@
  * F3D (UC-42 partiel ; D-132 (4), D-136) — après « Rendre le projet », la copie de Marie se lit mais ne se modifie plus.
  * Postes simulés (Paul, Marie, Léa), horloges injectées : aucun essai ne dépend du jour. Constat rouge avant le code (cités au journal).
  */
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { call, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
@@ -107,6 +107,23 @@ describe('F3D — la copie rendue ne se modifie plus', () => {
     await marieWorks(kit);
     const e = await fail(call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true }));
     expect(e.details.reason).toBe('not_lent');
+  });
+
+  it('« Refaire le retour » : le fichier a disparu du dossier partagé, un autre est écrit et Paul le reprend', async () => {
+    kit = await relayKit();
+    await expect(call(kit.paul.app, 'projectfile.handBack', { projectId: P(), plain: true, redo: true })).rejects.toMatchObject({ details: { reason: 'not_lent' } });
+    const { back } = await marieWorks(kit);
+    rmSync(pathIn(kit, back));
+    const again = await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true, redo: true });
+    expect(again).toMatchObject({ returnedTo: 'Paul', bodySha256: (back as unknown as { bodySha256: string }).bodySha256 });
+    expect(again.fileName).not.toBe(back.fileName);
+    expect((await inspectAt(pathIn(kit, again), kit.paul)).relay).toMatchObject({ motiveRequired: false });
+    expect((await takeAt(pathIn(kit, again), kit.paul)).mode).toBe('updated');
+    expect(sql(kit.paul, 'SELECT closed_reason AS r FROM project_relays')).toEqual([{ r: 'returned' }]);
+    // La copie de Marie reste rendue, et un retour refait pour rien n'abîme rien chez Paul.
+    await refusedReadOnly(edit(kit.marie, 'Après le rendu'));
+    const useless = await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true, redo: true });
+    expect((await inspectAt(pathIn(kit, useless), kit.paul)).blockers).toMatchObject([{ reason: 'changed_here' }]);
   });
 
   it('Donner est refusé (aperçu et don), sans rien écrire', async () => {

@@ -76,6 +76,7 @@ export const PROJECT_FILE_REASONS = [
   'not_given',
   'date_invalid',
   'in_trash',
+  'erased_here',
   'already_taken',
   /** Familles propres à la copie rendue (F3D). */
   'handed_back_update',
@@ -119,6 +120,7 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   not_given: 'Ce projet n’a pas de don en cours sur ce poste. Rien n’a été écrit.',
   date_invalid: 'La date de fin doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans. Rien n’a été écrit.',
   in_trash: 'Ce projet est dans la corbeille de ce poste : restaurez-le d’abord. Rien n’a été écrit.',
+  erased_here: 'Ce projet a été supprimé pour de bon de cet Espace de travail : il ne peut pas y revenir. Ouvrez-le depuis un autre Espace de travail. Rien n’a été modifié.',
   already_taken: 'Ce don a déjà été repris sur ce poste : il n’est pas repris une seconde fois. Rien n’a été modifié.',
   handed_back_update: 'Ce projet a été rendu depuis ce poste : seul un nouveau prêt ou don de ce projet peut être repris ici. Rien n’a été modifié.',
   handed_back_give: 'Ce projet a été rendu depuis ce poste : le donner ou le prêter revient à la personne qui le tient maintenant. Rien n’a été écrit.',

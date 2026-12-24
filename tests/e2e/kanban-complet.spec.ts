@@ -11,6 +11,7 @@ import { decrire, graves, mesurerAccessibilite } from './helpers/accessibilite';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
+import { echapSansEnregistrer } from './helpers/quitter';
 import { chooseBoardEntry, chooseColumnEntry } from './helpers/tl2-menus';
 
 interface Item {
@@ -166,7 +167,7 @@ test('menu d’une carte : modifier, déplacer, couverture ; colonne colorée ; 
   await expect(fenetre.getByRole('alert')).toContainText('« Échéance » a changé pendant votre saisie');
   await expect(carte(page, 'Dessiner les pages')).toBeVisible();
   expect((await relire(2)).fields.echeance).toBe(jour(12));
-  await page.keyboard.press('Escape');
+  await echapSansEnregistrer(page); // le titre refusé est encore dans la fenêtre
 
   await menuDe(page, 'Dessiner les pages', 'move');
   fenetre = page.getByRole('dialog');
