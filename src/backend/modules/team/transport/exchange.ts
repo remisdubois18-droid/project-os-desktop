@@ -79,6 +79,7 @@ const rank = (scope: string): number => (scope === 'team' ? 0 : 1);
 
 export class TeamExchange {
   private who: ExchangeIdentity | null = null;
+  private held: string | null = null;
   private place: TeamPlaceSetting | null = null;
   private transport: TeamTransport | null = null;
   private stopped = new AbortController();
@@ -111,14 +112,24 @@ export class TeamExchange {
     });
   }
 
-  /** Commence les échanges de cette équipe, ou les reprend à une autre place. */
-  start(who: ExchangeIdentity): void {
+  /** Identité sous laquelle les échanges se font ici ; `null` : aucun. */
+  get deviceId(): string | null {
+    return this.who?.deviceId ?? null;
+  }
+
+  /** Commence les échanges de cette équipe, ou les reprend à une autre place. `held` : ce qui les empêche pour l'instant, dit à l'écran. */
+  start(who: ExchangeIdentity, held: string | null = null): void {
     this.stop();
     this.who = who;
+    this.held = held;
     this.place = teamPlaceOf(this.settings, this.s.info.id, who.teamId);
     this.lastOkAt = this.place?.lastOkAt ?? null;
     if (this.place === null) {
       this.fail(NO_PLACE);
+      return;
+    }
+    if (held !== null) {
+      this.fail({ kind: 'other', message: held });
       return;
     }
     this.transport = this.make(this.s, this.place, who);
@@ -135,7 +146,7 @@ export class TeamExchange {
     this.timers = {};
     this.again = false;
     this.signs = new Map();
-    this.who = this.place = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = null;
+    this.who = this.place = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = this.held = null;
     this.failures = this.unfinished = this.left = this.noted = this.signsAt = 0;
   }
 
@@ -179,13 +190,13 @@ export class TeamExchange {
 
   /** Adopte le dossier montré par la personne, s'il est bien celui de cette équipe. */
   async move(chosen: string): Promise<TeamExchangeView> {
-    const { who, s } = this;
+    const { who, held, s } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
     const seen = await lookAtTeamPlace(chosen, s.info.directory);
     if (seen.teamId !== who.teamId) throw teamFolderRefusal(seen.teamId === null ? 'noTeam' : 'otherTeam');
     if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé pendant le contrôle du dossier. Recommencez.');
     storeTeamPlace(this.settings, s.info.id, { teamId: who.teamId, folder: seen.folder, real: seen.real, lastOkAt: this.lastOkAt });
-    this.start(who);
+    this.start(who, held);
     return this.now();
   }
 
@@ -318,7 +329,7 @@ class Pass {
     await this.deposit(stuck);
     const received = await local(() => ledger.received());
     const text = JSON.stringify(received);
-    if (said?.text !== text || Date.now() - said.at >= EXCHANGE_TIMES.signMs) {
+    if (received !== null && (said?.text !== text || Date.now() - said.at >= EXCHANGE_TIMES.signMs)) {
       await transport.acknowledge(received, signal);
       say({ text, at: Date.now() });
     }
@@ -456,7 +467,7 @@ export function teamExchangeOf(session: WorkspaceSession, settings: AppSettingsS
 }
 
 /** À appeler quand l'Espace de travail a une équipe active : à l'ouverture, après une création et après une entrée. */
-export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity): void => teamExchangeOf(session, ctx.app.settings).start(who);
+export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity, held: string | null = null): void => teamExchangeOf(session, ctx.app.settings).start(who, held);
 /** Équipe quittée : plus rien ne s'échange, et le poste oublie le dossier. */
 export function stopTeamExchange(ctx: ModuleContext, session: WorkspaceSession): void {
   teamExchangeOf(session, ctx.app.settings).stop();

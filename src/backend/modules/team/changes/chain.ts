@@ -1,0 +1,88 @@
+/**
+ * Suite des lots reçus de chaque ordinateur (D-532) : signature et enchaînement contrôlés, avant toute lecture. Un administrateur la tient aussi pour
+ * les projets qu'il ne lit pas : un retrait doit citer le dernier lot de la personne écartée.
+ */
+import type { TeamHeads } from '../../../../core/contracts/team';
+import type { Db } from '../../../db/sqlite';
+import type { ReadEnvelope } from '../keys/envelope';
+
+export interface Link {
+  seq: number;
+  sha256: string;
+}
+export interface ClosedLot extends Link {
+  deviceId: string;
+  envelope: string;
+}
+
+export class Chain {
+  constructor(private readonly db: Db) {}
+
+  /** Dernier lot connu de cet ordinateur : ici, ou au registre (ses propres lots d'avant une restauration n'ont pas de scellé). */
+  last(scope: string, deviceId: string): Link | null {
+    return (
+      this.db.get<Link>(
+        `SELECT seq, sha256 FROM (SELECT seq, sha256 FROM team_links WHERE scope = ?1 AND device_id = ?2
+         UNION ALL SELECT seq, sha256 FROM team_ops WHERE scope = ?1 AND device_id = ?2 AND sha256 IS NOT NULL) ORDER BY seq DESC LIMIT 1`,
+        scope,
+        deviceId,
+      ) ?? null
+    );
+  }
+  digest(scope: string, deviceId: string, seq: number): string | null {
+    return (
+      this.db.get<{ sha256: string }>('SELECT sha256 FROM team_links WHERE scope = ?1 AND device_id = ?2 AND seq = ?3 UNION ALL SELECT sha256 FROM team_ops WHERE scope = ?1 AND device_id = ?2 AND seq = ?3 AND sha256 IS NOT NULL LIMIT 1', scope, deviceId, seq)?.sha256 ?? null
+    );
+  }
+  /** Derniers lots de tous dans une portée, ceux d'ici compris une fois fermés. */
+  heads(scope: string): TeamHeads {
+    const heads: TeamHeads = {};
+    const rows = this.db.all<Link & { d: string }>(
+      `SELECT d, max(seq) AS seq, sha256 FROM (SELECT device_id AS d, seq, sha256 FROM team_links WHERE scope = ?1
+       UNION ALL SELECT device_id, seq, sha256 FROM team_ops WHERE scope = ?1 AND sha256 IS NOT NULL) GROUP BY d`,
+      scope,
+    );
+    for (const { d, seq, sha256 } of rows) heads[d] = { seq, sha256 };
+    return heads;
+  }
+
+  add(scope: string, { envelope, seal, sha256 }: ReadEnvelope, bytes: Uint8Array | null): void {
+    const { deviceId, seq } = envelope.header;
+    this.db.run('INSERT INTO team_links (scope, device_id, seq, sha256, seal, envelope) VALUES (?, ?, ?, ?, ?, ?)', scope, deviceId, seq, sha256, JSON.stringify(seal), bytes && Buffer.from(bytes).toString('utf8'));
+  }
+  seal(scope: string, deviceId: string, seq: number): string | null {
+    return this.db.get<{ seal: string }>('SELECT seal FROM team_links WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq)?.seal ?? null;
+  }
+
+  /** Lots pas encore ouverts, dans l'ordre de leur ordinateur. */
+  closed(scope: string, deviceId: string, limit: number): ClosedLot[] {
+    return this.db.all('SELECT device_id AS deviceId, seq, sha256, envelope FROM team_links WHERE scope = ? AND device_id = ? AND envelope IS NOT NULL ORDER BY seq LIMIT ?', scope, deviceId, limit);
+  }
+  closedDevices(scope: string): string[] {
+    return this.db.all<{ d: string }>('SELECT DISTINCT device_id AS d FROM team_links WHERE scope = ? AND envelope IS NOT NULL ORDER BY device_id', scope).map((r) => r.d);
+  }
+  countClosed(): number {
+    return this.db.get<{ n: number }>('SELECT count(*) AS n FROM team_links WHERE envelope IS NOT NULL')!.n;
+  }
+  opened(scope: string, deviceId: string, seq: number): void {
+    this.db.run('UPDATE team_links SET envelope = NULL WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
+  }
+
+  dropFrom(scope: string, deviceId: string, seq: number): void {
+    this.db.run('DELETE FROM team_links WHERE scope = ? AND device_id = ? AND seq >= ?', scope, deviceId, seq);
+  }
+  dropScope(scope: string): void {
+    this.db.run('DELETE FROM team_links WHERE scope = ?', scope);
+  }
+  /** Le droit de lire vient d'arriver : ce qui n'a été que contrôlé est à reprendre, contenu compris. */
+  dropUnread(scope: string): void {
+    this.db.run(
+      `DELETE FROM team_links WHERE scope = ? AND envelope IS NULL
+       AND seq > coalesce((SELECT max(o.seq) FROM team_ops o WHERE o.scope = team_links.scope AND o.device_id = team_links.device_id), 0)`,
+      scope,
+    );
+  }
+  clear(): void {
+    this.db.run('DELETE FROM team_links');
+  }
+}

@@ -36,5 +36,5 @@ export function provideTeam(session: WorkspaceSession, read: () => TeamHere | nu
   providers.set(session, read);
 }
 
-/** `null` : cet Espace de travail n'a pas d'équipe, ou en a été retiré. */
+/** `null` : cet Espace de travail n'a pas d'équipe, ou n'en a pas encore reçu l'ouverture. Retiré, l'état le dit : ses projets partagés restent, en lecture. */
 export const teamHere = (session: WorkspaceSession): TeamHere | null => providers.get(session)?.() ?? null;
