@@ -1,47 +1,57 @@
 /**
- * Onglet « Programmes » du Portefeuille (audit du 2026-12-11, FUN-03 / US-031) : programmes de l'espace (créer, renommer, mettre de
- * côté), programme et direction de chaque projet, et totaux par programme ou par direction calculés sur les lignes déjà lues de
- * la synthèse (`groupTotals`, aucun calcul du serveur en plus).
+ * Vue « Programmes et objectifs » du Portefeuille (FUN-03, D-578) : une carte par programme, les objectifs les plus pressants, puis la
+ * fiche d'un programme. Projets clôturés compris : leur budget reste dépensé. Le classement et les totaux par direction sont repliés.
  */
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { PortfolioOverview, PortfolioProjectRow } from '../../../../core/contracts/api/portfolio';
 import type { PortfolioProgram, PortfolioPrograms } from '../../../../core/contracts/api/portfolio-demand';
-import { groupTotals, type PortfolioGrouping } from '../../../../core/portfolio/programs';
+import type { PortfolioGoal } from '../../../../core/contracts/api/portfolio-goals';
+import { programFigures } from '../../../../core/portfolio/goals';
+import { groupTotals } from '../../../../core/portfolio/programs';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { Sign } from '../../../components/icons';
+import { OtherActions } from '../../../components/OtherActions';
+import { ProgressBar } from '../../../components/progress-bar';
 import { plural } from '../../../components/text';
-import { Button, ErrorBanner, Spinner } from '../../../components/ui';
-import { useOpenProject } from '../shared';
+import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { useOpenProject } from '../shared';
+import { GoalDialog, GoalFormDialog } from './GoalDialogs';
+import { GoalList } from './GoalList';
+import { ProgramFormDialog } from './ProgramForm';
+import { ProgramSheet } from './ProgramSheet';
+import { money, periodText } from './program-text';
 import '../demand.css';
+import '../demand-frise.css';
+import '../reports/reports-frise.css';
+import './programs-frise.css';
 
-function GroupTable({ rows, by }: { rows: PortfolioProjectRow[]; by: PortfolioGrouping }) {
-  const totals = groupTotals(rows, by);
-  const label = by === 'program' ? 'Programme' : 'Direction';
+function DirectionTotals({ rows }: { rows: readonly PortfolioProjectRow[] }) {
   return (
     <div className="table-wrap">
-      <table className="table" aria-label={`Totaux par ${label.toLowerCase()}`} data-totaux={by}>
+      <table className="table" aria-label="Totaux par direction" data-totaux="direction">
         <thead>
           <tr>
-            <th scope="col">{label}</th>
+            <th scope="col">Direction</th>
             <th scope="col">Projets</th>
             <th scope="col">Avancement</th>
-            <th scope="col">En retard</th>
             <th scope="col">Bloqués</th>
+            <th scope="col">En retard</th>
             <th scope="col">Décisions en attente</th>
             <th scope="col">Dépendances en conflit</th>
           </tr>
         </thead>
         <tbody>
-          {totals.map((g) => (
+          {groupTotals(rows, 'direction').map((g) => (
             <tr key={g.key || '—'} data-groupe={g.label}>
               <th scope="row">{g.label}</th>
               <td className="portfolio-num">{g.projectIds.length}</td>
               <td className="portfolio-num" title={`${g.done} terminés sur ${g.counted} éléments comptés`}>
                 {g.ratio === null ? '—' : `${Math.round(g.ratio * 100)} %`}
               </td>
-              <td className="portfolio-num">{g.overdue}</td>
               <td className="portfolio-num">{g.blocked}</td>
+              <td className="portfolio-num">{g.overdue}</td>
               <td className="portfolio-num">{g.pendingDecisions}</td>
               <td className="portfolio-num">{g.dependencyConflicts}</td>
             </tr>
@@ -49,45 +59,6 @@ function GroupTable({ rows, by }: { rows: PortfolioProjectRow[]; by: PortfolioGr
         </tbody>
       </table>
     </div>
-  );
-}
-
-function ProgramRow({ program, run, busy }: { program: PortfolioProgram; run: (fn: () => Promise<unknown>) => Promise<boolean>; busy: boolean }) {
-  const [name, setName] = useState<string | null>(null);
-  const archived = program.archivedAt !== null;
-  const rename = async (e: FormEvent) => {
-    e.preventDefault();
-    if (name !== null && (await run(() => call('portfolio.saveProgram', { id: program.id, name })))) setName(null);
-  };
-  return (
-    <li data-programme={program.name} className={archived ? 'muted' : ''}>
-      {name === null ? (
-        <>
-          <strong>{program.name}</strong> <span className="muted small">({plural(program.projectIds.length, 'projet', 'projets')}{archived ? ', mis de côté' : ''})</span>{' '}
-          {!archived && (
-            <Button size="sm" onClick={() => setName(program.name)}>
-              Renommer
-            </Button>
-          )}{' '}
-          <Button size="sm" disabled={busy} onClick={() => void run(() => call('portfolio.archiveProgram', { id: program.id, archived: !archived }))}>
-            {archived ? 'Remettre' : 'Mettre de côté'}
-          </Button>
-        </>
-      ) : (
-        <form className="demand-inline" onSubmit={rename}>
-          <label htmlFor={`prog-${program.id}`} className="sr-only">
-            Nouveau nom du programme {program.name}
-          </label>
-          <input id={`prog-${program.id}`} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-          <Button data-shortcut="save" size="sm" variant="primary" type="submit" disabled={busy || !name.trim()}>
-            Enregistrer
-          </Button>
-          <Button size="sm" onClick={() => setName(null)}>
-            Annuler
-          </Button>
-        </form>
-      )}
-    </li>
   );
 }
 
@@ -132,55 +103,129 @@ function ClassifyRow({ row, programs, run, busy }: { row: PortfolioProjectRow; p
   );
 }
 
-export function ProgramsPanel({ overview }: { overview: PortfolioOverview | undefined }) {
+function ProgramCard({ program: p, rows, goals, today, onOpen }: { program: PortfolioProgram; rows: readonly PortfolioProjectRow[]; goals: readonly PortfolioGoal[]; today: string; onOpen: () => void }) {
+  const f = programFigures(p, rows, goals, today);
+  const t = f.totals;
+  return (
+    <li className="program-card" data-programme={p.name}>
+      <button type="button" className="link-button program-open" onClick={onOpen}>
+        {p.name}
+      </button>
+      <span className="muted">{[plural(t.projectIds.length, 'projet', 'projets', 'Aucun projet'), p.sponsor, periodText(p)].filter(Boolean).join(' · ')}</span>
+      {t.ratio !== null && (
+        <span className="program-progress">
+          <ProgressBar done={t.done} counted={t.counted} />
+          <span>{`${Math.round(t.ratio * 100)} %`}</span>
+        </span>
+      )}
+      {(t.blocked > 0 || t.overdue > 0 || f.over || f.lateDays > 0) && (
+        <span className="program-signals">
+          {t.blocked > 0 && (
+            <span className="report-blocked">
+              <Sign kind="blocked" /> {plural(t.blocked, 'bloqué', 'bloqués')}
+            </span>
+          )}
+          {t.overdue > 0 && <span className="report-late">{`${t.overdue} en retard`}</span>}
+          {f.lateDays > 0 && <span className="report-late">{`Fin dépassée de ${plural(f.lateDays, 'jour', 'jours')}`}</span>}
+          {f.over !== null && <span className="program-over">{`Enveloppe dépassée de ${money(f.over, p.currency)}`}</span>}
+        </span>
+      )}
+      {f.goals.total > 0 && <span className="program-card-goals">{`${plural(f.goals.reached, 'objectif atteint', 'objectifs atteints')} sur ${f.goals.total}`}</span>}
+    </li>
+  );
+}
+
+export function ProgramsPanel({ today }: { today: string }) {
+  const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today, includeClosed: true }), [today]);
   const programs = useQuery<PortfolioPrograms>(() => call('portfolio.programs'), []);
+  const goals = useQuery<PortfolioGoal[]>(() => call('portfolio.goals'), []);
   const { busy, error, run: start } = useRunner({ once: true });
-  /** Vrai si l'écriture a réussi (les champs se referment alors). */
+  /** Vrai si l'écriture a réussi. */
   const run = async (fn: () => Promise<unknown>): Promise<boolean> => (await start(async () => { await fn(); return true; })) === true;
-  const [by, setBy] = useState<PortfolioGrouping>('program');
-  const [name, setName] = useState('');
-  const create = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await run(() => call('portfolio.saveProgram', { name }))) setName('');
-  };
-  if (programs.error) return <ErrorBanner error={programs.error} />;
-  if (!programs.data || !overview) return <Spinner />;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [goalId, setGoalId] = useState<string | null>(null);
+  /** Réglages ouverts : un objectif, ou un nouveau pour ce programme (`null` : aucun). */
+  const [form, setForm] = useState<{ goal?: PortfolioGoal; programId: string | null } | null>(null);
+  const failed = overview.error ?? programs.error ?? goals.error;
+  // Une relecture en échec garde l'écran et les fenêtres ouvertes : rien de saisi n'est perdu.
+  if (!programs.data || !overview.data || !goals.data) return failed ? <ErrorBanner error={failed} /> : <Spinner />;
+  const rows = overview.data.rows;
   const list = programs.data.programs;
+  const active = list.filter((p) => p.archivedAt === null);
+  const aside = list.filter((p) => p.archivedAt !== null);
+  // Les objectifs d'un programme mis de côté restent sur sa fiche.
+  const live = goals.data.filter((g) => g.archivedAt === null && !aside.some((p) => p.id === g.programId));
+  const goalsAside = goals.data.filter((g) => g.archivedAt !== null);
+  const current = list.find((p) => p.id === openId) ?? null;
+  const goal = goals.data.find((g) => g.id === goalId) ?? null;
+  const choices = rows.map((r) => ({ id: r.projectId, name: r.name, programId: r.program?.id ?? null }));
+  const nameOf = new Map(list.map((p) => [p.id, p.name]));
+  const dialogs = (
+    <>
+      {goal && !form && <GoalDialog goal={goal} today={today} projects={choices} onClose={() => setGoalId(null)} onEdit={() => setForm({ goal, programId: goal.programId })} />}
+      {form && (
+        <GoalFormDialog
+          {...(form.goal ? { goal: form.goal } : {})}
+          programId={form.programId}
+          programs={list}
+          projects={choices}
+          today={today}
+          onClose={() => setForm(null)}
+          onSaved={() => setForm(null)}
+        />
+      )}
+      {creating && (
+        <ProgramFormDialog
+          onClose={() => setCreating(false)}
+          onSaved={(p) => {
+            setCreating(false);
+            setOpenId(p.id);
+          }}
+        />
+      )}
+    </>
+  );
+  if (current)
+    return (
+      <>
+        <ErrorBanner error={failed} />
+        <ProgramSheet key={current.id} program={current} rows={rows} goals={goals.data} today={today} onBack={() => setOpenId(null)} onGoal={(g) => setGoalId(g.id)} onNewGoal={() => setForm({ programId: current.id })} />
+        {dialogs}
+      </>
+    );
   return (
     <div className="portfolio-panel demand-programs">
-      <ErrorBanner error={error} />
-      <section className="portfolio-block" aria-label="Totaux">
-        <div className="demand-toolbar">
-          <span>Totaliser par</span>
-          <label>
-            <input type="radio" name="prog-by" checked={by === 'program'} onChange={() => setBy('program')} /> programme
-          </label>
-          <label>
-            <input type="radio" name="prog-by" checked={by === 'direction'} onChange={() => setBy('direction')} /> direction
-          </label>
-        </div>
-        <GroupTable rows={overview.rows} by={by} />
-        <p className="muted small">Totaux calculés sur les projets de la synthèse ; un indicateur sans objet pour la méthode d’un projet n’est pas compté.</p>
-      </section>
-      <section className="portfolio-block" aria-label="Programmes">
-        <h2>Programmes</h2>
-        {list.length === 0 ? <p className="muted">Aucun programme. Un programme regroupe des projets qui servent un même objectif.</p> : (
-          <ul className="demand-program-list">
-            {list.map((p) => (
-              <ProgramRow key={p.id} program={p} run={run} busy={busy} />
-            ))}
-          </ul>
+      <ErrorBanner error={failed ?? error} />
+      <section aria-label="Programmes">
+        {active.length === 0 ? (
+          <EmptyState title={aside.length ? 'Aucun programme en cours' : 'Aucun programme'} action={<Button variant="primary" onClick={() => setCreating(true)}>Nouveau programme</Button>}>
+            Un programme réunit des projets qui servent un même but.
+          </EmptyState>
+        ) : (
+          <>
+            <div className="program-part">
+              <span className="muted">Projets clôturés et archivés compris.</span>
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                Nouveau programme
+              </Button>
+            </div>
+            <ul className="program-cards">
+              {active.map((p) => (
+                <ProgramCard key={p.id} program={p} rows={rows} goals={live} today={today} onOpen={() => setOpenId(p.id)} />
+              ))}
+            </ul>
+          </>
         )}
-        <form className="demand-inline" onSubmit={create}>
-          <label htmlFor="prog-new">Nouveau programme</label>
-          <input id="prog-new" value={name} onChange={(e) => setName(e.target.value)} />
-          <Button variant="primary" type="submit" disabled={busy || !name.trim()}>
-            Ajouter
-          </Button>
-        </form>
       </section>
-      <section className="portfolio-block" aria-label="Classement des projets">
-        <h2>Classement des projets</h2>
+      <section aria-label="Objectifs">
+        <header className="program-part">
+          <h3>Objectifs</h3>
+          <Button onClick={() => setForm({ programId: null })}>Nouvel objectif</Button>
+        </header>
+        {live.length === 0 ? <p className="muted">Aucun objectif. Un objectif dit le résultat attendu, et pour quand.</p> : <GoalList goals={live} today={today} programName={(g) => nameOf.get(g.programId ?? '') ?? ''} onOpen={(g) => setGoalId(g.id)} />}
+      </section>
+      <OtherActions label="Classer les projets" testId="programmes-classement">
         <datalist id="prog-directions">
           {programs.data.directions.map((d) => (
             <option key={d} value={d} />
@@ -196,13 +241,42 @@ export function ProgramsPanel({ overview }: { overview: PortfolioOverview | unde
               </tr>
             </thead>
             <tbody>
-              {overview.rows.map((r) => (
+              {rows.map((r) => (
                 <ClassifyRow key={`${r.projectId}|${r.program?.id ?? ''}|${r.direction ?? ''}`} row={r} programs={list} run={run} busy={busy} />
               ))}
             </tbody>
           </table>
         </div>
-      </section>
+      </OtherActions>
+      <OtherActions label="Totaux par direction" testId="programmes-directions">
+        <DirectionTotals rows={rows} />
+      </OtherActions>
+      {aside.length + goalsAside.length > 0 && (
+        <OtherActions label={`Mis de côté (${aside.length + goalsAside.length})`} testId="programmes-de-cote">
+          <ul className="demand-program-list">
+            {aside.map((p) => (
+              <li key={p.id} data-programme={p.name}>
+                <button type="button" className="link-button" onClick={() => setOpenId(p.id)}>
+                  {p.name}
+                </button>{' '}
+                <span className="muted">programme</span>{' '}
+                <Button size="sm" disabled={busy} onClick={() => void run(() => call('portfolio.archiveProgram', { id: p.id, archived: false }))} aria-label={`Remettre ${p.name}`}>
+                  Remettre
+                </Button>
+              </li>
+            ))}
+            {goalsAside.map((g) => (
+              <li key={g.id} data-objectif={g.title}>
+                <button type="button" className="link-button" onClick={() => setGoalId(g.id)}>
+                  {g.title}
+                </button>{' '}
+                <span className="muted">objectif</span>
+              </li>
+            ))}
+          </ul>
+        </OtherActions>
+      )}
+      {dialogs}
     </div>
   );
 }

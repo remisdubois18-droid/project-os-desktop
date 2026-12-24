@@ -16,6 +16,7 @@
  * - lecture seule : aucune écriture dans une table, aucun événement ; non rejouées, non captées.
  */
 import { z } from 'zod';
+import { reportReadingSchema } from './portfolio-reports';
 import { idSchema } from './common';
 
 /** Formats d'export d'un écran. */
@@ -44,6 +45,12 @@ const exportTarget = { targetPath: z.string().min(1).max(4096), overwrite: z.boo
 const exportSheet = z.discriminatedUnion('kind', [
   /** Demandes affichées, dans l'ordre de l'écran. */
   z.strictObject({ kind: z.literal('requests'), ids: z.array(idSchema).max(PORTFOLIO_EXPORT_MAX_PROJECTS, `On n’exporte pas plus de ${PORTFOLIO_EXPORT_MAX_PROJECTS.toLocaleString('fr-FR')} demandes à la fois.`) }),
+  /** Essai de choix selon le budget (D-576). */
+  z.strictObject({ kind: z.literal('selection'), id: idSchema }),
+  /** Fiche d'un programme : chiffres, objectifs, projets (D-578). */
+  z.strictObject({ kind: z.literal('program'), id: idSchema }),
+  /** Rapport enregistré, avec les filtres posés à la lecture (D-577). */
+  z.strictObject({ kind: z.literal('report'), id: idSchema, reading: reportReadingSchema }),
 ]);
 export type ExportSheet = z.infer<typeof exportSheet>;
 
@@ -78,6 +85,8 @@ export const documentsExportsParams = {
     format: z.enum(SCREEN_EXPORT_FORMATS),
     ...exportTarget,
   }),
+  /** Fiche d'une version de méthode (UC-07, D-598), en PDF (A4 portrait) ou en `.xlsx` : le serveur relit la version. */
+  'documents.exportMethod': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), format: z.enum(SCREEN_EXPORT_FORMATS), ...exportTarget }),
   /**
    * Une page du portefeuille en PDF ou en Excel (D-575). `sheet` dit laquelle et porte les choix de l'écran ; les valeurs sont relues
    * par le noyau, un identifiant inconnu est ignoré.
@@ -103,5 +112,6 @@ export interface DocumentsExportsResults {
    */
   'documents.exportDashboard': ScreenExportResult & { omitted: { label: string; reason: string }[] };
   'documents.exportPortfolio': ScreenExportResult & { projects: number };
+  'documents.exportMethod': ScreenExportResult;
   'documents.exportSheet': ScreenExportResult & { count: number };
 }

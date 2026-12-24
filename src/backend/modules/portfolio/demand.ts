@@ -12,9 +12,11 @@
  * Tout est propre à l'espace : rien ne voyage avec le fichier d'un projet. Chaque écriture est tracée à l'historique
  * (`record`) ; celles qui touchent un projet sont aussi inscrites à l'historique de ce projet.
  */
+import type { ApiParams } from '../../../core/contracts/api';
 import type {
   ArbitrationInputs,
   ArbitrationPriorityRow,
+  ArbitrationSelection,
   PortfolioArbitration,
   PortfolioProgram,
   PortfolioPrograms,
@@ -30,6 +32,7 @@ import { REQUEST_STATUS_LABELS } from '../../../core/contracts/api/portfolio-dem
 import type { WorkloadScenarioRequest } from '../../../core/contracts/api/portfolio';
 import { PosError } from '../../../core/contracts/errors';
 import { weightedScores } from '../../../core/domain/weighted-score';
+import { isIsoDate } from '../../../core/domain/dates';
 import { foldText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -81,6 +84,13 @@ interface ProgramRow {
   id: string;
   name: string;
   description: string;
+  sponsor: string;
+  owner: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  envelope: number | null;
+  currency: string;
+  rev: number;
   archived_at: string | null;
   created_at: string;
   created_by: string;
@@ -246,7 +256,7 @@ const REQUEST_COLUMNS: Record<Exclude<keyof RequestInput, never>, keyof RequestR
   programId: 'program_id',
 };
 
-function assertProgram(s: WorkspaceSession, programId: string | null | undefined, allowArchived: boolean): void {
+export function assertProgram(s: WorkspaceSession, programId: string | null | undefined, allowArchived: boolean): void {
   if (programId === null || programId === undefined) return;
   const row = programRow(s, programId);
   if (!allowArchived && row.archived_at !== null) throw new PosError('VALIDATION', `Le programme « ${row.name} » est mis de côté : remettez-le pour y rattacher.`);
@@ -468,13 +478,35 @@ function programRow(s: WorkspaceSession, id: string): ProgramRow {
 }
 
 function toProgram(r: ProgramRow, projectIds: string[]): PortfolioProgram {
-  return { id: r.id, name: r.name, description: r.description, archivedAt: r.archived_at, projectIds, createdAt: r.created_at, createdBy: r.created_by, updatedAt: r.updated_at, updatedBy: r.updated_by };
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    sponsor: r.sponsor,
+    owner: r.owner,
+    startsOn: r.starts_on,
+    endsOn: r.ends_on,
+    envelope: r.envelope,
+    currency: r.currency,
+    rev: Number(r.rev),
+    archivedAt: r.archived_at,
+    projectIds,
+    createdAt: r.created_at,
+    createdBy: r.created_by,
+    updatedAt: r.updated_at,
+    updatedBy: r.updated_by,
+  };
 }
 
 function assertUniqueProgramName(s: WorkspaceSession, name: string, exceptId: string | null): void {
   const folded = foldText(name);
   const clash = s.db.all<{ id: string; name: string }>('SELECT id, name FROM portfolio_programs WHERE archived_at IS NULL').some((r) => r.id !== exceptId && foldText(r.name) === folded);
   if (clash) throw new PosError('VALIDATION', `Un programme actif porte déjà le nom « ${name} ».`);
+}
+
+function checkProgramDates(from: string | null, to: string | null): void {
+  for (const d of [from, to]) if (d !== null && !isIsoDate(d)) throw new PosError('VALIDATION', 'Dates du programme : cette date n’existe pas.');
+  if (from && to && from > to) throw new PosError('VALIDATION', 'La fin du programme vient avant son début.');
 }
 
 function readClassifications(s: WorkspaceSession): ProjectClassification[] {
@@ -506,30 +538,40 @@ export function listPrograms(s: WorkspaceSession): PortfolioPrograms {
   return { programs, classifications: classes, directions };
 }
 
-export function saveProgram(s: WorkspaceSession, p: { id?: string | undefined; name: string; description?: string | undefined }): PortfolioProgram {
+/** Colonnes d'un programme et le champ du contrat qui les remplit. */
+const PROGRAM_COLUMNS = { name: 'name', description: 'description', sponsor: 'sponsor', owner: 'owner', startsOn: 'starts_on', endsOn: 'ends_on', envelope: 'envelope', currency: 'currency' } as const;
+type ProgramField = keyof typeof PROGRAM_COLUMNS;
+const PROGRAM_FIELDS = Object.keys(PROGRAM_COLUMNS) as ProgramField[];
+const NEW_PROGRAM: Record<ProgramField, string | number | null> = { name: '', description: '', sponsor: '', owner: '', startsOn: null, endsOn: null, envelope: null, currency: '€' };
+
+export function saveProgram(s: WorkspaceSession, p: ApiParams<'portfolio.saveProgram'>): PortfolioProgram {
   return s.tx(() => {
     const at = s.now();
     const by = s.actor.name;
     if (p.id !== undefined) {
       const before = programRow(s, p.id);
-      const next = { name: p.name, description: p.description ?? before.description };
-      const changes = [
-        { field: 'name', before: before.name, after: next.name },
-        { field: 'description', before: before.description, after: next.description },
-      ].filter((c) => c.before !== c.after);
+      if (p.rev !== undefined && p.rev !== Number(before.rev)) throw new PosError('CONFLICT', 'Ce programme a été modifié entre-temps. Rechargez-le puis recommencez.', { currentRev: Number(before.rev), expectedRev: p.rev });
+      const changes = PROGRAM_FIELDS.map((field) => ({ field, before: before[PROGRAM_COLUMNS[field]], after: p[field] === undefined ? before[PROGRAM_COLUMNS[field]] : p[field] })).filter((c) => c.before !== c.after);
       if (changes.length === 0) return programOf(s, before.id);
-      if (before.archived_at === null && next.name !== before.name) assertUniqueProgramName(s, next.name, before.id);
-      s.db.run('UPDATE portfolio_programs SET name = ?, description = ?, updated_at = ?, updated_by = ? WHERE id = ?', next.name, next.description, at, by, before.id);
-      s.record({ projectId: null, entityKind: 'portfolio_program', entityId: before.id, action: 'portfolio.program_saved', changes, data: { summary: `Programme « ${next.name} » modifié` } });
+      checkProgramDates(p.startsOn === undefined ? before.starts_on : p.startsOn, p.endsOn === undefined ? before.ends_on : p.endsOn);
+      if (before.archived_at === null && p.name !== before.name) assertUniqueProgramName(s, p.name, before.id);
+      s.db.run(
+        `UPDATE portfolio_programs SET ${changes.map((c) => `${PROGRAM_COLUMNS[c.field]} = ?`).join(', ')}, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`,
+        ...changes.map((c) => c.after),
+        at,
+        by,
+        before.id,
+      );
+      s.record({ projectId: null, entityKind: 'portfolio_program', entityId: before.id, action: 'portfolio.program_saved', changes, data: { summary: `Programme « ${p.name} » modifié` } });
       return programOf(s, before.id);
     }
     assertUniqueProgramName(s, p.name, null);
     const id = s.newEntityId();
+    checkProgramDates(p.startsOn ?? null, p.endsOn ?? null);
     s.db.run(
-      `INSERT INTO portfolio_programs (id, name, description, archived_at, archived_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?)`,
+      `INSERT INTO portfolio_programs (id, ${PROGRAM_FIELDS.map((f) => PROGRAM_COLUMNS[f]).join(', ')}, archived_at, archived_by, created_at, created_by, updated_at, updated_by) VALUES (?, ${PROGRAM_FIELDS.map(() => '?').join(', ')}, NULL, NULL, ?, ?, ?, ?)`,
       id,
-      p.name,
-      p.description ?? '',
+      ...PROGRAM_FIELDS.map((f) => p[f] ?? NEW_PROGRAM[f]),
       at,
       by,
       at,
@@ -547,7 +589,7 @@ export function archiveProgram(s: WorkspaceSession, id: string, archived: boolea
     if (!archived) assertUniqueProgramName(s, before.name, before.id);
     const at = s.now();
     const by = s.actor.name;
-    s.db.run('UPDATE portfolio_programs SET archived_at = ?, archived_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', archived ? at : null, archived ? by : null, at, by, id);
+    s.db.run('UPDATE portfolio_programs SET archived_at = ?, archived_by = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', archived ? at : null, archived ? by : null, at, by, id);
     s.record({
       projectId: null,
       entityKind: 'portfolio_program',
@@ -638,6 +680,7 @@ function snapshotInputs(
   svc: PortfolioService,
   workload: { period: 'week' | 'month'; includeClosed?: boolean | undefined; scenario: WorkloadScenarioRequest } | undefined,
   includeClosed: boolean,
+  selection: ArbitrationSelection | null,
 ): ArbitrationInputs {
   const prio = portfolioPriorities(s, svc, includeClosed);
   const classes = classificationMap(s);
@@ -653,6 +696,7 @@ function snapshotInputs(
     criteria: prio.criteria.filter((c) => c.archivedAt === null).map((c) => ({ id: c.id, name: c.name, weight: c.weight, direction: c.direction })),
     priorities,
     workload: workload && scenario ? { period: workload.period, result: scenario } : null,
+    ...(selection ? { selection } : {}),
   };
 }
 
@@ -667,12 +711,14 @@ export function recordArbitration(
     projects: { projectId: string; note?: string | undefined }[];
     workload?: { period: 'week' | 'month'; includeClosed?: boolean | undefined; scenario: WorkloadScenarioRequest } | undefined;
   },
+  /** Essai de choix joint, déjà relevé (`selections.ts`). */
+  selection: ArbitrationSelection | null = null,
 ): PortfolioArbitration {
   // Données d'entrée relevées avant la transaction d'écriture (lecture seule ; les autres appels attendent leur tour, lot compris).
   // Les priorités figées couvrent aussi les projets clos dès qu'un projet cité est clos, ou que la simulation jointe les compte.
   const cited = p.projects.map((x) => s.projects.get(x.projectId));
   const includeClosed = p.workload?.includeClosed === true || cited.some((x) => x.status !== 'active');
-  const inputs = snapshotInputs(s, svc, p.workload, includeClosed);
+  const inputs = snapshotInputs(s, svc, p.workload, includeClosed, selection);
   return s.tx(() => {
     const projects = p.projects.map((x) => ({ project: s.projects.get(x.projectId), note: x.note?.trim() ?? '' }));
     // L'arbitrage s'inscrit à l'historique de chaque projet cité : même garde qu'une écriture de projet prêté ou donné (F3B).
