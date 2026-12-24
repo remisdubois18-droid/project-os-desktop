@@ -7,7 +7,7 @@ import type { FieldDef, FieldType, MethodDefinition, RoleKey, RollupDef, StateCa
 import { displayValue } from '../domain/fields';
 import { FORMAT_LABELS } from '../domain/number-format';
 import { rollupWords } from '../domain/rollups';
-import { startGroups, viewFields, viewStates } from '../domain/view-start';
+import { scopeWords, startGroups } from '../domain/view-start';
 import { viewColumn } from '../domain/view-table';
 import { describeCondition, describeExpression } from './condition-builder';
 
@@ -102,9 +102,9 @@ export function rollupDetails(def: MethodDefinition, r: RollupDef): string {
 /** Départ d'une vue (D-597), en mots ; vide : la méthode ne règle rien. */
 export function viewStartWords(def: MethodDefinition, view: ViewDef): string[] {
   const group = startGroups(def, view).find((g) => g.key === view.groupBy)?.label;
-  const stateLabels = Object.fromEntries(viewStates(def, view).map((x) => [x.key, x.label]));
+  const scope = scopeWords(def, view);
   return [
-    ...(view.showWhen ? [`montre seulement : ${describeCondition(view.showWhen, { fields: viewFields(def, view), stateLabels })}`] : []),
+    ...(scope ? [`montre seulement : ${scope}`] : []),
     ...(view.sort ? [`triée par ${viewColumn(def, view, view.sort.key).label}${view.sort.dir === 'desc' ? ', ordre décroissant' : ''}`] : []),
     ...(group ? [view.kind === 'kanban' ? `lignes : ${group}` : `regroupée par ${group}`] : []),
     ...(view.hideClosed ? ['éléments terminés masqués'] : []),

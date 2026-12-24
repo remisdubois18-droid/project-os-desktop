@@ -9,6 +9,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Vues : une méthode peut limiter une vue à une période, par exemple les échéances des 30 prochains jours, retards compris ou non.
+  La période avance avec le calendrier. « Tout montrer » lève la limite. Une liste prévient quand elle cache ce que vous venez d’ajouter.
 - Totaux : une méthode peut additionner ou compter les éléments liés, par exemple le budget des actions d’un lot. Le total se lit dans
   la fiche, dans les listes, sur les cartes et dans les exports. Il se règle dans le Studio, onglet « Totaux » d’un type.
 - Vie d’équipe : la page « Équipe » dit qui est là, et une fiche dit qui l’a ouverte ou la modifie. « Mon travail » montre ce que
