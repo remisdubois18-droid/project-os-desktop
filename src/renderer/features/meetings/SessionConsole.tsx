@@ -281,6 +281,10 @@ export function SessionConsole({
   const [currentId, setCurrentId] = useState<string | null>(() => memory?.pointId ?? null);
   const [seconds, setSeconds] = useState(() => memory?.secondes ?? 0);
   const [running, setRunning] = useState(false);
+  // Ancre du minuteur, relayée aussi à l'écran public : même calcul des deux côtés.
+  const [anchor, setAnchor] = useState(() => ({ base: memory?.secondes ?? 0, at: Date.now() }));
+  /** Temps réellement passé sur le point ; compter les battements prendrait du retard (fenêtre réduite, poste occupé ou en veille). */
+  const elapsed = () => Math.floor(anchor.base + (running ? Math.max(0, Date.now() - anchor.at) / 1000 : 0));
   const [reprise, setReprise] = useState<SeanceMemory | null>(() => (worthResuming(memory, points) ? memory : null));
   const [slidePos, setSlidePos] = useState<SlidePosition | null>(() => memory?.diapo ?? null);
   const [resume, setResume] = useState<SlideResume | null>(null);
@@ -290,9 +294,9 @@ export function SessionConsole({
   const outcomes = useRunner();
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
+    const t = setInterval(() => setSeconds(elapsed()), 500);
     return () => clearInterval(t);
-  }, [running]);
+  }, [running, anchor]);
   // Écrite à chaque changement (un plantage ne perd au plus qu'une seconde du minuteur) ; rien au montage sans changement.
   useEffect(() => {
     if (meetingId) {
@@ -330,7 +334,6 @@ export function SessionConsole({
   );
 
   // Écran public : le principal est l'unique relais ; la fenêtre publique calcule son chronomètre depuis l'ancre.
-  const [anchor, setAnchor] = useState(() => ({ base: memory?.secondes ?? 0, at: Date.now() }));
   const [projecting, setProjecting] = useState(false);
   const [noir, setNoir] = useState(false);
   const [mode, setMode] = useState<{ now: PublicMode; back: boolean }>({ now: 'fenetre', back: false });
@@ -476,11 +479,17 @@ export function SessionConsole({
   const next = points[index + 1];
   const go = (to: number) => {
     if (to === index) return;
-    spent.current.set(point.id, seconds);
+    spent.current.set(point.id, elapsed());
     const base = spent.current.get(points[to]!.id) ?? 0;
     setCurrentId(points[to]!.id);
     setSeconds(base);
     setAnchor({ base, at: Date.now() });
+  };
+  const startOrPause = () => {
+    const base = elapsed();
+    setSeconds(base);
+    setAnchor({ base, at: Date.now() });
+    setRunning(!running);
   };
   const clock = pointClock(point.durationMin, seconds);
   const mark = (outcome: AgendaOutcome) => void outcomes.run(() => call('meetings.updateAgendaPoint', { id: point.id, outcome: point.outcome === outcome ? null : outcome }));
@@ -511,7 +520,7 @@ export function SessionConsole({
               </span>
             )}
           </span>
-          <Button size="sm" onClick={() => { setAnchor({ base: seconds, at: Date.now() }); setRunning(!running); }} aria-pressed={running}>
+          <Button size="sm" onClick={startOrPause} aria-pressed={running}>
             {running ? 'Pause' : seconds > 0 ? 'Reprendre' : 'Démarrer'}
           </Button>
           <Button size="sm" variant="ghost" disabled={seconds === 0} onClick={() => { setRunning(false); setSeconds(0); setAnchor({ base: 0, at: Date.now() }); }}>
