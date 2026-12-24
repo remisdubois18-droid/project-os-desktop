@@ -12,7 +12,7 @@ import { ProjectsPart } from './ProjectsPart';
 import { RequestsPart } from './RequestsPart';
 import { TeamJoining, TeamStart } from './TeamStart';
 import { TEAM_SECTION_LABEL } from './team-texts';
-import { useExchange, useTeam, useTeamRunner } from './use-team';
+import { useExchange, useTeam, stay, useTeamRunner } from './use-team';
 
 const PARTS = [
   { key: 'members', label: 'Membres' },
@@ -30,13 +30,15 @@ function MoveDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title="Le dossier de l’équipe a changé de place"
-      onClose={onClose}
+      onClose={runner.busy ? stay : onClose}
       footer={
         <>
           <Button variant="primary" disabled={folder === null || runner.busy} onClick={() => void move()}>
             Utiliser ce dossier
           </Button>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={runner.busy} onClick={onClose}>
+            Annuler
+          </Button>
         </>
       }
     >
@@ -47,15 +49,12 @@ function MoveDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Place({ team }: { team: TeamActiveView }) {
-  const exchange = useExchange(team);
+function Place({ folderPath }: { folderPath: string }) {
   const [moving, setMoving] = useState(false);
-  const place = exchange.data?.place;
-  if (!place) return null;
   return (
     <OtherActions label="Dossier partagé de l’équipe">
       <p>
-        <span className="team-path">{place.folderPath}</span>
+        <span className="team-path">{folderPath}</span>
       </p>
       <p className="muted small">Les échanges y sont chiffrés. Ne changez pas son contenu à la main.</p>
       <Button onClick={() => setMoving(true)}>Il a changé de place…</Button>
@@ -66,16 +65,18 @@ function Place({ team }: { team: TeamActiveView }) {
 
 function ActiveTeam({ team }: { team: TeamActiveView }) {
   const [part, setPart] = useState<PartKey>('members');
+  const exchange = useExchange(team);
+  const folderPath = exchange.data?.place?.folderPath ?? null;
   return (
     <>
-      <ExchangeLine team={team} />
+      <ExchangeLine exchange={exchange} />
       <RequestsPart team={team} />
       <Tabs tabs={[...PARTS]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
-        {part === 'members' && <MembersPart team={team} />}
+        {part === 'members' && <MembersPart team={team} folderPath={folderPath} />}
         {part === 'projects' && <ProjectsPart team={team} />}
         {part === 'profiles' && <ProfilesPart team={team} />}
       </Tabs>
-      <Place team={team} />
+      {folderPath !== null && <Place folderPath={folderPath} />}
     </>
   );
 }

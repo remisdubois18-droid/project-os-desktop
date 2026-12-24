@@ -44,3 +44,6 @@ export function useExchange(team: TeamActiveView | null, everyMs = PAGE_EVERY_MS
 export function useTeamRunner(): Runner {
   return useRunner({ once: true, onSettled: notifyTeamChanged });
 }
+
+/** Fermeture d'une fenêtre pendant son geste : sans effet, sinon le résultat ou le refus ne serait lu par personne. */
+export const stay = (): void => undefined;

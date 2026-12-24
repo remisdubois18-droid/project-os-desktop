@@ -110,6 +110,9 @@ test('inviter, puis faire entrer la personne après avoir comparé les mots', as
     expect(await phrasesARevoir(page)).toEqual([]);
     const { people } = await appelPont<{ people: { id: string; name: string }[] }>(page, 'people.list');
     expect(await dernierAppel(app, 'team.invite')).toEqual({ who: { kind: 'new', name: 'Inès Petit', personId: people.find((p) => p.name === 'Inès Petit')!.id, admin: false } });
+    // Échap ne perd pas le code : la fenêtre demande d'abord.
+    await page.keyboard.press('Escape');
+    await fenetre(page, 'Avez-vous donné ce code ?').getByRole('button', { name: 'Revoir le code' }).click();
     await code.getByRole('button', { name: 'J’ai donné le code' }).click();
     await expect(page.locator('[data-invitation="Inès Petit"]')).toContainText('Code valable jusqu’au');
 
@@ -160,7 +163,7 @@ test('dernier administrateur, refus lisible et panne d’échange', async () => 
 
 test('partager un projet, changer un accès, et le lire dans la Fiche projet', async () => {
   const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() } });
-  const acces = (nadia: TeamAccess): TeamProjectView => ({ projectId: projet, shared: true, mine: null, canManage: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: nadia }, { memberId: ID.hugo, access: { kind: 'none' } }] });
+  const acces = (nadia: TeamAccess): TeamProjectView => ({ projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: nadia }, { memberId: ID.hugo, access: { kind: 'none' } }] });
   const partage = equipe({ projects: [{ id: projet, name: 'Refonte du portail', here: true, ownerNames: ['Camille Martin'], memberCount: 2 }] });
   const modification = acces({ kind: 'profile', profileId: ID.modification });
   await repondre(app, {
@@ -214,6 +217,30 @@ test('un profil : une case en Lecture n’est pas écrite', async () => {
     await profil.getByRole('button', { name: 'Enregistrer le profil' }).click();
     await expect(profil).toHaveCount(0);
     expect(await dernierAppel(app, 'team.saveProfile')).toEqual({ profileId: null, name: 'Suivi du budget', cells: { budget: 'edit' } });
+  } finally {
+    await app.close();
+  }
+});
+
+test('verrouillage pendant la saisie du code : il n’est gardé nulle part', async () => {
+  const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'J’ai reçu un code…' }).click();
+    const entrer = fenetre(page, 'Rejoindre une équipe');
+    // Saisie au clavier, comme une personne : c'est elle que la mise à l'abri relève.
+    await entrer.getByLabel('Code reçu').pressSequentially('K7QF-2MRT-9XWD');
+    await entrer.getByLabel('Nom de cet ordinateur').press('End');
+    await entrer.getByLabel('Nom de cet ordinateur').pressSequentially(' portable');
+    await app.evaluate(({ powerMonitor }) => void powerMonitor.emit('lock-screen'));
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await app.evaluate(({ powerMonitor }) => void powerMonitor.emit('unlock-screen'));
+    await page.locator('input[type="password"]').first().fill('essai-chiffrement');
+    await page.keyboard.press('Enter');
+    // Le nom de l'ordinateur est retrouvé, le code non.
+    const gardee = page.locator('[data-unsaved-copy]');
+    await expect(gardee).toContainText('portable');
+    await expect(gardee).not.toContainText('K7QF');
   } finally {
     await app.close();
   }

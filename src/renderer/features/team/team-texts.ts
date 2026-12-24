@@ -2,6 +2,7 @@
 import type { TeamActiveView, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
+import type { ConfirmRequest } from '../../components/confirm-dialog';
 import { plural } from '../../components/text';
 import { formatDateTime } from '../../components/dates';
 
@@ -100,6 +101,37 @@ export function accessChoices(team: Pick<TeamActiveView, 'profiles'>): { value: 
   ];
 }
 
+/**
+ * Question posée avant un accès qui ne se reprend pas (ce qui est reçu reste reçu), qui donne la main sur le projet, ou qui le retire.
+ * `null` : le changement part tout de suite.
+ */
+export function accessQuestion(member: Pick<TeamMemberView, 'name' | 'me'>, before: TeamAccess, after: TeamAccess): ConfirmRequest | null {
+  if (after.kind === 'none') {
+    return member.me
+      ? { title: 'Retirer votre propre accès ?', message: 'Vous ne recevrez plus rien de ce projet. Ce que vous avez déjà reçu reste ici.', confirmLabel: 'Retirer mon accès', cancelLabel: 'Annuler' }
+      : { title: `Retirer l’accès de ${member.name} ?`, message: `Plus rien de ce projet ne lui sera envoyé. ${KEEPS_RECEIVED}`, confirmLabel: 'Retirer l’accès', cancelLabel: 'Annuler' };
+  }
+  if (after.kind === 'owner') {
+    return {
+      title: member.me ? 'Devenir responsable du projet ?' : `Nommer ${member.name} responsable ?`,
+      message: 'Un responsable peut tout changer dans le projet, et l’ouvrir à d’autres personnes de l’équipe.',
+      confirmLabel: member.me ? 'Devenir responsable' : 'Nommer responsable',
+      cancelLabel: 'Annuler',
+      danger: false,
+    };
+  }
+  if (before.kind === 'none' && !member.me) {
+    return {
+      title: `Ouvrir ce projet à ${member.name} ?`,
+      message: 'Cette personne recevra tout le projet. Elle gardera ce qu’elle a reçu, même si vous retirez son accès ensuite.',
+      confirmLabel: 'Ouvrir le projet',
+      cancelLabel: 'Annuler',
+      danger: false,
+    };
+  }
+  return null;
+}
+
 export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'>): string =>
   accessChoices(team).find((c) => c.value === accessKey(a))?.label ?? 'Profil inconnu ici';
 
@@ -107,6 +139,7 @@ export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'
 export function placeRefusal(check: TeamPlaceCheck, purpose: 'create' | 'join' | 'move'): string | null {
   if (check.state === 'unusable') return check.message ?? 'Ce dossier ne convient pas.';
   if (check.state === 'team' && purpose === 'create') return 'Une équipe se sert déjà de ce dossier. Pour y entrer, demandez un code à l’un de ses administrateurs.';
+  if (check.state === 'empty' && purpose === 'move') return 'L’équipe n’est pas dans ce dossier. Déplacez-y d’abord le dossier entier.';
   if (check.state === 'empty' && purpose === 'join') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec la personne qui vous a invité.';
   return null;
 }

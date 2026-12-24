@@ -9,7 +9,7 @@ import { Button, EmptyState, ErrorBanner, FormField, formatDateTime, Modal } fro
 import { ControlWord } from './ControlWord';
 import { PlaceField } from './PlaceField';
 import { agoText, defaultDeviceLabel, knownName } from './team-texts';
-import { useTeamRunner } from './use-team';
+import { stay, useTeamRunner } from './use-team';
 
 /** La personne de cet ordinateur : sa fiche « moi », sinon le nom du profil. */
 function useMyself() {
@@ -41,13 +41,15 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title="Créer une équipe"
-      onClose={onClose}
+      onClose={runner.busy ? stay : onClose}
       footer={
         <>
           <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
             Créer l’équipe
           </Button>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={runner.busy} onClick={onClose}>
+            Annuler
+          </Button>
         </>
       }
     >
@@ -77,7 +79,7 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
   const [typedDevice, setDevice] = useState<string | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
   const device = typedDevice ?? defaultDeviceLabel(me.name);
-  // Verrouillage : le code quitte l'écran et n'est gardé nulle part ; il se recopie depuis le message reçu.
+  // Verrouillage : le code quitte l'écran et n'est gardé nulle part (`data-typing-ignored`) ; il se recopie depuis le message reçu.
   useLockGuard(code !== '', 'save', () => {
     setCode('');
     return Promise.resolve(true);
@@ -91,20 +93,22 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title="Rejoindre une équipe"
-      onClose={onClose}
+      onClose={runner.busy ? stay : onClose}
       footer={
         <>
           <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
             Demander à entrer
           </Button>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={runner.busy} onClick={onClose}>
+            Annuler
+          </Button>
         </>
       }
     >
       <form id={id} onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={runner.error} />
         <FormField label="Code reçu" htmlFor={`${id}-code`} required hint="Un administrateur de l’équipe vous l’a donné. Il ne sert qu’une fois.">
-          <input id={`${id}-code`} className="team-code-input" value={code} maxLength={200} autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} data-autofocus />
+          <input id={`${id}-code`} data-typing-ignored value={code} maxLength={200} autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} data-autofocus />
         </FormField>
         <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
           <input id={`${id}-device`} value={device} maxLength={200} onChange={(e) => setDevice(e.target.value)} />
@@ -164,6 +168,9 @@ export function TeamJoining({ joining }: { joining: Extract<TeamOverview, { kind
   return (
     <section className="card team-joining" data-testid="team-joining">
       <ErrorBanner error={runner.error} />
+      <p className="sr-only" role="status">
+        {refused ? 'Demande refusée' : joining.controlWord === null ? '' : 'Mots à comparer reçus'}
+      </p>
       {refused ? (
         <>
           <h2>Vous n’êtes pas entré dans {team}</h2>
@@ -173,7 +180,7 @@ export function TeamJoining({ joining }: { joining: Extract<TeamOverview, { kind
         <>
           <h2>{joining.controlWord === null ? 'En attente d’un administrateur' : 'Comparez ces mots avec l’administrateur'}</h2>
           {joining.controlWord === null ? (
-            <p>Votre demande pour {team} est envoyée. L’ordinateur de la personne qui vous a invité doit être allumé pour y répondre.</p>
+            <p>Votre demande pour {team} est envoyée. Project OS doit être ouvert chez la personne qui vous a invité, sur l’ordinateur où elle a créé le code.</p>
           ) : (
             <>
               <ControlWord word={joining.controlWord} />

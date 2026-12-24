@@ -9,7 +9,7 @@ import { OtherActions } from '../../components/OtherActions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { profileLines } from './team-texts';
-import { useTeamRunner } from './use-team';
+import { stay, useTeamRunner } from './use-team';
 
 /** Une case absente vaut Lecture : elle n'est jamais écrite. */
 export function withRight(cells: TeamProfileCells, rubric: TeamRubric, right: TeamRight): TeamProfileCells {
@@ -24,8 +24,9 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
   const id = useId();
   const runner = useTeamRunner();
   const [name, setName] = useState(profile?.name ?? '');
-  const [cells, setCells] = useState<TeamProfileCells>(profile?.cells ?? {});
-  useLockGuard(name !== (profile?.name ?? '') || cells !== (profile?.cells ?? cells), 'refuse');
+  const [start] = useState<TeamProfileCells>(profile?.cells ?? {});
+  const [cells, setCells] = useState(start);
+  useLockGuard(name !== (profile?.name ?? '') || cells !== start, 'refuse');
   const same = team.profiles.some((p) => p.id !== profile?.id && p.name.trim().toLocaleLowerCase('fr') === name.trim().toLocaleLowerCase('fr'));
   const ready = name.trim() !== '' && !same;
   const submit = async (e: FormEvent) => {
@@ -35,13 +36,15 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
   return (
     <Modal
       title={profile ? `Modifier le profil « ${profile.name} »` : 'Nouveau profil'}
-      onClose={onClose}
+      onClose={runner.busy ? stay : onClose}
       footer={
         <>
           <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
             Enregistrer le profil
           </Button>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={runner.busy} onClick={onClose}>
+            Annuler
+          </Button>
         </>
       }
     >
