@@ -336,6 +336,7 @@ describe('export vers un serveur', () => {
         "documents.exportPortfolio",
         "documents.exportProjectPlanXml",
         "documents.exportProjectXml",
+        "documents.exportSheet",
         "documents.exportTemplateFile",
         "documents.exportTimelinePdf",
         "documents.exportView",
