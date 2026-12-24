@@ -17,14 +17,13 @@ export interface ScanTable {
 /** Identifiants, empreintes, clés techniques, chemins : jamais un nom de personne saisi. */
 const TECHNICAL = /^(id|key|ref|seq|changes_key)$|(_id|_ids|sha256|_key|checksum|fingerprint|_path|nonce|token)$|^(checksum|fingerprint|public_key|signature|authority|client_id|tenant)$/;
 
-/** Tables jamais lues : compteurs et mécanique interne, réponses anonymes (jamais rattachées à une personne), réglages d'affichage. */
+/** Tables jamais lues : compteurs et mécanique interne, réponses anonymes (jamais rattachées à une personne). */
 export const UNSCANNED_TABLES: ReadonlySet<string> = new Set([
   '_migrations',
   'event_chain',
   'stored_contents',
   'survey_ballot_answers',
   'survey_ballot_counts',
-  'ui_preferences',
   'activity_seen',
   'project_copy_keys',
   'project_copy_own_signatures',

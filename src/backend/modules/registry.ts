@@ -35,6 +35,7 @@ import { planningModule } from './planning';
 import { peopleModule } from './people';
 import { surveysModule } from './surveys';
 import { timesheetsModule } from './timesheets';
+import { mydayModule } from './myday';
 import { reportsModule } from './reports';
 import { raidModule } from './raid';
 import { stakeholdersModule } from './stakeholders';
@@ -43,6 +44,8 @@ import { changesModule } from './changes';
 import { deliverablesModule } from './deliverables';
 import { agileModule } from './agile';
 import { activityModule } from './activity';
+import { flowsModule } from './flows';
+import { remindersModule } from './reminders';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
 import { techLogModule } from '../app/tech-log';
@@ -106,6 +109,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   docReviewsModule,
   techLogModule,
   timesheetsModule,
+  mydayModule,
   resourcesModule,
   mailsendModule,
   decisionsModule,
@@ -113,5 +117,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   retentionModule,
   projectfolderModule,
   projectcopyModule,
+  remindersModule,
+  flowsModule,
   teamModule,
 ];

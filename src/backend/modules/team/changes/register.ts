@@ -343,7 +343,7 @@ export function idMark(deviceId: string): string {
 export const isMadeBy = (id: string, deviceId: string): boolean => id.length === 36 && id.endsWith(idMark(deviceId));
 
 /** Aussi ce que les droits (D-535) lisent d'une ligne effacée : origine d'une proposition, cartes et règle d'une avance automatique. */
-const FACT_NAME = /^(id|type_key|kind|entity_kind|source_kind|target_type_key|card|next_card|series|rule|undone)$|_id$/;
+const FACT_NAME = /^(id|type_key|kind|entity_kind|source_kind|target_type_key|card|next_card|series|rule|flow|item|undone)$|_id$/;
 const isFact = (c: TeamCell): c is Extract<TeamCell, { value: unknown }> =>
   'value' in c && c.key === undefined && FACT_NAME.test(c.column) && (c.value === null || typeof c.value === 'number' || !c.column.endsWith('_id') || UUID_PATTERN.test(c.value));
 

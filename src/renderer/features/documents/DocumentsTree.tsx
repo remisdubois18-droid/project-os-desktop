@@ -128,13 +128,15 @@ export interface DocumentsTreeProps {
   /** Document ouvert : les dossiers qui le contiennent s'ouvrent. */
   current: string | null;
   writable: boolean;
+  /** Pourquoi supprimer un dossier est refusé ; `null` : permis. */
+  removeNote?: string | null;
   renderRow(hit: SearchHit): ReactNode;
   onDialog(state: FolderDialogState): void;
   /** « Écrire une page ici » ; absent : aucun type de document dans la méthode. */
   onWrite?: (folderId: string) => void;
 }
 
-export function DocumentsTree({ shelves, hits, current, writable, renderRow, onDialog, onWrite }: DocumentsTreeProps) {
+export function DocumentsTree({ shelves, hits, current, writable, removeNote = null, renderRow, onDialog, onWrite }: DocumentsTreeProps) {
   const tree = folderTree(shelves.folders);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [dragged, setDragged] = useState<string | null>(null);
@@ -217,7 +219,7 @@ export function DocumentsTree({ shelves, hits, current, writable, renderRow, onD
                 { key: 'sub', label: 'Nouveau dossier dedans', onSelect: () => onDialog({ kind: 'create', parentId: f.id }), ...(f.depth + 2 > FOLDER_DEPTH_MAX ? { disabled: `Les dossiers s’emboîtent sur ${FOLDER_DEPTH_MAX} niveaux au plus.` } : {}) },
                 { key: 'rename', label: 'Renommer', onSelect: () => onDialog({ kind: 'rename', folder: f }) },
                 { key: 'move', label: 'Déplacer', onSelect: () => onDialog({ kind: 'move', folder: f }) },
-                { key: 'remove', label: 'Supprimer le dossier', separatorBefore: true, onSelect: () => void remove(f) },
+                { key: 'remove', label: 'Supprimer le dossier', separatorBefore: true, ...(removeNote ? { disabled: removeNote } : {}), onSelect: () => void remove(f) },
               ]}
             />
           )}

@@ -59,7 +59,7 @@ import { arrangeGestures } from './kanban-arrange-gestures';
 import { columnGestures } from './kanban-column-gestures';
 import type { BoardScope, DoneColumn, ShownColumn } from './kanban-scope';
 import { KanbanBoardDialogs } from './KanbanBoardDialogs';
-import { KanbanColumn, type CardCommon, type CardFacts, type CardGestures } from './KanbanColumn';
+import { KanbanColumn, type CardCommon, type CardFacts, type CardGestures, type CardRights } from './KanbanColumn';
 import { KanbanColumnDialogs } from './KanbanColumnDialogs';
 import { cardIdOf, useBoardFocus } from './use-board-focus';
 import { useBoardWindows } from './use-board-windows';
@@ -112,7 +112,7 @@ import { SORT_BAR_CLOSE, SORT_UNDO, sortBarText, undoSortName } from './kanban-s
 import { ALL_FOLDED, ALL_UNFOLDED, FOLD_HELP, columnFolded, columnUnfolded } from './kanban-fold-messages';
 import { HEADER_HINT } from './kanban-arrange-messages';
 import { useExportOffer } from '../../../components/ExportProjectPanel';
-import { hasTeamRight, typesWritable } from '../../../../core/domain/project-writable';
+import { hasItemRight, hasTeamRight, projectWritable, typesWritable } from '../../../../core/domain/project-writable';
 import { stateOfColumn, statusEligibility, switchPreview } from '../../../../core/domain/board-status';
 import { KanbanStatusDialog } from './KanbanStatusDialog';
 import { KanbanTransitionDialog } from './KanbanTransitionDialog';
@@ -137,7 +137,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const toast = useToast();
   const info = boardMode(def, view);
   const workflow = info.workflow;
-  const board = useBoardState(ctx, view.key, info.mode, readOnly);
+  const board = useBoardState(ctx, view.key, info.mode, !projectWritable(ctx.project));
   const labels = useLabelsState(ctx, readOnly);
   const closure = useClosureEntry(ctx);
   const cardCounts = useCardCounts(ctx);
@@ -181,6 +181,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const arrangeable = board.canArrange && (visibleBoard?.columns.length ?? 0) > 0;
   // Repli en lecture seule (copie partielle) : aucune carte ne se déplace, rien ne se range.
   const moveLocked = readOnly || board.fallback;
+  /** Régler le tableau, ses colonnes et ses affichages demande la rubrique Pilotage dans un projet partagé (D-535). */
+  const canPilot = !board.fallback && projectWritable(ctx.project, 'pilotage');
   const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy });
   // T12a : les règles automatiques agissent à l'occasion d'un geste de la personne, sur ce poste (rien n'est publié pour ce qu'un autre poste envoie).
   const rulesUi = useRulesState({ projectId: ctx.project.id, viewKey: view.key, skip: copy, writable: !moveLocked && !copy });
@@ -263,7 +265,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Projet clos ou archivé par un autre poste, repli en lecture seule : un renommage ou un ajout en tête ouvert se referme
   // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
   useEffect(() => {
-    if (moveLocked && (menus.renaming !== null || menus.topFor !== null)) menus.closeAll();
+    if ((!canPilot && menus.renaming !== null) || (moveLocked && menus.topFor !== null)) menus.closeAll();
   });
   // Dernière position du pointeur pendant un glisser : le défilement vertical continue même quand la main ne bouge plus.
   const pointerY = useRef<number | null>(null);
@@ -372,7 +374,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // T6a : colonnes repliées (état d'écran) et rangement des colonnes (hors lecture seule).
   const foldedNow: ReadonlySet<string> = grid ? new Set() : effectiveFolded(visibleIds, fold.ids);
   const foldInfo = foldRules(visibleIds, fold.ids);
-  const canRangeColumns = board.canArrange && !moveLocked && !board.fallback;
+  const canRangeColumns = board.canArrange && !board.fallback;
   const allColumnCount = board.board?.columns.length ?? 0;
   // Choix de plusieurs cartes (T5a) : seules les cartes réellement affichées peuvent rester choisies (`pruneSelection`, règle du noyau).
   const shownIds = grid ? [...new Set(openCells.flatMap((c) => c.shown.map((i) => i.id)))] : shownColumns.filter((c) => !foldedNow.has(c.key)).flatMap((c) => c.shown.map((i) => i.id));
@@ -448,7 +450,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const boardKeys = boardMenuEntries({
     status: ctx.project.status,
     canColumns: arrangeable,
-    canBoards: !readOnly,
+    canBoards: canPilot,
     canFlow: workflow !== null,
     canFoldAll: !grid && !board.fallback && foldInfo.foldAllIds.length > 0,
     canUnfoldAll: !grid && !board.fallback && foldInfo.canUnfoldAll,
@@ -465,7 +467,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canExportProject,
   });
   // T5b : modèles de carte actifs et lisibles dont le type est dans ce tableau (« Ajouter une carte depuis un modèle… » n'est proposée que s'il y en a).
-  const usableTemplates = (templates.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey)).length;
+  const usableTemplates = (templates.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey) && hasItemRight(ctx.project, def, t.typeKey)).length;
   const onColumnEntry = (columnId: string, key: ColumnMenuKey) => {
     if (key === 'rename') menus.startRename(columnId);
     else if (key === 'addTop') menus.openTop(columnId);
@@ -557,21 +559,21 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     columnMenuEntries({
       provisional: col.provisional === true,
       locked: moveLocked,
-      canRename: !moveLocked,
+      canRename: canPilot,
       canAddTop: !moveLocked && createHere(col.key),
       canLimit: board.canArrange,
-      canLook: board.canArrange && !moveLocked && look !== null,
-      canArchive: archive.canWrite && hasTeamRight(ctx.project, 'pilotage', 'delete') && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
+      canLook: board.canArrange && look !== null,
+      canArchive: canPilot && archive.ready && !archive.failed && hasTeamRight(ctx.project, 'pilotage', 'delete') && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
       canArchiveCards: archive.canWrite && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
-      canIntake: archive.canWrite && !moveLocked && !board.fallback && !col.provisional,
+      canIntake: canPilot && archive.ready && !archive.failed && !board.fallback && !col.provisional,
       canSelectAll: select.active && !col.provisional && col.shown.length > 0,
       canFromTemplate: !moveLocked && usableTemplates > 0 && !col.provisional && createHere(col.key),
-      canMoveAll: archive.canWrite && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
+      canMoveAll: !moveLocked && archive.ready && !archive.failed && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
       canInsert: canRangeColumns && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
       canMoveLeft: canRangeColumns && !col.provisional && index > 0,
       canMoveRight: canRangeColumns && !col.provisional && index < shownColumns.length - 1,
       canFold: !board.fallback && !col.provisional && foldInfo.canFold(col.key),
-      canCopy: !moveLocked && !board.fallback && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
+      canCopy: canPilot && !board.fallback && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
       canSort: !moveLocked && !board.fallback && !col.provisional && col.cards.length > 1,
     });
   const isBlocking = (col: ShownColumn): boolean => statusLayout?.follows === true && blockedStates.has(stateOfColumn(statusLayout, col.key) ?? '');
@@ -629,17 +631,21 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setLive(`Affichage « ${saved.name} ».`);
   };
   const covers = new Map((look?.covers ?? []).map((c): [string, CardCover] => [c.itemId, 'color' in c ? { color: c.color } : { fileId: c.fileId }]));
+  const rightsOf = (typeKey?: string): CardRights => {
+    const may = (right: 'edit' | 'delete') => typeKey === undefined || hasItemRight(ctx.project, def, typeKey, right);
+    const write = !moveLocked && may('edit');
+    const canLabel = labels.canEdit && may('edit');
+    const canArchive = archive.canWrite && !moveLocked && may('delete');
+    return { readOnly: !write, canLabel, canArchive, menu: cardMenuKeys({ write, labels: canLabel, cover: look !== null, archive: canArchive }) };
+  };
   const common: CardCommon = {
     def,
     stateLabels,
-    readOnly: moveLocked,
-    canLabel: labels.canEdit,
-    canArchive: archive.canWrite && !moveLocked,
+    ...rightsOf(),
     today,
     hidden: display.hidden,
     extraFields: display.fields,
     compact: display.compact,
-    menu: cardMenuKeys({ write: !moveLocked, labels: labels.canEdit, cover: look !== null, archive: archive.canWrite }),
   };
   /** Données pour ranger une copie sous son original, lues aussi par le mode « Choisir des cartes ». */
   const placement: PlacementInput = {
@@ -691,13 +697,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
   const doneRows = new Map(done.rows.map((r) => [r.itemId, r.doneAt]));
   const factsOf = (i: Item): CardFacts => ({
+    ...(ctx.project.teamRights ? rightsOf(i.typeKey) : {}),
     overdue: late.has(i.id),
     blocked: blockedStates.has(i.state ?? '') ? { label: blockedStates.get(i.state ?? '')!, days: blockedSince.get(i.id) ?? null } : undefined,
     datePassed: datePassed.has(i.id),
     // L'étiquette d'un tableau ajouté est sur toutes ses cartes : elle ne s'y répète pas.
     labels: labels.labelsOf(i.id).filter((l) => l.id !== boardLabel),
     counts: cardCounts.of(i.id),
-    done: cardHasDoneBox(def, i.typeKey) ? { isDone: doneIds.has(i.id), doneAt: doneRows.get(i.id) ?? null, box: done.canSet ? { busy: done.busy(i.id), error: done.errorOf(i.id) } : null } : undefined,
+    done: cardHasDoneBox(def, i.typeKey) ? { isDone: doneIds.has(i.id), doneAt: doneRows.get(i.id) ?? null, box: done.canSet && hasItemRight(ctx.project, def, i.typeKey) ? { busy: done.busy(i.id), error: done.errorOf(i.id) } : null } : undefined,
     cover: covers.get(i.id),
     since: showsDays ? flow.daysOf(i.id) : undefined,
     archiving: work.archiving === i.id,
@@ -719,7 +726,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       setDrop(null);
       setOver(null);
     },
-    key: inGrid ? inGrid.onCardKey : onCardKey,
+    key: (e, item) => hasItemRight(ctx.project, def, item.typeKey) && (inGrid ? inGrid.onCardKey : onCardKey)(e, item),
     menu: onCardMenu,
     pick: (item) => {
       if (!select.allowed) return;
@@ -773,7 +780,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         // Les touches « f » et « x » du filtre (TL3) restent servies : mon gestionnaire s'ajoute au sien, il ne le remplace pas.
         filterKeys.frameProps.onKeyDown(e);
         const target0 = e.target as HTMLElement;
-        const own = e.defaultPrevented || moveLocked || select.active ? undefined : items.find((i) => i.id === cardIdOf(target0));
+        const own = e.defaultPrevented || moveLocked || select.active ? undefined : items.find((i) => i.id === cardIdOf(target0) && hasItemRight(ctx.project, def, i.typeKey));
         const shortcut = own && cardShortcut({ key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, isComposing: e.nativeEvent.isComposing, target: target0 }, filterKeys.keys.enabled, document.querySelector('[role="dialog"]') !== null);
         if (own && shortcut && (shortcut !== 'labels' || labels.canEdit)) {
           e.preventDefault();
@@ -822,7 +829,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               ? {
                   follow: {
                     mode: followMode(board.board?.statusChoice),
-                    canChange: board.canArrange && !moveLocked && !copy,
+                    canChange: board.canArrange && !copy,
                     noStatusColumn: statusEligibilityHere === 'no-status-column',
                     onChange: () => {
                       statusChoice.clearError();
@@ -997,7 +1004,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           focus={focus}
           guard={guard}
           gestures={gestures}
-          readOnly={readOnly}
           labels={labels}
           onLabelsState={onLabelsState}
           onLabelsAnnounce={onLabelsAnnounce}

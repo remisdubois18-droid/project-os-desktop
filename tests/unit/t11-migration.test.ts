@@ -21,6 +21,7 @@ const ID = 'automations.0001_buttons';
 const ID2 = 'automations.0002_due_repeats';
 const ID3 = 'automations.0003_card_repeats';
 const ID4 = 'automations.0004_barriere_jours_travail';
+const ID5 = 'automations.0005_cadences_fines';
 // T11a (trois tables), T11b (deux de plus : séries et occurrences rangées), T11c (une de plus : cartes qui se répètent), par ordre de nom.
 const TABLES = ['automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_runs', 'automation_settings'];
 const migrationsOf = (modules: readonly BackendModule[] = BACKEND_MODULES): ModuleMigrations[] => modules.map((m) => ({ module: m.id, migrations: m.migrations }));
@@ -29,8 +30,8 @@ const dump = (db: SqliteDb, tables: string[]) => Object.fromEntries(tables.map((
 const withoutModule = BACKEND_MODULES.filter((m) => m.id !== 'automations');
 
 describe('T11a : migration automations.0001_buttons', () => {
-  it('le module a quatre migrations, additives (la quatrième, CAL-l : un index barrière)', () => {
-    expect(automationsMigrations.map((m) => m.id)).toEqual([ID, ID2, ID3, ID4]);
+  it('le module a cinq migrations, additives (les deux dernières, CAL-l et D-564 : un index barrière)', () => {
+    expect(automationsMigrations.map((m) => m.id)).toEqual([ID, ID2, ID3, ID4, ID5]);
   });
 
   it('espace monté sans le module : six tables neuves et vides (T11a : trois ; T11b : deux ; T11c : une), rien d’autre n’est touché, lectures identiques', async () => {
@@ -67,7 +68,7 @@ describe('T11a : migration automations.0001_buttons', () => {
     const now = dump(db1, otherTables);
     const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, ID, ID2, ID3, ID4]);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, ID, ID2, ID3, ID4, ID5]);
     expect(await after.call('items.list', { projectId: libre.id })).toEqual(itemsBefore);
     expect(await after.call('board.get', { projectId: libre.id, viewKey: 'kanban' })).toEqual(boardBefore);
     const state = await after.call('automation.list', { projectId: libre.id });

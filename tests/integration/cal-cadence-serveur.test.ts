@@ -696,7 +696,7 @@ async function relayKitAt(e: F1aEnv, paulVersion: Version, marieVersion: Version
 
 describe('CAL-l 2.17 et 2.18 — barrière de version et poste resté ancien', () => {
   it('2.17 [rouge attendu] la migration neuve est additive : un index, aucune colonne ni table de plus, aucune ligne changée', async () => {
-    expect(automationsMigrations.map((m) => m.id)).toEqual(['automations.0001_buttons', 'automations.0002_due_repeats', 'automations.0003_card_repeats', 'automations.0004_barriere_jours_travail']);
+    expect(automationsMigrations.map((m) => m.id)).toEqual(['automations.0001_buttons', 'automations.0002_due_repeats', 'automations.0003_card_repeats', 'automations.0004_barriere_jours_travail', 'automations.0005_cadences_fines']);
     const columns = (a: BackendApp) => ['automation_card_repeats', 'automation_due_repeats'].map((t) => a.requireSession().db.all(`PRAGMA table_info(${t})`));
     const masters = (a: BackendApp) => a.requireSession().db.all<{ name: string; type: string }>(`SELECT name, type FROM sqlite_master ORDER BY name`); // sans filtre de nom : tout le catalogue du schéma
     const e1 = testEnv();
@@ -708,8 +708,7 @@ describe('CAL-l 2.17 et 2.18 — barrière de version et poste resté ancien', (
     await old.call('workspace.create', { directory: join(e2.workspacesDir, 'ws'), name: 'Avant' });
     expect(columns(recent)).toEqual(columns(old));
     const added = masters(recent).filter((m) => !masters(old).some((o) => o.name === m.name));
-    expect(added).toHaveLength(1);
-    expect(added[0]!.type).toBe('index');
+    expect(added.map((m) => m.type)).toEqual(['index', 'index']); // CAL-l, puis D-564
   });
 
   it('2.17 ter [rouge attendu] sur un espace AVEC DONNÉES créé sans `automations.0004` : la rouvrir à jour ne change aucune ligne (hors `_migrations`), ni l’état commun du projet ; seul un index s’ajoute', async () => {
@@ -757,13 +756,12 @@ describe('CAL-l 2.17 et 2.18 — barrière de version et poste resté ancien', (
     const recent = e.makeApp({ clock: () => new Date(clock.t) });
     await recent.call('workspace.open', { directory: dir });
     const after = dump(recent);
-    expect(after.migrations).toEqual([...before.migrations, 'automations.0004_barriere_jours_travail'].sort());
+    expect(after.migrations).toEqual([...before.migrations, 'automations.0004_barriere_jours_travail', 'automations.0005_cadences_fines'].sort());
     expect(after.names).toEqual(before.names);
     expect(after.tables).toEqual(before.tables); // aucune ligne changée, dans aucune table
     expect(after.common).toBe(before.common); // même état commun du projet
     const gained = after.master.filter((m) => !before.master.some((b) => b.type === m.type && b.name === m.name && b.sql === m.sql));
-    expect(gained).toHaveLength(1);
-    expect(gained[0]).toMatchObject({ type: 'index', tbl_name: 'automation_card_repeats' });
+    expect(gained.map((m) => [m.type, m.tbl_name])).toEqual([['index', 'automation_card_repeats'], ['index', 'automation_due_repeats']]);
     expect(after.master.filter((m) => !gained.includes(m))).toEqual(before.master); // le reste du catalogue est identique, sans filtre de nom
   });
 

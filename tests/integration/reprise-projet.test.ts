@@ -458,8 +458,9 @@ describe('ce que l’autre suite n’a pas', () => {
     await linkAway(a, common);
     draft(a, mine, SPOKEN_SECTION_KEY);
     a.app.requireSession().db.run("INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, updated_at, updated_by) VALUES (?, ?, 'p', '2026-12-22', 1, 'h', '2026-12-22T10:00:00.000Z', 'essai')", projectId, mine);
+    await call(a, 'reminder.create', { itemId: mine, note: '', when: { kind: 'at', at: '2099-01-01T08:00:00.000Z' } });
     const { opened } = await openAll(a, null);
-    expect(opened.continuations[0]!.staysHere).toEqual(['1 temps passé', '1 lien avec un autre projet', '1 brouillon de compte rendu tiré d’un enregistrement']);
+    expect(opened.continuations[0]!.staysHere).toEqual(['1 temps passé', '1 rappel que vous avez posé', '1 lien avec un autre projet', '1 brouillon de compte rendu tiré d’un enregistrement']);
     expect(await take(a, null)).toMatchObject({ mode: 'updated', keptApart: true, staysHere: expect.arrayContaining(['1 temps passé']) });
     expect(titles(a, projectId)).toEqual(['Commun', 'Par Bob']);
     intact(a);
@@ -606,6 +607,7 @@ describe('ce que l’autre suite n’a pas', () => {
     const id = await sharedDocument();
     const { db } = a.app.requireSession();
     db.run("INSERT INTO meeting_private_notes (meeting_id, agenda_id, text, updated_at) VALUES (?, 'g', 'Note privée', '2026-12-22T10:00:00.000Z')", id);
+    await call(a, 'reminder.create', { itemId: id, note: 'À relire', when: { kind: 'at', at: '2099-01-01T08:00:00.000Z' } });
     const place = join(a.app.requireSession().info.directory, 'files', 'documents', id);
     // Une version gardée à part du même document part avec lui.
     mkdirSync(join(place, 'versions'), { recursive: true });
@@ -624,6 +626,8 @@ describe('ce que l’autre suite n’a pas', () => {
     for (const path of [old, aside]) expect(existsSync(join(a.app.requireSession().info.directory, path)), path).toBe(false);
     expect(sql(a.app, 'SELECT 1 FROM trash_pending_files')).toEqual([]);
     intact(a);
+    // Un rappel sur cet élément n'a plus d'objet : il part avec lui.
+    expect(sql(a.app, 'SELECT 1 FROM personal_reminders')).toEqual([]);
     // Une donnée du poste n'est pas effacée par la reprise ; elle part avec le projet.
     expect(sql(a.app, 'SELECT 1 FROM meeting_private_notes')).toHaveLength(1);
     await eraseProject(a);

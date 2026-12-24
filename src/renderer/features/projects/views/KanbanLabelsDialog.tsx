@@ -5,6 +5,8 @@
  * de la carte à la fermeture (`Modal`). Projet qui ne se modifie pas : aucune commande.
  */
 import { useState, type FormEvent } from 'react';
+import type { Project } from '../../../../core/contracts/entities';
+import { hasTeamRight, teamRightNote } from '../../../../core/domain/project-writable';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import { cardsWithLabel, displayColor, labelsOfItem, validateLabelName, type LabelRecord } from '../../../../core/domain/labels';
 import { withBatch, call, toApiError } from '../../../api/client';
@@ -41,7 +43,10 @@ export interface KanbanLabelsDialogProps {
   projectId: string;
   state: LabelState;
   /** Créer, poser et gérer les étiquettes. */
+  /** Poser une étiquette sur la carte. */
   canEdit: boolean;
+  /** Créer, renommer et supprimer les étiquettes du projet : rubrique Pilotage dans un projet partagé (D-535). */
+  project: Pick<Project, 'teamRights'>;
   onClose: () => void;
   /** État à jour rendu par un appel : le tableau l'adopte tout de suite. */
   onState: (state: LabelState) => void;
@@ -52,7 +57,7 @@ export interface KanbanLabelsDialogProps {
   initialRemove?: string;
 }
 
-export function KanbanLabelsDialog({ item, projectId, state, canEdit, onClose, onState, onAnnounce, initialEdit, initialRemove }: KanbanLabelsDialogProps) {
+export function KanbanLabelsDialog({ item, projectId, state, canEdit, project, onClose, onState, onAnnounce, initialEdit, initialRemove }: KanbanLabelsDialogProps) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
@@ -60,6 +65,8 @@ export function KanbanLabelsDialog({ item, projectId, state, canEdit, onClose, o
   const [editing, setEditing] = useState<string | null>(initialEdit ?? null);
   const [editName, setEditName] = useState(() => state.labels.find((l) => l.id === initialEdit)?.name ?? '');
   const [editColor, setEditColor] = useState(() => state.labels.find((l) => l.id === initialEdit)?.color ?? 'bleu');
+  const canManage = canEdit && hasTeamRight(project, 'pilotage');
+  const removeNote = teamRightNote(project, 'pilotage', 'delete');
   const [removing, setRemoving] = useState<string | null>(initialRemove ?? null);
   const mine = new Set(item ? labelsOfItem(state.labels, state.assignments, item.id).map((l) => l.id) : []);
 
@@ -169,12 +176,12 @@ export function KanbanLabelsDialog({ item, projectId, state, canEdit, onClose, o
                   <KanbanLabelChip label={l} />
                 </span>
               )}
-              {canEdit && (
+              {canManage && (
                 <span className="kanban-labels-actions">
                   <Button size="sm" data-testid="label-edit" aria-label={`${LABEL_EDIT} « ${l.name} »`} onClick={() => (setEditing(l.id), setEditName(l.name), setEditColor(displayColor(l.color)), setRemoving(null), setError(''))}>
                     {LABEL_EDIT}
                   </Button>
-                  <Button size="sm" variant="ghost" data-testid="label-remove" aria-label={`${LABEL_REMOVE.replace('…', '')} « ${l.name} »`} onClick={() => (setRemoving(l.id), setEditing(null), setError(''))}>
+                  <Button size="sm" variant="ghost" data-testid="label-remove" title={removeNote ?? undefined} disabled={!!removeNote} aria-label={`${LABEL_REMOVE.replace('…', '')} « ${l.name} »`} onClick={() => (setRemoving(l.id), setEditing(null), setError(''))}>
                     {LABEL_REMOVE}
                   </Button>
                 </span>
@@ -216,7 +223,7 @@ export function KanbanLabelsDialog({ item, projectId, state, canEdit, onClose, o
         </form>
       )}
 
-      {canEdit && (
+      {canManage && (
         <form className="kanban-labels-new" onSubmit={(e) => void create(e)}>
           <h3>{NEW_LABEL}</h3>
           <FormField label={NEW_LABEL_FIELD} htmlFor="kanban-label-new-name">

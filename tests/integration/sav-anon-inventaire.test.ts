@@ -55,6 +55,8 @@ const TABLES_FIGEES = [
   // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
   'connector_channels', 'connector_channel_sends',
   // Vagues D-258 et D-259 (intégration D-260).
+  'flows', 'flow_runs', 'flow_due', // D-603
+  'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
@@ -71,6 +73,8 @@ const TABLES_FIGEES = [
   'portfolio_goals', 'portfolio_goal_projects', 'portfolio_goal_measures',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
+  // Ma journée (D-562, D-563), propre au poste.
+  'myday_plan', 'myday_tasks', 'myday_timer',
   // FDP-09 (D-469) : durées de conservation et fichiers d'un effacement interrompu, propres au poste.
   'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_pending_files',
   // D-485 : dossier de chaque projet sur ce poste.
@@ -99,6 +103,9 @@ const HORS_EXPORT: Record<string, string> = {
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
   meeting_private_notes: 'notes privées de l’animateur, propres au poste (r3-avant, D-299) ; la sauvegarde complète les garde',
   meeting_unsaved_copies: 'copies de secours des saisies de réunion non enregistrées, propres au poste (SAP-01, audit du 21/12/2026) ; la sauvegarde complète les garde',
+  myday_tasks: 'tâches personnelles, propres au poste (D-563) ; la sauvegarde complète les garde',
+  myday_plan: 'plan du jour, propre au poste (D-563) ; la sauvegarde complète le garde',
+  myday_timer: 'minuteur en cours, propre au poste (D-562) ; la sauvegarde complète le garde',
   ui_unsaved_copies: 'saisies mises à l’abri avant le verrouillage de l’espace, propres au poste (FDP-04, audit du 21/12/2026) ; la sauvegarde complète les garde',
   stored_contents: 'empreintes des contenus gardés par l’application (D-500) : refaites par les lignes qui les citent',
   event_chain: 'empreintes chaînées du Journal propres au poste (D-397) : recalculées sur le poste qui reçoit',
@@ -456,6 +463,32 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     event_id: ID,
     at: DATE,
     undone_at: DATE,
+  },
+  // D-603 : automatismes (`spec` : personnes citées, constante de l'aide ; textes repris par le remplacement général).
+  flows: {
+    id: ID,
+    project_id: ID,
+    name: libre('nom de l’automatisme, saisi'),
+    enabled: ETAT,
+    position: NOMBRE,
+    since: DATE,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    removed_at: DATE,
+  },
+  // D-602 : rappels posés par la personne (`note` : retirée de l'export, constante de l'aide).
+  personal_reminders: {
+    id: ID,
+    project_id: ID,
+    item_id: ID,
+    remind_at: DATE,
+    days_before: NOMBRE,
+    time_of_day: technique('heure du jour'),
+    notified_for: DATE,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
   },
   // --- Vagues D-258 et D-259 (intégration D-260).
   activity_seen: {
@@ -910,6 +943,8 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       meeting_minutes: { speakers: ['[].speaker'] },
       projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
       doc_review_reviewers: { given_as: ['delegations[].holder'] },
+      flows: { spec: ['only[].name', 'then[].name'] },
+      ui_preferences: { data: ['searches[].person.name'] },
     });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);
