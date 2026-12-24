@@ -164,6 +164,8 @@ interface Block {
   heading: string;
   columns: string[];
   rows: Cell[][];
+  /** Rangs des colonnes qui n'apprennent rien : écrites dans le classeur, pas dans le PDF. */
+  skip?: number[];
 }
 
 /** Nombre (nombre de lignes, année, criticité) : texte du document, nombre dans le classeur ; absent : « — » en texte. */
@@ -313,7 +315,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       if (!p) return OVERRUN_COLUMNS.map(() => text(null));
       return [text(paidOverrunLabel(l, plain)), text(p.causeText), money(p.cost), text(PAID_OVERRUN_COST_SOURCE[p.costSource]), text(p.seen ? 'Oui' : null)];
     };
-    blocks.push({
+    const lineBlock: Block = {
       heading: counted('Lignes', s.lines.length),
       columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', ...(showPayDate ? ['Paiement prévu le'] : []), 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte', ...(showPieces ? LINKED_PIECES_COLUMNS : [])],
       rows: s.lines.map((l) => [
@@ -335,7 +337,12 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         ),
         ...(showPieces ? [text(linkedPiecesText(l, plain)?.explanation ?? null), text(linkedPiecesText(l, plain)?.gap ?? null)] : []),
       ]),
-    });
+    };
+    // Une vingtaine de colonnes sur une page : au PDF, ni colonne vide pour toutes les lignes, ni « Type » s'il n'y en a qu'un. Les montants
+    // restent, même vides (D-269).
+    const amounts = new Set([...lineCols, ...cols].map((c) => c.label));
+    lineBlock.skip = lineBlock.columns.flatMap((c, i) => (!amounts.has(c) && lineBlock.rows.every((r) => r[i]!.text === BUDGET_EXPORT_NO_VALUE)) || (c === 'Type' && s.types.length === 1) ? [i] : []);
+    blocks.push(lineBlock);
 
     // D-571 : virements entre lignes ; le prévu des lignes ci-dessus les compte déjà.
     const moves = s.transfers?.rows ?? [];
@@ -424,7 +431,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     });
   }
 
-  const tables: PrintTable[] = blocks.map((b) => ({ heading: b.heading, columns: b.columns, rows: b.rows.map((r) => r.map((c) => c.text)) }));
+  const tables: PrintTable[] = blocks.map((b) => ({ heading: b.heading, columns: b.columns, rows: b.rows.map((r) => r.map((c) => c.text)), ...(b.skip?.length ? { skip: b.skip } : {}) }));
   const doc: PrintDocument = {
     title: `Budget — ${input.projectCode ? `${input.projectCode} — ` : ''}${input.projectName}`,
     subtitle: `Situation au ${formatDateFr(input.today) || input.today}`,

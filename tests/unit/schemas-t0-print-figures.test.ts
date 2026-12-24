@@ -15,9 +15,10 @@ const VIEW = viewPrintDocument('Projet', 'Vue liste', ['Réf.', 'Titre'], [['A-1
 
 describe('SCHEMAS T0 — impression sans figure : à l’octet près comme avant', () => {
   // Empreintes relevées avant tout changement de `print-html.ts` (branche `claude/scr-integration`, 2026-11-19).
+  // Registres-4 : la feuille de style ne coupe plus les mots et la classe « n » garde une référence entière ; le reste est identique.
   it.each([
-    ['document à deux tables', PLAIN, 'ab68f547e267391714d93863e0d4f144c7b80db4d3566c3eedec0b24cb3a97b1'],
-    ['vue de la méthode', VIEW, 'ec426b4a03e16f179aa20bb324d82cda07a26bf9fd43052e6069265fd5d82aa0'],
+    ['document à deux tables', PLAIN, '26e8ad2a4ccfd1076b61f87ee23aa44c725ac6ecbaa702d41e65686327885b74'],
+    ['vue de la méthode', VIEW, '0a62715c457a5b0d9e6ec4b21fd29103847a9ef5f37292accc8fd03c8bc1916d'],
   ])('%s', (_name, doc, expected) => {
     expect(sha(printHtml(doc))).toBe(expected);
     expect(sha(printHtml({ ...doc, figures: [] }))).toBe(expected);
@@ -76,8 +77,9 @@ describe('SCHEMAS T0 — figure : modèle revalidé, SVG écrit par le noyau', (
 
   it('la borne d’octets compte la figure elle-même (pas seulement son plan)', () => {
     const bytes = (text: string) => new TextEncoder().encode(text).length;
-    const cell = 'é'.repeat(16_000); // 32 000 octets par cellule
-    const doc = (n: number, pad: number): PrintDocument => ({ title: 'T', tables: [{ columns: ['C'], rows: [...Array.from({ length: n }, () => [cell]), ['a'.repeat(pad)]] }], footer: 'F' });
+    // 32 000 octets par cellule, en mots courts : un mot sans fin recevrait de quoi se couper (registres-4), donc des octets de plus.
+    const cell = 'éé é '.repeat(4_000);
+    const doc = (n: number, pad: number): PrintDocument => ({ title: 'T', tables: [{ columns: ['C'], rows: [...Array.from({ length: n }, () => [cell]), ['a '.repeat(pad).slice(0, pad)]] }], footer: 'F' });
     // Document sans figure réglé pour laisser exactement 30 000 octets sous la borne.
     const n = Math.floor(PRINT_HTML_LIMITS.maxBytes / 32_009) - 2;
     const room = PRINT_HTML_LIMITS.maxBytes - bytes(printHtml(doc(n, 0)));
