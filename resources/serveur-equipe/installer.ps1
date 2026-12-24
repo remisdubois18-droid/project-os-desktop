@@ -32,6 +32,8 @@ Set-StrictMode -Version 2
 $nom = 'Project OS Serveur'
 $programme = Join-Path $env:ProgramFiles $nom
 $ici = Split-Path -Parent $MyInvocation.MyCommand.Path
+# Toujours celui de ce paquet : celui d'une version d'avant, resté dans le dossier du programme, efface ce dossier avec tout ce qu'il contient.
+$retrait = Join-Path $ici 'desinstaller.ps1'
 
 $moi = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -46,30 +48,34 @@ function Chemin([string]$texte, [switch]$disqueAussi) {
   if ($plein -notmatch '^[A-Za-z]:\\') { throw "Choisissez un dossier d'un disque de cette machine, ni un disque entier ni un partage : $texte" }
   return $plein
 }
-$Donnees = Chemin $Donnees
-$ancienne = Get-ScheduledTask -TaskName $nom -ErrorAction SilentlyContinue
-if ($ancienne) {
-  # Mise à jour : le serveur garde son dossier. En prendre un autre mettrait un serveur vide à la place de celui de l'équipe.
-  $lu = [regex]::Match([string]$ancienne.Actions[0].Arguments, '--donnees "([^"]+)"')
-  if (-not $lu.Success) { throw "La tâche « $nom » est en place, mais son dossier de données ne s'y lit pas. Lancez desinstaller.ps1 (les données restent), puis relancez avec -Donnees et -Reprendre." }
-  $enPlace = Chemin $lu.Groups[1].Value
-  if ($PSBoundParameters.ContainsKey('Donnees') -and $Donnees -ne $enPlace) {
-    throw "Le serveur en place garde ses données dans $enPlace. Pour le mettre à jour, relancez sans -Donnees. Pour changer de dossier, lancez d'abord desinstaller.ps1 : les données restent."
-  }
-  if (-not (Test-Path -LiteralPath $enPlace -PathType Container)) { throw "Le dossier des données du serveur en place est introuvable : $enPlace. Rebranchez son disque ou remettez une sauvegarde, puis relancez." }
-  $Donnees = $enPlace
-}
-$copies = if ($Sauvegarde -ne '') { [IO.Path]::Combine((Chemin $Sauvegarde -disqueAussi), $nom) } else { '' }
 # Vrai pour un même dossier, ou l'un dans l'autre. Windows ne distingue pas les majuscules.
 function SeMelent([string]$un, [string]$autre) {
   $regle = [StringComparison]::OrdinalIgnoreCase
   return "$un\".StartsWith("$autre\", $regle) -or "$autre\".StartsWith("$un\", $regle)
 }
+$Donnees = Chemin $Donnees
+$ancienne = Get-ScheduledTask -TaskName $nom -ErrorAction SilentlyContinue
+if ($ancienne) {
+  # Mise à jour : le serveur garde son dossier. En prendre un autre mettrait un serveur vide à la place de celui de l'équipe.
+  $lu = [regex]::Match([string]$ancienne.Actions[0].Arguments, '--donnees "([^"]+)"')
+  if (-not $lu.Success) { throw "La tâche « $nom » est en place, mais son dossier de données ne s'y lit pas. Lancez $retrait (les données restent), puis relancez avec -Donnees et -Reprendre." }
+  $enPlace = Chemin $lu.Groups[1].Value
+  # Un installateur d'avant l'acceptait.
+  if (SeMelent $enPlace $programme) {
+    throw "Le serveur en place garde ses données dans le dossier du programme : $enPlace. Lancez $retrait : il les laisse en place. Copiez-les dans un autre dossier, puis relancez avec -Donnees et -Reprendre."
+  }
+  if ($PSBoundParameters.ContainsKey('Donnees') -and $Donnees -ne $enPlace) {
+    throw "Le serveur en place garde ses données dans $enPlace. Pour le mettre à jour, relancez sans -Donnees. Pour changer de dossier, lancez d'abord $retrait : les données restent."
+  }
+  if (-not (Test-Path -LiteralPath $enPlace -PathType Container)) { throw "Le dossier des données du serveur en place est introuvable : $enPlace. Rebranchez son disque ou remettez une sauvegarde, puis relancez." }
+  $Donnees = $enPlace
+}
+$copies = if ($Sauvegarde -ne '') { [IO.Path]::Combine((Chemin $Sauvegarde -disqueAussi), $nom) } else { '' }
 if ($copies -ne '' -and (SeMelent $copies $Donnees)) {
   throw "La copie de nuit irait dans $copies, et les données sont dans $Donnees. Donnez à -Sauvegarde un dossier en dehors des données."
 }
 foreach ($dossier in @($Donnees, $copies)) {
-  if ($dossier -ne '' -and (SeMelent $dossier $programme)) { throw "Le dossier $programme est celui du programme, et desinstaller.ps1 l'efface. Choisissez-en un autre que $dossier." }
+  if ($dossier -ne '' -and (SeMelent $dossier $programme)) { throw "Le dossier $programme est celui du programme. Choisissez-en un autre que $dossier." }
 }
 
 function Regler([string]$quoi) {
