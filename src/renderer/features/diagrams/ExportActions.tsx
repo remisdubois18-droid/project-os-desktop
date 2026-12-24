@@ -12,7 +12,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, toApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
-import { Button } from '../../components/ui';
+import { MenuButton } from '../../components/Menu';
 import { drawDiagramPng, PNG_REDUCED, pngRefusalSentence } from './png-export';
 
 interface ServiceFormat {
@@ -40,7 +40,7 @@ export function exportFileName(title: string, version: number, extension: string
 
 export const UNSAVED_EXPORT = 'Enregistrez d’abord : l’export part de la version enregistrée.';
 
-export function ExportActions({ documentId, title, version, versionId, dirty, formats = SERVICE_FORMATS }: { documentId: string; title: string; version: number; versionId: string; dirty: boolean; formats?: readonly ServiceFormat[] }) {
+export function ExportActions({ documentId, title, version, versionId, dirty, formats = SERVICE_FORMATS, defaultOpen }: { documentId: string; title: string; version: number; versionId: string; dirty: boolean; formats?: readonly ServiceFormat[]; /** Pour l'essai de rendu statique : le menu est ouvert d'emblée. */ defaultOpen?: boolean }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const exportTo = async (f: ServiceFormat) => {
@@ -74,16 +74,24 @@ export function ExportActions({ documentId, title, version, versionId, dirty, fo
       setBusy(false);
     }
   };
+  // Un seul bouton « Exporter » : la raison qui bloque tous les formats est écrite une fois dans son menu.
+  const off = dirty ? { disabled: UNSAVED_EXPORT } : busy ? { disabled: 'Un export est en cours.' } : {};
   return (
-    <>
-      {formats.map((f) => (
-        <Button key={f.format} onClick={() => void exportTo(f)} disabled={busy || dirty} title={dirty ? UNSAVED_EXPORT : f.note || undefined} data-testid={`diagram-export-${f.format}`}>
-          {f.button}
-        </Button>
-      ))}
-      <Button onClick={() => void exportPng()} disabled={busy || dirty} title={dirty ? UNSAVED_EXPORT : undefined} data-testid="diagram-export-png">
-        Exporter en PNG…
-      </Button>
-    </>
+    <MenuButton
+      floating
+      label="Exporter"
+      testId="diagram-export"
+      {...(defaultOpen ? { defaultOpen } : {})}
+      entries={[
+        ...formats.map((f) => ({
+          key: f.format,
+          label: f.note ? <span title={f.note}>{f.button}</span> : f.button,
+          testId: `diagram-export-${f.format}`,
+          onSelect: () => void exportTo(f),
+          ...off,
+        })),
+        { key: 'png', label: 'Exporter en PNG…', testId: 'diagram-export-png', onSelect: () => void exportPng(), ...off },
+      ]}
+    />
   );
 }

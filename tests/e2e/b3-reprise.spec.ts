@@ -13,6 +13,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { versionLue } from './helpers/magasin';
+import { gesteDocument } from './helpers/documents';
 
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -70,7 +71,7 @@ test('cas 1 — régénérer en gardant les valeurs saisies dans le fichier : pa
   await expect(view.locator('tr[data-version="2"]')).toContainText('Modifiée hors application');
 
   // La fenêtre de régénération n'a aucun formulaire de champs : le panneau ne propose que les valeurs du fichier.
-  await view.getByRole('button', { name: 'Régénérer depuis le modèle' }).click();
+  await gesteDocument(view, 'Régénérer depuis le modèle');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Reprendre les valeurs d’un autre document (facultatif)' })).toBeVisible();
   await expect(dialog.locator('[data-generation-field]')).toHaveCount(0);
@@ -92,7 +93,7 @@ test('cas 1 — régénérer en gardant les valeurs saisies dans le fichier : pa
   expect((await api<{ versions: unknown[] }>(page, 'documents.get', { documentId: id })).versions).toHaveLength(2);
 
   // Clavier : tab jusqu'à la case, espace pour la décocher ; noms accessibles.
-  await view.getByRole('button', { name: 'Régénérer depuis le modèle' }).click();
+  await gesteDocument(view, 'Régénérer depuis le modèle');
   await dialog.getByLabel('Reprendre depuis').selectOption({ label: 'La version précédente de ce document' });
   const box = dialog.locator('[data-reuse-line="objectif"]').getByRole('checkbox', { name: 'Projet — Objectif' });
   await box.focus();
@@ -106,14 +107,14 @@ test('cas 1 — régénérer en gardant les valeurs saisies dans le fichier : pa
   expect(readPart(await versionLue(page, v3))).not.toContain('Objectif saisi dans Word');
 
   // Cochée : la version 4 contient la valeur saisie ; la fiche du projet est inchangée ; l'écart apparaît.
-  await view.getByRole('button', { name: 'Régénérer depuis le modèle' }).click();
+  await gesteDocument(view, 'Régénérer depuis le modèle');
   await dialog.getByLabel('Reprendre depuis').selectOption({ label: 'La version précédente de ce document' });
   // La version précédente est maintenant la version 3 (générée) : pas de valeur saisie, rien à reprendre.
   await expect(dialog.locator('[data-reuse-line="objectif"]')).toContainText('Déjà identique');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await typeInFile(page, id, 'Deuxième saisie');
   await expect(view.locator('tr[data-version="4"]')).toContainText('Modifiée hors application');
-  await view.getByRole('button', { name: 'Régénérer depuis le modèle' }).click();
+  await gesteDocument(view, 'Régénérer depuis le modèle');
   await dialog.getByLabel('Reprendre depuis').selectOption({ label: 'La version précédente de ce document' });
   await expect(dialog.locator('[data-reuse-line="objectif"]')).toContainText('Deuxième saisie');
   await dialog.getByRole('button', { name: 'Générer' }).click();
@@ -136,14 +137,14 @@ test('cas 1 — régénérer en gardant les valeurs saisies dans le fichier : pa
   const d = await api<{ workingPath: string }>(page, 'documents.get', { documentId: id });
   editDocx(d.workingPath, (x, name) => (name === 'word/document.xml' ? setControlText(x, 'pos:redacteur', 'Saisi dans Word') : x));
   // Copie de travail modifiée et non enregistrée : le panneau le dit et ne propose aucune reprise.
-  await view.getByRole('button', { name: 'Régénérer depuis le modèle' }).click();
+  await gesteDocument(view, 'Régénérer depuis le modèle');
   await dialog.getByLabel('Reprendre depuis').selectOption({ label: 'La version précédente de ce document' });
   await expect(dialog.getByRole('alert')).toContainText('Enregistrer comme version 6');
   await expect(dialog.locator('[data-reuse-line]')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await page.evaluate('window.dispatchEvent(new Event("focus"))');
   await expect(view.locator('tr[data-version="6"]')).toBeVisible();
-  await view.getByRole('button', { name: 'Régénérer depuis le modèle' }).click();
+  await gesteDocument(view, 'Régénérer depuis le modèle');
   await dialog.getByLabel('Reprendre depuis').selectOption({ label: 'La version précédente de ce document' });
   const cannot = dialog.locator('[data-reuse-state="cannot"]', { hasText: 'champ de ce document' });
   await expect(cannot.first()).toBeVisible();

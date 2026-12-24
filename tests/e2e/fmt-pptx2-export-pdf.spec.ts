@@ -20,6 +20,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
+import { gesteVersion } from './helpers/documents';
 
 /**
  * LibreOffice du poste (`soffice` du PATH), même garde que `meetings-slides.spec.ts` et `b1-visionneuse.spec.ts` : exigé
@@ -110,7 +111,7 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
     const target = join(out, 'Présentation de lancement v1.pdf');
     await stubSaveDialog(app, target);
     const doc = page.locator(`.documents-document[data-document-ref="${ref}"]`);
-    await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en PDF…' }).click();
+    await gesteVersion(doc, 1, 'Exporter en PDF…');
     await expect(page.getByText(/Version 1 exportée en PDF par LibreOffice/)).toBeVisible({ timeout: 180_000 });
 
     expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');

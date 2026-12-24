@@ -136,6 +136,47 @@ test('inviter, puis faire entrer la personne après avoir comparé les mots', as
   }
 });
 
+test('inviter : le nom tapé suffit, un membre est reconnu, la demande ferme la fenêtre du code ; deux demandes tiennent dans une carte', async () => {
+  const demain = new Date(Date.now() + 86_400_000).toISOString();
+  const invitation = { id: ID.invitation, name: 'Zoé Garnier', forMemberId: null, admin: false, createdAt: new Date().toISOString(), expiresAt: demain };
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, 'team.invite': { data: { code: 'K7QF-2MRT-9XWD', invitation }, next: { 'team.overview': equipe({ invitations: [invitation] }) } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'Inviter une personne…' }).click();
+    const inviter = fenetre(page, 'Inviter une personne');
+    // Personne à proposer : la saisie d'un nom est déjà ouverte.
+    const nom = inviter.getByLabel('Nom de la nouvelle personne');
+    const obtenir = inviter.getByRole('button', { name: 'Obtenir le code' });
+    await expect(obtenir).toBeDisabled();
+    await nom.fill('Zoé Garnier');
+    await shot(page, 'equipe-inviter-nom', { hideNotifications: true });
+    // Entrée vaut « Obtenir le code » : une seule fiche est inscrite.
+    await nom.press('Enter');
+    await expect(fenetre(page, 'Code pour Zoé Garnier').getByTestId('team-code')).toBeVisible();
+    const { people } = await appelPont<{ people: { id: string; name: string }[] }>(page, 'people.list');
+    expect(people.filter((p) => p.name === 'Zoé Garnier')).toHaveLength(1);
+    expect(await dernierAppel(app, 'team.invite')).toEqual({ who: { kind: 'new', name: 'Zoé Garnier', personId: people.find((p) => p.name === 'Zoé Garnier')!.id, admin: false } });
+
+    const demande = { id: ID.invitation, name: 'Zoé Garnier', forMemberId: null, deviceLabel: 'Ordinateur de Zoé', controlWord: 'ardoise · colline · pinceau', askedAt: new Date().toISOString() };
+    const autre = { ...demande, id: ID.demande, name: 'Inès Petit', deviceLabel: 'Ordinateur d’Inès', controlWord: 'rivage · tilleul · carton' };
+    await repondre(app, { 'team.overview': { data: equipe({ requests: [demande] }) } });
+    // Le code a servi : la fenêtre se ferme seule, sans demander s'il a été donné.
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15_000 });
+    // Une seconde demande arrive : la place au clavier reste sur la première.
+    const refuser = page.locator('[data-request="Zoé Garnier"]').getByRole('button', { name: /refus/i });
+    await refuser.focus();
+    await repondre(app, { 'team.overview': { data: equipe({ requests: [demande, autre] }) } });
+    await expect(page.getByRole('heading', { name: '2 demandes d’entrée' })).toBeVisible({ timeout: 15_000 });
+    await expect(refuser).toBeFocused();
+    await expect(page.locator('[data-request="Inès Petit"]')).toContainText('rivage · tilleul · carton');
+    await expect(page.getByText('Appelez chaque personne et comparez ces mots avec elle.')).toHaveCount(1);
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-deux-demandes', { hideNotifications: true });
+  } finally {
+    await app.close();
+  }
+});
+
 test('dernier administrateur, refus lisible et panne d’échange', async () => {
   const panne = echange({ toSend: 2, problem: { kind: 'unreachable', message: 'Le dossier ne répond pas.', since: new Date().toISOString() } });
   const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: panne }, 'team.exchangeNow': { data: echange(), next: { 'team.exchange': echange() } }, 'team.removeMember': { refus: 'Cette personne est encore seule responsable d’un projet.' } });
@@ -326,7 +367,7 @@ test('sans être administrateur : son propre second ordinateur, rien pour les au
     await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
     await page.getByRole('menuitem', { name: 'Ajouter un ordinateur…' }).click();
     await fenetre(page, 'Ajouter un ordinateur pour Camille Martin').getByRole('button', { name: 'Obtenir le code' }).click();
-    await expect(fenetre(page, 'Code pour Camille Martin').getByTestId('team-code')).toHaveText('K7QF-2MRT-9XWD');
+    await expect(fenetre(page, 'Code pour votre autre ordinateur').getByTestId('team-code')).toHaveText('K7QF-2MRT-9XWD');
     expect(await dernierAppel(app, 'team.invite')).toEqual({ who: { kind: 'member', memberId: ID.camille } });
   } finally {
     await app.close();
@@ -385,11 +426,17 @@ test('créer une équipe sur un petit serveur (D-541) : l’adresse suffit, un r
     await repondre(app, { 'team.invite': { data: { code: 'K7QF-2MRT-9XWD', invitation } }, 'shell.copyText': { data: null } });
     await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
     await page.getByRole('menuitem', { name: 'Ajouter un ordinateur…' }).click();
-    await fenetre(page, 'Ajouter un ordinateur pour Camille Martin').getByRole('button', { name: 'Obtenir le code' }).click();
-    const code = fenetre(page, 'Code pour Camille Martin');
-    await expect(code).toContainText('colle l’adresse du serveur');
+    const ajouter = fenetre(page, 'Ajouter un ordinateur pour Camille Martin');
+    // Aucun champ dans cette fenêtre : le geste principal reçoit le focus, même placé après « Annuler ».
+    await expect(ajouter.locator('.modal-footer button')).toHaveText(['Annuler', 'Obtenir le code']);
+    await expect(ajouter.getByRole('button', { name: 'Obtenir le code' })).toBeFocused();
+    await ajouter.getByRole('button', { name: 'Obtenir le code' }).click();
+    const code = fenetre(page, 'Code pour votre autre ordinateur');
+    await expect(code).toContainText('collez l’adresse du serveur');
     await expect(code).not.toContainText('dossier');
     expect(await phrasesARevoir(page)).toEqual([]);
+    // Même ordre que partout : le geste principal en dernier.
+    await expect(code.locator('.modal-footer button')).toHaveText(['J’ai noté le code', 'Copier le code']);
     await code.getByRole('button', { name: 'Copier l’adresse' }).click();
     await expect.poll(() => dernierAppel(app, 'shell.copyText')).toEqual({ text: SERVEUR });
     await shot(page, 'equipe-serveur-code', { hideNotifications: true });

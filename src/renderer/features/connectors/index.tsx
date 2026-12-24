@@ -12,6 +12,7 @@ import { channelItemMarks, channelMeetingPanels } from './channels';
 import { microsoftMeetingPanels } from './microsoft';
 const ProjectConnectorsTab = lazyScreen(() => import('./ProjectConnectorsTab'), 'ProjectConnectorsTab');
 import './connectors.css';
+import './connectors-frise.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export const connectorsFeature: FeatureModule = {

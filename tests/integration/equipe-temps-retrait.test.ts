@@ -104,7 +104,7 @@ describe('heures notées après la coupure', () => {
     // Bo apprend le retrait : ses saisies sont chez lui, avec la raison.
     await tour(bo);
     const gardees = await aVerifier(bo, 'refused');
-    expect(gardees.map((e) => e.lines.map((l) => l.text))).toEqual(expect.arrayContaining([expect.arrayContaining(['7'])]));
+    expect(gardees.map((e) => e.lines.map((l) => l.text))).toEqual(expect.arrayContaining([expect.arrayContaining(['7 j'])]));
     for (const e of gardees) expect(e.message).toContain('Donnez ces temps à la personne responsable du projet');
   });
 
@@ -118,6 +118,26 @@ describe('heures notées après la coupure', () => {
     expect(gardee!.message).toContain('elle est gardée ici');
     expect(gardee!.message).toContain('Donnez ces temps à la personne responsable du projet');
     expect(gardee!.actions).toEqual(['seen']);
+  });
+
+  it('des heures déjà là puis changées : l’ancienne valeur revient, la nouvelle reste chez son auteur et se propose au responsable', async () => {
+    const { bo, projet, item, lui } = await monter();
+    await saisir(bo, projet, lui, item, LUN, 2);
+    await tour(bo, ana, bo);
+    await acces(ana, projet, bo, 'Lecture');
+    await ana.echange();
+    await saisir(bo, projet, lui, item, LUN, 3);
+    await tour(bo, ana, bo);
+    for (const o of [ana, bo]) expect(heures(o), o.nom).toEqual([`${LUN} 2`]);
+    const [gardee, ...autres] = await aVerifier(bo, 'refused');
+    expect(autres).toEqual([]);
+    expect(gardee!.lines.map((l) => [l.text, l.now])).toEqual([['3 j', '2 j']]);
+    const [proposee] = await aVerifier(ana, 'late');
+    expect(JSON.stringify(proposee!.lines)).toContain('3');
+    // Le responsable les reprend : il n'y a plus rien à dire à personne.
+    await saisir(ana, projet, lui, item, LUN, 3);
+    await tour(ana, bo);
+    expect([...(await aVerifier(bo, 'refused')), ...(await aVerifier(ana, 'late'))]).toEqual([]);
   });
 
   it('écartées, elles ne reviennent pas ; de nouvelles se montrent seules', async () => {

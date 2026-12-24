@@ -8,6 +8,8 @@ import type { OffSpan } from '../../../../core/domain/workday-spans';
 import type { TimelineScale } from '../../../../core/domain/timeline-scale';
 import type { ColumnsUnavailable } from './board-columns-view';
 
+/** Bouton qui ouvre les deux réglages, le même mot que sur le Kanban. */
+export const DISPLAY_NAME = 'Affichage';
 export const SCALE_GROUP = 'Échelle du temps';
 export const GROUP_GROUP = 'Regrouper par';
 
@@ -27,6 +29,8 @@ export const MANY_PEOPLE_NOTE = 'Un élément qui cite plusieurs personnes appar
 
 const COLUMNS_REASONS: Record<ColumnsUnavailable, string> = {
   none: 'Possible avec un tableau Kanban ; ce projet n’en a pas.',
+  added: 'Les tableaux ajoutés à ce projet ne servent pas à regrouper.',
+  partial: 'Le tableau Kanban de ce projet ne montre pas tous les types d’éléments de cette vue.',
   several: 'Ce projet a plusieurs tableaux : choisissez le regroupement dans le tableau.',
   mixed: 'Les éléments de cette vue n’ont pas un tableau commun.',
 };

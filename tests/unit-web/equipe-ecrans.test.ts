@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamExchangeView, TeamMemberView } from '../../src/core/contracts/api/team';
 import { TEAM_BASE_PROFILES, TEAM_EXAMPLE_PROFILES, TEAM_RUBRICS } from '../../src/core/team/profiles';
-import { withRight } from '../../src/renderer/features/team/ProfilesPart';
+import { moveLabel } from '../../src/renderer/features/team/ExchangeLine';
+import { sameProfileName, withRight } from '../../src/renderer/features/team/ProfilesPart';
 import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
@@ -46,6 +47,14 @@ describe('état des échanges : une seule réponse', () => {
     expect(exchangeSummary(exchange({ place: server, problem: problem('unreachable', ago(1)) }), NOW).title).toBe('Serveur de l’équipe injoignable');
   });
 
+  it('le bouton qui répare paraît quand la phrase demande de montrer l’endroit', () => {
+    expect(moveLabel(exchange())).toBeNull();
+    expect(moveLabel(exchange({ place: null }))).toBe('Indiquer l’endroit…');
+    expect(moveLabel(exchange({ problem: problem('unreachable', ago(5)) }))).toBe('Changer d’endroit…');
+    expect(moveLabel(exchange({ place: { kind: 'server', address: 'https://192.0.2.10' }, problem: problem('unreachable', ago(5)) }))).toBeNull();
+    expect(moveLabel(exchange({ problem: problem('full', ago(5)) }))).toBeNull();
+  });
+
   it('un changement d’endroit incomplet se dit, et dit quoi faire', () => {
     expect(carriedNote('whole')).toBeNull();
     expect(carriedNote('partly')).toMatch(/abîmés ou mal signés.*Gardez l’ancien endroit/);
@@ -86,6 +95,11 @@ describe('droits et accès', () => {
     expect(TEAM_BASE_PROFILES.map((p) => profileLines(p.cells))).toEqual([['Lire, sans rien modifier'], ['Modifier partout, sans supprimer'], ['Modifier et supprimer partout']]);
     expect(profileLines(TEAM_EXAMPLE_PROFILES[0]!.cells)).toEqual(['Modifier : Tâches, Risques', 'Lire le reste']);
     expect(rightsLines((r) => (r === 'budget' ? 'delete' : 'edit'))[0]).toBe('Modifier et supprimer : Budget');
+  });
+
+  it('deux noms de profil se confondent sans regarder majuscules ni accents, comme à l’enregistrement', () => {
+    expect(sameProfileName('Contrôleur de budget', ' controleur de BUDGET ')).toBe(true);
+    expect(sameProfileName('Lecture', 'Lecteur')).toBe(false);
   });
 
   it('une case remise en Lecture disparaît ; les autres ne changent pas', () => {

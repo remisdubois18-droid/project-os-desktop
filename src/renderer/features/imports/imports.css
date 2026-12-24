@@ -67,4 +67,9 @@
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
 @layer apparence {
 .imports-batch-actions .btn:disabled { border-color: var(--border-strong); }
+/* « Projet cible » : un simple groupe, sans cadre dans la section ; de l'air avant le champ suivant. */
+.imports-fieldset { gap: 10px; min-width: 0; margin-bottom: 8px; padding: 0; border: 0; }
+.imports-fieldset > legend { margin-bottom: 8px; padding: 0; }
+.imports-saved { padding: 0; border: 0; border-radius: 0; }
+p.imports-saved-warnings { padding-left: 0; }
 }

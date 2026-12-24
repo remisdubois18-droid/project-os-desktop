@@ -1,0 +1,69 @@
+/*
+ * Enregistrements dans l'apparence « Frise », dans la rubrique comme dans la réunion : des sections séparées par un trait, le nom à
+ * gauche et le réglage à droite quand la place le permet (comme dans les Paramètres). Un bloc sur fond gris pour ce qui part ou
+ * pour ce qui serait supprimé. Chaque bouton garde la largeur de son texte.
+ */
+@layer apparence {
+/* ---------- Sections de la rubrique ---------- */
+.recordings > .card, .recordings .recordings-settings { margin: 0; padding: 20px 0; gap: 12px; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; background: transparent; box-shadow: none; }
+.recordings .recordings-settings { padding: 12px 0 0; border-top: 0; }
+.recordings > .card > h2 { font-size: var(--size-title); }
+.recordings .form-field { margin: 0; }
+.recordings .hint { color: var(--muted); font-size: var(--size-small); }
+.recordings-published { margin: 0; padding-top: 20px; border-top: 1px solid var(--card-border); }
+
+/* ---------- Un réglage ou une étape ---------- */
+fieldset.recordings-box { grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.recordings-box > legend { padding: 0; font-weight: var(--weight-strong); }
+.recordings-box > :is(p, .form-field, .more-help) { margin: 0; }
+/* Le nom sous le trait, jamais posé dessus. */
+.transcription-panel > .recordings-box > legend, .recordings .recordings-box > legend { float: left; }
+.recordings .recordings-box { padding: 20px 0; border-top: 1px solid var(--card-border); }
+.recordings-box :is(.form-field, .recordings-row) { max-width: 640px; }
+:is(.recordings-box, .recordings-preview, .recordings-card, .recordings-transcript, .transcription-step, .recordings-meeting-panel, .recordings-auto) > .btn { justify-self: start; }
+.recordings-auto { display: grid; gap: 8px; }
+.recordings-auto > p { margin: 0; }
+/* Rubrique large : le nom à gauche, le réglage à droite. */
+@media (min-width: 1200px) {
+  .recordings .recordings-box { grid-template-columns: 220px minmax(0, 1fr); gap: 0 32px; }
+  .recordings .recordings-box > * { grid-column: 2; min-width: 0; }
+  .recordings .recordings-box > legend ~ * ~ * { margin-top: 12px; }
+  .recordings .recordings-box > legend { grid-column: 1; grid-row: 1 / span 40; margin: 0; }
+}
+
+/* ---------- Choix : un par ligne, de l'air entre deux ---------- */
+.recordings-retention-choice { display: grid; justify-items: start; gap: 10px; }
+.recordings-retention-choice > .form-field { width: 200px; margin: 0 0 4px 24px; }
+.recordings-check { align-items: flex-start; }
+.recordings-check > input { flex: none; margin-top: 3px; }
+.capture-source { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; margin: 12px 0; padding: 0; border: 0; }
+.recordings-meeting-panel > .capture-source { margin: 0; }
+.capture-source > legend { padding: 0; margin-bottom: 6px; }
+.capture-source > span { flex-basis: 100%; }
+
+/* ---------- Un enregistrement : une ligne, pas un cadre ---------- */
+.recordings-list { gap: 0; }
+.recordings-card { padding: 14px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.recordings-list > .recordings-card:first-child { border-top: 0; }
+.recordings-card > p, .recordings-transcript > p { margin: 0; }
+.recordings-transcript { padding-left: 12px; border-left: 2px solid var(--line); }
+.recordings-text { border-radius: var(--radius); }
+.recordings-gaps { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+/* Dans une transcription, l'extraction est la suite du texte : de l'air suffit. */
+.recordings-transcript .recordings-box { display: grid; grid-template-columns: minmax(0, 1fr); padding: 8px 0 0; border-top: 0; }
+.recordings .recordings-transcript .recordings-box { gap: 12px; }
+.recordings-transcript .recordings-box > * { grid-column: 1; }
+.recordings .recordings-transcript .recordings-box > legend ~ * ~ * { margin-top: 0; }
+.recordings-transcript .recordings-box > legend { float: none; grid-row: auto; margin-bottom: 8px; }
+
+/* ---------- Ce qui part, ce qui serait supprimé ---------- */
+.recordings-preview { gap: 8px; padding: 12px 14px; border: 0; background: var(--surface-2); }
+.recordings-preview > p { margin: 0; }
+
+/* ---------- Dans la réunion ---------- */
+.recordings-meeting-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.transcription-panel :is(.transcription-notice, .transcription-source, .transcription-list, .transcription-measure) { gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+.transcription-panel :is(p, .form-field) { margin: 0; }
+.transcription-panel .hint { color: var(--muted); font-size: var(--size-small); }
+.transcription-panel > .recordings-box { padding-top: 16px; border-top: 1px solid var(--line); }
+}

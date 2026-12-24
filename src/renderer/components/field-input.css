@@ -18,4 +18,8 @@
   .people-list { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
   .people-list > li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 10px 4px 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere; }
   .people-add > select, .people-add > input { max-width: 320px; }
+  /* « Ajouter une personne… » : le champ, puis ses boutons, sans toucher la liste du dessus. */
+  .person-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .person-add > :is(label, input, .error) { flex-basis: 100%; margin: 0; }
+  .person-near:not(:empty) { display: block; margin-top: 8px; }
 }
