@@ -1,5 +1,5 @@
 /**
- * BAO-18, relance 1 — « Annuler » d'une exécution d'échéance qui se répète, depuis la fenêtre « Automatisations… » (`views/use-automations.ts`,
+ * BAO-18, relance 1 — « Annuler » d'une exécution d'échéance qui se répète, depuis la fenêtre « Boutons et cartes qui se répètent… » (`views/use-automations.ts`,
  * passage borné). Pour une **action à statuts**, l'annulation est celle de la fiche (`undoStatusRepeat`) : l'action suivante va à la **corbeille**
  * (restaurable) seulement si elle n'a pas changé depuis sa création ; elle n'est **jamais archivée** (une action archivée resterait comptée dans
  * l'avancement et les rappels). L'action terminée n'est jamais touchée. Pour une carte sans statuts : `null`, la fenêtre garde l'annulation de T11b.

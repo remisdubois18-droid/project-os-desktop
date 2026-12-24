@@ -116,8 +116,8 @@ const SUMMARY = {
   saved: (scope: ButtonScope) => (scope === 'card' ? 'Bouton de carte modifié' : 'Bouton de tableau modifié'),
   archived: 'Bouton mis de côté',
   restored: 'Bouton remis en service',
-  projectPaused: 'Automatisations du projet mises en pause',
-  projectResumed: 'Automatisations du projet reprises',
+  projectPaused: 'Automatismes du projet mis en pause',
+  projectResumed: 'Automatismes du projet repris',
   buttonPaused: 'Bouton mis en pause',
   buttonResumed: 'Bouton remis en marche',
   dueSet: 'Échéance qui se répète réglée',
@@ -427,7 +427,7 @@ export class AutomationService {
     const id = runIdFor('repeat', repeat.id, p.occurrenceOn);
     const existing = this.s.db.get<RunRow>('SELECT * FROM automation_runs WHERE id = ?', id);
     if (!isIsoDate(p.today) || !isNearDay(p.today, this.s.now().slice(0, 10), TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'La date du poste est invalide ou trop éloignée de l’horloge : vérifiez la date de l’ordinateur.');
-    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune carte n’est créée.');
+    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatismes du projet sont en pause : aucune carte n’est créée.');
     if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : aucune carte n’est créée.');
     if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : aucune carte n’est créée.');
     const rule = readRepeat(repeat.unit, repeat.every, repeat.first_on, repeat.due_offset);
@@ -547,7 +547,7 @@ export class AutomationService {
     const card = this.card(project.id, p.cardId);
     if (!isIsoDate(p.occurrenceOn)) throw new PosError('VALIDATION', 'L’échéance de la carte est invalide : rien n’a avancé.');
     if (!isIsoDate(p.today)) throw new PosError('VALIDATION', 'La date du poste est invalide.');
-    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : l’échéance n’avance pas.');
+    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatismes du projet sont en pause : l’échéance n’avance pas.');
     if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : l’échéance n’avance pas.');
     if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : l’échéance n’avance pas.');
     // BAO-18 : pour une action à statuts, les refus disent « action » ; une carte sans statuts garde les phrases de T11b.

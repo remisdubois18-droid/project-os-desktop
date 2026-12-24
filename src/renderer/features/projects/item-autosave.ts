@@ -519,7 +519,7 @@ export class ItemAutosave {
     const visits = new Set(keys.map((k) => this.drafts.get(k)!.visit));
     this.flying = new Set(keys);
     try {
-      const saved = await this.deps.update({ id: item.id, rev: item.rev, ...patchOf(type, sent) });
+      const saved = await this.deps.update({ id: item.id, rev: item.rev, ...patchOf(type, sent), ...([...visits].every((v) => v === UNDO_VISIT) ? { undo: true as const } : {}) });
       this.rereads = 0;
       this.savedAt = this.deps.now?.() ?? new Date();
       this.remember(type, visits, new Map(keys.map((k) => [k, { before: savedValue(item, k), after: savedValue(saved, k) }])));

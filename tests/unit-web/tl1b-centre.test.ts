@@ -136,7 +136,7 @@ describe('liste « Me prévenir »', () => {
     expect(html).toMatch(/<input type="checkbox" checked=""[^>]*\/>Notification des cartes du tableau/);
     expect(BOARD_NOTIFICATION_LABEL).toBe('Notification des cartes du tableau');
     expect(html).toContain(BOARD_NOTIFICATION_NOTE);
-    expect(BOARD_NOTIFICATION_NOTE).toBe('Cette notification s’affiche une fois par jour, au lancement de l’application ou au passage de minuit si elle reste ouverte. Elle ne dit que des nombres, jamais le titre d’une carte.');
+    expect(BOARD_NOTIFICATION_NOTE).toBe('Cette notification s’affiche une fois par jour, à l’ouverture de l’Espace de travail ou à minuit s’il reste ouvert. Elle ne dit que des nombres, jamais le titre d’une carte.');
     expect(html).toContain(BOARD_NOTIFICATION_ONLY_NOTE);
     expect(BOARD_NOTIFICATION_ONLY_NOTE).toBe('Elle est indépendante de la notification de bureau des rappels : le même jour, vous pouvez recevoir les deux.');
     // Coupée : la case n'est pas cochée ; hors application de bureau : grisée.

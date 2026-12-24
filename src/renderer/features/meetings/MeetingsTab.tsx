@@ -684,7 +684,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
       <div className="meetings-layout">
         <nav ref={listZone} className="meetings-list" aria-label="Réunions du projet">
           {writable && (
-            <Button variant="primary" onClick={() => setScheduling(true)} className="meetings-schedule-btn">
+            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setScheduling(true)} className="meetings-schedule-btn">
               Planifier une réunion
             </Button>
           )}

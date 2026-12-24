@@ -574,4 +574,17 @@ describe('listes dépendantes (D-595)', () => {
     await vi.advanceTimersByTimeAsync(KEYBOARD_CHOICE_PAUSE_MS);
     expect(s.sent).toEqual([{ fields: { domaine: 'logiciel', cause: null } }]);
   });
+
+  it('« Annuler » le dit à la partie locale, qui ne réveille alors aucun automatisme ; une saisie ordinaire, non (D-603)', async () => {
+    const calls: unknown[] = [];
+    const { engine, stored } = setup({}, {});
+    const deps = (engine as unknown as { deps: AutosaveDeps }).deps;
+    const { update } = deps;
+    deps.update = (p) => (calls.push((p as { undo?: true }).undo), update(p));
+    engine.edit('fields.priorite', 'haute', 'now');
+    await engine.flush();
+    await engine.undo();
+    expect(calls).toEqual([undefined, true]);
+    expect(stored().fields.priorite).toBeUndefined();
+  });
 });

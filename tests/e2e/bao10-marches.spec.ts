@@ -3,7 +3,7 @@
  * un avenant créé depuis le marché (référence préremplie), une commande et une facture liées ; l'onglet montre les montants et
  * l'alerte de plafond ; l'encart du tableau de bord la reprend ; le marché dont la fin tombe dans trois jours de travail est
  * dans « Échéances proches » du centre « Rappels » ; registre par la vue liste générique ; projet clos : lecture seule.
- * Étape 5 : la date limite de préavis d'un marché ouvert est dans « Échéances des modules » du centre « Rappels » (point
+ * Étape 5 : la date limite de préavis d'un marché ouvert est dans « Risques, marchés et décisions à revoir » du centre « Rappels » (point
  * d'extension de BAO-11). Le cas du compte sans droit sur le module a été retiré avec le travail en équipe (D-313).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -151,7 +151,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(panel.locator('[data-group="soon"]')).toContainText('dans 3 jours de travail');
   // Étape 5 : préavis du marché par le point d'extension « échéances des modules » (BAO-11), en jours de travail.
   const notice = panel.locator('[data-group="modules"]');
-  await expect(notice.getByRole('heading')).toHaveText('Échéances des modules (1)');
+  await expect(notice.getByRole('heading')).toHaveText('Risques, marchés et décisions à revoir (1)');
   await expect(notice).toContainText('Préavis du marché : Marché à reconduire');
   await expect(notice).toContainText('dans 3 jours de travail');
   await expect(notice).not.toContainText('Marché de maintenance');

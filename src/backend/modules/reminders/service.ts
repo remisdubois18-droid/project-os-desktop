@@ -4,7 +4,7 @@ import type { ApiParsedParams } from '../../../core/contracts/api';
 import type { PersonalReminder } from '../../../core/contracts/api/reminders';
 import { newId } from '../../../core/domain/ids';
 import { addDays } from '../../../core/domain/dates';
-import { findType, roleDate } from '../../../core/domain/method-model';
+import { findType, roleDate, stateCategory } from '../../../core/domain/method-model';
 import { withProjectCode } from '../../../core/domain/qualified-ref';
 import { isClosedItem, isSetAside } from '../../../core/domain/work-due';
 import { reminderInstant, REMINDERS_MAX, type ReminderWhen } from '../../../core/reminders/personal';
@@ -96,6 +96,15 @@ export class RemindersService {
     });
   }
 
+  /** Rappel d'un automatisme dont le geste est annulé ; déjà retiré : rien à faire, changé ou reporté depuis : il reste. */
+  withdraw(id: string): void {
+    this.s.tx(() => {
+      const r = this.find(id);
+      if (r && r.rev > 1) throw new PosError('CONFLICT', 'Ce rappel a été modifié depuis.');
+      if (r) this.remove(id, r.rev);
+    });
+  }
+
   markNotified(ids: readonly string[]): { marked: number } {
     return this.s.tx(() => {
       let marked = 0;
@@ -165,7 +174,7 @@ export class RemindersService {
     if (r.project_status !== 'active') return 'project';
     const def = this.s.methods.definition(r.method_key!, r.method_version!);
     const item = { id: r.item_id!, typeKey: r.type_key!, state: r.state };
-    if (isClosedItem(def, item, false)) return 'done';
+    if (isClosedItem(def, item, false)) return stateCategory(def, item.typeKey, item.state) === 'cancelled' ? 'cancelled' : 'done';
     const marks = boardMarks(this.s, this.s.projects.get(r.project_id!));
     return isSetAside(def, item, marks) ? (marks.done.has(item.id) ? 'done' : 'archived') : undefined;
   }
@@ -182,7 +191,8 @@ export class RemindersService {
 
 const REFUSED: Record<NonNullable<PersonalReminder['waiting']>, string> = {
   'no-due': 'Cet élément n’a pas d’échéance : choisissez une date.',
-  done: 'Cet élément est terminé ou annulé : choisissez une date.',
+  done: 'Cet élément est terminé : choisissez une date.',
+  cancelled: 'Cet élément est annulé : choisissez une date.',
   archived: 'Cette carte est archivée : choisissez une date.',
   project: 'Ce projet n’est plus en cours : choisissez une date.',
 };

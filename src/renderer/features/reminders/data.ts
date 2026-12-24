@@ -5,7 +5,7 @@
  * Le centre et le déclencheur de la notification de bureau partagent un seul chargement en cours (`loadRemindersShared`).
  */
 import type { MeetingHours } from '../../../core/contracts/api/meetings';
-import type { Link, PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
+import type { Item, Link, PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
 import { decisionReviewDeadlines, SUPERSEDES_LINK_KIND } from '../../../core/decisions/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
@@ -13,11 +13,12 @@ import { calendarOfPersons, computeReminders, hasItemTrait, plannedDateOf, type 
 import { call } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { ensureLatest, loadGenerations, SupersededLoadError } from '../../api/load-generations';
-import type { Skipped } from './reminders-model';
+import type { Skipped, VisaToGive } from './reminders-model';
 import { boardCardItems, type BoardCardProject, type CaseCard, type CaseCardProject } from '../../../core/reminders/board-cards';
 import { lateCount } from '../../../core/domain/checklist-cases';
 import { isClosedItem } from '../../../core/domain/work-due';
 import { hiddenIds } from '../../../core/domain/board-archive';
+import { withProjectCode } from '../../../core/domain/qualified-ref';
 
 export interface RemindersLoad {
   today: string;
@@ -35,6 +36,8 @@ export interface RemindersLoad {
    * notification de bureau : ces lignes n'entrent dans aucun nombre.
    */
   caseProjects: CaseCardProject[];
+  /** Visas que la personne de cet ordinateur peut donner maintenant, dans ses projets partagés (D-535). Hors de la notification de bureau. */
+  visas: VisaToGive[];
 }
 
 /** Jour local du poste (date civile), utilisé pour tout calcul de l'interface. */
@@ -44,6 +47,20 @@ const generations = loadGenerations();
 
 /** À appeler quand le centre est démonté (espace quitté) : le chargement en cours cesse d'appeler le noyau. */
 export const cancelReminders = (): void => generations.cancel();
+
+/** Le noyau dit lui-même quel visa est attendu de la personne (`canGive`) : son nom dans l'équipe, ses droits, son tour. */
+async function visasToGive(project: ProjectSummary, items: readonly Item[], isLatest: () => boolean): Promise<VisaToGive[]> {
+  const out: VisaToGive[] = [];
+  for (const p of await call('docReview.pending', { projectId: project.id })) {
+    ensureLatest(isLatest);
+    const { circuits } = await call('docReview.list', { documentId: p.documentId });
+    const doc = items.find((i) => i.id === p.documentId);
+    if (doc && circuits.some((c) => c.id === p.circuitId && c.reviewers.some((r) => r.canGive))) {
+      out.push({ projectId: project.id, projectName: project.name, ...withProjectCode(project), itemId: doc.id, ref: doc.ref, title: doc.title, version: p.version, dueOn: p.dueOn });
+    }
+  }
+  return out;
+}
 
 export async function loadReminders(): Promise<RemindersLoad> {
   const isLatest = generations.start();
@@ -72,6 +89,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
   const inputs: ReminderProject[] = [];
   const boardProjects: BoardCardProject[] = [];
   const caseProjects: CaseCardProject[] = [];
+  const visas: VisaToGive[] = [];
   for (const summary of list) {
     if (summary.copy || summary.handedBack) continue; // F3D : une copie rendue sort des rappels (D-136, Q3)
     try {
@@ -113,6 +131,15 @@ export async function loadReminders(): Promise<RemindersLoad> {
       const own = carriedOf.has(summary.id) ? { calendarOf: carriedOf.get(summary.id) ?? null } : null;
       if (own) (own.calendarOf ? (skipped.carried ??= []) : (skipped.carriedUnread ??= [])).push(summary.name);
       inputs.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, items, phases, links, meetingHours, ...(own ?? {}) });
+      if (summary.teamRights) {
+        ensureLatest(isLatest);
+        try {
+          visas.push(...(await visasToGive(summary, items, isLatest)));
+        } catch (e) {
+          if (e instanceof SupersededLoadError) throw e;
+          skipped.visas = (skipped.visas ?? 0) + 1;
+        }
+      }
       // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée.
       // Lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
       let cards = boardCardItems(detail.method.definition, items);
@@ -122,6 +149,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
       ensureLatest(isLatest);
       try {
         const { counts } = await call('checklist.counts', { projectId: summary.id });
+        // Un élément terminé ou annulé par son statut n'attend plus rien, même sans case « Terminé » cochée au tableau.
         lateCards = items
           .filter((i) => !i.deletedAt && !i.copy && !isClosedItem(detail.method.definition, i, false) && lateCount(counts[i.id]?.dues ?? [], today) > 0)
           .map((i) => ({ id: i.id, ref: i.ref, title: i.title, dues: counts[i.id]!.dues }));
@@ -163,7 +191,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
     }
   }
   ensureLatest(isLatest);
-  return { today, reminders: computeReminders(inputs, today, calendarOf), skipped, boardProjects, caseProjects };
+  return { today, reminders: computeReminders(inputs, today, calendarOf), skipped, boardProjects, caseProjects, visas };
 }
 
 let inflight: Promise<RemindersLoad> | null = null;

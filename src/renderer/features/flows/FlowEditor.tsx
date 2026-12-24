@@ -16,6 +16,7 @@ import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { actionChoices, checkSpec, conditionChoices, newAction, newCondition, newTrigger, startValue, statesOf, triggerChoices, withType, type Choice } from './flow-draft';
 
 const PICK = 'Choisir…';
+const MARKS = (type: ObjectTypeDef, of: string) => `${hasDue(type) ? '{titre}, {référence} et {échéance}' : '{titre} et {référence}'} sont remplacés par ceux de ${of}.`;
 
 function Pick({ label, value, options, onChange }: { label: string; value: string; options: readonly { key: string; label: string }[]; onChange(key: string): void }) {
   return (
@@ -119,7 +120,7 @@ function ActionFields({ a, def, type, onChange }: { a: FlowAction; def: MethodDe
     case 'comment':
     case 'remind':
       return (
-        <FormField label={a.kind === 'comment' ? 'Commentaire' : 'Texte du rappel'} htmlFor={id} hint="{titre} et {référence} sont remplacés par ceux de l’élément.">
+        <FormField label={a.kind === 'comment' ? 'Commentaire' : 'Texte du rappel'} htmlFor={id} hint={MARKS(type, 'l’élément')}>
           <input id={id} type="text" value={a.text} maxLength={a.kind === 'comment' ? FLOW_TEXT_MAX : 200} onChange={(e) => onChange({ ...a, text: e.target.value })} />
         </FormField>
       );
@@ -128,7 +129,7 @@ function ActionFields({ a, def, type, onChange }: { a: FlowAction; def: MethodDe
       return (
         <>
           <Pick label="Type de l’élément à créer" value={a.typeKey} options={creatableTypes(def)} onChange={(typeKey) => onChange({ ...a, typeKey, days: null })} />
-          <FormField label="Titre du nouvel élément" htmlFor={id} hint="{titre} et {référence} sont remplacés par ceux de l’élément de départ.">
+          <FormField label="Titre du nouvel élément" htmlFor={id} hint={MARKS(type, 'l’élément de départ')}>
             <input id={id} type="text" value={a.title} maxLength={FLOW_TITLE_MAX} onChange={(e) => onChange({ ...a, title: e.target.value })} />
           </FormField>
           <label className="checkbox"><input type="checkbox" checked={a.samePerson} onChange={(e) => onChange({ ...a, samePerson: e.target.checked })} />Même responsable</label>
@@ -139,6 +140,7 @@ function ActionFields({ a, def, type, onChange }: { a: FlowAction; def: MethodDe
               {a.days !== null && <><span>dans</span><Days label="Échéance dans, en jours" value={a.days} min={0} onChange={(days) => onChange({ ...a, days })} /><span>jours</span></>}
             </span>
           )}
+          <span className="small muted">Cet automatisme n’agira pas sur les éléments qu’il a créés.</span>
         </>
       );
     }
@@ -197,7 +199,7 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
       footer={
         <>
           <Button onClick={close}>Annuler</Button>
-          <Button variant="primary" disabled={busy} onClick={() => void submit()}>
+          <Button data-shortcut="save" variant="primary" disabled={busy} onClick={() => void submit()}>
             Enregistrer
           </Button>
         </>
@@ -274,8 +276,8 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
         )}
         {ready && (
           <p className="flow-preview" data-testid="flow-preview">
-            Quand {said.when}
-            {said.only && `, si ${said.only}`}, alors {said.then.join(', puis ')}.
+            {said.when}
+            {said.only && `, si ${said.only}`}, {said.then.join(', puis ')}.
           </p>
         )}
         <FormField label="Nom (facultatif)" htmlFor={`${id}-name`}>
