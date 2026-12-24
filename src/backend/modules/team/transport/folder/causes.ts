@@ -1,6 +1,7 @@
 /** Raisons pour lesquelles le dossier d'équipe ne sert pas, avec la phrase à montrer. Aucune n'empêche de travailler : les envois attendent. */
 import { PosError } from '../../../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES } from '../../../../../core/contracts/project-folder';
+import type { TeamProblemKind } from '../../../../../core/contracts/api/team';
 import { TeamTransportError } from '../../../../../core/contracts/team';
 import { TEAM_DIR } from './layout';
 
@@ -46,3 +47,9 @@ export function teamFolderCause(e: unknown, writing = true): TeamFolderCause | n
   if (code === 'EROFS') return 'noWrite';
   return ['EACCES', 'EPERM'].includes(code) ? (writing ? 'noWrite' : 'noAccess') : 'location';
 }
+
+const KINDS: Record<TeamFolderCause, TeamProblemKind> = {
+  noWrite: 'readOnly', full: 'full', location: 'unreachable', noAnswer: 'unreachable', notChecked: 'unreachable', noAccess: 'unreachable', busy: 'other',
+  gone: 'unreachable', noTeam: 'unreachable', otherTeam: 'otherTeam', markerNewer: 'needsUpdate', markerDamaged: 'damaged', notAFolder: 'damaged', inWorkspace: 'other',
+};
+export const folderProblem = (why: TeamFolderCause): { kind: TeamProblemKind; message: string } => ({ kind: KINDS[why], message: TEAM_FOLDER_CAUSES[why] });
