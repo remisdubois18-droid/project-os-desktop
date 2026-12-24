@@ -6,15 +6,18 @@
  * - **Capacités** (`platformCapabilities`) : ce qu'on peut espérer obtenir de la plateforme (enregistrement, transcription, compte
  *   rendu de l'hôte). « Prouvé » exige qu'un fichier réel de la plateforme ait été joué avec Project OS : aucun ne l'a été (Q12) ;
  *   tout reste « à qualifier » pour une plateforme reconnue, « sans source » pour une autre.
- * - **Invitation lue** (`readInvitation`) : un fichier `.ics` d'une seule réunion → titre, date, heure, fuseau, lien d'accès jugé,
- *   plateforme. Fichier trop gros, illisible, sans réunion, à plusieurs réunions ou d'annulation : refus nommé, rien n'est repris.
+ * - **Invitation lue** (`readInvitation`) : un fichier `.ics` d'une seule réunion → titre, date, heure, fuseau, les deux heures
+ *   au fuseau du poste, lien d'accès jugé, plateforme. Fichier trop gros, illisible, sans réunion, à plusieurs réunions ou
+ *   d'annulation : refus nommé, rien n'est repris.
  *   Un lien refusé (`javascript:`, `file:`…) est écarté sans être recopié. Rien n'est jamais écrit chez le tiers (D-289 Q4).
  * - **Message à copier** (`hostRequestMessage`) pour demander à l'hôte son compte rendu ou sa transcription (Q7 : pas d'envoi
  *   direct en V1). Il ne reprend jamais le lien, qui peut porter un code de réunion (D-308).
  */
+import { duration, ianaZone } from '../connectors/agenda/ics-resource';
+import { civilOf, zonedInstant } from '../connectors/agenda/moments';
 import { ICS_MAX_LINE, parseIcs, type ParsedEvent } from '../connectors/ics';
 import { meetingAccessLink } from '../contracts/api/meetings';
-import { formatDateFr } from '../domain/dates';
+import { addDays, formatDateFr } from '../domain/dates';
 
 /* ------------------------------------------------------------------ Plateforme */
 
@@ -103,6 +106,22 @@ export const INVITATION_REFUSALS = {
   recurring: 'Réunion récurrente : seule la première date est reprise.',
 } as const;
 
+/** Pourquoi les deux heures ne sont pas remplies ; l'écran le dit, rien n'est inventé. */
+export const INVITATION_HOURS_NOTES = {
+  noEnd: 'L’invitation ne donne pas d’heure de fin : ajoutez-la, ou effacez l’heure de début.',
+  otherDay: 'La réunion finit à minuit ou un autre jour : donnez une fin le même jour, ou effacez l’heure de début.',
+  notAfter: 'La fin écrite dans l’invitation n’est pas après le début : donnez l’heure de fin, ou effacez l’heure de début.',
+  unknownZone: 'Le fuseau horaire de l’invitation est inconnu : saisissez vous-même les deux heures.',
+} as const;
+
+/** Horaire à reprendre dans les champs de la réunion, au fuseau du poste. */
+export interface InvitationHours {
+  date: string;
+  start: string;
+  /** `null` : l'invitation n'a pas de fin qu'une réunion puisse porter (`hoursNote` dit pourquoi). */
+  end: string | null;
+}
+
 export interface MeetingInvitation {
   title: string;
   /** Jour de début (AAAA-MM-JJ) : tel qu'écrit, ou jour du poste pour une heure écrite en UTC (`fromUtc`). */
@@ -113,6 +132,10 @@ export interface MeetingInvitation {
   timeZone: string | null;
   /** Vrai si l'heure était écrite en UTC (`…Z`) et a été convertie vers l'heure du poste (relance 1). */
   fromUtc: boolean;
+  /** `null` pour une journée entière ou un fuseau inconnu. */
+  hours: InvitationHours | null;
+  /** Une des `INVITATION_HOURS_NOTES` quand une heure manque, sinon `null`. */
+  hoursNote: string | null;
   /** Lien d'accès gardé (forme normalisée de la règle unique), `null` sans lien permis. */
   accessLink: string | null;
   platform: MeetingPlatform | null;
@@ -145,17 +168,35 @@ function candidates(e: ParsedEvent): string[] {
   );
 }
 
-/** Jour et heure du poste (ou du fuseau donné, essais) d'une heure écrite en UTC. */
-function utcToLocal(date: string, time: string, timeZone: string | undefined): { date: string; time: string } {
-  const [y, mo, d] = date.split('-').map(Number) as [number, number, number];
-  const [h, mi, sec] = time.split(':').map(Number) as [number, number, number?];
-  const at = new Date(Date.UTC(y, mo - 1, d, h, mi, sec ?? 0));
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-      .formatToParts(at)
-      .map((p) => [p.type, p.value]),
-  ) as Record<string, string>;
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+/**
+ * Heures de l'invitation au fuseau `station`. Fin lue dans `DTEND`, sinon `DURATION` ; une heure sans fuseau est celle du poste,
+ * comme pour la lecture d'un agenda. Une réunion tient sur une journée : une fin à minuit ou un autre jour n'est pas reprise.
+ */
+function stationHours(e: ParsedEvent, station: string): Pick<MeetingInvitation, 'hours' | 'hoursNote'> {
+  if (e.time === null) return { hours: null, hoursNote: null };
+  const zoneOf = (tzid: string | null) => (tzid === null ? station : ianaZone(tzid));
+  const zone = zoneOf(e.timeZone);
+  if (!zone) return { hours: null, hoursNote: INVITATION_HOURS_NOTES.unknownZone };
+  const time = e.time.slice(0, 5);
+  const from = zonedInstant(e.date, time, zone);
+  const start = civilOf(from, station);
+  const without = (hoursNote: string) => ({ hours: { date: start.date, start: start.time, end: null }, hoursNote });
+
+  let to: number | null = null;
+  if (e.endDate !== null) {
+    const endZone = zoneOf(e.endTimeZone);
+    if (e.endTime !== null && endZone) to = zonedInstant(e.endDate, e.endTime.slice(0, 5), endZone);
+  } else {
+    const lasts = e.duration === undefined ? null : duration(e.duration);
+    if (lasts) to = zonedInstant(addDays(e.date, lasts.days), time, zone) + lasts.minutes * 60_000;
+  }
+  if (to === null) return without(INVITATION_HOURS_NOTES.noEnd);
+  if (to <= from) return without(INVITATION_HOURS_NOTES.notAfter);
+  const end = civilOf(to, station);
+  // Au retour à l'heure d'hiver, la même journée peut porter une fin écrite avant le début : elle n'est pas reprise non plus.
+  if (end.date !== start.date) return without(INVITATION_HOURS_NOTES.otherDay);
+  if (end.time <= start.time) return without(INVITATION_HOURS_NOTES.notAfter);
+  return { hours: { date: start.date, start: start.time, end: end.time }, hoursNote: null };
 }
 
 /**
@@ -194,16 +235,17 @@ export function readInvitation(text: string, byteLength?: number, options: { tim
   if (dropped && !accessLink) problems.push(INVITATION_REFUSALS.linkDropped);
   if (e.recurring) problems.push(INVITATION_REFUSALS.recurring);
   const fromUtc = e.timeZone === 'UTC' && e.time !== null;
-  const when = fromUtc ? utcToLocal(e.date, e.time!, options.timeZone) : { date: e.date, time: e.time ? e.time.slice(0, 5) : null };
+  const { hours, hoursNote } = stationHours(e, options.timeZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'));
+  const when = fromUtc && hours ? { date: hours.date, time: hours.start } : { date: e.date, time: e.time ? e.time.slice(0, 5) : null };
   return {
     ok: true,
-    invitation: { title, date: when.date, time: when.time, timeZone: fromUtc ? null : e.timeZone, fromUtc, accessLink, platform: meetingPlatform(accessLink), problems },
+    invitation: { title, date: when.date, time: when.time, timeZone: fromUtc ? null : e.timeZone, fromUtc, hours, hoursNote, accessLink, platform: meetingPlatform(accessLink), problems },
   };
 }
 
 /**
- * Phrase reprise dans la description de la réunion : l'heure d'une invitation reste dans la description, les champs d'heure de la
- * réunion (tranche heures, CH-385) ne sont pas remplis ; `null` pour une journée entière.
+ * Heure de l'invitation, gardée dans la description de la réunion quand les deux champs d'heure ne la portent pas ; `null` pour une
+ * journée entière.
  */
 export function invitationTimeSentence(inv: Pick<MeetingInvitation, 'time' | 'timeZone' | 'fromUtc'>): string | null {
   if (!inv.time) return null;

@@ -247,6 +247,8 @@ export interface ParsedEvent {
   /** Heure et fuseau de fin conservés séparément, sans conversion du jour civil. */
   endTime: string | null;
   endTimeZone: string | null;
+  /** `DURATION` telle qu'écrite, présente seulement si elle l'est ; elle reste signalée dans `problems`. */
+  duration?: string;
   sequence: number;
   status: string | null;
   categories: string[];
@@ -452,6 +454,7 @@ export function parseIcs(text: string): IcsParseResult {
         break;
       }
       case 'DURATION':
+        cur.duration = l.value.trim();
         problems.push(`Ligne ${n + 1} : durée DURATION non prise en charge ; indiquez une fin DTEND explicite pour importer cet agenda sans perte.`);
         break;
       case 'SEQUENCE':
