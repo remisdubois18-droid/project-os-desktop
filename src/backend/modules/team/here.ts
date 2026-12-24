@@ -158,6 +158,9 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   const sealed = new SealedValues(session, teamChangesOf(session), () => {
     const found = membership.identityState();
     return found.state === 'ready' ? found.identity : null;
+  }, (teamId, deviceId) => {
+    const found = readIdentity(ctx.secrets, teamId, deviceId);
+    return found.state === 'ready' ? found.identity : null;
   });
   teamChangesOf(session).useSealer(sealed);
   const book = new TeamBook(session, teamChangesOf(session), members, {

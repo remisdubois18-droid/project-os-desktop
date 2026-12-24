@@ -69,11 +69,15 @@ export class SealedValues implements Sealer {
   /** Clés ouvertes, en mémoire seulement. */
   private readonly keys = new Map<string, Buffer>();
 
-  /** `identity` : `null` tant que le coffre de cet ordinateur n'est pas ouvert. */
+  /** Identités que cet ordinateur avait avant une restauration de sa base ; le coffre les garde. */
+  private readonly past = new Map<string, DeviceIdentity | null>();
+
+  /** `identity` : `null` tant que le coffre de cet ordinateur n'est pas ouvert. `former` : une identité d'avant, si le coffre la garde. */
   constructor(
     private readonly s: WorkspaceSession,
     private readonly changes: TeamChanges,
     private readonly identity: () => DeviceIdentity | null,
+    private readonly former: (teamId: string, deviceId: string) => DeviceIdentity | null,
   ) {}
 
   /* ---------------------------------------------------------------- Pendant un geste d'ici */
@@ -480,7 +484,7 @@ export class SealedValues implements Sealer {
     );
     return [...used].flatMap(([person, keyIds]) =>
       [...keyIds].flatMap((keyId) => {
-        const to = project.readers.filter((r) => reads(r, person) && r.device.id !== identity.deviceId && !given.has(`${person} ${keyId} ${r.device.id}`));
+        const to = project.readers.filter((r) => reads(r, person) && !given.has(`${person} ${keyId} ${r.device.id}`));
         const key = to.length > 0 ? this.keyOf(identity, { project: project.id, person }, keyId) : null;
         return key ? [{ person, key: { keyId, key }, to }] : [];
       }),
@@ -494,6 +498,15 @@ export class SealedValues implements Sealer {
     // Une fausse remise ne redonne pas son identifiant : la suivante est essayée.
     for (const { wrap } of this.s.db.all<{ wrap: string }>('SELECT wrap FROM sealed_keys WHERE project_id = ? AND person_id = ? AND key_id = ? AND device_id = ? ORDER BY giver_id', circle.project, circle.person, keyId, identity.deviceId)) {
       const key = unwrap(identity, circle, keyId, wrap);
+      if (!key) continue;
+      this.keys.set(at, key);
+      return key;
+    }
+    // Base restaurée : la clé avait été remise à l'identité d'avant, et personne d'autre n'a peut-être le droit de la redonner (`wrapsDue` la redonne).
+    for (const { device_id: id, wrap } of this.s.db.all<{ device_id: string; wrap: string }>('SELECT device_id, wrap FROM sealed_keys WHERE project_id = ? AND person_id = ? AND key_id = ? AND device_id <> ? ORDER BY device_id, giver_id', circle.project, circle.person, keyId, identity.deviceId)) {
+      if (!this.past.has(id)) this.past.set(id, this.former(identity.teamId, id));
+      const before = this.past.get(id);
+      const key = before ? unwrap(before, circle, keyId, wrap) : null;
       if (!key) continue;
       this.keys.set(at, key);
       return key;
