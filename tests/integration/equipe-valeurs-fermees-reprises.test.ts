@@ -191,6 +191,21 @@ describe('mise à jour, droits perdus hors ligne, fiches réunies', () => {
     expect(listeTaux(dan)).toEqual([]);
   });
 
+  it('partage arrêté, puis Dan retiré, appris ensemble : le taux qu’il gérait rejoint sa liste', async () => {
+    const { bo, dan, projet, item } = await quatre();
+    const marie = await ajoute(ana, 'Marie');
+    await saisir(ana, projet, marie, item, LUN, 2, NOTE);
+    await fixe(ana, projet, marie, TAUX);
+    await acces(projet, dan, 'Responsable');
+    await tour(ana, dan, ana, dan, bo);
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana);
+    await ana.call('team.removeMember', { memberId: (await membre(dan)).id });
+    await tour(ana);
+    for (let i = 0; i < 2; i += 1) await dan.app.call('team.exchangeNow').catch(() => undefined);
+    expect(listeTaux(dan)).toEqual([TAUX]);
+  });
+
   it.each(['retrait', 'deux taux'])('sans équipe : fusion puis %s depuis le projet', async (mode) => {
     const seul = await ordinateur('Seul');
     await seul.call('methods.importDefinition', { definition: pilotageSimpleMethod() });

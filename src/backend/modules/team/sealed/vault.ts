@@ -560,10 +560,10 @@ export class SealedValues implements Sealer {
   }
 
   /** Partage arrêté : ce que la personne y lisait alors, même si cet ordinateur ne l'apprend qu'après. `null` : jamais partagé. */
-  private lastRight({ state, memberId }: TeamHere, id: string): { owner: boolean; manages: boolean } | null {
+  private lastRight({ state, memberId, deviceId }: TeamHere, id: string): { owner: boolean; manages: boolean } | null {
     const scope = this.changes.register.lastScopeOf(id);
     if (scope?.kind !== 'project') return null;
-    const access = state.lastAccessOf(scope, memberId);
+    const access = state.lastAccessOf(scope, { memberId, deviceId });
     const cells = access.kind === 'profile' ? (state.listProfiles().find((p) => p.id === access.profileId)?.cells ?? {}) : {};
     const owner = access.kind === 'owner';
     return { owner, manages: owner || teamRightAtLeast(teamProfileRight(cells, 'temps'), 'edit') };
