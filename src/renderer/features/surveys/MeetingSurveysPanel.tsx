@@ -34,6 +34,7 @@ import {
   type SurveyMode,
   type SurveySummary,
 } from '../../../core/surveys';
+import { projectWritable } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
@@ -446,7 +447,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
         </ul>
       )}
       <p className="survey-actions">
-        {ctx.editable && (
+        {ctx.editable && projectWritable(ctx.project.project, 'pilotage') && (
           <Button onClick={() => setDialog({ kind: 'new' })} data-survey="nouveau-reunion">
             Nouveau sondage pour cette réunion
           </Button>

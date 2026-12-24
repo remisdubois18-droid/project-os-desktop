@@ -184,6 +184,8 @@ export interface LinkedViewProps {
    * geste déjà engagé garde sa confirmation, sa phrase, « Ouvrir » et « Annuler » (le composant reste monté, avec son état).
    */
   offered?: boolean | undefined;
+  /** Pourquoi « Annuler » est grisé : mettre à la corbeille demande la Suppression dans un projet partagé (D-535). */
+  undoNote?: string | null | undefined;
   onCreate: () => void;
   onRelink: () => void;
   onUndo: () => void;
@@ -200,7 +202,7 @@ export function LinkedCreateView(p: LinkedViewProps) {
     </Button>
   );
   const undo = (
-    <Button size="sm" disabled={busy} onClick={p.onUndo}>
+    <Button size="sm" disabled={busy || !!p.undoNote} title={p.undoNote ?? undefined} onClick={p.onUndo}>
       Annuler
     </Button>
   );

@@ -15,7 +15,7 @@ import { RiskCell } from './RaidTreatments';
 
 export type RiskSheetProps = Pick<ItemFieldMarksContext, 'projectId' | 'item'> & NonNullable<ItemFieldMarksContext['sheet']>;
 
-export function RiskSheetTreatment({ projectId, item, method, items, writable, openItem }: RiskSheetProps) {
+export function RiskSheetTreatment({ projectId, item, method, items, writable, teamRights, openItem }: RiskSheetProps) {
   const def = method.definition;
   const state = useMemo(() => resolveRaidConfig(def), [def]);
   const types = useMemo(() => treatmentTypes(def, state), [def, state]);
@@ -28,7 +28,7 @@ export function RiskSheetTreatment({ projectId, item, method, items, writable, o
       <h3>Traitement</h3>
       {data.error && <ReadFailed what="le traitement du risque" error={data.error} onRetry={data.reload} stale={!!data.data} />}
       {treatments && (
-        <RiskCell ctx={{ method, project: { id: projectId }, openItem }} risk={item} t={treatments} types={types} writable={writable} />
+        <RiskCell ctx={{ method, project: { id: projectId, teamRights }, openItem }} risk={item} t={treatments} types={types} writable={writable} />
       )}
     </section>
   );
