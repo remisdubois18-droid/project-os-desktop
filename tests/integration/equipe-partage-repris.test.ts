@@ -49,3 +49,32 @@ for (const geste of ['à la corbeille', 'effacée', 'renommée puis à la corbei
     expect(await projets(bo)).toEqual(['Site refait']);
   }, 120_000);
 }
+
+it('un élément effacé pour de bon dans la copie, restauré par l’équipe, puis partagé avec moins de droits : son lien et la référence du planning reviennent avec lui', async () => {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo);
+  const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id;
+  const [a, b] = [await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Étude' }), await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Pose' })];
+  await ana.call('links.create', { projectId: projet, fromId: a.id, toId: b.id, kind: 'depends_on' });
+  await ana.call('baselines.capture', { projectId: projet, label: 'Départ' });
+  await ana.call('items.delete', { id: a.id, rev: ana.s.items.get(a.id).rev });
+  const memberId = (await membre(bo)).id;
+  await ana.call('team.shareProject', { projectId: projet, access: [{ memberId, access: { kind: 'owner' } }] });
+  await tour(ana, bo);
+  await ana.call('team.unshareProject', { projectId: projet });
+  await tour(ana, bo);
+
+  await bo.call('trash.purge', { projectId: projet, targets: [{ kind: 'item', id: a.id }] });
+  expect(bo.s.db.all('SELECT id FROM links')).toEqual([]);
+  await ana.call('items.restore', { id: a.id, rev: ana.s.items.get(a.id).rev });
+  const modification = (await ana.equipe()).profiles.find((p) => p.name === 'Modification')!.id;
+  await ana.call('team.shareProject', { projectId: projet, access: [{ memberId, access: { kind: 'profile', profileId: modification } }] });
+  for (let n = 0; n < 3; n++) await tour(ana, bo);
+
+  expect(await bo.fiches(projet)).toEqual(['Pose', 'Étude']);
+  for (const table of ['links', 'project_baselines']) {
+    const lignes = (o: Ordinateur) => o.s.db.all(`SELECT * FROM ${table} ORDER BY id`);
+    expect(lignes(ana)).toHaveLength(1);
+    expect(lignes(bo), table).toEqual(lignes(ana));
+  }
+}, 60_000);
