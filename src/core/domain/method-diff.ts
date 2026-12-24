@@ -202,6 +202,8 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     if (a.kind !== b.kind) d.push('genre de vue modifié');
     if (!same(a.typeKeys, b.typeKeys)) d.push('types d’éléments montrés modifiés');
     if (!same(a.columns, b.columns)) d.push('colonnes modifiées');
+    if (!same(a.showWhen, b.showWhen)) d.push('condition de la vue modifiée');
+    if (!same([a.sort, a.groupBy, a.hideClosed], [b.sort, b.groupBy, b.hideClosed])) d.push('tri ou regroupement de départ modifié');
     return d;
   });
 

@@ -104,18 +104,22 @@ export interface ReviewerFacts {
   givenByActorId: string | null;
 }
 
+/** D-610 : relecteur dont c'est le tour, dans un circuit « l'un après l'autre » ; `null` : tous ont donné leur visa. */
+export const whoseTurn = <R extends { verdict: VisaVerdict | null }>(reviewers: readonly R[]): R | null => reviewers.find((r) => r.verdict === null) ?? null;
+
 const ended = (circuit: CircuitFacts): ReviewRefusal | null =>
   circuit.state === 'open' ? null : refuse('IMMUTABLE', `Ce circuit de visa est ${circuit.state === 'closed' ? 'clos' : 'retiré'} : ses visas ne changent plus.`);
 
 /** Seule la personne qui a ouvert le circuit inscrit un visa reçu. */
 export const isOpener = (circuit: CircuitFacts, actorId: string): boolean => circuit.createdByActorId !== '' && circuit.createdByActorId === actorId;
 
-/** Inscrire un visa reçu. */
-export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string): ReviewCheck<null> {
+/** Inscrire un visa reçu. `waitsFor` (D-610) : nom du relecteur dont le visa doit venir d'abord ; `null` : aucun. */
+export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, waitsFor: string | null = null): ReviewCheck<null> {
   if (!isOpener(circuit, actorId)) return refuse('FORBIDDEN', 'Seule la personne qui a ouvert le circuit inscrit un visa reçu.');
   const over = ended(circuit);
   if (over) return over;
   if (reviewer.verdict !== null) return refuse('IMMUTABLE', `Le visa de ${reviewer.name} est déjà inscrit : pour le changer, utilisez « Changer ce visa » et dites la cause du changement.`);
+  if (waitsFor !== null) return refuse('VALIDATION', `Les relecteurs donnent leur visa l’un après l’autre : celui de ${waitsFor} vient d’abord.`);
   return PASS;
 }
 

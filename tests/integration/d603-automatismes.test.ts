@@ -104,11 +104,11 @@ describe('D-603 — automatismes d’un projet', () => {
     await vers(done.id, 'en_cours', 'terminee');
     await regle({ when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: 'Bientôt : {titre}' }] });
     await regle({ when: { kind: 'due', days: 1 }, then: [{ kind: 'remind', text: 'En retard : {titre}' }] });
-    expect(await app.call('flow.runDue')).toEqual({ done: 1, failed: 0 });
-    expect(await app.call('flow.runDue')).toEqual({ done: 0, failed: 0 });
+    expect(await app.call('flow.runDue')).toEqual({ done: 1, failed: 0, waiting: false });
+    expect(await app.call('flow.runDue')).toEqual({ done: 0, failed: 0, waiting: false });
     const cur = await app.call('items.get', { id: soon.id });
     await app.call('items.update', { id: soon.id, rev: cur.rev, fields: { echeance: addDays(today, 1) } });
-    expect(await app.call('flow.runDue')).toEqual({ done: 1, failed: 0 });
+    expect(await app.call('flow.runDue')).toEqual({ done: 1, failed: 0, waiting: false });
     expect((await etat()).runs.map((r) => r.itemTitle)).toEqual(['Bientôt', 'Bientôt']);
   });
 
@@ -174,7 +174,7 @@ describe('D-603 — automatismes d’un projet', () => {
     await action('Demain', { echeance: addDays(today, 1) });
     const projet = (await app.call('projects.list', {})).find((x) => x.id === p.id)!;
     await app.call('projects.close', { id: p.id, rev: projet.rev, kind: 'approved', comment: 'Terminé (essai).' });
-    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0 });
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0, waiting: false });
     const f = (await etat()).flows[0]!;
     await expect(app.call('flow.setEnabled', { projectId: p.id, id: f.id, rev: f.rev, enabled: false })).rejects.toThrow();
   });
@@ -183,7 +183,7 @@ describe('D-603 — automatismes d’un projet', () => {
     const { app, p, regle, action } = await monde();
     await regle({ when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: '{titre}' }] });
     await action('Demain', { echeance: addDays(today, 1) });
-    expect(await app.call('flow.runDue', {})).toEqual({ done: 1, failed: 0 });
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 1, failed: 0, waiting: false });
     const { tables } = collectProject(app.requireSession().db, app.modules, p.id);
     for (const name of ['flows', 'flow_runs', 'flow_due']) expect(tables.find((t) => t.name === name)?.rows, name).toHaveLength(1);
   });
@@ -196,7 +196,7 @@ describe('D-603 — automatismes d’un projet', () => {
     await app.call('flow.remove', { projectId: p.id, id: f.id, rev: f.rev });
     await app.call('flow.restore', { projectId: p.id, id: f.id });
     expect((await etat()).flows.map((x) => x.id)).toEqual([f.id]);
-    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0 });
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0, waiting: false });
     app.requireSession().db.run("UPDATE flows SET spec = replace(spec, '\"action\"', '\"disparu\"')");
     const casse = (await etat()).flows[0]!;
     expect(casse.problem).not.toBeNull();
@@ -211,9 +211,9 @@ describe('D-603 — automatismes d’un projet', () => {
     const enfant = await action('Enfant', { echeance: addDays(today, 1) }, { parentId: parent.id });
     app.requireSession().db.run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ echeance: addDays(today, 1), priorite: 12 }), parent.id);
     await expect(lire(parent.id)).rejects.toThrow();
-    expect(await app.call('flow.runDue', {})).toEqual({ done: 1, failed: 1 });
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 1, failed: 1, waiting: false });
     // L'échec n'est pas retenté le jour même.
-    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0 });
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0, waiting: false });
     await regle({ when: { kind: 'children' }, then: [{ kind: 'comment', text: 'Tout est fini' }] });
     expect((await vers(enfant.id, 'en_cours', 'terminee')).state).toBe('terminee');
     expect((await etat()).runs[0]).toMatchObject({ itemId: enfant.id, status: 'failed' });
@@ -225,7 +225,7 @@ describe('D-603 — automatismes d’un projet', () => {
     const s = app.requireSession();
     s.tx(() => { for (let i = 0; i < 1000; i += 1) s.items.create({ projectId: p.id, typeKey: 'action', title: `Action ${i}`, fields: { echeance: '2099-01-01' } }); });
     const lus = vi.spyOn(s.items, 'get');
-    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0 });
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0, waiting: false });
     expect(lus).not.toHaveBeenCalled();
   });
 

@@ -19,6 +19,7 @@ export const COPY_CANCEL = 'Annuler';
 export const COPY_PLACE = 'La copie se place juste à droite de la colonne.';
 export const COPY_LIMIT_KEPT = 'La limite de cartes de la colonne est copiée.';
 export const COPY_ARCHIVED_STAY = 'Les cartes archivées ne sont pas copiées.';
+export const COPY_CONDITION_IGNORED = 'La condition de la vue est ignorée : toutes les cartes de la colonne sont copiées.';
 export const COPY_FILTER_IGNORED = 'Le filtre est ignoré : toutes les cartes de la colonne sont copiées.';
 /** Dite seulement quand « avec ses cartes » est choisi : ce que T5 décide pour la copie d'une carte, ni plus ni moins. */
 export const COPY_CARDS_HELP = `Les cartes sont copiées une par une, dans l’ordre de la colonne, comme avec « Copier l’élément » (au plus ${COPY_MAX_CARDS} cartes). Si une copie échoue, les cartes déjà copiées restent. Cette copie ne s’annule pas d’un geste. ${COPY_HELP}`;

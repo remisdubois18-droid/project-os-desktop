@@ -41,7 +41,26 @@
 .team-rights { margin-top: var(--space-3); display: grid; gap: var(--space-2); }
 .team-rights-row { display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: center; gap: var(--space-3); }
 
-.team-field-label { font-weight: var(--weight-medium); }
+.team-review, .team-review-group { display: grid; gap: var(--space-3); }
+.team-review-item { margin-bottom: var(--space-4); }
+.team-review-group h2 { margin: var(--space-2) 0 0; }
+.team-review-card { display: grid; gap: var(--space-3); margin: 0; }
+.team-review-card :is(h3, p) { margin: 0; }
+.team-review-card h3 { overflow-wrap: anywhere; }
+.team-review-card h3 .link-button { color: var(--text); font: inherit; text-align: left; }
+.team-review-card h3 .link-button:hover { color: var(--primary); }
+.team-review-values { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.team-review-value { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); }
+.team-review-value > div { flex: 1; min-width: 12rem; }
+.team-review-text { max-height: 12rem; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; font-weight: var(--weight-medium); }
+.team-review-lines { display: grid; gap: var(--space-2); margin: 0; }
+.team-review-lines > div { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: var(--space-3); }
+.team-review-lines dt { color: var(--text-2); overflow-wrap: anywhere; }
+.team-review-lines dd { display: grid; margin: 0; }
+.team-review-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.team-place-kinds { display: grid; gap: var(--space-1); margin: 0 0 var(--space-3); padding: 0; border: 0; }
+.team-place-kinds legend { margin-bottom: var(--space-1); padding: 0; font-weight: var(--weight-medium); }
 .team-place { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-1) 0; }
 .team-path { overflow-wrap: anywhere; font-weight: var(--weight-medium); }
 .team-code { margin: 0 0 var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-2); font-size: var(--size-title); font-weight: var(--weight-strong); text-align: center; overflow-wrap: anywhere; user-select: all; }
@@ -49,4 +68,10 @@
 .team-check { display: flex; align-items: flex-start; gap: var(--space-2); margin: var(--space-3) 0; }
 .team-check-hint { display: block; }
 .team-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.team-here { color: var(--success); font-weight: var(--weight-medium); }
+.team-present { margin: 0 0 var(--space-3); }
+.team-presence-setting { display: grid; gap: var(--space-1); }
+.item-presence { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.item-presence p { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); }
+.item-presence p.is-editing { background: var(--warning-soft); }
 }

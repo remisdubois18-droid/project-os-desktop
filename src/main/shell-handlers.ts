@@ -342,6 +342,10 @@ export function createShellHandlers(
       if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
       return reminders.notifyPersonal(p.count);
     },
+    'shell.notifyForYou': (p) => {
+      if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
+      return reminders.notifyForYou(p.count);
+    },
     'shell.expectPersonal': (p) => {
       if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
       return reminders.expectPersonal(p.at);

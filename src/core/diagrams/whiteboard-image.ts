@@ -102,12 +102,13 @@ export type WhiteboardImageVerdict = ({ ok: true } & WhiteboardImageInfo) | { ok
 /** `input` : octets collés ou déposés, avant décodage ; `stored` : octets rangés (résultat du ré-encodage). */
 export type WhiteboardImageStage = 'input' | 'stored';
 
-const TOO_HEAVY = `l’image dépasse ${WHITEBOARD_IMAGE_LIMITS.maxBytes / 1024 / 1024} Mio.`;
+/** Bornes d'une image reçue ; une page Word (D-608), qui réduit l'image avant de la ranger, en reçoit de plus grandes. */
+export type ImageBounds = Record<'maxBytes' | 'maxSide' | 'maxPixels', number>;
+export const tooHeavyImage = (maxBytes: number): string => `l’image dépasse ${maxBytes / 1024 / 1024} Mio.`;
 const NOT_AN_IMAGE = 'seules les images PNG et JPEG sont reçues (type jugé par les octets du fichier).';
 
 /** Défaut des dimensions lues dans l'en-tête, ou `null`. */
-function sizeProblem(width: number, height: number): string | null {
-  const { maxSide, maxPixels } = WHITEBOARD_IMAGE_LIMITS;
+function sizeProblem(width: number, height: number, { maxSide, maxPixels }: ImageBounds): string | null {
   if (width < 1 || height < 1 || width > maxSide || height > maxSide || width * height > maxPixels) return `dimensions hors des bornes (${width} × ${height} ; ${maxSide} points de côté au plus).`;
   return null;
 }
@@ -135,7 +136,7 @@ function pngStoredHeaderProblem(bytes: Uint8Array): string | null {
   return null;
 }
 
-function pngVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): WhiteboardImageVerdict {
+function pngVerdict(bytes: Uint8Array, stage: WhiteboardImageStage, bounds: ImageBounds): WhiteboardImageVerdict {
   let read: { types: string[]; width: number; height: number };
   try {
     read = readPngChunks(bytes);
@@ -143,7 +144,7 @@ function pngVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): WhiteboardI
     // Phrase de `readPngChunks`, sans l'enveloppe de l'export PNG (« Image refusée : … Rien n'a été écrit. »).
     return { ok: false, problem: PosError.is(e) ? e.message.replace(/^Image refusée : /, '').replace(/ Rien n’a été écrit\.$/, '') : 'PNG illisible.' };
   }
-  const size = sizeProblem(read.width, read.height);
+  const size = sizeProblem(read.width, read.height, bounds);
   if (size) return { ok: false, problem: size };
   if (read.types.includes('acTL')) return { ok: false, problem: 'PNG animé non admis.' };
   if (!read.types.includes('IDAT')) return { ok: false, problem: 'PNG sans données d’image.' };
@@ -173,7 +174,7 @@ const hex = (marker: number) => `FF${marker.toString(16).toUpperCase().padStart(
  * suivant (`FF 00` et les reprises `RST0` à `RST7` admis) **sans décodage**, `EOI`, rien après. La trame est jugée dès
  * qu'elle est lue : des dimensions hors des bornes sont refusées sans que la suite soit parcourue.
  */
-function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): WhiteboardImageVerdict {
+function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage, bounds: ImageBounds): WhiteboardImageVerdict {
   const n = bytes.byteLength;
   const stored = stage === 'stored';
   let at = 2;
@@ -209,7 +210,7 @@ function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): Whiteboard
       if (length < 8 || length !== 8 + 3 * bytes[body + 5]!) return bad('JPEG mal formé (trame).');
       const height = (bytes[body + 1]! << 8) | bytes[body + 2]!;
       const width = (bytes[body + 3]! << 8) | bytes[body + 4]!;
-      const size = sizeProblem(width, height);
+      const size = sizeProblem(width, height, bounds);
       if (size) return bad(size);
       const components = bytes[body + 5]!;
       if (stored) {
@@ -324,10 +325,10 @@ export function stripJpegColorProfile(bytes: Uint8Array): Uint8Array {
  * Juge les octets d'une image : type (par les octets), dimensions de l'en-tête, ou la raison du refus (phrase en français,
  * sans préfixe : l'appelant dit « Collage refusé », « Dépôt refusé » ou nomme l'image).
  */
-export function inspectWhiteboardImage(bytes: Uint8Array, stage: WhiteboardImageStage): WhiteboardImageVerdict {
-  if (bytes.byteLength > WHITEBOARD_IMAGE_LIMITS.maxBytes) return { ok: false, problem: TOO_HEAVY };
-  if (bytes.byteLength >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return pngVerdict(bytes, stage);
-  if (bytes.byteLength >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return jpegVerdict(bytes, stage);
+export function inspectWhiteboardImage(bytes: Uint8Array, stage: WhiteboardImageStage, bounds: ImageBounds = WHITEBOARD_IMAGE_LIMITS): WhiteboardImageVerdict {
+  if (bytes.byteLength > bounds.maxBytes) return { ok: false, problem: tooHeavyImage(bounds.maxBytes) };
+  if (bytes.byteLength >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return pngVerdict(bytes, stage, bounds);
+  if (bytes.byteLength >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return jpegVerdict(bytes, stage, bounds);
   return { ok: false, problem: NOT_AN_IMAGE };
 }
 
@@ -367,7 +368,7 @@ export function whiteboardImageBase64Bytes(data: string): number {
  * zéro (un seul texte par suite d'octets). La longueur est jugée **avant** toute lecture du texte.
  */
 export function whiteboardImageBytes(data: string): { ok: true; bytes: Uint8Array } | { ok: false; problem: string } {
-  if (data.length > MAX_BASE64) return { ok: false, problem: TOO_HEAVY };
+  if (data.length > MAX_BASE64) return { ok: false, problem: tooHeavyImage(WHITEBOARD_IMAGE_LIMITS.maxBytes) };
   if (data.length % 4 !== 0 || !BASE64.test(data)) return { ok: false, problem: NOT_BASE64 };
   const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
   const bytes = new Uint8Array((data.length / 4) * 3 - padding);

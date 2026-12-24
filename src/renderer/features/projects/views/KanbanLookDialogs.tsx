@@ -25,6 +25,7 @@ export interface KanbanLookDialogsProps {
   show: ShowWindow;
   look: BoardLookState | null;
   display: BoardDisplay;
+  start: BoardDisplay;
   setDisplay: (next: BoardDisplay) => void;
   axes: readonly AxisChoice[];
   config: BoardViewConfig;
@@ -36,7 +37,7 @@ export interface KanbanLookDialogsProps {
   onMove: (item: Item, columnKey: string, at: 'top' | 'bottom') => void;
 }
 
-export function KanbanLookDialogs({ ctx, labels, scope, open, show, look, display, setDisplay, axes, config, onApplyView, flow, workflow, today, onOpenItem, onMove }: KanbanLookDialogsProps) {
+export function KanbanLookDialogs({ ctx, labels, scope, open, show, look, display, start, setDisplay, axes, config, onApplyView, flow, workflow, today, onOpenItem, onMove }: KanbanLookDialogsProps) {
   const toast = useToast();
   const { projectId, view, def, items, columns, moveLocked } = scope;
   const canPilot = projectWritable(ctx.project, 'pilotage');
@@ -51,6 +52,7 @@ export function KanbanLookDialogs({ ctx, labels, scope, open, show, look, displa
           viewKey={view.key}
           display={display}
           onChange={setDisplay}
+          start={start}
           axes={axes}
           fields={extraFieldChoices(def, view.typeKeys)}
           sums={sumChoices(def, view.typeKeys)}

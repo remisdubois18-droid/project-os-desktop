@@ -37,6 +37,8 @@ export interface ActivityLoad {
   /** Plus grand numéro d'ordre lu (ce que « Tout marquer comme vu » pose). */
   lastSeq: number | null;
   skipped: ActivitySkipped;
+  /** Dans une équipe (D-540), les gestes des collègues arrivent d'eux-mêmes. */
+  team?: boolean;
 }
 
 const generations = loadGenerations();
@@ -73,6 +75,9 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   });
   ensureLatest(isLatest);
 
+  const team = await call('team.presence').catch(() => null);
+  ensureLatest(isLatest);
+
   const skipped: ActivitySkipped = { failed: 0 };
   const list: ProjectSummary[] = await call('projects.list', { status: ['active'] });
   ensureLatest(isLatest);
@@ -92,8 +97,8 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   }
   ensureLatest(isLatest);
   const since = new Date(now.getTime() - ACTIVITY_DAYS * 86_400_000).toISOString();
-  const result = computeForYou(inputs, { actorId: profile.id, name: meName }, people, { since });
+  const result = computeForYou(inputs, { actorId: profile.id, name: meName, ownMarks: team?.ownMarks ?? [] }, people, { since });
   let lastSeq: number | null = null;
   for (const p of inputs) for (const e of p.events) lastSeq = lastSeq === null ? e.seq : Math.max(lastSeq, e.seq);
-  return { identified: true, result, mark: seen.seq, markAvailable: !seenFailed, ...(seenFailed ? { seenFailed } : {}), lastSeq, skipped };
+  return { identified: true, result, mark: seen.seq, markAvailable: !seenFailed, ...(seenFailed ? { seenFailed } : {}), lastSeq, skipped, team: team?.team ?? false };
 }
