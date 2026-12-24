@@ -38,6 +38,8 @@ export interface LookedPlace {
   real: string;
   /** Équipe qui s'en sert déjà ; `null` : aucune. */
   teamId: string | null;
+  /** Aucune équipe, et rien d'autre n'y est rangé. */
+  isBare: boolean;
 }
 
 /**
@@ -56,8 +58,7 @@ export function lookAtTeamPlace(chosen: string, workspaceDir: string, forTeam: s
     if (seen.inAnyWorkspace || relationOf(seen.real, realPathOf(workspaceDir)) !== 'apart') throw teamFolderRefusal('inWorkspace');
     const refusal = await ask(folder, 'writable', { folder });
     if (refusal !== null) throw teamFolderRefusal(WHY[refusal]);
-    const { teamId } = await ask(folder, 'openTeamFolder', { folder, create: forTeam });
-    return { folder, real: seen.real, teamId };
+    return { folder, real: seen.real, ...(await ask(folder, 'openTeamFolder', { folder, create: forTeam })) };
   });
 }
 const WHY: Record<FolderRefusal, TeamFolderCause> = { notAFolder: 'gone', absent: 'gone', silent: 'noAnswer', full: 'full', noRight: 'noWrite' };

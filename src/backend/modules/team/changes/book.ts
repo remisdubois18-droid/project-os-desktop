@@ -7,18 +7,19 @@
  */
 import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamHead, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamHead, type TeamHeader, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeal, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
 import { boundedHeads } from '../../../../core/team/devices';
+import type { OpRef } from '../../../../core/team/merge';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { closeContent, contentName, notePlace, openContent, openNote } from '../keys/content';
-import { isSignedBy, openOp, readEnvelope, sealDigest, sealOp, type ReadEnvelope } from '../keys/envelope';
+import { closeAgain, isSignedBy, openOp, readEnvelope, sealDigest, sealOp, type ReadEnvelope } from '../keys/envelope';
 import type { DeviceIdentity } from '../keys/identity';
 import { scopesOf, type Keyring, type PendingAct, type ScopeKey } from '../keys/scope-keys';
 import type { TeamLog } from '../members/ports';
 import type { TeamMembers } from '../members/service';
 import { isOneDevice } from '../transport/folder/causes';
-import type { InBase, OutgoingLots, OwnLots, TeamLedger } from '../transport/ledger';
+import type { InBase, MissingLots, OutgoingLots, OwnLots, TeamLedger } from '../transport/ledger';
 import { Chain, type Link } from './chain';
 import type { AsideOp, TeamChanges, Unsealed } from './engine';
 import { timeScopeOf } from './time-scope';
@@ -26,6 +27,8 @@ import { timeScopeOf } from './time-scope';
 const TEAM = 'team';
 const TEAM_SCOPE: TeamScope = { kind: 'team' };
 const RUN_BYTES = 32 * 1024 * 1024;
+/** Lots rendus d'un coup : l'écran reste disponible, même quand il faut les refermer (`lotsOf`). */
+const RUN_LOTS = 200;
 /** `heldMs` : temps laissé à un envoi annoncé, le temps qu'un dossier synchronisé l'apporte. `textsMs` : entre deux contrôles des textes longs déposés. */
 export const BOOK_TIMES = { heldMs: 3_600_000, textsMs: 10 * 60_000, versionsMs: 5 * 60_000 };
 /** Textes relus à chaque contrôle. */
@@ -62,6 +65,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   private readonly ready = new Map<string, number>();
   /** Contenus déjà déposés depuis l'ouverture. */
   private readonly placed = new Set<string>();
+  /** Lots dont le contenu a été effacé pour de bon : aucune place ne peut les ravoir. */
+  private readonly erased = new Set<string>();
   /** Portées où le dossier a, sous l'identité d'ici, des lots que cet ordinateur n'a pas faits : rien n'y part, le reste continue. */
   private readonly foreign = new Set<string>();
   /** Portées et leurs lecteurs, d'après le dernier état vu. */
@@ -356,26 +361,79 @@ export class TeamBook implements TeamLedger, TeamLog {
   private lotsToSend(scopes: readonly string[]): OutgoingLots[] {
     return scopes.flatMap((scope) => {
       if (this.foreign.has(scope)) return [];
-      const upTo = this.ready.get(scope) ?? 0;
-      const lots: { seq: number; bytes: Buffer }[] = [];
-      let size = 0;
-      for (const { seq, envelope } of this.changes.envelopes(scope, this.sent(scope) + 1, 500)) {
-        const bytes = Buffer.from(envelope, 'utf8');
-        if (seq > upTo || (lots.length > 0 && (size + bytes.length > RUN_BYTES || seq !== lots.at(-1)!.seq + 1))) break;
-        lots.push({ seq, bytes });
-        size += bytes.length;
-      }
-      return lots.length === 0 ? [] : [{ scope, from: lots[0]!.seq, envelopes: lots.map((l) => l.bytes) }];
+      const next = this.sent(scope) + 1;
+      const lots = this.runOf(scope, this.deviceId(), next, this.ready.get(scope) ?? 0);
+      return lots.length === 0 ? [] : [{ scope, from: lots[0]!.seq, envelopes: lots.map((l) => l.bytes), afterErased: lots[0]!.seq > next }];
     });
+  }
+  /** Première suite sans trou des lots d'un ordinateur, le sien compris, entre ces deux numéros. */
+  private runOf(scope: string, deviceId: string, from: number, upTo: number): { seq: number; bytes: Buffer }[] {
+    const lots: { seq: number; bytes: Buffer }[] = [];
+    let size = 0;
+    for (const lot of this.lotsOf(scope, deviceId, from)) {
+      if (lot.seq > upTo || (lots.length > 0 && (size + lot.bytes.length > RUN_BYTES || lots.length >= RUN_LOTS || lot.seq !== lots.at(-1)!.seq + 1))) break;
+      lots.push(lot);
+      size += lot.bytes.length;
+    }
+    return lots;
+  }
+  /** Octets exacts des lots gardés ici, dans l'ordre. D'un lot reçu, ou rangé par le ménage, ne reste que le scellé : le registre rend le contenu, s'il l'a encore. */
+  private *lotsOf(scope: string, deviceId: string, from: number): Generator<{ seq: number; bytes: Buffer }> {
+    for (let next = from; ; ) {
+      const kept = this.chain.kept(scope, deviceId, next, RUN_LOTS);
+      for (const { seq, sha256, text, isWhole } of kept) {
+        if (this.erased.has(sha256)) continue;
+        const bytes = isWhole ? Buffer.from(text, 'utf8') : this.closeAgain(scope, { deviceId, seq }, JSON.parse(text) as TeamSeal, sha256);
+        if (bytes) yield { seq, bytes };
+        // Contrôlé sans être lu, ou sa clé manque : rien ne dit qu'il est effacé.
+        else if (!this.erased.has(sha256)) return;
+      }
+      if (kept.length < RUN_LOTS) return;
+      next = kept.at(-1)!.seq + 1;
+    }
+  }
+  private closeAgain(scope: string, ref: OpRef, seal: TeamSeal, sha256: string): Buffer | null {
+    const key = this.ring()?.get(seal.header.scope, seal.header.keyId);
+    const op = this.changes.contentOf(scope, ref);
+    if (!key || !op) return null;
+    const bytes = closeAgain(seal, op, key, sha256);
+    if (!bytes) this.erased.add(sha256);
+    return bytes;
+  }
+  /** En-tête d'un lot gardé ici ; `null` : aucun sous ce numéro. */
+  private headerOf(scope: string, deviceId: string, seq: number): TeamHeader | null {
+    const [lot] = this.chain.kept(scope, deviceId, seq, 1);
+    return lot?.seq === seq ? (JSON.parse(lot.text) as TeamSeal).header : null;
   }
   deposited(scope: string, last: number): void {
     if (last > this.sent(scope)) this.setSent(scope, last);
   }
   rewind(scope: string, last: number): void {
     this.setSent(scope, last);
-    // Le dossier a pu perdre les contenus avec les lots.
+    // Le dossier a pu perdre les contenus avec les lots, ceux des autres aussi.
     this.ready.set(scope, last);
     this.placed.clear();
+    this.textsAt = -Infinity;
+  }
+
+  missing(heads: readonly TeamHead[]): MissingLots[] {
+    const state = this.membership.state();
+    if (!state || this.halted || !this.isIn()) return [];
+    const there = new Map(heads.map((h) => [`${h.scope} ${h.deviceId}`, h]));
+    const devices = new Map(state.listDevices().map((d) => [d.device.id, d]));
+    return this.changes.register.scopes().filter(({ key }) => this.roleIn(state, key) === 'read').flatMap(({ key: scope }) =>
+      Object.entries(this.chain.heads(scope)).flatMap(([deviceId, { seq }]) => {
+        const known = devices.get(deviceId);
+        const head = there.get(`${scope} ${deviceId}`);
+        if (!known || deviceId === this.deviceId() || (head?.seq ?? 0) >= seq) return [];
+        // Une autre version de cet ordinateur : la suite d'ici ne s'y raccorde pas.
+        if (head && this.chain.digest(scope, deviceId, head.seq) !== head.sha256) return [];
+        return [{ scope, deviceId, signKey: known.device.signKey, from: (head?.seq ?? 0) + 1, isGone: known.removed || this.hooks.isMine(deviceId) }];
+      }));
+  }
+  relay({ scope, deviceId, from }: MissingLots): readonly Uint8Array[] {
+    const lots = this.runOf(scope, deviceId, from, Infinity);
+    return lots[0]?.seq === from ? lots.map((l) => l.bytes) : [];
   }
 
   compare(scope: string, from: number, envelopes: readonly Uint8Array[]): 'same' | 'forked' | 'foreign' {
@@ -411,8 +469,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     const state = this.membership.state();
     const own = this.s.db.all<{ scope: string; open: number; n: number }>(
       `SELECT o.scope, s.closed_at IS NULL AS open, count(*) AS n FROM team_ops o JOIN team_scopes s ON s.scope = o.scope LEFT JOIN team_sent d ON d.scope = o.scope
-       WHERE o.device_id = ? AND o.seq > coalesce(d.seq, 0) AND (s.closed_at IS NULL OR o.sha256 IS NOT NULL) GROUP BY o.scope`,
+       WHERE o.device_id = ? AND o.seq > coalesce(d.seq, 0) AND (s.closed_at IS NULL OR o.sha256 IS NOT NULL) AND coalesce(o.sha256, '') NOT IN (SELECT value FROM json_each(?)) GROUP BY o.scope`,
       this.deviceId(),
+      JSON.stringify([...this.erased]),
     );
     // Un projet fermé à la personne : ce qu'elle y avait écrit ne partira plus.
     return own.filter((x) => x.scope === TEAM || (!this.isRenewing() && (x.open === 0 || this.roleIn(state, x.scope) === 'read'))).reduce((n, x) => n + x.n, 0);
@@ -428,10 +487,10 @@ export class TeamBook implements TeamLedger, TeamLog {
         for (const cell of JSON.parse(cells) as TeamCell[]) {
           if (!('large' in cell)) continue;
           const content = await local(() => {
-            const read = readEnvelope(Buffer.from(this.changes.envelopes(scope, at, 1)[0]?.envelope ?? ''));
-            const key = read && this.ring()?.get(read.envelope.header.scope, read.envelope.header.keyId);
-            if (!read || !key) return null;
-            const place = { teamId: read.envelope.header.teamId, scope: read.envelope.header.scope, sha256: cell.large };
+            const header = this.headerOf(scope, this.deviceId(), at);
+            const key = header && this.ring()?.get(header.scope, header.keyId);
+            if (!header || !key) return null;
+            const place = { teamId: header.teamId, scope: header.scope, sha256: cell.large };
             const name = contentName(place, key);
             return this.placed.has(name) ? { name, bytes: null } : { name, bytes: closeContent(place, key, Buffer.from(this.changes.register.text(cell.large), 'utf8')) };
           });
@@ -667,9 +726,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     for (const missing of await local(() => this.changes.missingTexts())) {
       const { scope, deviceId, seq } = missing;
       const wanted = await local(() => {
-        const text = this.chain.seal(scope, deviceId, seq);
-        const own = deviceId === this.deviceId() ? readEnvelope(Buffer.from(this.changes.envelopes(scope, seq, 1)[0]?.envelope ?? ''))?.seal : null;
-        const header = (text === null ? own : (JSON.parse(text) as ReadEnvelope['seal']))?.header;
+        const header = this.headerOf(scope, deviceId, seq);
         const key = header && this.ring()?.get(header.scope, header.keyId);
         return header && key ? { place: { teamId: header.teamId, scope: header.scope, sha256: missing.sha256 }, key } : null;
       });
