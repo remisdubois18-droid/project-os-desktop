@@ -6,9 +6,9 @@
  * Avant toute écriture : source lue (lectures seulement : le projet source n'est jamais touché), refus de la source (`sourceRefusal`), plan vérifié en entier (`planProjectCopy`).
  *
  * Ordre d'écriture : (1) `projects.create` (nom, description, champs de la fiche, **sans code**, même méthode **et même version**) ; (2) fin prévue des étapes (`phases.plan`) ; (3) étiquettes (`label.create`) ; (4) éléments, **parents d'abord** : `items.create`
- * (type, titre, champs, étape, document attendu, `parentId` **neuf**), contrainte de date et date limite (`items.setScheduling`, D-555, **avant** ses
- * sous-éléments : une tâche parente refuse une contrainte), étiquettes posées par leur nom (`label.attach`), listes à cocher décochées
- * (`checklist.addList`, `checklist.add`) ; (5) champs `reference` vers un élément copié plus bas (`items.get` puis `items.update`) ; (6) dépendances
+ * (type, titre, champs, étape, document attendu, `parentId` **neuf**), contrainte et date limite (`items.setScheduling`, avant tout sous-élément : une tâche
+ * parente refuse une contrainte), couverture d'une couleur (`board.setCover`), étiquettes posées par leur nom (`label.attach`), listes à cocher décochées
+ * (`checklist.addList`, `checklist.add`, `checklist.setDetails`) ; (5) champs `reference` vers un élément copié plus bas (`items.get` puis `items.update`) ; (6) dépendances
  * internes (`links.create`, `depends_on`, type et décalage de GANTT-LIENS).
  *
  * **En entier ou pas du tout** (audit du 2026-12-11, DATA-01, D-314) : l'écran passe `atomic` (lot de l'écran) ; un échec, un refus, un arrêt ou
@@ -16,12 +16,12 @@
  * Ne lève jamais : tout est dans le résultat.
  */
 import type { Atomic } from '../../../api/atomic';
-import type { BoardArchiveState } from '../../../../core/contracts/api/boards';
+import type { BoardArchiveState, BoardLookState } from '../../../../core/contracts/api/boards';
 import type { Checklist, ChecklistCounts } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { Item, Link, PhaseOverview, Project, ProjectDetail } from '../../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../../core/contracts/method';
-import type { CopyList } from '../../../../core/domain/card-copy';
+import type { DetailedCopyList } from '../../../../core/domain/card-copy';
 import { findWorkflow } from '../../../../core/domain/method-model';
 import {
   isLentToHere, planProjectCopy, sourceRefusal, type DateChoice, type ProjectCopyInput, type ProjectCopyPlan, type PlanSkipped,
@@ -177,6 +177,10 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
         await writeScheduling(call, made.id, item.scheduling);
         result.schedulingDone += 1;
       }
+      if (item.coverColor !== undefined) {
+        check();
+        await call('board.setCover', { itemId: made.id, cover: { color: item.coverColor } });
+      }
       for (const name of item.labelNames) {
         check();
         const labelId = labelIds.get(name);
@@ -187,9 +191,13 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
         check();
         const after = (await call('checklist.addList', { itemId: made.id, title: list.title })) as Checklist;
         const listId = after.lists[after.lists.length - 1]!.id;
-        for (const text of list.entries) {
+        for (const [n, text] of list.entries.entries()) {
           check();
-          await call('checklist.add', { itemId: made.id, text, listId });
+          const now = (await call('checklist.add', { itemId: made.id, text, listId })) as Checklist;
+          const detail = list.details?.[n];
+          if (!detail || (detail.assignee === null && detail.dueOn === null)) continue;
+          const added = now.lists.find((l) => l.id === listId)!.entries.reduce((a, b) => (b.position > a.position ? b : a));
+          await call('checklist.setDetails', { id: added.id, assignee: detail.assignee, dueOn: detail.dueOn });
         }
       }
       result.itemsDone += 1;
@@ -249,7 +257,11 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
   // Cartes archivées (T4a, tout le projet, sans tableau annoncé) : écartées du plan comme en T9. Une copie partielle refuse cette lecture ; elle est
   // de toute façon refusée comme source (`sourceRefusal`) : on ne la lit pas.
   const archived = detail.project.copy === true ? [] : ((await call('board.getArchive', { projectId: sourceId })) as BoardArchiveState).cards;
-  const listsOf = new Map<string, CopyList[]>();
+  // Couvertures (D-552) : lues par un tableau de la méthode, pour tout le projet ; une image suit sa pièce jointe, qui n'est pas copiée.
+  const boardKey = def.views.find((v) => v.kind === 'kanban')?.key;
+  const covers = detail.project.copy === true || boardKey === undefined ? [] : ((await call('board.getLook', { projectId: sourceId, viewKey: boardKey })) as BoardLookState).covers;
+  const colorOf = new Map(covers.flatMap((c) => ('color' in c ? [[c.itemId, c.color] as const] : [])));
+  const listsOf = new Map<string, DetailedCopyList[]>();
   const live = items.filter((i) => i.deletedAt === null);
   if (live.length > 0) {
     const counts = (await call('checklist.counts', { projectId: sourceId })) as ChecklistCounts;
@@ -258,7 +270,10 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
       const type = def.objectTypes.find((t) => t.key === item.typeKey);
       if (!type?.traits.includes('action')) continue;
       const list = (await call('checklist.list', { itemId: item.id })) as Checklist;
-      listsOf.set(item.id, [...list.lists].sort((a, b) => a.position - b.position).map((l) => ({ title: l.title, entries: [...l.entries].sort((a, b) => a.position - b.position).map((e) => e.text) })));
+      listsOf.set(item.id, [...list.lists].sort((a, b) => a.position - b.position).map((l) => {
+        const entries = [...l.entries].sort((a, b) => a.position - b.position);
+        return { title: l.title, entries: entries.map((e) => e.text), details: entries.map((e) => ({ assignee: e.assignee, dueOn: e.dueOn })) };
+      }));
     }
   }
   return {
@@ -282,6 +297,7 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
         ...(i.methodElement !== undefined ? { methodElement: i.methodElement } : {}),
         ...(i.parentId !== undefined ? { parentId: i.parentId } : {}),
         scheduling: schedulingOf(i),
+        coverColor: colorOf.get(i.id),
       })),
       labels: labels.labels,
       assignments: labels.assignments,

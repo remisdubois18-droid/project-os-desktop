@@ -25,7 +25,7 @@ export const PROJECT_COPY_DATES_KEEP = 'Garder les dates';
 export const PROJECT_COPY_DATES_SHIFT = 'Décaler les dates de';
 export const PROJECT_COPY_DATES_DAYS = 'jours du calendrier';
 export const PROJECT_COPY_DATES_CLEAR = 'Vider les dates';
-export const PROJECT_COPY_DATES_HELP = `Le choix s’applique aux dates des éléments, à leurs contraintes de date et dates limites, et aux fins prévues des étapes. La fiche du projet garde ses dates. Le décalage compte les jours du calendrier (de −${PROJECT_COPY_SHIFT_MAX} à ${PROJECT_COPY_SHIFT_MAX}), pas les jours de travail. Une date obligatoire n’est jamais vidée.`;
+export const PROJECT_COPY_DATES_HELP = `Le choix s’applique aux dates des éléments, à leurs contraintes de date et dates limites, aux échéances des cases et aux fins prévues des étapes. La fiche du projet garde ses dates. Le décalage compte les jours du calendrier (de −${PROJECT_COPY_SHIFT_MAX} à ${PROJECT_COPY_SHIFT_MAX}), pas les jours de travail. Une date obligatoire n’est jamais vidée.`;
 export const PROJECT_COPY_SUBMIT = 'Dupliquer';
 export const PROJECT_COPY_CANCEL = 'Annuler';
 export const PROJECT_COPY_STOP = 'Arrêter';
@@ -36,7 +36,9 @@ export const PROJECT_COPY_LOADING = 'Lecture du projet…';
 /** Ce qui est copié, dit avant le clic. */
 export const PROJECT_COPY_COPIED: readonly string[] = [
   'La même méthode, dans la même version ; la fiche du projet et sa description (sans le code).',
-  'Les éléments des types cochés : titre, informations saisies, étape, étiquettes, listes à cocher (cases décochées).',
+  'Les éléments des types cochés : titre, informations saisies, étape, étiquettes et couleur de couverture.',
+  'Les listes à cocher : cases décochées, avec leur responsable et leur échéance.',
+  'Les lignes de budget et les documents sont des éléments : leur fiche se duplique si leur type est coché, avec les montants saisis.',
   'Les étiquettes posées sur un élément dupliqué ; les autres étiquettes du projet ne sont pas recréées.',
   'Les contraintes de date et les dates limites des éléments. « Le plus tard possible » est gardé, même si vous videz les dates.',
   'Le rangement des éléments (parent) et les dépendances entre eux, avec leur type et leur décalage.',
@@ -45,18 +47,20 @@ export const PROJECT_COPY_COPIED: readonly string[] = [
 
 /** Ce qui n'est jamais copié, dit avant le clic. */
 export const PROJECT_COPY_NEVER: readonly string[] = [
-  'Les statuts : chaque élément part au statut de départ.',
-  'L’historique, les commentaires, les pièces jointes, les documents et leurs versions.',
-  'Les réunions, les décisions de jalon et les références (lignes de base).',
-  'Le budget, les temps passés, les automatisations et les répétitions.',
-  'Les personnes qui tiennent les rôles du projet.',
-  'Les tableaux ajoutés au projet.',
-  'Les colonnes propres du tableau : le projet neuf a les colonnes de départ.',
-  'Les dépendances vers un autre projet.',
+  'Les statuts et l’avancement réel : chaque élément part au statut de départ.',
+  'L’historique, les commentaires, les pièces jointes et les couvertures tirées d’une image.',
+  'Les fichiers des documents, leurs versions, leurs dossiers et leurs visas.',
+  'Les réunions, les décisions de jalon, les références (lignes de base), les points d’avancement et les sondages.',
+  'Les temps passés, les affectations de personnes et les personnes qui tiennent les rôles du projet.',
+  'Les boutons, les répétitions, les automatismes et les rappels.',
+  'Les tableaux ajoutés au projet, les modèles de carte et les affichages gardés.',
+  'Les réglages du tableau (colonnes, couleurs, consignes, limites) : le projet neuf a les colonnes de départ.',
+  'Les dépendances vers un autre projet et les liens d’un autre genre.',
   'Les cartes archivées du tableau.',
 ];
 
-export const PROJECT_COPY_PARTIAL_PROMISE = 'La duplication n’est pas d’un seul tenant : si elle s’arrête, le projet neuf reste en partie créé, vous l’ouvrez pour le compléter ou le supprimer. Le projet d’origine n’est jamais modifié.';
+/** La copie passe par le lot de l'écran (D-314) : jamais un projet à moitié fait. */
+export const PROJECT_COPY_ALL_OR_NOTHING = 'Tout ou rien : si la duplication s’arrête avant la fin, rien n’est créé. Le projet d’origine n’est jamais modifié.';
 
 export const PROJECT_COPY_STEP: Record<ProjectCopyStage, string> = {
   project: 'Duplication en cours : création du projet',
