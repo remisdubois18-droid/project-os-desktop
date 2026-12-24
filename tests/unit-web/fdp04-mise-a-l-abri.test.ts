@@ -420,6 +420,16 @@ describe('même valeur tapée à deux endroits : seule celle qui est partie est 
     expect(l.typedIn((k) => k === limit, [])).toBe(true);
   });
 
+  it('choix fait dans une fenêtre de confirmation : il ne retient pas pour lui seul les textes de la fenêtre d’en dessous', () => {
+    const l = new TypingLedger();
+    type(l, new FakeField('Première écriture', '', 'text', true), 'Paul');
+    type(l, new FakeField('Seconde écriture', '', 'text', true), 'Claire');
+    const radio = type(l, new FakeField('Écriture gardée', '', 'choice', true), 'Paul');
+    const near = (keys: readonly object[]) => (keys.includes(radio) ? [radio] : keys);
+    l.passed({ params: { keep: 'Paul', absorb: 'Claire' }, at: nextRank(), near });
+    expect(l.typedIn(() => true, [])).toBe(false);
+  });
+
   it('identifiants, révision et rang ne sont pas des valeurs tapées ; une quantité, si', () => {
     const l = new TypingLedger();
     const f = type(l, new FakeField('Répéter tous les', '1', 'text', true), '3');

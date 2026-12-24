@@ -211,8 +211,10 @@ export class TypingLedger {
       if (from.own && e.field.saving() === null) return false;
       return [...e.pieces, e.last].some((text) => holds(e, text));
     });
-    const near = from.near && new Set(from.near(hits.map(([key]) => key)));
-    return hits.filter(([key]) => !near || near.has(key)).map(([, e]) => e);
+    // Un texte seul est départagé : un choix de même valeur, dans une fenêtre de confirmation, reprend souvent un texte tapé en dessous.
+    const typed = (e: Entry): boolean => e.field.kind !== 'choice';
+    const near = from.near && new Set(from.near(hits.filter(([, e]) => typed(e)).map(([key]) => key)));
+    return hits.filter(([key, e]) => !near || !typed(e) || near.has(key)).map(([, e]) => e);
   }
 
   /** Envoi réussi, quel qu'il soit : pour la question posée à la fermeture d'une fenêtre (`typedIn`), pas pour la mise à l'abri. */
