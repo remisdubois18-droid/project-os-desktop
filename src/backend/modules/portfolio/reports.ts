@@ -156,7 +156,9 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
 }
 
 export function computeReport(s: WorkspaceSession, svc: PortfolioService, p: { today: string; definition: ReportDefinition; reading: ReportReading[] }): ReportRun {
-  return runReport(reportFacts(s, svc, p.today, p.definition.includeClosed), p.definition, p.reading);
+  const run = runReport(reportFacts(s, svc, p.today, p.definition.includeClosed), p.definition, p.reading);
+  const { unreadable } = svc.overview(p.today, p.definition.includeClosed);
+  return unreadable && p.definition.widgets.some((w) => w.source !== 'requests') ? { ...run, unreadable } : run;
 }
 
 export function computeReportRows(s: WorkspaceSession, svc: PortfolioService, p: { today: string; definition: ReportDefinition; reading: ReportReading[]; widgetId: string; group?: string | undefined; split?: string | undefined }): ReportRows {

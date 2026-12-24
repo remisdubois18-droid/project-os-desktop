@@ -258,9 +258,9 @@ export class ReportService {
 
   /* ------------------------------------------------------------------ lectures des éléments */
 
-  /** Éléments du projet (`items.list`) : ceux qui ont été supprimés depuis un point n’y sont plus. */
-  private async liveIds(projectId: string): Promise<Set<string>> {
-    return new Set((await this.app.call('items.list', { projectId })).map((i) => i.id));
+  /** Éléments du projet hors corbeille, lus en base : une fiche qui ne se lit plus existe toujours, un point déjà enregistré la garde. */
+  private liveIds(projectId: string): Set<string> {
+    return new Set(this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId).map((r) => r.id));
   }
 
   /* ------------------------------------------------------------------ lignes */
@@ -277,7 +277,7 @@ export class ReportService {
   }
 
   private async full(r: Row): Promise<ProgressReport> {
-    const readable = await this.liveIds(r.project_id);
+    const readable = this.liveIds(r.project_id);
     return {
       ...toSummary(r),
       snapshot: readableSnapshot(storedSnapshot(r).items, readable),
@@ -347,7 +347,7 @@ export class ReportService {
     this.s.projects.get(projectId);
     const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? AND deleted_at IS NULL ${ORDER} LIMIT 1`, projectId);
     if (!r) return null;
-    return { report: toSummary(r), context: this.contextOf(r, sections, await this.liveIds(projectId)) };
+    return { report: toSummary(r), context: this.contextOf(r, sections, this.liveIds(projectId)) };
   }
 
   /**
@@ -458,7 +458,7 @@ export class ReportService {
     const r = this.row(reportId);
     if (r.project_id !== projectId) throw new PosError('NOT_FOUND', 'Ce point d’avancement n’existe pas dans ce projet.', { id: reportId });
     const project = this.s.projects.get(r.project_id);
-    const readable = await this.liveIds(project.id);
+    const readable = this.liveIds(project.id);
     const frozen = this.frozenFor(r, readable, sections);
     const snapshot = readableSnapshot(storedSnapshot(r).items, readable);
     const team = await this.teamCalendar(project.id);
