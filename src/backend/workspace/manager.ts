@@ -295,6 +295,7 @@ export class WorkspaceManager {
         gestures: new Map(this.opts.modules.flatMap((m) => Object.entries(m.itemGestures ?? {}))),
       },
       projectCreateHooks: new Map(this.opts.modules.flatMap((m) => (m.afterProjectCreate ? [[m.id, m.afterProjectCreate.bind(m)] as const] : []))),
+      projectMigrationHooks: new Map(this.opts.modules.flatMap((m) => (m.afterProjectMigrate ? [[m.id, m] as const] : []))),
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
     });
     session.methods.installBuiltins();
