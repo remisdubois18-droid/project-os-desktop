@@ -870,7 +870,7 @@ Ce que le bloc ne fait pas, et ses limites :
 - les **notes** ne se saisissent pas ici : une case qui en porte une le signale (✎), et vider cette case retire aussi sa note — le bloc le dit
   avant l’envoi ; pour écrire une note, passez par la rubrique « Temps » du projet ;
 - un temps saisi un jour non travaillé est accepté et signalé, comme dans l’onglet ;
-- une case tapée n’est gardée qu’**une fois enregistrée** : l’application vous prévient avant de changer de semaine ou de quitter « Mon travail » ;
+- les cases tapées attendent **Enregistrer la semaine** : si vous changez de semaine, quittez « Mon travail » ou fermez l’application avant, une question vous est posée ;
 - le bloc est placé **après les encarts** de « Mon travail » ; « Personnaliser » ne le déplace pas et ne le masque pas ; il se replie à chaque
   ouverture de l’écran. Il n’apparaît pas quand il n’a rien à montrer (aucun projet actif qui suive les temps, et aucun temps de la semaine) ;
 - les projets clôturés ou archivés n’y figurent pas ; une copie rendue non plus ; les projets dont la méthode ne configure pas la charge sont

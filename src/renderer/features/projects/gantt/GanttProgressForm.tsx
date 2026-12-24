@@ -4,6 +4,7 @@
  * jamais imposées (une date tapée n'est jamais remplacée) ; « Enregistrer » contrôle par le noyau (`readDraft`) et dit le refus au bon champ. L'écriture est faite par la vue.
  */
 import { useEffect, useRef, useState } from 'react';
+import { askLeaveForm, useDirtyGuard } from '../../../components/leave-guard';
 import * as M from './gantt-messages';
 import { completeDraft, readDraft, type ProgressDraft } from './gantt-progress';
 import type { ActualProgress } from '../../../../core/domain/actual-progress';
@@ -20,10 +21,17 @@ export function GanttProgressForm(props: {
   testPrefix?: string;
 }) {
   const tp = props.testPrefix ?? 'gantt-progress';
-  const [draft, setDraft] = useState<ProgressDraft>(props.initial);
+  const [start] = useState<ProgressDraft>(props.initial);
+  const [draft, setDraft] = useState<ProgressDraft>(start);
   /** Dates remplies par la proposition (jamais tapées) : refaites à chaque changement du pourcentage, retirées si elles ne sont plus exigées. */
   const [auto, setAuto] = useState<ReadonlySet<'actualStart' | 'actualEnd'>>(new Set());
   const [error, setError] = useState<{ field: keyof ProgressDraft; message: string } | null>(null);
+  // La fiche s'enregistre seule, pas ce formulaire : une valeur tapée et pas envoyée est demandée avant de partir, Échap et « Fermer » compris.
+  const typed = (Object.keys(draft) as (keyof ProgressDraft)[]).some((k) => draft[k] !== start[k]);
+  useDirtyGuard(typed);
+  const leave = async () => {
+    if (!typed || (await askLeaveForm())) props.onClose();
+  };
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
   const change = (key: keyof ProgressDraft, value: string) => {
@@ -75,7 +83,7 @@ export function GanttProgressForm(props: {
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
-          props.onClose();
+          void leave();
         }
       }}
     >
@@ -85,7 +93,7 @@ export function GanttProgressForm(props: {
       <button type="submit" className="btn btn-secondary btn-sm" aria-disabled={props.busy || undefined} data-testid={`${tp}-submit`}>
         {M.PROGRESS_SUBMIT}
       </button>{' '}
-      <button type="button" className="btn btn-link btn-sm" onClick={props.onClose}>
+      <button type="button" className="btn btn-link btn-sm" onClick={() => void leave()}>
         {M.PROGRESS_CLOSE}
       </button>
       {error && (

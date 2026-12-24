@@ -330,6 +330,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
     <Modal
       title="Nouveau projet — éléments de départ"
       onClose={() => close(false)}
+      ownQuestion
       wide
       footer={
         <>
@@ -679,6 +680,7 @@ export function NewProjectWizard({
     <Modal
       title={`${fromRequest ? `Projet pour la demande ${fromRequest.ref}` : 'Nouveau projet'} — ${step === 1 ? 'choisir une méthode' : 'informations'}`}
       onClose={requestClose}
+      ownQuestion
       wide
       footer={
         step === 1 ? (
