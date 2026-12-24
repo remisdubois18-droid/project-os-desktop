@@ -52,6 +52,8 @@ export interface ActivityLine {
   by: string | null;
   /** Lignes d'un circuit de visa : version numérotée visée. */
   version?: number;
+  /** Visa reçu et inscrit par `by` : le relecteur qui l'a donné. Absent : `by` a donné le sien. */
+  receivedFrom?: string;
   /** Lignes « visa posé » et « visa changé » : le visa en place. */
   verdict?: VisaVerdict;
 }
@@ -87,7 +89,7 @@ interface CircuitState {
   version: number | null;
   ended: 'closed' | 'withdrawn' | null;
   /** Dernier visa d'un autre, par relecteur (identifiant écrit par une ancienne version, sinon nom). */
-  visas: Map<string, { event: HistoryEvent; kind: 'visa_given' | 'visa_changed'; verdict: VisaVerdict }>;
+  visas: Map<string, { event: HistoryEvent; kind: 'visa_given' | 'visa_changed'; verdict: VisaVerdict; receivedFrom?: string }>;
 }
 
 const REVIEW_KIND = 'document_review';
@@ -208,7 +210,7 @@ export function computeForYou(
           const reviewer = record(data.reviewer);
           const verdict = verdictOf(data.verdict);
           if (!reviewer || !verdict) continue;
-          if (c.openedByMe && !mine(e)) c.visas.set(str(reviewer.accountId) ?? `nom:${str(reviewer.name) ?? ''}`, { event: e, kind: e.action === 'docReview.visaChanged' ? 'visa_changed' : 'visa_given', verdict });
+          if (c.openedByMe && !mine(e)) c.visas.set(str(reviewer.accountId) ?? `nom:${str(reviewer.name) ?? ''}`, { event: e, kind: e.action === 'docReview.visaChanged' ? 'visa_changed' : 'visa_given', verdict, ...(data.inscribed === true ? { receivedFrom: str(reviewer.name) ?? 'une personne' } : {}) });
         }
         continue;
       }
@@ -236,7 +238,7 @@ export function computeForYou(
     }
 
     const since = opts.since;
-    const push = (kind: ActivityKind, key: string, itemId: string, e: HistoryEvent, more: Pick<ActivityLine, 'version' | 'verdict'> = {}) => {
+    const push = (kind: ActivityKind, key: string, itemId: string, e: HistoryEvent, more: Pick<ActivityLine, 'version' | 'verdict' | 'receivedFrom'> = {}) => {
       if (since !== undefined && e.at < since) return;
       const s = items.get(itemId)!;
       lines.push({ key, kind, projectId: project.id, projectName: project.name, ...withProjectCode(project), itemId, ref: s.ref, title: s.title, at: e.at, seq: e.seq, by: e.actorName, ...more });
@@ -251,7 +253,7 @@ export function computeForYou(
       if (items.get(c.itemId)!.deleted) continue;
       const version = c.version === null ? {} : { version: c.version };
       // Visas posés par d'autres sur ma demande ; un circuit retiré ne dit plus rien.
-      if (c.openedByMe && c.ended !== 'withdrawn') for (const [who, v] of c.visas) push(v.kind, `visa:${id}:${who}`, c.itemId, v.event, { ...version, verdict: v.verdict });
+      if (c.openedByMe && c.ended !== 'withdrawn') for (const [who, v] of c.visas) push(v.kind, `visa:${id}:${who}`, c.itemId, v.event, { ...version, verdict: v.verdict, ...(v.receivedFrom === undefined ? {} : { receivedFrom: v.receivedFrom }) });
     }
   }
   lines.sort((a, b) => b.seq - a.seq || a.key.localeCompare(b.key));

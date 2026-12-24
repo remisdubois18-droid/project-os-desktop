@@ -68,7 +68,7 @@ export interface DocReviewList {
   documentId: string;
   /** Tous les circuits du document, du plus récent au plus ancien. */
   circuits: DocReviewCircuit[];
-  /** D-535 : projet partagé, noms des membres qui y ont accès. Absent sinon. */
+  /** D-535 : projet partagé, noms des membres qui peuvent y donner leur visa. Absent sinon. */
   members?: string[];
 }
 

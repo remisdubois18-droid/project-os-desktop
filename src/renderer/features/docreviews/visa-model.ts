@@ -50,7 +50,7 @@ export const VISAS_REVIEWERS_FIXED = 'Les relecteurs sont nommés à l’ouvertu
 export type VisaAction = 'inscribe' | 'change' | 'give' | 'changeOwn';
 export const isOwnAction = (action: VisaAction): boolean => action === 'give' || action === 'changeOwn';
 export const isChangeAction = (action: VisaAction): boolean => action === 'change' || action === 'changeOwn';
-export const VISAS_TEAM_HINT = 'Un membre de l’équipe donne son visa lui-même : reprenez son nom exact. Pour une autre personne, vous inscrirez le visa reçu avec sa source.';
+export const VISAS_TEAM_HINT = 'Un membre de l’équipe donne son visa lui-même : reprenez son nom exact. S’il ne peut pas modifier les Documents, la personne responsable du projet l’inscrit. Pour une personne extérieure, vous inscrirez le visa reçu avec sa source.';
 
 export interface VisaDraft {
   verdict: VisaVerdict;
@@ -135,9 +135,9 @@ export function circuitStateText(c: DocReviewCircuit): string {
 }
 
 /** Ce que l'encart dit d'un relecteur. Un visa inscrit n'est jamais dit « posé par » le relecteur. */
-export function reviewerText(r: DocReviewReviewer, formatDate: (iso: string) => string): string {
+export function reviewerText(r: DocReviewReviewer, formatDate: (iso: string) => string, shared = false): string {
   if (r.verdict === null) return r.waitsFor ? `${r.name} : après le visa de ${r.waitsFor}` : `${r.name} : visa attendu`;
-  return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: r.givenAt ? formatDate(r.givenAt) : 'date inconnue' });
+  return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: r.givenAt ? formatDate(r.givenAt) : 'date inconnue', shared });
 }
 
 /**

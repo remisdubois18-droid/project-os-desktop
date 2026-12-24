@@ -213,6 +213,7 @@ it('un relecteur membre donne son visa, corrige celui inscrit pour lui, et perso
   // En Lecture sur les Documents, plus aucun geste.
   donner(b, { taches: 'edit' });
   echanger(liste);
+  expect((await c.app.call('docReview.list', { documentId: doc.id })).members).toEqual(['Ana', 'Cleo']);
   expect(await gestes(b)).toEqual(Array(3).fill([false, false, false]));
 }, 90_000);
 

@@ -154,7 +154,9 @@ function awaited(circuit: CircuitFacts, reviewer: ReviewerFacts, waitsFor: strin
 
 /** Changer un visa en place : qui l'a inscrit, ou, dans un projet partagé, le relecteur lui-même. */
 export function guardChange(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, team: TeamStanding | null = null): ReviewCheck<null> {
-  if (!isOwnVisa(reviewer, team) && (mayInscribe(circuit, reviewer, actorId, team) || reviewer.givenByActorId !== actorId)) {
+  const own = isOwnVisa(reviewer, team);
+  if (!own && !team?.owner && team?.others.has(memberNameKey(reviewer.name))) return refuse('FORBIDDEN', refusalMessage({ code: 'notReviewer' }));
+  if (!own && (mayInscribe(circuit, reviewer, actorId, team) || reviewer.givenByActorId !== actorId)) {
     return refuse('FORBIDDEN', `Le visa reçu de ${reviewer.name} ne se change que par la personne qui a ouvert le circuit et qui l’avait inscrit.`);
   }
   const over = ended(circuit);
@@ -209,12 +211,15 @@ export interface VisaLineInput {
   byName: string;
   /** Date déjà mise en forme. */
   date: string;
+  /** Projet partagé (D-535) : le visa a pu être inscrit sur un autre ordinateur. */
+  shared?: boolean | undefined;
 }
 
 /** Phrase d'un visa. Un visa inscrit n'est **jamais** présenté comme posé par le relecteur ; `inscribed` faux : donné par le relecteur lui-même (D-535), ou ligne ancienne. */
 export function visaLine(v: VisaLineInput): string {
   const head = `Visa de ${v.name} : ${VISA_LABELS[v.verdict]}`;
   if (!v.inscribed) return `${head}, posé par ${v.byName} le ${v.date}`;
+  if (v.shared) return `${head}, reçu et inscrit par ${v.byName} le ${v.date}, source : ${v.source ?? 'non dite'}`;
   return `${head}, inscrit sur ce poste par ${v.byName} (nom du profil) le ${v.date}, source : ${v.source ?? 'non dite'}`;
 }
 
