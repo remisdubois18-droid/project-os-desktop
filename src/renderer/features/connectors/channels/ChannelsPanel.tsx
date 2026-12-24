@@ -11,6 +11,7 @@ import { useQuery } from '../../../api/hooks';
 import { MoreHelp } from '../../../components/MoreHelp';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { AccountHead } from '../AccountSection';
 
 const KINDS: Record<ChannelContentKind, string> = { progress: 'Point d’avancement', minutes: 'Compte rendu', item: 'Élément', text: 'Texte' };
 const OUTCOMES: Record<ChannelSend['outcome'], { label: string; tone: 'success' | 'danger' | 'warning' }> = {
@@ -35,7 +36,7 @@ function NewChannel({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       onDone();
     });
   return (
-    <section className="card connectors-mail-new" aria-labelledby={`${uid}-t`}>
+    <section className="connectors-card" aria-labelledby={`${uid}-t`}>
       <h3 id={`${uid}-t`}>Nouveau canal</h3>
       <div className="connectors-grid">
         <FormField label="Projet" htmlFor={`${uid}-p`}>
@@ -94,21 +95,34 @@ function ChannelCard({ c }: { c: ChannelSummary }) {
       await call('connectors.channelArchive', { id: c.id, rev: c.rev });
     });
   return (
-    <li className="card" data-channel={c.label}>
-      <div className="connectors-head">
-        <h3>{c.label}</h3>
-        <Badge tone={c.ready ? 'success' : 'warning'}>{c.ready ? 'Adresse enregistrée' : 'Adresse à saisir'}</Badge>
-      </div>
+    <li className="connectors-account" data-channel={c.label}>
+      <AccountHead name={c.label} state={<Badge tone={c.ready ? 'success' : 'warning'}>{c.ready ? 'Adresse enregistrée' : 'Adresse à saisir'}</Badge>}>
+        {c.ready && !editing && (
+          <Button size="sm" onClick={() => setEditing(true)}>
+            Remplacer l’adresse
+          </Button>
+        )}
+        {!confirming && (
+          <Button size="sm" onClick={() => setConfirming(true)}>
+            Retirer…
+          </Button>
+        )}
+      </AccountHead>
       <p className="small">
         {CHANNEL_TOOL_LABELS[c.tool]}, projet « {c.projectName} »{c.host ? ` — ${c.host}` : ''}
       </p>
       {(editing || !c.ready) && (
-        <FormField label="Adresse du webhook" htmlFor={`${uid}-a`} hint={SECRET_HINT}>
-          <input id={`${uid}-a`} type="password" autoComplete="off" value={address} onChange={(e) => setAddress(e.target.value)} />
-        </FormField>
+        <div className="connectors-entry">
+          <FormField label="Adresse du webhook" htmlFor={`${uid}-a`} hint={SECRET_HINT}>
+            <input id={`${uid}-a`} type="password" autoComplete="off" value={address} onChange={(e) => setAddress(e.target.value)} />
+          </FormField>
+          <Button disabled={busy || !address.trim()} onClick={() => void save()}>
+            Enregistrer dans le coffre
+          </Button>
+        </div>
       )}
       <ErrorBanner error={error} />
-      {confirming ? (
+      {confirming && (
         <div className="connectors-actions" role="group" aria-label={`Retirer « ${c.label} »`}>
           <span className="small">L’adresse sera effacée de ce poste. La trace des envois reste.</span>
           <Button variant="danger" size="sm" disabled={busy} onClick={() => void archive()}>
@@ -118,26 +132,11 @@ function ChannelCard({ c }: { c: ChannelSummary }) {
             Garder
           </Button>
         </div>
-      ) : (
-        <div className="connectors-actions">
-          {editing || !c.ready ? (
-            <Button size="sm" disabled={busy || !address.trim()} onClick={() => void save()}>
-              Enregistrer dans le coffre
-            </Button>
-          ) : (
-            <Button size="sm" onClick={() => setEditing(true)}>
-              Remplacer l’adresse
-            </Button>
-          )}
-          <Button size="sm" onClick={() => setConfirming(true)}>
-            Retirer…
-          </Button>
-        </div>
       )}
       {(sends.data ?? []).length > 0 && (
         <details>
           <summary className="small">Derniers envois ({sends.data!.length})</summary>
-          <ul className="small">
+          <ul className="connectors-lines small">
             {sends.data!.map((s) => (
               <li key={s.id}>
                 {formatDateTime(s.at)} — {KINDS[s.kind]}, par {s.by} <Badge tone={OUTCOMES[s.outcome].tone}>{OUTCOMES[s.outcome].label}</Badge>
@@ -157,16 +156,14 @@ export function ChannelsPanel({ creating, onCreatingChange }: { creating: boolea
   const channels = useQuery(() => call('connectors.channels'), [], (n) => n.some((x) => x.entityKind === 'connector_channel'));
   if (!creating && !channels.error && (channels.data ?? []).length === 0) return null;
   return (
-    <section className="connectors-mail" aria-labelledby={`${uid}-title`}>
-      <header className="connectors-mail-header">
-        <h2 id={`${uid}-title`}>Canaux de discussion</h2>
-      </header>
+    <section className="connectors-region" aria-labelledby={`${uid}-title`}>
+      <h2 id={`${uid}-title`}>Canaux de discussion</h2>
       <MoreHelp lead="Envoyez un point d’avancement ou un compte rendu dans un canal ; chaque message est montré puis confirmé.">
         <p>Testé sur serveur simulé. Votre service informatique peut devoir autoriser les webhooks. Project OS ne lit jamais le canal.</p>
       </MoreHelp>
       {creating && <NewChannel onDone={() => onCreatingChange(false)} onCancel={() => onCreatingChange(false)} />}
       <ErrorBanner error={channels.error} />
-      <ul className="connectors-history">
+      <ul className="connectors-accounts">
         {(channels.data ?? []).map((c) => (
           <ChannelCard key={`${c.id}-${c.rev}-${c.ready}`} c={c} />
         ))}

@@ -82,6 +82,18 @@ test('relier un agenda, comparer, trancher, appliquer', async () => {
     expect((await api<{ title: string }>(page, 'items.get', { id: action.id })).title).toBe('Relire le dossier complet');
     await review.getByRole('button', { name: 'Analyser de nouveau' }).click();
     await expect(review.locator('[data-agenda-summary]')).toHaveText('Tout est à jour.');
+    // Gestes rares de l'agenda : dans son menu « … » (réglages, historique, détacher après confirmation).
+    const agenda = page.locator('[data-agenda]');
+    const others = agenda.getByRole('button', { name: /^Autres gestes pour « / });
+    await others.click();
+    await agenda.getByRole('menuitem', { name: 'Historique' }).click();
+    await expect(agenda.getByRole('list', { name: 'Mises à jour de l’agenda' }).getByRole('listitem').first()).toContainText('2 changements faits');
+    await others.click();
+    await agenda.getByRole('menuitem', { name: 'Détacher…' }).click();
+    const confirmation = page.getByRole('dialog', { name: /^Détacher l’agenda « / });
+    await expect(confirmation).toContainText('Plus rien ne sera échangé.');
+    await confirmation.getByRole('button', { name: 'Annuler' }).click();
+    await expect(agenda).toHaveCount(1);
     expect((await api<{ item: { title: string } }[]>(page, 'meetings.list', { projectId: project.id })).map((m) => m.item.title)).toEqual(['Comité de suivi']);
   } finally {
     await app.close();
