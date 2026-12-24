@@ -81,18 +81,27 @@ export function budgetHeadline(summary: BudgetSummary): BudgetHeadline {
   return { parts: [{ key: 'envelope', label: env.label, value: env.value }, ...amounts, ...remaining], envelopeLabel: env.label, envelopeMissing: false };
 }
 
+/** Part de l'enveloppe déjà commandée ou payée, en pour cent entiers ; `null` sans enveloppe ou sans montant engagé suivi. */
+export function budgetUsedPercent(h: BudgetHeadline): number | null {
+  const envelope = h.parts.find((p) => p.key === 'envelope')?.value;
+  const remaining = h.parts.find((p) => p.key === 'remaining')?.value;
+  return envelope && envelope > 0 && remaining !== undefined ? Math.round(((envelope - remaining) / envelope) * 100) : null;
+}
+
 /**
- * Phrase de tête (NOV-12) : « Enveloppe 30 000 € · Prévu 24 000 € · Commandé 0 € · Payé 0 € · Reste disponible 30 000 € ».
+ * Résumé de tête (NOV-12, dessiné par D-517 en chiffres et en barre) : « Enveloppe 30 000 € · Prévu 24 000 € · Commandé 0 € ·
+ * Payé 0 € · Reste disponible 30 000 € », puis la part de l'enveloppe déjà commandée ou payée.
  * `where` : où se saisit l'enveloppe (« Fiche projet › Cadrage »), dit dans le lien.
  */
 export function BudgetHeadlineLine({ summary, onEnterEnvelope, where = 'Fiche projet' }: { summary: BudgetSummary; onEnterEnvelope?: (() => void) | undefined; where?: string }) {
   const h = budgetHeadline(summary);
+  const used = budgetUsedPercent(h);
   return (
-    <p className="finance-headline" data-finance="resume">
+    <div className="finance-headline" data-finance="resume">
       {h.parts.map((p, i) => (
         <span key={p.key} data-finance-resume={p.key}>
-          {i > 0 && <span aria-hidden="true"> · </span>}
-          {p.label} <strong><OutlookAmount value={p.value} currency={summary.currency} /></strong>
+          {i > 0 && <span className="sr-only"> · </span>}
+          <span className="finance-figure-label">{p.label}</span> <strong><OutlookAmount value={p.value} currency={summary.currency} /></strong>
         </span>
       ))}
       {h.envelopeMissing && (
@@ -106,7 +115,15 @@ export function BudgetHeadlineLine({ summary, onEnterEnvelope, where = 'Fiche pr
           )}
         </span>
       )}
-    </p>
+      {used !== null && (
+        <div className={used > 100 ? 'finance-gauge is-over' : 'finance-gauge'} data-finance-resume="used">
+          <span className="finance-gauge-track" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, Math.max(0, used))}%` }} />
+          </span>
+          <span className="small">{used} % de l’enveloppe commandés ou payés</span>
+        </div>
+      )}
+    </div>
   );
 }
 
