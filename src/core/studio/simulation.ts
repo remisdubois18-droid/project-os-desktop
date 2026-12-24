@@ -34,7 +34,7 @@ import type { Condition, FieldDef, MethodDefinition, ObjectTypeDef, TransitionDe
 import { boardMode } from '../domain/board';
 import { interpretMethod, type PointModel } from '../domain/method-reader';
 import { milestoneDelegateRoles } from '../domain/role-absence';
-import { goneValues, impossibleReasons, unknownFields } from './condition-analysis';
+import { goneValues, impossibleReasons, unknownFields, type GoneValue } from './condition-analysis';
 import { duplicateStepLabels } from './editing';
 import { checkExpression } from './expression-editing';
 import { milestoneProblems, projectRoleUsed } from './milestone-editing';
@@ -332,11 +332,13 @@ function goneValueFindings(def: MethodDefinition, findings: SimulationFinding[])
   const told = findings.filter((f) => f.severity === 'warning').map((f) => f.path);
   const statesOf = (t: ObjectTypeDef) => def.workflows.find((w) => w.key === t.workflow)?.states ?? [];
   const scopeOf = (t: ObjectTypeDef) => ({ fields: t.fields, states: statesOf(t) });
-  // Une condition commune à plusieurs types : la valeur a disparu si aucun d'eux ne l'a plus.
+  // Une condition commune à plusieurs types : la valeur a disparu si aucun de ceux qui ont ce champ ne l'a plus.
   const check = (path: string, what: string, conditions: readonly Condition[], scopes: readonly { fields: FieldDef[]; states: WorkflowDef['states'] }[]) => {
     if (conditions.length === 0 || scopes.length === 0 || told.includes(path)) return;
-    const [first, ...others] = scopes.map((s) => conditions.flatMap((c) => goneValues(c, s)));
-    const gone = [...new Set(first!.filter((g) => others.every((o) => o.includes(g))))];
+    const read = scopes.map((s) => ({ s, gone: conditions.flatMap((c) => goneValues(c, s)) }));
+    const everywhere = (g: GoneValue) =>
+      read.every((r) => (g.field === 'state' ? r.s.states.length === 0 : !r.s.fields.some((f) => f.key === g.field)) || r.gone.some((x) => x.field === g.field && x.value === g.value));
+    const gone = [...new Map(read.flatMap((r) => r.gone).filter(everywhere).map((g) => [`${g.field}\0${g.value}`, g.words])).values()];
     if (gone.length > 0) findings.push({ rule: 'gone_value', severity: 'warning', path, message: `${what} cite ${gone.join(' et ')} : cette valeur n’existe plus dans la méthode. Corrigez la condition.` });
   };
   const onFields = (fields: readonly FieldDef[], base: string, owner: string, scope: { fields: FieldDef[]; states: WorkflowDef['states'] }) =>

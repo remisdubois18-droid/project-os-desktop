@@ -11,7 +11,7 @@ import { diffRecords } from '../../../core/domain/diff';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { STOPPED_FLOWS_SERVICE, type StoppedFlows } from '../../../core/domain/flows';
 import { findType } from '../../../core/domain/method-model';
-import { BOARD_TYPES_GONE, boardsStoppedBy } from '../../../core/domain/project-boards';
+import { boardsStoppedBy } from '../../../core/domain/project-boards';
 import { absentPersons, arrivingPersons, keptPersons, settleMigratedPersons } from './person-names';
 import { migrateFieldValues, migrateState, movedRoles, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
 import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf as evidenceRuleOf, leftBehindOf, meetingObligations, RESERVES_EXCLUDED_LABEL, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
@@ -213,7 +213,7 @@ export class ProjectMigrationService {
   private stopsOf(projectId: string, from: MethodDefinition, to: MethodDefinition): MigrationStop[] {
     const flows = this.s.service<StoppedFlows>(STOPPED_FLOWS_SERVICE, () => () => [])(projectId, from, to);
     const boards = boardsStoppedBy(from, to, this.s.projects.boards(projectId));
-    return [...flows.map((f) => ({ kind: 'flow' as const, ...f })), ...boards.map((b) => ({ kind: 'board' as const, name: b.name, why: BOARD_TYPES_GONE }))];
+    return [...flows.map((f) => ({ kind: 'flow' as const, ...f })), ...boards.map((b) => ({ kind: 'board' as const, name: b.name, why: b.why }))];
   }
 
   /** Personnes que le passage inscrira : un texte qui devient « Personne » ou « Plusieurs personnes » (D-613). */
@@ -446,10 +446,10 @@ export class ProjectMigrationService {
   /**
    * Annulable tant que rien n'a été fait dans le projet depuis la migration. Un ancien refus d'accès inscrit à l'historique
    * (`access_denial`) n'est pas un geste : il ne compte pas. Un ancien changement de droits ou de propriétaire compte (CH-207). Un passage
-   * suivant déjà annulé ne compte pas non plus : le projet est revenu où il était.
+   * suivant déjà annulé ne compte pas non plus : le projet est revenu où il était. Projet reçu par fichier sans la version quittée : rien où revenir.
    */
   private revertible(row: MigrationRow): boolean {
-    if (row.reverted_at) return false;
+    if (row.reverted_at || !this.knowsVersionLeft(row)) return false;
     const later = this.s.db.get<{ n: number }>(
       `SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind <> 'access_denial' AND ${liveEvent(this.s.db, 'events')}
         AND NOT EXISTS (SELECT 1 FROM project_migrations m WHERE m.id = events.correlation_id AND m.project_id = events.project_id AND m.reverted_at IS NOT NULL)`,
@@ -457,6 +457,17 @@ export class ProjectMigrationService {
       row.event_seq,
     );
     return Number(later?.n ?? 0) === 0;
+  }
+
+  private knowsVersionLeft(row: MigrationRow): boolean {
+    const snap = this.snapshotOf(row);
+    try {
+      this.s.methods.definition(snap.project.method_key ?? row.from_key ?? this.s.projects.get(row.project_id).methodKey, snap.project.method_version);
+      return true;
+    } catch (e) {
+      if (e instanceof PosError && e.code === 'NOT_FOUND') return false;
+      throw e;
+    }
   }
 
   private snapshotOf(row: MigrationRow): Snapshot {

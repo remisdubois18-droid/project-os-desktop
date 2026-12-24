@@ -3,7 +3,7 @@
  *
  * Au passage, chaque tableau à statuts communs reçoit la colonne liée à chaque statut qui n'en a pas. Une colonne prend le nouveau nom de son
  * statut si elle portait encore l'ancien. La colonne d'un statut retiré n'est jamais supprimée : quand le statut suit la colonne, ses cartes
- * vont dans la colonne de leur nouveau statut ; restée vide, à son nom d'origine, elle est archivée (« Restaurer » la remet), sinon elle reste.
+ * vont dans la colonne de leur nouveau statut ; restée vide, à son nom d'origine et citée par aucun automatisme, elle est archivée (« Restaurer » la remet), sinon elle reste.
  * En « Non », aucune carte ne bouge. Un tableau dont aucune colonne ne suivait un statut est à la personne : rien n'y change.
  *
  * Tout ce qui est changé est gardé avec l'instantané du passage. Le retour le défait, sauf ce que la personne a changé depuis.
@@ -97,6 +97,12 @@ function followStatuses(
     s.db.run('DELETE FROM board_archived_columns WHERE column_id = ? AND project_id = ?', row.column_id, e.projectId);
     archive.delete(row.column_id);
     out.restored.push({ columnId: row.column_id, archivedAt: row.archived_at, archivedBy: row.archived_by });
+    // Archivée par un passage, elle portait le nom de son statut : elle prend le nom qu'il a aujourd'hui, sauf si la personne l'a renommée.
+    const [old, label] = [columns.get(row.column_id)!, after.get(key)!];
+    const byPassage = s.db.get('SELECT 1 AS x FROM project_migrations m JOIN board_columns c ON c.id = ? WHERE m.project_id = ? AND m.at = ? AND c.updated_at <= m.at', row.column_id, e.projectId, row.archived_at);
+    if (old === label || !byPassage) continue;
+    s.db.run('UPDATE board_columns SET label = ?, updated_at = ?, updated_by = ? WHERE id = ?', label, e.now, s.actor.name, row.column_id);
+    out.renamed.push({ id: row.column_id, before: old, after: label });
   }
   const chosen = s.db.get<{ column_id: string }>('SELECT column_id FROM board_intake WHERE project_id = ? AND view_key = ?', e.projectId, view.key)?.column_id;
   for (const [key, label] of before) {
@@ -114,12 +120,22 @@ function followStatuses(
       out.moved.push({ itemId: card.item_id, from: id, to: target });
     }
     const others = [...columns.keys(), ...out.added.map((c) => c.id)].some((c) => c !== id && !archive.has(c));
-    if (left > 0 || columns.get(id) !== label || chosen === id || !others) continue;
+    if (left > 0 || columns.get(id) !== label || chosen === id || !others || citedByAutomation(s, e.projectId, id)) continue;
     const row = { column_id: id, archived_at: e.now, archived_by: s.actor.name };
     s.db.run('INSERT INTO board_archived_columns (column_id, project_id, view_key, archived_at, archived_by) VALUES (?, ?, ?, ?, ?)', id, e.projectId, view.key, row.archived_at, row.archived_by);
     archive.set(id, row);
     out.archived.push(id);
   }
+}
+
+/** Une règle, un bouton ou une carte qui se répète, en service, cite cette colonne : l'archiver l'arrêterait sans le dire. */
+function citedByAutomation(s: WorkspaceSession, projectId: string, columnId: string): boolean {
+  return !!s.db.get(
+    `SELECT 1 AS x FROM automation_rules WHERE project_id = ? AND archived_at IS NULL AND instr(spec, ?) > 0
+     UNION ALL SELECT 1 FROM automation_buttons WHERE project_id = ? AND archived_at IS NULL AND instr(steps, ?) > 0
+     UNION ALL SELECT 1 FROM automation_card_repeats WHERE project_id = ? AND archived_at IS NULL AND target_column = ?`,
+    projectId, columnId, projectId, columnId, projectId, columnId,
+  );
 }
 
 export function undoMethodVersion(s: WorkspaceSession, e: { projectId: string; migrationId: string; now: string; saved: unknown }): void {

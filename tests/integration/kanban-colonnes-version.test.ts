@@ -173,6 +173,15 @@ describe('studio-1 : rien de ce que la personne a rangé n’est perdu', () => {
     expect(await t.vu()).toMatchObject({ 'Chez le fournisseur': [], 'En attente': ['Commander les écrans'] });
   });
 
+  it('colonne citée par une règle : elle reste, et la règle agit toujours', async () => {
+    const t = await setup();
+    const { id } = await t.colonne('Bloquée');
+    await t.app.call('rule.create', { projectId: t.projectId, viewKey: VIEW, name: 'Blocage', spec: { when: { kind: 'arrives', column: id }, only: [], then: [{ kind: 'move', column: (await t.colonne('À faire')).id }] }, enabled: true });
+    await t.passer(await publier(t.app, REMPLACE, t.v1), EN_ATTENTE);
+    expect(Object.keys(await t.vu())).toContain('Bloquée');
+    expect((await t.app.call('rule.list', { projectId: t.projectId })).rules.map((r) => r.problem)).toEqual([null]);
+  });
+
   it('colonne de la carte nouvelle archivée par la personne : la carte reste visible dans l’ancienne colonne, qui n’est pas archivée', async () => {
     const t = await setup();
     await t.carte('Commander les écrans', 'bloquee');
@@ -276,6 +285,20 @@ describe('studio-1 : retour à l’ancienne version', () => {
     const at = new Map((await t.etatDe()).placements.map((p) => [p.itemId, columns.find((c) => c.id === p.columnId)!.label]));
     expect(deux.map((id) => at.get(id))).toEqual(['Bloquée', 'Terminée']);
     for (const saved of [null, undefined, 'x', { at: 1 }, { boards: 'x' }]) expect(() => boardsModule.afterProjectMigrationRevert!(s, { projectId: t.projectId, migrationId: row.id, now: s.now(), saved })).not.toThrow();
+  });
+
+  it('un statut revenu sous un autre nom donne ce nom à sa colonne ; le retour rend l’ancien', async () => {
+    const t = await setup();
+    const v2 = await publier(t.app, REMPLACE, t.v1);
+    await t.passer(v2, EN_ATTENTE);
+    const v3 = await publier(t.app, (_, flow) => void flow.states.splice(3, 0, { key: 'bloquee', label: 'En pause', category: 'active' }), v2);
+    const avant = t.lignes();
+    const m = await t.passer(v3);
+    expect(Object.keys(await t.vu())).toContain('En pause');
+    await t.revenir(m);
+    const nommees = (x: Record<string, unknown[]>) => (x.board_columns as { id: string; label: string }[]).map((c) => [c.id, c.label]);
+    expect(nommees(t.lignes())).toEqual(nommees(avant));
+    expect(Object.keys(await t.vu())).not.toContain('Bloquée');
   });
 
   it('un statut revenu retrouve sa colonne archivée', async () => {

@@ -263,3 +263,21 @@ describe('montev-3 — la personne suivie change de champ', () => {
     expect((await plan(p)).impacts).toEqual([`« ${label} » : la personne suivie devient « Qui décide », à remplir dans 1 élément.`]);
   });
 });
+
+it('un texte trop long pour un nom est annoncé comme perdu, et le passage aboutit', async () => {
+  const p = await projet();
+  const a = await action(p, 'Relire le devis', { remarque: 'Texte '.repeat(50) });
+  await publier(chantier('1.1.0', { champs: enType('remarque', 'person') }));
+  const vu = await plan(p);
+  expect(vu.dataLoss.map((d) => d.ref)).toEqual([a.ref]);
+  expect(vu.impacts!.filter((l) => l.includes('liste des personnes'))).toEqual([]);
+  await passer(p);
+  expect((await valeurs(a.id)).remarque).toBeUndefined();
+});
+
+it('une fiche déjà nommée avec une barre oblique reste utilisable ; un nom nouveau est refusé', async () => {
+  await app.call('people.add', { name: 'DSI / Support' } as never);
+  const p = await projet({ comite: ['DSI / Support'] });
+  expect((await lire(p)).fields.comite).toEqual(['DSI / Support']);
+  await expect(projet({ comite: ['Léa / Marc'] })).rejects.toMatchObject({ code: 'VALIDATION' });
+});

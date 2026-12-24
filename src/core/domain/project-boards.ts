@@ -54,11 +54,15 @@ export function withProjectBoards(def: MethodDefinition, boards: readonly Projec
   return { ...def, views: [...def.views.slice(0, after), ...added, ...def.views.slice(after)] };
 }
 
-/** Tableaux ajoutés que la méthode `from` montre et que `to` ne montrerait plus. */
-export function boardsStoppedBy(from: MethodDefinition, to: MethodDefinition, boards: readonly ProjectBoard[]): ProjectBoard[] {
-  const seen = (def: MethodDefinition) => new Set(withProjectBoards(def, boards).views.flatMap((v) => ownBoardOf(v)?.id ?? []));
-  const [before, after] = [seen(from), seen(to)];
-  return boards.filter((b) => before.has(b.id) && !after.has(b.id));
+/** Tableaux ajoutés qui s'ouvrent avec la méthode `from` et ne s'ouvriraient plus avec `to`, et pourquoi. */
+export function boardsStoppedBy(from: MethodDefinition, to: MethodDefinition, boards: readonly ProjectBoard[]): (ProjectBoard & { why: string })[] {
+  const modes = (def: MethodDefinition) => new Map(withProjectBoards(def, boards).views.flatMap((v) => (ownBoardOf(v) ? [[ownBoardOf(v)!.id, boardMode(def, v).mode] as const] : [])));
+  const [before, after] = [modes(from), modes(to)];
+  return boards.flatMap((b) => {
+    const [old, next] = [before.get(b.id), after.get(b.id)];
+    if (old === undefined || old === 'mixed' || (next !== undefined && next !== 'mixed')) return [];
+    return [{ ...b, why: next === undefined ? BOARD_TYPES_GONE : BOARD_TYPES_MIXED }];
+  });
 }
 
 /**
