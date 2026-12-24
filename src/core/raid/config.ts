@@ -161,7 +161,7 @@ export function crossCheckRaidConfig(config: RaidConfig, def: MethodDefinition):
     if (!type) return void issues.push({ path: `${p}.typeKey`, message: `Type d’élément inconnu : ${cfg.typeKey}.` });
     const riskCfg = risks?.types.find((t) => t.typeKey === cfg.typeKey);
     if (!riskCfg) {
-      issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » n’est pas configuré dans le module Risques (bloc « modules.risks » valide) : sa revue ne peut pas être réglée.` });
+      issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » n’est pas configuré dans le registre des risques : sa revue ne peut pas être réglée.` });
     }
     checkField(type, cfg.nextReviewField, ['date'], `${p}.nextReviewField`, 'Prochaine revue', issues, true);
     checkField(type, cfg.lastReviewField, ['date'], `${p}.lastReviewField`, 'Dernière revue', issues, true);
