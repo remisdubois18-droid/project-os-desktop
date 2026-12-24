@@ -79,8 +79,8 @@ export function isPurgedEventData(data: unknown): data is PurgedEventData {
  * Retire d'une valeur JSON gardée (instantané, cliché, annexe) toute entrée de liste, et vide toute clé (`null`), qui **est** un objet effacé : son `id` vaut l'un
  * des identifiants donnés ; une entrée sans `id` propre (pièce d'annexe, ligne de cliché) l'est si une propriété directe en `…Id`
  * (`documentId`, `itemId`…) en vaut un. Une entrée qui a son propre `id` et ne fait que citer un objet effacé (`parentId`, `fromId`)
- * reste : seul l'identifiant opaque demeure, sans contenu. Parcours en profondeur. Rend la valeur nettoyée et le nombre d'entrées
- * retirées.
+ * reste : seul l'identifiant opaque demeure, sans contenu. Un objet seul, valeur d'une propriété (« prochaine action » d'un point),
+ * devient `null` si son propre `id` est effacé. Parcours en profondeur. Rend la valeur nettoyée et le nombre d'entrées retirées.
  */
 export function scrubPurged(value: unknown, ids: ReadonlySet<string>): { value: unknown; removed: number } {
   let removed = 0;
@@ -88,6 +88,10 @@ export function scrubPurged(value: unknown, ids: ReadonlySet<string>): { value: 
     const own = (o as Record<string, unknown>)['id'];
     if (typeof own === 'string') return ids.has(own);
     return Object.entries(o).some(([k, v]) => /Id$/.test(k) && typeof v === 'string' && ids.has(v));
+  };
+  const erased = (v: unknown): boolean => {
+    const own = typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>)['id'] : undefined;
+    return typeof own === 'string' && ids.has(own);
   };
   const walk = (v: unknown): unknown => {
     if (Array.isArray(v)) {
@@ -101,8 +105,7 @@ export function scrubPurged(value: unknown, ids: ReadonlySet<string>): { value: 
     if (typeof v === 'object' && v !== null) {
       const out: Record<string, unknown> = {};
       for (const [k, x] of Object.entries(v)) {
-        // L'objet effacé rangé seul sous une clé (prochaine action ou réunion d'un point) : la clé reste, vide.
-        const drop = typeof x === 'object' && x !== null && !Array.isArray(x) && cites(x);
+        const drop = erased(x);
         if (drop) removed++;
         out[k] = drop ? null : walk(x);
       }

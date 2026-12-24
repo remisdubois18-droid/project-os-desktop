@@ -313,7 +313,7 @@ function DraftEditor({
       {/* Mandat D-288, suites-cr (relance 2, D-311) : rien n'est deviné ; un élément dont l'état du jour n'a pas pu être reconstitué est dit. */}
       {draft.dayGaps && draft.dayGaps.length > 0 && (
         <div className="small meetings-day-state" role="note" data-day-gaps>
-          L’état de ces éléments liés au jour de la réunion n’a pas pu être reconstitué :
+          Ces éléments liés ne peuvent pas être repris dans leur état du jour de la réunion :
           <ul>
             {draft.dayGaps.map((g) => (
               <li key={g}>{g}</li>

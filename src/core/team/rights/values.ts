@@ -2,7 +2,7 @@
  * Valeurs qu'aucun écran n'écrit (D-539) : un jour qui n'est pas une date, une quantité négative, un nom vide. Un lot qui en porte une est refusé,
  * même d'un responsable : elle fausserait les totaux ou la liste des personnes de tous les autres.
  */
-import type { TeamRow, TeamValue } from '../../contracts/team';
+import type { TeamCell, TeamRow, TeamValue } from '../../contracts/team';
 import { isIsoDate } from '../../domain/dates';
 import { roundAmount } from '../../finance/format';
 import { normalizeName } from '../../domain/workcal-resolve';
@@ -32,9 +32,10 @@ export function hasSoundValues(row: TeamRow, keyColumns: readonly string[]): boo
   const checks = Object.hasOwn(CHECKS, row.table) ? CHECKS[row.table]! : null;
   if (!checks || (row.kind !== 'insert' && row.kind !== 'update')) return true;
   if (!keyColumns.every((column, i) => checks[column]?.(row.key[i] ?? null) ?? true)) return false;
-  return row.cells.every((c) => {
-    const check = checks[c.column];
-    if (!check || (!('large' in c) && c.value === null)) return true;
-    return c.key === undefined && 'value' in c && check(c.value);
-  });
+  return row.cells.every((c) => isSoundCell(row.table, c));
+}
+export function isSoundCell(table: string, c: TeamCell): boolean {
+  const check = Object.hasOwn(CHECKS, table) ? CHECKS[table]![c.column] : undefined;
+  if (!check || (!('large' in c) && c.value === null)) return true;
+  return c.key === undefined && 'value' in c && check(c.value);
 }

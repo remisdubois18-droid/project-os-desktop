@@ -6,7 +6,7 @@
  * Une personne se choisit à la lecture et ne s'enregistre pas dans un rapport : la composition ne porte aucun nom de personne.
  */
 import { z } from 'zod';
-import type { Id, Timestamp } from '../entities';
+import type { Id, Timestamp, UnreadableCount } from '../entities';
 import { idSchema, type ModuleApi } from './common';
 
 export const REPORT_SOURCES = ['items', 'projects', 'requests'] as const;
@@ -197,6 +197,8 @@ export interface ReportRun {
   filterNames: ReportFilterName[];
   /** Devises présentes, la plus fréquente d'abord. */
   currencies: string[];
+  /** Fiches qui ne se lisent pas (D-532), par projet : aucun cadre ne les compte ; absent s'il n'y en a pas, ou sans cadre sur les projets. */
+  unreadable?: UnreadableCount[];
 }
 
 /** Ligne d'origine d'une valeur. */

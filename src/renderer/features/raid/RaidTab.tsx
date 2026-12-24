@@ -374,7 +374,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} writable={projectWritable(ctx.project, 'risques')} />}
         </section>
-        {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} />}
+        {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} unreadable={deps.data?.unreadable} loading={deps.loading} error={deps.error} />}
         </Fragment>
       ))}
       <p className="small muted">

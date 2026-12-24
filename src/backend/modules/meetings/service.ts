@@ -18,6 +18,7 @@ import { findWorkflow, stateCategory } from '../../../core/domain/method-model';
 import { isDerogableTransition, unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
 import { mergeMinutesSections, mergeRegeneratedSections } from '../../../core/meetings/merge';
 import { plural } from '../../../core/domain/text';
+import { unreadableNames } from '../../../core/domain/unreadable-items';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { buildMinutes, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type MinutesInput } from '../../../core/meetings/minutes';
 import { classifySpoken, spokenTooLong } from '../../../core/meetings/spoken';
@@ -507,6 +508,14 @@ export class MeetingService extends MeetingAcrossSessions {
       this.assertContentWritable(c);
       const draft = this.draft(meetingId);
       if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
+      const lost = this.unreadableCited(c);
+      if (lost.length) {
+        const [who, forget, without] = lost.length > 1 ? ['Ces fiches citées par la réunion ne se lisent pas', 'les oublier', 'sans elles, retirez-les'] : ['Cette fiche citée par la réunion ne se lit pas', 'l’oublier', 'sans elle, retirez-la'];
+        // Rien ne se retire d'une réunion tenue, ni la fiche créée par une de ses propositions.
+        const made = new Set(this.minutesProposals(c).map((p) => p.resultItemId));
+        const way = c.category === 'done' || lost.some((i) => made.has(i.id)) ? '' : ` Pour publier ${without} de la réunion.`;
+        throw new PosError('WORKSPACE_INVALID', `${who} : ${unreadableNames(lost)}. Rien n’a été publié, pour ne pas ${forget} sans le dire.${way}`, { entityIds: lost.map((i) => i.id) });
+      }
       if (this.draftSourceChanged(c, draft)) {
         throw new PosError('CONFLICT', 'Les données de la réunion ont changé depuis la génération du brouillon : régénérez le compte rendu avant de le publier.', {
           reason: 'minutes_source_changed',
