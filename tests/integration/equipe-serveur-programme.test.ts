@@ -1,7 +1,7 @@
 /** Le programme du petit serveur d'équipe (D-541) tel qu'il est remis : construit, lancé à part, coupé net, copié. Sur GitHub sous Windows : installé pour de vrai. */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -186,8 +186,9 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     ana.equipe = { seen: {}, devices: [ana.fiche(true)] };
     await ana.transport.enter(jamais, adresse.code!);
     await ana.transport.append('team', 1, lots(1, 3), jamais);
-    // Comme après un premier démarrage raté : le port et l'adresse ne sont que dans la tâche. Le dossier des copies est reconnu en minuscules.
-    rmSync(join(donnees, 'serveur', 'reglages.json'));
+    // Comme après une reprise dont le premier démarrage a raté : le dossier garde les réglages d'une autre machine, et la tâche ceux qui ont été
+    // demandés. Le dossier des copies est reconnu en minuscules.
+    writeFileSync(join(donnees, 'serveur', 'reglages.json'), JSON.stringify({ port: await portLibre(), plain: false, address: 'ancienne-machine', host: null }));
     // Puis sans aucun réglage, comme le dit le guide : le serveur garde son dossier, qui n'est pas celui par défaut.
     for (const reglages of [['-Donnees', donnees, '-Sauvegarde', join(racine, 'sauvegardes').toLowerCase()], []]) {
       const maj = (await powershell(installer, ...reglages)).trim().split(/\r?\n/).at(-1)!;
@@ -223,10 +224,14 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     const installe = join(process.env.ProgramFiles!, 'Project OS Serveur');
     const retrait = await depuis(installe, '.\\desinstaller.ps1');
     expect(retrait).toContain(racine);
-    expect(retrait.toLowerCase()).toContain(`-sauvegarde "${join(racine, 'sauvegardes').toLowerCase()}"`);
+    // Sans l'accent du dossier : cette sortie n'est pas en UTF-8.
+    expect(retrait).toContain(`-Donnees "${join(racine, 'Donn')}`);
+    expect(retrait.toLowerCase()).toContain(`es serveur" -sauvegarde "${join(racine, 'sauvegardes').toLowerCase()}"`);
     expect(existsSync(installe)).toBe(false);
     // Dossier déjà là sans serveur : jamais repris sans le dire.
     expect(await refus('-Donnees', donnees)).toContain('-Reprendre');
+    // Sans -Donnees : la copie de nuit n'est proposée que si les données sont perdues.
+    expect(await refus('-Sauvegarde', join(racine, 'sauvegardes'), '-Reprendre')).toContain('Seulementsiellessontperdues');
     // La sauvegarde copiée avec son propre dossier : l'équipe est un dossier plus bas, et c'est dit.
     expect(await refus('-Donnees', join(racine, 'sauvegardes'), '-Reprendre')).toContain('sauvegardes\\ProjectOSServeur:copiez');
     expect(await powershell(installer, '-Donnees', donnees, '-Reprendre')).toContain('Copie de nuit : aucune');
