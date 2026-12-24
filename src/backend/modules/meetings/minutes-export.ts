@@ -127,8 +127,10 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     }
     // Sans modèle, le nom ne dit que le numéro, qui a pu être celui d'un autre compte rendu (D-538) : le contenu décide.
     const digest = p.templateId === undefined ? sha256(Buffer.from(content)) : null;
-    const existing = current.attachments.find((a) => a.fileName === fileName && (digest === null || a.sha256 === digest));
-    if (existing) return { fileName, attachment: existing, written: null };
+    const existing = current.attachments.find((a) => (digest === null ? a.fileName === fileName : a.sha256 === digest));
+    if (existing) return { fileName: existing.fileName, attachment: existing, written: null };
+    // Ce nom est pris par un autre contenu (réunion renommée, autre compte rendu) : la pièce neuve s'en distingue, l'ancienne reste.
+    if (digest !== null && current.attachments.some((a) => a.fileName === fileName)) fileName = safeFileName(`CR-${detail.meeting.ref}-v${version.version}-${digest.slice(0, 8)}.${ext}`);
     // Le magasin lit un fichier : temporaire hors de l'espace, retiré ensuite (le nom du fichier devient le nom de la pièce).
     const dir = temporaryFolder('pos-cr-');
     try {

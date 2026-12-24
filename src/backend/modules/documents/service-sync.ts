@@ -57,6 +57,7 @@ export abstract class DocumentSync extends DocumentVersions {
       if (mode === 'automatic') return null;
       throw folderLinkRefusal(folderLink, this.abs(`files/documents/${details.document_id}`), false, this.placeRefusalOf(folderLink));
     }
+    this.followCommonCopy(details, mode === 'automatic');
     const check = vouched ? 'different' : this.checkCopy(details, latest, mode === 'automatic');
     if (check === 'unreadable' && mode === 'refuse') {
       throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
@@ -152,6 +153,7 @@ export abstract class DocumentSync extends DocumentVersions {
     // Copie-lien, ou dossier des versions remplacé par un lien : relevé demandé, le document est relevé pour que son refus
     // soit dit (`prepareReleve`) ; automatique, passé.
     if (this.copyLink(details.working_path) || (!this.stores(details.project_id) && this.copyLink(`files/documents/${documentId}/versions`))) return mode !== 'automatic';
+    this.followCommonCopy(details, mode === 'automatic');
     return this.checkCopy(details, latest, mode === 'automatic') === 'different';
   }
 

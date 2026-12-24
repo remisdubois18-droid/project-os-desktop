@@ -1007,8 +1007,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     } else {
       // Version arrivée d'un autre poste (§3.4) : copie **intacte** (octets de sa base) rafraîchie à l'ouverture ; copie
       // **modifiée** gardée telle quelle (son relevé créera une version de base antérieure, jamais une fausse version).
-      const known = this.versionInCommonFolder(c.details, false);
-      if (known !== null) this.setBase(documentId, known);
+      this.followCommonCopy(c.details, false);
       const base = this.baseOf(documentId);
       if (base && base.versionId !== latest.id && this.checkFile(path, base, false) === 'same') {
         this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas rafraîchie');
