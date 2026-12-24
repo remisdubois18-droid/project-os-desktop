@@ -8,9 +8,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayLongName, shiftWeeks, weekOf } from '../../../../core/domain/calendar-weeks';
 import { dayNumber, formatDateFr, toIsoDate } from '../../../../core/domain/dates';
-import { findType, stateCategory } from '../../../../core/domain/method-model';
-import { teamPlan, type TeamRow, type TeamTask } from '../../../../core/domain/team-plan';
-import { planningSpan } from '../../../../core/domain/workday-spans';
+import { planTasks, teamPlan, type TeamRow, type TeamTask } from '../../../../core/domain/team-plan';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { useQuery } from '../../../api/hooks';
 import { Avatar } from '../../../components/Avatar';
@@ -48,32 +46,27 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const move = useCalendarMove(ctx, view.typeKeys, T.TEAM_HINT);
   const { calendars, failed } = useProjectCalendars(ctx.project.id);
   const directory = usePeople();
-  const others = useQuery(() => (display.others ? readOtherTasks(ctx.project.id) : Promise.resolve([])), [display.others, ctx.project.id]);
+  // Un geste dans ce projet ne change rien aux autres : ils ne sont pas relus.
+  const others = useQuery(
+    () => (display.others ? readOtherTasks(ctx.project.id) : Promise.resolve(null)),
+    [display.others, ctx.project.id],
+    (n) => n.length === 0 || n.some((x) => x.projectId !== ctx.project.id),
+  );
   const late = useMemo(() => overdueIds(def, ctx.items, today), [def, ctx.items, today]);
   const blocked = useMemo(() => blockedWords(def, ctx.items, today), [def, ctx.items, today]);
 
   const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
   const filter = useViewFilter(ctx, view, viewItems);
   const { tasks, undated } = useMemo(() => {
-    const parents = new Set(ctx.items.map((i) => i.parentId).filter(Boolean));
-    const out: PlanTask[] = [];
-    let none = 0;
-    for (const item of filter.kept) {
-      // Un parent résume ses sous-éléments ; un type sans responsable n'est à personne.
-      if (parents.has(item.id) || !findType(def, item.typeKey)?.roles?.assignee) continue;
-      const span = planningSpan(def, item);
-      const category = stateCategory(def, item.typeKey, item.state);
-      if (span) out.push({ id: item.id, person: assigneeOf(def, item), ...span, closed: category === 'done' || category === 'cancelled', item, other: null });
-      else none++;
-    }
-    return { tasks: out, undated: none };
-  }, [filter.kept, ctx.items, def]);
+    const plan = planTasks(def, viewItems, filter.kept);
+    return { tasks: plan.tasks.map((t): PlanTask => ({ ...t, other: null })), undated: plan.undated };
+  }, [filter.kept, viewItems, def]);
   const rows = useMemo(() => {
-    const mine = new Set(viewItems.map((i) => assigneeOf(def, i)).filter((n): n is string => !!n));
+    const mine = new Set(filter.unarchived.map((i) => assigneeOf(def, i)).filter((n): n is string => !!n));
     const names = display.everyone ? new Set([...mine, ...(directory ?? []).map((p) => p.name)]) : mine;
-    const shared = (others.data ?? []).filter((o) => names.has(o.person)).map((o): PlanTask => ({ id: o.id, person: o.person, start: o.start, end: o.end, closed: false, item: null, other: o }));
+    const shared = (others.data?.tasks ?? []).filter((o) => names.has(o.person)).map((o): PlanTask => ({ id: o.id, person: o.person, start: o.start, end: o.end, closed: false, item: null, other: o }));
     return teamPlan(isos, [...tasks, ...shared], [...names], calendars);
-  }, [viewItems, def, display.everyone, directory, others.data, isos, tasks, calendars]);
+  }, [filter.unarchived, def, display.everyone, directory, others.data, isos, tasks, calendars]);
   /** Bloqués et retards d'une personne, hors de la période affichée aussi : une tâche en retard finit souvent avant. */
   const alerts = (person: string | null) => {
     const own = tasks.filter((t) => t.person === person);
@@ -179,7 +172,7 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         </label>
         {undated > 0 && <span className="muted small">{T.undatedText(undated)}</span>}
       </div>
-      {others.failed && <p role="alert">{T.OTHERS_UNREAD}</p>}
+      {others.failed ? <p role="alert">{T.OTHERS_UNREAD}</p> : others.data && others.data.unread > 0 && <p role="alert">{T.othersUnreadText(others.data.unread)}</p>}
       {rows.length === 0 ? (
         <p className="muted">{T.EMPTY}</p>
       ) : (
