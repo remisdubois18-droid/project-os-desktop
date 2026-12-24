@@ -7,14 +7,14 @@
  */
 import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamHead, type TeamHeader, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeal, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamCut, type TeamHead, type TeamHeader, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeal, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
 import { isAhead, MAX_AHEAD_MS, parseHlc } from '../../../../core/team/hlc';
 import { boundedHeads } from '../../../../core/team/devices';
 import type { OpRef } from '../../../../core/team/merge';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { closeContent, contentName, notePlace, openContent, openNote } from '../keys/content';
-import { signBytes, verifyBytes } from '../keys/curves';
+import { signBytes } from '../keys/curves';
 import { closeAgain, isSignedBy, openOp, readEnvelope, sealDigest, sealOp, type ReadEnvelope } from '../keys/envelope';
 import type { DeviceIdentity } from '../keys/identity';
 import { scopesOf, type Keyring, type PendingAct, type ScopeKey } from '../keys/scope-keys';
@@ -27,6 +27,7 @@ import type { TeamHeld } from '../transport/held';
 import type { InBase, MissingLots, OutgoingLots, OwnLots, TeamLedger } from '../transport/ledger';
 import { Chain, type Link } from './chain';
 import type { AsideOp, TeamChanges, Unsealed } from './engine';
+import { ELSEWHERE, leftAt, leftText } from './left-note';
 import { lostLots } from './lost-lots';
 import { Citations, fullBudget, ifThere, isLocal, Relay, Taker, type Budget, type MissingLot, type Span, type Taken } from './relay';
 import { timeScopeOf } from './time-scope';
@@ -42,8 +43,6 @@ export const BOOK_TIMES = { heldMs: 3_600_000, textsMs: 10 * 60_000, versionsMs:
 const TEXTS_REREAD = 5;
 /** Note où un ordinateur dépose ses versions de lots contestés (`shareVersions`). */
 const VERSIONS = 'versions';
-/** Note que laisse un ordinateur à une place où il ne passe plus (`leave`). */
-const ELSEWHERE = 'ailleurs';
 export const VERSIONS_LIMITS = { most: 50 };
 const VERSIONS_BYTES = 8 * 1024 * 1024;
 /** Lots ouverts par transaction. */
@@ -66,17 +65,6 @@ export interface TeamBookHooks {
 
 /** Lots d'une portée encore partagée ici : dans les autres, plus rien ne se jugera. */
 const LIVE = 'NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = team_ops.scope AND s.closed_at IS NOT NULL)';
-
-/** Mot « échange ailleurs » : `at` est le dernier signe de cet ordinateur à la place qu'il quitte, d'après l'heure de celle-ci. */
-const leftText = (teamId: string, deviceId: string, at: string): Buffer => Buffer.from(`project-os/team-left/1\n${teamId}\n${deviceId}\n${at}`);
-function leftAt(text: Buffer | null, teamId: string, deviceId: string, signKey: string): string | null {
-  try {
-    const { at, signature } = JSON.parse(text?.toString('utf8') ?? '') as Record<string, unknown>;
-    return typeof at === 'string' && typeof signature === 'string' && verifyBytes(signKey, leftText(teamId, deviceId, at), signature) ? at : null;
-  } catch {
-    return null;
-  }
-}
 
 export class TeamBook implements TeamLedger, TeamLog {
   readonly chain: Chain;
@@ -335,6 +323,12 @@ export class TeamBook implements TeamLedger, TeamLog {
   received(): Record<string, TeamSeen> | null;
   received(scope?: string): TeamHeads | null | Record<string, TeamSeen> {
     return scope === undefined ? this.receipt() : this.headsOf(scope);
+  }
+  heldFrom(deviceId: string): TeamCut {
+    return this.chain.headsFrom(deviceId);
+  }
+  digestOf(scope: string, { deviceId, seq }: { deviceId: string; seq: number }): string | null {
+    return this.chain.digest(scope, deviceId, seq);
   }
   private headsOf(scope: string): TeamHeads | null {
     const role = this.role(scope);
@@ -950,9 +944,11 @@ export class TeamBook implements TeamLedger, TeamLog {
     const budget = fullBudget();
     const troubled = new Set<string>();
     const unread = new Set<string>();
+    let announced: TeamHead[] = [];
     for (let moved = true; moved; ) {
       moved = false;
       const heads = (await transport.heads(signal)).sort((a, b) => Number(b.scope === TEAM) - Number(a.scope === TEAM));
+      announced = heads;
       for (const head of heads) {
         const { scope, deviceId, seq } = head;
         try {
@@ -992,6 +988,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       // Au nom d'une feuille de secours : les projets n'ont pas été lus, et un retrait les citerait comme vides.
       const state = this.membership.sheetInUse() === null ? this.membership.state() : null;
       const held = this.stillHeld(troubled);
+      if (held.size === 0) this.membership.caughtUp(announced);
       // Ce qui ne se suit plus ici sera à relire en entier si le droit de le suivre revient.
       for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) {
         if (this.roleIn(state, scope) === null) this.chain.unlook(scope);

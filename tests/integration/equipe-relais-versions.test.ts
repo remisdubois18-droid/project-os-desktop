@@ -3,7 +3,7 @@
  * par montrer la même chose, quel que soit l'ordre dans lequel ils ont lu (D-533). À la main : `EQUIPE_GRAINE=7 npx vitest run equipe-relais-versions`.
  */
 import { randomUUID } from 'node:crypto';
-import { readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -344,9 +344,9 @@ describe('un envoi redonné', () => {
     await nouveauProfil();
     await tours(1, ana, cy, ana, ana);
     const donnes = await exemplaires(ana);
-    const cibles = readdirSync(dossier, { recursive: true, encoding: 'utf8' }).map((f) => join(dossier, f)).filter((f) => donnes.some((n) => f.includes(n)) && statSync(f).isFile());
+    const cibles = readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).filter((f) => donnes.some((n) => f.includes(n)));
     expect(cibles.length).toBeGreaterThan(0);
-    for (const f of cibles) writeFileSync(f, Buffer.alloc(statSync(f).size, 120));
+    for (const f of cibles) writeFileSync(f, readFileSync(f).fill(120));
     await tours(8, cy, ana);
     expect(await profils(cy)).toContain('Neuf');
     expect(attente(cy)).toBe(0);
