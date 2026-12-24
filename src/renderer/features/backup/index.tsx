@@ -17,6 +17,7 @@ import './backup.css';
 
 import { ProjectDossierShortcut } from './ProjectDossierExport';
 import { WelcomeDossierOpen } from './ProjectDossierOpen';
+import { EncryptedExportOpenButton } from './EncryptedExportOpen';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export { RestoreBackupDialog } from './RestoreBackupDialog';
@@ -30,7 +31,10 @@ export const backupFeature: FeatureModule = {
   // Mandat D-288, s36a2 : raccourci « Exporter le dossier du projet… » dans la fiche du projet, et
   // « Ouvrir un dossier exporté… » sur l'accueil sans espace ouvert (poste neuf).
   projectSheetPanels: [{ key: 'backup-dossier-shortcut', order: 50, render: (ctx) => <ProjectDossierShortcut project={ctx.project.project} /> }],
-  welcomeActions: [{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }],
+  welcomeActions: [
+    { key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> },
+    { key: 'backup-export-open', order: 51, render: () => <EncryptedExportOpenButton /> },
+  ],
   moduleBanners: [
     // Rappel « Sauvegarde ancienne » (D-251) et, sans programmation, proposition de copie puis rappel (D-371).
     { key: 'backup-freshness', order: 10, render: () => <BackupReminder /> },

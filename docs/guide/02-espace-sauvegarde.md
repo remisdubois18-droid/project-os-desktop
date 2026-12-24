@@ -448,7 +448,8 @@ toujours chiffrée, qui sert à restaurer l’Espace de travail. Deux formes au 
 
 - **Chiffré par un mot de passe (recommandé, choisi au départ)** : choisissez un **mot de passe de l’export**
   (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport`
-  est illisible sans son mot de passe : aucune récupération possible.
+  est illisible sans son mot de passe : aucune récupération possible. Il se rouvre avec Project OS : voir
+  [Ouvrir un export chiffré](#ouvrir-un-export-chiffré).
 - **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l’avertissement
   « Exporter en clair ? » avec **Exporter en clair**. Le fichier `.json` est lisible par quiconque l’obtient : aucun
   mot de passe ne le protège. Il contient les données de tous les comptes (cochez l’anonymisation pour remplacer leurs
@@ -604,6 +605,21 @@ Les deux formes suivent la même règle sur les autres comptes :
   commentaire, « @Nom » est remplacé quand ce nom est connu de l’Espace de travail ; sinon il reste.
 
 L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
+
+### Ouvrir un export chiffré
+
+Pour relire un export chiffré de Project OS : les données de l’Espace de travail, le Journal, ou « Tout ce qui la concerne ». Rubrique
+**Sauvegarde et restauration**, carte **Ouvrir un export chiffré**. Le **Journal** y conduit, sous **Exporter en CSV…**. Sans Espace de
+travail ouvert, le même bouton est à l’accueil, sous « Autres façons de commencer ».
+
+1. **Choisir le fichier…**, puis saisissez le **mot de passe de l’export** et choisissez **Ouvrir**. La fenêtre dit ce que le fichier
+   contient ; rien n’est écrit.
+2. **Enregistrer en clair…** écrit une copie là où vous le choisissez : `.json` pour les données, `.csv` pour le Journal, `.html` pour une
+   personne. Toute personne qui obtient cette copie peut la lire.
+
+La copie est refusée dans le dossier d’un Espace de travail, sur l’export lui-même et sous un nom de fichier chiffré. Un export du Journal
+enregistré sous `.csv` par une version antérieure s’ouvre de la même façon. Une sauvegarde (`.posbackup`) ou une archive de projet
+(`.posdossier`) est refusée : le message dit quel bouton l’ouvre.
 
 ### Exporter une archive du projet (à lire)
 

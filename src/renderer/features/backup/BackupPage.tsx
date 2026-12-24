@@ -13,6 +13,7 @@ import { SetAsideLine } from './SetAsideLine';
 import { UncitedFilesLine } from './UncitedFilesLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
+import { EncryptedExportOpenCard } from './EncryptedExportOpen';
 import { DamagedOriginals, FolderReport, HeldCopies } from './FolderReport';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
 import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
@@ -20,7 +21,7 @@ import { formatSize } from '../../../core/domain/text';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, isCancelled, useBackupProgress, useMarkBackupPageShown } from './common';
 import { BACKUP_ANCHORS } from './ReminderBanner';
 import { useAnchorFocus } from '../../components/anchor-focus';
-import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
+import { ENCRYPTED_EXPORT_ANCHOR, NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import './backup.css';
 import { MoreHelp } from '../../components/MoreHelp';
 import { plural } from '../../components/text';
@@ -728,7 +729,7 @@ export function BackupPage() {
       </section>
 
       {/* Audit de simplicité (S5) : un seul geste en tête, « Sauvegarder » ; les autres sont repliés dessous. */}
-      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule} testId="backup-other-actions">
+      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule || anchor === ENCRYPTED_EXPORT_ANCHOR} testId="backup-other-actions">
       <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-check">
           <h2 id="backup-check">Vérifier une sauvegarde</h2>
@@ -794,6 +795,7 @@ export function BackupPage() {
               </div>
               {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
               <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+              <p className="muted small">Seul Project OS le rouvre : « Ouvrir un export chiffré », plus bas.</p>
               <Button
                 disabled={running || !passwordOk(exportPw, exportPw2)}
                 onClick={() => void exportData(false)}
@@ -818,6 +820,7 @@ export function BackupPage() {
         <ProjectDossierExport busy={running} />
         {/* Mandat D-288, s36a2 : ouvrir et vérifier un dossier exporté (lecture d'un fichier hors de l'espace, sans trace). */}
         <ProjectDossierOpenCard busy={running} />
+        <EncryptedExportOpenCard busy={running} />
         <DocumentsReplayCard busy={running} />
       </div>
 

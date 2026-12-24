@@ -699,10 +699,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   seul quand le dossier répond de nouveau.
 - Un projet rangé dans son propre dossier y garde aussi une copie complète : tâches, réunions, décisions. Elle se fait toute seule et ne se
   lit pas sans Project OS. La Fiche projet en donne la date, et dit quand elle attend.
+- Reprendre un projet sans l’accord de l’autre personne : les fenêtres annoncent un motif de 3 à 500 caractères, la longueur vraiment acceptée.
 - Temps passés : « moi » est votre fiche de la liste des personnes, comme dans Mon travail, même si elle ne porte pas le nom de votre profil.
   Les temps déjà saisis sur une autre fiche y restent : fusionnez les deux fiches si c’est vous.
 - Export anonymisé : quelques noms y restaient lisibles, ils sont remplacés comme les autres. Par exemple, la personne à qui un projet a été prêté.
-- Reprendre un projet sans l’accord de l’autre personne : les fenêtres annoncent un motif de 3 à 500 caractères, la longueur vraiment acceptée.
+- Un export chiffré se rouvre : « Ouvrir un export chiffré », dans « Sauvegarde et restauration » et à l’accueil. Il dit ce que le fichier
+  contient, puis en enregistre une copie en clair si vous le demandez. Avant, rien ne relisait un export des données ou du Journal.
 - « Ouvrir le projet d’un dossier… », à l’accueil et dans Projets : sur un nouvel ordinateur, un second poste ou chez un collègue, le dossier
   du projet et la feuille de secours suffisent à le retrouver. S’il a changé des deux côtés, vous comparez et choisissez ; l’autre suite est gardée,
   jusqu’à ce que vous supprimiez définitivement quelque chose dans ce projet (l’écran prévient).
@@ -735,24 +737,24 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Vous pouvez travailler ou fermer pendant ce temps. Le Journal le note à la fin.
 - Page Sauvegarde, sous « Autres gestes » : « Fichiers gardés sans usage » montre les fichiers chiffrés que plus rien ne cite. Project OS ne les
   supprime jamais seul : vous le faites avec « Supprimer… ».
+- Page Sauvegarde : elle dit que vos tâches personnelles et votre plan du jour sont dans la sauvegarde, pas dans un export. Elle ne parle
+  plus des demandes de congé, retirées de l’application.
 - Après une restauration, si l’ouverture de l’Espace de travail est d’abord refusée, la fenêtre demande ensuite son mot de passe et montre où le saisir.
 - Sauvegarder, contrôler ou restaurer sur un dossier partagé dont le serveur se tait : Project OS le dit et ne se fige plus. La sauvegarde
   précédente reste intacte.
 - Projet rangé dans un dossier : les anciennes versions de ses documents y sont aussi copiées, chiffrées. Repris sur un autre ordinateur,
   le projet retrouve donc l’historique de ses documents.
-- Page Sauvegarde : elle dit que vos tâches personnelles et votre plan du jour sont dans la sauvegarde, pas dans un export. Elle ne parle
-  plus des demandes de congé, retirées de l’application.
 - Le son des réunions et les fichiers importés sont maintenant chiffrés dans l’Espace de travail, le son dès l’enregistrement. Ceux d’avant
   le sont tout seuls, après l’ouverture. Les écrans ne changent pas.
 - Les mêmes mots partout. « Espace de travail » s’écrit en entier : c’est le dossier de votre PC qui contient tous vos projets. Les huit
   parties du menu d’un projet s’appellent des volets. « Exporter le dossier d’un projet » devient « Exporter une archive du projet (à lire) ».
   Rien ne change dans vos données ni dans les fichiers déjà exportés. Le guide répond à « Où sont mes données ? ».
+- Archive d’un projet : l’index se lit sans Project OS avec les actions, les risques et les autres éléments, les réunions et leurs
+  comptes rendus. Il nomme l’auteur de chaque version et le dossier de chaque document. Ce qui manque est nommé, une ligne par sujet.
 - Fin d’un enregistrement de réunion : « Le son est en train d’être gardé… » reste affiché jusqu’à ce que ce soit fait, même pour une longue réunion.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
-- Archive d’un projet : l’index se lit sans Project OS avec les actions, les risques et les autres éléments, les réunions et leurs
-  comptes rendus. Il nomme l’auteur de chaque version et le dossier de chaque document. Ce qui manque est nommé, une ligne par sujet.
 - Documents : « Écrire une page » ouvre une page neuve dans l’application, vide ou avec un point de départ. Titres, listes, cases à
   cocher, encadrés et tableaux s’ajoutent en tapant « / ». Les blocs se déplacent à la souris. La page est un vrai fichier Word.
 - Documents : rangez-les dans des dossiers, en les glissant ou depuis leur page. La liste se trie et se filtre par statut.
