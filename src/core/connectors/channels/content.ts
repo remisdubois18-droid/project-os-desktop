@@ -6,9 +6,9 @@
 import { buildCommunicationContext, frenchDate, type ContextInput } from '../../communications/context';
 import type { MinutesSection, MinutesVersion } from '../../contracts/api/meetings';
 import type { Item } from '../../contracts/entities';
-import type { MethodDefinition } from '../../contracts/method';
+import type { MethodDefinition, RoleKey } from '../../contracts/method';
 import { computeCockpit } from '../../domain/cockpit';
-import { findState, findType, findWorkflow, roleDate } from '../../domain/method-model';
+import { findState, findType, findWorkflow, roleDate, roleField } from '../../domain/method-model';
 import { EMPTY_SECTION } from '../../meetings/minutes';
 import { AI_SUMMARY_SECTION_KEY } from '../../meetings/spoken';
 import { oneLine } from './text';
@@ -91,12 +91,29 @@ export function minutesMessage(p: { projectName: string; meetingTitle: string; m
   };
 }
 
-export function itemMessage(p: { projectName: string; def: MethodDefinition; item: Item }): ChannelMessage {
+/** Ce qu'une réunion a de plus qu'un autre élément : ses heures déjà écrites (`null` : journée entière) et la clé de son champ « Lieu ». */
+export interface MeetingWords {
+  hours: string | null;
+  placeKey: string | null;
+}
+
+/** La date porte le libellé de son champ dans la méthode : une date de décision ou de réunion n'est pas une échéance. */
+export function itemMessage(p: { projectName: string; def: MethodDefinition; item: Item; meeting?: MeetingWords | undefined }): ChannelMessage {
   const type = findType(p.def, p.item.typeKey);
   const state = findState(findWorkflow(p.def, p.item.typeKey), p.item.state)?.label;
-  const due = roleDate(type, p.item.fields, 'due', 'date');
+  // Réunion : la même date que l'agenda, celle à laquelle ses heures se rapportent.
+  const roles: RoleKey[] = p.meeting ? ['date', 'start', 'due'] : ['due', 'date'];
+  const role = roles.find((r) => roleDate(type, p.item.fields, r) !== null);
+  const date = role ? `${oneLine(roleField(type, role)?.label ?? 'Date')} : ${[frenchDate(roleDate(type, p.item.fields, role)!), p.meeting?.hours].filter(Boolean).join(', ')}` : '';
+  const placeField = p.meeting?.placeKey ? type?.fields.find((f) => f.key === p.meeting!.placeKey) : undefined;
+  const place = placeField ? p.item.fields[placeField.key] : null;
   const who = type?.roles?.assignee ? p.item.fields[type.roles.assignee] : null;
-  const lines = [state ? `Statut : ${state}` : '', due ? `Échéance : ${frenchDate(due)}` : '', typeof who === 'string' && who.trim() ? `Responsable : ${oneLine(who)}` : ''].filter(Boolean);
+  const lines = [
+    state ? `Statut : ${state}` : '',
+    date,
+    placeField && typeof place === 'string' && place.trim() ? `${oneLine(placeField.label)} : ${oneLine(place)}` : '',
+    typeof who === 'string' && who.trim() ? `Responsable : ${oneLine(who)}` : '',
+  ].filter(Boolean);
   return {
     title: oneLine(`${p.item.ref} — ${p.item.title}`, TITLE_MAX),
     subtitle: `${type?.label ?? 'Élément'}, projet ${oneLine(p.projectName, 120)}`,

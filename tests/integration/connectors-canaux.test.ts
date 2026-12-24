@@ -148,6 +148,48 @@ describe('canaux de discussion (D-588)', () => {
     expect(await app.call('connectors.channelSends', { id: c.id })).toMatchObject([{ kind: 'minutes', itemId: meetingId }, { kind: 'progress', itemId: null }]);
   });
 
+  it('la date d’un élément porte le nom de son champ ; « Échéance » reste celui d’une échéance', async () => {
+    const c = await channel();
+    const dated = async (typeKey: string, fields: Record<string, string>) => {
+      const item = await app.call('items.create', { projectId, typeKey, title: 'Essai', fields });
+      return (await app.call('connectors.channelPreview', { id: c.id, content: { kind: 'item', itemId: item.id } })).readable;
+    };
+    expect(await dated('action', { echeance: '2026-12-30' })).toContain('• Échéance : 30/12/2026');
+    for (const [typeKey, field, line] of [
+      ['decision', 'date_decision', '• Date de décision : 16/12/2026'],
+      ['mise_en_production', 'debut', '• Date de bascule : 16/12/2026'],
+    ] as const) {
+      const text = await dated(typeKey, { [field]: '2026-12-16' });
+      expect(text).toContain(line);
+      expect(text).not.toContain('Échéance');
+    }
+  });
+
+  it('une réunion part avec sa date, ses heures et son lieu, tels que montrés dans chaque outil', async () => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const meeting = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-12-26', hours: { start: '14:00', end: '15:30', timeZone: zone }, fields: { lieu: 'Salle B @channel' } })).meeting;
+    const content: ChannelContent = { kind: 'item', itemId: meeting.id };
+    for (const tool of CHANNEL_TOOLS) {
+      const c = await channel(tool);
+      const { preview } = await send(c.id, content);
+      expect(preview.readable, tool).toContain('• Date : 26/12/2026, 14 h 00 – 15 h 30\n• Lieu : Salle B @\u200bchannel');
+      expect(preview.readable).not.toContain('Échéance');
+      expect(sim.received.at(-1)!.raw, tool).toBe(preview.body);
+      expect(sim.received.at(-1)!.raw).toContain('14 h 00 – 15 h 30');
+      expect(sim.received.at(-1)!.raw).not.toContain('@channel');
+    }
+    // Horaire changé après l'aperçu : rien ne part. Fuseau autre que celui du poste : nommé. Sans heures : la date seule.
+    const c = await channel();
+    const p = await app.call('connectors.channelPreview', { id: c.id, content });
+    const before = sim.received.length;
+    await app.call('meetings.setAccess', { meetingId: meeting.id, hours: { start: '16:00', end: '17:00', timeZone: 'Etc/GMT-5' } });
+    await expect(app.call('connectors.channelSend', { id: c.id, content, fingerprint: p.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(sim.received).toHaveLength(before);
+    expect((await app.call('connectors.channelPreview', { id: c.id, content })).readable).toContain('• Date : 26/12/2026, 16 h 00 – 17 h 00 (fuseau Etc/GMT-5)\n');
+    await app.call('meetings.setAccess', { meetingId: meeting.id, hours: null });
+    expect((await app.call('connectors.channelPreview', { id: c.id, content })).readable).toContain('• Date : 26/12/2026\n');
+  });
+
   it('un canal n’envoie que ce qui vient de son projet', async () => {
     const c = await channel();
     const other = (await app.call('projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' })).id;

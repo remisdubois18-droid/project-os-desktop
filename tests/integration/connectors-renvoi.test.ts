@@ -155,6 +155,24 @@ describe('conflits et refus', () => {
     expect(writes(sim)).toEqual([]);
   });
 
+  it('aperçu : l’ancienne date s’écrit comme la nouvelle, le statut garde le nom de l’outil ; la comparaison reste sur la valeur de l’outil', async () => {
+    const { sim, id } = await linked('jira');
+    await enable(id, 'jira');
+    await finish('Réseau');
+    const i = await itemOf('Réseau');
+    await g.app.call('items.update', { id: i.id, rev: i.rev, fields: { echeance: '2026-11-15' } });
+    const p = await prepare(id);
+    expect(p.lines[0]!.changes).toMatchObject([
+      { label: 'Statut', before: 'À étudier', state: 'send' },
+      { label: 'Échéance', before: '01/10/2026', after: '15/11/2026', state: 'send' },
+    ]);
+    sim.records[0]!.due = '2026-10-02';
+    expect((await apply(id, p.fingerprint)).lines[0]).toMatchObject({ outcome: 'not_sent', cause: expect.stringContaining('a changé dans Jira') });
+    expect(writes(sim)).toEqual([]);
+    // Date changée des deux côtés : les deux valeurs du choix s'écrivent de la même façon.
+    expect((await prepare(id)).lines[0]!.changes[1]).toMatchObject({ before: '02/10/2026', after: '15/11/2026', state: 'conflict' });
+  });
+
   it('élément changé dans Project OS après l’aperçu : non envoyé', async () => {
     const { sim, id } = await linked('redmine');
     await enable(id, 'redmine');

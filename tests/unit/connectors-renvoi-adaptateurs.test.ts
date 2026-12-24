@@ -1,7 +1,11 @@
 /** Adaptateurs du renvoi (D-589), cœur pur : requêtes exactes, refus dits, adresses fermées. */
 import { describe, expect, it } from 'vitest';
 import { PROVIDED_DESCRIPTORS } from '../../src/core/connectors/descriptors/index';
-import { WRITEBACK_ADAPTERS, recordCells, requestUrl, sameLabels, writebackAdapterOf, type ColumnChange, type WriteKind } from '../../src/core/connectors/writeback';
+import { readTarget, type ValueContext } from '../../src/core/connectors/values';
+import { WRITEBACK_ADAPTERS, recordCells, requestUrl, sameLabels, shownCell, writebackAdapterOf, type ColumnChange, type WriteKind } from '../../src/core/connectors/writeback';
+import type { FieldDef } from '../../src/core/contracts/method';
+import { findType } from '../../src/core/domain/method-model';
+import { simpleMethod } from '../../src/core/methods/builtin/simple';
 
 const ch = (column: string, kind: WriteKind, text: string, over: Partial<ColumnChange> = {}): ColumnChange => ({ column, kind, text, before: '', ref: null, ...over });
 const ctx = (params: Record<string, string> = {}, filters: Record<string, string> = {}) => ({ params, filters });
@@ -65,4 +69,29 @@ it('enregistrement écarté par la lecture (carte archivée) : pas de cellules ;
   expect(recordCells(trello, { id: 'a', name: 'x', closed: false })!.cells.get('Titre')).toBe('x');
   expect(sameLabels('a; b', 'b;a')).toBe(true);
   expect(sameLabels('a; b', 'a')).toBe(false);
+});
+
+describe('aperçu : valeur de l’outil montrée comme celle de Project OS', () => {
+  const action = findType(simpleMethod, 'action')!;
+  const extra: FieldDef[] = [
+    { key: 'equipe', label: 'Équipe', type: 'people' },
+    { key: 'themes', label: 'Thèmes', type: 'multienum', options: [{ key: 'web', label: 'Site' }, { key: 'reseau', label: 'Réseau' }] },
+  ];
+  const vctx: ValueContext = { def: simpleMethod, type: { ...action, fields: [...action.fields, ...extra] }, items: [], valueMappings: { 'field:priorite': { urgent: 'haute', web: '' }, 'field:themes': { urgent: '' } } };
+  const show = (target: string, kind: WriteKind, cell: string) => shownCell(vctx, { target, kind }, cell, readTarget(vctx, target, cell), { a_faire: { value: '11', label: 'À étudier', ref: '11' } });
+  it.each([
+    ['date', 'field:echeance', 'date', '2027-01-20', '20/01/2027'],
+    ['liste de personnes', 'field:equipe', 'labels', 'Camille; Dominique', 'Camille, Dominique'],
+    ['option reliée', 'field:priorite', 'labels', 'urgent', 'Haute'],
+    ['options', 'field:themes', 'labels', 'web; reseau', 'Site, Réseau'],
+    ['vide', 'field:echeance', 'date', '', ''],
+    ['statut : nom de l’outil', 'state', 'status', '11', 'À étudier'],
+    ['statut sans choix enregistré', 'state', 'status', '12', '12'],
+    ['date illisible', 'field:echeance', 'date', 'bientôt', 'bientôt'],
+    // La lecture laisse ces étiquettes de côté, mais l'envoi les retirerait : elles restent visibles.
+    ['étiquette laissée vide à la lecture', 'field:priorite', 'labels', 'web', 'web'],
+    ['une étiquette laissée de côté', 'field:themes', 'labels', 'web; urgent', 'web; urgent'],
+  ] as [string, string, WriteKind, string, string][])('%s', (_name, target, kind, cell, expected) => {
+    expect(show(target, kind, cell)).toBe(expected);
+  });
 });
