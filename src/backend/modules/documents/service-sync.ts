@@ -163,7 +163,9 @@ export abstract class DocumentSync extends DocumentVersions {
     // Copie-lien, ou dossier des versions remplacé par un lien : relevé demandé, le document est relevé pour que son refus
     // soit dit (`prepareReleve`) ; automatique, passé.
     if (this.copyLink(details.working_path) || (!this.stores(details.project_id) && this.copyLink(`files/documents/${documentId}/versions`))) return mode !== 'automatic';
-    return this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different' && !this.isSettledTogether(details, mode);
+    const different = this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different';
+    if (!different && this.openingOf(documentId) !== null) this.isOpenInProgram(documentId);
+    return different && !this.isSettledTogether(details, mode);
   }
 
   /**
@@ -181,11 +183,13 @@ export abstract class DocumentSync extends DocumentVersions {
       if (!open) this.closeIfDone(id);
       return true;
     }
-    if (mode !== 'automatic') return false;
+    // Un remplacement ou un gel garde d'abord ce qui est là. Demandé, le relevé laisse seulement le texte en cours d'un collègue.
+    if (mode !== 'automatic') return mode === 'explicit' && open && this.openingOf(id) === null;
     // Tenu par un logiciel, ici ou ailleurs : ce texte n'est peut-être pas fini, ni de la personne d'ici.
     if (open) return true;
     const opening = this.openingOf(id);
-    if (opening === null) return !together.keeper || Date.now() - statSync(path).mtimeMs < FOLDER_REST_MS;
+    // Le texte était déjà là quand la personne a ouvert le document : il n'est pas d'elle.
+    if (opening === null || this.digestNow(path) === opening.seen) return !together.keeper || Date.now() - statSync(path).mtimeMs < FOLDER_REST_MS;
     // La version que la personne avait sous les yeux est d'un collègue et n'est pas encore arrivée : enregistrée tout de suite, la sienne paraîtrait faite à part.
     return !this.versionRows(id).some((v) => v.sha256 === opening.seen) && Date.parse(this.s.now()) - opening.at < SEEN_WAIT_MS;
   }

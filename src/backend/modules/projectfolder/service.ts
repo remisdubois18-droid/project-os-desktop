@@ -453,6 +453,12 @@ export class ProjectFolderService {
     if (unsaved.length > 0) throw refuse('unsavedFiles', `Des documents de l’ancien dossier ont changé sans être enregistrés : ${listed(unsaved)}. Ouvrez leur fiche dans Project OS, puis réessayez.`, { unsaved }, 'CONFLICT');
   }
 
+  /** Garder la copie d'un projet partagé, c'est aussi enregistrer ce qui change dans son dossier : il faut pouvoir modifier ses documents. */
+  private refuseReader(projectId: string): void {
+    if (myRights(this.s, projectId)?.rights.documents !== 'read') return;
+    throw new PosError('CONFLICT', `Vous consultez les documents de ce projet sans pouvoir les modifier. Demandez à un collègue qui le peut de garder la copie du projet. ${UNCHANGED}`);
+  }
+
   private refuseStartedMove(projectId: string): void {
     if (this.moves.row(projectId) !== null) throw refuse('moveStarted', 'Un déplacement est déjà commencé pour ce projet. Reprenez-le ou annulez-le.', {}, 'CONFLICT');
   }
@@ -845,13 +851,11 @@ export class ProjectFolderService {
       if (found.projectId !== projectId) throw refuse('otherProject', `Ce dossier est celui d’un autre projet, « ${found.projectName} ». Montrez celui de ce projet.`, { folder });
       const team = teamOfProject(this.s.db, projectId);
       const joined = team !== null && markerTeam(found) === team && found.workspaceId !== this.s.info.id;
-      if (joined && takeOver && myRights(this.s, projectId)?.rights.documents === 'read') {
-        throw new PosError('CONFLICT', `Vous consultez les documents de ce projet sans pouvoir les modifier. Demandez à un collègue qui le peut de garder la copie du projet. ${UNCHANGED}`);
-      }
+      if (takeOver && found.workspaceId !== this.s.info.id) this.refuseReader(projectId);
       const isPlace = (p: string): boolean => before !== null && (relationOf(p, before.folder) === 'same' || relationOf(p, before.real_folder) === 'same');
       const other = joined && before !== null && found.folderId !== before.folder_id && ![folder, real].some(isPlace);
       if (other && !change) {
-        throw refuse('colleagueFolder', 'Ce dossier est celui d’un collègue, et ce projet en a déjà un autre ici. Si vous changez, vous vous servirez du même dossier que lui. L’ancien dossier garde tous ses fichiers, mais Project OS ne les suivra plus.', { folder }, 'CONFLICT');
+        throw refuse('colleagueFolder', `Ce dossier est celui d’un collègue, et ce projet en a déjà un autre ici. Si vous changez, vous vous servirez du même dossier que lui. L’ancien dossier garde tous ses fichiers, mais Project OS ne les suivra plus.${before.kept === 1 ? ' Si des collègues se servent de l’ancien, l’un d’eux doit y prendre le relais.' : ''}`, { folder }, 'CONFLICT');
       }
       if (other) {
         await this.refuseWaiting(projectId);
@@ -881,7 +885,8 @@ export class ProjectFolderService {
       if ((before === null || other) && team !== null) {
         // Les fichiers rangés par les autres sont reconnus d'abord : recopiés, ils y seraient deux fois.
         const shown = { folder, real, marker };
-        const files = await this.bind(shown, trackedFiles(this.s, projectId));
+        // Venu d'un autre dossier, un fichier absent de celui-ci n'y est pas inscrit : il s'ouvre depuis l'Espace de travail, puis y est rangé.
+        const files = (await this.bind(shown, trackedFiles(this.s, projectId))).filter((f) => f.found || !other);
         this.stillSame(projectId, before);
         this.s.tx(() => this.register(shown, files, true));
         await this.settleIn(projectId);
@@ -958,6 +963,7 @@ export class ProjectFolderService {
       createdAt: this.s.now(),
     };
     const already = before.workspaceId === mine.workspaceId;
+    if (!already) this.refuseReader(projectId);
     const putBack = async () => {
       if (!already) await this.putMarker(folder, before, mine);
     };
@@ -1076,6 +1082,7 @@ export class ProjectFolderService {
         if (cause === null || cause === 'noWrite' || cause === 'full' || cause === 'notAFolder') throw refuse('markerPresent', 'La fiche de ce dossier est déjà là.', { folder: row.folder }, 'CONFLICT');
         throw refuseCause(cause, row.folder);
       }
+      if (row.kept !== 1) this.refuseReader(projectId);
       await this.assess(projectId, row.folder);
       this.stillSame(projectId, row);
       await this.putMarker(row.folder, this.marker(projectId, row.folder_id), null);
