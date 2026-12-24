@@ -31,7 +31,7 @@ const idDe = (p: Poste): string => `${newId().slice(0, 24)}${idMark(p.deviceId)}
 const partout = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(TEAM_RUBRICS.map((r) => [r, right]));
 
 /** Ana ouvre l'équipe et partage un projet ; Bao a ces droits, Cleo tous en Modification. */
-async function equipe(cells: TeamProfileCells, methode = async (_: Poste): Promise<string> => 'builtin.simple') {
+async function equipe(cells: TeamProfileCells, methode: (p: Poste) => Promise<string> = () => Promise.resolve('builtin.simple')) {
   const liste = (await postes('Ana', 'Bao', 'Cleo')) as [Poste, Poste, Poste];
   const [a, b, c] = liste;
   for (const p of liste) {

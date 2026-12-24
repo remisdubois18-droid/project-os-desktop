@@ -34,7 +34,7 @@ import {
   type SurveyMode,
   type SurveySummary,
 } from '../../../core/surveys';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
@@ -266,11 +266,11 @@ export function MeetingNewSurveyDialog({ projectId, meetingId, onClose, onCreate
  * Saisie d'une réponse nominative : le formulaire de l'onglet « Sondages » (une seule forme), avec le présent proposé au
  * départ.
  */
-export function MeetingEntryBody({ survey, present, onRecorded }: { survey: Survey; present: PresentRespondent | null; onRecorded: () => void }) {
-  return <EntryForm survey={survey} start={present} onRecorded={onRecorded} />;
+export function MeetingEntryBody({ survey, present, onRecorded, replaceNote }: { survey: Survey; present: PresentRespondent | null; onRecorded: () => void; replaceNote?: string | undefined }) {
+  return <EntryForm survey={survey} start={present} onRecorded={onRecorded} replaceNote={replaceNote} />;
 }
 
-function MeetingEntryDialog({ surveyId, present, onClose }: { surveyId: string; present: PresentRespondent | null; onClose: () => void }) {
+function MeetingEntryDialog({ surveyId, present, onClose, replaceNote }: { surveyId: string; present: PresentRespondent | null; onClose: () => void; replaceNote: string | undefined }) {
   const detail = useQuery(() => call('survey.get', { id: surveyId }), [surveyId]);
   const survey = detail.data ?? null;
   return (
@@ -281,7 +281,7 @@ function MeetingEntryDialog({ surveyId, present, onClose }: { surveyId: string; 
         // Jamais un bulletin anonyme depuis une réunion : la recopie se fait dans l'onglet « Sondages ».
         <p className="small muted">Ce sondage n’a pas pu être lu.</p>
       ) : (
-        <MeetingEntryBody survey={survey} present={present} onRecorded={onClose} />
+        <MeetingEntryBody survey={survey} present={present} onRecorded={onClose} replaceNote={replaceNote} />
       )}
     </Modal>
   );
@@ -470,7 +470,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
           }}
         />
       )}
-      {dialog?.kind === 'entry' && <MeetingEntryDialog surveyId={dialog.surveyId} present={dialog.present} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'entry' && <MeetingEntryDialog surveyId={dialog.surveyId} present={dialog.present} onClose={() => setDialog(null)} replaceNote={teamRightNote(ctx.project.project, 'pilotage', 'delete') ?? undefined} />}
       {dialog?.kind === 'propose' && propose && (
         <ProposeFromSummaryDialog
           survey={dialog.survey}
