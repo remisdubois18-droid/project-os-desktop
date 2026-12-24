@@ -1,6 +1,6 @@
 /**
  * Vue Planning (frise) : période de chaque objet selon les rôles start/due/date de la méthode. T8 : échelle du temps au choix
- * (« Automatique » = la règle d'avant) et regroupement par responsable, étiquette ou colonne ; réglages gardés en session par
+ * (« Automatique » = la règle d'avant) et regroupement par responsable, étiquette, colonne ou champ « Plusieurs personnes » (D-613) ; réglages gardés en session par
  * `view-display-memory.ts`, jamais écrits. Un élément à plusieurs étiquettes est dans chacun de ses groupes ; l'export et le
  * compte « N éléments » le comptent une fois (`shownIds` = ce que le filtre retient).
  */
@@ -9,7 +9,8 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../../../../core/domain/dates';
 import { stateCategory, findType } from '../../../../core/domain/method-model';
-import { groupCards, type CardGroup, type CardGroupBy } from '../../../../core/domain/card-groups';
+import { groupByPeople, groupCards, type CardGroup, type CardGroupBy, type TimelineGroupBy } from '../../../../core/domain/card-groups';
+import { citedPeople, isPeopleGroup, peopleGroupFields } from '../../../../core/domain/people-groups';
 import { sortLabels } from '../../../../core/domain/labels';
 import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { barDays, nonWorkingSpans, planningSpan, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
@@ -28,7 +29,7 @@ import { columnsSource, useBoardColumnsView } from './board-columns-view';
 import { TimelineControls } from './TimelineControls';
 import { MilestoneOffWord } from '../milestones/MilestoneWord';
 import { isPointMilestone, milestoneOffDay, milestoneTimelineName, milestoneTimelineTitle } from '../milestones/milestone-marks';
-import { COLUMNS_COPY, COLUMNS_UNREAD, DAYS_UNREAD, NOTHING_DATED, LABELS_COPY, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
+import { COLUMNS_COPY, COLUMNS_UNREAD, DAYS_UNREAD, NOTHING_DATED, LABELS_COPY, LABELS_UNREAD, MANY_LABELS_NOTE, MANY_PEOPLE_NOTE, NO_ASSIGNEE, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
 import './timeline-days.css';
 import { MoreHelp } from '../../../components/MoreHelp';
 import { TimelinePrintDialog } from './TimelinePrintDialog';
@@ -139,16 +140,19 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   else if (!columnsReadable) groupReasons.column = COLUMNS_UNREAD;
   const scaleReasons: Partial<Record<TimelineScale, string>> = {};
   for (const s of TIMELINE_SCALES) if (!scaleAvailable(s, days)) scaleReasons[s] = SCALE_TOO_FINE;
-  const groupBy: CardGroupBy = display.groupBy !== 'none' && groupReasons[display.groupBy] === undefined ? display.groupBy : 'none';
+  const peopleFields = useMemo(() => peopleGroupFields(def, view.typeKeys), [def, view.typeKeys]);
+  const offered = isPeopleGroup(display.groupBy) ? peopleFields.some((f) => f.key === display.groupBy) : groupReasons[display.groupBy] === undefined;
+  const groupBy: TimelineGroupBy = offered ? display.groupBy : 'none';
 
   const drawnIds = drawn.map((r) => r.item.id).join(',');
-  const lanes = useMemo<{ by: Exclude<CardGroupBy, 'none'>; groups: CardGroup[] } | null>(() => {
+  const lanes = useMemo<{ by: Exclude<TimelineGroupBy, 'none'>; groups: CardGroup[] } | null>(() => {
     if (groupBy === 'none' || (groupBy === 'column' && !board.ready) || (groupBy === 'label' && !labels.ready)) return null;
     const cards = drawn.map((r) => r.item);
     if (groupBy === 'assignee') {
       const personOf = makeFilterEnv({ def, items: ctx.items, assignments: [], late: new Set(), today }).personOf;
       return { by: 'assignee', groups: groupCards({ cards, by: 'assignee', personOf: (id) => personOf({ id } as never), people: peopleIn(cards, personOf) }) };
     }
+    if (isPeopleGroup(groupBy)) return { by: groupBy, groups: groupByPeople(cards, (c) => citedPeople(def, c, groupBy.slice('field:'.length))) };
     if (groupBy === 'label') return { by: 'label', groups: groupCards({ cards, by: 'label', labelsOf: labels.labelsOf, labels: sortLabels(labels.state?.labels ?? []) }) };
     return { by: 'column', groups: groupCards({ cards, by: 'column', columns: board.columns }) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -223,6 +227,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     return {
       level: plan.level,
       groupBy: lanes ? lanes.by : 'none',
+      groupField: peopleFields.find((f) => f.key === lanes?.by)?.label,
       groups: drawn.length > 0 ? groups : [],
       unplannedIds: unplanned.map((r) => r.item.id),
       notDrawn: planned.length - drawn.length,
@@ -245,6 +250,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       {nothingDated ? null : <TimelineControls
         scale={scale}
         groupBy={groupBy}
+        peopleFields={peopleFields}
         scaleReasons={scaleReasons}
         groupReasons={groupReasons}
         announcement={announcement}
@@ -254,13 +260,13 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         }}
         onGroup={(next) => {
           setDisplay({ ...display, groupBy: next });
-          setAnnouncement(announceGroup(next));
+          setAnnouncement(announceGroup(next, peopleFields));
         }}
       />}
       {printing && <TimelinePrintDialog project={ctx.project} view={view} snapshot={printing} onClose={() => setPrinting(null)} />}
-      {groupBy === 'label' && (
+      {(groupBy === 'label' || isPeopleGroup(groupBy)) && (
         <p className="muted small" data-testid="timeline-many-labels">
-          {MANY_LABELS_NOTE}
+          {groupBy === 'label' ? MANY_LABELS_NOTE : MANY_PEOPLE_NOTE}
         </p>
       )}
       {byDay && planDays && (planDays.team === null ? (
@@ -321,12 +327,13 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             )}
             {todayLeft >= 0 && dayNumber(today) <= lastDrawn && <div className="timeline-today" style={{ left: NAMES_WIDTH + todayLeft }} aria-hidden="true" />}
             {lanes
-              ? lanes.groups.map((g) => {
-                  const titleId = `lane-${view.key}-${g.key.replace(/\W/g, '_')}`;
+              ? lanes.groups.map((g, n) => {
+                  // Le rang, pas le nom : « Zoé » et « Zoè » donneraient le même identifiant.
+                  const titleId = `lane-${view.key}-${n}`;
                   return (
                     <div key={g.key} role="group" aria-labelledby={titleId} className="timeline-lane" data-lane={g.none ? 'none' : g.key}>
                       <div id={titleId} className="timeline-lane-title">
-                        {groupTitle(lanes.by, g.none ? null : g.label, g.ids.length)}
+                        {groupTitle(lanes.by, g.none ? null : g.label, g.ids.length, peopleFields)}
                       </div>
                       {g.ids.map((id) => rowById.get(id)).filter((r): r is Row => !!r).map(renderRow)}
                     </div>
