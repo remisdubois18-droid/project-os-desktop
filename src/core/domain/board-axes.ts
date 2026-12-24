@@ -111,7 +111,8 @@ export function knownAxis(axis: string | null | undefined, choices: readonly Axi
   return choices.find((c) => c.key === axis)?.key ?? null;
 }
 
-const DUE_GROUPS = [
+/** Groupes d'échéance, les mêmes au Kanban et dans la liste. */
+export const DUE_GROUPS = [
   { key: 'late', label: 'En retard' },
   { key: 'past', label: 'Date passée' },
   { key: 'today', label: 'Aujourd’hui' },
@@ -120,7 +121,7 @@ const DUE_GROUPS = [
   { key: 'nextWeek', label: 'Semaine prochaine' },
   { key: 'later', label: 'Plus tard' },
 ] as const;
-type DueKey = (typeof DUE_GROUPS)[number]['key'];
+export type DueKey = (typeof DUE_GROUPS)[number]['key'];
 
 /** Dimanche de la semaine de `iso` (semaine du lundi au dimanche). */
 function endOfWeek(iso: string): string {
@@ -128,7 +129,7 @@ function endOfWeek(iso: string): string {
   return addDays(iso, day === 0 ? 0 : 7 - day);
 }
 
-function dueKey(due: string, late: boolean, today: string): DueKey {
+export function dueGroupOf(due: string, late: boolean, today: string): DueKey {
   if (late) return 'late';
   const days = dayNumber(due) - dayNumber(today);
   if (days < 0) return 'past';
@@ -183,7 +184,7 @@ export function groupKeysOf(axis: BoardAxis, card: AxisCard, ctx: AxisContext): 
   const type = ctx.def.objectTypes.find((t) => t.key === card.typeKey);
   if (axis === 'due') {
     const due = dueOf(type, card);
-    return [due ? keyOf(dueKey(due.value, ctx.late.has(card.id), ctx.today)) : NO_VALUE];
+    return [due ? keyOf(dueGroupOf(due.value, ctx.late.has(card.id), ctx.today)) : NO_VALUE];
   }
   const field = fieldOf(type, axis);
   if (!field) return [NO_VALUE];

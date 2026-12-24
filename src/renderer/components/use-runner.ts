@@ -5,6 +5,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { toApiError, type ApiError } from '../api/client';
 import { useToast } from './toast';
+import { focusOrigin, restoreFocus } from './ui';
 
 export interface RunnerOptions {
   /** Refuse un geste tant que le précédent n'est pas fini (il rend alors `undefined`, sans rien lancer). */
@@ -33,6 +34,8 @@ export function useRunner(options: RunnerOptions = {}): Runner {
   const run = useCallback(
     async <T,>(fn: () => Promise<T>, success?: string | ((r: T) => string), onError?: (e: ApiError) => void): Promise<T | undefined> => {
       if (latest.current.once && running.current > 0) return undefined;
+      // Un bouton désactivé pendant le geste perd le focus : il le retrouve à la fin, si la personne n'est pas allée ailleurs.
+      const origin = focusOrigin();
       running.current += 1;
       setBusy(true);
       setError(null);
@@ -50,6 +53,7 @@ export function useRunner(options: RunnerOptions = {}): Runner {
         running.current -= 1;
         setBusy(false);
         latest.current.onSettled?.();
+        if (origin !== null && document.activeElement === document.body && focusOrigin() === origin) restoreFocus(origin);
       }
     },
     [toast],
