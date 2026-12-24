@@ -193,7 +193,8 @@ export interface TeamProfileView {
 export interface TeamDeviceConflictView {
   memberId: string;
   memberName: string;
-  devices: { id: string; label: string }[];
+  /** `isSheet` : une feuille de secours, qui tient la place de l'ordinateur neuf entré avec elle. */
+  devices: { id: string; label: string; isSheet: boolean }[];
 }
 
 export interface TeamActiveView {
@@ -221,8 +222,8 @@ export interface TeamActiveView {
    */
   invitations: TeamInvitationView[];
   requests: TeamRequestView[];
-  /** Ordinateurs entrés depuis peu avec une feuille de secours, le plus récent d'abord. Vide pour qui n'est pas administrateur. */
-  returns: { memberName: string; deviceLabel: string; at: string }[];
+  /** Ordinateurs entrés depuis peu avec une feuille de secours, le plus récent d'abord. `here` : celui-ci. Vide pour qui n'est pas administrateur. */
+  returns: { memberName: string; deviceLabel: string; at: string; here: boolean }[];
   /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Vide pour les autres. */
   conflicts: TeamDeviceConflictView[];
 }

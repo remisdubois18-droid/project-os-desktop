@@ -22,8 +22,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
   projets partagés et ce que chaque personne peut y faire.
+- Équipe : si le dossier partagé est perdu ou vidé, un administrateur fait repartir l’équipe dans un dossier vide, avec « Changer d’endroit… ».
+  Chaque ordinateur y remet ce qu’il avait envoyé et reçu.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
+- Équipe : si le dossier ou le serveur ne répond plus, la page dit depuis quand et propose un autre endroit. Quand l’équipe a changé d’endroit, les
+  autres ordinateurs l’apprennent à l’ancien. Une demande abandonnée ou une invitation annulée se sait des deux côtés.
 - Équipe, changer d’ordinateur : une sauvegarde remise sur un autre ordinateur le dit en tête de la page, et un code le relie à l’équipe.
   Vos projets et vos modifications restent. Sans code possible, vous gardez vos copies hors de l’équipe.
 - Équipe, feuille de secours : imprimez-la et gardez-la sous clé. Si votre ordinateur est perdu, elle fait entrer un ordinateur neuf à sa

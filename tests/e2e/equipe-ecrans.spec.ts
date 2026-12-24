@@ -385,7 +385,7 @@ test('verrouillage pendant la saisie du code : il n’est gardé nulle part', as
 });
 
 test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur dit lequel est perdu', async () => {
-  const conflicts = [{ memberId: ID.nadia, memberName: 'Nadia Leroy', devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia' }, { id: ID.posteHugo, label: 'Portable de Nadia' }] }];
+  const conflicts = [{ memberId: ID.nadia, memberName: 'Nadia Leroy', devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', isSheet: false }, { id: ID.posteHugo, label: 'Portable de Nadia', isSheet: false }] }];
   const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ conflicts }) }, 'team.exchange': { data: echange() }, 'team.removeDevice': { data: equipe(), next: { 'team.overview': equipe() } } });
   try {
     await rubrique(page, 'Projets');
@@ -434,7 +434,7 @@ test('sans être administrateur : son propre second ordinateur, rien pour les au
 test('un administrateur parti ne compte pas : le dernier présent ne peut pas quitter ; un membre en conflit n’est pas dit parti', async () => {
   const base = equipe();
   const members = base.members.map((m) => (m.me ? m : { ...m, admin: m.name === 'Nadia Leroy', devices: [] }));
-  const conflicts = [{ memberId: ID.hugo, memberName: 'Hugo Bernard', devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo' }, { id: ID.posteNadia, label: 'Portable de Hugo' }] }];
+  const conflicts = [{ memberId: ID.hugo, memberName: 'Hugo Bernard', devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', isSheet: false }, { id: ID.posteNadia, label: 'Portable de Hugo', isSheet: false }] }];
   const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ members, conflicts }) }, 'team.exchange': { data: echange() } });
   try {
     await rubrique(page, 'Équipe');

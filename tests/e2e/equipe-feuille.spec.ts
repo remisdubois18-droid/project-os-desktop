@@ -367,7 +367,7 @@ test('s’en servir : mots recopiés, puis lecture, ordinateurs perdus, et retou
     expect(await phrasesARevoir(page)).toEqual([]);
     await shot(page, 'feuille-15-en-route');
 
-    const revenue = equipe({ returns: [{ memberName: 'Camille Martin', deviceLabel: 'Ordinateur du bureau', at: ilYa(1) }], projects: [{ id: ID.lecture, name: 'Projet pas encore reçu', here: false, ownerNames: ['Camille Martin'], memberCount: 2 }] });
+    const revenue = equipe({ returns: [{ memberName: 'Camille Martin', deviceLabel: 'Ordinateur du bureau', at: ilYa(1), here: true }], projects: [{ id: ID.lecture, name: 'Projet pas encore reçu', here: false, ownerNames: ['Camille Martin'], memberCount: 2 }] });
     await repondre(app, { 'team.overview': { data: revenue } });
     await expect(page.getByTestId('team-returns')).toContainText('Cette feuille ne sert plus : détruisez-la, puis imprimez-en une autre.', { timeout: 15_000 });
     expect(await phrasesARevoir(page)).toEqual([]);
@@ -447,8 +447,8 @@ test('une feuille qui ne sert plus dit pourquoi, et la suite', async () => {
 
 test('les administrateurs voient un retour ; à départager, la feuille désigne l’ordinateur neuf ; à relier, la feuille est proposée', async () => {
   const at = '2026-12-24T09:05:00.000Z';
-  const conflicts = [{ memberId: ID.hugo, memberName: 'Hugo Bernard', devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo' }, { id: ID.demande, label: 'Feuille de secours DD8R-7J' }] }];
-  const { app, page } = await simuler({ 'team.overview': { data: equipe({ conflicts, returns: [{ memberName: 'Nadia Leroy', deviceLabel: 'Ordinateur de Nadia', at }, { memberName: 'Inès Petit', deviceLabel: 'Poste', at }] }) } });
+  const conflicts = [{ memberId: ID.hugo, memberName: 'Hugo Bernard', devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', isSheet: false }, { id: ID.demande, label: 'Feuille de secours DD8R-7J', isSheet: true }] }];
+  const { app, page } = await simuler({ 'team.overview': { data: equipe({ conflicts, returns: [{ memberName: 'Nadia Leroy', deviceLabel: 'Ordinateur de Nadia', at, here: false }, { memberName: 'Inès Petit', deviceLabel: 'Poste', at, here: false }] }) } });
   try {
     const retours = page.getByTestId('team-returns');
     await expect(retours).toContainText(/Un ordinateur de Nadia Leroy est entré avec sa feuille de secours, le 24\/12\/2026 \d\d:05 \(« Ordinateur de Nadia »\)\./);

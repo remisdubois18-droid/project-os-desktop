@@ -103,3 +103,4 @@ l'adresse sans code peut aller à tout le monde.
 | Disque presque plein | Le serveur garde 256 Mo libres et refuse les envois. Faites de la place : ils repartent tout seuls. |
 | Un seul ordinateur dit que le serveur n'a plus assez de place | Hors administrateurs, une personne ne prend pas plus de la moitié du disque. Donnez au serveur un disque plus grand. |
 | Un serveur tourne déjà sur ces données | Arrêtez l'autre d'abord. |
+| Le serveur est perdu, sans sauvegarde | Un administrateur fait repartir l'équipe dans un dossier vide ([chapitre 17](17-equipe.md)). |

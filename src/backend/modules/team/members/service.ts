@@ -196,8 +196,8 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     // À relier : la base remise porte les invitations de l'autre ordinateur, et lui seul peut y répondre.
     invitations: relink === null ? entrance.invitations() : [],
     requests: relink === null ? entrance.requests() : [],
-    conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label })) })) : [],
-    returns: admin ? returnsIn(membership, state, new Date(Date.parse(s.clockNow()) - RETURN_SAID_MS).toISOString()) : [],
+    conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label, isSheet: state.isSheet(d.id) })) })) : [],
+    returns: admin ? returnsIn(membership, state, deviceId, labels, new Date(Date.parse(s.clockNow()) - RETURN_SAID_MS).toISOString()) : [],
   };
 }
 /** Deux ordinateurs d'une même personne sous le même nom : le second arrivé, puis les suivants, portent un numéro. Leur nom, signé par eux, ne change pas. */
@@ -211,7 +211,7 @@ function labelsOf(devices: readonly TeamDevice[], addedAt: ReadonlyMap<string, s
   }));
 }
 /** Ordinateurs que des feuilles de secours ont fait entrer depuis cette date, et qui y sont encore. */
-function returnsIn(membership: Membership, state: TeamState, since: string): TeamActiveView['returns'] {
+function returnsIn(membership: Membership, state: TeamState, here: string, labels: ReadonlyMap<string, string>, since: string): TeamActiveView['returns'] {
   const present = new Map(state.listComputers().filter((d) => !d.removed).map(({ device }) => [device.id, device]));
   const names = new Map(state.listMembers().map((m) => [m.id, m.name]));
   return membership
@@ -219,7 +219,7 @@ function returnsIn(membership: Membership, state: TeamState, since: string): Tea
     .filter((op) => state.isSheet(op.deviceId) && instantOf(op.stamp) >= since)
     .flatMap((op) => op.acts.flatMap((act) => {
       const device = act.kind === 'device-add' ? present.get(act.device.id) : undefined;
-      return device ? [{ memberName: names.get(device.memberId) ?? '', deviceLabel: device.label, at: instantOf(op.stamp) }] : [];
+      return device ? [{ memberName: names.get(device.memberId) ?? '', deviceLabel: labels.get(device.id) ?? device.label, at: instantOf(op.stamp), here: device.id === here }] : [];
     }))
     .sort((a, b) => (a.at < b.at ? 1 : -1));
 }
