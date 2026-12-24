@@ -6,6 +6,7 @@
  */
 import { createRoot } from 'react-dom/client';
 import { Button, Modal } from './ui';
+import { LEAVE_TITLE, leaveAnswered } from './window-typing';
 
 export interface ConfirmRequest {
   /** Titre de la fenêtre, en une question courte (« Annuler la migration ? »). */
@@ -56,8 +57,10 @@ export function refuseOpenConfirms(): void {
 /**
  * Pose la fenêtre et rend la réponse : `true` seulement si la personne a cliqué le bouton du geste. Rien n'est fait avant :
  * l'appelant attend (`if (!(await askConfirm(...))) return;`). Montée à part dans la page (aucun hôte à déclarer dans l'écran).
+ * « Quitter sans enregistrer ? » déjà accepté à la fermeture de la fenêtre commune n'est pas redemandé.
  */
 export function askConfirm(request: ConfirmRequest): Promise<boolean> {
+  if (leaveAnswered() && request.title === LEAVE_TITLE) return Promise.resolve(true);
   return new Promise((resolve) => {
     const host = document.createElement('div');
     host.setAttribute('data-confirm-host', '');

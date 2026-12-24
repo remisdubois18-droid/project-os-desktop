@@ -343,7 +343,7 @@ function ChangeForm({
   const choices = reassignChoices(people, result.resource);
   const outside = personOutsideUnit(to, result.resource, choices);
   return (
-    <form className="portfolio-new-capacity" onSubmit={submit} data-scenario="ajout">
+    <form className="portfolio-new-capacity" onSubmit={submit} data-scenario="ajout" data-typing-ignored>
       <div>
         <label htmlFor="scenario-option">Scénario</label>
         <select id="scenario-option" value={option} onChange={(e) => setOption(Number(e.target.value))}>
