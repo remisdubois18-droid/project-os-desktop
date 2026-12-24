@@ -11,6 +11,7 @@ import { dayInWords } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
+import { tooLongPaste } from '../projects/tasks/add-titles';
 import { writeMyDay } from '../projects/time/my-day-store';
 import { publishCardCreated } from '../projects/views/rules-events';
 import type { MyWork } from './data';
@@ -101,6 +102,12 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
           placeholder="Ajouter une tâche : appeler Paul demain 30 min #projet"
           value={text}
           readOnly={busy}
+          onPaste={(e) => {
+            const why = tooLongPaste(e);
+            if (!why) return;
+            e.preventDefault();
+            toast.error('Rien n’a été collé', [`${why} Ajoutez une tâche à la fois.`]);
+          }}
           onChange={(e) => {
             setText(e.target.value);
             // Un refus ne vaut que pour les mots encore écrits.

@@ -118,7 +118,8 @@ Kanban : c'est **le même ordre** (monter une carte dans le Kanban la monte auss
 **Dans la fiche**, la section **Découpage** donne le parent (à choisir parmi les éléments du projet, ou « aucun »), la
 liste des sous-éléments et leur avancement. Chaque sous-élément montre son statut, son échéance et sa personne ; la case ronde
 le termine, son titre ouvre sa fiche. **Ajouter un sous-élément** : saisissez un titre puis Entrée, et continuez avec le
-suivant. Une liste collée crée un sous-élément par ligne (50 au plus).
+suivant. Une liste collée crée un sous-élément par ligne (200 au plus) ; au-delà, rien n’est créé et la raison est dite.
+« Annuler » les retire. Coller des lignes marche aussi dans une vue Liste (« Ajouter une ligne ») et dans une liste à cocher.
 
 La section **Dépendances** dit ce que l'élément **attend** et ce qu'il **bloque**. Choisissez « Attend », « Bloque » ou
 « Reliée à », cherchez l'autre élément par son titre ou sa référence, puis Entrée. La croix retire le lien ; « Annuler » le
