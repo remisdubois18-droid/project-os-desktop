@@ -70,6 +70,10 @@ export function itemRightNote(project: TeamInput, def: Pick<MethodDefinition, 'o
   return teamRightNote(project, rubric, right);
 }
 
+/** Pourquoi la personne ne peut pas commenter cet élément ; `null` : elle le peut. La Lecture suffit, tant que le projet lui est ouvert. */
+export const commentNote = (project: TeamInput, def: Pick<MethodDefinition, 'objectTypes'>, typeKey?: string): string | null =>
+  project.teamRights?.comments ? null : typeKey === undefined ? teamRightNote(project) : itemRightNote(project, def, typeKey);
+
 /** Phrase de la copie rendue (sans pronom) ou du droit d'équipe qui manque, `null` pour tout autre projet. */
 export function readOnlyNote(project: Pick<Project, 'status'> & { handedBack?: Project['handedBack'] | undefined } & TeamInput, rubric?: TeamRubric): string | null {
   if (project.handedBack !== undefined) return handedBackBannerText({ counterpartName: project.handedBack.to ?? 'une autre personne', handedBackAt: project.handedBack.at });

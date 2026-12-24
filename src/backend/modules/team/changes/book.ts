@@ -556,17 +556,16 @@ export class TeamBook implements TeamLedger, TeamLog {
     return verdict;
   }
 
-  counts(): { toSend: number; waiting: number; outdated: boolean } {
+  counts(): { toSend: number; waiting: number } {
     // Ordinateur retiré : ce qui restait fermé le restera, et seul son départ s'envoie encore.
-    if (this.isOut()) return { toSend: Number(this.isLeaving()), waiting: 0, outdated: false };
+    if (this.isOut()) return { toSend: Number(this.isLeaving()), waiting: 0 };
     const toSend = this.isIn() ? this.unsent() : 0;
     // Ce qu'un ordinateur écarté dépose encore, ou celui qu'il inscrit, ne se lira jamais : personne ne l'attend.
     const state = this.membership.state();
     const present = state && new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
     const lots = [...this.s.db.all<{ deviceId: string; n: number }>(`SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND ${LIVE} GROUP BY device_id`), ...this.chain.countClosed()];
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
-    const outdated = this.s.db.all<{ d: string }>(`SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND ${LIVE}`).some(({ d }) => present === null || present.has(d));
-    return { toSend, waiting, outdated };
+    return { toSend, waiting };
   }
 
   held(): TeamHeld | null {

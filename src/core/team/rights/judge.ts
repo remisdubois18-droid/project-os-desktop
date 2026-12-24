@@ -11,7 +11,7 @@ import { teamScopeKey } from '../../contracts/team';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
 import { hasSoundValues } from './values';
-import { ACTING_TABLES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, writtenWith } from './tables';
+import { ACTING_TABLES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, readersWrite, writtenWith } from './tables';
 
 /** Origine d'une proposition tirée d'une réunion (`proposals.source_kind`) : la rubrique Réunions suffit pour la créer ou y répondre. */
 const FROM_MEETING = 'meeting';
@@ -251,8 +251,28 @@ class ProjectJudge {
     }
     if (this.purging && !this.right.owner) for (const n of this.every('delete')) if (lacks(this.right, n)) missing.set(n.rubric, n.right);
     if (missing.size > 0) return { code: 'right', missing: TEAM_RUBRICS.flatMap((rubric) => (missing.has(rubric) ? [{ rubric, right: missing.get(rubric)! }] : [])) };
-    // Une trace seule, signée de son auteur, se dépose même en Lecture : exporter ou sauvegarder s'inscrit au Journal sans rien changer au projet.
-    return this.right.owner || editsSomething(this.right) || this.lot.rows.every((r) => r.table === 'events') ? null : { code: 'readOnly' };
+    return this.right.owner || editsSomething(this.right) || this.onlyReads() ? null : { code: 'readOnly' };
+  }
+
+  /**
+   * Un lot qui se dépose même en Lecture : des lignes ouvertes aux lecteurs (ses commentaires) et leur trace au Journal, rien d'autre ; ou une trace
+   * seule, sans commentaire : exporter ou sauvegarder s'inscrit au Journal sans rien changer au projet.
+   */
+  private onlyReads(): boolean {
+    const spoken = new Set(this.lot.rows.filter((r) => readersWrite(r.table)).map((r) => this.lot.birth(r.table, ['id'], r.key, 'item_id')));
+    return this.lot.rows.every((r) => {
+      if (r.table !== 'events') return readersWrite(r.table);
+      const told = valueOf(r, 'entity_kind') === 'comment';
+      return spoken.size > 0 ? told && spoken.has(valueOf(r, 'entity_id') ?? null) : !told;
+    });
+  }
+
+  /** Un commentaire ne demande que la Lecture, sur un élément que l'équipe a retenu : sur une fiche refusée, il attend avec elle dans « À vérifier ». */
+  private isOpenToReaders(row: TeamRow, rule: ProjectTableRule): boolean {
+    if (!rule.readers || isGone(row)) return false;
+    const item = this.lot.birth(row.table, rule.key, row.key, 'item_id');
+    const seen = typeof item === 'string' ? this.facts.seen('items', [item]) : null;
+    return seen !== null && seen !== 'gone';
   }
 
   /* ---- Ce qui se contrôle pour tout le monde, responsable compris */
@@ -403,6 +423,7 @@ class ProjectJudge {
       if (mine) return [[]];
     }
     if (rule.addAnywhere && row.kind === 'insert') return [[]];
+    if (this.isOpenToReaders(row, rule)) return [[]];
     // Sans la carte suivante créée ici, l'annuler mettrait plus tard à la corbeille une carte quelconque.
     if (row.table === 'automation_due_occurrences' && row.kind === 'insert' && !this.dueArchived.has(String(valueOf(row, 'card')))) {
       return this.ofTypes(row.table, ['card', 'next_card'].map((c) => this.lot.itemType(valueOf(row, c) ?? null)), 'delete');
