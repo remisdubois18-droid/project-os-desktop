@@ -37,7 +37,7 @@ async function demarre(donnees: string, ...options: string[]): Promise<{ enfant:
     };
     enfant.stdout.on('data', lit);
     enfant.stderr.on('data', lit);
-    enfant.once('exit', () => rate(new Error(journal)));
+    enfant.once('close', () => rate(new Error(journal)));
   });
   return { enfant, journal: () => journal };
 }
@@ -102,6 +102,16 @@ describe('programme', () => {
     const bo = posteDe(nouveau, ana.teamId);
     expect(await bo.transport.enter(jamais, parseServerAddress(nouveau)!.code!)).toBe('admin');
   }, 60_000);
+
+  it('réglages impossibles à écrire : le programme s’arrête et rend le port, au lieu de répondre à moitié', async () => {
+    const donnees = join(racine, 'bloque');
+    const port = await portLibre();
+    // Un dossier plein à la place du fichier : aucun système ne laisse le remplacer.
+    mkdirSync(join(donnees, 'serveur', 'reglages.json', 'plein'), { recursive: true });
+    await expect(demarre(donnees, '--port', String(port), '--adresse', '127.0.0.1', '--ecoute', '127.0.0.1')).rejects.toThrow('reglages.json');
+    await expect(fetch(`https://127.0.0.1:${port}/v1/etat`)).rejects.toMatchObject({ cause: { code: 'ECONNREFUSED' } });
+    expect(await commande('verifier', '--donnees', donnees)).toMatchObject({ code: 1 });
+  });
 
   it('derrière un relais : sans certificat, adresse publique exigée', async () => {
     const donnees = join(racine, 'relais');
