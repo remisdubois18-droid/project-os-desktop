@@ -43,7 +43,7 @@ export const PRIORITY_RULES: readonly string[] = [
   'Rang proposé : du plus haut score au plus bas ; deux scores égaux partagent le rang (« ex aequo »).',
 ];
 
-const TEAM_RULE = 'Un critère de l’équipe compte dans un projet gardé pour vous une fois noté. Un critère à vous compte de même dans un projet partagé.';
+const TEAM_RULE = 'Le critère d’un collègue compte dans un projet gardé pour vous une fois noté. Un critère à vous seul compte de même dans un projet partagé.';
 export const teamCriteriaOf = (s: WorkspaceSession): TeamCriteria | null => s.service<TeamCriteriaOf>(TEAM_CRITERIA_SERVICE, () => NO_TEAM_CRITERIA)();
 
 interface CriterionRow {
@@ -119,10 +119,11 @@ export function portfolioPriorities(s: WorkspaceSession, svc: PortfolioService, 
     }
   }
   const team = teamCriteriaOf(s);
+  const without = uncountedCriteria('project', active, team, notes);
   const computed = weightedScores(
     {
       criteria: active.map((c) => ({ key: c.id, weight: c.weight, direction: c.direction })),
-      rows: readable.map((id) => ({ key: id, scores: notes.get(id)!, without: uncountedCriteria(active, team, team?.isShared('project', id) ?? false, notes.get(id)!) })),
+      rows: readable.map((id) => ({ key: id, scores: notes.get(id)!, without: without(id) })),
     },
     SCORE_OPTIONS,
   );
