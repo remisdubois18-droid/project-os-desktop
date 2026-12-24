@@ -16,6 +16,8 @@ export interface ProjectEraseOptions {
   afterRows?: (purgeId: string) => Record<string, unknown>;
   /** Le contenu vit déjà sous d'autres identifiants (D-548) : ce que le reste du Journal dit de ce projet y reste. */
   movedAside?: boolean;
+  /** Le projet vit toujours ailleurs : ce que les autres projets d'ici en disent reste, sinon ils passeraient pour changés. */
+  copyOnly?: boolean;
 }
 
 export interface TrashPort {

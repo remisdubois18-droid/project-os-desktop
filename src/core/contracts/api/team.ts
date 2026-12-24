@@ -245,6 +245,8 @@ export interface TeamExchangeView {
   toSend: number;
   /** Reçus mais pas encore appliqués, parce qu'il manque un envoi d'un autre ordinateur. */
   waiting: number;
+  /** Des fichiers joints sont encore en route : le passage suivant continue. */
+  filesLeft?: boolean;
   /** Panne en cours ; les gestes ordinaires n'en dépendent jamais. `message` : phrase entière, lisible. */
   problem: { kind: TeamProblemKind; message: string; since: string } | null;
 }

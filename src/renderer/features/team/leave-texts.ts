@@ -34,8 +34,8 @@ export const waitLines = (name: string, waiting: readonly TeamSharedProjectView[
   `Attendez qu’il ait échangé une fois : le projet arrivera chez la personne qui reprend. Revenez ensuite retirer ${name}.`,
   `Si vous retirez ${name} maintenant, l’équipe n’aura plus ce contenu.`,
 ];
-export const unsentLine = (toSend: number, problem: string | null): string =>
-  `${toSend > 0 ? `${plural(toSend, 'modification n’est pas encore partie', 'modifications ne sont pas encore parties')}. ` : ''}${problem ?? 'Laissez un échange se faire avant de partir.'}`;
+export const unsentLine = (toSend: number, filesLeft: boolean, problem: string | null): string =>
+  `${toSend > 0 ? `${plural(toSend, 'modification n’est pas encore partie', 'modifications ne sont pas encore parties')}. ` : ''}${filesLeft ? 'Des fichiers sont encore en route. ' : ''}${problem ?? 'Laissez un échange se faire avant de partir.'}`;
 
 /** Des saisies attendent parce qu'un projet reçu ici n'a plus personne pour en changer la clé ; `null` : rien à dire. */
 export function heldNote(team: TeamActiveView): string | null {

@@ -70,7 +70,7 @@ export interface TeamLedger {
    */
   received(): Record<string, TeamSeen> | null;
   /** Pour l'écran, sans calcul long : lots faits ici et pas déposés ; lots reçus qui en attendent un autre. `outdated` : l'un vient d'un Project OS plus récent. */
-  counts(): { toSend: number; waiting: number; outdated?: boolean };
+  counts(): { toSend: number; waiting: number; outdated?: boolean; filesLeft?: boolean };
 
   /**
    * Avant les dépôts : les contenus que citent les lots à déposer (`putBlob`). Un lot ne cite ainsi jamais un contenu absent. Toute lecture
