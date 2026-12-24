@@ -24,6 +24,7 @@ import { z } from 'zod';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, type ImportTargetOption } from './imports';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
 import type { ConnectorCatalogDescriptor } from '../../connectors/catalog';
+import { connectorsAgendaParams, type ConnectorsAgendaResults } from './connectors-agenda';
 
 /** Genres de connecteur : tableur d'échange bidirectionnel (CSV ou classeur XLSX, écart EC-30) et agenda sortant (fichier ICS, RFC 5545). */
 export const CONNECTOR_KINDS = ['spreadsheet', 'calendar'] as const;
@@ -333,6 +334,8 @@ const m365PlannerInput = {
 };
 
 export const connectorsParams = {
+  // D-586 : agenda dans les deux sens (`connectors-agenda.ts`).
+  ...connectorsAgendaParams,
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
   'connectors.list': z
     .strictObject({
@@ -472,8 +475,8 @@ export const connectorsParams = {
     clientId: z.string().trim().min(1).max(100),
     /** Annuaire (locataire) : identifiant ou nom de domaine. */
     tenant: z.string().trim().min(1).max(253),
-    /** D-358 : `files` (OneDrive et SharePoint) et `planner` (lecture des tâches) facultatifs, « non » par défaut. */
-    uses: z.strictObject({ invitation: z.boolean(), mail: z.boolean(), files: z.boolean().optional(), planner: z.boolean().optional() }),
+    /** D-358 : `files` (OneDrive et SharePoint) et `planner` (lecture des tâches) ; D-586 : `agenda` (deux sens). Facultatifs, « non » par défaut. */
+    uses: z.strictObject({ invitation: z.boolean(), mail: z.boolean(), files: z.boolean().optional(), planner: z.boolean().optional(), agenda: z.boolean().optional() }),
     /** Origine du point de connexion et de Graph : celles de Microsoft par défaut (nuage national : les siennes). */
     authority: z.string().trim().min(1).max(500).optional(),
     graph: z.string().trim().min(1).max(500).optional(),
@@ -851,7 +854,7 @@ export interface ConnectorComparisonReset {
   reset: number;
 }
 
-export interface ConnectorsResults {
+export interface ConnectorsResults extends ConnectorsAgendaResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;
@@ -1011,8 +1014,8 @@ export interface M365Account {
   tenant: string;
   authority: string;
   graph: string;
-  /** Usages cochés à la création ; `files` et `planner` depuis D-358. */
-  uses: { invitation: boolean; mail: boolean; files: boolean; planner: boolean };
+  /** Usages cochés à la création ; `files` et `planner` depuis D-358, `agenda` depuis D-586. */
+  uses: { invitation: boolean; mail: boolean; files: boolean; planner: boolean; agenda: boolean };
   /** Permissions déléguées demandées à la connexion (au plus juste, selon les usages). */
   scopes: string[];
   state: M365State;
