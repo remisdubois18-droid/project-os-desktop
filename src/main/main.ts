@@ -148,6 +148,16 @@ function closeMainWindowNow(): void {
   closeConfirmed = true;
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
 }
+/** Arrière-plan (EP-14) : la fenêtre se cache, l'application reste ouverte. */
+function hideMainWindow(): void {
+  clearCloseAskTimer();
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  // Une projection en cours ne reste pas à l'écran sans sa console (L2bis) : elle est arrêtée avec la fenêtre.
+  closePublicWindow();
+  sendPublicState();
+  mainWindow.hide();
+  background?.hidden();
+}
 /**
  * Arrêt demandé par « Quitter » (menu Fichier ou icône de la zone de notification) : la fenêtre se ferme vraiment (garde SM-10
  * comprise) au lieu d'être cachée par le mode arrière-plan (EP-14). Remis à faux si la personne répond « pas maintenant ».
@@ -573,13 +583,10 @@ function createWindow(): void {
       return;
     }
     // Arrière-plan (EP-14) : la croix cache la fenêtre, rien n'est perdu, aucune question ; les rappels continuent.
-    if (background?.hidesOnClose(quitRequested) && mainWindow && !mainWindow.isDestroyed()) {
+    // Micro ouvert : une fenêtre cachée enregistrerait sans témoin (G-reunions-1) ; l'écran pose d'abord sa question.
+    if (background?.hidesOnClose(quitRequested) && !backend?.microphone.isMicrophoneArmed()) {
       e.preventDefault();
-      // Une projection en cours ne reste pas à l'écran sans sa console (L2bis) : elle est arrêtée avec la fenêtre.
-      closePublicWindow();
-      sendPublicState();
-      mainWindow.hide();
-      background.hidden();
+      hideMainWindow();
       return;
     }
     const w = mainWindow;
@@ -972,7 +979,9 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       if (typeof answer !== 'boolean') return;
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
       if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
-      if (answer) closeMainWindowNow();
+      // La croix, en arrière-plan : l'enregistrement est arrêté et gardé, la fenêtre se cache comme d'habitude.
+      if (answer && background?.hidesOnClose(quitRequested)) hideMainWindow();
+      else if (answer) closeMainWindowNow();
       else {
         quitRequested = false;
         // « Pas maintenant » : une mise à jour qui attendait la fermeture est oubliée (D-338).

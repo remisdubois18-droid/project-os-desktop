@@ -88,6 +88,8 @@ export const otherCaptureText = (title: string): string => `Un enregistrement es
 export function createLiveCapture(deps: LiveCaptureDeps) {
   let view: LiveCaptureView = { running: null, incident: null, endedId: null, changes: 0, panels: [] };
   let live: Live | null = null;
+  /** Capture coupée par un refus de l'espace, dont la cause exacte n'est peut-être pas encore connue. */
+  let cut: { captureId: string; meeting: CaptureMeeting } | null = null;
   let opening = false;
   let witnesses = 0;
   const listeners = new Set<() => void>();
@@ -139,6 +141,8 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
       // Le recueil s'arrête (micro rendu) alors que la capture reste ouverte côté espace : panne dite à la salle, même
       // pendant une pause (suite de r1-panne, passage 2).
       if (stillCollecting(c?.status)) await deps.call('recordings.pauseCapture', { captureId: l.captureId, cause: 'device' }).catch(() => undefined);
+      // L'espace termine peut-être encore cette capture : la cause exacte arrive alors avec le prochain état (`sync`).
+      cut = { captureId: l.captureId, meeting: l.meeting };
       incident(l.meeting, c && c.status !== 'active' && c.status !== 'paused' && c.note ? new Error(`Capture arrêtée : ${c.note}.`) : e);
       changed();
     });
@@ -359,6 +363,12 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
      * remis à zéro, cause affichée (LM3-2). « interrupted » : fin en cours côté espace (écrivain déjà retiré), l'état final suit.
      */
     sync(captures: readonly Pick<CaptureSummary, 'id' | 'status' | 'note'>[]): void {
+      const ended = captures.find((x) => x.id === cut?.captureId);
+      if (cut && ended && ended.status !== 'active' && ended.status !== 'paused' && ended.status !== 'interrupted') {
+        // Cause affichée ailleurs entre-temps, ou refermée par la personne : elle n'est pas rouverte.
+        if (ended.note && view.incident?.meeting.meetingId === cut.meeting.meetingId) incident(cut.meeting, new Error(`Capture arrêtée : ${ended.note}.`));
+        cut = null;
+      }
       const l = live;
       const c = captures.find((x) => x.id === l?.captureId);
       if (!l || l.finishing || !c || c.status === 'active' || c.status === 'paused' || c.status === 'interrupted') return;

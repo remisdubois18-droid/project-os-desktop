@@ -125,3 +125,19 @@ it('pause que l’espace ne note pas : l’écran dit « en pause », et reprend
   expect(capture.view().running).toMatchObject({ paused: false });
   expect(recorder.state).toBe('recording');
 });
+
+it('accord retiré pendant l’envoi : le refus d’un morceau est remplacé par la cause exacte dès qu’elle est connue', async () => {
+  await recording();
+  status = 'interrupted';
+  refuse['recordings.appendCapture'] = new Error('Cette capture n’est pas en cours.');
+  recorder.pending = 'refusé';
+  recorder.deliver();
+  await settle();
+  expect(capture.view().incident?.error.message).toBe('Cette capture n’est pas en cours.');
+  capture.sync([{ id: 'c1', status: 'discarded', note: 'accord d’enregistrement retiré' }]);
+  expect(capture.view().incident?.error.message).toBe('Capture arrêtée : accord d’enregistrement retiré.');
+  // Message refermé par la personne : il ne revient pas.
+  capture.clearIncident();
+  capture.sync([{ id: 'c1', status: 'discarded', note: 'accord d’enregistrement retiré' }]);
+  expect(capture.view().incident).toBeNull();
+});
