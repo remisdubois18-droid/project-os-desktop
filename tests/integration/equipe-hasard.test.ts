@@ -9,6 +9,8 @@ import { hasard, type Hasard } from '../helpers/hasard';
 import { echanger, etat, ouvrirPoste, suivre, type Envoi, type Poste } from '../helpers/postes';
 
 const GESTES = Number(process.env.EQUIPE_GESTES ?? 240);
+/** Un geste sur combien est suivi d'une relecture complète ; zéro n'en fait qu'à la fin. */
+const RELECTURE = Number(process.env.EQUIPE_RELECTURE ?? Math.max(1, Math.round(GESTES / 240)));
 const GRAINES = process.env.EQUIPE_GRAINE ? [Number(process.env.EQUIPE_GRAINE)] : [1, 2];
 
 const ouverts: Poste[] = [];
@@ -74,6 +76,15 @@ function verifier(p: Poste, scope: TeamScope): void {
   void scope;
 }
 
+/** Une réception ne relit que ce qu'elle peut changer : tout relire ne doit rien y changer. */
+function toutRelire(p: Poste, scope: TeamScope): void {
+  const cote = (): unknown[] => p.s.db.all('SELECT * FROM team_aside ORDER BY scope, tbl, key');
+  const avant = { etat: etat(p, scope), cote: cote() };
+  const moteur = p.changes as unknown as { asReceiver(fn: () => void): void; arranger: { settle(places: []): void } };
+  moteur.asReceiver(() => moteur.arranger.settle([]));
+  expect({ etat: etat(p, scope), cote: cote() }, p.nom).toEqual(avant);
+}
+
 describe('trois postes au hasard', () => {
   it.each(GRAINES)('graine %i : le même état partout, et chez qui arrive après', async (graine) => {
     const h = hasard(graine);
@@ -104,6 +115,7 @@ describe('trois postes au hasard', () => {
         const pris = file.splice(0, h.nombre(file.length + 1));
         attente.set(p, file);
         p.recevoir([...pris, ...pris.slice(0, 2)]);
+        if (RELECTURE > 0 && i % RELECTURE === 0) toutRelire(p, scope);
       }
     }
     for (let tour = 0; tour < 3; tour++) {
@@ -121,10 +133,78 @@ describe('trois postes au hasard', () => {
     tard.recevoir(h.melanger(tout));
 
     const reference = etat(a, scope);
-    for (const p of [...postes, tard]) verifier(p, scope);
+    for (const p of [...postes, tard]) {
+      verifier(p, scope);
+      toutRelire(p, scope);
+    }
     for (const p of [...postes.slice(1), tard]) expect(etat(p, scope), `${p.nom}, graine ${graine}`).toEqual(reference);
     const deCote = a.s.db.all<{ reason: string; n: number }>('SELECT reason, count(*) AS n FROM team_aside GROUP BY reason');
     const desaccords = a.s.db.all<{ tbl: string; cell: string; n: number }>('SELECT tbl, cell, count(*) AS n FROM team_conflicts GROUP BY tbl, cell');
     if (process.env.EQUIPE_GESTES) process.stderr.write(`${JSON.stringify({ deCote, desaccords })}\n${JSON.stringify([...faits])}\n${JSON.stringify([...refus].filter(([nom]) => !faits.has(nom)))}\n${JSON.stringify(Object.fromEntries(Object.entries(reference).map(([t, l]) => [t, l.length])))}\n`);
+  }, 60_000 + GESTES * 200);
+});
+
+describe('codes de projets et parents au hasard', () => {
+  it.each(GRAINES)('graine %i : une réception montre ce que montrerait une relecture complète', async (graine) => {
+    const h = hasard(graine);
+    const postes = (await Promise.all(['Ana', 'Bao', 'Cleo'].map((n) => ouvrirPoste(n)))) as [Poste, Poste, Poste];
+    ouverts.push(...postes);
+    const [a] = postes;
+    const nouveau = async (p: Poste, code: string): Promise<string> => (await p.app.call('projects.create', { name: `Projet ${code}`, code, methodKey: 'builtin.simple' } as never)).id;
+    const commun = await nouveau(a, 'COMMUN');
+    const fiches: string[] = [];
+    for (let i = 0; i < 5; i++) fiches.push((await a.app.call('items.create', { projectId: commun, typeKey: 'action', title: `F${i}` })).id);
+    suivre(postes.slice(1), a.changes.shareProject(commun));
+    echanger(postes);
+    const attente = new Map<Poste, Envoi[]>(postes.map((p) => [p, []]));
+    const portees: TeamScope[] = [];
+    const codes = ['UN', 'DEUX', 'TROIS'];
+    const tour = async (p: Poste): Promise<void> => {
+      const siens = p.s.db.all<{ id: string }>('SELECT id FROM projects WHERE id <> ? AND deleted_at IS NULL ORDER BY created_at, id', commun).map((r) => r.id);
+      const geste = h.nombre(10);
+      if (geste < 5) return void (await p.app.call('items.setParent', { id: h.parmi(fiches), parentId: h.parmi([...fiches, null]) } as never));
+      if (geste < 7 && siens.length < 5) {
+        const id = await nouveau(p, h.parmi(codes)!);
+        if (geste === 5) return;
+        const scope = p.changes.shareProject(id);
+        portees.push(scope);
+        return suivre(postes.filter((q) => q !== p), scope);
+      }
+      if (siens.length === 0) return;
+      const { id, rev, name } = p.s.projects.get(h.parmi(siens)!);
+      if (geste < 9) return void (await p.app.call('projects.update', { id, rev, code: h.parmi(codes) } as never));
+      await p.app.call('projects.delete', { id, rev } as never);
+      await p.app.call('trash.purgeProject', { projectId: id, confirmName: name } as never);
+    };
+    const envoyer = (p: Poste): void => {
+      const partis = p.envoyer();
+      for (const q of postes) if (q !== p) attente.get(q)!.push(...partis);
+    };
+    const vu = (p: Poste): unknown => [p.s.db.all('SELECT id, code FROM projects ORDER BY id'), p.s.db.all('SELECT id, parent_id FROM items ORDER BY id')];
+    const relu = (p: Poste): void => {
+      const avant = vu(p);
+      toutRelire(p, { kind: 'team' });
+      expect(vu(p), p.nom).toEqual(avant);
+    };
+    for (let i = 0; i < GESTES / 2; i++) {
+      const p = h.parmi(postes)!;
+      await tour(p).catch((e: unknown) => {
+        if (!PosError.is(e)) throw e;
+      });
+      if (h.nombre(2) === 0) continue;
+      const lit = h.parmi(postes)!;
+      for (const q of postes) if (q !== lit) {
+        // Une réception qui n'apporte rien ne relit rien : celle-ci apporte toujours un titre.
+        const { rev } = q.s.items.get(fiches[0]!);
+        await q.app.call('items.update', { id: fiches[0]!, rev, title: `Titre ${i} de ${q.nom}` });
+        envoyer(q);
+      }
+      lit.recevoir(h.melanger(attente.get(lit)!.splice(0)));
+      relu(lit);
+    }
+    for (const p of postes) envoyer(p);
+    for (const p of postes) p.recevoir(attente.get(p)!.splice(0));
+    for (const scope of portees) for (const p of postes) toutRelire(p, scope);
+    expect(postes.map((p) => p.s.db.all('SELECT id, parent_id FROM items WHERE project_id = ? ORDER BY id', commun))).toEqual(postes.map(() => a.s.db.all('SELECT id, parent_id FROM items WHERE project_id = ? ORDER BY id', commun)));
   }, 60_000 + GESTES * 200);
 });
