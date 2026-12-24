@@ -205,7 +205,8 @@ export class TeamExchange {
       toSend,
       waiting,
       ...(filesLeft && { filesLeft }),
-      problem: this.problem,
+      // Sorti de l'équipe, et il le sait : ce qui arrive aux échanges ne le regarde plus.
+      problem: this.who.door?.isOut() === true ? null : this.problem,
     };
   }
 
@@ -240,10 +241,11 @@ export class TeamExchange {
     const { signal } = this.stopped;
     // Un serveur ne parle qu'à qui signe : sans les clés, rien ne serait porté.
     if (held !== null && (isServerPlace(chosen) || (old !== null && 'server' in old))) throw new PosError('CONFLICT', held, { reason: 'teamHeld' });
-    const place = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : await this.checkFolder(chosen, who);
+    const { place, isOut } = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : { place: await this.checkFolder(chosen, who), isOut: false };
     const { door } = who;
-    let carried: TeamCarried = 'whole';
-    if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null) {
+    // Retiré de l'équipe, il ne porte rien : ne pas dire que tout a suivi.
+    let carried: TeamCarried = isOut ? 'nothing' : 'whole';
+    if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null && !isOut) {
       const [before, to] = [this.make(s, old, who), this.make(s, place, who)];
       carried = await awayFromQueue(() => readable(() => carryTeam(who.teamId, before, to, door, signal)));
       // Le même serveur, à une nouvelle adresse : l'ancienne ne répond plus, et il a déjà tout.
@@ -259,8 +261,11 @@ export class TeamExchange {
     if (seen.teamId !== who.teamId) throw teamFolderRefusal(seen.teamId === null ? 'noTeam' : 'otherTeam');
     return { teamId: who.teamId, folder: seen.folder, real: seen.real, lastOkAt: null };
   }
-  /** Un serveur neuf s'ouvre avec son code d'installation, par un administrateur ; sur un autre, cet ordinateur doit déjà être connu, ou avoir ce code. */
-  private async enterServer(chosen: string, who: ExchangeIdentity, signal: AbortSignal): Promise<TeamPlaceSetting> {
+  /**
+   * Un serveur neuf s'ouvre avec son code d'installation, par un administrateur ; sur un autre, cet ordinateur doit déjà être connu, ou avoir ce code.
+   * `isOut` : retiré de l'équipe pendant qu'il échangeait encore ailleurs. Il entre quand même : le passage suivant lui apprend sa sortie.
+   */
+  private async enterServer(chosen: string, who: ExchangeIdentity, signal: AbortSignal): Promise<{ place: TeamPlaceSetting; isOut: boolean }> {
     const address = addressOf(chosen);
     const { code } = address;
     const there = await lookAtServer(address, signal);
@@ -270,13 +275,21 @@ export class TeamExchange {
     if (there.teamId === null && !door.isAdmin()) throw teamServerRefusal('onlyAdmin');
     if (there.teamId === null && code === null) throw teamServerRefusal('codeNeeded');
     const transport = this.make(this.s, place, who);
+    let isOut = false;
     if (transport instanceof ServerTransport) await readable(async () => {
-      const role = there.teamId === null ? await transport.enter(signal, code!) : await transport.enter(signal);
-      if (role === 'admin' || role === 'member' || door.offer() !== null) return;
-      if (code === null || !door.isAdmin()) throw new TeamServerAway(role === 'gone' ? 'gone' : 'notAdmitted');
-      await transport.enter(signal, code);
+      if (there.teamId === null) return void (await transport.enter(signal, code!));
+      const role = await transport.enter(signal);
+      if (door.offer() !== null) return;
+      const isKnown = role === 'admin' || role === 'member';
+      // Même déjà reconnu : la liste du serveur peut le dire simple membre à tort. L'ancienne adresse recollée, elle, porte un code qui a déjà servi.
+      if (code !== null && door.isAdmin()) {
+        await transport.enter(signal, code).catch((e: unknown) => {
+          if (!isKnown || !(e instanceof TeamServerAway) || e.why !== 'code') throw e;
+        });
+      } else if (role === 'gone') isOut = true;
+      else if (!isKnown) throw new TeamServerAway('notAdmitted');
     });
-    return place;
+    return { place, isOut };
   }
 
   /** Un passage bientôt, même sans rien à envoyer. */

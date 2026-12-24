@@ -13,6 +13,7 @@ import { launch, sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
+import { ouvrirAffichage } from './helpers/affichage-planning';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -59,9 +60,10 @@ async function createBoard(page: Page, name: string) {
   return (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === name)!.id;
 }
 const card = async (page: Page, projectId: string, title: string, fields: Record<string, string>) => (await api<{ id: string; ref: string }>(page, 'items.create', { projectId, typeKey: 'carte', title, fields })).id;
-const scaleRadio = (page: Page, name: string) => page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name });
-const groupRadio = (page: Page, name: string) => page.getByRole('radiogroup', { name: 'Regrouper par' }).getByRole('radio', { name });
+const scaleRadio = (page: Page, name: string) => page.getByRole('radiogroup', { name: 'Échelle du temps', includeHidden: true }).getByRole('radio', { name, includeHidden: true });
+const groupRadio = (page: Page, name: string) => page.getByRole('radiogroup', { name: 'Regrouper par', includeHidden: true }).getByRole('radio', { name, includeHidden: true });
 async function pick(radio: ReturnType<typeof scaleRadio>) {
+  await ouvrirAffichage(radio.page());
   await radio.click();
   await expect(radio).toBeChecked();
 }
@@ -130,6 +132,7 @@ test('Planning : échelle du temps (Automatique = avant), quatre niveaux, date a
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(scaleRadio(page, 'Par jour')).toHaveAttribute('aria-disabled', 'true');
   await expect(scaleRadio(page, 'Par jour')).not.toHaveAttribute('disabled', /.*/);
+  await ouvrirAffichage(page);
   await expect(page.getByRole('radiogroup', { name: 'Échelle du temps' })).toContainText('Cette échelle est trop fine pour une durée aussi longue.');
   await scaleRadio(page, 'Par jour').click({ force: true }); // Playwright traite aria-disabled comme désactivé : le clic forcé prouve qu'il ne change rien
   await expect(scaleRadio(page, 'Par jour')).not.toBeChecked();
@@ -216,6 +219,7 @@ test('Planning : regrouper par responsable, étiquette, colonne ; un seul décom
   // Clavier seul : les réglages sont avant la zone défilante dans l'ordre de tabulation ; les flèches changent le choix dans le groupe.
   const order = await page.locator('[role="radiogroup"] input, [role="region"][aria-label="Planning"]').evaluateAll((els) => els.map((e) => (e.getAttribute('role') === 'region' ? 'zone' : 'radio')));
   expect(order.indexOf('zone')).toBe(order.length - 1);
+  await ouvrirAffichage(page);
   await groupRadio(page, 'Aucun regroupement').focus();
   await page.keyboard.press('ArrowRight');
   await expect(groupRadio(page, 'Responsable')).toBeChecked();
@@ -274,6 +278,7 @@ test('Planning : méthode à plusieurs tableaux et projet sans tableau commun : 
   await card(page, projectId, 'Un', { debut: d(0), echeance: d(3) });
   await ouvrirProjet(page, 'Deux tableaux');
   await ongletProjet(page, 'Planning', { exact: true });
+  await ouvrirAffichage(page);
   const column = groupRadio(page, 'Colonne');
   await expect(column).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByRole('radiogroup', { name: 'Regrouper par' })).toContainText('Ce projet a plusieurs tableaux : choisissez le regroupement dans le tableau.');

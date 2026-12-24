@@ -26,6 +26,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique } from './helpers/espaces';
 import { creerLivrable } from './helpers/livrable';
+import { exporterVersionLue } from './helpers/documents';
 
 /** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
 const MARK = (section: string) => missingMarker(`À rédiger — ${section}`);
@@ -124,12 +125,12 @@ async function v2ExportsCommentaire(app: ElectronApplication, page: Page, s: San
 
   const docxPath = join(s.root, `${nom} v2.docx`);
   await stubSaveDialog(app, docxPath);
-  await editor.locator('[data-native-export="docx"]').click();
+  await exporterVersionLue(editor, 'docx');
   await expect(page.getByText(/Version 2 exportée en DOCX par Project OS, sans programme tiers/)).toBeVisible();
   expect(sha(docxPath)).toBe(detail.versions[1]!.sha256);
   const pdfPath = join(s.root, `${nom} v2.pdf`);
   await stubSaveDialog(app, pdfPath);
-  await editor.locator('[data-native-export="pdf"]').click();
+  await exporterVersionLue(editor, 'pdf');
   await expect(page.getByText(/Version 2 exportée en PDF par Project OS, sans programme tiers/)).toBeVisible({ timeout: 60_000 });
   expect(existsSync(pdfPath)).toBe(true);
   expect(readFileSync(pdfPath).subarray(0, 5).toString('latin1')).toBe('%PDF-');

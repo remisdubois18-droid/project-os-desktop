@@ -97,4 +97,15 @@ describe('échelle du Gantt selon la durée', () => {
     expect(S.columnHoldsToday(d('2025-12-01'), 'month', today)).toBe(false);
     expect(S.columnHoldsToday(d('2026-01-01'), 'year', today)).toBe(false);
   });
+
+  it('D-522 : le nom d’un mois s’abrège au bord du diagramme, jamais coupé', () => {
+    const range = S.shownRange([{ start: d('2026-11-26'), end: d('2027-03-12') }]);
+    const month = (iso: string) => S.ganttScalePlan(107, 'week', range).scales[0]!.format(d(iso));
+    expect(range).toEqual({ start: d('2026-11-23'), end: d('2027-03-15') });
+    expect(month('2026-11-01')).toBe('nov.');
+    expect(month('2026-12-01')).toBe('décembre 2026');
+    expect(month('2027-03-01')).toBe('mars 2027');
+    expect(S.monthLabel(d('2026-11-01'), 40)).toBe('');
+    expect(S.shownRange([])).toBeNull();
+  });
 });

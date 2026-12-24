@@ -9,6 +9,19 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Écrans allégés : le Planning et le Kanban n’ont plus qu’une ligne d’outils. Les réglages de la frise sont sous « Affichage ».
+  Un élément bloqué n’est montré qu’une fois sur le tableau de bord, avec son retard, et passe en premier dans les rappels.
+  « Étapes et jalons », « Dépendances » et « Fiche projet » n’ont plus de cadres empilés.
+- Même apparence partout : boutons, listes de choix, textes à déplier et menus se ressemblent sur tous les écrans, en clair et en sombre.
+  Dans une fenêtre, « Annuler » est à gauche et le geste principal à droite. Les gestes rares sont dans un menu « … ».
+- Documents : la fiche prend toute la largeur. Une version s’ouvre par « Voir » ; ses autres gestes sont dans son menu « … ». Les exports sont
+  réunis sous « Exporter ». Le menu « … » du haut garde « Nouveau dossier… », « Générer depuis une liste… » et la vérification des fichiers.
+- Tableau blanc : une seule barre d’outils. Choisissez un outil, puis cliquez où le poser. Au clavier, Entrée le pose.
+- Connecteurs, Services d’IA, Enregistrements et envois : une section par sujet, et les textes longs sous « En savoir plus ».
+- Portefeuille : la feuille de route a les mêmes barres que le Planning, avec « Aujourd’hui ». Un projet bloqué passe avant un projet en
+  retard. Les personnes ont leurs initiales, comme dans les projets.
+- Studio : l’éditeur tient sa barre et ses onglets sur une ligne. « Créer une méthode » présente cinq choix côte à côte.
+- Kanban : quatre colonnes tiennent sur un petit écran. La limite de cartes s’écrit sous le nom de la colonne.
 - « Toutes les tâches », dans le Portefeuille : un seul Kanban réunit les tâches de tous vos projets actifs. Chaque carte porte le code de son
   projet. Déplacer une carte change son statut dans son projet, avec les règles de ce projet. Vous pouvez filtrer et ranger par projet.
 - « Toutes les tâches » a aussi un Calendrier et un Planning communs. Dans le Calendrier, glisser un élément change sa date dans son projet.
@@ -123,6 +136,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Assistant IA : un bouton « Arrêter » pendant la réponse, « Copier la réponse », et « Reprendre la conversation » sur une
   réponse gardée. La consommation du mois est affichée sous la connexion.
 - Copier une saisie retrouvée, le repère d’une personne ou un ordre du jour fonctionne de nouveau.
+- Fichier de projet préparé par une version plus récente : l’application vous dit de mettre le logiciel à jour.
+- Serveurs de messagerie et connecteurs : le certificat du serveur doit toujours être reconnu par votre ordinateur.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à
@@ -800,6 +815,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
 - Équipe : le petit serveur s’installe sur une machine de votre choix et ne peut rien lire de vos projets. On passe du dossier au
   serveur, ou l’inverse, par « Changer d’endroit… ». Le fichier à installer est remis avec l’installateur de Project OS.
+- Équipe : le petit serveur suit une équipe de plusieurs centaines d’ordinateurs, et redit seulement ce qui a changé. Une personne retirée
+  l’apprend même si l’équipe a changé d’endroit entre-temps.
 - Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
 - Studio, vues : une vue peut ne montrer que certains éléments, par exemple les risques forts. Elle peut aussi s’ouvrir

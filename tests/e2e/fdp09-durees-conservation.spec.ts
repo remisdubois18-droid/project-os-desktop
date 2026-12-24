@@ -158,7 +158,8 @@ test('durées de conservation : annonce, gel, dernier rappel, effacement confirm
 
     // 6. Tout ce qui concerne une personne : la fiche de l'autre projet, l'export chiffré, la page relue.
     await rubrique(page, 'Liste des personnes');
-    await page.getByRole('button', { name: 'Tout ce qui la concerne : Paul Morel' }).click();
+    await page.getByRole('button', { name: 'Autres gestes pour Paul Morel' }).click();
+    await page.getByRole('menuitem', { name: 'Tout ce qui la concerne' }).click();
     const all = page.getByRole('dialog', { name: 'Tout ce qui concerne Paul Morel' });
     await expect(all.locator('[data-people="tout-total"]')).toContainText('Écritures cherchées : Paul Morel');
     await expect(all).toContainText('Contentieux Marsu');

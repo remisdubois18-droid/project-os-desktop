@@ -88,6 +88,10 @@ describe('F1A — en-tête du fichier du projet', () => {
     const o = parseProjectFileHeader(line({ format: 'project-os/backup', formatVersion: 1 }));
     expect(o.ok === false && o.reason).toBe('not_project_file');
   });
+  it('en-tête d’une version plus récente, avec plus de tables qu’ici : lu, pour que le contrôle de version le dise', () => {
+    const counts = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`t${i}`, 0]));
+    expect(parseProjectFileHeader(line(header({ counts, history: { events: 0, head: null } }))).ok).toBe(true);
+  });
   it('lit l’en-tête depuis les 64 premiers Kio seulement', () => {
     const h = enc(JSON.stringify(header()));
     const huge = new Uint8Array(h.length + 1 + 10_000_000);

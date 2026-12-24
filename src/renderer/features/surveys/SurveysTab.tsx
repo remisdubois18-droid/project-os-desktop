@@ -630,7 +630,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="surveys" data-survey="racine">
       <aside className="surveys-side" aria-label="Sondages du projet">
-        <h2>Sondages</h2>
+        <h2 className="sr-only">Sondages</h2>
         <ErrorBanner error={list.error} />
         {surveys.length === 0 ? (
           list.data && <p className="small muted">Aucun sondage dans ce projet.</p>

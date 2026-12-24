@@ -24,6 +24,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
+import { exporterSchema } from './helpers/schemas';
 
 /** Marge du dessin SVG du noyau (`svg-parts.ts`, fichier interne). */
 const MARGIN = 24;
@@ -392,7 +393,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   // ===== SVG : octets du noyau, deux `<image>` en `data:`.
   const svgPath = join(s.root, 'images.svg');
   await saveDialogTo(app, svgPath);
-  await page.getByTestId('diagram-export-svg').click();
+  await exporterSchema(page, 'svg');
   await expect.poll(() => existsSync(svgPath), { timeout: 30_000 }).toBe(true);
   const svg = readFileSync(svgPath, 'utf8');
   expect(svg).toBe(drawing.svg);
@@ -403,7 +404,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   const windowsBefore = app.windows().length;
   const pdfPath = join(s.root, 'images.pdf');
   await saveDialogTo(app, pdfPath);
-  await page.getByTestId('diagram-export-pdf').click();
+  await exporterSchema(page, 'pdf');
   await expect.poll(() => existsSync(pdfPath), { timeout: 120_000 }).toBe(true);
   expect(readFileSync(pdfPath).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   const pdf = await pdfImages(pdfPath);
@@ -419,7 +420,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   expect(scale).toBe(2);
   const pngPath = join(s.root, 'images.png');
   await saveDialogTo(app, pngPath);
-  await page.getByTestId('diagram-export-png').click();
+  await exporterSchema(page, 'png');
   await expect.poll(() => existsSync(pngPath), { timeout: 60_000 }).toBe(true);
   const exported = decodePng(pngPath);
   expect([exported.width, exported.height]).toEqual([drawing.width * scale, drawing.height * scale]);
@@ -504,7 +505,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   const bigPdf = join(s.root, 'bornes.pdf');
   await saveDialogTo(app, bigPdf);
   t = Date.now();
-  await page.getByTestId('diagram-export-pdf').click();
+  await exporterSchema(page, 'pdf');
   await expect.poll(() => existsSync(bigPdf), { timeout: 180_000 }).toBe(true);
   measures.push(`bornes : PDF ${Date.now() - t} ms, ${readFileSync(bigPdf).length} octets`);
   expect((await pdfImages(bigPdf)).images).toBeGreaterThanOrEqual(20);

@@ -153,15 +153,17 @@ export function InvitationMailForm(props: {
           <FormField label="Objet" htmlFor={`${uid}-subject`}>
             <input id={`${uid}-subject`} value={subject} onChange={(e) => setSubject(e.target.value)} />
           </FormField>
-          <FormField label="Date" htmlFor={`${uid}-date`}>
-            <input id={`${uid}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </FormField>
-          <FormField label="Début" htmlFor={`${uid}-start`} hint={`Heures de ce poste (${props.timeZone}).${defaults.start ? '' : ' La réunion n’a pas d’heure dans Project OS : saisissez-la.'}`}>
-            <input id={`${uid}-start`} type="time" value={start} onChange={(e) => setStart(e.target.value)} />
-          </FormField>
-          <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
-            <input id={`${uid}-end`} type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
-          </FormField>
+          <div className="send-mail-line">
+            <FormField label="Date" htmlFor={`${uid}-date`}>
+              <input id={`${uid}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </FormField>
+            <FormField label="Début" htmlFor={`${uid}-start`} hint={`Heures de ce poste (${props.timeZone}).${defaults.start ? '' : ' La réunion n’a pas d’heure dans Project OS : saisissez-la.'}`}>
+              <input id={`${uid}-start`} type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+            </FormField>
+            <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
+              <input id={`${uid}-end`} type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </FormField>
+          </div>
           <FormField label="Lieu" htmlFor={`${uid}-location`} hint="Salle, adresse ou lien de la visioconférence.">
             <input id={`${uid}-location`} value={location} onChange={(e) => setLocation(e.target.value)} />
           </FormField>

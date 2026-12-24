@@ -1,11 +1,7 @@
 @layer ecrans {
 /* Favoris, récents et recherche d'un projet (T9a) — classes préfixées « mark- » ; jetons de jetons.css seulement.
-   La grille `project-grid` et la carte `project-card` gardent leur forme : l'étoile est un pied de carte, jamais une carte plus large. */
-.project-item { display: grid; grid-template-rows: 1fr auto; gap: var(--space-1); }
-.mark-star { justify-self: start; background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 2px 8px; min-height: 28px; min-width: 24px; font: inherit; font-size: var(--size-small); color: inherit; cursor: pointer; }
-.mark-star:hover:not(:disabled) { border-color: var(--border); background: var(--surface-2); }
-.mark-star:disabled { cursor: not-allowed; }
-.mark-star[aria-pressed="true"] { font-weight: var(--weight-strong); }
+   La grille `project-grid` et la carte `project-card` gardent leur forme : l'étoile est un bouton sœur de la carte, posé dans son coin. */
+.project-item { position: relative; }
 .mark-blocks { display: grid; gap: var(--space-4); margin-bottom: var(--space-4); }
 .mark-block { display: grid; gap: var(--space-2); }
 .mark-block-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
@@ -16,4 +12,26 @@
 .mark-search { display: grid; gap: var(--space-1); max-width: 28rem; margin: var(--space-3) 0; }
 .mark-search-label { font-weight: var(--weight-strong); }
 .mark-search-status { min-height: 1.4em; margin: 0; }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.project-item { min-width: 0; }
+.project-item > :is(.project-card, .mark-card) { display: flex; flex-direction: column; gap: 8px; }
+.project-item > .project-card:hover { transform: none; }
+.mark-card { border-radius: var(--radius-lg); border-color: var(--card-border); box-shadow: var(--card-shadow); }
+.project-card-title { overflow-wrap: anywhere; }
+.project-card-title > .muted { font-weight: var(--weight-normal); font-size: var(--size-body); }
+.project-item:has(> .mark-star) .project-card-title { padding-right: 32px; }
+.project-card-meta { align-items: flex-start; }
+.project-card-meta:empty { display: none; }
+.project-card-meta .badge { white-space: normal; }
+.project-card-meta .badge:not([class*='badge-']) { border-color: transparent; background: var(--surface-2); color: var(--text-2); font-weight: var(--weight-normal); }
+.project-card-signals { display: flex; flex-wrap: wrap; gap: 6px; }
+.project-card-counts { color: var(--text-2); }
+
+.mark-star { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-btn); background: transparent; color: var(--muted); cursor: pointer; }
+.mark-star:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.mark-star[aria-pressed='true'] { color: var(--primary); }
+.mark-star:disabled { cursor: not-allowed; }
+.mark-list-title { margin: 24px 0 12px; }
 }
