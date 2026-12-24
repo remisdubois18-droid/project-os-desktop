@@ -236,7 +236,7 @@ function ReportView({
   const keepable = reading.filter((f) => isShared(f.dim) && f.dim !== 'person');
   const closedOnly = !def.includeClosed && def.filters.some((f) => run.data?.filterNames.some((n) => n.dim === f.dim && n.why === 'closed' && f.keys.includes(n.key)));
   const remove = async (w: ReportWidget, title: string) => {
-    const ok = await askConfirm({ title: 'Retirer cet encart ?', message: `L’encart « ${title} » et ses réglages quittent ce rapport. Vos projets ne changent pas.`, confirmLabel: 'Retirer', cancelLabel: 'Garder le cadre' });
+    const ok = await askConfirm({ title: 'Retirer cet encart ?', message: `L’encart « ${title} » et ses réglages quittent ce rapport. Vos projets ne changent pas.`, confirmLabel: 'Retirer', cancelLabel: 'Garder l’encart' });
     if (ok) setDef({ widgets: def.widgets.filter((x) => x.id !== w.id) });
   };
   const usesAmounts = def.widgets.some((w) => w.measures.some((m) => ['planned', 'committed', 'actual', 'cost'].includes(m)));
@@ -354,7 +354,7 @@ function ReportView({
       )}
       <ErrorBanner error={run.error} />
       {def.widgets.length === 0 ? (
-        <EmptyState title="Ce rapport est vide">{editing ? 'Ajoutez un premier encart : un nombre, des barres, une courbe ou un tableau.' : 'Choisissez « Modifier » pour y ajouter des cadres.'}</EmptyState>
+        <EmptyState title="Ce rapport est vide">{editing ? 'Ajoutez un premier encart : un nombre, des barres, une courbe ou un tableau.' : 'Choisissez « Modifier » pour y ajouter des encarts.'}</EmptyState>
       ) : !run.data ? (
         !run.error && <Spinner />
       ) : (

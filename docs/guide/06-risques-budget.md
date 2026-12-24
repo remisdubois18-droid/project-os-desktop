@@ -26,7 +26,7 @@ Les risques se suivent dans la rubrique **RAID** du projet, section **Risques** 
 ![Registre et matrice](images/e01-risques-matrice.webp)
 
 Un risque clos (dans la méthode d’exemple : transition **Clore**, commentaire obligatoire) sort de la sélection par
-défaut (« Ouverts ») ; le champ **Sélection** « Tous les états (y compris terminés et annulés) »
+défaut (« Ouverts ») ; le champ **Sélection** « Tous les statuts (y compris terminés et annulés) »
 le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou sur les cartes d’un Kanban.
 
 ![Niveau de risque dans une liste](images/ec09-liste-niveau.webp)
@@ -559,7 +559,7 @@ compare pas les personnes entre elles.
 
 **Affecter plusieurs personnes à un élément.** Dans « Affectations des éléments », le bouton « Affecter » ouvre la liste des parts d’un élément : une ligne
 par personne, avec sa part en %. Les personnes sont celles de la liste des personnes (voir ci-dessous) : inscrivez-y d’abord un prestataire. Le
-total ne dépasse pas 100 % ; au-delà, rien n’est enregistré. Le **reste** (100 % moins le total) reste sur la personne du champ « personne » de l’élément,
+total ne dépasse pas 100 % ; au-delà, rien n’est enregistré. Le **reste** (100 % moins le total) reste au responsable de l’élément,
 sinon il est « sans ressource ». Exemple : 10 jours, Marie à 60 % et Paul à 40 %, donnent 6 jours pour Marie et 4 jours pour Paul. La rubrique « Charge » compte
 alors l’élément par part, chaque part avec les jours de travail de sa personne. Sans affectation, rien ne change : la charge entière va à la personne du
 champ « personne », comme avant. L’élément lui-même n’est pas modifié.

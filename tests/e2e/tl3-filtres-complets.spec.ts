@@ -147,7 +147,7 @@ test('filtres complets : mots, échéances, mes cartes, terminées ; gardé d’
 
   // 3. « Mes cartes » : le responsable porte exactement le nom de la session.
   await withFilter(page, async (dlg) => {
-    await expect(dlg).toContainText('Mes cartes (responsable : Camille)');
+    await expect(dlg).toContainText('À mon nom (Camille)');
     await setBox(page, 'kanban-filter-mine', true);
   });
   await expect.poll(() => shown(page)).toEqual(['C-1', 'C-3']);

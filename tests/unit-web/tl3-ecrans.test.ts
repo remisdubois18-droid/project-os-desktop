@@ -48,7 +48,7 @@ describe('barre du filtre complet (filtre commun)', () => {
     expect(t).toContain('Mots (titre, référence ou description)');
     expect(t).toContain('Tous les mots doivent y figurer, sans tenir compte des majuscules ni des accents.');
     expect(t).toContain(SHARED_FILTER_NOTE('cartes'));
-    expect(t).toContain('Mes cartes (responsable : Marie)');
+    expect(t).toContain('À mon nom (Marie)');
   });
   it('« Mes cartes » absent quand le nom n’est pas connu', () => {
     expect(text(full({ me: null }))).not.toContain('Mes cartes');

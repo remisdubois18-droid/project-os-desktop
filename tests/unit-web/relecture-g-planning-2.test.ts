@@ -1,5 +1,5 @@
 /**
- * Relecture, défaut G-planning-2 (UC-16) : au Calendrier, en semaine, la pastille au bout d'une barre écrivait « 2 j de retard » et le titre sur deux
+ * Relecture, défaut G-planning-2 (UC-16) : au Calendrier, en semaine, la pastille au bout d'une barre écrivait « 2 jours de retard » et le titre sur deux
  * lignes dans 24 px de haut, donc coupés. `calendar-frise.css` les garde sur une ligne, mais une règle de `outils.css`, couche qui passe devant,
  * remettait le retour à la ligne à toutes les pastilles de la semaine. Même faute le lundi, en mois aussi : la pastille d'une barre commencée la
  * semaine d'avant prenait plusieurs lignes et décalait les autres barres. Les feuilles sont lues telles qu'écrites, sans navigateur.
@@ -58,7 +58,7 @@ describe('l’écran, en semaine et en mois', () => {
     for (mode of ['week', 'month']) {
       const html = renderToStaticMarkup(createElement(CalendarView, { view: def.views.find((v) => v.kind === 'calendar')!, ctx: context(items) }));
       expect(chip(html, '2027-01-07', 'A-1'), mode).toContain('class="is-lane is-lane-end"');
-      expect(chip(html, '2027-01-07', 'A-1'), mode).toContain('2 j de retard');
+      expect(chip(html, '2027-01-07', 'A-1'), mode).toContain('2 jours de retard');
       // Barre commencée la semaine d'avant : sa ligne, avec son bord gauche et son titre, qui n'est écrit nulle part ailleurs cette semaine.
       expect(chip(html, '2027-01-04', 'A-2'), mode).toContain('class="is-lane"');
       expect(chip(html, '2027-01-04', 'A-3'), mode).not.toContain('is-lane');

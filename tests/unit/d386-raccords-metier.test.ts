@@ -36,7 +36,7 @@ describe('FUN-N16 — fiche du projet préremplie par la demande', () => {
       besoin: 'Remplacer l’autocommutateur en fin de maintenance.\nRésultat attendu : Téléphonie rétablie sans coupure.',
       contraintes: 'Avant juin 2027.',
       parties_prenantes: 'Demandeur : Nadia Benali (Direction des services techniques)\nSponsor pressenti : Olivier Garnier',
-      contexte: 'Projet issu de la demande DEM-001.\nUrgence indiquée : forte.',
+      contexte: 'Projet issu de la demande DEM-001.\nUrgence indiquée : haute.',
       moyens: 'Première estimation (demande DEM-001) : 40 jours',
       date_fin: '2027-06-30',
     });
@@ -90,7 +90,7 @@ describe('FUN-N29 — ce qui reste ouvert à la clôture', () => {
     expect(r.byType.map((t) => t.label)).toEqual(['Actions (2)', 'Mises en production (1)']);
     expect(r.overdue).toBe(1);
     expect(closureRemainingLines(r)).toEqual([
-      'Encore ouverts : Actions (2), Mises en production (1).',
+      'Éléments encore ouverts : Actions (2), Mises en production (1).',
       'Dont 1 élément en retard : A-1.',
       'Après la clôture, ils ne figurent plus dans « Mon travail » ni parmi les retards et les échéances de « Rappels ». Vous pouvez clôturer quand même : la décision vous appartient.',
     ]);

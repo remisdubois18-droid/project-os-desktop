@@ -132,8 +132,8 @@ function dateConflict(downstream: DependencyEnd, upstream: DependencyEnd, dates:
   const [pd, sd] = [formatDateFr(p.end), formatDateFr(sDay)];
   if (p.end > sDay && upstream.due === p.end) {
     // Textes d'avant (échéance de l'amont après le début, ou l'échéance, de l'aval), inchangés.
-    if (kind === 'upstream_after_start' && downstream.start === sDay) return { kind, message: `L’échéance de ${up}, attendu, (${pd}) dépasse le début de ${down} (${sd}).` };
-    if (kind === 'upstream_after_due' && downstream.due === sDay) return { kind, message: `L’échéance de ${up}, attendu, (${pd}) dépasse l’échéance de ${down} (${sd}).` };
+    if (kind === 'upstream_after_start' && downstream.start === sDay) return { kind, message: `L’échéance de ${up} (${pd}) dépasse le début de ${down}, qui l’attend (${sd}).` };
+    if (kind === 'upstream_after_due' && downstream.due === sDay) return { kind, message: `L’échéance de ${up} (${pd}) dépasse l’échéance de ${down}, qui l’attend (${sd}).` };
   }
   if (p.end === sDay) {
     return kind === 'upstream_after_start'

@@ -42,7 +42,6 @@ import './item-read-only.css';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
-import { plural } from '../../components/text';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
 import { ChecklistPanel } from './ChecklistPanel';
 import { checklistTemplateOf } from '../../../core/domain/checklist-templates';
@@ -55,7 +54,7 @@ import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
-import { conflictsAfterDeletion } from './removal-conflicts';
+import { removalWarning } from './removal-conflicts';
 import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemRollups } from './ItemRollups';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
@@ -647,8 +646,7 @@ export function ItemEditor({
     // La saisie du titre vient peut-être de partir : la question nomme ce qui est enregistré, pas la version affichée au clic.
     const current = engine.snapshot().item ?? item;
     // Dépendances entrantes (UC-21) : d'autres éléments, éventuellement d'autres projets, attendent celui-ci.
-    const incoming = await conflictsAfterDeletion(projectId, [item.id]).catch(() => 0);
-    const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'dépendance sera signalée', 'dépendances seront signalées')} en conflit, car un autre élément attend celui-ci.` : '') + childrenWarning(items, item.id) + (otherTyping() || engine.blocked() ? '\n\nUn texte commencé dans cette fiche n’est pas enregistré : il sera perdu.' : '');
+    const warning = (await removalWarning(projectId, item.id)) + childrenWarning(items, item.id) + (otherTyping() || engine.blocked() ? '\n\nUn texte commencé dans cette fiche n’est pas enregistré : il sera perdu.' : '');
     setRemoving(`Supprimer ${current.ref} « ${current.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`);
   };
   const remove = async () => {

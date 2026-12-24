@@ -9,6 +9,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Mots plus simples et partout les mêmes : « Statut », « Décisions à prendre », « 3 jours de retard ». Une dépendance se lit « élément qui
+  attend » et « élément attendu ». Un rapport se compose d’encarts.
 - Écrans allégés : le Planning et le Kanban n’ont plus qu’une ligne d’outils. Les réglages de la frise sont sous « Affichage ».
   Un élément bloqué n’est montré qu’une fois sur le tableau de bord, avec son retard, et passe en premier dans les rappels.
   « Étapes et jalons », « Dépendances » et « Fiche projet » n’ont plus de cadres empilés.

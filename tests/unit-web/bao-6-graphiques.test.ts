@@ -330,7 +330,7 @@ group('onglet Budget', () => {
   });
   it('sans catégorie : par état ; enveloppe nulle ou absente : pas de repère', () => {
     const m = budgetChartModel(summary({ byCategory: [], envelope: { label: 'Enveloppe', value: null } }));
-    expect(m.title).toBe('Budget par état');
+    expect(m.title).toBe('Budget par statut');
     expect(m.categories).toEqual(['À engager']);
     expect(m.marker).toBeNull();
     expect(budgetChartModel(summary({ envelope: null })).marker).toBeNull();

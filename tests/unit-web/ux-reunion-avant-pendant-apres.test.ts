@@ -201,7 +201,7 @@ describe('UI-13 — zones avant / pendant / après de la réunion', () => {
     expect(html).toContain('id="meetings-produced-h"');
     expect(html).toContain('Éléments produits par cette réunion (1)');
     expect(html).toContain('A-2');
-    expect(html).toContain('« Travail »'); // la suite se retrouve dans les vues Travail (même action)
+    expect(html).toContain('« Tâches »'); // la suite se retrouve dans les vues Travail (même action)
   });
 });
 

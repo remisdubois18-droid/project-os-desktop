@@ -57,13 +57,13 @@ describe('registre des champs touchés', () => {
     expect(kept(l)).toEqual([{ label: 'Note', value: 'Rappeler la banque demain' }]);
   });
 
-  it('coupures-12 : « 35 min » tapé, 35 envoyé : gardé ; un nombre court ailleurs dans l’envoi ne prouve rien', () => {
+  it('coupures-12 : « 35 min » tapé, 35 envoyé : parti ; une quantité absente de l’envoi reste gardée', () => {
     const l = new TypingLedger();
     type(l, new FakeField('Durée'), '35 min');
     l.saved({ itemId: 'x', minutes: 35 }, 'write');
     expect(kept(l)).toEqual([]);
     type(l, new FakeField('Quantité'), ' 3');
-    l.saved({ note: 3 }, 'write');
+    l.saved({ note: 30 }, 'write');
     expect(kept(l).map((f) => f.label)).toEqual(['Quantité']);
   });
 

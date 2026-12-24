@@ -95,11 +95,11 @@ Planning montrent en plus les jalons, et ce que le calendrier ou le planning de 
 
 ## Dépendances entre projets
 
-Dans un projet, rubrique **Dépendances** : choisissez l’**Élément du projet (aval)**, recherchez la cible dans un autre
-projet, puis **Ajouter la dépendance**. Un conflit de dates est expliqué (« L’échéance de l’amont … dépasse le début
-de l’aval … ») ; une dépendance circulaire est refusée. Le projet amont voit la dépendance sous « nécessaire à ».
-Les dates se comptent comme dans le Gantt, en jours de travail du responsable de l’amont (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt) et dates comprises :
-un aval qui commence le jour même où l’amont finit est en conflit (« 1 jour de travail de retard »), un aval qui
+Dans un projet, rubrique **Dépendances** : choisissez l’**Élément du projet qui attend**, recherchez l’élément attendu dans un autre
+projet, puis **Ajouter la dépendance**. Un conflit de dates est expliqué (« L’échéance de … dépasse le début
+de …, qui l’attend ») ; une dépendance circulaire est refusée. Le projet de l’élément attendu voit la dépendance sous « nécessaire à ».
+Les dates se comptent comme dans le Gantt, en jours de travail du responsable de l’élément attendu (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt) et dates comprises :
+un élément qui commence le jour même où finit celui qu’il attend est en conflit (« 1 jour de travail de retard »), un élément qui
 commence le premier jour de travail suivant (le lundi après un vendredi) ne l’est pas.
 Pour une méthode sans dates, l’onglet l’indique.
 
@@ -118,7 +118,7 @@ charge ne change, dans ce projet comme dans les autres ; les liens entre projets
 ### Exporter le graphe des dépendances
 
 Le bouton **Exporter le graphe (.vsdx)…**, dans la rubrique **Dépendances** d’un projet et dans le **Portefeuille**,
-enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’amont vers l’aval, les conflits comptés. Le
+enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’élément attendu vers celui qui attend, les conflits comptés. Le
 fichier n’est jamais écrit dans le dossier de l’Espace de travail, et un fichier existant n’est remplacé qu’après confirmation.
 
 ![Export du graphe des dépendances](images/l13-export-vsdx-projet.webp)
@@ -294,11 +294,11 @@ La rubrique **Rapports** (partie **Portefeuille**) montre tous les projets en un
 - La première fois, choisissez un modèle : **Santé des projets**, **Qui fait quoi** ou **Budget et demandes**. **Rapport vide**
   laisse tout composer. **Nouveau rapport** en ajoute un autre ; le dernier ouvert revient à la visite suivante.
 - **Filtrer** : les listes en haut (projet, programme, direction, personne) agissent sur toute la page. Un clic sur une barre fait la
-  même chose avec sa valeur ; un second clic ou **Tout afficher** revient à l’ensemble. Un cadre qui ne connaît pas un filtre le dit.
+  même chose avec sa valeur ; un second clic ou **Tout afficher** revient à l’ensemble. Un encart qui ne connaît pas un filtre le dit.
 - **Voir d’où vient un nombre** : un clic sur le nombre, ou **Voir les lignes**, ouvre la liste. Ce qui est bloqué vient d’abord, puis
   ce qui est en retard. Un clic sur une ligne ouvre la tâche, le projet ou la demande.
-- **Modifier** ouvre la composition : **Ajouter un cadre**, **Régler**, déplacer avec les flèches, **Retirer**, qui demande de
-  confirmer. Un cadre est un nombre, des barres, une courbe ou un tableau. L’aperçu suit chaque réglage. Tout s’enregistre tout seul ; **Terminer** revient à la lecture.
+- **Modifier** ouvre la composition : **Ajouter un encart**, **Régler**, déplacer avec les flèches, **Retirer**, qui demande de
+  confirmer. Un encart est un nombre, des barres, une courbe ou un tableau. L’aperçu suit chaque réglage. Tout s’enregistre tout seul ; **Terminer** revient à la lecture.
 - **Garder ces filtres dans le rapport** les applique à chaque ouverture. Un filtre sur une personne ne se garde jamais.
   Si le projet gardé est clôturé depuis, le rapport le dit et propose **Compter aussi les projets clôturés**.
 - **Exporter…** donne le rapport en PDF ou en Excel, avec les filtres affichés. **Mettre ce rapport de côté** le range ; **Remettre** le
@@ -306,7 +306,7 @@ La rubrique **Rapports** (partie **Portefeuille**) montre tous les projets en un
 
 Les projets clôturés et archivés ne comptent pas, sauf si vous cochez la case ; leurs éléments ne sont alors ni bloqués ni en
 retard. Un tiret remplace le nombre quand la méthode du projet ne suit pas les retards ou les blocages, comme un tableau libre. Les
-montants d’une autre devise ne sont pas convertis : le cadre dit combien de lignes manquent.
+montants d’une autre devise ne sont pas convertis : l’encart dit combien de lignes manquent.
 
 ## Arbitrages
 

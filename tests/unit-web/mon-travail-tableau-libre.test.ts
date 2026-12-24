@@ -97,6 +97,6 @@ describe('Liste', () => {
   it('une carte en retard dit son nombre de jours', () => {
     const none = () => undefined;
     const row = createElement(ListRow, { item: items[0]!, rowKey: 'r', def: board, columns: ['ref', 'title'], cells: {}, links: {}, lateColumn: 'title', labels: null, writable: false, selected: false, editing: null, onOpen: none, onSelect: none, onCheck: none, onEdit: none, onSave: async () => true, onDone: none });
-    expect(renderToStaticMarkup(createElement('table', null, createElement('tbody', null, row)))).toContain('3 j de retard');
+    expect(renderToStaticMarkup(createElement('table', null, createElement('tbody', null, row)))).toContain('3 jours de retard');
   });
 });

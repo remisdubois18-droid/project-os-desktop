@@ -364,7 +364,7 @@ sont modifiables ; chaque enregistrement fait une nouvelle version, et l’édit
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
 l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
-**Vérifier les fichiers modifiés**, dans le menu « … » en haut de l’écran). Dans le menu « … » d’une version (par exemple la version 1), **Consulter la version 1** ouvre une copie en lecture seule de cette ancienne version, retirée à la fermeture de l’Espace de travail. Les
+**Vérifier les fichiers modifiés**, dans le menu « … » en haut de l’écran). Dans le menu « … » d’une version (par exemple la version 1), **Ouvrir la version 1 dans l’éditeur du poste** ouvre une copie en lecture seule de cette ancienne version, retirée à la fermeture de l’Espace de travail. Les
 versions ne sont jamais remplacées.
 
 - Au retour dans l’application, le relevé est automatique et rapide : une copie dont la taille et les dates n’ont pas
