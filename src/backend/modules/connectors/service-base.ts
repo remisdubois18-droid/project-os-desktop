@@ -390,7 +390,7 @@ export abstract class ConnectorServiceBase {
     }
     const last = this.lastSync(r.id);
     const applied = last?.outcome === 'applied' ? last : this.lastSync(r.id, 'applied');
-    const linked = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_links WHERE connection_id = ?', r.id)?.n ?? 0;
+    const linked = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_links WHERE connection_id = ? AND base <> \'{}\'', r.id)?.n ?? 0;
     return {
       id: r.id,
       projectId: r.project_id,

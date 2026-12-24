@@ -18,6 +18,7 @@ export const RESOLUTION_LABELS: Readonly<Record<AgendaResolution, string>> = { p
 
 export const GROUPS: readonly { key: string; title: string; has: (r: AgendaRow) => boolean }[] = [
   { key: 'attention', title: 'À trancher', has: (r) => r.kind === 'missing_in_agenda' || r.kind === 'gone_in_project' || r.changes.some((c) => c.direction === 'conflict') },
+  { key: 'different', title: 'Différences, sans action possible', has: (r) => r.kind === 'linked' && r.allowed.length === 1 },
   { key: 'changes', title: 'Changements', has: (r) => r.kind === 'linked' },
   { key: 'send', title: 'À envoyer dans l’agenda', has: (r) => r.kind === 'new_in_project' },
   { key: 'same', title: 'Déjà identiques, à relier', has: (r) => r.kind === 'same' },

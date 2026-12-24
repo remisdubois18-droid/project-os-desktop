@@ -156,7 +156,7 @@ describe('CalDAV', () => {
     const item = await app.call('items.get', { id: m.id });
     await app.call('items.update', { id: m.id, rev: item.rev, title: 'Hebdo du 10' });
     const next = rowOf(await analyse(c), (r) => r.itemId === m.id);
-    expect(next.changes).toEqual([]);
+    expect(next).toMatchObject({ allowed: ['skip'], changes: [{ field: 'title', direction: 'none', project: 'Hebdo du 10', agenda: 'Hebdo' }] });
     expect(next.notes.join(' ')).toMatch(/série/);
     expect(writes()).toEqual([]);
   });
@@ -290,6 +290,98 @@ describe('CalDAV', () => {
   });
 });
 
+describe('agenda relié de nouveau, et écarts qu’on ne peut pas écrire', () => {
+  const relink = async (c: AgendaConnection) => {
+    const now = (await app.call('connectors.agendaConnections'))[0]!;
+    await app.call('connectors.agendaArchive', { id: c.id, rev: now.rev });
+    return connect();
+  };
+
+  it('événement déplacé hors de la période, agenda relié de nouveau : reconnu à l’envoi, puis comparé, sans doublon', async () => {
+    const x = await action('Relire', '2026-11-12');
+    const c = await connect();
+    await apply(await analyse(c));
+    dav.put(nameOf(x.id), dav.eventOf(nameOf(x.id)).replace('20261112', '20270901').replace('20261113', '20270902'));
+    const again = await relink(c);
+    const run = await apply(await analyse(again));
+    expect(run.lines).toMatchObject([{ outcome: 'changed', message: expect.stringMatching(/déjà dans l’agenda.*relié/) }]);
+    expect(dav.resources.size).toBe(1);
+    const a = await analyse(again);
+    expect(a.rows).toMatchObject([{ kind: 'linked', changes: [{ field: 'when', direction: 'conflict', project: '12/11/2026', agenda: '01/09/2027' }] }]);
+    await apply(a, { conflicts: { [`${a.rows[0]!.id}|when`]: 'agenda' } });
+    expect((await app.call('items.get', { id: x.id })).fields.echeance).toBe('2027-09-01');
+  });
+
+  it('événement privé et événement de nuit déjà repris en réunions : reliés, jamais envoyés en double', async () => {
+    dav.put('nuit.ics', vevent({ uid: 'nuit', summary: 'Bascule de nuit', start: ';TZID=Europe/Paris:20261118T220000', end: ';TZID=Europe/Paris:20261119T020000' }));
+    dav.put('prive.ics', vevent({ uid: 'prive', summary: 'Rendez-vous', start: ';TZID=Europe/Paris:20261119T100000', end: ';TZID=Europe/Paris:20261119T110000', extra: ['CLASS:PRIVATE'] }));
+    const c = await connect();
+    const first = await analyse(c);
+    await apply(first, { rows: Object.fromEntries(first.rows.map((r) => [r.id, 'create' as const])) });
+    const again = await relink(c);
+    const a = await analyse(again);
+    expect(a.rows.map((r) => [r.title, r.kind, r.decision]).sort()).toEqual([['Bascule de nuit', 'same', 'link'], ['Occupé', 'same', 'link']]);
+    await apply(a);
+    expect([writes(), dav.resources.size]).toEqual([[], 2]);
+    expect(await analyse(again)).toMatchObject({ rows: [], unchanged: 2 });
+  });
+
+  it('événement de nuit repris en réunion : à jour tant que son jour ne bouge pas, puis le nouveau jour est proposé', async () => {
+    dav.put('nuit.ics', vevent({ uid: 'nuit', summary: 'Bascule de nuit', start: ';TZID=Europe/Paris:20261118T220000', end: ';TZID=Europe/Paris:20261119T020000' }));
+    const c = await connect();
+    const first = await analyse(c);
+    await apply(first, { rows: { [first.rows[0]!.id]: 'create' } });
+    expect(await analyse(c)).toMatchObject({ rows: [], unchanged: 1 });
+    dav.put('nuit.ics', vevent({ uid: 'nuit', summary: 'Bascule de nuit', start: ';TZID=Europe/Paris:20261120T220000', end: ';TZID=Europe/Paris:20261121T020000' }));
+    const a = await analyse(c);
+    expect(a.rows[0]!.changes).toMatchObject([{ field: 'when', direction: 'to_project', agenda: '20/11/2026', options: [] }]);
+    await apply(a);
+    const m = (await app.call('meetings.list', { projectId }))[0]!.item;
+    expect((await app.call('meetings.get', { meetingId: m.id })).date).toBe('2026-11-20');
+    // Déplacée dans le projet : l'écart se voit, l'événement n'est pas réécrit.
+    const item = await app.call('items.get', { id: m.id });
+    await app.call('items.update', { id: m.id, rev: item.rev, fields: { date_reunion: '2026-11-25' } });
+    expect((await analyse(c)).rows).toMatchObject([{ decision: 'skip', allowed: ['skip'], changes: [{ direction: 'none', project: '25/11/2026', agenda: '20/11/2026' }] }]);
+  });
+
+  it('agenda passé en lecture seule : l’écart est montré avec ses deux valeurs, et rien ne s’applique', async () => {
+    const x = await action('Relire', '2026-11-12');
+    const c = await connect();
+    await apply(await analyse(c));
+    dav.options.readOnly = true;
+    await app.call('items.update', { id: x.id, rev: x.rev, fields: { echeance: '2026-11-25' } });
+    const a = await analyse(c);
+    expect(a.rows).toMatchObject([{ kind: 'linked', decision: 'skip', allowed: ['skip'], changes: [{ direction: 'none', project: '25/11/2026', agenda: '12/11/2026' }], notes: [expect.stringMatching(/lecture seule/)] }]);
+    await expect(apply(a)).rejects.toThrow(/Rien n’est choisi/);
+  });
+
+  it('valeur changée dans l’agenda : la personne peut garder celle de Project OS, qui repart dans l’agenda', async () => {
+    const x = await action('Relire', '2026-11-12');
+    const c = await connect();
+    await apply(await analyse(c));
+    dav.put(nameOf(x.id), dav.eventOf(nameOf(x.id)).replace('20261112', '20261105').replace('20261113', '20261106'));
+    const a = await analyse(c);
+    await apply(a, { conflicts: { [`${a.rows[0]!.id}|when`]: 'project' } });
+    expect(dav.eventOf(nameOf(x.id))).toMatch(/DTSTART;VALUE=DATE:20261112/);
+    expect((await app.call('items.get', { id: x.id })).fields.echeance).toBe('2026-11-12');
+    expect(await analyse(c)).toMatchObject({ rows: [], unchanged: 1 });
+  });
+
+  it('étape retirée de la méthode : son jalon reste proposé au retrait', async () => {
+    const x = await action('Relire', '2026-11-12');
+    const c = await connect();
+    await apply(await analyse(c));
+    // Lien d'une étape que la méthode n'a plus : même forme que celui d'un jalon envoyé.
+    const old = `${projectId}-ancienne@project-os.ics`;
+    dav.put(`${projectId}-ancienne@project-os.ics`, dav.eventOf(nameOf(x.id)).replaceAll(x.id, `${projectId}-ancienne`).replace('SUMMARY:Relire', 'SUMMARY:Jalon retiré'));
+    const key = app.requireSession().db.get<{ k: string }>('SELECT own_key AS k FROM connector_agenda_links')!.k.replace(x.id, `${projectId}-ancienne`);
+    app.requireSession().db.run("INSERT INTO connector_agenda_links (connection_id, own_key, item_id, event_id, event_uid, origin, state, base, updated_at) VALUES (?, ?, NULL, ?, ?, 'project', 'followed', ?, ?)", c.id, key, `${dav.calendar}${encodeURIComponent(old)}`, key, JSON.stringify({ title: 'Jalon : ancienne', when: { date: '2026-11-12' }, place: null }), NOW);
+    const a = await analyse(c);
+    expect(a.otherProjects).toBe(0);
+    expect(rowOf(a, (r) => r.kind === 'gone_in_project')).toMatchObject({ objectKind: 'milestone', title: 'Jalon : ancienne', allowed: ['skip', 'remove', 'unfollow'] });
+  });
+});
+
 describe('Outlook par Microsoft Graph', () => {
   let m365: SimulatedM365;
   let g: AgendaGraph;
@@ -361,6 +453,20 @@ describe('Outlook par Microsoft Graph', () => {
     expect((await analyse(c)).rows.filter((r) => r.kind !== 'new_in_agenda')).toEqual([]);
   });
 
+  it('agenda relié de nouveau, événement hors de la période : aucun second événement', async () => {
+    await action('Relire', '2026-11-12');
+    const c = await linkOutlook();
+    await apply(await analyse(c));
+    const [id] = [...g.events.keys()];
+    g.change(id!, { start: { dateTime: '2027-09-01T00:00:00', timeZone: 'Romance Standard Time' }, end: { dateTime: '2027-09-02T00:00:00', timeZone: 'Romance Standard Time' } });
+    const now = (await app.call('connectors.agendaConnections'))[0]!;
+    await app.call('connectors.agendaArchive', { id: c.id, rev: now.rev });
+    const again = await connect({ provider: 'microsoft', accountId: c.accountId, server: undefined, secret: undefined, calendarId: GRAPH_CALENDAR });
+    expect((await apply(await analyse(again))).lines).toMatchObject([{ outcome: 'changed' }]);
+    expect(g.events.size).toBe(1);
+    expect((await analyse(again)).rows).toMatchObject([{ kind: 'linked', changes: [{ direction: 'conflict', agenda: '01/09/2027' }] }]);
+  });
+
   it('écriture coupée : retrouvée par sa clé ; événement changé entre-temps : jamais écrasé ; organisé par un autre : lu seulement', async () => {
     const x = await action('Relire', '2026-11-12');
     const c = await linkOutlook();
@@ -378,7 +484,7 @@ describe('Outlook par Microsoft Graph', () => {
     g.beforeWrite = null;
     expect([...g.events.values()][0]!.subject).toBe('Autre personne');
     g.change([...g.events.keys()][0]!, { subject: 'Relire', isOrganizer: false });
-    expect((await analyse(c)).rows[0]).toMatchObject({ changes: [], notes: [expect.stringMatching(/ne laisse pas modifier/)] });
+    expect((await analyse(c)).rows[0]).toMatchObject({ changes: [{ direction: 'none' }], notes: [expect.stringMatching(/ne laisse pas modifier/)] });
   });
 
   it('page suivante en échec : lecture refusée, jamais une liste plus courte ; aucun jeton dans l’espace', async () => {
