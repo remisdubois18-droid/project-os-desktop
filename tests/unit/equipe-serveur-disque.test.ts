@@ -1,4 +1,4 @@
-/** D-541 : le petit serveur pose un fichier même quand Windows refuse un instant de le renommer. */
+/** D-541 : le petit serveur pose un fichier même quand Windows refuse un instant de le renommer, et ne copie pas n'importe où. */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +19,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...vrai, rename, default: { ...vrai, rename } };
 });
 const { placeBytes } = await import('../../src/team-server/disk');
+const { targetRefusal } = await import('../../src/team-server/target');
 
 let dossier: string;
 beforeEach(() => {
@@ -46,5 +47,25 @@ describe('fichier posé sur le disque du serveur', () => {
     Object.assign(refus, { code: 'ENOSPC', reste: 1, essais: 0 });
     await expect(placeBytes(dossier, 'recu.json', ['après'])).rejects.toMatchObject({ code: 'ENOSPC' });
     expect(refus.essais).toBe(1);
+  });
+});
+
+describe('où une copie peut aller', () => {
+  const [la, absente] = [() => false, () => true];
+  it('sous Windows, jamais dans les données, quelles que soient les majuscules', () => {
+    for (const dedans of ['D:\\Equipe', 'd:\\equipe', 'd:\\EQUIPE\\Project OS Serveur']) expect(targetRefusal('D:\\Equipe', dedans, true, la), dedans).toMatch(/en dehors des données/);
+    for (const dehors of ['D:\\Equipe 2', 'D:\\', 'E:\\Equipe', '\\\\serveur\\partage\\Equipe']) expect(targetRefusal('D:\\Equipe', dehors, true, la), dehors).toBeNull();
+  });
+  it('ailleurs, une majuscule fait un autre dossier', () => {
+    for (const dedans of ['/donnees', '/donnees/copie', '/donnees/..copie']) expect(targetRefusal('/donnees', dedans, false), dedans).toMatch(/en dehors des données/);
+    for (const dehors of ['/Donnees', '/donnees-2', '/copie', '/']) expect(targetRefusal('/donnees', dehors, false), dehors).toBeNull();
+  });
+  it('lecteur réseau que la fenêtre ne voit pas : dit avec l’adresse à donner à la place', () => {
+    const dit = targetRefusal('C:\\Equipe', 'Z:\\Equipe', true, (racine) => racine === 'Z:\\');
+    expect(dit).toContain('Le lecteur Z: est introuvable.');
+    expect(dit).toContain('\\\\serveur\\partage\\Equipe');
+    expect(targetRefusal('C:\\Equipe', '\\\\serveur\\absent\\Equipe', true, absente)).toContain('\\\\serveur\\absent');
+    // La vraie racine de cette machine est là.
+    expect(targetRefusal('C:\\Equipe', dossier, process.platform === 'win32')).toBeNull();
   });
 });

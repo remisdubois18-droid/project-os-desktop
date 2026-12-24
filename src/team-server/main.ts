@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { connect, createServer, type Server } from 'node:net';
 import { hostname, tmpdir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { parseServerAddress, serverAddressText, TEAM_SERVER_PORT } from '../core/contracts/team-server';
@@ -13,6 +13,7 @@ import { placeBytes, TEMPORARY } from './disk';
 import { Refusal } from './refusal';
 import { TeamServer } from './server';
 import { TeamStore } from './store';
+import { targetRefusal } from './target';
 
 const HELP = `Petit serveur d'équipe de Project OS
 
@@ -146,11 +147,11 @@ async function start(setup: Setup): Promise<void> {
   }
 }
 
-/** Une copie dans les données elles-mêmes se recopierait sans fin. */
 function targetOf(data: string, folder: string | undefined): string {
   if (!folder) throw new Plain('Dites dans quel dossier copier.');
   const target = resolve(folder);
-  if (`${target}${sep}`.startsWith(`${data}${sep}`)) throw new Plain('Choisissez un dossier en dehors des données du serveur.');
+  const refusal = targetRefusal(data, target);
+  if (refusal !== null) throw new Plain(refusal);
   return target;
 }
 
