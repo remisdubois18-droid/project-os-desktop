@@ -14,7 +14,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - « Toutes les tâches » a aussi un Calendrier et un Planning communs. Dans le Calendrier, glisser un élément change sa date dans son projet.
   Le Planning montre les périodes projet par projet, avec les blocages et les retards. Un projet se replie d’un clic.
 - Champ « Plusieurs personnes » : une fiche peut citer plusieurs personnes, par exemple des participants. Chacune retrouve l’élément dans
-  « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui. Une liste et un Kanban se regroupent par ce champ.
+  « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui. Une liste, un Kanban
+  et la frise du Planning se regroupent par ce champ.
 - Studio, onglet « Formulaire » : chaque section tient sur une ligne et s’ouvre d’un clic. L’aperçu de la fiche se voit plus vite.
 - Vues : une méthode peut limiter une vue à une période, par exemple les échéances des 30 prochains jours, retards compris ou non.
   La période avance avec le calendrier. « Tout montrer » lève la limite. Une liste prévient quand elle cache ce que vous venez d’ajouter.
