@@ -140,7 +140,7 @@ const SAVINGS: Record<string, Traces> = {
   // Libérée, enveloppe et prévu de B-1 : deux traces (une par écriture).
   c2: { ...none, released: at('B-1', '2026-12-03T09:00:00.000Z'), releasedPlanned: at('B-1', '2026-12-03T09:00:01.000Z') },
   c3: { ...none, reallocated: at('B-1', '2026-12-04T09:00:00.000Z'), reallocatedTo: at('B-2', '2026-12-04T09:00:01.000Z') },
-  c5: { ...none, released: at('(élément non lu)', '') },
+  c5: { ...none, released: at('ligne introuvable', '') },
   c6: { ...none, released: at('B-1', '2026-12-05T09:00:00.000Z') },
   // Libérée, enveloppe seule (choix par défaut) : ligne ancre de la trace, prévu inchangé.
   c7: { ...none, released: at('B-1', '2026-12-06T09:00:00.000Z') },
@@ -156,7 +156,7 @@ describe('effet posé des décisions (libérée, réaffectée, à constater plus
       ['C-2', -500, { kind: 'released', refs: ['B-1'], at: '2026-12-03T09:00:00.000Z', planned: true }],
       ['C-3', -200, { kind: 'reallocated', from: ['B-1'], to: ['B-2'], at: '2026-12-04T09:00:00.000Z' }],
       ['C-4', -300, { kind: 'saving' }],
-      ['C-5', -100, { kind: 'released', refs: ['(élément non lu)'], at: null, planned: false }],
+      ['C-5', -100, { kind: 'released', refs: ['ligne introuvable'], at: null, planned: false }],
       // Une trace du report (`changes.reported`) l'emporte toujours.
       ['C-6', -50, { kind: 'reported', refs: ['B-9'], at: '2026-12-02T10:00:00.000Z' }],
       ['C-7', -400, { kind: 'released', refs: ['B-1'], at: '2026-12-06T09:00:00.000Z', planned: false }],
@@ -199,6 +199,21 @@ describe('part des décisions dans l’écart du prévu (EXT-D5, S19)', () => {
     expect(full[0]).toMatchObject({ delta: 1000, byDecisions: 1000, unexplained: 0 });
     const cut = budgetVariances({ baseline: snap(2000, 10000), current: snap(2500, 11000), currencyChanged: false }, AT_REF, two('2026-12-03T09:00:00.000Z', { reallocated: at('B-1', '') }));
     expect(cut[0]).toMatchObject({ delta: 500, byDecisions: 500, unexplained: 0 });
+  });
+  /* Relecture d'ensemble, registres-12 : une ligne créée par un report puis supprimée donnait « +4 000 € » par décision et « −4 000 € » sans décision. */
+  it('ligne supprimée : son effet ne compte plus, et la date retenue est celle d’une ligne encore là', () => {
+    const gone = (ref: string, when = '2026-12-03T09:00:00.000Z') => ({ ref, at: when, gone: true });
+    const of = (reported: BudgetTrace[], saving: Partial<Traces> = {}) => budgetDecisions([ROWS[0]!, ROWS[1]!], (id) => (id === 'c1' ? reported : []), (id) => (id === 'c2' ? { ...none, ...saving } : none));
+    const planned = (revised: number, d: ReturnType<typeof of>) => budgetVariances({ baseline: snap(2000, null), current: snap(revised, null), currencyChanged: false }, AT_REF, d)[0];
+    expect(planned(2000, of([gone('B-2')]))).toMatchObject({ delta: 0, byDecisions: 0, unexplained: 0 });
+    // Reportée deux fois, une ligne supprimée : l'autre compte, à sa date.
+    const twice = of([gone('B-2', '2026-11-20T09:00:00.000Z'), ...at('B-3', '2026-12-02T09:00:00.000Z')]);
+    expect(twice[0]!.effect).toEqual({ kind: 'reported', refs: ['B-2', 'B-3'], at: '2026-12-02T09:00:00.000Z' });
+    expect(planned(3000, twice)).toMatchObject({ delta: 1000, byDecisions: 1000, unexplained: 0 });
+    // Économie libérée avec le prévu, ligne supprimée ensuite : toute la baisse vient de la suppression.
+    expect(planned(0, of([], { released: [gone('B-1')], releasedPlanned: [gone('B-1')] }))).toMatchObject({ delta: -2000, byDecisions: 0, unexplained: -2000 });
+    // Réaffectée, source supprimée ensuite : reste la hausse de l'autre ligne.
+    expect(planned(500, of([], { reallocated: [gone('B-1')], reallocatedTo: at('B-2', '2026-12-03T09:00:01.000Z') }))).toMatchObject({ delta: -1500, byDecisions: 500, unexplained: -2000 });
   });
   it('à constater plus tard : 0 ; montants décimaux au centime', () => {
     const d = budgetDecisions([{ id: 'c9', ref: 'C-9', title: 'x', cost: v(-0.3) }], () => [], () => ({ ...none, released: at('B-1', '2026-12-03T09:00:00.000Z'), releasedPlanned: at('B-1', '2026-12-03T09:00:00.000Z') }));

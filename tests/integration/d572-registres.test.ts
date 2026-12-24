@@ -111,4 +111,14 @@ describe('export d’un registre', () => {
     const x = await exporter('changes', 'xlsx');
     expect(readFileSync(x.path).subarray(0, 2).toString('latin1')).toBe('PK');
   });
+
+  it('demande reportée au planning sur une action supprimée ensuite : sa hausse reste à reporter au budget, comme à l’écran', async () => {
+    let c = await passer(await creer('changement', 'Paiement en ligne', { impact_cout: 2500, impact_delai: 14 }), 'en_instruction');
+    c = await passer(c, 'approuvee', 'Accordé');
+    const action = await creer('action', 'Installer');
+    await app.call('links.create', { projectId, fromId: c.id, toId: action.id, kind: 'changes.reported' });
+    await app.call('items.delete', { id: action.id, rev: action.rev });
+    await exporter('changes');
+    expect(html()).toMatch(/12\s500,00 €/);
+  });
 });

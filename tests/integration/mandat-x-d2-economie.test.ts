@@ -314,6 +314,32 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
   });
 });
 
+/* Relecture d'ensemble, registres-12. */
+describe('ligne qui porte une trace, supprimée ensuite', () => {
+  const remove = async (app: BackendApp, projectId: string, id: string, forever: boolean) => {
+    const now = await app.call('items.get', { id });
+    await app.call('items.delete', { id, rev: now.rev });
+    if (forever) await app.call('trash.purge', { projectId, targets: [{ kind: 'item', id }] });
+  };
+
+  it('ligne du report à la corbeille : prévu 2 000 → 2 000, aucune décision comptée, aucun reste', async () => {
+    const { app, projectId, def, b2 } = await scenario();
+    await remove(app, projectId, b2.id, false);
+    expect((await variancesOf(app, def, projectId))[0]).toEqual(['planned', 2000, 2000, 0, 0, 0]);
+  });
+
+  it('économie libérée, ligne supprimée définitivement : l’effet est offert de nouveau, l’aperçu prévient que l’enveloppe a déjà baissé', async () => {
+    const { app, projectId, def, b2, economie } = await scenario();
+    const already = () => (L.loadEnvelopeAlready as AnyFn)(projectId as never, 'enveloppe_budgetaire' as never, economie.id as never, -500 as never);
+    expect(await already()).toBe('no');
+    await apply(writeOf(projectId, await savingPreview(app, def, projectId, economie.id), 'release', b2.id));
+    await remove(app, projectId, b2.id, true);
+    expect((await offerOf(app, def, projectId, economie.id)).kind).toBe('offered');
+    expect(await envelopeOf(app, projectId)).toBe(10500);
+    expect(await already()).toBe('yes');
+  });
+});
+
 describe('Réaffecter : de la ligne qui porte l’économie vers une autre ligne existante', () => {
   it('Licences 2 000 → 1 500, B-2 1 000 → 1 500 ; enveloppe et prévu total inchangés ; deux traces ; Annuler', async () => {
     const { app, projectId, def, licences, b2, economie } = await scenario();

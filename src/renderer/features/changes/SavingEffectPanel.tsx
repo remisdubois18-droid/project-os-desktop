@@ -8,7 +8,7 @@
  */
 import { plannedShown } from '../../../core/changes/report-budget';
 import { Button } from '../../components/ui';
-import { lowerPlannedWhy, money, savingChoicesOf, savingPreviewSentences, savingSourcesOf, savingWriteOf, type SavingChoice, type SavingPreviewData } from './report-budget';
+import { envelopeAlreadySentence, lowerPlannedWhy, money, savingChoicesOf, savingPreviewSentences, savingSourcesOf, savingWriteOf, type SavingChoice, type SavingPreviewData } from './report-budget';
 
 export const SAVING_CHOICE_LABELS: Record<SavingChoice, string> = { later: 'Constater plus tard', release: 'Libérer', reallocate: 'Réaffecter' };
 const SAVING_CHOICE_HINTS: Record<SavingChoice, string> = {
@@ -55,6 +55,7 @@ export function SavingEffectPanel({
   const targets = preview.lines.filter((l) => l.id !== sourceId);
   const source = preview.lines.find((l) => l.id === sourceId);
   const lowerWhy = source ? lowerPlannedWhy(preview, source.id) : null;
+  const already = choice === 'release' ? envelopeAlreadySentence(preview.already, -preview.amount, preview.currency) : null;
   return (
     <div className="changes-report-preview changes-saving-panel" role="region" aria-label={`Effet de l’économie de ${ref}`} data-changes="economie-panneau">
       <h3>
@@ -132,6 +133,11 @@ export function SavingEffectPanel({
             </p>
           )}
         </>
+      )}
+      {already && (
+        <p className="text-warning" role="note" data-economie-deja>
+          {already}
+        </p>
       )}
       <div className="changes-report-actions">
         {choice !== 'later' && (
