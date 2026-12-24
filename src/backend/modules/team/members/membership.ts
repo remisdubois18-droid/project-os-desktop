@@ -41,7 +41,7 @@ const DRAFT = 'à venir';
 const CUTS = 100;
 /** Preuves de double d'un même lot, en octets : chacune peut citer un millier d'ordinateurs. */
 const PROOF_BYTES = TEAM_LIMITS.opBytes / 4;
-const NONE: Admitted = { shares: new Map(), spent: new Set(), refills: new Map() };
+const NONE: Admitted = { shares: new Map(), members: new Map(), spent: new Set(), refills: new Map() };
 
 interface Known {
   token: string;
@@ -265,6 +265,12 @@ export class Membership {
   isAdmitted(deviceId: string): boolean {
     this.load();
     return this.admitted.shares.has(deviceId);
+  }
+
+  /** Personne de cet ordinateur admis, même sorti depuis. */
+  memberOf(deviceId: string): string | undefined {
+    this.load();
+    return this.admitted.members.get(deviceId);
   }
 
   /**

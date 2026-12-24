@@ -57,6 +57,10 @@ describe('part d’ordinateurs', () => {
     expect(admis(debutADeux).has('d-y')).toBe(true);
     for (const [id, part] of admis(debutADeux)) expect(admis(apres).get(id)).toBeGreaterThanOrEqual(part);
   });
+  it('chaque ordinateur admis se rattache à la personne dont vient sa part, jamais à un nom inventé', () => {
+    const { members } = calcul([...debut(), op('d-bo', 1, [add('d-1', 'inconnue'), add('d-1'), add('d-2', 'ana')])]);
+    expect([members.get('d-1'), members.get('d-2')]).toEqual(['bo', undefined]);
+  });
   it('une part épuisée se rend : un administrateur inscrit l’ordinateur de nouveau', () => {
     const plein = [...debut(), op('d-bo', 1, range(6).map((i) => add(`d-${i}`)))];
     expect([...calcul(plein).spent].sort()).toEqual(['d-5', 'd-bo']);
