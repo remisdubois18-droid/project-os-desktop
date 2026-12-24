@@ -175,8 +175,11 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, bare = fal
           ref={list}
           {...(floating ? { style: { position: 'fixed', right: 'auto', top: 0, left: 0, margin: 0 } } : {})}
         >
-          {entries.map((entry) => {
-            const reasonId = `${listId}-${entry.key}-why`;
+          {entries.map((entry, i) => {
+            // Une même raison sur des entrées qui se suivent ne s'écrit qu'une fois, sous la dernière ; chacune la lit.
+            let last = i;
+            while (entry.disabled && entries[last + 1]?.disabled === entry.disabled) last++;
+            const reasonId = `${listId}-${entries[last]!.key}-why`;
             return (
               <li key={entry.key} role="none">
                 {entry.separatorBefore && <hr role="separator" style={{ margin: '4px 0', border: 0, borderTop: '1px solid var(--border)' }} />}
@@ -184,7 +187,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, bare = fal
                   type="button"
                   role="menuitem"
                   {...(entry.testId ? { 'data-testid': entry.testId } : {})}
-                  {...(entry.disabled ? { 'aria-disabled': 'true' as const, 'aria-describedby': reasonId } : {})}
+                  {...(entry.disabled ? { 'aria-disabled': 'true' as const, 'aria-describedby': reasonId, style: { color: 'var(--muted)', cursor: 'default' } } : {})}
                   onClick={() => {
                     if (entry.disabled) return;
                     // Le focus revient d'abord au bouton : une fenêtre ouverte par le choix le lui rendra à sa fermeture.
@@ -196,7 +199,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, bare = fal
                 >
                   {entry.label}
                 </button>
-                {entry.disabled && (
+                {entry.disabled && last === i && (
                   <span id={reasonId} className="small muted" style={{ display: 'block', padding: '0 10px 6px' }}>
                     {entry.disabled}
                   </span>

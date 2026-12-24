@@ -1,27 +1,75 @@
 /**
  * Chantier A1-MENU-SIMPLE, étape 4 : le bouton « Comparer » de la table des versions d'un document ne comparait pas
  * deux versions : il change seulement la version dont on lit les écarts avec les données de référence. Libellé corrigé.
- * Essai **de texte sur la source** de `DocumentView.tsx` : le composant n'est pas rendu seul (il appelle l'API du
- * poste) ; le rendu réel est vu par la capture de la table des versions (étape 6) et non par cet essai.
+ * Le geste est maintenant dans le menu « … » de la ligne (`VersionGestures.tsx`), rendu ici menu ouvert.
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import type { DocumentVersion } from '../../src/core/contracts/api/documents';
 import source from '../../src/renderer/features/documents/DocumentView.tsx?raw';
+import { VersionGestures } from '../../src/renderer/features/documents/VersionGestures';
 
-const bouton = /<Button\b[^<]*?setSelectedVersion\(v\.id\)[\s\S]*?>\s*([^<>{}]+?)\s*<\/Button>/.exec(source);
+const runner = { run: async () => undefined, busy: false, error: null, setError: () => undefined } as never;
+const noop = () => undefined;
+interface Options { version?: number; fileName?: string; shown?: boolean; intact?: boolean; original?: string; native?: boolean }
+/** Ligne d'une version, menu « … » ouvert. */
+const ligne = ({ version = 2, fileName = 'Note.docx', shown = false, intact = true, original, native = true }: Options = {}) =>
+  renderToStaticMarkup(
+    createElement(VersionGestures, {
+      target: { documentId: 'd1', versionId: 'v1', version, fileName, title: 'Note', runner },
+      v: { id: 'v1', version, fileName, intact, ...(original ? { original: { fileName: original, size: 10 } } : {}) } as unknown as DocumentVersion,
+      shown,
+      native,
+      defaultOpen: true,
+      onView: noop,
+      onConsult: noop,
+      onReadNative: noop,
+      onShowGaps: noop,
+    }),
+  );
+/** Entrées du menu, dans l'ordre : texte et état. */
+const entrees = (html: string) =>
+  [...html.matchAll(/<button[^>]*role="menuitem"([^>]*)>([\s\S]*?)<\/button>/g)].map((m) => `${m[2]!.replace(/<[^>]+>/g, '')}${m[1]!.includes('aria-disabled') ? ' (inactif)' : ''}`);
 
-describe('bouton de la table des versions (A1)', () => {
-  it('le bouton qui change la version lue existe et ne dit plus « Comparer »', () => {
-    expect(bouton).not.toBeNull();
-    expect(bouton![1]).toBe('Voir les écarts avec les données');
-    expect(bouton![0]).not.toMatch(/Comparer/);
+describe('gestes de la table des versions (A1)', () => {
+  it('le geste qui change la version lue existe et ne dit plus « Comparer »', () => {
+    const html = ligne();
+    expect(entrees(html)).toContain('Voir les écarts avec les données');
+    expect(entrees(html).join(' ')).not.toMatch(/Comparer/);
+    expect(source).toContain('onShowGaps={() => setSelectedVersion(v.id)}');
   });
 
-  it('le nom accessible contient le libellé visible et le numéro de version', () => {
-    expect(bouton![0]).toContain('aria-label={`Voir les écarts avec les données (version ${v.version})`}');
-  });
-
-  it('le panneau et le reste de la table ne changent pas', () => {
+  it('le menu dit sa version ; « Voir » reste visible, avec son numéro', () => {
+    const html = ligne();
+    expect(html).toContain('aria-label="Autres gestes de la version 2"');
+    expect(html).toContain('aria-label="Voir la version 2 dans l’application"');
     expect(source).toContain('Écarts avec les données de référence (version');
-    expect(source).toContain('aria-label={`Consulter la version ${v.version}`}');
+  });
+
+  it('tous les gestes d’un document Word, dans l’ordre : lire, comparer, exporter', () => {
+    expect(entrees(ligne({ original: 'note.doc' }))).toEqual([
+      'Consulter la version 2',
+      'Lire la version 2 dans Project OS',
+      'Aperçu du texte',
+      'Ce qui a changé depuis la version 1',
+      'Voir les écarts avec les données',
+      'Exporter une copie (.docx)…',
+      'Exporter l’original (.doc)…',
+      'Exporter dans un autre format…',
+      'Aperçu fidèle (PDF)',
+      'Exporter en PDF…',
+      'PDF sans LibreOffice…',
+    ]);
+    // La première version n'a rien à comparer ; la version dont les écarts sont affichés le dit.
+    expect(entrees(ligne({ version: 1, shown: true }))).not.toContain('Ce qui a changé depuis la version 0');
+    expect(entrees(ligne({ shown: true }))).toContain('Voir les écarts avec les données (inactif)');
+  });
+
+  it('planning : ses deux exports ; fichier altéré : rien ne se lit ni ne s’exporte, sauf l’original gardé', () => {
+    expect(entrees(ligne({ fileName: 'Planning.mpx', native: false }))).toEqual(expect.arrayContaining(['Exporter en XML de projet…', 'Exporter le planning en PDF…']));
+    const html = ligne({ intact: false, original: 'note.doc' });
+    expect(entrees(html)).toEqual(['Consulter la version 2 (inactif)', 'Voir les écarts avec les données', 'Exporter l’original (.doc)…']);
+    expect(html).toContain('Le fichier de cette version a été altéré.');
   });
 });
