@@ -395,6 +395,9 @@ describe('bloc des écarts : en-tête et textes des décisions', () => {
     const html = renderToStaticMarkup(createElement(S.BudgetVarianceBlock, { comparison: comparison as never, decisions, currency: '€' }));
     expect(html).toContain('<th scope="col">Dont décisions posées depuis</th>');
     expect(html).not.toContain('Dont hausses reportées depuis');
+    // Mêmes mots que l'onglet Budget et les références (registres-14).
+    expect([...html.matchAll(/<th scope="row">([^<]*)</g)].map((m) => m[1])).toEqual(['Prévu', 'Enveloppe', 'Commandé', 'Payé']);
+    expect(html).not.toMatch(/engagé|réalisé/i);
     expect(/data-ecart="planned"[^]*?<\/tr>/.exec(html)?.[0]).toContain(`+${eur(500)}`);
     expect(html).toContain('économie libérée (B-1) le 03/12/2026 : enveloppe et prévu baissés.');
   });

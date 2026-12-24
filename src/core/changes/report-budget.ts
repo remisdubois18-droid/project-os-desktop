@@ -315,17 +315,18 @@ export interface BudgetVarianceRow {
   unexplained: number | null;
 }
 
+/** Mots du reste du budget (« Montant commandé », « Total payé »), registres-14. */
 export const BUDGET_VARIANCE_LABELS: Record<BudgetVarianceMeasure, string> = {
   planned: 'Prévu',
   envelope: 'Enveloppe',
-  committed: 'Engagé',
-  actual: 'Réalisé',
+  committed: 'Commandé',
+  actual: 'Payé',
 };
 
 const cents = (n: number) => Math.round(n * 100);
 
 /**
- * Écarts entre une référence (montants initiaux) et aujourd'hui (montants révisés et réalisés), expliqués par les hausses reportées et les
+ * Écarts entre une référence (montants initiaux) et aujourd'hui, expliqués par les hausses reportées et les
  * économies libérées après la référence. Une mesure absente des deux côtés n'a pas de rangée. Pur : reçoit la comparaison de `baselines.compare` (même calcul que l'onglet des
  * références) et les décisions.
  */
