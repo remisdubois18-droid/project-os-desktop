@@ -248,4 +248,12 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0010_depart',
+    description: 'Documents : version dont chaque version part, pour montrer celles faites en même temps (D-538)',
+    up(db) {
+      // Sans clé étrangère, et sous un nom qui ne promet pas une ligne présente : la version de départ peut être effacée depuis, ou arriver après celle qui la cite.
+      db.exec('ALTER TABLE document_versions ADD COLUMN made_from TEXT');
+    },
+  },
 ];

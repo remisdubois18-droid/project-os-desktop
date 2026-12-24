@@ -7,7 +7,7 @@ import { extname, join } from 'node:path';
 import { PROJECT_FOLDER_DIRS } from '../../../core/contracts/project-folder';
 import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestures';
 import type { ProjectFilesDir } from '../../workspace/project-folders';
-import { freeName, nameKey } from './names';
+import { freeName, isVariant, nameKey } from './names';
 import type { TrackedFile } from './tracked';
 
 export interface BoundFile {
@@ -23,13 +23,6 @@ type Ask = <N extends GestureName>(name: N, args: GestureArgs<N>) => Promise<Ges
 
 /** Fichiers sans aucun nom connu dont le contenu est cherché dans le dossier : chaque recherche lit des fichiers entiers. */
 const SEARCHES_MAX = 50;
-
-/** « nom.docx », « nom (2).docx »… */
-function isVariant(name: string, wanted: string): boolean {
-  const ext = extname(wanted);
-  const [key, base, end] = [nameKey(name), nameKey(wanted.slice(0, wanted.length - ext.length)), nameKey(ext)];
-  return key === base + end || (key.startsWith(`${base} (`) && key.endsWith(`)${end}`) && /^\d+$/.test(key.slice(base.length + 2, key.length - end.length - 1)));
-}
 
 export async function bindFiles(ask: Ask, folder: string, files: readonly TrackedFile[], known: ReadonlyMap<string, string>): Promise<BoundFile[]> {
   const out: BoundFile[] = [];
