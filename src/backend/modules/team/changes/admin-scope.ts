@@ -8,7 +8,7 @@ import { detailWithoutProjects, rowWithoutProjects } from '../../../../core/port
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
 import { memberNameKey } from '../../../../core/team/rights/judge';
 import type { Db } from '../../../db/sqlite';
-import { isMadeBy, type Register } from './register';
+import { isMadeBy, type ProjectOwners, type Register } from './register';
 
 export const ADMINS = 'admins';
 
@@ -41,12 +41,7 @@ const citingDevices = (db: Db, projectId: string): string[] =>
 export const isErasureToTell = (db: Db, projectId: string): boolean =>
   db.get("SELECT 1 AS x FROM team_purged WHERE scope = 'admins' AND id = ?", projectId) === undefined && citingDevices(db, projectId).length > 0;
 
-/** À qui est un projet, d'après les actes acceptés de l'équipe. Une personne admise de nouveau est la même sous ses deux identités. */
-export interface ProjectOwners {
-  /** Membres qui ont un jour partagé ce projet, ou dont un ordinateur l'a créé. */
-  ofProject(projectId: string): ReadonlySet<string>;
-  ofDevice(deviceId: string): string;
-}
+/** Une personne admise de nouveau est la même sous ses deux identités. */
 export function projectOwners(ops: readonly TeamActOp[], state: TeamState | null): ProjectOwners {
   const acts = ops.flatMap((op) => op.acts.filter((_, i) => !state?.refusedActs.get(`${op.deviceId} ${op.seq}`)?.includes(i)));
   const memberOf = new Map(acts.flatMap((a) => (a.kind === 'open' || a.kind === 'device-add' ? [[a.device.id, a.device.memberId] as const] : [])));
