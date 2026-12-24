@@ -157,6 +157,8 @@ export interface TeamActiveView {
   relink: 'missing' | 'damaged' | null;
   /** Aucun autre ordinateur dans l'équipe, celui de personne : elle peut se fermer ici (`team.close`). */
   closable: boolean;
+  /** L'équipe ne tient qu'à cet ordinateur : le seul de son seul administrateur, alors que d'autres personnes y travaillent. Perdu, plus personne ne pourrait inviter ni retirer. */
+  alone: boolean;
   members: TeamMemberView[];
   profiles: TeamProfileView[];
   /** Projets partagés connus ici. `here` : déjà reçu sur cet ordinateur. */
