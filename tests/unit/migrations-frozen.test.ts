@@ -509,7 +509,7 @@ const INTEGRATED: Record<string, string> = {
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   'team.0203_waiting': '1c97a233af2fa7931b4ad93c0ee6ee4307de32e8c6ddf30ac13d19606526e48b',
   // D-619 : ce que l’entrée dans l’équipe a remplacé ici ; colonne nulle.
-  'team.0206_arrival': '1413c0dfe69bb6263ab9c7be9d68f08446a0381961e4f665e0abd97fdd72be6f',
+  'team.0207_arrival': '1413c0dfe69bb6263ab9c7be9d68f08446a0381961e4f665e0abd97fdd72be6f',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
   'team.0801_files': '88edce9c24c777da22e805bf983cf608dd3a4310bd43f2f0a7906af7a210f06b',
