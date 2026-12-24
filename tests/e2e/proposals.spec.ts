@@ -3,7 +3,7 @@
  * de modification (avant et après) et une proposition de transition (état de départ et état visé) faites au nom d'une
  * extension sont validées par une personne ; une proposition périmée (objet changé depuis) ne s'accepte pas et se
  * rejette ; une transition à commentaire obligatoire exige une note (revue P3-6, P36-3) ; une proposition de création
- * d'une réunion renvoie à l'écran de la réunion.
+ * d'une réunion renvoie à l'écran de la réunion, nommée et ouverte d'ici ; réunion à la corbeille : la proposition se rejette ici.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -108,6 +108,44 @@ test('propositions de modification et de transition validées dans l’onglet «
     await expect(page.getByRole('heading', { name: 'Propositions à valider (1)' })).toBeVisible();
     await expect(page.getByText(/Rejetée par Camille Test .* — « Objet modifié depuis »/)).toBeVisible();
     expect((await api<ItemLike>(page, 'items.get', { id: b.id })).state).toBe(b.state);
+  } finally {
+    await app.close();
+  }
+});
+
+test('proposition née en réunion : la réunion est nommée et s’ouvre ; à la corbeille, la proposition se rejette avec un motif', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await page.getByLabel('Nom de l’Espace de travail').fill('Espace propositions');
+    await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace propositions'));
+    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
+    await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace propositions');
+
+    const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+    const { meeting } = await api<{ meeting: ItemLike }>(page, 'meetings.schedule', { projectId: project.id, title: 'Point d’équipe', date: '2026-12-17' });
+    await api(page, 'meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'action', title: 'Relancer le fournisseur' });
+
+    await ouvrirProjet(page, 'Refonte intranet');
+    await ongletProjet(page, 'Propositions', { exact: true });
+    const row = page.locator('[data-testid="proposal"]', { hasText: 'Relancer le fournisseur' });
+    await expect(row.getByTestId('proposal-meeting')).toContainText('R-1 « Point d’équipe », 17/12/2026');
+    await row.getByRole('button', { name: 'Ouvrir la réunion R-1 — Relancer le fournisseur' }).click();
+    await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
+
+    const now = await api<ItemLike>(page, 'items.get', { id: meeting.id });
+    await api(page, 'items.delete', { id: now.id, rev: now.rev });
+    await ongletProjet(page, 'Propositions', { exact: true });
+    await expect(row.getByText(/Cette réunion est à la corbeille/)).toBeVisible();
+    await expect(row.getByRole('button', { name: /Rejeter/ })).toBeDisabled();
+    await row.getByLabel(/Motif du rejet/).fill('Fournisseur déjà relancé');
+    await row.getByRole('button', { name: /Rejeter/ }).click();
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (0)' })).toBeVisible();
+    await expect(page.getByText(/Rejetée par Camille Test .* — « Fournisseur déjà relancé »/)).toBeVisible();
   } finally {
     await app.close();
   }
