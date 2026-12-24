@@ -35,6 +35,8 @@ export interface CardMove {
   /** Phrase ajoutée à l'annonce. */
   note?: string | null;
   also?: SideWrite | undefined;
+  /** Valeurs que le changement de groupe écrit : elles peuvent sortir la carte de la condition de la vue. */
+  fields?: Item['fields'];
 }
 
 export interface CardDrag {
@@ -57,11 +59,13 @@ export interface MoveTools {
   limitNote: (to: DoneColumn | undefined, itemId: string) => string | null;
   limitAskFor: (to: DoneColumn | undefined, item: Item) => string | null;
   say: (announce: string | null, note: string | null) => void;
+  /** Phrase quand la carte, telle qu'elle sera, sort de la condition de la vue (D-597). */
+  leavesView: (now: Item, next: Item) => string | null;
 }
 
 export function cardMoves(scope: BoardScope, tools: MoveTools) {
   const { projectId, view, board, allItems, items, columns, shownColumns, statusLayout, moveLocked, toast, setLive } = scope;
-  const { guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say } = tools;
+  const { guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say, leavesView } = tools;
   const { dragging, setDragging, setOver, setDrop, pointerY } = tools.drag;
   const { byKeyboard, claimFocus, keyLock, pendingFocus } = tools.focus;
 
@@ -122,12 +126,16 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
   };
 
   /** Fait un déplacement décidé : ranger, réordonner, ou changer le statut quand la colonne d'arrivée en porte un autre (D-293). */
-  const commit = async (move: CardMove): Promise<boolean> => {
-    const { item, column, plan, label, also } = move;
+  const commit = async (asked: CardMove): Promise<boolean> => {
+    const { item, column, plan, label, also } = asked;
+    const origin = columns.find((c) => c.cards.some((x) => x.id === item.id));
+    const goes = column && origin?.key !== column.key && statusLayout ? dropIntent({ state: item.state, columnId: origin?.key ?? null }, column.key, statusLayout) : null;
+    const left = leavesView(item, { ...item, fields: { ...item.fields, ...asked.fields }, ...(goes?.kind === 'transition' ? { state: goes.to } : {}) });
+    const move = left ? { ...asked, note: [asked.note, left].filter(Boolean).join(' ') } : asked;
     const announce = [announcePosition(item.ref, plan.position, plan.total, label), move.note].filter(Boolean).join(' ');
-    const from = columns.find((c) => c.cards.some((x) => x.id === item.id));
+    const from = origin;
     if (!column || from?.key === column.key) return plan.rank || also ? reorder(move, announce) : false;
-    const intent = statusLayout ? dropIntent({ state: item.state, columnId: from?.key ?? null }, column.key, statusLayout) : null;
+    const intent = goes;
     if (intent?.kind !== 'transition') return place(move, column, announce);
     const note = [move.note, limitNote(column, item.id)].filter(Boolean).join(' ') || null;
     return statusDrop.start({ item, to: intent.to, stateLabels, column: { key: column.key, label }, fromColumnLabel: from?.label ?? '', rawColumn: rawPlacement(item.id), rank: plan.rank, position: plan.position, total: plan.total, limitAsk: limitAskFor(column, item), note, also });

@@ -31,7 +31,8 @@ import { typesOf } from './common';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
-import { FILTER_EMPTY_LIST } from './kanban-filter-messages';
+import { ViewHidesAll } from './FilterHidesAll';
+import { FILTER_EMPTY_LIST, VIEW_EMPTY_LIST } from './kanban-filter-messages';
 import { LIST_LABELS_HEADER } from './list-labels-messages';
 import { useModuleColumnValues } from './module-columns';
 import { useViewFilter } from './use-shared-filter';
@@ -110,8 +111,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const rows = filter.kept;
   // Ce que l'export de la Liste peut offrir (TL3B) : « tout » = `ownRows` (recherche et masquage de la Liste, sans le filtre), « affiché » = `rows`.
   const scope = useMemo<ViewExportScope>(
-    () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.narrowed, archived: filter.archived }),
-    [ownRows, rows, filter.narrowed, filter.archived],
+    () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived }),
+    [ownRows, rows, filter.narrowed, filter.byView, filter.archived],
   );
   // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
@@ -247,7 +248,9 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       {tasks.dialog}
       {dialog && <ListDisplayDialog def={def} view={view} columns={columns} display={display} state={saved} withLabels={(labelList ?? []).length > 0} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
-        copy ? (
+        filter.viewEmpties() ? (
+          <ViewHidesAll text={VIEW_EMPTY_LIST} condition={filter.barProps.condition} />
+        ) : copy ? (
           <EmptyState title={COPY_EMPTY_TITLE}>{COPY_EMPTY_DETAIL}</EmptyState>
         ) : (
           filter.active && ownRows.length > 0 ? (

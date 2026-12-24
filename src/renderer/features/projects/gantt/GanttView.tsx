@@ -40,8 +40,8 @@ import { KanbanFilterBar } from '../views/KanbanFilterBar';
 import { loadDueDays } from '../views/use-automations';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { useViewFilter } from '../views/use-shared-filter';
-import { FilterHidesAll, filterEmptiesPlanning } from '../views/FilterHidesAll';
-import { FILTER_EMPTY_PLANNING } from '../views/kanban-filter-messages';
+import { FilterHidesAll, ViewHidesAll, filterEmptiesPlanning } from '../views/FilterHidesAll';
+import { FILTER_EMPTY_PLANNING, VIEW_EMPTY_DATED } from '../views/kanban-filter-messages';
 import { rowDaysOf, type RowDays } from './gantt-row-days';
 import { dropShift, isoOf, stepper } from './gantt-dates';
 import * as M from './gantt-messages';
@@ -131,8 +131,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const [criticalOnly, setCriticalOnly] = useState(false);
   const shownRows = useMemo(() => (criticalOnly ? model.rows.filter((r) => scheduled.get(r.id)?.critical === true) : model.rows), [criticalOnly, model.rows, scheduled]);
   // V-21 : planning vidé par le filtre, dit une seule fois (pas de second message sur le chemin critique).
+  const isPlanned = (i: Item) => planningSpan(def, i) !== null;
+  const viewEmptied = model.rows.length === 0 && filter.viewEmpties(isPlanned);
   const filterEmptied =
-    model.rows.length === 0 && filterEmptiesPlanning({ active: filter.active, total: filter.unarchived.length, kept: filter.kept.length, hasDated: filter.unarchived.some((i) => planningSpan(def, i) !== null) });
+    !viewEmptied &&
+    model.rows.length === 0 && filterEmptiesPlanning({ active: filter.active, total: filter.allowed.length, kept: filter.kept.length, hasDated: filter.allowed.some(isPlanned) });
   // Planning de référence (D-329, UC-19) : la plus récente par défaut, ou celle choisie (`null` : aucune) ; jamais lue sur une copie partielle.
   const references = useQuery(() => (copy ? Promise.resolve(null) : loadPlanReferences(projectId)), [projectId, copy], concerns);
   const [refChoice, setRefChoice] = useState<string | null | undefined>(undefined);
@@ -675,8 +678,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {M.REF_UNREAD}
         </p>
       )}
+      {viewEmptied && <ViewHidesAll text={VIEW_EMPTY_DATED} condition={filter.barProps.condition} />}
       {filterEmptied && <FilterHidesAll text={FILTER_EMPTY_PLANNING} />}
-      {criticalOnly && !filterEmptied && shownRows.length === 0 && (
+      {criticalOnly && !filterEmptied && !viewEmptied && shownRows.length === 0 && (
         <p className="muted small" role="note" data-testid="gantt-critical-empty">
           {M.CRITICAL_ONLY_EMPTY}
         </p>

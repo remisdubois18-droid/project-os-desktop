@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import type { Condition, MethodDefinition, ViewDef } from '../../src/core/contracts/method';
 import { startOptions, viewShows } from '../../src/core/domain/view-start';
+import { exportSentences } from '../../src/renderer/features/documents/export-scope';
+import { runPaste } from '../../src/renderer/features/projects/views/card-copy-run';
+import { writeChanges } from '../../src/renderer/features/projects/views/kanban-grid';
 import { clearNavSessionsForTests, conditionLifted, liftCondition, rememberViewOptions, viewOptions } from '../../src/renderer/features/projects/projectNavAdapter';
 import { applyFilter, EMPTY_FILTER, hiddenCardCount, hiddenCount, type FilterEnv } from '../../src/renderer/features/projects/views/kanban-filter';
 
@@ -55,5 +58,30 @@ describe('à l’écran', () => {
     expect(viewOptions('p', 'v', ['ref', 'fin'], start).options.sort).toEqual({ key: 'fin', dir: -1 });
     rememberViewOptions('p', 'v', { query: '', hideClosed: false, sort: { key: 'ref', dir: 1 } });
     expect(viewOptions('p', 'v', ['ref', 'fin'], start).options.sort).toEqual({ key: 'ref', dir: 1 });
+  });
+
+  it('l’export nomme la condition de la vue quand elle seule cache des lignes', () => {
+    const scope = { total: 5, shownIds: ['1', '2'], filterActive: true, archived: 0 };
+    const none = { query: false, hideClosed: false };
+    expect(exportSentences({ ...scope, byView: true }, none)).toMatchObject({
+      headline: 'La vue a une condition : la liste montre 2 lignes sur 5.',
+      all: 'Toutes les lignes de la liste (5), sans la condition de la vue',
+      shown: 'Seulement ce qui est affiché (2), avec la condition de la vue',
+    });
+    expect(exportSentences(scope, none).headline).toContain('Un filtre est actif');
+  });
+
+  it('les cartes collées reçoivent ce que la vue exige ; sans condition, l’appel ne change pas', async () => {
+    const seen: unknown[] = [];
+    const call = (async (_m: string, input: unknown) => (seen.push(input), item('9'))) as never;
+    const target = { projectId: 'p', typeKey: 'risque', viewKey: 'v' };
+    await runPaste(call, { ...target, fields: { niveau: 'fort' } }, ['Un'], () => false);
+    await runPaste(call, { ...target, fields: {} }, ['Deux'], () => false);
+    expect(seen).toEqual([{ projectId: 'p', typeKey: 'risque', title: 'Un', fields: { niveau: 'fort' } }, { projectId: 'p', typeKey: 'risque', title: 'Deux' }]);
+  });
+
+  it('écrire un changement de groupe rend la carte telle qu’elle est après', async () => {
+    const call = (async (_m: string, input: { fields: Record<string, unknown> }) => item('1', input.fields, { rev: 2 })) as never;
+    expect((await writeChanges(call, item('1', { niveau: 'fort' }), [{ fields: { niveau: 'faible' } }])).fields).toEqual({ niveau: 'faible' });
   });
 });

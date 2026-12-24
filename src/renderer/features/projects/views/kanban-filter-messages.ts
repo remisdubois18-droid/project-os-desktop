@@ -149,4 +149,7 @@ export const VIEW_CONDITION_APPLY = 'Appliquer la condition de la vue';
 export const viewConditionOn = (condition: string, hidden: number, what: FilterNoun): string =>
   `Cette vue montre seulement : ${condition}. ${hidden === 1 ? `1 ${what === 'cartes' ? 'carte cachée' : 'élément caché'}` : `${hidden} ${what === 'cartes' ? 'cartes cachées' : 'éléments cachés'}`}.`;
 export const viewConditionOff = (what: FilterNoun): string => (what === 'cartes' ? 'Vous voyez toutes les cartes.' : 'Vous voyez tous les éléments.');
+export const leftTheView = (ref: string): string => `${ref} n’est plus affichée : la condition de la vue la cache.`;
+export const VIEW_EMPTY_LIST = 'Aucun élément ne remplit la condition de la vue.';
+export const VIEW_EMPTY_DATED = 'Aucun élément daté ne remplit la condition de la vue.';
 export const addedOutsideView = (ref: string): string => `${ref} a été ajoutée, mais la condition de la vue la cache.`;

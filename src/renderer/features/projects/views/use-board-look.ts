@@ -4,7 +4,7 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { BoardLookState, BoardViewConfig } from '../../../../core/contracts/api/boards';
-import { normalizeDisplay, type BoardDisplay } from '../../../../core/domain/board-display';
+import { normalizeDisplay, sameDisplay, type BoardDisplay } from '../../../../core/domain/board-display';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 
@@ -46,7 +46,9 @@ export function useBoardDisplay(a: { projectId: string; viewKey: string; /** Dé
   const setDisplay = (next: BoardDisplay) => {
     const clean = normalizeDisplay(next);
     try {
-      window.localStorage.setItem(key, JSON.stringify(clean));
+      // Revenu au départ de la méthode : rien n'est gardé, le tableau suivra ce départ s'il change.
+      if (sameDisplay(clean, a.start)) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, JSON.stringify(clean));
     } catch {
       // Poste sans stockage : l'affichage tient jusqu'à la fermeture du tableau.
     }

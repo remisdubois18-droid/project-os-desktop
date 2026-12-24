@@ -191,7 +191,7 @@ export function viewFilterReads(a: { def: MethodDefinition; typeKeys: readonly s
 export interface ViewFilter {
   /** Éléments gardés par le filtre, dans l'ordre reçu. */
   kept: Item[];
-  /** Éléments de la vue avant le filtre, sans les archivés : ce que « Effacer » ferait revoir. */
+  /** Éléments de la vue avant le filtre et la condition, sans les archivés. */
   unarchived: readonly Item[];
   /** Éléments masqués par le filtre. */
   hidden: number;
@@ -201,6 +201,12 @@ export interface ViewFilter {
   active: boolean;
   /** L'écran ne montre pas tout : filtre de la personne, ou condition de la vue (D-597). */
   narrowed: boolean;
+  /** Seule la condition de la vue cache quelque chose. */
+  byView: boolean;
+  /** La condition de la vue ne laisse rien à montrer (`shown` : ce que la vue sait dessiner) : « Effacer » n'y changerait rien. */
+  viewEmpties: (shown?: (item: Item) => boolean) => boolean;
+  /** Éléments que la condition laisse passer : ce que « Effacer » ferait revoir. */
+  allowed: readonly Item[];
   /** Ce que la barre reçoit : `<KanbanFilterBar {...barProps} />`. */
   barProps: KanbanFilterBarProps;
   /** À poser sur le cadre de la vue : `<div {...frameProps}>` (focalisable, reçoit les touches `f` et `x`). */
@@ -243,6 +249,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
   if (condition.onlyIf) env.onlyIf = condition.onlyIf;
   const kept = applyToItems(unarchived, shared.filter, env);
   const hidden = hiddenCount(unarchived, shared.filter, env);
+  const allowed = condition.onlyIf ? unarchived.filter(condition.onlyIf) : unarchived;
   const boxes = reads.done ? unarchived.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;
   return {
     kept,
@@ -252,6 +259,9 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
     archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => typeKeys.includes(i.typeKey) && archive.hidden.has(i.id)).length,
     active: shared.active,
     narrowed: shared.active || (condition.onlyIf !== undefined && condition.info!.hidden > 0),
+    byView: !shared.active,
+    allowed,
+    viewEmpties: (shown = () => true) => !allowed.some(shown) && unarchived.some(shown),
     frameProps,
     labels,
     barProps: {
