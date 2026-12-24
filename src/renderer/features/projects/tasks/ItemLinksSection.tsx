@@ -147,7 +147,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
         <h4 className="task-lines-title">{title}</h4>
         <ul className="task-lines" data-testid={testId}>
           {rows.map((r) => (
-            <TaskLine key={r.link.id} item={r.item} def={def} onOpen={onOpenItem} busy={gestures.busy} onCheck={writable ? (i, d) => void gestures.check([i], d) : undefined}>
+            <TaskLine key={r.link.id} item={r.item} def={def} onOpen={onOpenItem} onCheck={writable ? (i, d) => void gestures.check([i], d) : undefined}>
               {writable && (
                 <button type="button" className="task-line-remove" disabled={busy} aria-label={`Retirer le lien avec ${r.item.ref}`} onClick={() => remove(r)}>
                   <Sign kind="no" />

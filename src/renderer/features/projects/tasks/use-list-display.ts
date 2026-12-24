@@ -35,15 +35,17 @@ export function useListDisplay(projectId: string, viewKey: string): ListDisplayS
   const toast = useToast();
   const stored = prefs?.lists?.(projectId) ?? null;
   // Ce que l'écran vient de choisir passe devant la lecture, qui arrive après l'écriture.
-  const [local, setLocal] = useState<ListsLayout['lists']>({});
-  const latest = useRef<ListsLayout['lists']>({});
+  const [local, setLocal] = useState<Record<string, Partial<ListEntry>>>({});
+  const latest = useRef<Record<string, Partial<ListEntry>>>({});
   const queue = useRef<Promise<void>>(Promise.resolve());
-  const entry = local[viewKey] ?? stored?.lists[viewKey] ?? NOTHING;
-  const write = (next: ListEntry) => {
-    latest.current = { ...(stored?.lists ?? {}), ...latest.current, [viewKey]: next };
+  const merged = (key: string, mine: Partial<ListEntry> | undefined): ListEntry => ({ ...(stored?.lists[key] ?? NOTHING), ...mine });
+  const entry = merged(viewKey, local[viewKey]);
+  // Un choix fait avant la lecture des préférences ne garde que lui-même : les vues enregistrées ne sont pas remplacées par « aucune ».
+  const write = (next: Partial<ListEntry>) => {
+    latest.current = { ...latest.current, [viewKey]: { ...latest.current[viewKey], ...next } };
     setLocal(latest.current);
     if (!prefs?.canSave) return;
-    const lists = latest.current;
+    const lists = { ...(stored?.lists ?? {}), ...Object.fromEntries(Object.entries(latest.current).map(([key, mine]) => [key, merged(key, mine)])) };
     queue.current = queue.current
       .then(() => prefs.save(`lists:${projectId}`, { format: 'project-os/ui-lists', version: 1, projectId, lists }))
       .catch((e: unknown) => toast.error('L’affichage de la liste n’a pas été gardé', [toApiError(e).message]));
@@ -52,13 +54,13 @@ export function useListDisplay(projectId: string, viewKey: string): ListDisplayS
     current: entry.current,
     saved: entry.saved,
     keeps: prefs?.canSave === true,
-    setCurrent: (current) => write({ ...entry, current }),
+    setCurrent: (current) => write({ current }),
     saveAs: (name, display) => {
       const saved = withSaved(entry.saved, name, display);
       if (!saved) return false;
       write({ current: display, saved });
       return true;
     },
-    forget: (name) => write({ ...entry, saved: entry.saved.filter((s) => s.name !== name) }),
+    forget: (name) => write({ saved: entry.saved.filter((s) => s.name !== name) }),
   };
 }

@@ -1,6 +1,7 @@
 /**
  * Saisie d'une information dans sa case (D-561) : un choix s'enregistre dès qu'il est fait, un texte ou une date à Entrée ou en quittant
  * la case. Échap laisse la valeur d'avant.
+ * Un choix parcouru au clavier attend Entrée ou la sortie de la case : chaque flèche n'est pas une décision.
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
@@ -8,12 +9,15 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findState, findWorkflow } from '../../../../core/domain/method-model';
 import { useDirtyGuard } from '../../../components/leave-guard';
 import { FieldInput } from '../../../components/FieldInput';
+import { usePeople } from '../../../components/people-context';
 import { editableField } from './list-edit';
 
 export interface CellEdit {
   column: string;
   /** Libellé du statut, clé de l'étape, ou valeur du champ. */
   value: FieldValue;
+  /** Valeur montrée à l'ouverture de la case. */
+  from: FieldValue;
 }
 
 export interface ListCellEditorProps {
@@ -30,15 +34,24 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
   const frame = useRef<HTMLSpanElement>(null);
   const field = editableField(def, item, column);
   const flow = findWorkflow(def, item.typeKey);
-  const start: FieldValue = column === 'state' ? (findState(flow, item.state)?.label ?? null) : column === 'phase' ? (item.phase ?? null) : (item.fields[column] ?? null);
+  // Figée à l'ouverture : une valeur changée ailleurs entre-temps n'est pas écrasée par une case qu'on quitte.
+  const [start] = useState<FieldValue>(() => (column === 'state' ? (findState(flow, item.state)?.label ?? null) : column === 'phase' ? (item.phase ?? null) : (item.fields[column] ?? null)));
   const [draft, setDraft] = useState<FieldValue>(start);
   // Une seule écriture : Entrée ferme la case, ce qui la quitte aussi.
   const over = useRef(false);
+  const byKeyboard = useRef(false);
+  const [unreadable, setUnreadable] = useState(false);
+  const people = usePeople();
   const dirty = (draft ?? '') !== (start ?? '');
   const save = async (value: FieldValue, refocus: boolean): Promise<boolean> => {
     if (over.current) return true;
+    // Une date ou un nombre à moitié tapés se lisent « vide » : ne pas effacer la valeur enregistrée.
+    if (frame.current?.querySelector('input')?.validity.badInput) {
+      setUnreadable(true);
+      return false;
+    }
     over.current = true;
-    const ok = (value ?? '') === (start ?? '') || (await onSave(item, { column, value }));
+    const ok = (value ?? '') === (start ?? '') || (await onSave(item, { column, value, from: start }));
     if (ok) onDone(refocus);
     else over.current = false;
     return ok;
@@ -54,20 +67,22 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
     if (input instanceof HTMLInputElement && (input.type === 'text' || input.type === 'number' || input.type === 'url')) input.select();
   }, []);
 
-  const picks = column === 'state' || column === 'phase' || field?.type === 'enum' || field?.type === 'person' || field?.type === 'boolean';
+  const picks = column === 'state' || column === 'phase' || field?.type === 'enum' || (field?.type === 'person' && people !== null) || field?.type === 'boolean';
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (e.key === 'Escape') {
       e.preventDefault();
       cancel();
-    } else if (e.key === 'Enter' && !picks) {
+    } else if ((e.target as HTMLElement).closest('[data-person-add]')) {
+      // Le nom d'une nouvelle personne a ses propres touches.
+    } else if (e.key === 'Enter') {
       e.preventDefault();
       void save(draft, true);
-    }
+    } else if ((e.target as HTMLElement).tagName === 'SELECT' && e.key !== 'Tab') byKeyboard.current = true;
   };
   const pick = (value: FieldValue) => {
     setDraft(value);
-    void save(value, true);
+    if (!byKeyboard.current) void save(value, true);
   };
   const options = column === 'state' ? (flow?.states ?? []).map((s) => ({ value: s.label, label: s.label })) : [{ value: '', label: '—' }, ...def.phases.map((p) => ({ value: p.key, label: p.label }))];
   return (
@@ -75,12 +90,11 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
       ref={frame}
       className="list-cell-editor"
       onKeyDown={onKeyDown}
+      onPointerDown={() => (byKeyboard.current = false)}
       onBlur={(e) => {
         if (e.currentTarget.contains(e.relatedTarget)) return;
-        // Un nom en cours d'ajout ou un choix non fait ne s'enregistre pas en partant.
-        if (picks) {
-          if (!frame.current?.querySelector('[data-person-add]') && !over.current) onDone(false);
-        } else void save(draft, false);
+        // Un nom en cours d'ajout ne s'enregistre pas en partant.
+        if (!frame.current?.querySelector('[data-person-add]')) void save(draft, false);
       }}
     >
       <label className="sr-only" htmlFor={id}>
@@ -96,6 +110,11 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
             </option>
           ))}
         </select>
+      )}
+      {unreadable && (
+        <span className="small error" role="alert">
+          Valeur incomplète. Échap garde l’ancienne.
+        </span>
       )}
     </span>
   );

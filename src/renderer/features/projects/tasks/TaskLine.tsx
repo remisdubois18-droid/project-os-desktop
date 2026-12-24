@@ -16,7 +16,7 @@ export function TaskCheck({ item, def, disabled, onCheck }: { item: Item; def: M
   return <input type="checkbox" className="task-check" aria-label={`Terminer ${item.ref}`} checked={isChecked(def, item)} disabled={disabled} onChange={(e) => onCheck(item, e.target.checked)} />;
 }
 
-export function TaskLine({ item, def, onOpen, onCheck, busy, children }: { item: Item; def: MethodDefinition; onOpen?: ((id: string) => void) | undefined; onCheck?: ((item: Item, done: boolean) => void) | undefined; busy?: boolean | undefined; children?: ReactNode }) {
+export function TaskLine({ item, def, onOpen, onCheck, children }: { item: Item; def: MethodDefinition; onOpen?: ((id: string) => void) | undefined; onCheck?: ((item: Item, done: boolean) => void) | undefined; children?: ReactNode }) {
   const type = findType(def, item.typeKey);
   const text = (key: string | undefined) => (key && typeof item.fields[key] === 'string' ? (item.fields[key] as string) : '');
   const person = text(type?.roles?.assignee);
@@ -26,7 +26,7 @@ export function TaskLine({ item, def, onOpen, onCheck, busy, children }: { item:
   const name = `${item.ref} « ${item.title} »`;
   return (
     <li className={`task-line${state?.category === 'done' || state?.category === 'cancelled' ? ' is-closed' : ''}`} data-item-ref={item.ref}>
-      {onCheck ? <TaskCheck item={item} def={def} disabled={busy} onCheck={onCheck} /> : null}
+      {onCheck ? <TaskCheck item={item} def={def} onCheck={onCheck} /> : null}
       {onOpen ? (
         <button type="button" className="link-button task-line-name" onClick={() => onOpen(item.id)}>
           {name}

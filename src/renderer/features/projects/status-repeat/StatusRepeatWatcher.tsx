@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'react';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { useToast } from '../../../components/toast';
-import { isRepeatClaimed, subscribeStatusReached } from './status-events';
+import { isRepeatClaimed, keepAdvance, subscribeStatusReached } from './status-events';
 import { advanceStatus, undoStatus } from './status-repeat-screen';
 
 export function StatusRepeatWatcher({ defOf }: { defOf: (projectId: string) => MethodDefinition | null }) {
@@ -19,8 +19,11 @@ export function StatusRepeatWatcher({ defOf }: { defOf: (projectId: string) => M
         const def = latest.current.defOf(projectId);
         const ends = def?.workflows.some((w) => w.states.some((s) => s.key === state && s.category === 'done')) ?? false;
         if (!def || !ends || isRepeatClaimed(itemId)) return;
-        void advanceStatus({ projectId, def }, itemId, () => true).then((note) => {
-          const { undo, text } = note ?? {};
+        const made = advanceStatus({ projectId, def }, itemId, () => true);
+        const carried = keepAdvance(itemId, made.then((note) => note?.undo ?? null));
+        void made.then((note) => {
+          const { text } = note ?? {};
+          const undo = carried ? null : note?.undo;
           if (!text) return;
           latest.current.toast.info(text, undo ? { actions: [{ label: 'Annuler la suivante', run: () => void undoStatus(projectId, undo).then((t) => latest.current.toast.info(t)) }] } : undefined);
         });

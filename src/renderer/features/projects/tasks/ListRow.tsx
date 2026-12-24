@@ -18,6 +18,8 @@ import { TaskCheck } from './TaskLine';
 
 export interface ListRowProps {
   item: Item;
+  /** Cette ligne parmi toutes : un élément à deux étiquettes est dans deux groupes. */
+  rowKey: string;
   def: MethodDefinition;
   columns: readonly string[];
   /** Valeurs des colonnes calculées par un module. */
@@ -34,9 +36,9 @@ export interface ListRowProps {
   onOpen: (id: string) => void;
   onSelect: (id: string, on: boolean, range: boolean) => void;
   onCheck: (item: Item, done: boolean) => void;
-  onEdit: (id: string, column: string) => void;
+  onEdit: (rowKey: string, column: string) => void;
   onSave: (item: Item, edit: CellEdit) => Promise<boolean>;
-  onDone: (refocus: boolean) => void;
+  onDone: (rowKey: string, column: string, refocus: boolean) => void;
 }
 
 /** Redessinée seulement si ce qu'elle montre a changé (RCI-11). */
@@ -71,11 +73,11 @@ export const ListRow = memo(function ListRow(p: ListRowProps) {
         </button>
       );
     if (!writable || !cellEditable(def, i, c)) return value(c);
-    if (p.editing === c) return <ListCellEditor item={i} def={def} column={c} onSave={p.onSave} onDone={p.onDone} />;
+    if (p.editing === c) return <ListCellEditor item={i} def={def} column={c} onSave={p.onSave} onDone={(refocus) => p.onDone(p.rowKey, c, refocus)} />;
     const shown = value(c);
     return (
       // Hors de l'ordre de Tab : on y va avec les flèches depuis le titre, une longue liste garde un seul arrêt par ligne.
-      <button type="button" className="list-cell" tabIndex={-1} title="Modifier" data-cell={`${i.id} ${c}`} onClick={() => p.onEdit(i.id, c)}>
+      <button type="button" className="list-cell" tabIndex={-1} title="Modifier" data-cell={`${p.rowKey} ${c}`} onClick={() => p.onEdit(p.rowKey, c)}>
         {shown || <span className="sr-only">Vide</span>}
       </button>
     );

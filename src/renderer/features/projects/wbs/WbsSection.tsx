@@ -137,7 +137,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
       ) : (
         <ul className="task-lines" data-testid="wbs-children">
           {children.map((c) => (
-            <TaskLine key={c.id} item={c} def={p.def} busy={p.busy} onOpen={p.onOpen} onCheck={p.writable ? p.onCheck : undefined} />
+            <TaskLine key={c.id} item={c} def={p.def} onOpen={p.onOpen} onCheck={p.writable ? p.onCheck : undefined} />
           ))}
         </ul>
       )}
@@ -225,7 +225,7 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
       // Même étape que son parent : le découpage d'une tâche ne la fait pas changer d'étape.
       const made = await withBatch(async (inBatch) => {
         const out: Item[] = [];
-        for (const title of titles) out.push(await inBatch('items.create', { projectId, typeKey: item.typeKey, title, parentId: item.id, ...(item.phase ? { phase: item.phase } : {}) }));
+        for (const title of titles) out.push(await inBatch('items.create', { projectId, typeKey: item.typeKey, title, parentId: item.id, phase: item.phase ?? null }));
         return out;
       });
       setLive({ text: made.length === 1 ? `${made[0]!.ref} créé sous ${item.ref}.` : `${made.length} sous-éléments créés sous ${item.ref}.`, move: null });

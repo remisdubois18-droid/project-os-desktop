@@ -4,6 +4,8 @@
  * changement de statut fait par la personne ; jamais pour ce qu'un poste reçoit d'un autre, ni par une écriture de la suite elle-même (appels directs).
  * La forme est vérifiée (une forme hostile n'est remise à personne). L'abonné décide si le statut atteint est de catégorie « terminé ».
  */
+import type { StatusUndoInfo } from './status-repeat-screen';
+
 export interface StatusReachedEvent {
   projectId: string;
   itemId: string;
@@ -56,6 +58,29 @@ export function claimRepeat(itemId: string): () => void {
   };
 }
 export const isRepeatClaimed = (itemId: string): boolean => inSheet.has(itemId);
+
+/**
+ * Action suivante créée par un geste qui porte déjà son « Annuler » (liste, sous-élément) : ce geste la défait avec lui. `linkAdvance`
+ * avant de publier ; l'abonné range ce qu'il a créé ; `takeAdvance` le reprend une fois, en attendant la fin de la création.
+ */
+const linked = new Map<string, Promise<StatusUndoInfo | null> | null>();
+const LINKED_MAX = 200;
+export function linkAdvance(itemId: string): void {
+  linked.delete(itemId);
+  linked.set(itemId, null);
+  if (linked.size > LINKED_MAX) linked.delete(linked.keys().next().value!);
+}
+/** Range la création en cours ; rend `false` si aucun geste ne la porte (elle a alors son propre « Annuler »). */
+export function keepAdvance(itemId: string, made: Promise<StatusUndoInfo | null>): boolean {
+  if (linked.get(itemId) !== null) return false;
+  linked.set(itemId, made);
+  return true;
+}
+export async function takeAdvance(itemId: string): Promise<StatusUndoInfo | null> {
+  const made = linked.get(itemId) ?? null;
+  linked.delete(itemId);
+  return made;
+}
 
 /** Nombre d'abonnés (essais). */
 export const statusReachedSubscribers = (): number => listeners.size;

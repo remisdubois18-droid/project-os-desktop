@@ -3,7 +3,7 @@ import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../../core/contracts/method';
 import { addDays, isIsoDate } from '../../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
-import type { TaskPatch } from './task-gestures';
+import { CHANGED_SINCE, type TaskPatch } from './task-gestures';
 
 /** Un long texte, un choix multiple ou un lien vers un autre élément demandent la place d'une fiche. */
 const INLINE = new Set<FieldDef['type']>(['text', 'number', 'boolean', 'date', 'enum', 'person', 'url']);
@@ -35,6 +35,15 @@ export const fieldPatch =
   (def: MethodDefinition, key: string, value: FieldValue) =>
   (item: Item): TaskPatch | { why: string } =>
     editableField(def, item, key) ? { fields: { [key]: value } } : NO_FIELD;
+
+/** Valeur saisie dans une case : refusée si l'élément a changé depuis l'ouverture de la case. */
+export const cellPatch =
+  (def: MethodDefinition, column: string, value: FieldValue, from: FieldValue) =>
+  (item: Item): TaskPatch | { why: string } => {
+    const now = column === 'phase' ? (item.phase ?? null) : (item.fields[column] ?? null);
+    if ((now ?? '') !== (from ?? '')) return { why: CHANGED_SINCE };
+    return column === 'phase' ? { phase: (value as string | null) || null } : fieldPatch(def, column, value === '' ? null : value)(item);
+  };
 
 /** Champ qui tient un rôle (responsable, échéance) : chaque type a le sien. */
 export const rolePatch =

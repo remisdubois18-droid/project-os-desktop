@@ -35,6 +35,18 @@ export type TaskUndo =
   | { kind: 'label'; projectId: string; labelId: string; ids: string[]; attached: boolean };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Refus propre à un élément (règle de la méthode, champ obligatoire, niveaux) : le lot continue sans lui, chaque appel s'annule seul. */
+const ITEM_REFUSALS = new Set(['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'TRANSITION_BLOCKED']);
+async function attempt<T>(skipped: Skipped[], ref: string, write: () => Promise<T>): Promise<T | null> {
+  try {
+    return await write();
+  } catch (e) {
+    const { code, message, details } = e as { code?: string; message?: string; details?: { batch?: string } };
+    if (!code || !ITEM_REFUSALS.has(code) || details?.batch) throw e;
+    skipped.push({ ref, why: message ?? 'refusé' });
+    return null;
+  }
+}
 const NO_CHANGE = 'a déjà cette valeur';
 export const CHANGED_SINCE = 'a changé depuis';
 
@@ -61,8 +73,15 @@ export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[
         ...(after.fields ? { fields: Object.fromEntries(Object.keys(after.fields).map((k) => [k, item.fields[k] ?? null])) } : {}),
         ...(after.phase !== undefined ? { phase: item.phase ?? null } : {}),
       };
-      changed.push(await call('items.update', { id, rev: item.rev, ...after }));
-      rows.push({ id, ref: item.ref, before, after });
+      const saved = await attempt(skipped, item.ref, () => call('items.update', { id, rev: item.rev, ...after }));
+      if (!saved) continue;
+      changed.push(saved);
+      // Ce qui est gardé, pas ce qui est demandé : une espace retirée ou un nom corrigé n'empêchent pas « Annuler ».
+      const kept: TaskPatch = {
+        ...(after.fields ? { fields: Object.fromEntries(Object.keys(after.fields).map((k) => [k, saved.fields[k] ?? null])) } : {}),
+        ...(after.phase !== undefined ? { phase: saved.phase ?? null } : {}),
+      };
+      rows.push({ id, ref: item.ref, before, after: kept });
     }
     return { changed, skipped, undo: rows.length > 0 ? { kind: 'values', rows } : null };
   });
@@ -101,7 +120,9 @@ export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition
           waiting.push(item.ref);
           continue;
         }
-        changed.push(await call('items.transition', { id, rev: item.rev, to, ...(comment ? { comment } : {}) }));
+        const saved = await attempt(skipped, item.ref, () => call('items.transition', { id, rev: item.rev, to, ...(comment ? { comment } : {}) }));
+        if (!saved) continue;
+        changed.push(saved);
         rows.push({ id, ref: item.ref, from: item.state!, to });
       }
       if (waiting.length > 0) throw stop;
@@ -146,7 +167,9 @@ export async function changeParent(atomic: Atomic<CallFn>, items: readonly Item[
         skipped.push({ ref: item.ref, why: id === parentId ? 'est le parent choisi' : NO_CHANGE });
         continue;
       }
-      changed.push(await call('items.setParent', { id, parentId }));
+      const saved = await attempt(skipped, item.ref, () => call('items.setParent', { id, parentId }));
+      if (!saved) continue;
+      changed.push(saved);
       rows.push({ id, ref: item.ref, before: item.parentId ?? null, after: parentId });
     }
     return { changed, skipped, undo: rows.length > 0 ? { kind: 'parent', rows } : null };
@@ -156,25 +179,35 @@ export async function changeParent(atomic: Atomic<CallFn>, items: readonly Item[
 export async function deleteItems(atomic: Atomic<CallFn>, items: readonly Item[]): Promise<GestureResult> {
   return atomic(async (call) => {
     const changed: Item[] = [];
+    const skipped: Skipped[] = [];
     for (const { id } of items) {
       const item = await call('items.get', { id });
-      changed.push(await call('items.delete', { id, rev: item.rev }));
+      const saved = await attempt(skipped, item.ref, () => call('items.delete', { id, rev: item.rev }));
+      if (saved) changed.push(saved);
     }
-    return { changed, skipped: [], undo: { kind: 'deleted', rows: changed.map((i) => ({ id: i.id, ref: i.ref })) } };
+    return { changed, skipped, undo: changed.length === 0 ? null : { kind: 'deleted', rows: changed.map((i) => ({ id: i.id, ref: i.ref })) } };
   });
+}
+
+/** Une pose porte 500 éléments au plus (contrat) : au-delà, plusieurs poses dans le même lot. */
+const LABEL_LOT = 500;
+export async function setLabel(call: CallFn, projectId: string, labelId: string, ids: readonly string[], attached: boolean): Promise<string[]> {
+  const changed: string[] = [];
+  for (let at = 0; at < ids.length; at += LABEL_LOT) changed.push(...(await call('label.setOnCards', { projectId, labelId, itemIds: ids.slice(at, at + LABEL_LOT), attached })).changedIds);
+  return changed;
 }
 
 /** Le type de l'élément a cette information, et elle se saisit (une formule se calcule). */
 export const typeHasField = (def: MethodDefinition, item: Item, key: string): boolean => !!findType(def, item.typeKey)?.fields.some((f) => f.key === key && !f.formula);
 
 /** Défait un geste, dans un lot. Rend ce qui n'a pas pu l'être, avec la raison. */
-export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promise<{ restored: number; skipped: Skipped[] }> {
+export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promise<{ restored: number; skipped: Skipped[]; restoredIds: string[] }> {
   return atomic(async (call) => {
     if (undo.kind === 'label') {
-      const r = await call('label.setOnCards', { projectId: undo.projectId, labelId: undo.labelId, itemIds: undo.ids, attached: !undo.attached });
-      return { restored: r.changedIds.length, skipped: [] };
+      const ids = await setLabel(call, undo.projectId, undo.labelId, undo.ids, !undo.attached);
+      return { restored: ids.length, skipped: [], restoredIds: ids };
     }
-    let restored = 0;
+    const restoredIds: string[] = [];
     const skipped: Skipped[] = [];
     // À rebours : un parent déplacé puis son enfant se défont dans l'autre sens.
     for (const row of [...undo.rows].reverse()) {
@@ -182,7 +215,7 @@ export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promi
       const keep = (why: string) => void skipped.push({ ref: row.ref, why });
       if (undo.kind === 'deleted') {
         if (!item.deletedAt) keep('est déjà restauré');
-        else await call('items.restore', { id: item.id, rev: item.rev }).then(() => (restored += 1));
+        else await call('items.restore', { id: item.id, rev: item.rev }).then(() => restoredIds.push(item.id));
         continue;
       }
       if (item.deletedAt) {
@@ -193,19 +226,19 @@ export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promi
         const { before, after } = row as (typeof undo.rows)[number];
         const intact = Object.entries(after.fields ?? {}).every(([k, v]) => same(item.fields[k], v)) && (after.phase === undefined || same(item.phase, after.phase));
         if (!intact) keep(CHANGED_SINCE);
-        else await call('items.update', { id: item.id, rev: item.rev, ...before }).then(() => (restored += 1));
+        else await call('items.update', { id: item.id, rev: item.rev, ...before }).then(() => restoredIds.push(item.id));
       } else if (undo.kind === 'parent') {
         const { before, after } = row as (typeof undo.rows)[number];
         if ((item.parentId ?? null) !== after) keep(CHANGED_SINCE);
-        else await call('items.setParent', { id: item.id, parentId: before }).then(() => (restored += 1));
+        else await call('items.setParent', { id: item.id, parentId: before }).then(() => restoredIds.push(item.id));
       } else {
         const { from, to } = row as (typeof undo.rows)[number];
         const back = item.state === to ? (await call('items.availableTransitions', { id: item.id })).find((o) => o.to === from) : undefined;
         if (item.state !== to) keep(CHANGED_SINCE);
         else if (!back?.allowed) keep(reasonOf(back));
-        else await call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }).then(() => (restored += 1));
+        else await call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }).then(() => restoredIds.push(item.id));
       }
     }
-    return { restored, skipped };
+    return { restored: restoredIds.length, skipped, restoredIds };
   });
 }
