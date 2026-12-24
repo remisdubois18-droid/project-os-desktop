@@ -17,18 +17,20 @@
  */
 import { Sign } from '../../../components/icons';
 import { MoreHelp } from '../../../components/MoreHelp';
+import { blockedWords, overdueIds } from '../../../components/overdue';
 import { ReadFailed } from '../../../components/query-state';
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
 import './gantt-recalc.css';
 import './gantt-plan.css';
 import './gantt-actual.css';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DEPENDENCY_TYPES, effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import { planningSpan } from '../../../../core/domain/workday-spans';
+import { findType } from '../../../../core/domain/method-model';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
 import { call, withBatch } from '../../../api/client';
@@ -43,26 +45,28 @@ import { useViewFilter } from '../views/use-shared-filter';
 import { FilterHidesAll, filterEmptiesPlanning } from '../views/FilterHidesAll';
 import { FILTER_EMPTY_PLANNING } from '../views/kanban-filter-messages';
 import { rowDaysOf, type RowDays } from './gantt-row-days';
-import { dropShift, isoOf, stepper } from './gantt-dates';
+import { dropShift, isoOf, localDate, stepper, svarEnd } from './gantt-dates';
 import * as M from './gantt-messages';
 import { columnHoldsToday, ganttScaleAvailable, ganttScalePlan, registerMondayWeek, spanDays } from './gantt-scale';
 import { GANTT_DEFAULT, useDisplay, type GanttDisplay } from '../views/view-display-memory';
 import { TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { SCALE_LABELS, SCALE_TOO_FINE } from '../views/timeline-messages';
 import { GanttFold } from './GanttFold';
-import { PlanningSideSlot } from './planning-side-slot';
-import { createPortal } from 'react-dom';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
-import { createLink, deleteLink, undoChange, updateLink, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
+import { createItem, createLink, deleteLink, undoChange, updateLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
 import { proposeReschedule, sameProposal, type RescheduleMode, type RescheduleProposal } from './gantt-reschedule';
 import { dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, workspaceChanged, type ShiftContext } from './gantt-shift';
 import { ganttTasks } from './gantt-tasks';
 import { endGap, referenceFinish } from './gantt-reference';
-import { draftOf, endForGap, progressByItem } from './gantt-progress';
+import { completeDraft, draftOf, endForGap, progressByItem, readDraft } from './gantt-progress';
 import { GanttProgressForm } from './GanttProgressForm';
 import { progressOf } from '../../../../core/domain/actual-progress';
 import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '../views/use-plan-reference';
 import { exportPlanToMsProject } from '../views/plan-ms-project';
+import { constraintBreach, schedulingOf } from '../../../../core/domain/task-constraint';
+import { constraintText } from '../scheduling-text';
+import { DEADLINE_MISSED, PlanQuickAdd, PlanTable, TABLE_DEFAULT, type PlanTableRow } from '../views/PlanTable';
+import { firstDates, planDuration, planEndAt, planStartAt } from '../views/plan-table-edit';
 import './gantt.css';
 import './gantt-stage.css';
 
@@ -115,6 +119,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     const read = dueDays.data?.of;
     return new Map<string, RowDays>(model.cpmTasks.map((x) => [x.id, read === undefined ? rowDaysOf(null, null, t) : rowDaysOf(x.assignee, read, t)]));
   }, [model, team.data, dueDays.data]);
+  const typeOf = (id: string) => findType(def, itemById.get(id)?.typeKey ?? '');
   const calOf = (id: string): WorkCalendar | null => rowDays.get(id)?.calendar ?? calendar;
   const cpm = useMemo(
     () => criticalPath({ tasks: model.cpmTasks.map((x) => ({ ...x, calendar: rowDays.get(x.id)?.calendar ?? null })), links: model.cpmTreeLinks, calendar }),
@@ -218,7 +223,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     if (blocked || !item) return say(blocked ?? M.ITEM_GONE);
     const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end });
     if (!w.ok) return say(w.why);
-    const base = row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end);
+    const { constraint } = schedulingOf(item);
+    const broken = constraint && constraintBreach(constraint, { start: plan.start, end: plan.end }) !== null ? ` ${M.brokenBy(row.ref, constraintText(constraint))}` : '';
+    const base = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end)) + broken;
     void run(
       async () => {
         const r = await writeComposite({ item, fields: plan.fields, before: plan.before }, w);
@@ -275,7 +282,6 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const recalcOpen = useRef<HTMLButtonElement>(null);
   /** F1 (UX-R01) : aide du planning repliée par défaut. */
   const [helpOpen, setHelpOpen] = useState(false);
-  const sideSlot = useContext(PlanningSideSlot);
   // D-440 : échelle choisie à la main (comme la Frise), gardée pour ce projet le temps de la session, jamais écrite.
   const [display, setDisplay] = useDisplay<GanttDisplay>('gantt', projectId, view.key, GANTT_DEFAULT);
   const recalcWasOpen = useRef(false);
@@ -357,6 +363,60 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         return { text: M.progressSaved(item.ref, value), undo };
       },
     );
+  };
+  /** Saisie d'une date ou d'une durée dans le tableau (D-555) : même écriture et mêmes suivantes repoussées qu'un geste du diagramme. */
+  const typeDates = (id: string, kind: 'move' | 'resize', planOf: (item: Item, span: { start: string; end: string }, cal: WorkCalendar | null, row: GanttRow) => DatePlan) => {
+    const row = model.rows.find((r) => r.id === id);
+    const item = currentItem(id);
+    if (!row || !item) return say(M.ITEM_GONE);
+    const refused = refusal(row) ?? (row.hasChildren ? M.PARENT_FIXED : null);
+    if (refused) return say(refused);
+    applyPlan(row, planOf(item, mouseSpan(def, item, row.milestone) ?? { start: row.start, end: row.end }, calOf(id), row), kind);
+  };
+  const typePercent = (id: string, text: string) => {
+    const item = currentItem(id);
+    const row = model.rows.find((r) => r.id === id);
+    if (!item || !row) return say(M.ITEM_GONE);
+    // Baisser sous 100 % retire la fin réelle d'avant : la règle du noyau n'en admet pas.
+    const draft = { ...draftOf(progressOf(item)), percent: text, ...(text.replace(/\s*%$/, '') === '100' ? {} : { actualEnd: '' }), ...(/^0\s*%?$/.test(text) ? { actualStart: '' } : {}) };
+    const read = readDraft(completeDraft(draft, { start: row.start, end: row.end }, today), today);
+    if (!read.ok) return say(read.message);
+    saveProgress(id, read.value);
+  };
+  const writeFields = (item: Item, fields: Record<string, string | null>, text: string) => {
+    const before = Object.fromEntries(Object.keys(fields).map((k) => [k, typeof item.fields[k] === 'string' ? (item.fields[k] as string) : null]));
+    void run(
+      () => writeDates(gcall, item, fields, before, keep),
+      (undo) => ({ text, undo }),
+    );
+  };
+  const typePerson = (id: string, name: string | null) => {
+    const item = currentItem(id);
+    const key = typeOf(id)?.roles?.assignee;
+    if (!item || !key) return say(M.ITEM_GONE);
+    writeFields(item, { [key]: name }, M.announcePerson(item.ref, name));
+  };
+  const planUndated = (id: string) => {
+    const item = currentItem(id);
+    const fields = item && firstDates(def, item.typeKey, toIsoDate(new Date()), calOf(id));
+    if (!item || !fields) return say(M.ITEM_GONE);
+    writeFields(item, fields, M.announcePlanned(item.ref, Object.values(fields)[0]!));
+  };
+  /** Type créé par la ligne d'ajout : le premier du planning qui a un début, sinon le premier qui a une date. */
+  const addable = view.typeKeys.map((k) => findType(def, k)).filter((t) => t !== undefined && firstDates(def, t.key, '2027-01-04', null) !== null);
+  const addType = addable.find((t) => t!.roles?.start) ?? addable[0];
+  const addItem = async (title: string): Promise<boolean> => {
+    if (busyRef.current || !addType) return false;
+    let added = false;
+    await run(
+      async () => {
+        const r = await createItem(gcall, { projectId, typeKey: addType.key, title, fields: firstDates(def, addType.key, toIsoDate(new Date()), calendar)! });
+        added = r.ok;
+        return r;
+      },
+      ({ item, undo }) => ({ text: M.announceAdded(item.ref, item.title), undo }),
+    );
+    return added;
   };
   const removeLink = (linkId: string, pred: string, succ: string, timing?: Timing) => {
     void run(() => deleteLink(gcall, { projectId, linkId, pred, succ, ...(timing ? { timing } : {}) }), (undo) => ({ text: M.announceUnlinked(refOf(succ), refOf(pred)), undo }));
@@ -455,17 +515,54 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const undoLabel = busy ? M.WORKING : M.UNDO;
 
   // Données passées à SVAR (mémorisées : un changement d'identité réinitialise son magasin).
-  const tasks = useMemo<ITask[]>(() => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap, progress), [shownRows, model.cancelled, scheduled, refMap, progress]);
+  // Bloqué, en retard, date limite (D-555) : mêmes règles que la Frise et le Kanban (noyau).
+  const today = toIsoDate(new Date());
+  const blocked = useMemo(() => blockedWords(def, viewItems, today), [def, viewItems, today]);
+  const late = useMemo(() => overdueIds(def, viewItems, today), [def, viewItems, today]);
+  const limits = useMemo(() => new Map(viewItems.flatMap((i) => (i.deadline ? [[i.id, i.deadline] as const] : []))), [viewItems]);
+  // UX-N10 : jours, semaines (au lundi) ou mois selon la durée du planning montré, comme « Automatique » de la Frise.
+  const days = spanDays(shownRows.map((r) => ({ start: localDate(r.start), end: svarEnd(r.end) })));
+  // D-440 : choix de la personne, « Automatique » si le niveau choisi est trop fin pour la durée montrée.
+  const scaleChoice: TimelineScale = ganttScaleAvailable(display.scale, days) ? display.scale : 'auto';
+  const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice), [days, scaleChoice]);
+  const tasks = useMemo<ITask[]>(
+    () => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap, progress, { dayPx: scalePlan.dayWidth, today, blocked, late, limits }),
+    [shownRows, model.cancelled, scheduled, refMap, progress, scalePlan.dayWidth, today, blocked, late, limits],
+  );
+  const tableRows: PlanTableRow[] = shownRows.map((r) => {
+    const item = itemById.get(r.id);
+    const { constraint, deadline } = schedulingOf(item ?? {});
+    const gone = model.cancelled.has(r.id);
+    const open = r.category !== 'done' && !gone;
+    const alert = !open ? null : deadline !== null && r.end > deadline ? DEADLINE_MISSED : constraint && !r.hasChildren && constraintBreach(constraint, r) !== null ? M.brokenBy(r.ref, constraintText(constraint)) : null;
+    return {
+      id: r.id,
+      ref: r.ref,
+      title: r.title,
+      level: r.level ?? 1,
+      expanded: r.expanded,
+      fixed: !canEdit || r.phase || r.hasChildren === true,
+      phase: r.phase,
+      parent: r.hasChildren === true,
+      milestone: r.milestone,
+      cancelled: gone,
+      done: r.category === 'done',
+      start: r.start,
+      end: r.end,
+      days: scheduled.get(r.id)?.duration ?? null,
+      percent: progress.get(r.id)?.percent ?? null,
+      person: r.assignee,
+      personEditable: canEdit && !!typeOf(r.id)?.roles?.assignee,
+      blocked: blocked.get(r.id) ?? null,
+      late: late.has(r.id),
+      alert,
+    };
+  });
   // Chaque flèche prend son vrai type (GANTT-LIENS) ; SVAR ne dessine pas le décalage : la liste et la phrase de l'annonce le disent en texte.
   const svarLinks = useMemo(() => {
     const shown = new Set(shownRows.map((r) => r.id));
     return model.links.filter((l) => shown.has(l.pred) && shown.has(l.succ)).map((l) => ({ id: l.id, source: l.pred, target: l.succ, type: TYPE_TO_SVAR[l.type ?? 'fs'] }));
   }, [model, shownRows]);
-  // UX-N10 : jours, semaines (au lundi) ou mois selon la durée du planning montré, comme « Automatique » de la Frise.
-  const days = spanDays(tasks);
-  // D-440 : choix de la personne, « Automatique » si le niveau choisi est trop fin pour la durée montrée.
-  const scaleChoice: TimelineScale = ganttScaleAvailable(display.scale, days) ? display.scale : 'auto';
-  const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice), [days, scaleChoice]);
   const highlightTime = useCallback(
     (date: Date, unit: string): string => {
       // Seule la ligne du bas (jours, semaines ou mois) marque aujourd'hui ; la ligne du haut de l'échelle reste neutre.
@@ -620,11 +717,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             <button type="button" className="link-button gantt-help-toggle" aria-expanded={helpOpen} aria-controls={`gantt-help-${view.key}`} onClick={() => setHelpOpen((v) => !v)} data-testid="gantt-help-toggle">
               {M.HELP_TOGGLE}
             </button>
-            {sideSlot === null && scaleSelect}
+            {shownRows.length === 0 && scaleSelect}
           </div>
         }
       />
-      {sideSlot !== null && createPortal(scaleSelect, sideSlot)}
       {!canEdit && (
         <p className="muted small" role="note" data-testid="gantt-readonly">
           {readOnlySentence}
@@ -644,7 +740,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </p>
         {isTree && <p data-testid="gantt-tree-sentence">{M.TREE_SENTENCE}</p>}
         <p id={`gantt-hint-${view.key}`}>
-          {canEdit ? M.GANTT_CHART_HINT : readOnlySentence} {M.REF_LEGEND} {M.PROGRESS_LEGEND}
+          {canEdit ? M.GANTT_CHART_HINT : readOnlySentence} {M.REF_LEGEND} {M.PROGRESS_LEGEND} {M.LIMIT_LEGEND}
         </p>
       </div>
       {capture !== null && (
@@ -743,6 +839,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                             {M.rescheduleShift(l.days)}
                             {l.actual && !l.late && <span className="muted"> ({M.ACTUAL_MOVE})</span>}
                             {l.late && <span className="muted"> ({M.LATE_MOVE})</span>}
+                            {l.constrained && <span className="muted"> ({M.CONSTRAINED_MOVE})</span>}
                           </td>
                         </tr>
                       ))}
@@ -794,6 +891,23 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </button>
       )}
       {shownRows.length > 0 && (
+        <div className="plan-split">
+        <PlanTable
+          rows={tableRows}
+          busy={busy}
+          width={display.table ?? TABLE_DEFAULT}
+          onWidth={(px) => setDisplay({ ...display, table: px })}
+          chart={chartRef}
+          chartKey={themeName}
+          corner={scaleSelect}
+          onOpen={ctx.openItem}
+          onFold={toggleFold}
+          onStart={(id, iso) => typeDates(id, 'move', (item, span, cal) => planStartAt(def, item, span, iso, cal))}
+          onEnd={(id, iso) => typeDates(id, 'resize', (item, span, _cal, row) => planEndAt(def, item, span, iso, row.milestone))}
+          onDuration={(id, text) => typeDates(id, 'resize', (item, span, cal) => planDuration(def, item, span, text, cal))}
+          onPercent={typePercent}
+          onPerson={typePerson}
+        />
         <div className="pos-gantt" ref={chartRef} role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart" data-scale={scalePlan.level}>
           <Gantt
             key={themeName}
@@ -801,6 +915,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             links={svarLinks}
             scales={scalePlan.scales}
             columns={false}
+            displayMode="chart"
             cellWidth={scalePlan.cellWidth}
             cellHeight={36}
             scaleHeight={30}
@@ -810,8 +925,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             init={init}
           />
         </div>
+        </div>
       )}
       </div>
+      {canEdit && addType && <PlanQuickAdd busy={busy} typeLabel={`Nouvelle ligne (${addType.label.toLowerCase()})`} onAdd={addItem} />}
 
       <section className="gantt-list" aria-labelledby={`gantt-caption-${view.key}`}>
         {/* Audit de simplicité (S3) : la phrase clavier repliée ; elle reste citée par la liste (aria-describedby). */}
@@ -1130,6 +1247,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
                     <span className="ref">{item.ref}</span> {item.title}
                   </button>
+                  {canEdit && firstDates(def, item.typeKey, today, calOf(item.id)) !== null && (
+                    <button type="button" className="btn btn-link btn-sm" disabled={busy} aria-label={M.planItLabel(item.ref)} onClick={() => planUndated(item.id)}>
+                      {M.PLAN_IT}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -1142,10 +1264,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
 /** Contenu d'une barre : le texte, et « ! » devant un élément critique (marqué autrement que par la couleur) ; barre d'un parent : `is-parent`. */
 function GanttBarText({ data }: { data: ITask }) {
-  const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}${data.posParent ? ' is-parent' : ''}`;
+  const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}${data.posParent ? ' is-parent' : ''}${data.posBlocked ? ' is-blocked' : ''}${data.posFinished ? ' is-done' : ''}${data.posNarrow ? ' is-narrow' : ''}`;
   const floatPx = typeof data.posFloatPx === 'number' ? data.posFloatPx : 0;
   const percent = typeof data.posPercent === 'number' ? data.posPercent : 0;
   const ref = data.posRef as { left: number; width: number } | undefined;
+  const limit = data.posLimit as { left: number; missed: boolean; day: string } | undefined;
+  const limitMark = limit && <span className={`pos-gantt-limit${limit.missed ? ' is-missed' : ''}`} style={{ left: `${limit.left}px` }} aria-hidden="true" title={M.limitTitle(limit.day, limit.missed)} data-testid="gantt-limit" />;
   return (
     <>
       <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')}>
@@ -1154,16 +1278,19 @@ function GanttBarText({ data }: { data: ITask }) {
       {/* D-329 : marge totale après la barre, référence sous la barre ; décoratifs (la liste sous le diagramme dit les mêmes valeurs). Jalon (D-333) :
           dessinés dans un repère remis droit au centre du losange (SVAR le tourne de 45°). */}
       {data.type === 'milestone' ? (
-        (floatPx > 0 || ref) && (
+        (floatPx > 0 || ref || limit) && (
           <span className="pos-gantt-ms" aria-hidden="true">
             {floatPx > 0 && <span className="pos-gantt-ms-float" style={{ width: `${floatPx}px` }} data-testid="gantt-float" title={M.floatTitle(Number(data.posFloatDays))} />}
             {ref && <span className="pos-gantt-ms-ref" style={{ left: `${ref.left}px` }} data-testid="gantt-ref-bar" />}
+            {limitMark}
           </span>
         )
       ) : (
         <>
           {floatPx > 0 && <span className="pos-gantt-float" style={{ width: `${floatPx}px` }} aria-hidden="true" data-testid="gantt-float" title={M.floatTitle(Number(data.posFloatDays))} />}
           {ref && <span className="pos-gantt-ref" style={{ left: `${ref.left}px`, width: `${ref.width}px` }} aria-hidden="true" data-testid="gantt-ref-bar" />}
+          {typeof data.posLatePx === 'number' && <span className={`pos-gantt-late${data.posBlocked ? ' is-blocked' : ''}`} style={{ width: `${data.posLatePx}px` }} aria-hidden="true" data-testid="gantt-late-tail" />}
+          {limitMark}
         </>
       )}
       {/* D-333 : part achevée, trait sombre dans la barre (la colonne « % achevé » de la liste dit la même valeur). */}

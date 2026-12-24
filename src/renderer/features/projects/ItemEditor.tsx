@@ -48,6 +48,7 @@ import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
+import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemProgressSection } from './ItemProgressSection';
 import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
@@ -910,6 +911,7 @@ export function ItemEditor({
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             <fieldset className="item-read-only-frame" disabled={!!readOnly}>
               <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
+              <ItemSchedulingSection key={`scheduling:${item.id}`} item={item} def={method.definition} items={items} />
             </fieldset>
             {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
             {marks(undefined)}

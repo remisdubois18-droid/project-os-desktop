@@ -10,7 +10,6 @@ import type { ProjectContext } from '../../types';
 import { TimelineView } from '../views/TimelineView';
 import { SWITCH_GANTT, SWITCH_LABEL, SWITCH_TIMELINE } from './gantt-messages';
 import { planningMode, rememberPlanningMode, type PlanningMode } from './planning-mode';
-import { PlanningSideSlot } from './planning-side-slot';
 import './gantt-switch.css';
 import './gantt-switch-col.css';
 
@@ -27,7 +26,6 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     rememberPlanningMode(ctx.project.id, view.key, next);
     setMode(next);
   };
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <>
       <div className="gantt-switch-col">
@@ -39,16 +37,13 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             </label>
           ))}
         </div>
-        {mode === 'gantt' && <div ref={setSlot} className="gantt-switch-slot" />}
       </div>
       {mode === 'timeline' ? (
         <TimelineView view={view} ctx={ctx} />
       ) : (
-        <PlanningSideSlot.Provider value={slot}>
-          <Suspense fallback={<Spinner />}>
-            <GanttView view={view} ctx={ctx} />
-          </Suspense>
-        </PlanningSideSlot.Provider>
+        <Suspense fallback={<Spinner />}>
+          <GanttView view={view} ctx={ctx} />
+        </Suspense>
       )}
     </>
   );

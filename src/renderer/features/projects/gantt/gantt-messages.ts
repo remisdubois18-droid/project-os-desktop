@@ -301,3 +301,13 @@ export const SCALE_LABEL = 'Échelle du diagramme';
 /** Option trop fine pour la durée montrée : dite dans la liste, l'option reste visible mais ne se choisit pas. */
 export const SCALE_TOO_FINE_SUFFIX = ' (trop fine pour cette durée)';
 export const announceScale = (label: string): string => `Échelle du diagramme : ${label.toLowerCase()}.`;
+
+/* D-555 : tableau à côté des barres, ajout rapide, contrainte de date et date limite. */
+export const announceAdded = (ref: string, title: string): string => `${ref} « ${title} » ajouté au planning.`;
+export const announcePlanned = (ref: string, date: string): string => `${ref} planifié au ${formatDateFr(date)}.`;
+export const announcePerson = (ref: string, name: string | null): string => (name ? `${ref} est maintenant à ${name}.` : `${ref} n’a plus de responsable.`);
+export const PLAN_IT = 'Planifier';
+export const planItLabel = (ref: string): string => `Planifier ${ref} à partir d’aujourd’hui`;
+export const limitTitle = (day: string, missed: boolean): string => `Date limite : ${formatDateFr(day)}${missed ? ', dépassée' : ''}`;
+export const LIMIT_LEGEND = 'Flèche vers le bas : date limite, rouge quand elle est dépassée.';
+export const brokenBy = (ref: string, what: string): string => `Attention : ${ref} ne tient plus sa contrainte (${what}).`;
