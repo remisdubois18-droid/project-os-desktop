@@ -109,7 +109,7 @@ test('Arbre : bascule, niveaux, cumuls, abaisser au clavier, Annuler, fiche « D
   await shot(page, 'bao2-arbre-sombre');
   await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { setAttribute(n: string, v: string): void } } }).document.documentElement.setAttribute('data-theme', 'light'));
 
-  // Entrée ouvre la fiche ; section « Découpage » : parent dit, ajout d'un sous-élément qui ouvre sa fiche.
+  // Entrée ouvre la fiche ; section « Découpage » : parent dit, ajout d'un sous-élément qui rejoint la liste sans quitter la fiche.
   await row(a).focus();
   await page.keyboard.press('Enter');
   const section = page.getByTestId('wbs-section');
@@ -118,7 +118,8 @@ test('Arbre : bascule, niveaux, cumuls, abaisser au clavier, Annuler, fiche « D
   await section.getByTestId('wbs-add-title').fill('Atelier utilisateurs');
   await section.getByTestId('wbs-add').click();
   await expect.poll(async () => (await api<ItemLite[]>(page, 'items.list', { projectId })).find((i) => i.title === 'Atelier utilisateurs')?.parentId).toBe(a.id);
-  await expect(page.getByRole('heading', { name: /Atelier utilisateurs/ })).toBeVisible();
+  await expect(section.locator('.task-line').filter({ hasText: 'Atelier utilisateurs' })).toBeVisible();
+  await expect(section.getByTestId('wbs-add-title')).toHaveValue('');
   await shot(page, 'bao2-fiche-decoupage');
   await page.keyboard.press('Escape');
 

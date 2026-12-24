@@ -83,7 +83,20 @@ est bloqué, en retard, à rendre aujourd’hui. Dessous, les **sept prochains j
 réunions et vos jours non travaillés ; cliquez un jour pour voir ce qui y tombe. Puis, en rouge avec une main, **ce qui est
 bloqué** : le projet, depuis quand, et le motif s’il a été écrit.
 
-**À faire aujourd’hui** vient ensuite : les éléments en retard, du plus ancien au plus récent, avec leur nombre de jours, puis
+**Mon plan du jour** vient ensuite. C’est ce que vous choisissez de faire aujourd’hui, dans votre ordre. Il reste sur ce poste :
+personne d’autre ne le voit.
+
+- **Ajouter une tâche** : écrivez une phrase, puis Entrée. L’application reconnaît une date (« demain », « lundi », « le 12 janvier »,
+  « dans 3 jours », « fin du mois ») et une durée (« 30 min », « 1h30 »). Elle reconnaît aussi un projet (`#` et son nom ou son
+  code), un responsable (`@` et son nom) et `!haute`.
+- Ce qui est compris s’affiche sous la phrase. Un clic dessus laisse le mot dans le titre.
+- Sans projet, c’est une **tâche personnelle**. Avec un projet, la tâche est créée dans le projet, à votre nom.
+- Le bouton « … » d’une ligne la place demain ou un autre jour, la monte, la descend ou la retire du plan. Vous pouvez aussi la
+  faire glisser. La durée s’écrit au bout de la ligne ; le total est en haut.
+- Une tâche pas faite est encore là le lendemain, avec « prévu hier ».
+
+**À faire aujourd’hui** vient après. La case devant un élément le termine. Son bouton « … » le met dans votre plan ou reporte son
+échéance. **Reporter les retards** donne une même échéance à tous les retards ; « Annuler » les remet. On y trouve : les éléments en retard, du plus ancien au plus récent, avec leur nombre de jours, puis
 ceux à rendre le jour même. Un élément bloqué n’y est pas répété. Juste dessous, **Plus tard cette semaine** donne la suite des sept jours, par date. Dans ces listes, le code du projet précède la
 référence (« SIRH · A-3 ») ; sans code, c’est le nom du projet. À droite (en dessous dans une petite fenêtre) ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
 **Décisions à prendre**, **Jalons à surveiller** et **Propositions à valider** (les propositions viennent des réunions,

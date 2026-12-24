@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import { WBS_MAX_DEPTH } from '../../src/core/domain/wbs-tree';
+import { simpleMethod } from '../../src/core/methods/builtin';
 import { wbsKeyAction, type WbsKey } from '../../src/renderer/features/projects/wbs/wbs-keys';
 import { moveTarget, type WbsRow } from '../../src/renderer/features/projects/wbs/wbs-model';
 import { undoParentMove } from '../../src/renderer/features/projects/wbs/wbs-undo';
@@ -39,7 +40,7 @@ describe('BAO-2 — touches', () => {
   });
 });
 
-const it_ = (id: string, ref: string, parentId?: string): Item => ({ id, ref, typeKey: 'action', title: id, ...(parentId ? { parentId } : {}), deletedAt: null }) as Item;
+const it_ = (id: string, ref: string, parentId?: string): Item => ({ id, ref, typeKey: 'action', title: id, state: 'a_faire', fields: {}, ...(parentId ? { parentId } : {}), deletedAt: null }) as Item;
 const row = (item: Item, level: number, parentId: string | null): WbsRow => ({ item, number: '', level, posInSet: 1, setSize: 1, hasChildren: false, expanded: false, outOfFilter: false, parentId });
 
 describe('BAO-2 — cible d’un geste', () => {
@@ -106,7 +107,7 @@ describe('BAO-2 — section « Découpage »', () => {
   const items = [p, e, pe, o];
   const view = (writable: boolean, item = p) =>
     renderToStaticMarkup(
-      createElement(WbsSectionView, { item, items, writable, busy: false, live: null, onParent: () => undefined, onAdd: () => undefined, onOpen: () => undefined, onUndo: () => undefined }),
+      createElement(WbsSectionView, { item, def: simpleMethod, items, writable, busy: false, live: null, onParent: () => undefined, onAdd: async () => true, onCheck: () => undefined, onOpen: () => undefined, onUndo: () => undefined }),
     );
 
   it('choix du parent : ni lui-même, ni ses descendants', () => {

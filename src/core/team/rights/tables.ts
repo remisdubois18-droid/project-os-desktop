@@ -293,6 +293,7 @@ export const KEPT_HERE_PREFIXES: Readonly<Record<string, string>> = {
   meeting_session_: 'séance en cours sur cet ordinateur',
   meeting_spoken_marks: 'repères liés au son, qui reste ici',
   meeting_unsaved_copies: 'saisies mises à l’abri ici',
+  myday_: 'journée et tâches de la personne, minuteur compris',
   project_copies: 'copie chiffrée du projet, tenue par cet ordinateur',
   project_copy_: 'copie chiffrée du projet, tenue par cet ordinateur',
   project_events_aside: 'suite d’un projet mise de côté ici',

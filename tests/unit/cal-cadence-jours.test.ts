@@ -85,9 +85,10 @@ describe('CAL-l 1.1 — l’unité « jours de travail »', () => {
     expect(validateRepeat({ unit: 'workday', every: 3, firstOn: '2026-08-03', dueOffset: null })).toEqual({ ok: true, value: { unit: 'workday', every: 3, firstOn: '2026-08-03', dueOffset: null } });
     expect(readRepeat('workday', 2, '2026-08-03', 1)).toEqual(wd(2, '2026-08-03', 1));
   });
-  it('[témoin : vert avant et après] « year » reste refusée', () => {
-    expect(validateRule({ unit: 'year', every: 1, anchorDay: 1 }).ok).toBe(false);
-    expect(validateRepeat({ unit: 'year', every: 1, firstOn: '2026-08-03', dueOffset: null }).ok).toBe(false);
+  it('[témoin : vert avant et après] une unité inconnue reste refusée', () => {
+    // « year » est acceptée depuis D-564.
+    expect(validateRule({ unit: 'quarter' as never, every: 1, anchorDay: 1 }).ok).toBe(false);
+    expect(validateRepeat({ unit: 'quarter' as never, every: 1, firstOn: '2026-08-03', dueOffset: null }).ok).toBe(false);
   });
 });
 
@@ -323,7 +324,7 @@ describe('CAL-l 1.13 — les cadences du calendrier sont inchangées', () => {
 
 describe('CAL-l 1.14 — mode d’une unité', () => {
   it('[rouge attendu] day, week, month : calendrier ; workday : jours de travail ; toute unité a un mode', () => {
-    expect(REPEAT_UNITS).toEqual(['day', 'workday', 'week', 'month']);
+    expect(REPEAT_UNITS).toEqual(['day', 'workday', 'week', 'weekdays', 'month', 'monthday', 'year']);
     expect(repeatModeOf('day')).toBe('calendar');
     expect(repeatModeOf('week')).toBe('calendar');
     expect(repeatModeOf('month')).toBe('calendar');

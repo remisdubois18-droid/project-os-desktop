@@ -1,0 +1,213 @@
+/** Gestes sur les lignes choisies d'une liste (D-561, UC-16) : une barre, une fenêtre par geste, un seul « Annuler ». */
+import { useState, type FormEvent } from 'react';
+import type { FieldValue, Item } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import type { LabelRecord } from '../../../../core/domain/labels';
+import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { call } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
+import { deleteChildrenText } from '../wbs/wbs-messages';
+import { FieldInput } from '../../../components/FieldInput';
+import { MenuButton, type MenuEntry } from '../../../components/Menu';
+import { plural } from '../../../components/text';
+import { Button, FormField, Modal } from '../../../components/ui';
+import { fieldPatch, rolePatch, sharedFields, shiftDue } from './list-edit';
+import type { TaskGestures } from './use-task-gestures';
+
+type Kind = 'state' | 'assignee' | 'due' | 'label' | 'field' | 'phase' | 'parent' | 'delete';
+const TITLES: Record<Kind, string> = { state: 'Changer le statut', assignee: 'Changer le responsable', due: 'Changer l’échéance', label: 'Étiqueter', field: 'Changer une autre information', phase: 'Changer l’étape', parent: 'Ranger sous un autre élément', delete: 'Mettre à la corbeille' };
+
+export interface ListBulkBarProps {
+  def: MethodDefinition;
+  /** Lignes choisies encore affichées. */
+  items: readonly Item[];
+  /** Tous les éléments du projet : parents possibles. */
+  all: readonly Item[];
+  labels: readonly LabelRecord[];
+  gestures: TaskGestures;
+  onClear: () => void;
+}
+
+export function ListBulkBar(p: ListBulkBarProps) {
+  const { def, items } = p;
+  const [kind, setKind] = useState<Kind | null>(null);
+  const types = [...new Set(items.map((i) => i.typeKey))].flatMap((k) => findType(def, k) ?? []);
+  const has = (role: 'assignee' | 'due') => types.some((t) => t.roles?.[role]);
+  const go = (k: Kind) => () => setKind(k);
+  const more: MenuEntry[] = [
+    ...(p.labels.length > 0 ? [{ key: 'label', label: 'Étiqueter…', onSelect: go('label') }] : []),
+    { key: 'field', label: 'Autre information…', onSelect: go('field') },
+    ...(def.phases.length > 0 ? [{ key: 'phase', label: 'Étape…', onSelect: go('phase') }] : []),
+    { key: 'parent', label: 'Ranger sous…', onSelect: go('parent') },
+    { key: 'delete', label: 'Mettre à la corbeille…', onSelect: go('delete'), separatorBefore: true },
+  ];
+  return (
+    <div className="list-bulk" role="region" aria-label="Lignes choisies" data-testid="list-bulk">
+      <strong role="status">{plural(items.length, 'ligne choisie', 'lignes choisies')}</strong>
+      {types.some((t) => t.workflow) && (
+        <Button size="sm" disabled={p.gestures.busy} onClick={go('state')}>
+          Changer le statut…
+        </Button>
+      )}
+      {has('assignee') && (
+        <Button size="sm" disabled={p.gestures.busy} onClick={go('assignee')}>
+          Changer le responsable…
+        </Button>
+      )}
+      {has('due') && (
+        <Button size="sm" disabled={p.gestures.busy} onClick={go('due')}>
+          Changer l’échéance…
+        </Button>
+      )}
+      <MenuButton label="Autres gestes" size="sm" floating testId="list-bulk-more" entries={more} />
+      <Button size="sm" variant="ghost" onClick={p.onClear}>
+        Ne plus choisir
+      </Button>
+      {kind && <BulkDialog key={kind} kind={kind} {...p} onClose={() => setKind(null)} />}
+    </div>
+  );
+}
+
+function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose }: ListBulkBarProps & { kind: Kind; onClose: () => void }) {
+  const [value, setValue] = useState<FieldValue>(null);
+  const [mode, setMode] = useState<'set' | 'shift' | 'remove'>('set');
+  const [days, setDays] = useState('1');
+  const fields = sharedFields(def, items);
+  const roles = (role: 'assignee' | 'due') => new Set(items.map((i) => findType(def, i.typeKey)?.roles?.[role]));
+  const others = fields.filter((f) => !roles('assignee').has(f.key) && !roles('due').has(f.key));
+  const [fieldKey, setFieldKey] = useState(others[0]?.key ?? '');
+  const field = kind === 'field' ? others.find((f) => f.key === fieldKey) : kind === 'assignee' ? fields.find((f) => roles('assignee').has(f.key)) : kind === 'due' ? fields.find((f) => roles('due').has(f.key)) : undefined;
+  const states = [...new Set([...new Set(items.map((i) => i.typeKey))].flatMap((k) => findWorkflow(def, k)?.states.map((s) => s.label) ?? []))];
+  const chosen = new Set(items.map((i) => i.id));
+  // Un parent choisi parmi les lignes, ou plus bas que l'une d'elles, ferait une boucle.
+  const byId = new Map(all.map((i) => [i.id, i]));
+  const inside = (i: Item): boolean => {
+    const seen = new Set<string>();
+    for (let at: Item | undefined = i; at && !seen.has(at.id); at = at.parentId ? byId.get(at.parentId) : undefined) {
+      if (chosen.has(at.id)) return true;
+      seen.add(at.id);
+    }
+    return false;
+  };
+  // Mêmes avertissements que la fiche avant une suppression.
+  const orphans = kind === 'delete' ? all.filter((i) => i.parentId && chosen.has(i.parentId) && !chosen.has(i.id) && !i.deletedAt).length : 0;
+  const projectId = items[0]?.projectId;
+  const links = useQuery(() => (kind === 'delete' && projectId ? call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }) : Promise.resolve([])), [kind, projectId], () => false);
+  const awaited = (links.data ?? []).filter((l) => chosen.has(l.toId) && !chosen.has(l.fromId)).length;
+  const text = typeof value === 'string' ? value : '';
+  const shift = Number(days);
+  const takesField = kind === 'assignee' || kind === 'due' || kind === 'field';
+  // Effacer se demande : une valeur vide ne s'écrit jamais par oubli.
+  const written: FieldValue = mode === 'remove' ? null : value;
+  const ready = kind === 'state' || kind === 'label' ? text !== '' : kind === 'due' && mode === 'shift' ? Number.isInteger(shift) && shift !== 0 && Math.abs(shift) <= 3650 : takesField ? !!field && (mode === 'remove' || (value !== null && value !== '')) : true;
+
+  const run = async (): Promise<boolean> => {
+    if (kind === 'state') return gestures.status(items, text);
+    if (kind === 'assignee') return gestures.values(items, rolePatch(def, 'assignee', written), written ? `responsable : ${text}` : 'plus de responsable');
+    if (kind === 'due') return mode === 'shift' ? gestures.values(items, shiftDue(def, shift), `échéance décalée de ${plural(shift, 'jour', 'jours')}`) : gestures.values(items, rolePatch(def, 'due', written), written ? 'échéance changée' : 'échéance retirée');
+    if (kind === 'label') {
+      const label = labels.find((l) => l.id === text);
+      return !!label && gestures.label(items, label, mode !== 'remove');
+    }
+    if (kind === 'phase') return gestures.values(items, () => ({ phase: text || null }), 'étape changée');
+    if (kind === 'parent') return gestures.parent(items, byId.get(text) ?? null);
+    if (kind === 'delete') return gestures.remove(items);
+    return !!field && gestures.values(items, fieldPatch(def, field.key, written), `« ${field.label} » ${written === null ? 'effacé' : 'changé'}`);
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready || gestures.busy) return;
+    void run().then((ok) => {
+      if (!ok) return;
+      onClose();
+      if (kind === 'delete') onClear();
+    });
+  };
+  const select = (label: string, options: readonly { value: string; label: string }[], none: string | null) => (
+    <FormField label={label} htmlFor="list-bulk-value">
+      <select id="list-bulk-value" data-autofocus value={text} onChange={(e) => setValue(e.target.value || null)}>
+        {none !== null ? <option value="">{none}</option> : text === '' && <option value="">Choisir…</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </FormField>
+  );
+  const choice = (m: typeof mode, label: string) => (
+    <label className="checkbox">
+      <input type="radio" name="list-bulk-mode" checked={mode === m} onChange={() => setMode(m)} />
+      {label}
+    </label>
+  );
+  return (
+    <Modal
+      title={TITLES[kind]}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant={kind === 'delete' ? 'danger' : 'primary'} type="submit" form="list-bulk-form" disabled={!ready || gestures.busy}>
+            {kind === 'delete' ? 'Mettre à la corbeille' : 'Appliquer'}
+          </Button>
+        </>
+      }
+    >
+      <form id="list-bulk-form" className="list-bulk-form" onSubmit={submit}>
+        <p className="muted">{plural(items.length, 'ligne choisie', 'lignes choisies')} : {items.slice(0, 5).map((i) => i.ref).join(', ')}{items.length > 5 ? '…' : '.'}</p>
+        {kind === 'state' && select('Nouveau statut', states.map((s) => ({ value: s, label: s })), null)}
+        {kind === 'phase' && select('Nouvelle étape', def.phases.map((x) => ({ value: x.key, label: x.label })), 'Sans étape')}
+        {kind === 'parent' && select('Ranger sous', all.filter((i) => !i.deletedAt && !inside(i)).map((i) => ({ value: i.id, label: `${i.ref} ${i.title}` })), 'Aucun : à la racine')}
+        {kind === 'label' && (
+          <>
+            <div className="list-bulk-modes">
+              {choice('set', 'Poser')}
+              {choice('remove', 'Retirer')}
+            </div>
+            {select('Étiquette', labels.map((l) => ({ value: l.id, label: l.name })), null)}
+          </>
+        )}
+        {kind === 'due' && mode === 'shift' && (
+          <FormField label="Nombre de jours" htmlFor="list-bulk-days" hint="Un nombre négatif avance l’échéance. Les lignes sans échéance ne changent pas.">
+            <input id="list-bulk-days" type="number" step={1} min={-3650} max={3650} value={days} onChange={(e) => setDays(e.target.value)} />
+          </FormField>
+        )}
+        {kind === 'field' && (
+          <FormField label="Information" htmlFor="list-bulk-field">
+            <select
+              id="list-bulk-field"
+              data-autofocus
+              value={fieldKey}
+              onChange={(e) => {
+                setFieldKey(e.target.value);
+                setValue(null);
+              }}
+            >
+              {others.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        {takesField && (
+          <div className="list-bulk-modes">
+            {choice('set', 'Nouvelle valeur')}
+            {kind === 'due' && choice('shift', 'Décaler')}
+            {choice('remove', 'Effacer')}
+          </div>
+        )}
+        {field && mode === 'set' && (
+          <FormField label={field.label} htmlFor="list-bulk-value">
+            <FieldInput id="list-bulk-value" def={{ ...field, required: false }} value={value} onChange={setValue} />
+          </FormField>
+        )}
+        {kind === 'delete' && <p>Vous pourrez les restaurer depuis la corbeille du projet.</p>}
+        {orphans > 0 && <p>{deleteChildrenText(orphans)}</p>}
+        {awaited > 0 && <p>Attention : {plural(awaited, 'dépendance sera signalée', 'dépendances seront signalées')} en conflit, car un autre élément attend ces lignes.</p>}
+      </form>
+    </Modal>
+  );
+}

@@ -414,6 +414,17 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'resources.setRate',
   'resources.assign',
   'activity.markSeen',
+  // Ma journée (D-562, D-563) : propre au poste, ne modifie aucun élément.
+  'myday.addTask',
+  'myday.updateTask',
+  'myday.setTaskDone',
+  'myday.removeTask',
+  'myday.plan',
+  'myday.unplan',
+  'myday.order',
+  'myday.setMinutes',
+  'myday.startTimer',
+  'myday.clearTimer',
   // D-536 : équipe, ordinateurs, profils, accès et passage d'échange : des lignes de l'équipe, jamais celles d'un projet. Ce qu'un échange
   // écrit dans un projet n'arrive pas par ces méthodes ; sa garde, et le sort d'un projet prêté, reviennent aux lots D-532 et D-535.
   'team.create',
