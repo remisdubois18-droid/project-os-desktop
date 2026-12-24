@@ -76,6 +76,7 @@ export async function exportRegister(ctx: ModuleContext, p: Params): Promise<Api
   const title = REGISTER_TITLES[p.register];
   const target = screenExportTarget(ctx, p, 'Le fichier du registre', 'registre');
   const project = ctx.requireSession().projects.get(p.projectId);
+  ctx.requireSession().items.requireWhole(p.projectId);
   const content = await read(ctx, p);
   if (content.rows === 0) throw new PosError('VALIDATION', 'Ce registre est vide : rien à exporter.');
   const doc = registerDocument({ register: p.register, project: project.code ? `${project.code} — ${project.name}` : project.name, today: p.today, summary: content.summary, tables: content.tables, footer: printedBy(new Date()) });

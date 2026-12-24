@@ -19,6 +19,7 @@ import { foldRow, type RowView } from './fold';
 import { homeOf, isForeign } from './ownership';
 import { beforeWriting, CITED, isCardTable } from './people-cards';
 import { keyOf, keyText, keyValues, type Register } from './register';
+import { isToken, oldest, Purged, UUIDS } from './purged';
 import { erasuresOf } from './time-scope';
 import { keepApart } from './visa-periods';
 import { isReadable, readableKeys, withoutUnreadable } from './sound';
@@ -165,7 +166,7 @@ class Pass {
   private readonly readers = new Map<string, ReturnType<UnknownFields>>();
   private readonly erasedScopes = new Map<string, boolean>();
   private readonly projects: Map<string, string | null>;
-  private readonly purged = new Map<string, Map<string, { purgeId: string; stamp: string; target: boolean }>>();
+  private readonly purged = new Map<string, Purged>();
   /** Lignes de ce poste qui tiennent à un autre projet : jamais touchées. */
   private readonly foreign = new Map<string, boolean>();
   private readonly taken: { table: ExchangedTable; scope: string; key: string }[] = [];
@@ -291,7 +292,7 @@ class Pass {
     this.erasedScopes.set(scope, false);
     const project = this.projects.get(scope);
     if (!project) return false;
-    const purge = this.db.get<{ purge_id: string }>('SELECT purge_id FROM team_purged WHERE id = ? AND scope = ? ORDER BY stamp LIMIT 1', project, erasuresOf(scope));
+    const purge = this.db.get<{ purge_id: string }>("SELECT purge_id FROM team_purged WHERE tbl = 'projects' AND id = ? AND scope = ? ORDER BY stamp LIMIT 1", project, erasuresOf(scope));
     if (!purge) return false;
     this.erasedScopes.set(scope, true);
     for (const t of ['team_aside', 'team_conflicts']) this.db.run(`DELETE FROM ${t} WHERE scope = ?`, scope);
@@ -394,10 +395,10 @@ class Pass {
     const rowOf = (v: RowView): Row | null => {
       if (v.presence !== 'present' || !table.travels(v.values)) return null;
       // Les temps d'une fiche effacée pour de bon partent avec elle, même écrits sans l'avoir su.
-      if (table.scope === 'time' && this.purgedIn(erasuresOf(scope)).has(String(v.values.item_id))) return null;
+      if (table.scope === 'time' && this.purgedIn(erasuresOf(scope)).row('items', String(v.values.item_id))) return null;
       const row = table.name === 'events' ? this.withoutErased(scope, v.values) : { ...v.values };
       if (table.scrubbed.length > 0) {
-        const ids = new Set(this.purgedIn(scope).keys());
+        const ids = new Set(this.purgedIn(scope).named.keys());
         for (const c of table.scrubbed) if (typeof row[c] === 'string') row[c] = scrubPurgedJson(row[c], ids) ?? row[c];
       }
       return row;
@@ -464,7 +465,7 @@ class Pass {
       if (r.table === e.table.name || this.exists(r.table, r.to, wanted, e.table.scope === 'project' ? this.projects.get(e.scope)! : null)) continue;
       if (r.required) {
         // Effacé pour de bon, le parent ne reviendra pas : rien à attendre.
-        if (wanted.some((v) => this.purgedIn(e.scope).has(String(v)))) {
+        if (wanted.some((v) => this.purgedIn(e.scope).row(r.table, String(v)))) {
           e.show = null;
           e.want = null;
           return;
@@ -663,19 +664,15 @@ class Pass {
 
   /* ---------------------------------------------------------------- Suppressions définitives */
 
-  private purgedIn(scope: string): ReadonlyMap<string, { purgeId: string; stamp: string; target: boolean }> {
-    const known = this.purged.get(scope);
-    if (known) return known;
-    const rows = this.db.all<{ id: string; purge_id: string; stamp: string; target: number }>('SELECT id, purge_id, stamp, target FROM team_purged WHERE scope = ? ORDER BY stamp DESC', scope);
-    const out = new Map(rows.map((r) => [r.id, { purgeId: r.purge_id, stamp: r.stamp, target: r.target === 1 }]));
-    this.purged.set(scope, out);
-    return out;
+  private purgedIn(scope: string): Purged {
+    let known = this.purged.get(scope);
+    if (!known) this.purged.set(scope, (known = new Purged(this.db, scope)));
+    return known;
   }
 
   /** Un événement perd son contenu s'il porte sur un objet effacé, ou s'il en cite un ; le jeton est celui de la plus ancienne suppression. */
   private withoutErased(scope: string, want: Row): Row {
-    const purged = this.purgedIn(scope);
-    if (purged.size === 0) return want;
+    const purged = this.purgedIn(scope).named;
     const text = `${String(want.data ?? '')} ${String(want.changes)}`;
     // Ce que l'événement cite fait foi, jamais ce qu'un lot en dit : effacer une fiche n'efface pas l'histoire d'une autre.
     const found = [purged.get(String(want.entity_id))];
@@ -683,8 +680,10 @@ class Pass {
       const p = purged.get(id);
       if (p?.target) found.push(p);
     }
-    const first = found.reduce((a, b) => (!a || (b && b.stamp < a.stamp) ? b : a), undefined);
-    return first ? { ...want, changes: '[]', data: JSON.stringify({ purged: first.purgeId } satisfies PurgedEventData) } : want;
+    const first = oldest(found);
+    if (first) return { ...want, changes: '[]', data: JSON.stringify({ purged: first.purgeId } satisfies PurgedEventData) };
+    // Rangé, et la suppression ne vaut plus : le contenu est parti, les identifiants gardés ne se montrent pas.
+    return isToken(String(want.data ?? '')) ? { ...want, changes: '[]' } : want;
   }
 
   /** Fiches et sondages effacés pour de bon : chaque module retire d'abord ce qu'il garde pour eux, sur ce poste compris. */
@@ -692,7 +691,7 @@ class Pass {
     const groups = new Map<string, { project: string; purgeId: string; ids: string[] }>();
     for (const e of entries.values()) {
       const id = String(keyValues(e.key)[0]);
-      const purge = e.show ? undefined : this.purgedIn(e.scope).get(id);
+      const purge = e.show ? undefined : this.purgedIn(e.scope).row(table.name, id);
       const row = purge && this.db.get<{ project_id: string }>(`SELECT project_id FROM ${q(table.name)} WHERE id = ?`, id);
       if (!row) continue;
       const at = `${row.project_id} ${purge.purgeId}`;
@@ -906,7 +905,6 @@ const DISPUTED: ReadonlySet<string> = new Set(['number', 'text', 'twin']);
 /** La ligne attend un parent, ou a vidé l'une de ces colonnes faute de lui. */
 const citesIn = (a: Aside, columns: readonly string[]): boolean => a.reason === 'parent' || columns.some((c) => a.wanted.includes(`"${c}":`));
 
-const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 function derived(rule: Extract<UniqueRule, { kind: 'number' | 'text' }>, row: Row, n: number): Row {
   return rule.kind === 'number' ? { ...row, [rule.number]: n, ...rule.also?.(row, n) } : { ...row, [rule.text]: rule.join(String(row[rule.text]), n) };

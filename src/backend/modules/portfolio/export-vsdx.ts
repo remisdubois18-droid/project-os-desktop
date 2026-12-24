@@ -6,6 +6,7 @@
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
+import { uncountedSentence } from '../../../core/domain/unreadable-items';
 import { vsdxParts } from '../../../core/formats/vsdx-writer';
 import { dependencyGraph } from '../../../core/portfolio/dependency-graph';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -29,7 +30,8 @@ export async function exportDependenciesVsdx(ctx: ModuleContext, p: ApiParams<'p
     ...(p.projectId !== undefined ? { projectId: p.projectId } : {}),
     ...(p.includeClosed !== undefined ? { includeClosed: p.includeClosed } : {}),
   });
-  if (overview.edges.length === 0) throw new PosError('VALIDATION', 'Aucune dépendance à exporter : rien n’a été écrit.');
+  const notes = overview.unreadable ?? [];
+  if (overview.edges.length === 0) throw new PosError('VALIDATION', ['Aucune dépendance à exporter : rien n’a été écrit.', ...notes.map(uncountedSentence)].join(' '));
   const projectName = p.projectId ? overview.edges.flatMap((e) => [e.downstream, e.upstream]).find((end) => end.projectId === p.projectId)?.projectName : undefined;
   // Le nom de la page dit le sens des flèches (MC18-VSDX-6) : l'onglet se lit « A dépend de B », le diagramme de B vers A.
   const graph = dependencyGraph(overview, `${projectName ? `Dépendances — ${projectName}` : 'Dépendances du portefeuille'} (flèches : amont → aval)`);
@@ -38,5 +40,5 @@ export async function exportDependenciesVsdx(ctx: ModuleContext, p: ApiParams<'p
   for (const part of [...parts.filter((x) => x.name === FIRST_PART), ...parts.filter((x) => x.name !== FIRST_PART)]) zip.add(part.name, Buffer.from(part.data, 'utf8'));
   zip.finish();
   const written = writeExportFile(target, zip.bytes(), 'Le diagramme n’a pas pu être écrit à cet emplacement.');
-  return { ...written, nodes: graph.nodes.length, edges: graph.edges.length };
+  return { ...written, nodes: graph.nodes.length - notes.length, edges: graph.edges.length };
 }

@@ -47,6 +47,7 @@ import type { ProjectContext } from '../types';
 import { isCopy } from './copy-text';
 import { scopeFor } from '../../../core/domain/view-start';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
+import { unreadableSentence } from './UnreadableItems';
 import { plural } from '../../components/text';
 import { committeeIndicators } from '../../../core/reports/report-values';
 import { EDITIONS_UNREAD_TEXT, editionIdsOf, editionsExcludedText, editionsOutOfProgress } from '../../../core/reports/edition-progress';
@@ -833,7 +834,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   return (
     <div data-print-root="dashboard">
-      <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} />
+      <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} warning={ctx.unreadable ? `${unreadableSentence(ctx.unreadable)} Cette page peut donc être incomplète.` : undefined} />
       <SmallWindowGroup label="Outils" testId="view-tools">
         <div className="screen-export-bar" data-print-hide="">
           <span ref={setToolsSlot} />
