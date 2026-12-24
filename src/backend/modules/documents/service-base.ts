@@ -76,6 +76,12 @@ export abstract class DocumentServiceBase {
   /** Documents dont le relevé d'un projet vient de relire la copie modifiée (voir `vouchForRelease`). */
   protected readonly vouched = new Set<string>();
 
+  /**
+   * Documents ouverts d'ici depuis l'ouverture de l'Espace de travail. Dans un dossier tenu à plusieurs (D-538), un contenu nouveau est enregistré
+   * par l'ordinateur qui a ouvert le document : sinon, chacun en ferait une version à son nom.
+   */
+  protected readonly openedHere = new Set<string>();
+
   constructor(protected readonly s: WorkspaceSession) {}
 
   /** `files/documents/…` se résout sous le « Dossier des documents » de ce poste s'il est réglé (P4B), le reste dans l'espace. */

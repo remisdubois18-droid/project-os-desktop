@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocReviewPending } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
+import type { OpenedDocument } from '../../../core/contracts/api/documents-open';
 import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverables';
 import { DOCUMENT_SORTS, folderPaths, folderTree, sortDocuments, type DocumentSort } from '../../../core/documents/shelves';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
@@ -28,6 +29,7 @@ import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
 import { NewPageDialog } from './NewPageDialog';
 import { MOTS } from './mots-modeles';
+import { openedLabel, useOpenedDocuments } from './opened-documents';
 import './documents-frise.css';
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 
@@ -59,7 +61,7 @@ function VisasBadge({ visas }: { visas: DocReviewPending }) {
   );
 }
 
-function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas }: { visas?: DocReviewPending | undefined; d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null; /** Chemin du dossier, dit quand la liste n'est pas en dossiers. */ folder?: string | undefined }) {
+function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas, opened }: { opened?: OpenedDocument | undefined; visas?: DocReviewPending | undefined; d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null; /** Chemin du dossier, dit quand la liste n'est pas en dossiers. */ folder?: string | undefined }) {
   return (
     <button type="button" className={`documents-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={d.item.ref}>
       <span className="documents-row-title">
@@ -77,6 +79,7 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas }: { v
         {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
         {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
         {d.apart && <Badge tone="warning">Versions faites en même temps</Badge>}
+        {opened && <Badge tone="info">{openedLabel(opened)}</Badge>}
         {visas && <VisasBadge visas={visas} />}
         {d.archived && <Badge tone="muted">Archivé</Badge>}
       </span>
@@ -164,11 +167,12 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const pending = useQuery(() => call('docReview.pending', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
   const awaiting = new Map((pending.data ?? []).map((p) => [p.documentId, p]));
   const hits = sortDocuments((list.data ?? []).filter((h) => !state || (state === AWAITING ? awaiting.has(h.document.item.id) : h.document.stateLabel === state)), sort, (h) => h.document);
+  const opened = useOpenedDocuments(ctx.project);
   const flat = query.trim() !== '' || state !== '';
   const folders = folderPaths(folderTree(shelves.data?.folders ?? []));
   const paths = new Map(folders.map((f) => [f.id, f.path]));
   const row = (h: SearchHit) => (
-    <DocumentRow d={h.document} visas={awaiting.get(h.document.item.id)} ctx={ctx} selected={h.document.item.id === current} onSelect={() => { if (h.document.item.id !== current) afterLeaveGuards(() => setSelected(h.document.item.id)); }} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
+    <DocumentRow d={h.document} opened={opened.get(h.document.item.id)} visas={awaiting.get(h.document.item.id)} ctx={ctx} selected={h.document.item.id === current} onSelect={() => { if (h.document.item.id !== current) afterLeaveGuards(() => setSelected(h.document.item.id)); }} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
   );
   // Le document ouvert le reste quand le statut choisi cache sa ligne : le fermer perdrait une saisie en cours.
   const current = (list.data ?? []).some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;

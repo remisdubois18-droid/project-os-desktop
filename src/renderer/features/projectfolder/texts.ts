@@ -14,6 +14,19 @@ export const BRING_BACK_LINES = [
   'Les comptes rendus y seront retirés aussi : ils restent dans Project OS.',
   'Vos autres fichiers resteront dans le dossier.',
 ];
+/** Dossier tenu à plusieurs (D-538). */
+export const TEAM_HINT = 'Ce projet est partagé. Si un collègue lui a déjà donné un dossier commun, choisissez « Retrouver le dossier… » et montrez-le.';
+export const TEAM_FOLDER = 'Vos collègues peuvent se servir du même dossier. Chacun y retrouve les mêmes fichiers.';
+export const TEAM_COPY_ELSEWHERE = 'L’ordinateur d’un collègue y garde la copie chiffrée du projet. Prenez le relais seulement s’il ne sert plus.';
+export const TAKE_COPY_LINES = [
+  'Cet ordinateur gardera à jour la copie chiffrée du projet, à la place de celui de votre collègue.',
+  'Votre collègue continue de se servir du dossier. Ses fichiers ne changent pas.',
+];
+export const TEAM_BRING_BACK_LINES = [
+  'Les documents et les pièces jointes seront copiés dans votre Espace de travail, puis contrôlés.',
+  'Rien n’est retiré du dossier : vos collègues continuent de s’en servir.',
+  'Vos prochaines modifications n’iront plus dans le dossier. Elles arriveront à vos collègues par l’équipe.',
+];
 export const REMOVALS_PENDING = 'Des fichiers effacés restent dans ce dossier. Project OS les retirera à la prochaine ouverture de l’Espace de travail.';
 
 export const ACCEPT_LINES = ['Project OS va contacter cet emplacement avec votre compte. S’il est sur un serveur que vous ne connaissez pas, choisissez « Annuler ».'];

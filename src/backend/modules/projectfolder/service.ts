@@ -15,7 +15,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from '../../util/fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError, type ErrorCode } from '../../../core/contracts/errors';
-import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_FORMAT, PROJECT_FOLDER_VERSION, type ProjectFolderCause, type ProjectFolderCheck, type ProjectFolderDir, type ProjectFolderFileIssue, type ProjectFolderFormer, type ProjectFolderMarker, type ProjectFolderRefusal, type ProjectFolderState } from '../../../core/contracts/project-folder';
+import { markerTeam, PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_FORMAT, PROJECT_FOLDER_VERSION, PROJECT_FOLDER_VERSION_ALONE, type ProjectFolderCause, type ProjectFolderCheck, type ProjectFolderDir, type ProjectFolderFileIssue, type ProjectFolderFormer, type ProjectFolderMarker, type ProjectFolderRefusal, type ProjectFolderState } from '../../../core/contracts/project-folder';
 import { parseProjectHolder, PROJECT_HOLDER_FILE, PROJECT_HOLDER_MAX_BYTES } from '../../../core/contracts/project-copy';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
@@ -36,14 +36,17 @@ import { isUnproven } from '../../workspace/awaited-contents';
 import { documentsFolderOf, sharedDocumentPath } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { detectSyncedFolder } from '../backup/synced-folder';
+import { isMadeBy } from '../team/changes/register';
 import { pendingWritesOf } from '../../workspace/pending-writes';
 import { folderSourcesOf, projectFolderOverlapping, type ValidatedMinutes } from '../../workspace/project-folders';
+import { teamOfProject } from '../../workspace/shared-projects';
 import { relationOf } from '../../util/folder-relation';
 import { blocksReading, FolderAccess, type FolderRow } from './access';
 import { bindFiles, type BoundFile } from './bind';
 import { listed, FolderMoves, type MoveRow } from './move';
 import { freeName, nameKey } from './names';
 import { isAltered, keptContentsOf } from '../../workspace/kept-contents';
+import { FolderTogether } from './together';
 import { trackedFiles, type TrackedFile } from './tracked';
 
 /** Dossier contrôlé : ce qui est rendu à l'écran, son chemin réel, et sa fiche s'il en a une. */
@@ -86,6 +89,7 @@ export class ProjectFolderService {
 
   readonly access: FolderAccess;
   private readonly moves: FolderMoves;
+  private readonly together: FolderTogether;
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -97,7 +101,28 @@ export class ProjectFolderService {
       register: (row) => this.registerMove(row),
       trace: (projectId, action, summary) => this.trace(projectId, action, summary),
     });
-    this.access.onMinutes = (projectId) => this.writeMinutes(projectId);
+    this.together = new FolderTogether(this.access, {
+      isBusy: (projectId) => this.busy.has(projectId) || this.moves.row(projectId) !== null,
+      nameTeam: async (row) => {
+        const marker = this.marker(row.project_id, row.folder_id);
+        await this.putMarker(row.folder, marker, marker);
+        return marker;
+      },
+    });
+    this.access.onMinutes = (projectId) => {
+      this.writeMinutes(projectId);
+      this.together.soon(projectId);
+    };
+    this.access.beforeUse = (projectId) => this.together.beforeUse(projectId);
+    this.access.openedIn = (projectId) => this.together.openedIn(projectId);
+    s.onChange((notices) => {
+      for (const projectId of new Set(notices.map((n) => n.projectId))) if (projectId !== null) this.together.soon(projectId);
+    });
+  }
+
+  /** Dit de qui est la copie chiffrée du projet, et si une équipe se sert du dossier. */
+  private holding(row: FolderRow | null, projectId: string): Pick<ProjectFolderState, 'shared' | 'keeper'> {
+    return { shared: teamOfProject(this.s.db, projectId) !== null, keeper: row === null || row.kept === 1 };
   }
 
   private row(projectId: string): FolderRow | null {
@@ -111,7 +136,7 @@ export class ProjectFolderService {
     this.s.projects.get(projectId);
     const row = this.row(projectId);
     if (row !== null) return this.probed(row, write);
-    return { projectId, status: 'workspace', cause: null, message: null, folder: null, chosenAt: null, locatedAt: null, move: this.moveState(projectId), former: this.former(projectId), lastBackup: null, removalsPending: false, minutesWaiting: 0 };
+    return { projectId, status: 'workspace', cause: null, message: null, folder: null, chosenAt: null, locatedAt: null, move: this.moveState(projectId), former: this.former(projectId), lastBackup: null, removalsPending: false, minutesWaiting: 0, ...this.holding(null, projectId) };
   }
 
   list(write = false): Promise<ProjectFolderState[]> {
@@ -144,6 +169,7 @@ export class ProjectFolderService {
       lastBackup: row.last_backup_at === null ? null : { at: row.last_backup_at, taken: row.last_backup_taken === 1 },
       minutesWaiting: this.waitingMinutes(row.project_id, cause),
       removalsPending: this.s.db.all<{ id: string }>('SELECT id FROM project_folder_removals WHERE of_project = ?', row.project_id).length > 0,
+      ...this.holding(row, row.project_id),
     };
   }
 
@@ -321,11 +347,12 @@ export class ProjectFolderService {
     if (this.s.inBatch || this.busy.has(projectId)) throw new PosError('CONFLICT', `Un autre geste est en cours sur ce projet : réessayez dans un instant. ${UNCHANGED}`);
     this.busy.add(projectId);
     try {
-      await awayFromQueue(() => this.depositing.get(projectId) ?? Promise.resolve());
+      await awayFromQueue(() => Promise.all([this.depositing.get(projectId), this.together.finished(projectId)]));
       return await gesture();
     } finally {
       this.busy.delete(projectId);
       this.writeMinutes(projectId);
+      this.together.soon(projectId);
     }
   }
 
@@ -346,9 +373,10 @@ export class ProjectFolderService {
   }
 
   private marker(projectId: string, folderId: string): ProjectFolderMarker {
+    const teamId = teamOfProject(this.s.db, projectId);
     return {
       format: PROJECT_FOLDER_FORMAT,
-      formatVersion: PROJECT_FOLDER_VERSION,
+      ...(teamId === null ? { formatVersion: PROJECT_FOLDER_VERSION_ALONE } : { formatVersion: PROJECT_FOLDER_VERSION, teamId }),
       folderId,
       projectId,
       projectName: this.s.projects.get(projectId).name.slice(0, 500) || '—',
@@ -397,8 +425,8 @@ export class ProjectFolderService {
     this.refuseOtherProject(row.project_id, [row.folder, row.real_folder]);
     const now = this.s.now();
     this.s.db.run(
-      'INSERT INTO project_folders (project_id, folder_id, folder, real_folder, chosen_at, located_at, created_dirs) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      row.project_id, row.folder_id, row.folder, row.real_folder, now, row.rebind === 1 ? now : null, row.created_dirs,
+      'INSERT INTO project_folders (project_id, folder_id, folder, real_folder, chosen_at, located_at, created_dirs, kept, team) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      row.project_id, row.folder_id, row.folder, row.real_folder, now, row.rebind === 1 ? now : null, row.created_dirs, row.kept, row.team,
     );
     this.trace(row.project_id, row.rebind === 1 ? 'projectfolder.relocated' : 'projectfolder.attached', row.rebind === 1 ? 'Dossier du projet repris' : 'Projet rangé dans son propre dossier');
   }
@@ -423,7 +451,7 @@ export class ProjectFolderService {
       await this.moves.refuseOpened(this.moves.openable(projectId, 'out'), null);
       const { folder, real, marker, created } = await this.prepare(projectId, folderPath);
       this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
-      this.moves.begin({ project_id: projectId, direction: 'out', rebind: 0, folder_id: marker.folderId, folder, real_folder: real, created_dirs: JSON.stringify(created) });
+      this.moves.begin({ project_id: projectId, direction: 'out', rebind: 0, folder_id: marker.folderId, folder, real_folder: real, created_dirs: JSON.stringify(created), team: markerTeam(marker) });
       await this.moves.run(projectId);
       return this.state(projectId);
     });
@@ -444,7 +472,7 @@ export class ProjectFolderService {
       const missing = (await this.issues(projectId)).filter((i) => i.kind === 'missing').map((i) => i.label);
       if (missing.length > 0) throw refuse('fileMissing', `Des fichiers sont introuvables dans le dossier : ${listed(missing)}. Retrouvez-les ou recréez-les d’abord.`, { missing });
       this.stillSame(projectId, row);
-      this.moves.begin({ project_id: projectId, direction: 'back', rebind: 0, folder_id: row.folder_id, folder: row.folder, real_folder: row.real_folder, created_dirs: row.created_dirs });
+      this.moves.begin({ project_id: projectId, direction: 'back', rebind: 0, folder_id: row.folder_id, folder: row.folder, real_folder: row.real_folder, created_dirs: row.created_dirs, kept: row.kept, team: row.team });
       await this.moves.run(projectId);
       return this.state(projectId);
     });
@@ -475,6 +503,7 @@ export class ProjectFolderService {
       await quietly(this.exclusive(projectId, () => this.moves.tidy(projectId)));
     }
     if (!this.s.isClosed) await quietly(this.access.finishRemovals());
+    if (!this.s.isClosed) for (const row of this.access.rows()) this.together.soon(row.project_id);
   }
 
   /** Document ou pièce jointe rangé dans le dossier de son projet. */
@@ -575,7 +604,9 @@ export class ProjectFolderService {
 
   private minutesToWrite(projectId: string): ValidatedMinutes[] {
     const written = new Set(this.s.db.all<{ id: string }>('SELECT minutes_id AS id FROM project_folder_minutes WHERE project_id = ?', projectId).map((m) => m.id));
-    return (folderSourcesOf(this.s.db).minutes?.(projectId) ?? []).filter((m) => !written.has(m.id));
+    // Dossier tenu à plusieurs : chacun écrit les siens, et un seul ceux que personne n'a écrits.
+    const mine = this.access.together(projectId)?.keeper === false ? this.s.db.get<{ id: string }>('SELECT device_id AS id FROM team_writer')?.id : undefined;
+    return (folderSourcesOf(this.s.db).minutes?.(projectId) ?? []).filter((m) => !written.has(m.id) && (mine === undefined || isMadeBy(m.id, mine)));
   }
 
   /**
@@ -681,7 +712,10 @@ export class ProjectFolderService {
     const files = this.s.db.all<{ dir: string; file_name: string; other: string | null }>('SELECT dir, file_name, other FROM project_folder_files WHERE project_id = ?', projectId);
     const planned = this.s.db.all<{ dir: string; file_name: string; other: string | null }>("SELECT dir, file_name, other FROM project_folder_move_files WHERE project_id = ? AND state <> 'planned'", projectId);
     const minutes = this.s.db.all<{ dir: string; file_name: string; other: null }>("SELECT 'minutes' AS dir, file_name, NULL AS other FROM project_folder_minutes WHERE project_id = ?", projectId);
-    if (target !== null) this.access.noteRemoval(target, [...files, ...planned, ...minutes], true);
+    // Dossier tenu à plusieurs : seul l'ordinateur que la fiche nomme le vide, et seulement si l'équipe entière efface le projet. Une personne qui
+    // efface sa propre copie, après la fin du partage, n'emporte pas les fichiers des autres.
+    const others = target !== null && target.team !== null && (target.kept === 0 || teamOfProject(this.s.db, projectId) !== target.team);
+    if (target !== null && !others) this.access.noteRemoval(target, [...files, ...planned, ...minutes], true);
     this.access.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ?', projectId));
     pendingWritesOf(this.s).eraseSoon();
     let rows = 0;
@@ -721,6 +755,9 @@ export class ProjectFolderService {
    * dans l'Espace de travail (restauration), ou dossier tenu par un autre Espace de travail : le dossier est repris sous un nouvel
    * identifiant, ce qui le retire à l'autre. Un projet rangé dans l'Espace de travail y est alors déplacé : les fichiers déjà dans le
    * dossier sont rattachés, pas recopiés.
+   *
+   * Dossier d'un projet partagé (D-538) : la fiche nomme l'équipe. Il se rejoint sans rien retirer à personne ; `takeOver` veut alors dire que cet
+   * ordinateur se charge désormais de la copie chiffrée du projet. Les autres continuent de s'en servir.
    */
   relocate(projectId: string, folderPath: string, takeOver: boolean): Promise<ProjectFolderState> {
     return this.exclusive(projectId, async () => {
@@ -731,9 +768,14 @@ export class ProjectFolderService {
       const { marker: found, real } = await this.assess(projectId, folder);
       if (found === null) throw refuseNoMarker(folder);
       if (found.projectId !== projectId) throw refuse('otherProject', `Ce dossier est celui d’un autre projet, « ${found.projectName} ». Montrez celui de ce projet.`, { folder });
-      const known = before !== null && isExpected(found, this.access.expected(before));
-      if (!known && !takeOver) {
+      const team = teamOfProject(this.s.db, projectId);
+      const joined = team !== null && markerTeam(found) === team && found.workspaceId !== this.s.info.id;
+      const known = before !== null && isExpected(found, this.access.expected(before)) && !(joined && takeOver);
+      if (!known && !takeOver && !joined) {
         if (found.workspaceId !== this.s.info.id) {
+          if (team !== null && markerTeam(found) === null) {
+            throw refuse('otherWorkspace', `Ce dossier n’est pas encore ouvert à l’équipe. ${await this.lastHolder(folder, real, found.folderId)}Cette personne doit d’abord ouvrir Project OS, avec ce projet partagé. Si vous reprenez le dossier, elle ne le tiendra plus.`, { folder }, 'CONFLICT');
+          }
           throw refuse('otherWorkspace', `Ce dossier sert à un autre Espace de travail. ${await this.lastHolder(folder, real, found.folderId)}Si vous le reprenez, l’autre ne pourra plus s’en servir.`, { folder }, 'CONFLICT');
         }
         // Même endroit que le dossier connu : une reprise a été coupée entre la fiche et l'inscription, elle s'achève ici.
@@ -742,10 +784,20 @@ export class ProjectFolderService {
         }
       }
       this.stillSame(projectId, before);
-      const marker = known ? found : this.marker(projectId, newId());
-      if (!known) await this.putMarker(folder, marker, found, ALL_DIRS);
+      const kept = known || (joined && !takeOver);
+      const marker = kept ? found : this.marker(projectId, newId());
+      if (!kept) await this.putMarker(folder, marker, found, ALL_DIRS);
       this.stillSame(projectId, before);
       this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
+      if (before === null && team !== null) {
+        // Les fichiers rangés par les autres sont reconnus d'abord : recopiés, ils y seraient deux fois.
+        const shown = { folder, real, marker };
+        const files = await this.bind(shown, trackedFiles(this.s, projectId));
+        this.stillSame(projectId, before);
+        this.s.tx(() => this.register(shown, files, true));
+        await this.settleIn(projectId);
+        return this.state(projectId);
+      }
       if (before === null) {
         this.moves.begin({ project_id: projectId, direction: 'out', rebind: 1, folder_id: marker.folderId, folder, real_folder: real, created_dirs: JSON.stringify(ALL_DIRS) });
         await this.moves.run(projectId);
@@ -755,15 +807,20 @@ export class ProjectFolderService {
       const now = this.s.now();
       this.s.tx(() => {
         this.refuseOtherProject(projectId, [folder, real]);
-        this.s.db.run('UPDATE project_folders SET folder_id = ?, folder = ?, real_folder = ?, located_at = ? WHERE project_id = ?', marker.folderId, folder, real, now, projectId);
+        this.s.db.run('UPDATE project_folders SET folder_id = ?, folder = ?, real_folder = ?, located_at = ?, kept = ?, team = ? WHERE project_id = ?', marker.folderId, folder, real, now, this.isKeptBy(marker), markerTeam(marker), projectId);
         // Retraits en attente dans ce même dossier : ils suivent sa nouvelle place.
         if (known) this.s.db.run('UPDATE project_folder_removals SET folder = ?, real_folder = ? WHERE of_project = ? AND folder_id = ?', folder, real, projectId, marker.folderId);
-        this.trace(projectId, 'projectfolder.relocated', known ? 'Dossier du projet retrouvé' : 'Dossier du projet repris');
+        this.trace(projectId, 'projectfolder.relocated', known ? 'Dossier du projet retrouvé' : joined ? 'Copie du projet dans le dossier : cet ordinateur s’en charge' : 'Dossier du projet repris');
       });
       this.access.forget(projectId);
       if (relationOf(folder, before.folder) !== 'same') await this.forgetAbsentMinutes(projectId);
       return this.state(projectId, true);
     });
+  }
+
+  /** Valeur de `kept` : la fiche nomme-t-elle cet Espace de travail ? */
+  private isKeptBy(marker: ProjectFolderMarker): number {
+    return marker.workspaceId === this.s.info.id ? 1 : 0;
   }
 
   /* ------------------------------------------------------------------ Reprise d'un projet depuis son dossier (module « projectcopy ») */
@@ -798,7 +855,17 @@ export class ProjectFolderService {
    */
   async claim(shown: ShownFolder, projectName: string): Promise<() => Promise<void>> {
     const { folder, real, marker: before } = shown;
-    const mine: ProjectFolderMarker = { ...before, projectName: projectName.slice(0, 500) || '—', workspaceId: this.s.info.id, createdAt: this.s.now() };
+    const { folderId, projectId } = before;
+    const teamId = teamOfProject(this.s.db, projectId);
+    const mine: ProjectFolderMarker = {
+      format: PROJECT_FOLDER_FORMAT,
+      ...(teamId === null ? { formatVersion: PROJECT_FOLDER_VERSION_ALONE } : { formatVersion: PROJECT_FOLDER_VERSION, teamId }),
+      folderId,
+      projectId,
+      projectName: projectName.slice(0, 500) || '—',
+      workspaceId: this.s.info.id,
+      createdAt: this.s.now(),
+    };
     const already = before.workspaceId === mine.workspaceId;
     const putBack = async () => {
       if (!already) await this.putMarker(folder, before, mine);
@@ -818,7 +885,7 @@ export class ProjectFolderService {
    * Inscrit le dossier repris, dans la transaction de l'appelant. Un projet déjà rangé dans l'Espace de travail (`stored`) y vient par un
    * déplacement, que `settleIn` mène au bout : ses fichiers sont rattachés à ceux du dossier, et ce qui diffère est gardé à côté.
    */
-  register(shown: ShownFolder, files: readonly BoundFile[], stored: boolean): void {
+  register(shown: ShownFolder, files: readonly BoundFile[], stored: boolean, claimed = false): void {
     const { folder, real, marker } = shown;
     const { projectId, folderId } = marker;
     const { db } = this.s;
@@ -828,14 +895,16 @@ export class ProjectFolderService {
     db.run('DELETE FROM project_folder_files WHERE project_id = ?', projectId);
     for (const f of files) db.run('INSERT INTO project_folder_files (rel, project_id, dir, file_name, other) VALUES (?, ?, ?, ?, ?)', f.rel, projectId, f.dir, f.name, others.get(`${f.rel}\0${f.name}`) ?? null);
     const now = this.s.now();
+    // La fiche montrée peut dater d'avant `claim`, qui met cet Espace de travail à la place d'un autre : `claimed`.
+    const [kept, team] = [claimed ? 1 : this.isKeptBy(marker), claimed ? teamOfProject(db, projectId) : markerTeam(marker)];
     if (before !== null) {
-      db.run('UPDATE project_folders SET folder_id = ?, folder = ?, real_folder = ?, located_at = ? WHERE project_id = ?', folderId, folder, real, now, projectId);
+      db.run('UPDATE project_folders SET folder_id = ?, folder = ?, real_folder = ?, located_at = ?, kept = ?, team = ? WHERE project_id = ?', folderId, folder, real, now, kept, team, projectId);
       db.run('UPDATE project_folder_removals SET folder = ?, real_folder = ? WHERE of_project = ? AND folder_id = ?', folder, real, projectId, folderId);
     } else if (stored) {
-      this.moves.begin({ project_id: projectId, direction: 'out', rebind: 1, folder_id: folderId, folder, real_folder: real, created_dirs: JSON.stringify(ALL_DIRS) });
+      this.moves.begin({ project_id: projectId, direction: 'out', rebind: 1, folder_id: folderId, folder, real_folder: real, created_dirs: JSON.stringify(ALL_DIRS), kept, team });
       return;
     } else {
-      db.run('INSERT INTO project_folders (project_id, folder_id, folder, real_folder, chosen_at, located_at, created_dirs) VALUES (?, ?, ?, ?, ?, ?, ?)', projectId, folderId, folder, real, now, now, JSON.stringify(ALL_DIRS));
+      db.run('INSERT INTO project_folders (project_id, folder_id, folder, real_folder, chosen_at, located_at, created_dirs, kept, team) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', projectId, folderId, folder, real, now, now, JSON.stringify(ALL_DIRS), kept, team);
     }
     this.trace(projectId, 'projectfolder.relocated', 'Dossier du projet repris');
   }

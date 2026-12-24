@@ -1,0 +1,12 @@
+/**
+ * Avec quelle équipe un projet est partagé sur cet ordinateur (D-538). Hors du module « team » : un module n'en importe pas un autre. Lit la base
+ * seule. Un projet reçu, ou partagé d'ici, a une portée ouverte ; un partage arrêté la ferme.
+ */
+import type { Db } from '../db/sqlite';
+
+/** `null` : pas d'équipe, ou projet gardé pour soi. */
+export function teamOfProject(db: Db, projectId: string): string | null {
+  return (
+    db.get<{ id: string }>("SELECT t.team_id AS id FROM team_self t WHERE t.status = 'active' AND EXISTS (SELECT 1 FROM team_scopes s WHERE s.of_project = ? AND s.closed_at IS NULL)", projectId)?.id ?? null
+  );
+}

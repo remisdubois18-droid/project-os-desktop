@@ -20,7 +20,8 @@ import { documentsShelvesHandlers } from './shelves';
 import type { DocumentsFoldersApi } from '../../../core/contracts/api/documents-folders';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
-import { documentsOnShares, examineChosen, markFile, markForOpening, type Documents } from './on-shares';
+import { openedDocumentsOf } from './opened';
+import { documentsOnShares, examineChosen, followCopies, markFile, markForOpening, type Documents } from './on-shares';
 import { onShares, withShareScopes } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
 import { validateLinkedDeliverables } from './deliverable-validation';
@@ -433,10 +434,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.pathToOpen': async (p) => {
       const session = ctx.requireSession(), documents = d();
       const target = await documents.pathToOpen(p.documentId, p.versionId);
+      if (!target.readOnly) await openedDocumentsOf(session).opening((await documents.get(p.documentId)).item.projectId, p.documentId);
       const activeContent = await onShares(session, () => activeContentOf(target.path));
       const path = await realFileToOpen(session.db, target.path);
       return { ...target, path, protectedView: await markForOpening(session, p.documentId, path), activeContent };
     },
+    'documents.opened': (p) => openedDocumentsOf(ctx.requireSession()).list(p.projectId),
     'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
     'documents.prepareFileOpen': async (p) => {
       const s = ctx.requireSession();
@@ -608,7 +611,7 @@ export const documentsModule: BackendModule = {
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
   onSessionOpen: (session) => {
     void checkFolderAtOpen(session.db);
-    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId) });
+    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId), followCopies: (projectId, refresh) => followCopies(session, projectId, refresh) });
     // CR-MODELE (point 7) : service interne de rendu d'un compte rendu avec un modèle, retrouvé par sa clé (aucune méthode d'API).
     session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s));
   },

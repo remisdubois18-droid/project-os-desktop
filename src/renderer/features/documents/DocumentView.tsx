@@ -38,6 +38,8 @@ import { redactionName } from '../../../core/documents/missing-marker';
 import { isRedactionMissing } from '../../../core/documents/sources';
 import { MOTS } from './mots-modeles';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
+import { openedNotice, useOpenedDocuments } from './opened-documents';
+import { useOpenSheet } from '../../components/open-sheets';
 import { CardComments, versionTopic } from '../projects/CardComments';
 // D-288 (Doc-F, ajout) : relevé de préservation sur la ligne d'une version, original gardé d'un ancien format converti.
 import { ExportOriginalAction, VersionChangesAction } from './VersionPreservation';
@@ -406,6 +408,9 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
   const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true } | null>(openNative ? { documentId, auto: true } : null);
   const [merging, setMerging] = useState<ApartVersionView | null>(null);
+  const [writing, setWriting] = useState(false);
+  useOpenSheet(ctx.project.id, documentId, native !== null && writing);
+  const opened = useOpenedDocuments(ctx.project).get(documentId);
   const runner = useRunner();
   const { run, error, busy } = runner;
 
@@ -505,6 +510,11 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
 
+      {opened && (
+        <p className="banner banner-info" role="status" data-testid="document-opened">
+          {openedNotice(opened)}
+        </p>
+      )}
       {d.workingCopy === 'modified' && writable && (
         <div className="banner banner-warning documents-banner" role="status">
           {workingCopyNotice(d)}
@@ -606,7 +616,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       )}
 
       {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
-        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} />
+        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} onWriting={setWriting} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);

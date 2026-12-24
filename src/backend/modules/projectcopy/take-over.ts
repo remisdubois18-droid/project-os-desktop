@@ -347,7 +347,7 @@ export class ProjectTakeOver {
       // Clé renouvelée pendant la reprise : la suite d'ici a pu être fermée avec celle d'avant.
       if (this.keys.keyIdOf(shown.marker.folderId) !== wanted || this.keys.onlyReads(file, held) !== (next !== null)) throw changed();
       act.keep.forEach((id) => act.seen.add(id));
-      this.folders.register(shown, names, stored);
+      this.folders.register(shown, names, stored, true);
       this.noteTake(shown.marker.folderId, false);
       this.keys.inherit(file, ring, bytes, next);
       this.copies.taken(this.target(shown), survey.tags, [...act.seen]);

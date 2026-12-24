@@ -7,9 +7,15 @@ import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { sha256 } from '../../util/hash';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
-import { DOCUMENT_ENTITY, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal, type OneExternalSnapshot, type PreparedPieceContent, type ReleveStaging, type SyncMode, syncModeOf } from './service-support';
+import { DOCUMENT_ENTITY, type DetailsRow, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal, type OneExternalSnapshot, type PreparedPieceContent, type ReleveStaging, type SyncMode, syncModeOf } from './service-support';
 import { type StagedFile, capacityNote, copyReadRefusal, copyToNewFile, folderLinkRefusal, readOneCopy, removeQuietly, removeTemp } from './copy-io';
-import { DocumentVersions } from './service-versions';
+import { DocumentVersions, presentIn } from './service-versions';
+import { statSync } from '../../util/fs';
+import { awaitedState } from '../../workspace/awaited-contents';
+import { projectFoldersOf } from '../../workspace/project-folders';
+
+/** Dossier tenu à plusieurs : un fichier modifié sans Project OS est enregistré par l'ordinateur qui tient le dossier après ce repos. */
+export const FOLDER_REST_MS = 15 * 60_000;
 
 /** Couche du relevé des copies du service des documents (voir `service.ts`). */
 export abstract class DocumentSync extends DocumentVersions {
@@ -57,7 +63,8 @@ export abstract class DocumentSync extends DocumentVersions {
       if (mode === 'automatic') return null;
       throw folderLinkRefusal(folderLink, this.abs(`files/documents/${details.document_id}`), false, this.placeRefusalOf(folderLink));
     }
-    const check = vouched ? 'different' : this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
+    let check = vouched ? 'different' : this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
+    if (check === 'different' && this.isSettledTogether(details, mode)) check = 'same';
     if (check === 'unreadable' && mode === 'refuse') {
       throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
     }
@@ -152,7 +159,50 @@ export abstract class DocumentSync extends DocumentVersions {
     // Copie-lien, ou dossier des versions remplacé par un lien : relevé demandé, le document est relevé pour que son refus
     // soit dit (`prepareReleve`) ; automatique, passé.
     if (this.copyLink(details.working_path) || (!this.stores(details.project_id) && this.copyLink(`files/documents/${documentId}/versions`))) return mode !== 'automatic';
-    return this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different';
+    return this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different' && !this.isSettledTogether(details, mode);
+  }
+
+  /**
+   * Dossier tenu à plusieurs (D-538) : ce contenu, différent de la copie connue, n'est pas à enregistrer ici. C'est une version déjà connue, ou bien,
+   * au retour dans l'application, un document que quelqu'un d'autre a ouvert : son ordinateur l'enregistrera. Fait sans Project OS, il ne le serait
+   * jamais : l'ordinateur qui tient le dossier s'en charge quand le fichier ne bouge plus. Une demande de la personne l'enregistre toujours.
+   */
+  private isSettledTogether(details: DetailsRow, mode: SyncMode): boolean {
+    const together = projectFoldersOf(this.s.db)?.together(details.project_id) ?? null;
+    if (together === null || this.projectPlace(details.working_path) === null) return false;
+    if (this.followFolder(details)) return true;
+    if (mode !== 'automatic' || this.openedHere.has(details.document_id)) return false;
+    const path = this.abs(details.working_path);
+    return !together.keeper || Date.now() - statSync(path).mtimeMs < FOLDER_REST_MS || this.isOpenElsewhere(path);
+  }
+
+  /** Documents du dossier dont la copie ne part pas, ici, de la dernière version. */
+  lateCopies(projectId: string): string[] {
+    return this.s.db
+      .all<{ id: string; path: string }>(
+        `SELECT d.document_id AS id, d.working_path AS path FROM document_details d JOIN items i ON i.id = d.document_id LEFT JOIN document_working_copies w ON w.document_id = d.document_id
+         WHERE d.project_id = ? AND d.archived_at IS NULL AND i.deleted_at IS NULL
+           AND w.base_version_id IS NOT (SELECT v.id FROM document_versions v WHERE v.document_id = d.document_id ORDER BY v.version DESC LIMIT 1)`,
+        projectId,
+      )
+      .filter((d) => this.projectPlace(d.path) !== null)
+      .map((d) => d.id);
+  }
+
+  /**
+   * Note de quelle version part la copie du dossier ; `refresh` : la remplace par la dernière, si son contenu est une version gardée. Un document
+   * ouvert dans un autre logiciel est laissé : ce qui y sera enregistré part de la version ouverte.
+   */
+  followCopy(documentId: string, refresh: boolean): void {
+    const details = this.details(documentId);
+    const latest = this.versionRows(documentId).at(-1);
+    if (!details || !latest || this.folderRefusal(details.project_id) !== null || this.copyLink(details.working_path) !== null) return;
+    const path = this.abs(details.working_path);
+    if (!presentIn(path) || this.isOpenElsewhere(path) || !this.followFolder(details)) return;
+    if (!refresh || this.baseOf(documentId)?.versionId === latest.id) return;
+    if (awaitedState(this.s.db, latest.sha256, { source: 'document_versions', owner: latest.id }) !== null) return;
+    this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie du dossier n’est pas remise à jour');
+    this.digests.delete(path);
   }
 
   /**

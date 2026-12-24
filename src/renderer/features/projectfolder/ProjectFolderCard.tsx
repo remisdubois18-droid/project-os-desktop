@@ -12,7 +12,7 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { OpenFolderDialog } from './OpenFolderDialog';
 import { ProjectCopyPart } from './ProjectCopyPart';
-import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING, TAKEN_ELSEWHERE } from './texts';
+import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING, TAKE_COPY_LINES, TAKEN_ELSEWHERE, TEAM_BRING_BACK_LINES, TEAM_COPY_ELSEWHERE, TEAM_FOLDER, TEAM_HINT } from './texts';
 
 const TONES: Record<ProjectFolderStatus, string> = { workspace: 'neutral', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
 /** Pendant une copie, l'avancement est relu à ce rythme. */
@@ -121,10 +121,16 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
 
   const bringBack = () =>
     run(async () => {
-      const message = BRING_BACK_LINES.join('\n');
+      const message = (q.data?.shared ? TEAM_BRING_BACK_LINES : BRING_BACK_LINES).join('\n');
       if (!(await askConfirm({ title: 'Ramener le projet dans l’Espace de travail ?', message, confirmLabel: 'Ramener le projet', cancelLabel: 'Annuler', danger: false }))) return null;
       return call('projectfolder.bringBack', { projectId });
     }, 'Le projet est rangé dans l’Espace de travail');
+
+  const takeCopy = (folder: string) =>
+    run(async () => {
+      if (!(await askConfirm({ title: 'Garder la copie du projet ici ?', message: TAKE_COPY_LINES.join('\n'), confirmLabel: 'Prendre le relais', cancelLabel: 'Annuler', danger: false }))) return null;
+      return call('projectfolder.relocate', { projectId, folderPath: folder, takeOver: true });
+    }, 'La copie du projet est gardée par cet ordinateur');
 
   const cancel = () =>
     run(async () => {
@@ -156,7 +162,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
           {s.message !== null && <p role="status">{s.message}</p>}
           {s.status === 'workspace' && s.move === null && s.former === null && (
             <p className="small muted">
-              {IN_WORKSPACE} {CHOOSE_HINT}
+              {IN_WORKSPACE} {CHOOSE_HINT} {s.shared && TEAM_HINT}
             </p>
           )}
           {s.former !== null && s.move === null && (
@@ -166,6 +172,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
               ))}
             </div>
           )}
+          {s.folder !== null && s.shared && <p className="small" data-testid="project-folder-team">{TEAM_FOLDER}</p>}
           {s.folder !== null && <p className="small muted">{OLD_VERSIONS}</p>}
           {s.lastBackup?.taken === false && (
             <p role="status">La sauvegarde du {formatDateTime(s.lastBackup.at)} n’a pas pris les fichiers de ce dossier : il était injoignable.</p>
@@ -223,7 +230,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
                 <Button disabled={busy} onClick={() => void choose()}>
                   Choisir le dossier de ce projet…
                 </Button>
-              )}
+              )}{' '}
               {s.status === 'toConfirm' && (
                 <>
                   <Button variant="primary" disabled={busy} onClick={() => void accept(s.folder!)}>
@@ -231,9 +238,9 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
                   </Button>{' '}
                 </>
               )}
-              {(s.former !== null || lost || s.status === 'toConfirm') && (
+              {(s.former !== null || lost || s.status === 'toConfirm' || (s.shared && s.status === 'workspace')) && (
                 <>
-                  <Button variant={s.status === 'toConfirm' ? 'secondary' : 'primary'} disabled={busy} onClick={() => void relocate()}>
+                  <Button variant={s.status === 'toConfirm' || (s.status === 'workspace' && s.former === null) ? 'secondary' : 'primary'} disabled={busy} onClick={() => void relocate()}>
                     Retrouver le dossier…
                   </Button>{' '}
                 </>
@@ -274,7 +281,17 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
               )}
             </p>
           )}
-          {s.folder !== null && s.status !== 'toConfirm' && <ProjectCopyPart projectId={projectId} onCompare={() => setOpening({ found: null })} onFolderChange={reloadAll} />}
+          {s.folder !== null && s.shared && !s.keeper && s.move === null && (
+            <p role="status" data-testid="project-folder-keeper">
+              {TEAM_COPY_ELSEWHERE}{' '}
+              {writable && s.status === 'reachable' && (
+                <Button size="sm" disabled={busy} onClick={() => void takeCopy(s.folder!)}>
+                  Prendre le relais…
+                </Button>
+              )}
+            </p>
+          )}
+          {s.folder !== null && s.keeper && s.status !== 'toConfirm' && <ProjectCopyPart projectId={projectId} onCompare={() => setOpening({ found: null })} onFolderChange={reloadAll} />}
         </>
       )}
       {opening && (
