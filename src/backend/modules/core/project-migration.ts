@@ -18,6 +18,7 @@ import { parseJson } from '../../util/json';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
+import { fieldIssues } from './items';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
 // BAO-8, relance 1 de 4a (D-271, CH-215) : données de l'outil d'une ligne budgétaire.
@@ -523,6 +524,21 @@ export class ProjectMigrationService {
     });
   }
 
+  /**
+   * Méthode d'avant le changement de version. En équipe, son nom court a pu passer à une autre, au contenu différent (`team/changes/twin-methods.ts`) :
+   * la bonne est celle, ou la copie, qui sait lire toutes les fiches gardées.
+   */
+  private keyBefore(snap: Snapshot, key: string): string {
+    const version = snap.project.method_version;
+    const copies = this.s.db.all<{ key: string }>('SELECT method_key AS key FROM method_versions WHERE derived_from_key = ? AND derived_from_version = version AND version = ? ORDER BY method_key', key, version);
+    const readable = [key, ...copies.map((c) => c.key)].find((k) => {
+      const definition = this.s.methods.definition(k, version);
+      return snap.items.every((i) => fieldIssues(definition, this.s.items.get(i.id).typeKey, i.fields)?.length === 0);
+    });
+    if (readable === undefined) throw new PosError('CONFLICT', 'La méthode d’avant ce changement de version n’est plus sur cet ordinateur : le retour automatique n’est plus possible.');
+    return readable;
+  }
+
   revert(params: { id: string; rev: number; migrationId: string }): Project {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
@@ -536,6 +552,7 @@ export class ProjectMigrationService {
         throw new PosError('CONFLICT', 'Le projet a été modifié depuis le changement de version : le retour automatique n’est plus possible.');
       }
       const snap = parseJson<Snapshot>(row.snapshot, { project: { method_version: row.from_version, fields: {}, rev: 0 }, items: [] });
+      const backKey = this.keyBefore(snap, snap.project.method_key ?? row.from_key ?? project.methodKey);
       const now = this.s.now();
       const who = this.s.actor.name;
       for (const saved of snap.items) {
@@ -558,7 +575,6 @@ export class ProjectMigrationService {
         );
         this.s.record({ projectId: project.id, entityKind: 'item', entityId: saved.id, action: 'migration_reverted', changes, data: { ref: current.ref }, correlationId: row.id });
       }
-      const backKey = snap.project.method_key ?? row.from_key ?? project.methodKey;
       this.s.db.run(
         'UPDATE projects SET method_key = ?, method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         backKey,

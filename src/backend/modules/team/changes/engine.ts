@@ -26,6 +26,7 @@ import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type Wa
 import { tidyScope, type ScopeReports } from './tidy';
 import { timesOf } from './time-rows';
 import { timeScopeOf } from './time-scope';
+import { keepTwinMethods, mendTwinMethods, type TwinPort } from './twin-methods';
 
 /** Un geste à juger, tous ses morceaux ensemble. `refs` : ses lots ; rien de ce qu'ils disent ne doit servir à les juger. */
 export interface JudgedLot {
@@ -720,6 +721,13 @@ export class TeamChanges {
   /** Juge et montre une partie de ce qui attend, en une transaction ; vrai : il en reste peut-être. Sans effet pendant un geste en plusieurs étapes. */
   advance(): boolean {
     if (this.s.inBatch || this.s.isClosed || !this.law || !this.s.db.get("SELECT 1 AS x FROM team_ops WHERE state = 'waiting' LIMIT 1")) return false;
+    if (this.isAway()) return this.judgeWaiting();
+    keepTwinMethods(this.twins());
+    const moved = this.judgeWaiting();
+    if (moved) mendTwinMethods(this.twins());
+    return moved;
+  }
+  private judgeWaiting(): boolean {
     try {
       const moved = this.judgeSome(CHUNK_ROWS);
       // Un autre ordinateur a avancé : la cause est peut-être levée.
@@ -743,6 +751,31 @@ export class TeamChanges {
     }
     if (moved) this.faulty.clear();
     return moved;
+  }
+
+  private twins(): TwinPort {
+    return {
+      s: this.s,
+      catalog: this.catalog,
+      register: this.register,
+      chosenBy: (scope, project, method) => {
+        const writes = this.register.writes(scope, 'projects', keyText([project]));
+        const at = foldRow(this.catalog.byName.get('projects')!, writes, this.register.text).since.get('method_version');
+        const lot = writes.find((w) => w.stamp === at);
+        const seens = lot && this.register.seensOf(scope, lot);
+        const of = this.register.scopes().find((x) => x.key === scope)?.scope;
+        return seens && of ? this.seenBy(TEAM, 'method_versions', keyValues(method), { scope: of, refs: [lot], ...seens }) : null;
+      },
+      locally: (fn) => this.locally(fn),
+      share: (fn) => {
+        try {
+          this.s.tx(fn);
+        } catch (e) {
+          // Un projet que la personne d'ici ne dirige pas : une autre s'en charge, et ses valeurs restent au registre.
+          if (!PosError.is(e)) throw e;
+        }
+      },
+    };
   }
 
   private examined = false;

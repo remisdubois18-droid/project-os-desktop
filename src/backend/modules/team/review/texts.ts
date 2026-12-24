@@ -82,6 +82,17 @@ export class ReviewTexts {
     return this.fieldDef(table, project, row, key)?.label ?? 'Champ de la fiche';
   }
 
+  /** Nom d'un champ que la méthode du projet n'a plus : celui d'une autre de ses versions. */
+  formerLabel(project: Project | null, row: Row, key: string): string {
+    const known = this.fieldDef('items', project, row, key)?.label;
+    if (known !== undefined || !project) return known ?? key;
+    for (const { definition } of this.s.db.all<{ definition: string }>("SELECT definition FROM method_versions WHERE method_key = ? AND status <> 'draft' ORDER BY published_at DESC", project.methodKey)) {
+      const label = (JSON.parse(definition) as MethodDefinition).objectTypes.find((t) => t.key === row.type_key)?.fields.find((f) => f.key === key)?.label;
+      if (label !== undefined) return label;
+    }
+    return key;
+  }
+
   /** `value` : comme dans la case ; pour une clé, le texte JSON. `against` : l'autre valeur ; d'un contenu long ou détaillé, montre ce qui les distingue. */
   value(table: string, project: Project | null, row: Row, cell: string, value: Value, against: Value = null): string {
     const { column, key } = splitCell(cell);

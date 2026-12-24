@@ -151,7 +151,7 @@ export class Arranger {
   }
 }
 
-function insertRow(db: Db, table: string, row: Row): void {
+export function insertRow(db: Db, table: string, row: Row): void {
   const columns = Object.keys(row);
   db.run(`INSERT INTO ${q(table)} (${columns.map(q).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, ...columns.map((c) => row[c]));
 }
