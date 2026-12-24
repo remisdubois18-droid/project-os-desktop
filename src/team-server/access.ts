@@ -1,7 +1,7 @@
 /**
  * Qui entre (D-541). Le serveur ne sait pas lire les lots : il tient la liste des ordinateurs admis que lui donnent ceux des administrateurs, avec
  * les lots d'équipe dont elle tient compte. Une liste ne remplace l'autre que si elle en a vu au moins autant : un administrateur en retard ne fait
- * ni revenir un ordinateur écarté, ni sortir un nouveau.
+ * ni revenir un ordinateur écarté, ni sortir un nouveau. Seuls des administrateurs comptent là : un membre ne peut pas retenir la liste suivante.
  */
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rm } from 'node:fs/promises';
@@ -21,7 +21,9 @@ const CODE_FILE = 'code-installation.txt';
 /** `until` : lots d'équipe qu'un ordinateur écarté peut encore lire, pour apprendre son retrait. */
 const goneSchema = z.strictObject({ ...accessDeviceSchema.shape, until: teamSeenSchema });
 type Gone = z.infer<typeof goneSchema>;
-const fileSchema = z.strictObject({ version: z.literal(1), teamId: z.string(), seen: teamSeenSchema, active: z.array(accessDeviceSchema), gone: z.array(goneSchema) });
+/** Ordinateur inscrit par un autre de la même personne ; `seq` : lot d'équipe de `by` qui le dit. Gardé tant qu'une liste ne l'a pas vu. */
+const addedSchema = z.strictObject({ id: z.uuid(), by: z.uuid(), seq: z.int().min(0) });
+const fileSchema = z.strictObject({ version: z.literal(1), teamId: z.string(), seen: teamSeenSchema, active: z.array(accessDeviceSchema), added: z.array(addedSchema), gone: z.array(goneSchema) });
 type Kept = z.infer<typeof fileSchema>;
 
 const SIGNS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -44,7 +46,12 @@ export class Access {
     await mkdir(access.dir, { recursive: true, mode: 0o700 });
     const text = await readFile(join(access.dir, ACCESS_FILE), 'utf8').catch((e: unknown) => ((e as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(e as Error)));
     if (text !== null) {
-      const kept = fileSchema.parse(JSON.parse(text));
+      let kept: Kept;
+      try {
+        kept = fileSchema.parse(JSON.parse(text));
+      } catch {
+        throw new Error(`Le fichier ${join(access.dir, ACCESS_FILE)} est illisible. Remettez-le depuis une sauvegarde, ou effacez-le et lancez « nouveau-code » : un administrateur de l’équipe reprendra la main.`);
+      }
       if (kept.teamId === teamId) access.kept = kept;
     }
     return access;
@@ -74,20 +81,34 @@ export class Access {
     return { sha256: accessDigest(this.kept.active), mine: [...this.kept.active, ...this.kept.gone].filter((d) => d.memberId === me.memberId).map((d) => d.id) };
   }
 
-  /** Liste donnée par un administrateur. `deposited` : lots de la portée « équipe » que le serveur a. */
-  replace({ seen, devices }: AccessList, deposited: TeamSeen): Promise<void> {
+  /** Liste donnée par `by`. `deposited` : lots de la portée « équipe » que le serveur a. Rend vrai si quelqu'un entre, sort ou change. */
+  replace(by: string, { seen, devices }: AccessList, deposited: TeamSeen): Promise<boolean> {
     return this.turns.take('', async () => {
       const kept = this.kept!;
-      if (new Set(devices.map((d) => d.id)).size !== devices.length || devices.some((d) => deviceIdOf(d.signKey) !== d.id) || !devices.some((d) => d.admin)) throw new Refusal('bad');
-      if (!covers(within(seen, deposited), within(kept.seen, deposited))) throw new Refusal('stale');
+      // Relu ici : l'envoi de la liste a pu durer, et son auteur être écarté entre-temps.
+      if (!kept.active.some((d) => d.id === by && d.admin)) throw new Refusal('denied');
       const ids = new Set(devices.map((d) => d.id));
-      const leaving = kept.active.filter((d) => !ids.has(d.id)).map((d): Gone => ({ ...d, admin: false, until: seen }));
-      await this.write({ ...kept, seen, active: [...devices], gone: [...kept.gone.filter((d) => !ids.has(d.id)), ...leaving] });
+      if (ids.size !== devices.length || devices.some((d) => deviceIdOf(d.signKey) !== d.id) || !devices.some((d) => d.admin)) throw new Refusal('bad');
+      // Les lots d'un ordinateur qui sort ne retiennent pas sa sortie : il a pu en déposer que personne n'accepte.
+      const leaving = new Set(kept.active.filter((d) => !ids.has(d.id)).map((d) => d.id));
+      const weighed = (of: TeamSeen): TeamSeen => Object.fromEntries(Object.entries(within(of, deposited)).filter(([id]) => !leaving.has(id)));
+      if (!covers(weighed(seen), weighed(kept.seen))) throw new Refusal('stale');
+      const active = [...devices];
+      const added = kept.added.filter(({ id, by: author, seq }) => {
+        const [device, owner] = [kept.active.find((d) => d.id === id), active.find((d) => d.id === author)];
+        if (ids.has(id) || !device || !owner || (seen[author] ?? 0) >= seq) return false;
+        active.push({ ...device, memberId: owner.memberId, admin: owner.admin });
+        return true;
+      });
+      const isIn = (id: string): boolean => active.some((d) => d.id === id);
+      const gone = kept.active.filter((d) => !isIn(d.id)).map((d): Gone => ({ ...d, admin: false, until: seen }));
+      await this.write({ ...kept, seen, active, added, gone: [...kept.gone.filter((d) => !isIn(d.id)), ...gone] });
+      return accessDigest(active) !== accessDigest(kept.active);
     });
   }
 
   /** Un membre inscrit un autre de ses ordinateurs, sans attendre un administrateur. Jamais un ordinateur écarté. */
-  add(by: string, { seq, devices }: { seq: number; devices: readonly DeviceKey[] }): Promise<void> {
+  add(by: string, { seq, devices }: { seq: number; devices: readonly DeviceKey[] }, deposited: TeamSeen): Promise<void> {
     return this.turns.take('', async () => {
       const kept = this.kept!;
       const me = kept.active.find((d) => d.id === by);
@@ -96,8 +117,9 @@ export class Access {
       const fresh = devices.filter((d) => ![...kept.active, ...kept.gone].some((k) => k.id === d.id));
       if (fresh.length === 0) return;
       if (kept.active.filter((d) => d.memberId === me.memberId).length + fresh.length > 32) throw new Refusal('denied');
-      const seen = { ...kept.seen, [by]: Math.max(seq, kept.seen[by] ?? 0) };
-      await this.write({ ...kept, seen, active: [...kept.active, ...fresh.map((d) => ({ ...d, memberId: me.memberId, admin: me.admin }))] });
+      const at = Math.min(seq, deposited[by] ?? 0);
+      const active = [...kept.active, ...fresh.map((d) => ({ ...d, memberId: me.memberId, admin: me.admin }))];
+      await this.write({ ...kept, active, added: [...kept.added, ...fresh.map(({ id }) => ({ id, by, seq: at }))] });
     });
   }
 
@@ -107,7 +129,7 @@ export class Access {
       const expected = await this.code();
       if (expected === null || !timingSafeEqual(sha256(expected), sha256(code))) throw new Refusal('code');
       await before();
-      const kept: Kept = this.kept?.teamId === teamId ? this.kept : { version: 1, teamId, seen: {}, active: [], gone: [] };
+      const kept: Kept = this.kept?.teamId === teamId ? this.kept : { version: 1, teamId, seen: {}, active: [], added: [], gone: [] };
       // Son membre se saura avec sa première liste.
       const me = kept.active.find((d) => d.id === device.id) ?? { ...device, memberId: device.id };
       await this.write({ ...kept, active: [...kept.active.filter((d) => d.id !== device.id), { ...me, admin: true }], gone: kept.gone.filter((d) => d.id !== device.id) });

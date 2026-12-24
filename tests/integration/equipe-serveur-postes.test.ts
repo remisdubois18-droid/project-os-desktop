@@ -9,6 +9,7 @@ import { storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from '../../src/ba
 import { openTeamPlace, transportTo } from '../../src/backend/modules/team/transport/places';
 import { teamDoor } from '../../src/backend/modules/team/transport/server/door';
 import type { TeamTransport } from '../../src/core/contracts/team';
+import { canonicalJson } from '../../src/core/domain/canonical';
 import { TeamStore } from '../../src/team-server/store';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { SharedPlace, TestPost } from '../helpers/equipe';
@@ -187,7 +188,7 @@ describe('changement de place', () => {
     await expect(bo.demenage({ serverAddress: neuve })).rejects.toMatchObject({ details: { cause: 'onlyAdmin' } });
     await expect(ana.demenage({ serverAddress: place })).rejects.toMatchObject({ details: { cause: 'codeNeeded' } });
     const avant = (await ana.transport().heads(jamais)).map(({ deviceId, seq, sha256 }) => ({ deviceId, seq, sha256 }));
-    expect(await ana.demenage({ serverAddress: neuve })).toMatchObject({ place: { kind: 'server', address: place }, problem: null });
+    expect(await ana.demenage({ serverAddress: neuve })).toMatchObject({ place: { kind: 'server', address: place }, problem: null, carried: 'whole' });
     expect((await ana.transport().heads(jamais)).map(({ deviceId, seq, sha256 }) => ({ deviceId, seq, sha256 }))).toEqual(avant);
     // Bo dépose encore dans le dossier, puis change à son tour.
     await bo.transport().putBlob({ ...piece, name: 'tardif' }, Buffer.from('tard'), jamais);
@@ -197,6 +198,18 @@ describe('changement de place', () => {
     await admet(ana, chloe, nouveau('Chloé'));
     await tour(bo);
     expect((await bo.view()).members).toHaveLength(3);
+  });
+
+  it('faux lot glissé dans le dossier : le reste passe, et c’est dit', async () => {
+    const [vrai] = await ana.transport().heads(jamais);
+    const { deviceId, seq } = vrai!;
+    const [dernier] = await ana.transport().read({ scope: 'team', deviceId, from: seq, to: seq }, jamais);
+    const faux = JSON.parse(Buffer.from(dernier!).toString('utf8')) as { header: { seq: number } };
+    faux.header.seq += 1;
+    await ana.transport().append('team', seq + 1, [Buffer.from(canonicalJson(faux))], jamais);
+    expect(await ana.demenage({ serverAddress: await serveur.adresseNeuve() })).toMatchObject({ place: { kind: 'server' }, carried: 'partly' });
+    expect(await ana.transport().heads(jamais)).toEqual([vrai]);
+    expect(await ana.transport().getBlob(piece, jamais)).not.toBeNull();
   });
 
   it('coupé au milieu : le poste reste sur le dossier, et le même geste finit le travail', async () => {
@@ -219,7 +232,7 @@ describe('changement de place', () => {
     await serveur.arrete();
     const autre = await new ServeurEssai().demarre();
     try {
-      expect(await ana.demenage({ serverAddress: await autre.adresseNeuve() })).toMatchObject({ place: { kind: 'server', address: autre.adresse() } });
+      expect(await ana.demenage({ serverAddress: await autre.adresseNeuve() })).toMatchObject({ place: { kind: 'server', address: autre.adresse() }, carried: 'nothing' });
       expect(await bo.call('team.checkPlace', { serverAddress: autre.adresse(await autre.access.code()) })).toMatchObject({ state: 'empty' });
     } finally {
       await autre.retire();

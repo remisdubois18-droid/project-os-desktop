@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildForWindows, buildTeamServer } from '../../scripts/build-team-server.mjs';
 import { ServerClient } from '../../src/backend/modules/team/transport/server/client';
 import { parseServerAddress } from '../../src/core/contracts/team-server';
@@ -127,6 +127,9 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
   const powershell = (script: string, ...args: string[]): Promise<string> => new Promise((fait, rate) => {
     execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args], { timeout: 120_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
   });
+  const lance = (commande: string): Promise<string> => new Promise((fait, rate) => {
+    execFile('powershell.exe', ['-NoProfile', '-Command', commande], { timeout: 60_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
+  });
   it('installe, répond sous le compte de service, se met à jour, se retire en gardant les données', async () => {
     const paquet = await buildForWindows(join(racine, 'Paquet à installer'));
     const donnees = join(racine, 'Données serveur');
@@ -141,6 +144,19 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     await ana.transport.append('team', 1, lots(1, 3), jamais);
     const maj = (await powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees)).trim().split(/\r?\n/).at(-1)!;
     expect(maj).toBe(lien.replace(/&code=.*/, ''));
+    expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
+    // La copie de nuit, sous le compte de service, dans un dossier que les autres comptes ne lisent pas.
+    const copies = join(racine, 'sauvegardes', 'Project OS Serveur');
+    await lance("Start-ScheduledTask -TaskName 'Project OS Serveur - sauvegarde'");
+    await vi.waitFor(() => expect(existsSync(join(copies, 'serveur', 'cle.pem'))).toBe(true), { timeout: 30_000, interval: 500 });
+    for (const dossier of [donnees, copies]) {
+      const acces = await lance(`(Get-Acl -LiteralPath '${dossier}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`);
+      expect([...new Set(acces.trim().split(/\s+/))].sort()).toEqual(['S-1-5-18', 'S-1-5-19', 'S-1-5-32-544']);
+    }
+    await powershell(join(paquet, 'desinstaller.ps1'));
+    // Dossier déjà là sans serveur : jamais repris sans le dire.
+    await expect(powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees)).rejects.toThrow('Reprendre');
+    await powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees, '-Reprendre');
     expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
     await powershell(join(paquet, 'desinstaller.ps1'));
     const client = new ServerClient(adresse);

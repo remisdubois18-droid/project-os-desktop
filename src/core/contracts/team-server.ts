@@ -26,6 +26,15 @@ export const TEAM_SERVER_LIMITS = {
   /** Dépôts d'un invité : sa demande seulement. */
   guestBlobBytes: 64 * 1024,
   guestBlobs: 8,
+  /** Dépôts d'invités pour une même invitation, et en tout ; retirés après 30 jours sans suite. */
+  doorBlobs: 16,
+  allGuestBlobs: 512,
+  guestMs: 30 * 24 * 3600_000,
+  /** Ce qu'un ordinateur dit avoir reçu, et ce que le serveur en rend d'un coup. */
+  receivedBytes: 1024 * 1024,
+  signsBytes: 24 * 1024 * 1024,
+  /** Connexions ouvertes par une même machine. */
+  peerConnections: 500,
   sessionMs: 24 * 3600_000,
   challengeMs: 60_000,
   /** Une écoute rend la main au bout de ce délai, même sans nouveauté. */

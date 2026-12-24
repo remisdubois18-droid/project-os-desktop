@@ -196,6 +196,12 @@ export interface TeamExchangeView {
   problem: { kind: TeamProblemKind; message: string; since: string } | null;
 }
 
+/** Ce qui est passé d'une sorte de place à l'autre. `partly` : des envois d'un ordinateur étaient abîmés ou mal signés ; `nothing` : l'ancienne place ne répondait plus. */
+export type TeamCarried = 'whole' | 'partly' | 'nothing';
+export interface TeamMoveView extends TeamExchangeView {
+  carried: TeamCarried;
+}
+
 export interface TeamResults {
   'team.overview': TeamOverview;
   'team.create': TeamOverview;
@@ -217,7 +223,7 @@ export interface TeamResults {
   'team.checkPlace': TeamPlaceCheck;
   'team.exchange': TeamExchangeView;
   'team.exchangeNow': TeamExchangeView;
-  'team.movePlace': TeamExchangeView;
+  'team.movePlace': TeamMoveView;
 }
 
 export type TeamApi = ModuleApi<typeof teamParams, TeamResults>;

@@ -129,6 +129,14 @@ export class ServerTransport implements TeamTransport {
     });
   }
 
+  /** Le serveur admet-il cet autre ordinateur de la même personne ? */
+  knows(deviceId: string, signal: AbortSignal): Promise<boolean> {
+    return this.call(signal, async () => {
+      await this.look(signal);
+      return this.admitted?.mine.includes(deviceId) ?? false;
+    });
+  }
+
   append(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal): Promise<void> {
     return this.write(signal, async () => {
       requireNames(scope);
@@ -201,7 +209,8 @@ export class ServerTransport implements TeamTransport {
   listBlobs(scope: string, kind: TeamBlobRef['kind'], signal: AbortSignal): Promise<{ name: string; size: number }[]> {
     return this.call(signal, async () => {
       requireNames(scope);
-      return (await this.isAdmitted(signal)) ? this.askJson('GET', `contenus/${scope}/${kind}`, blobsSchema, { signal }) : [];
+      const isTold = (await this.isAdmitted(signal)) && (kind !== 'join' || this.role === 'admin');
+      return isTold ? this.askJson('GET', `contenus/${scope}/${kind}`, blobsSchema, { signal }) : [];
     });
   }
 
@@ -262,19 +271,24 @@ export class ServerTransport implements TeamTransport {
     const { memberId, seen, devices } = known;
     const sha256 = digest(Buffer.from(accessText(devices)));
     try {
-      if (this.role === 'admin') {
-        if (this.admitted?.sha256 === sha256 || !devices.some((d) => d.admin)) return;
+      if (this.role === 'admin' && devices.some((d) => d.admin)) {
+        if (this.admitted?.sha256 === sha256) return;
         this.o.requireOwned();
-        await this.ask('PUT', 'acces', { signal, body: JSON.stringify({ seen, devices }) });
-        this.admitted = { sha256, mine: devices.filter((d) => d.memberId === memberId).map((d) => d.id) };
-      } else {
-        const mine = this.admitted?.mine ?? [];
-        const fresh = devices.filter((d) => d.memberId === memberId && !mine.includes(d.id)).map(({ id, signKey }) => ({ id, signKey }));
-        if (fresh.length === 0) return;
-        this.o.requireOwned();
-        await this.ask('POST', 'acces', { signal, body: JSON.stringify({ seq: seen[this.o.who!.deviceId] ?? 1, devices: fresh.slice(0, 16) }) });
-        this.admitted = { sha256: '', mine: [...mine, ...fresh.map((d) => d.id)] };
+        try {
+          await this.ask('PUT', 'acces', { signal, body: JSON.stringify({ seen, devices }) });
+          this.admitted = { sha256, mine: devices.filter((d) => d.memberId === memberId).map((d) => d.id) };
+          return;
+        } catch (e) {
+          // En retard sur un autre administrateur : ses propres ordinateurs, au moins, s'inscrivent tout de suite.
+          if (!(e instanceof ServerRefused) || e.reason !== 'stale') throw e;
+        }
       }
+      const mine = this.admitted?.mine ?? [];
+      const fresh = devices.filter((d) => d.memberId === memberId && !mine.includes(d.id)).map(({ id, signKey }) => ({ id, signKey }));
+      if (fresh.length === 0) return;
+      this.o.requireOwned();
+      await this.ask('POST', 'acces', { signal, body: JSON.stringify({ seq: seen[this.o.who!.deviceId] ?? 1, devices: fresh.slice(0, 16) }) });
+      this.admitted = { sha256: '', mine: [...mine, ...fresh.map((d) => d.id)] };
     } catch (e) {
       if (!(e instanceof ServerRefused) || !['stale', 'denied', 'bad'].includes(e.reason)) throw e;
     }
