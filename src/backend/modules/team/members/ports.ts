@@ -6,7 +6,7 @@
  * 1. demande d'entrée en attente (`membership.self()?.status === 'joining'`) : seulement `entrance.pass(transport, signal)` ;
  * 2. `renewal.pass(transport, signal)` avant tout envoi : une base restaurée prend une identité neuve ;
  * 3. envoi et réception des lots ; chaque lot de la portée « équipe » reçu passe par `membership.verify`, puis `membership.receive` dans la
- *    transaction qui le garde ;
+ *    transaction qui le garde. Un lot de lignes de cette portée, reçu ou écrit ici, y passe aussi, sans acte ;
  * 4. `membership.settle(heads)`, puis `entrance.pass(transport, signal)`, puis un envoi s'il reste des lots.
  */
 import { PosError } from '../../../../core/contracts/errors';

@@ -12,10 +12,10 @@ import { teamMembersOf } from '../../src/backend/modules/team/members/service';
 import { instantOf } from '../../src/backend/modules/team/members/membership';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import type { TeamActiveView } from '../../src/core/contracts/api/team';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, type TeamHeads, type TeamScope, type TeamSeen, type TeamTransport } from '../../src/core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, type TeamHeads, type TeamScope, type TeamTransport } from '../../src/core/contracts/team';
 import { PosError } from '../../src/core/contracts/errors';
 import { formatHlc, parseHlc } from '../../src/core/team/hlc';
-import { extendSeen, isWellDated } from '../../src/core/team/merge';
+import { extendHeads, isWellDated } from '../../src/core/team/merge';
 import type { TestEnv } from './backend';
 
 const TEAM: TeamScope = { kind: 'team' };
@@ -85,7 +85,7 @@ class TestLog implements TeamLog {
   }
   draft() {
     const { device_id: deviceId } = this.me();
-    const seen: TeamSeen = Object.fromEntries(this.db.all<{ device_id: string; n: number }>(`SELECT device_id, max(seq) AS n FROM essai_lots WHERE scope = 'team' AND device_id <> ? GROUP BY device_id`, deviceId).map((r) => [r.device_id, r.n]));
+    const seen: TeamHeads = Object.fromEntries(this.db.all<{ device_id: string; n: number }>(`SELECT device_id, max(seq) AS n FROM essai_lots WHERE scope = 'team' AND device_id <> ? GROUP BY device_id`, deviceId).map((r) => [r.device_id, { seq: r.n, sha256: this.row(r.device_id, r.n)!.sha256 }]));
     const latest = this.db.get<{ s: string | null }>('SELECT max(stamp) AS s FROM essai_lots')?.s;
     const wall = Math.max(Date.now(), latest ? parseHlc(latest).wall + 1 : 0);
     return { seq: this.lastSeq(deviceId) + 1, stamp: formatHlc({ wall, counter: 0, node: deviceId }), seen };
@@ -93,8 +93,8 @@ class TestLog implements TeamLog {
   write({ method, acts, memberId, identity, key }: Parameters<TeamLog['write']>[0]) {
     const { seq, stamp, seen } = this.draft();
     const previous = seq === 1 ? null : this.row(identity.deviceId, seq - 1)!;
-    const before: TeamSeen = previous ? JSON.parse(previous.seen) : {};
-    const news: TeamHeads = Object.fromEntries(Object.entries(seen).filter(([id, n]) => n !== before[id]).map(([id, n]) => [id, { seq: n, sha256: this.row(id, n)!.sha256 }]));
+    const before: TeamHeads = previous ? JSON.parse(previous.seen) : {};
+    const news: TeamHeads = Object.fromEntries(Object.entries(seen).filter(([id, h]) => h.seq !== before[id]?.seq));
     const sealed = sealOp(
       identity,
       { format: TEAM_ENVELOPE_FORMAT, version: TEAM_ENVELOPE_VERSION, teamId: identity.teamId, scope: TEAM, deviceId: identity.deviceId, seq, previous: previous?.sha256 ?? null, stamp, seen: news, teamSeen: {}, keyId: key.keyId },
@@ -104,7 +104,7 @@ class TestLog implements TeamLog {
     this.keep(identity.deviceId, seq, sealed.sha256, stamp, seen, sealed.bytes, 0);
     return { deviceId: identity.deviceId, seq, sha256: sealed.sha256, stamp, seen, acts };
   }
-  private keep(deviceId: string, seq: number, sha: string, stamp: string, seen: TeamSeen, bytes: Buffer, sent: 0 | 1): void {
+  private keep(deviceId: string, seq: number, sha: string, stamp: string, seen: TeamHeads, bytes: Buffer, sent: 0 | 1): void {
     this.db.run(`INSERT INTO essai_lots VALUES ('team', ?, ?, ?, ?, ?, ?, ?)`, deviceId, seq, sha, stamp, JSON.stringify(seen), bytes.toString('base64'), sent);
   }
   private row = (deviceId: string, seq: number) => this.db.get<{ sha256: string; seen: string; bytes: string; stamp: string }>(`SELECT * FROM essai_lots WHERE scope = 'team' AND device_id = ? AND seq = ?`, deviceId, seq);
@@ -117,7 +117,7 @@ class TestLog implements TeamLog {
       const lots = await transport.read({ scope: head.scope, deviceId: id, from: 1, to: head.seq }, signal);
       const first = lots.findIndex((bytes, i) => this.row(id, i + 1)?.sha256 !== readEnvelope(bytes)!.sha256) + 1;
       this.db.run('DELETE FROM essai_lots WHERE device_id = ? AND seq >= ?', id, first);
-      this.db.run('DELETE FROM team_acts WHERE device_id = ? AND seq >= ?', id, first);
+      this.post.members.membership.drop(id, first);
     }
     await this.receiveAll(transport, signal);
   }
@@ -148,7 +148,7 @@ class TestLog implements TeamLog {
           const key = membership.ring().get(TEAM, header.keyId);
           const op = key && openOp(read.envelope, key);
           const previous = this.row(deviceId, seq - 1);
-          const seen = extendSeen(previous ? (JSON.parse(previous.seen) as TeamSeen) : {}, header.seen);
+          const seen = extendHeads(previous ? (JSON.parse(previous.seen) as TeamHeads) : {}, header.seen);
           if (!op || !seen || !isWellDated(header.stamp, previous?.stamp ?? null, cited.map((c) => c.row!.stamp))) break;
           this.post.session.tx(() => {
             this.keep(deviceId, seq, read.sha256, header.stamp, seen, Buffer.from(lots[0]!), 1);
