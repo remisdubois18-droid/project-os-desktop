@@ -1,6 +1,7 @@
 /** « À vérifier » (D-537) hors du cas simple : colonnes qui vont ensemble, valeurs du projet, détails d'une fiche, saisies mises de côté. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TeamReviewEntry } from '../../src/core/contracts/api/team-review';
+import { ReviewTexts } from '../../src/backend/modules/team/review/texts';
 import { columnWord, ROW_WORDS } from '../../src/backend/modules/team/review/words';
 import { creer, echanger, fermerPostes, lire, modifier, partage, postes, regles, supprimer, type Poste } from '../helpers/postes';
 
@@ -47,6 +48,22 @@ describe('choisir une valeur hors d’une fiche ordinaire', () => {
     expect(a!.s.projects.get(projet).name).toBe(e.others[0]!.text);
     expect(a!.s.projects.get(projet).name).toBe(b!.s.projects.get(projet).name);
     expect((await a!.app.call('history.list', { projectId: projet })).filter((x) => x.action === 'team.settled')).toHaveLength(1);
+  });
+
+  it('valeur calculée du projet : « Recalculer » clôt le désaccord', async () => {
+    const { postes: [a, b], projet } = await partage('Ana', 'Bao');
+    for (const [p, name] of [[a!, 'Un'], [b!, 'Deux']] as const) await p.app.call('projects.update', { id: projet, rev: p.s.projects.get(projet).rev, name });
+    echanger([a!, b!]);
+    // Aucune méthode fournie ne calcule un champ de projet : le nom en tient lieu.
+    const calcule = vi.spyOn(ReviewTexts.prototype, 'isComputed').mockReturnValue(true);
+    try {
+      const e = await seule(a!);
+      expect(e.actions).toEqual(['recompute']);
+      await a!.app.call('team.settleReview', { id: e.id, mark: e.mark, choice: { kind: 'shown' } });
+      expect((await revoir(a!)).total).toBe(0);
+    } finally {
+      calcule.mockRestore();
+    }
   });
 
   it('case d’une liste et commentaire : dits avec la fiche dont ils font partie', async () => {
