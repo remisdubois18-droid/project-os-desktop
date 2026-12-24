@@ -510,14 +510,18 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
   );
 }
 
-/** Propositions de l'assistant rattachées à la réunion (source « assistant »). */
-function AssistantProposals({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
-  const q = useQuery(() => call('proposals.list', { projectId: ctx.project.id, sourceKind: 'ai', sourceId: detail.meeting.id }), [detail.meeting.id, ctx.project.id]);
+/** Propositions de l'assistant rattachées à la réunion (source « assistant »), que `detail.proposals` ne porte pas. */
+export function useAssistantProposals(meetingId: string, projectId: string): Proposal[] {
+  return useQuery(() => call('proposals.list', { projectId, sourceKind: 'ai', sourceId: meetingId }), [meetingId, projectId]).data ?? [];
+}
+
+export const pendingCount = (proposals: readonly Pick<Proposal, 'status'>[]): number => proposals.filter((p) => p.status === 'pending').length;
+
+function AssistantProposals({ all, detail, ctx }: { all: Proposal[]; detail: MeetingDetail; ctx: ProjectContext }) {
   // Toutes les propositions en attente du projet (doublons de toute origine, comme l'onglet « Assistants »).
   const pendingAll = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id]);
-  const all = q.data ?? [];
   if (!all.length) return null;
-  const pending = all.filter((p) => p.status === 'pending').length;
+  const pending = pendingCount(all);
   const confirm = all.filter((p) => p.status === 'pending' && readAssistantHeader(p)?.confirm).length;
   return (
     <section className="meetings-block" aria-labelledby="meetings-assistant-h" data-assistant-proposals>
@@ -546,11 +550,14 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
   const source = useSourceData(detail, ctx.project.id);
   const pending = detail.proposals.filter((p) => p.proposal.status === 'pending');
   const processed = detail.proposals.filter((p) => p.proposal.status !== 'pending');
+  const assistant = useAssistantProposals(detail.meeting.id, ctx.project.id);
+  const fromAssistant = pendingCount(assistant);
   return (
     <div className="meetings-review">
       <section className="meetings-block" aria-labelledby="meetings-pending-h">
-        <h3 id="meetings-pending-h">Propositions en attente ({pending.length})</h3>
-        {pending.length === 0 ? (
+        <h3 id="meetings-pending-h">Propositions en attente ({pending.length + fromAssistant})</h3>
+        {fromAssistant > 0 && <p className="small muted">{plural(fromAssistant, 'proposition vient', 'propositions viennent')} de l’assistant : voir plus bas, point par point.</p>}
+        {pending.length + fromAssistant === 0 ? (
           <EmptyState title="Aucune proposition en attente">Les propositions se font depuis les notes, dans l’étape « Tenue ».</EmptyState>
         ) : (
           <ul className="meetings-proposals">
@@ -561,7 +568,7 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
         )}
       </section>
 
-      <AssistantProposals detail={detail} ctx={ctx} />
+      <AssistantProposals all={assistant} detail={detail} ctx={ctx} />
 
       {processed.length > 0 && (
         <section className="meetings-block" aria-labelledby="meetings-processed-h">

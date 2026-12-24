@@ -214,7 +214,7 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
   const marked = detail.agenda.filter((p) => source.marks.some((m) => m.agendaId === p.id)).length;
   const marks = marksList(detail.agenda, source.marks, source.session);
   const bySession = marks.filter((m) => m.origin === 'session').length;
-  const choose = (recordingId: string) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', recordingId })).then((r) => r && onChanged());
+  const choose = (recordingId: string) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', recordingId, asDefault: source.isDefault })).then((r) => r && onChanged());
   return (
     <div className="meetings-spoken" data-spoken>
       <h4>Texte parlé</h4>

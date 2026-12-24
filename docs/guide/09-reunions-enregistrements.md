@@ -104,8 +104,8 @@ Chaque réunion de la série est une vraie réunion, avec son ordre du jour, ses
 - **Répéter cette réunion…** ou **Prolonger la série…** ;
 - **Reprendre dans les suivantes…** : l’ordre du jour, les participants, l’horaire, le lien ou le titre de cette réunion.
   Les points et les personnes qui manquent sont ajoutés, aucun n’est retiré. Vous pouvez aussi décaler les dates ;
-- **Arrêter la série…** : les réunions suivantes vont à la corbeille. Celles où l’on a déjà écrit, ou qui ont un
-  enregistrement, sont gardées.
+- **Arrêter la série…** : les réunions suivantes vont à la corbeille. Celles qui ont déjà un contenu sont gardées : notes,
+  point traité, reporté, incertain, repris ou lié à un élément, pièce jointe, proposition, enregistrement ou compte rendu.
 
 **Chaque jour de travail** suit les jours travaillés de l’équipe : ni fin de semaine, ni jour férié ou fermé. Avec les autres
 rythmes, ces jours ne sont pas évités : l’écran les annonce, et vous déplacez la réunion concernée comme n’importe quelle autre.

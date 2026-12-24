@@ -31,7 +31,7 @@ import { MeetingView } from './MeetingView';
 import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { AccessFields, accessLinkProblem, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
+import { AccessFields, accessLinkProblem, BEFORE_SESSION_TEXTS, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
 import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEETING_PLATFORM_LABELS, readInvitation, type MeetingInvitation } from '../../../core/meetings/invitation';
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
 import { RegisterTabs } from '../projects/RegisterTabs';
@@ -332,6 +332,10 @@ function InvitationImport({ onRead, invitation, refusal }: { onRead: (file: File
   );
 }
 
+/** Réunion prévue déjà créée ailleurs ; `access` : une modalité ou un lien étaient donnés, que cette réunion n'a pas reçus. */
+export const starterExistsWords = (title: string, ref: string, access: boolean): string =>
+  `« ${title} » existe déjà (${ref}) : rien n’a été recréé.${access ? ` Modalité et lien non posés : changez-les dans son bloc « ${BEFORE_SESSION_TEXTS.title} ».` : ''}`;
+
 function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectContext; meetings: readonly MeetingSummary[]; onClose: () => void; onScheduled: (id: string) => void }) {
   const def = ctx.method.definition;
   const objectTypes = typesWithTrait(def, 'meeting');
@@ -457,7 +461,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
       () => scheduleStarterMeeting({ def, starter, projectId: ctx.project.id, asked: { ...asked, ...(dateKey && date ? { [dateKey]: date } : {}) }, access }),
       (d) =>
         d.existed
-          ? `« ${starter.title} » existe déjà (${d.ref}) : rien n’a été recréé${Object.keys(access).length ? ' ; modalité et lien non posés : changez-les dans « Avant la séance »' : ''}.`
+          ? starterExistsWords(starter.title, d.ref, Object.keys(access).length > 0)
           : `Réunion planifiée : ${d.ref}`,
     );
     sending.current = false;

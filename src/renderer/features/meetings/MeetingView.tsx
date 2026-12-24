@@ -33,7 +33,7 @@ import { MinutesPanel } from './MinutesPanel';
 import { ClosurePrompt } from './MinutesProcessing';
 import { requestPassage } from './SpokenText';
 import { PreparationPanel } from './PreparationPanel';
-import { ReviewPanel } from './ReviewPanel';
+import { pendingCount, ReviewPanel, useAssistantProposals } from './ReviewPanel';
 import { SessionPanel } from './SessionPanel';
 import { useRunner } from '../../components/use-runner';
 
@@ -188,7 +188,8 @@ export function MeetingContent({
   const { run, error } = useRunner();
   const m = d.meeting;
   const meetingId = m.id;
-  const pending = d.proposals.filter((p) => p.proposal.status === 'pending').length;
+  const assistant = useAssistantProposals(meetingId, ctx.project.id);
+  const pending = pendingCount(d.proposals.map((p) => p.proposal)) + pendingCount(assistant);
   const panels = meetingPanels();
   // Geste « Proposer » offert aux panneaux (synthèse d'un sondage) : rien sur une réunion non modifiable ou sans type proposable.
   const [proposing, setProposing] = useState<MeetingProposalSource | null>(null);
