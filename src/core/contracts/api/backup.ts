@@ -237,6 +237,10 @@ export const backupParams = {
    * proposition de création ; `snooze` — « Me le rappeler dans 30 jours » au bandeau. Rend la fraîcheur recalculée.
    */
   'backup.reminderAnswer': z.strictObject({ answer: z.enum(['later', 'snooze']) }),
+  /** Mise à jour de l'espace faite sur ce poste par une version plus récente, à dire une fois ; `null` : rien à dire. */
+  'backup.updateNotice': noParams,
+  /** « Fermer » : ce message ne revient plus pour cette mise à jour, sur ce poste. */
+  'backup.updateNoticeClose': noParams,
   /**
    * D-372 (DATA-N01) : pièces conservées trouvées absentes ou modifiées à l'ouverture de l'espace (« Fichiers à vérifier »).
    * L'espace est ouvert ; ces pièces sont refusées à la lecture tant qu'elles ne sont pas remplacées.
@@ -682,6 +686,14 @@ export interface BackupFreshness {
   folders?: { projectId: string; name: string; days: number; never: boolean }[];
 }
 
+/** Mise à jour de l'espace à dire une fois (`backup.updateNotice`). */
+export interface BackupUpdateNotice {
+  /** Version du logiciel qui a mis l'espace à jour. */
+  version: string;
+  /** Date de la copie faite juste avant, dans le dossier de l'espace ; `null` : elle n'y est plus. */
+  copyAt: string | null;
+}
+
 /** Échéance de la sauvegarde programmée manquée (FSE-02). Une seule sauvegarde rattrape toutes les échéances manquées. */
 export interface BackupMissedSlot {
   /** Dernière échéance passée, non sauvegardée. */
@@ -819,6 +831,8 @@ export interface BackupResults {
   'backup.freshness': BackupFreshness;
   'backup.copiesBefore': BackupCopiesBefore;
   'backup.reminderAnswer': BackupFreshness;
+  'backup.updateNotice': BackupUpdateNotice | null;
+  'backup.updateNoticeClose': null;
   'backup.filesToCheck': FileToCheck[];
   /** `interrupted`, `unchecked` (RCD-17) : contrôle arrêté par une erreur, et nombre de fichiers non relus ; absents d'un ancien service. */
   'backup.filesCheckProgress': { pending: number; total: number; generation: number; interrupted?: boolean; unchecked?: number };

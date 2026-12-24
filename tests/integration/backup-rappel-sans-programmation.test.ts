@@ -52,7 +52,7 @@ describe('proposition « Où garder une copie ? » (D-371)', () => {
     // Réponse gardée par identifiant d'espace dans les réglages du poste : rien dans l'espace.
     const file = JSON.parse(readFileSync(join(env.settingsDir, SCHEDULE_DIR, REMINDER_FILE), 'utf8')) as { version: number; workspaces: Record<string, unknown> };
     const id = (await c.app.call('workspace.current'))!.id;
-    expect(file).toEqual({ version: 1, workspaces: { [id]: { offerAnsweredAt: new Date(c.clock.t).toISOString() } } });
+    expect(file).toMatchObject({ version: 1, workspaces: { [id]: { offerAnsweredAt: new Date(c.clock.t).toISOString() } } });
   });
 
   it('programmation réglée depuis la proposition : plus de proposition, rappel de D-251 inchangé', async () => {

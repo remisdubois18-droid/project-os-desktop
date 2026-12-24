@@ -728,7 +728,7 @@ export function BackupPage() {
       </section>
 
       {/* Audit de simplicité (S5) : un seul geste en tête, « Sauvegarder » ; les autres sont repliés dessous. */}
-      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule} testId="backup-other-actions">
+      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule || anchor === BACKUP_ANCHORS.autos} testId="backup-other-actions">
       <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-check">
           <h2 id="backup-check">Vérifier une sauvegarde</h2>
@@ -824,7 +824,7 @@ export function BackupPage() {
       {/* F1 (UX-R01) : la sauvegarde programmée vient après les gestes de la page (« Créer une sauvegarde… » d'abord). */}
       <ScheduleCard busy={running} onRunning={setBusy} />
 
-      <section className="card backup-autos" aria-labelledby="backup-autos-title">
+      <section className="card backup-autos" aria-labelledby="backup-autos-title" data-anchor={BACKUP_ANCHORS.autos}>
         <h2 id="backup-autos-title">Sauvegardes automatiques</h2>
         <p className="muted small">
           Créées avant chaque mise à jour de structure de l’Espace de travail, dans le dossier <code>files/backup/auto</code> de l’Espace de travail
