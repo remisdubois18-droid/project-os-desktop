@@ -214,6 +214,9 @@ L’onglet **Totaux** d’un type compte ou additionne les éléments reliés à
 Le total se met à jour tout seul. Il se lit dans la fiche, et devient une colonne à choisir dans l’onglet **Vues**. Les éléments
 annulés ne comptent pas. Un total ne peut pas servir dans une formule.
 
+Un modèle de document peut aussi le reprendre : choisissez-le parmi les données du document, ou comme colonne d’une liste. Le document
+écrit la valeur du jour. La changer dans le fichier ne change aucune donnée.
+
 ### Champs affichés ou obligatoires dans certains cas
 
 - **Afficher seulement dans certains cas** : le champ n’apparaît que si la condition est vraie (« Domaine est égal à Matériel »).

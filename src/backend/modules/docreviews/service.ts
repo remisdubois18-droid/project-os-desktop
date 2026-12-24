@@ -8,7 +8,8 @@ import type { DocReviewCircuit, DocReviewList, DocReviewPending, DocReviewReview
 import { dayOfInstant, visaStandingOf, type EvidenceReviewer } from '../../../core/domain/obligations';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import type { Item, Project } from '../../../core/contracts/entities';
-import { hasTeamRight } from '../../../core/domain/project-writable';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
+import { teamRightNote } from '../../../core/domain/project-writable';
 import type { VisaFact } from '../../../core/decisions';
 import {
   checkCause,
@@ -31,6 +32,8 @@ import {
   type TeamStanding,
   type VisaStanding,
   type VisaVerdict,
+  VISAS_DOCUMENT_DELETED,
+  VISAS_PROJECT_CLOSED,
   whoseTurn,
 } from '../../../core/doc-reviews';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -157,17 +160,26 @@ export class DocReviewService {
     return d;
   }
 
+  /** Ce qui ferait refuser tout geste de visa, dit par l'encart avant le geste ; `null` : rien. Sans la Modification des Documents, l'équipe le refuserait. */
+  private readOnly({ item, project }: { item: Item; project: Project }): string | null {
+    if (item.deletedAt) return VISAS_DOCUMENT_DELETED;
+    if (project.copy || this.s.handedBack(project.id) || projectWriteRefusal(project) !== null) return VISAS_PROJECT_CLOSED;
+    return teamRightNote({ teamRights: this.s.teamRightsOf?.(this.s, project.id) ?? undefined }, 'documents');
+  }
+
   private thread(documentId: string): DocReviewList {
     const me = this.s.actor.id;
     const circuits = this.s.db.all<CircuitRow>('SELECT * FROM doc_review_circuits WHERE document_id = ? ORDER BY id DESC', documentId);
-    const projectId = this.s.items.get(documentId).projectId;
+    const document = this.document(documentId);
+    const projectId = document.project.id;
     const team = this.standing(projectId);
-    // Sans la Modification des Documents, l'équipe refuserait le visa : aucun geste n'est offert.
-    const may = hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, projectId) ?? undefined }, 'documents');
+    const readOnly = this.readOnly(document);
+    const may = readOnly === null;
     const members = this.s.teamNamesOf?.(this.s, projectId)?.members;
     return {
       documentId,
       ...(members ? { members } : {}),
+      ...(readOnly === null ? {} : { readOnly }),
       circuits: circuits.map((c): DocReviewCircuit => {
         const facts = circuitFacts(c);
         const rows = this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', c.id);
@@ -375,8 +387,10 @@ export class DocReviewService {
     const out = new Map<string, DocReviewPending>();
     for (const r of rows) {
       if (!kept.has(r.document_id)) continue;
-      const p = out.get(r.id) ?? { documentId: r.document_id, circuitId: r.id, version: Number(r.version), given: 0, total: 0, waiting: [], dueOn: r.due_on };
+      const p = out.get(r.id) ?? { documentId: r.document_id, circuitId: r.id, version: Number(r.version), given: 0, total: 0, reserves: 0, unfavorable: 0, waiting: [], dueOn: r.due_on };
       p.total++;
+      if (r.verdict === 'favorable_with_reserves') p.reserves++;
+      if (r.verdict === 'unfavorable') p.unfavorable++;
       if (r.verdict !== null) p.given++;
       else if (Number(r.in_turn) !== 1 || p.waiting.length === 0) p.waiting.push(r.name);
       out.set(r.id, p);

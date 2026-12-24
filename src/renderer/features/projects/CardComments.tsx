@@ -17,7 +17,6 @@ import {
   COMMENT_CANCEL,
   COMMENT_DELETE,
   COMMENT_DELETED,
-  COMMENT_DELETE_ASK,
   COMMENT_DELETE_CONFIRM,
   COMMENT_EDIT,
   COMMENT_EDITED,
@@ -26,16 +25,18 @@ import {
   COMMENT_PUBLISH,
   COMMENT_PUBLISHED,
   COMMENT_SAVE,
-  COMMENTS_CARD_DELETED,
-  COMMENTS_EMPTY,
   COMMENTS_PROJECT_CLOSED,
   COMMENTS_TITLE,
   commentAuthorLine,
   commentButtonName,
+  commentDeleteAsk,
   commentHint,
   commentsCount,
+  commentsDeleted,
+  commentsEmpty,
   deletedLine,
   editedOn,
+  type CommentsAbout,
 } from './card-notes-text';
 import './card-notes.css';
 import { itemRightNote, teamRightNote } from '../../../core/domain/project-writable';
@@ -61,6 +62,8 @@ export interface CommentsModel {
   thread: CommentThread | undefined;
   /** Formulaire et boutons proposés : carte non supprimée, projet actif. */
   canWrite: boolean;
+  /** Ce que porte le fil ; absent : une carte. */
+  about?: CommentsAbout;
   /** Phrase de lecture seule (carte supprimée, projet clos) ; `null` sinon. */
   readOnlyNote: string | null;
   draft: string;
@@ -96,13 +99,17 @@ export interface CommentsModel {
 
 /**
  * Ce qui empêche d'écrire sur un élément : projet qui n'est plus actif, ou droit manquant dans un projet partagé (D-535), avec sa raison. Pas encore
- * lu, ou lecture en échec : rien (la partie locale reste l'autorité).
+ * lu, ou lecture en échec : rien (la partie locale reste l'autorité). `document` : la méthode range ce type parmi les documents.
  */
-export function useProjectWrite(projectId: string, typeKey?: string, right: TeamCellRight = 'edit'): { active: boolean; note: string | null } {
+export function useProjectWrite(projectId: string, typeKey?: string, right: TeamCellRight = 'edit'): { active: boolean; note: string | null; document: boolean } {
   const project = useQuery(() => call('projects.get', { id: projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
-  if (project.data === undefined) return { active: true, note: null };
+  if (project.data === undefined) return { active: true, note: null, document: false };
   const { project: p, method } = project.data;
-  return { active: p.status === 'active' && p.handedBack === undefined, note: p.teamRights ? (typeKey ? itemRightNote(p, method.definition, typeKey, right) : teamRightNote(p)) : null };
+  return {
+    active: p.status === 'active' && p.handedBack === undefined,
+    note: p.teamRights ? (typeKey ? itemRightNote(p, method.definition, typeKey, right) : teamRightNote(p)) : null,
+    document: method.definition.objectTypes.some((t) => t.key === typeKey && t.traits.includes('document')),
+  };
 }
 
 /** Chargement et gestes d'un fil. */
@@ -130,7 +137,9 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   useEffect(() => setTopic(firstTopic), [firstTopic]);
   // Où rendre le focus quand le geste est fait : le champ, ou le bouton « Modifier » du commentaire modifié.
   const [focusAfter, setFocusAfter] = useState<{ kind: 'field' } | { kind: 'edit-button'; id: string } | null>(null);
-  const readOnlyNote = cardDeleted ? COMMENTS_CARD_DELETED : !write.active ? COMMENTS_PROJECT_CLOSED : write.note;
+  // La page d'un document le dit par sa portée, avant toute lecture ; sa fiche, par le type de l'élément.
+  const about: CommentsAbout = idScope === 'document' || write.document ? 'document' : 'card';
+  const readOnlyNote = cardDeleted ? commentsDeleted(about) : !write.active ? COMMENTS_PROJECT_CLOSED : write.note;
   const canWrite = readOnlyNote === null;
 
   useEffect(() => {
@@ -164,6 +173,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     projectId,
     thread: thread.data,
     canWrite,
+    about,
     readOnlyNote,
     draft,
     editing,
@@ -235,7 +245,7 @@ const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElemen
 
 /** Affichage pur du fil et de ses commandes. */
 export function CommentsPanel({ model }: { model: CommentsModel }) {
-  const { thread, canWrite, actions } = model;
+  const { thread, canWrite, actions, about = 'card' } = model;
   const scope = model.idScope ? `${model.idScope}-` : '';
   const headingId = `comments-h-${scope}${model.itemId}`;
   const fieldId = `comment-new-${scope}${model.itemId}`;
@@ -254,7 +264,7 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
         )}
       </h3>
       <ErrorBanner error={model.error} />
-      {thread && thread.comments.length === 0 && <p className="small muted card-comments-note">{COMMENTS_EMPTY}</p>}
+      {thread && thread.comments.length === 0 && <p className="small muted card-comments-note">{commentsEmpty(about)}</p>}
       {thread && thread.comments.length > 0 && (
         <ol className="card-comments-list">
           {thread.comments.map((c) => {
@@ -312,7 +322,7 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
                 )}
                 {model.confirming === c.id && (
                   <div className="card-comment-confirm" role="group" aria-label="Confirmer la suppression" data-testid="comment-delete-confirm">
-                    <p>{COMMENT_DELETE_ASK}</p>
+                    <p>{commentDeleteAsk(about)}</p>
                     <div className="card-comment-actions">
                       <Button size="sm" variant="danger" disabled={model.busy} onClick={actions.confirmDelete}>
                         {COMMENT_DELETE_CONFIRM}
