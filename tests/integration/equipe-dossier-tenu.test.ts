@@ -2,11 +2,13 @@
  * Mode équipe, dossier partagé (D-534) : un antivirus, une sauvegarde du serveur ou un collègue tient un fichier de cet ordinateur. Windows refuse alors
  * de le remplacer en `EPERM`, comme un manque de droit : mesuré, voir `docs/conception/DOSSIER_RESEAU_ESSAIS.md`, règle 4.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const droit = vi.hoisted(() => ({ refuse: false }));
+/** Toute suite de lots est tenue dès sa création. */
+const neufs = vi.hoisted(() => ({ tenus: false }));
 vi.mock('node:fs', async (o) => (await import('../helpers/partage-coupe')).partageFs(await o()));
 vi.mock('node:fs/promises', async (o) => {
   const faux = (await import('../helpers/partage-coupe')).partagePromesses(await o());
@@ -16,12 +18,16 @@ vi.mock('node:fs/promises', async (o) => {
       if (droit.refuse && String(path).endsWith('.project-os-tmp')) throw Object.assign(new Error('EPERM'), { code: 'EPERM', path });
       return vrai(path, ...suite);
     }) as T;
-  return { ...faux, writeFile: sansDroit(faux.writeFile), open: sansDroit(faux.open) };
+  const rename: typeof faux.rename = async (de, vers) => {
+    if (neufs.tenus && String(vers).endsWith('.lots')) throw Object.assign(new Error('EPERM'), { code: 'EPERM', path: String(vers) });
+    return faux.rename(de, vers);
+  };
+  return { ...faux, rename, writeFile: sansDroit(faux.writeFile), open: sansDroit(faux.open) };
 });
 
 import { teamExchangeOf } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_FOLDER_CAUSES } from '../../src/backend/modules/team/transport/folder/causes';
-import { HEAD_FILE, RECEIVED_FILE, TEAM_DIR } from '../../src/backend/modules/team/transport/folder/layout';
+import { HEAD_FILE, RECEIVED_FILE, runName, TEAM_DIR } from '../../src/backend/modules/team/transport/folder/layout';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { openTeamFolder } from '../../src/backend/shared/team-files';
 import { NO_TICK } from '../../src/backend/shared/tick';
@@ -35,6 +41,7 @@ beforeEach(() => void Object.assign(SHARED_FOLDER_RULES, { renameAttempts: 1 }))
 afterEach(() => {
   Object.assign(SHARED_FOLDER_RULES, regles);
   droit.refuse = false;
+  neufs.tenus = false;
   retablirPartage();
 });
 
@@ -70,6 +77,31 @@ describe('dossier seul', () => {
     expect(e.fichiers().filter((f) => f.endsWith(TEMP_SUFFIX))).toEqual([]);
     await geste();
     expect(readFileSync(cible, 'utf8')).not.toBe(avant);
+  });
+
+  const depose = (p: typeof a) => p.transport.append('team', 1, lots(1, 2), jamais);
+  const NEUFS: [string, boolean, string[], (p: typeof a) => Promise<void>][] = [
+    ['première fiche des envois', false, [HEAD_FILE], depose],
+    ['première fiche « reçu »', false, [RECEIVED_FILE], (p) => p.transport.acknowledge({ team: {} }, jamais)],
+    ['suite de lots, serveur sans lien physique', true, ['team', runName(1, 2)], depose],
+  ];
+  it.each(NEUFS)('%s : tenue dès sa création, c’est dit ; sans droit, aussi ; puis tout repart, sans double', async (_, sansLien, nom, geste) => {
+    const b = e.poste();
+    const cible = e.dossier(b.deviceId, ...nom);
+    Object.assign(partage, { racine: e.partage, sansLien, tenu: cible });
+    for (let n = 0; n < 2; n++) await expect(geste(b)).rejects.toMatchObject({ reason: 'away', why: 'busy' });
+    partage.tenu = '';
+    droit.refuse = true;
+    await expect(geste(b)).rejects.toMatchObject({ reason: 'away', why: 'noWrite' });
+    droit.refuse = false;
+    // Ni place retenue, ni provisoire.
+    expect(existsSync(cible)).toBe(false);
+    expect(e.fichiers().filter((f) => f.endsWith(TEMP_SUFFIX))).toEqual([]);
+    await geste(b);
+    expect(existsSync(cible)).toBe(true);
+    await depose(b);
+    expect(textes(await a.transport.read({ scope: 'team', deviceId: b.deviceId, from: 1, to: 99 }, jamais))).toEqual(textes(lots(1, 2)));
+    expect(e.fichiers().filter((f) => f.startsWith(b.deviceId) && f.endsWith('.lots'))).toHaveLength(1);
   });
 
   it('dépôt dont la fiche est tenue : refait, il n’est ni perdu ni en double', async () => {
@@ -123,6 +155,28 @@ describe('équipe assemblée', () => {
       expect(vue.toSend).toBeGreaterThan(0);
     }
     partage.tenu = '';
+    expect(await passage(ana)).toMatchObject({ toSend: 0, problem: null });
+    expect(await passage(bo)).toMatchObject({ waiting: 0, problem: null });
+    expect(await titre(bo, fiche)).toBe('Titre d’Ana');
+    expect(suites(ana)).toBe(avant + 1);
+  }, 60_000);
+
+  it('serveur sans lien physique, envoi tenu dès sa création : la raison est juste, le reste du passage se fait, et l’envoi part une seule fois', async () => {
+    const { bo, fiche } = await projetPartage();
+    const autre = (await bo.call('items.create', { projectId: (await bo.call('items.get', { id: fiche })).projectId, typeKey: 'action', title: 'Fiche de Bo' })).id;
+    await passage(bo);
+    const avant = suites(ana);
+    await renomme(ana, fiche, 'Titre d’Ana');
+    Object.assign(partage, { racine: dossier, sansLien: true });
+    neufs.tenus = true;
+    for (let n = 0; n < 2; n++) {
+      const vue = await passage(ana);
+      expect(vue.problem).toMatchObject(TENU);
+      expect(vue.toSend).toBeGreaterThan(0);
+    }
+    expect(await titre(ana, autre)).toBe('Fiche de Bo');
+    expect(suites(ana)).toBe(avant);
+    neufs.tenus = false;
     expect(await passage(ana)).toMatchObject({ toSend: 0, problem: null });
     expect(await passage(bo)).toMatchObject({ waiting: 0, problem: null });
     expect(await titre(bo, fiche)).toBe('Titre d’Ana');
