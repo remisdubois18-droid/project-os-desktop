@@ -1,6 +1,6 @@
 /** D-541 : le petit serveur face au nombre. Ce qui est pareil pour tous ne se fait, ne se garde et ne se redit qu'une fois. */
 import { randomUUID } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect as connectTls, type TLSSocket } from 'node:tls';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -112,9 +112,9 @@ it('des centaines de départs ne recopient pas des centaines de fois l’équipe
   await serveur.access.replace(ana.deviceId, { seen: { ...depose }, devices: [...reste, revenu] }, depose);
   attendus.delete(revenu.id);
   for (const access of [serveur.access, await Access.open(serveur.dossier, teamId)]) for (const [id, seen] of attendus) expect(access.untilOf(id)).toEqual(seen);
-  const fichier = join(serveur.dossier, SERVER_DIR, 'acces.json');
-  expect(statSync(fichier).size).toBeLessThan(200_000);
-  expect(JSON.parse(readFileSync(fichier, 'utf8'))).toMatchObject({ teamId });
+  const ecrit = readFileSync(join(serveur.dossier, SERVER_DIR, 'acces.json'), 'utf8');
+  expect(Buffer.byteLength(ecrit)).toBeLessThan(200_000);
+  expect(JSON.parse(ecrit)).toMatchObject({ teamId });
 }, 20_000);
 
 it('le plus gros contenu permis passe sur une ligne lente : c’est le silence qui coupe, pas la durée', () => {

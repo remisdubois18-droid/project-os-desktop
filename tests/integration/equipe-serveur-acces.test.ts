@@ -226,7 +226,7 @@ describe('un simple membre', () => {
     Object.assign(TEAM_SERVER_LIMITS, { strangerMs: 200 });
     await bo.transport.heads(jamais);
     const jeton = await (bo.transport as unknown as { token: Promise<string> }).token;
-    const envoi = request(`${serveur.origine}/v1/contenus/team/file/gros`, { method: 'PUT', rejectUnauthorized: false, headers: { authorization: `Bearer ${jeton}`, 'content-length': 50 * Mo, 'x-empreinte': '0'.repeat(64) } });
+    const envoi = request(`${serveur.origine}/v1/contenus/team/file/gros`, { method: 'PUT', ca: serveur.cert, checkServerIdentity: () => undefined, headers: { authorization: `Bearer ${jeton}`, 'content-length': 50 * Mo, 'x-empreinte': '0'.repeat(64) } });
     const coupe = new Promise((fait) => envoi.once('error', () => fait('coupé')).once('response', (r) => fait(r.statusCode)));
     envoi.write(new Uint8Array(1_000));
     const enCours = () => (serveur as unknown as { server: { taking: Map<unknown, string> } }).server.taking.size;
