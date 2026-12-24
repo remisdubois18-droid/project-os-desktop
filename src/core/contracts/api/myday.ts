@@ -34,7 +34,7 @@ export interface PlannedItem {
   title: string;
   typeKey: string;
   dueOn: string | null;
-  /** Terminé ou annulé dans le projet. */
+  /** Terminé ou annulé dans le projet ; une carte sans étapes, marquée « Terminé » sur son tableau. */
   closed: boolean;
 }
 

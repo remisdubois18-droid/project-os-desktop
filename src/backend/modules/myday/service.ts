@@ -6,6 +6,7 @@ import type { DayEntry, DayKind, MyDay, OwnTask, PlannedItem, RunningTimer } fro
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
+import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { newId } from '../../../core/domain/ids';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -187,7 +188,7 @@ export class MyDayService {
       title: item.title,
       typeKey: item.typeKey,
       dueOn: typeof value === 'string' ? value : null,
-      closed: category === 'done' || category === 'cancelled',
+      closed: category === 'done' || category === 'cancelled' || (cardHasDoneBox(home.def, item.typeKey) && this.s.db.get('SELECT 1 FROM board_done WHERE item_id = ?', id) !== undefined),
     };
   }
 

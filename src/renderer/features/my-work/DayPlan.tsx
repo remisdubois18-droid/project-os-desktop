@@ -3,6 +3,7 @@
  * projet y reste un élément du projet (le cocher le termine) ; une tâche personnelle ne vit que là. Ce qui n'est pas fait suit au lendemain.
  */
 import { useState, type DragEvent, type ReactNode } from 'react';
+import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { dayView, reordered, type DayLine } from '../../../core/domain/day-plan';
 import { addDays } from '../../../core/domain/dates';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -120,7 +121,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
             }}
           />
         ) : (
-          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={canCheck(def, l.item)} name={l.item.ref} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
+          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={canCheck(def, l.item) || cardHasDoneBox(def, l.item.typeKey)} name={l.item.ref} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
         )}
         <button type="button" className="link-button day-line-name" onClick={() => (l.item ? onOpen(l.item.projectId, l.id) : setEditing(l))}>
           {l.item && <span className="ref">{qualifiedRef({ code: l.item.projectCode }, l.item.ref)}</span>} {l.title}

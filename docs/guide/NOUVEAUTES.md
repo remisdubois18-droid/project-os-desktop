@@ -129,7 +129,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les
   retards se reportent en une fois.
 - Temps passé : un minuteur se lance depuis la fiche d’une tâche ou le plan du jour, et se voit sur tous les écrans. Le temps
-  s’ajoute aussi à la main dans la fiche, quand la méthode du projet suit la charge.
+  s’ajoute aussi à la main dans la fiche, quand la méthode du projet suit la charge. Si un temps change pendant que vous remplissez
+  la feuille de la semaine, vous choisissez lequel garder.
 - Une tâche peut revenir chaque année, certains jours de la semaine (le lundi et le jeudi) ou un jour précis du mois (le 2e
   mardi, le dernier vendredi). La fiche dit tout de suite la date suivante.
 - Fiche d’une tâche : les dépendances se voient et s’ajoutent dans la fiche. Les sous-éléments montrent leur statut, leur
