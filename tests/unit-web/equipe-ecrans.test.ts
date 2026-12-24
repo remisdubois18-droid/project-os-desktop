@@ -95,7 +95,7 @@ describe('état des échanges : une seule réponse', () => {
 });
 
 describe('personnes et ordinateurs', () => {
-  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, me, projectCount: 0, cutDevices: [], sheet: null, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
+  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, founder: false, senior: false, me, projectCount: 0, cutDevices: [], sheet: null, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
 
   it('ordinateur à relier : le travail continue, et la page dit qui peut donner un code', () => {
     const moi = { ...member('Ana', true, [null]), admin: true };
@@ -263,10 +263,10 @@ describe('plusieurs projets pour une personne', () => {
   });
 
   describe('la fenêtre « Ses projets… »', () => {
-    const nadia: TeamMemberView = { id: 'nadia', name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: 'd', label: 'Poste', here: false, addedAt: ago(0), lastSeenAt: null }], cutDevices: [], sheet: null };
+    const nadia: TeamMemberView = { id: 'nadia', name: 'Nadia Leroy', personId: null, admin: false, founder: false, senior: false, me: false, projectCount: 0, devices: [{ id: 'd', label: 'Poste', here: false, addedAt: ago(0), lastSeenAt: null }], cutDevices: [], sheet: null };
     const shared = (name: string, access: TeamAccess, plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({ id: name, name, here: true, ownerNames: ['Ana'], holderIds: [], ownerIds: ['ana'], memberCount: 1, canManage: true, canNameOwners: true, access: [{ memberId: 'nadia', access }], ...plus });
     const shown = (projects: TeamSharedProjectView[], plus: Partial<TeamActiveView> = {}, member = nadia): string => {
-      const team: TeamActiveView = { kind: 'active', id: 't', name: 'Équipe', admin: true, members: [member], profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }], projects, invitations: [], requests: [], conflicts: [], restorable: [], relink: null, closable: false, alone: false, returns: [], ...plus };
+      const team: TeamActiveView = { kind: 'active', id: 't', name: 'Équipe', admin: true, members: [member], profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }], projects, invitations: [], requests: [], conflicts: [], disputes: [], restorable: [], relink: null, closable: false, alone: false, returns: [], ...plus };
       return renderToStaticMarkup(createElement(ToastProvider, null, createElement(MemberProjects, { team, member, onClose: () => undefined })));
     };
     const rows = (html: string) => [...html.matchAll(/data-access="([^"]*)"/g)].map((m) => m[1]);

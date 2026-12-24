@@ -5,9 +5,8 @@
  * Un lot reçu passe trois étapes, reprises telles quelles après un arrêt : contrôlé et rangé fermé (`Chain`), ouvert dès que sa clé est là, puis jugé et
  * montré par `TeamChanges`. Ce que le transport annonce ne sert qu'à savoir quoi lire.
  */
-import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamCut, type TeamHead, type TeamHeader, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeal, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, type TeamAct, type TeamCell, type TeamCut, type TeamHead, type TeamHeader, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeal, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
 import { isAhead, MAX_AHEAD_MS, parseHlc } from '../../../../core/team/hlc';
 import { boundedHeads } from '../../../../core/team/devices';
@@ -34,8 +33,12 @@ import { ELSEWHERE, putLeft, readLeft } from './left-note';
 import { LongTexts } from './long-texts';
 import { firstDifference, lostLots } from './lost-lots';
 import { Citations, fullBudget, ifThere, isLocal, Relay, Taker, type Budget, type MissingLot, type Span, type Taken } from './relay';
+import { sealsIn, VERSIONS, VERSIONS_LIMITS } from './versions-note';
 import { timeScopeOf } from './time-scope';
 import { giveAgain, putAside, removeLeft } from './unsent';
+
+/** Lots « équipe » qu'on lit encore d'un administrateur écarté : un retrait croisé est parmi les premiers, et il ne peut pas occuper les autres sans fin. */
+const CONTEST_LOTS = 200;
 
 const TEAM = 'team';
 const TEAM_SCOPE: TeamScope = { kind: 'team' };
@@ -45,10 +48,6 @@ const RUN_BYTES = 32 * 1024 * 1024;
 const RUN_LOTS = 200;
 /** `heldMs` : temps laissé à un envoi annoncé, le temps qu'un dossier synchronisé l'apporte. `textsMs` : entre deux contrôles des textes longs déposés. `relayMs` : entre deux contrôles des lots à redonner. */
 export const BOOK_TIMES = { heldMs: 3_600_000, textsMs: 10 * 60_000, versionsMs: 5 * 60_000, relayMs: 5 * 60_000 };
-/** Note où un ordinateur dépose ses versions de lots contestés (`shareVersions`). */
-const VERSIONS = 'versions';
-export const VERSIONS_LIMITS = { most: 50 };
-const VERSIONS_BYTES = 8 * 1024 * 1024;
 /** « équipe » d'abord : ses lots disent les droits et portent les clés des autres. */
 const teamFirst = (scopes: Iterable<string>): string[] => [...scopes].sort((a, b) => Number(b === TEAM) - Number(a === TEAM));
 /** Lots ouverts par transaction. */
@@ -697,6 +696,11 @@ export class TeamBook implements TeamLedger, TeamLog {
     return null;
   }
 
+  /** D'un ordinateur écarté, au-delà de ce qui compte : ce qui manque ou ne se lit pas ne gêne personne. */
+  isPast({ scope, deviceId }: TeamHead): boolean {
+    return (this.chain.last(scope, deviceId)?.seq ?? 0) >= this.countedUpTo(scope, deviceId);
+  }
+
   receive(scope: string, deviceId: string, from: number, envelopes: readonly Uint8Array[]): void {
     const role = this.role(scope);
     if (role === null) return;
@@ -752,14 +756,24 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
   /**
    * Un ordinateur écarté se lit jusqu'où les administrateurs l'ont dit, puis jusqu'au lot qu'attend un autre lot tenu ici, si sa suite existe (`takeMissing`).
-   * Au-delà, rien n'en vaudra jamais.
+   * Au-delà, rien n'en vaudra jamais. Un administrateur fait exception (D-545) : son propre retrait, écrit sans connaître celui-là, a pu arriver en même temps.
+   * Ses lots suivants pour l'équipe se lisent donc aussi, jusqu'à une limite que tous calculent pareil : l'issue ne dépend pas de l'ordre où l'on lit le dossier.
    */
   private readUpTo(scope: string, deviceId: string): number {
+    const upTo = this.countedUpTo(scope, deviceId);
+    // La marge part de la coupure seule : comptée depuis les lots que d'autres citent, elle avancerait avec eux.
+    return this.isContestable(scope, deviceId) ? Math.max(upTo, (this.membership.state()?.lastCounted(scope, deviceId) ?? 0) + CONTEST_LOTS) : upTo;
+  }
+  private countedUpTo(scope: string, deviceId: string): number {
     const end = this.membership.state()?.lastCounted(scope, deviceId) ?? null;
     if (end === null) return Infinity;
     // Un administrateur lit aussi ce qui était déjà au dossier quand il a appris le retrait : il peut avoir à le rendre.
     const before = this.roleIn(this.membership.state(), scope) !== null && this.scopesNow?.checks ? this.membership.lastInTime(deviceId)(scope) : 0;
     return Math.max(end, before, this.proven.get(`${scope} ${deviceId}`) ?? 0);
+  }
+  private isContestable(scope: string, deviceId: string): boolean {
+    const memberId = scope === TEAM ? this.membership.memberOf(deviceId) : null;
+    return memberId !== null && memberId !== undefined && this.membership.state()?.wasAdmin(memberId) === true;
   }
   /**
    * L'auteur de ce lot est écarté, et une autre personne a jugé ce même lot : l'attendre bloquerait tout ce qu'elle a écrit depuis. Tant que son auteur est
@@ -1479,15 +1493,6 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 }
 
-/** Scellés d'une note de `shareVersions` ; vide : illisible, ou rien d'utile. */
-function sealsIn(note: Buffer | null): ReadEnvelope['seal'][] {
-  if (note === null || note.byteLength > VERSIONS_BYTES) return [];
-  try {
-    return z.array(teamSealSchema).max(VERSIONS_LIMITS.most).parse(JSON.parse(note.toString('utf8')));
-  } catch {
-    return [];
-  }
-}
 const isExit = (acts: readonly TeamAct[], deviceId: string): boolean => acts.some((act) => act.kind === 'device-remove' && act.deviceId === deviceId);
 const isFrom = (read: ReadEnvelope | null, scope: string, deviceId: string): boolean => read?.envelope.header.deviceId === deviceId && teamScopeKey(read.envelope.header.scope) === scope;
 const damaged = (): TeamTransportError => new TeamTransportError('damaged', 'Dans le dossier de l’équipe, un envoi ne vient pas de l’ordinateur qu’il nomme. Il est ignoré, et les suivants de cet ordinateur attendent.');

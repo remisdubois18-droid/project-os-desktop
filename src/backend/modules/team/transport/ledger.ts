@@ -76,6 +76,8 @@ export interface TeamLedger {
    * Demandé de nouveau après chaque remise.
    */
   next(head: TeamHead): number | null;
+  /** Tout ce qui compte de cet ordinateur écarté est reçu : un lot suivant, absent ou abîmé, ne se signale pas et ne s'attend pas. */
+  isPast?(head: TeamHead): boolean;
   /**
    * Juge et applique des lots lus, dans l'ordre, à partir de `from`. Un lot fautif est refusé et **compté comme reçu** ; un lot qui attend un autre
    * ordinateur est gardé, et compté aussi. Si `next` n'avance pas après cela, la boucle laisse cet ordinateur jusqu'au passage suivant.

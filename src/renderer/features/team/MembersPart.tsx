@@ -10,8 +10,9 @@ import { plural } from '../../components/text';
 import { formatDayOf } from '../../components/dates';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { Runner } from '../../components/use-runner';
+import { adminsAdvice, afterChoice, removalQuestion } from './dispute-texts';
 import { InviteDialog } from './InviteDialog';
-import { leavingLines, notYetReceived, toHandOver } from './leave-texts';
+import { notYetReceived, toHandOver } from './leave-texts';
 import { LeaveDialog } from './LeaveDialog';
 import { MemberProjects } from './MemberProjects';
 import { PresenceSetting } from './Presence';
@@ -104,21 +105,23 @@ function MemberRow({ team, member, place, present, runner, onAddDevice, onProjec
     if (member.me || toHandOver(team.projects, member.id).length + notYetReceived(team.projects, member.id).length > 0) return setLeaving(true);
     const ok = await askConfirm({
       title: `Retirer ${member.name} de l’équipe ?`,
-      message: leavingLines(member).join(' '),
+      message: removalQuestion(member),
       confirmLabel: 'Retirer de l’équipe',
       cancelLabel: 'Garder',
     });
-    if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), `${member.name} ne fait plus partie de l’équipe`);
+    if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), (after) => afterChoice(after, { memberId: member.id, name: member.name, device: null }));
   };
+  // Son rang protège encore son rôle et ses ordinateurs : agir à sa place serait décider sous son nom. Le retrait, lui, ne dépend pas du rang (D-545).
+  const senior = member.senior ? { disabled: 'Cette personne a été nommée avant vous.' } : {};
   const entries: MenuEntry[] = [
     // Les siens se lisent dans « Projets partagés ».
     ...(!member.me && (team.admin || team.projects.some((p) => p.canManage))
       ? [{ key: 'projects', label: 'Ses projets…', onSelect: onProjects, ...(team.projects.length === 0 ? { disabled: 'Partagez d’abord un projet.' } : {}) }]
       : []),
-    ...(team.admin || mine ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
+    ...(team.admin || mine ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice, ...senior }] : []),
     ...(team.admin
       ? [
-          ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
+          ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin(), ...senior }]),
           ...(theirs ? [{ key: 'sheet', label: 'Annuler sa feuille de secours…', onSelect: () => setCancelling(true) }] : []),
         ]
       : []),
@@ -169,6 +172,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
   if (showing !== null && !shown) setShowing(null);
   const present = byPerson(usePresence().present);
   useEffect(refreshPresence, []);
+  const advice = adminsAdvice(team);
   const cancel = async (id: string, name: string) => {
     const ok = await askConfirm({
       title: 'Annuler cette invitation ?',
@@ -198,6 +202,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
         ))}
       </ul>
       {restoring && <RestoreDialog {...restoring} onClose={() => setRestoring(null)} />}
+      {advice !== null && <p className="muted small">{advice}</p>}
       {team.invitations.length > 0 && (
         <section aria-label="Invitations en attente">
           <h3>Invitations en attente</h3>

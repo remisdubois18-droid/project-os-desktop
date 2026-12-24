@@ -1,7 +1,8 @@
 /** Avant un départ de l'équipe (D-548) : les projets qui n'auraient plus de responsable, ou que personne d'autre n'a encore reçus. */
 import type { TeamActiveView, TeamMemberView, TeamSharedProjectView } from '../../../core/contracts/api/team';
 import { plural } from '../../components/text';
-import { hasLeft, KEEPS_RECEIVED, sortMembers } from './team-texts';
+import { removalQuestion } from './dispute-texts';
+import { hasLeft, sortMembers } from './team-texts';
 
 const quoted = (projects: readonly Pick<TeamSharedProjectView, 'name'>[]): string => projects.map((p) => `« ${p.name} »`).join(', ');
 const adminNames = (team: TeamActiveView): string => team.members.filter((m) => m.admin && !hasLeft(team, m)).map((m) => m.name).join(', ');
@@ -15,8 +16,8 @@ export const notYetReceived = (projects: readonly TeamSharedProjectView[], membe
 export const successorsOf = (team: TeamActiveView, leaving: TeamMemberView): TeamMemberView[] => sortMembers(team.members).filter((m) => m.id !== leaving.id && !hasLeft(team, m));
 
 /** Ce que devient la personne qui part, et ce qu'elle garde. */
-export function leavingLines(member: Pick<TeamMemberView, 'me' | 'devices'>): string[] {
-  if (!member.me) return [`Plus rien ne lui sera envoyé. ${KEEPS_RECEIVED} Pour revenir, il lui faudra une nouvelle invitation.`];
+export function leavingLines(member: Pick<TeamMemberView, 'me' | 'devices' | 'name' | 'admin' | 'founder'>): string[] {
+  if (!member.me) return [removalQuestion(member)];
   return [
     `Plus rien ne s’échangera avec l’équipe. ${member.devices.length > 1 ? `Vos ${member.devices.length} ordinateurs en sortent. ` : ''}Pour revenir, il faudra une nouvelle invitation.`,
     'Vous gardez ce que vous avez reçu. Les projets dont vous étiez responsable se modifient de nouveau librement ici, à part de ceux de l’équipe. Les autres projets partagés restent en lecture.',
