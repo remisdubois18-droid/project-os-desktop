@@ -2,7 +2,7 @@
  * Accord par assistant et par genre de données, côté serveur (UC-41 ; décision D6 = A du propriétaire ; fiche
  * `assistants-projet-admin`, §2.4 et section T3 ; REV-IA-5 d pour le prix). Vérifie :
  * - `providers.enable` écrit `assistants` et `kinds` pour une connexion d'assistant (sans liste : « Réunion — actions »
- *   et ses trois genres), refuse une liste vide, un assistant inconnu, et `assistants` pour une connexion de
+ *   et ses quatre genres), refuse une liste vide, un assistant inconnu, et `assistants` pour une connexion de
  *   transcription, dont l'accord reste celui d'avant T3 ;
  * - `providers.preview` (`checkPreviewConsent`, `consentGaps`) et `providers.run` (`checkConsent`) avant toute lecture
  *   du coffre et tout réseau, dans l'ordre : projet modifiable, puis accord, puis clé ;
@@ -115,13 +115,14 @@ async function runOnce(w: Solo, configId: string, text?: string) {
 }
 
 describe('providers.enable reçoit assistants (D6, T3)', () => {
-  it('sans liste : « Réunion — actions » et ses trois genres ; libellés d’avant gardés ; envoi parti', async () => {
+  it('sans liste : « Réunion — actions » et ses quatre genres ; libellés d’avant gardés ; envoi parti', async () => {
     const w = await solo();
     const c = await w.ready();
     const on = await w.app.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
-    expect(on.consent).toMatchObject({ assistants: ['meeting-actions'], kinds: ['meeting.text', 'meeting.transcription', 'instructions.fixed'] });
+    expect(on.consent).toMatchObject({ assistants: ['meeting-actions'], kinds: ['meeting.text', 'meeting.transcription', 'instructions.fixed', 'meeting.date'] });
     expect(on.consent!.dataSent).toEqual([
       'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez',
+      'la date de la réunion choisie, sinon la date du jour',
       FIXED_LABEL,
       'un court message fixe lors du test de connexion',
     ]);
@@ -150,7 +151,7 @@ describe('providers.enable reçoit assistants (D6, T3)', () => {
     const w = await solo();
     const c = await w.ready();
     const on = await w.app.call('providers.enable', { id: c.id, rev: c.rev, consent: true, assistants: ['administration', 'meeting-actions', 'administration'] });
-    expect(on.consent).toMatchObject({ assistants: ['administration', 'meeting-actions'], kinds: ['meeting.text', 'meeting.transcription', 'instructions.fixed', 'methods.published'] });
+    expect(on.consent).toMatchObject({ assistants: ['administration', 'meeting-actions'], kinds: ['meeting.text', 'meeting.transcription', 'instructions.fixed', 'methods.published', 'meeting.date'] });
     expect((await runOnce(w, c.id)).run.outcome).toBe('proposed');
   });
 

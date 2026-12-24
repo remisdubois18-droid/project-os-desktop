@@ -316,7 +316,8 @@ export function httpError(status: number, bodyText: string): AssistantError {
   const shown = detail ? ` Message du fournisseur (montré à l’envoi seulement, non conservé) : « ${detail} ».` : '';
   const notKept = detail ? ' Message du fournisseur non conservé (il peut reprendre le texte envoyé).' : '';
   const make = (kind: AssistantErrorKind, fixed: string) => new AssistantError(kind, `${fixed}${motive}${shown}`, status, `${fixed}${motive}${notKept}`);
-  if (status === 401 || status === 403) return make('auth', `Accès refusé par le fournisseur (${status}) : vérifiez la clé enregistrée.`);
+  // Gemini rend une clé invalide en 400 : le motif publié suffit à la reconnaître.
+  if (status === 401 || status === 403 || (status === 400 && reason === KNOWN_PROVIDER_CODES.API_KEY_INVALID)) return make('auth', `Accès refusé par le fournisseur (${status}) : vérifiez la clé enregistrée.`);
   if (status === 404) return make('not_found', 'Point d’accès ou modèle introuvable (404) : vérifiez l’adresse et le modèle.');
   if (status === 429) return make('rate_limit', 'Limite d’utilisation atteinte (429) : réessayez plus tard ou vérifiez votre offre auprès du fournisseur.');
   if (status === 413) return make('too_large', 'Requête trop volumineuse pour le fournisseur (413) : réduisez le texte envoyé.');

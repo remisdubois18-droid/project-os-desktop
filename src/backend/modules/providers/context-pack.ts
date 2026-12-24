@@ -22,6 +22,8 @@ export interface PackItem {
   phase?: string | null;
   /** Dates de rôle (échéance…) : rôle et valeur. */
   dates?: readonly { role: string; value: string }[];
+  /** Compté « en retard » par l'application (`contexts/item-dates.ts`). */
+  late?: boolean;
 }
 
 export interface PackType {
@@ -32,6 +34,8 @@ export interface PackType {
 
 export interface PackInput {
   project: { name: string; phase: string | null };
+  /** Jour local du poste (AAAA-MM-JJ), écrit avant les données ; absent : aucune date du jour (vérification d'une connexion). */
+  today?: string;
   types: readonly PackType[];
   question: string;
   /**
@@ -127,6 +131,7 @@ export function buildContextPack(input: PackInput): ContextPack {
           if (it.state) parts.push(`état : ${clean(it.state)}`);
           if (it.phase) parts.push(`étape : ${clean(it.phase)}`);
           for (const d of it.dates ?? []) parts.push(`${clean(d.role, 80)} : ${clean(d.value, 40)}`);
+          if (it.late) parts.push('en retard');
           return { ref, itemId: it.id, typeKey: t.key, line: parts.join(' | ') };
         })
         .sort((a, b) => COLLATOR.compare(a.ref, b.ref));
@@ -135,7 +140,7 @@ export function buildContextPack(input: PackInput): ContextPack {
 
   const past = historyLines(input.history ?? [], clean);
   const pastBlock = past.length ? [`<echanges-${token}>`, ...past, `</echanges-${token}>`] : [];
-  const head = [...instructions, ...(input.proposals ?? []).map((l) => neutralize(l, token, 4000)), ...(past.length ? [HISTORY_INSTRUCTION] : []), `Projet : ${clean(input.project.name)}${input.project.phase ? ` | étape en cours : ${clean(input.project.phase)}` : ''}`];
+  const head = [...instructions, ...(input.proposals ?? []).map((l) => neutralize(l, token, 4000)), ...(past.length ? [HISTORY_INSTRUCTION] : []), ...(input.today ? [`Date du jour : ${input.today}`] : []), `Projet : ${clean(input.project.name)}${input.project.phase ? ` | étape en cours : ${clean(input.project.phase)}` : ''}`];
   const question = flatten(input.question).split(token).join('').trim();
   const render = (kept: typeof readable, partial: boolean) =>
     [

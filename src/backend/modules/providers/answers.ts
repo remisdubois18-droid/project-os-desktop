@@ -6,7 +6,7 @@ import type { AskAnswer, ProviderAnswer } from '../../../core/contracts/api/prov
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import type { AskAssistantKind, AskTaskKey } from '../../../core/providers';
-import { parseJson } from '../../util/json';
+import { parseJson, readJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ContextRead } from './contexts/types';
 
@@ -43,12 +43,16 @@ interface AnswerRow {
   sources: string;
   warnings: string;
   at: string;
+  /** Changements proposés, lus de la trace de l'envoi ; `NULL` si elle manque. */
+  proposal_ids: string | null;
 }
 
 interface StoredSources {
   sources: AskAnswer['sources'];
   notices: string[];
 }
+
+const strings = (list: unknown): string[] => (Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []);
 
 export class AnswerStore {
   constructor(
@@ -81,15 +85,15 @@ export class AnswerStore {
 
   /** Réponses gardées sur ce poste, non effacées, de la plus récente à la plus ancienne. */
   async list(filter: { projectId?: string | undefined }): Promise<ProviderAnswer[]> {
-    const where = ['deleted_at IS NULL'];
+    const where = ['a.deleted_at IS NULL'];
     const args: unknown[] = [];
     if (filter.projectId) {
-      where.push('scope_project_id = ?');
+      where.push('a.scope_project_id = ?');
       args.push(filter.projectId);
     }
     const rows = this.session.db.all<AnswerRow>(
-      `SELECT id, run_id, scope_project_id, assistant, task, question, answer, sources, warnings, at
-       FROM provider_answers WHERE ${where.join(' AND ')} ORDER BY at DESC, rowid DESC`,
+      `SELECT a.id, a.run_id, a.scope_project_id, a.assistant, a.task, a.question, a.answer, a.sources, a.warnings, a.at, r.proposal_ids
+       FROM provider_answers a LEFT JOIN provider_runs r ON r.id = a.run_id WHERE ${where.join(' AND ')} ORDER BY a.at DESC, a.rowid DESC`,
       ...args,
     );
     // Présence de chaque projet, mémorisée le temps de cet appel seulement.
@@ -126,16 +130,17 @@ export class AnswerStore {
 
   #view(row: AnswerRow, readable: boolean): ProviderAnswer {
     const base = { id: row.id, runId: row.run_id, projectId: row.scope_project_id, assistant: row.assistant as AskAssistantKind, task: row.task as AskTaskKey, at: row.at };
-    if (!readable) return { ...base, masked: true, maskedReason: ANSWER_MASKED, question: null, answer: null, warnings: [] };
+    if (!readable) return { ...base, masked: true, maskedReason: ANSWER_MASKED, question: null, answer: null, warnings: [], proposalIds: [] };
     const stored = parseJson<Partial<StoredSources>>(row.sources, {});
-    const warnings = parseJson<unknown>(row.warnings, []);
     return {
       ...base,
       masked: false,
       maskedReason: null,
       question: row.question,
       answer: { text: row.answer, sources: Array.isArray(stored.sources) ? stored.sources : [], notices: Array.isArray(stored.notices) ? stored.notices : [] },
-      warnings: Array.isArray(warnings) ? warnings.filter((w): w is string => typeof w === 'string') : [],
+      warnings: strings(parseJson<unknown>(row.warnings, [])),
+      // Une trace absente ou illisible ne retire que les changements proposés, jamais les réponses.
+      proposalIds: strings(readJson(row.proposal_ids ?? '[]')),
     };
   }
 }

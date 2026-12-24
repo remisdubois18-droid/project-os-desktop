@@ -32,7 +32,7 @@ const SENT: SentCandidate[] = [
   { id: 'id-a', ref: 'A-1', typeKey: 'action' },
 ];
 const context = (over: Partial<Parameters<typeof buildFillContext>[0]> = {}) =>
-  buildFillContext({ ref: 'T-1', typeLabel: 'Tâche', title: 'Écrire le courrier', stateLabel: null, fieldLabel: 'Élément du carnet', fieldType: 'reference', current: null, instruction: null, token: TOKEN, candidates: [{ ref: 'H-12', title: 'Refonte de l’accueil' }, { ref: 'H-13', title: 'Annuaire' }], ...over });
+  buildFillContext({ ref: 'T-1', typeLabel: 'Tâche', title: 'Écrire le courrier', stateLabel: null, fieldLabel: 'Élément du carnet', fieldType: 'reference', current: null, instruction: null, today: '2026-12-24', token: TOKEN, candidates: [{ ref: 'H-12', title: 'Refonte de l’accueil' }, { ref: 'H-13', title: 'Annuaire' }], ...over });
 
 describe('types remplissables', () => {
   it('tous les types de champ, « référence » comprise, avec une consigne de forme chacun', () => {
@@ -65,7 +65,7 @@ describe('texte de la demande d’un champ « référence »', () => {
     expect(context({ currentRef: 'H-13' }).data).toContain('Valeur actuelle du champ : [H-13]');
     expect(context({ current: FILL_CURRENT_OUTSIDE }).data).toContain(`Valeur actuelle du champ : ${FILL_CURRENT_OUTSIDE}`);
     expect(context().data).toContain('Valeur actuelle du champ : (vide)');
-    const text = buildFillContext({ ref: 'A-1', typeLabel: 'Action', title: 'T', stateLabel: null, fieldLabel: 'Résumé', fieldType: 'text', current: null, instruction: null, token: TOKEN });
+    const text = buildFillContext({ ref: 'A-1', typeLabel: 'Action', title: 'T', stateLabel: null, fieldLabel: 'Résumé', fieldType: 'text', current: null, instruction: null, today: '2026-12-24', token: TOKEN });
     expect(text.data).not.toContain(FILL_LIST_HEADING);
     expect(text.candidates).toEqual([]);
   });

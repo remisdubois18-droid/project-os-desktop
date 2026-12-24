@@ -54,8 +54,29 @@ describe('clé API en une étape', () => {
   it('nouvelle clé refusée : l’ancienne reste en place et sert encore', async () => {
     const { app } = await workspace();
     const r = await app.call('providers.connectKey', { providerId: 'openai', key: KEY, baseUrl: server.base.openai });
-    await expect(app.call('providers.connectKey', { providerId: 'openai', key: 'cle-factice-mauvaise' })).rejects.toThrow('Accès refusé');
+    await expect(app.call('providers.connectKey', { providerId: 'openai', key: 'cle-factice-mauvaise' })).rejects.toThrow(/^Cette clé a été refusée\. L’ancienne clé reste en service\.$/);
     expect((await app.call('providers.test', { id: r.config.id })).ok).toBe(true);
+  });
+
+  it('première clé refusée deux fois : aucune « ancienne clé » n’est annoncée en service', async () => {
+    const { app } = await workspace();
+    for (const key of ['cle-factice-mauvaise', 'cle-factice-mauvaise-2']) {
+      await expect(app.call('providers.connectKey', { providerId: 'openai', key, baseUrl: server.base.openai })).rejects.toThrow(/^Cette clé a été refusée\.$/);
+    }
+  });
+
+  it('service en panne pendant le changement de clé : la cause est dite, l’ancienne clé reste en service', async () => {
+    const { app } = await workspace();
+    const r = await app.call('providers.connectKey', { providerId: 'openai', key: KEY, baseUrl: server.base.openai });
+    server.set({ mode: 'models-unavailable' });
+    const failed = app.call('providers.connectKey', { providerId: 'openai', key: KEY });
+    await expect(failed).rejects.toThrow(/introuvable \(404\)/);
+    await expect(failed).rejects.toThrow(/L’ancienne clé reste en service\.$/);
+    server.set({ mode: 'ok' });
+    expect((await app.call('providers.test', { id: r.config.id })).ok).toBe(true);
+    const traces = JSON.stringify(await app.call('history.list', {}));
+    expect(traces).toContain('Nouvelle clé de « OpenAI » non vérifiée : l’ancienne est gardée');
+    expect(traces).not.toContain('Nouvelle clé de « OpenAI » refusée');
   });
 
   it('changer de modèle : essai refait, accord à redonner', async () => {

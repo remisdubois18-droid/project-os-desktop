@@ -275,6 +275,21 @@ describe('transport borné unique (CH-36) et masquage des secrets (C3)', () => {
     expect(out).toContain('Incorrect API key provided');
     expect(scrubSecrets('Le fichier « suivi-partage-equipe-projet-2026.csv » est verrouillé.', ['motdepasse'])).toBe('Le fichier « suivi-partage-equipe-projet-2026.csv » est verrouillé.');
   });
+
+  it('mot permis (nom du modèle) : seul ce mot exact reste lisible, un secret connu est toujours masqué', async () => {
+    const { scrubSecrets } = await import('../../src/core/providers');
+    const model = 'claude-opus-simule-20261101';
+    const opts = { keyLike: true, allow: [model, 'org/modele-long-de-l-essai:gratuit'] };
+    expect(scrubSecrets(`Modèle ${model}. Aussi « ${model} ».`, ['autre-cle-0042'], opts)).toBe(`Modèle ${model}. Aussi « ${model} ».`);
+    expect(scrubSecrets('org/modele-long-de-l-essai:gratuit indisponible', ['autre-cle-0042'], opts)).toBe('org/modele-long-de-l-essai:gratuit indisponible');
+    // Un mot qui contient le nom sans lui être égal, ou une autre suite longue : masqués.
+    for (const w of [`${model}-AbCdEfGh1234`, `x${model}`, 'AbCdEfGhIjKlMnOpQrStUvWx']) expect(scrubSecrets(`voir ${w} ici`, ['autre-cle-0042'], opts), w).toBe('voir •••• ici');
+    // Un nom court permis ne découpe pas une clé.
+    expect(scrubSecrets('voir AbCdEfGhIjKlMnOpQrStUvWx ici', [], { keyLike: true, allow: ['a', 'Gh', ''] })).toBe('voir •••• ici');
+    // Le secret, ou un mot permis qui en porte un fragment, reste masqué.
+    expect(scrubSecrets(`Modèle ${model}`, [model], opts)).toBe('Modèle ••••');
+    expect(scrubSecrets(`Modèle ${model}`, ['cle-simule-20261101-xyz'], opts)).toBe('Modèle ••••');
+  });
 });
 
 describe('relance 2', () => {

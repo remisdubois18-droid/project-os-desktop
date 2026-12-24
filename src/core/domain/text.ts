@@ -34,6 +34,11 @@ export function normalizeLabel(value: string): string {
     .trim();
 }
 
+/** Raisons réunies en une phrase (« a ; b. ») : celle qui finit par un point ne le garde qu'à la fin. */
+export function joinReasons(reasons: readonly string[]): string {
+  return reasons.map((r, i) => (i < reasons.length - 1 ? r.trim().replace(/(?<!\.)\.$/, '') : r.trim())).join(' ; ');
+}
+
 /**
  * Accord d'un nombre pour les textes rendus par le noyau (U-8, LIV-20261005-1430-R) : « 1 projet », « 3 projets » ;
  * `zero` (facultatif) pour 0. Même règle que `plural()` de l'interface (`src/renderer/components/text.ts`, que le

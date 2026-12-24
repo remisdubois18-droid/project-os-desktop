@@ -57,6 +57,11 @@ export interface KnownData {
   people: readonly (readonly string[])[];
   /** Montants connus du projet (valeurs des champs de montant). */
   amounts: readonly number[];
+  /**
+   * Noms reconnus **entiers seulement**, jamais par un de leurs mots : participants et intervenants des réunions, qui peuvent être
+   * une équipe (« Équipe technique »). Un nom d'un seul mot n'est reconnu qu'écrit avec une majuscule.
+   */
+  wholeNames?: readonly string[];
 }
 
 export const NO_KNOWN_DATA: KnownData = { people: [], amounts: [] };
@@ -620,9 +625,10 @@ export function civilityNames(text: string): string[] {
 /**
  * Noms connus dans un texte. Les groupes à partir de `discoveredFrom` sont des noms pris après une civilité (D-344) :
  * jamais reconnus en minuscules seulement, et chacun de leurs mots (parties d'un mot composé comprises) est cherché seul
- * avec une capitale initiale.
+ * avec une capitale initiale. `whole` : noms reconnus entiers seulement (`KnownData.wholeNames`) ; le même nom d'une personne
+ * connue l'emporte.
  */
-function personHits(text: string, people: KnownData['people'], discoveredFrom = people.length): Hit[] {
+function personHits(text: string, people: KnownData['people'], discoveredFrom = people.length, whole: readonly string[] = []): Hit[] {
   interface Candidate {
     words: string[];
     group: number;
@@ -632,6 +638,17 @@ function personHits(text: string, people: KnownData['people'], discoveredFrom = 
   }
   /** Nombre de mots → mots triés (un nom et ses permutations) → noms connus, dans l'ordre de la liste. */
   const bySize = new Map<number, Map<string, Candidate[]>>();
+  const addWhole = (words: string[], candidate: Omit<Candidate, 'words'>) => {
+    const sized = bySize.get(words.length) ?? new Map<string, Candidate[]>();
+    const sorted = [...words].sort().join(' ');
+    sized.set(sorted, [...(sized.get(sorted) ?? []), { words, ...candidate }]);
+    bySize.set(words.length, sized);
+  };
+  const wordsOf = (name: string): string[] | null => {
+    const key = normalizeLabel(name);
+    const words = key ? key.split(' ') : [];
+    return key.replace(/ /g, '').length < NAME_MIN_CHARS || words.length > NAME_MAX_WORDS ? null : words;
+  };
   /** Nom seul : nombre de mots → mots dans l'ordre écrit. */
   const surnames = new Map<number, Set<string>>();
   /** Mot seul d'un nom pris après une civilité (D-344) : nombre de mots → mots ; reconnu seulement écrit avec une capitale initiale. */
@@ -639,14 +656,10 @@ function personHits(text: string, people: KnownData['people'], discoveredFrom = 
   people.forEach((group, index) => {
     const original = (group[0] ?? '').trim();
     for (const name of group) {
-      const key = normalizeLabel(name);
-      const words = key ? key.split(' ') : [];
-      if (key.replace(/ /g, '').length < NAME_MIN_CHARS || words.length > NAME_MAX_WORDS) continue;
-      const sized = bySize.get(words.length) ?? new Map<string, Candidate[]>();
-      const sorted = [...words].sort().join(' ');
+      const words = wordsOf(name);
+      if (!words) continue;
       const discovered = index >= discoveredFrom;
-      sized.set(sorted, [...(sized.get(sorted) ?? []), { words, group: index, original: original || name.trim(), capital: discovered }]);
-      bySize.set(words.length, sized);
+      addWhole(words, { group: index, original: original || name.trim(), capital: discovered });
       if (discovered) {
         for (const word of new Set(name.split(/[\s'’-]+/u))) {
           const folded = normalizeLabel(word);
@@ -671,6 +684,10 @@ function personHits(text: string, people: KnownData['people'], discoveredFrom = 
         surnames.set(n, (surnames.get(n) ?? new Set<string>()).add(folded));
       }
     }
+  });
+  whole.forEach((name, i) => {
+    const words = wordsOf(name);
+    if (words) addWhole(words, { group: people.length + i, original: name.trim(), capital: words.length === 1 });
   });
   if (bySize.size === 0) return [];
   /** Le nom le plus long d'abord ; à longueur égale, le nom entier avant le nom de famille seul. */
@@ -863,7 +880,7 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
   const from = options.from ?? 0;
   // Noms annoncés par une civilité (D-344) : après la liste, pour qu'un nom de la liste garde l'étiquette de sa personne.
   const people = [...known.people, ...civilityNames(text).map((name) => [name])];
-  const hits = [...patterns, ...personHits(text, people, known.people.length)]
+  const hits = [...patterns, ...personHits(text, people, known.people.length, known.wholeNames)]
     .filter((h) => h.start >= from)
     .flatMap((h) => outsideGuards(text, h, guarded, guardEnds))
     .sort((a, b) => a.start - b.start || b.end - a.end);
@@ -1151,7 +1168,13 @@ const NOUNS: Readonly<Record<MaskKind, [string, string]>> = {
 
 export const MASK_NOTICE_KEPT_HERE = 'La correspondance entre les étiquettes et les vraies valeurs reste dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée ni enregistrée. La réponse est retraduite sur ce poste.';
 export const MASK_NOTICE_LIMIT =
-  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, votre nom, champs « personne » du projet) et les noms annoncés par une civilité (« M. Dupont »), écrits en entier ou par un seul de leurs mots de quatre lettres et plus (quelle que soit leur casse — un mot courant peut donc être masqué), les adresses de courriel, les téléphones, les montants, les IBAN, les adresses postales de forme courante, les numéros de sécurité sociale, les plaques d’immatriculation, les numéros de poste, les dates de naissance annoncées (« né le … »), les mentions de santé courantes (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de passe ou clés annoncés (« mot de passe : … ») ; un nom inconnu sans civilité ou mal orthographié part tel quel : relisez le texte exact ci-dessous avant de confirmer.';
+  'Sont reconnus les noms que ce poste connaît : liste des personnes, votre nom, champs « personne » du projet. Les noms annoncés par une civilité (« M. Dupont ») le sont aussi. ' +
+  'Ils sont remplacés, écrits en entier ou par un seul de leurs mots de quatre lettres et plus, prénom ou nom. Un mot courant égal à un nom peut donc être remplacé. ' +
+  'Les participants et les intervenants des réunions sont remplacés par leur nom entier seulement. ' +
+  'Sont aussi reconnus : adresses de courriel, téléphones, montants, IBAN et adresses postales de forme courante. ' +
+  'S’y ajoutent les numéros de sécurité sociale, les plaques d’immatriculation, les numéros de poste et les dates de naissance annoncées (« né le … »). ' +
+  'Les mentions de santé courantes (« arrêt maladie », « handicap »…) et les mots de passe ou clés annoncés (« mot de passe : … ») sont remplacés aussi. ' +
+  'Un nom inconnu sans civilité, ou mal orthographié, part tel quel : relisez le texte exact ci-dessous avant de confirmer.';
 
 /** Mentions de l'aperçu : ce qui a été remplacé (nombres seulement, jamais une valeur). */
 export function maskNotices(mask: Pick<TextMask, 'counts'>): string[] {

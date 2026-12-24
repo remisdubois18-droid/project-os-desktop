@@ -785,6 +785,8 @@ export const meetingsParams = {
   'meetings.removeFollowing': z.strictObject({ meetingId: idSchema }),
   /** D-566 : suites de toutes les réunions du projet. */
   'meetings.followUps': z.strictObject({ projectId: idSchema }),
+  /** Noms écrits dans les réunions du projet, tels que saisis : participants et intervenants, réunions à la corbeille comprises. */
+  'meetings.names': z.strictObject({ projectId: idSchema }),
   'meetings.moveAgendaPoint': z.strictObject({ id: idSchema, direction: z.enum(['up', 'down']) }),
   'meetings.removeAgendaPoint': z.strictObject({ id: idSchema }),
 
@@ -989,6 +991,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.updateFollowing': { updated: number };
   'meetings.removeFollowing': { removed: number; kept: number };
   'meetings.followUps': MeetingFollowUp[];
+  'meetings.names': string[];
   'meetings.moveAgendaPoint': AgendaPoint[];
   'meetings.removeAgendaPoint': null;
   'meetings.addParticipant': Participant;

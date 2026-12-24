@@ -25,7 +25,7 @@ import { PosError } from '../contracts/errors';
 import { askTask, ASK_TASKS } from './ask';
 
 /** Genres de données de cette version, à clé stable (jamais réutilisée). */
-export const DATA_KINDS = ['meeting.text', 'meeting.transcription', 'instructions.fixed', 'project.summary', 'project.items', 'methods.published', 'portfolio.projects', 'portfolio.found'] as const;
+export const DATA_KINDS = ['meeting.text', 'meeting.transcription', 'instructions.fixed', 'project.summary', 'project.items', 'methods.published', 'portfolio.projects', 'portfolio.found', 'meeting.date'] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
 
 /** Libellés lisibles des genres (retouchables sans nouvel accord : le sens reste celui de la clé). */
@@ -37,9 +37,10 @@ export const DATA_KIND_LABELS: Readonly<Record<DataKind, string>> = {
   'project.items': 'les éléments des types choisis à l’envoi : référence, type, titre, état, étape et dates',
   'methods.published': 'les versions publiées des méthodes de l’Espace de travail (types, champs, états, étapes)',
   'portfolio.projects':
-    'pour chaque projet en cours : nom, code, programme, direction, étape, avancement, prochain jalon, nombre de dépendances en conflit, éléments en retard, bloqués, décisions en attente et risques les plus élevés (référence et titre), dépassement de budget (sans montant)',
+    'pour chaque projet en cours : nom, code, programme, direction, étape, avancement, prochain jalon, nombre de dépendances en conflit et de risques ouverts, éléments en retard, bloqués, décisions en attente et risques les plus élevés (nombre, référence, titre et date prévue ou limite), dépassement de budget (sans montant)',
   'portfolio.found':
     'les éléments de vos projets trouvés pour votre question : projet, référence, type, titre, état et dates (pour un commentaire, une case, un document ou une pièce jointe : l’élément qui le porte, ou le titre du document et le nom du fichier)',
+  'meeting.date': 'la date de la réunion choisie',
 };
 
 /**
@@ -53,6 +54,8 @@ export const LEGACY_CONSENT_LABELS: Readonly<Record<string, readonly DataKind[]>
   // Libellé depuis 11fc8be1 : texte saisi ou collé, ou transcription choisie.
   'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez': Object.freeze(['meeting.text', 'meeting.transcription'] as const),
   'des consignes fixes (ci-dessous), sans aucune autre donnée du projet': Object.freeze(['instructions.fixed'] as const),
+  // Date jointe au compte rendu (ajoutée le 2026-12-24) : un accord qui ne porte pas ce libellé ne la couvre pas.
+  'la date de la réunion choisie, sinon la date du jour': Object.freeze(['meeting.date'] as const),
 });
 
 /** Assistant nommé par un accord ancien qui ne porte pas de liste d'assistants. */
@@ -128,13 +131,13 @@ export function consentCovers(consent: StoredConsent | null | undefined, assista
 export const CONSENT_ASSISTANTS: readonly string[] = Object.freeze([...new Set(ASK_TASKS.map((t) => t.assistant))]);
 
 /**
- * Genres qu'un accord donné pour cet assistant accepte (`providers.enable`, T3) : genres de toutes ses tâches et de
- * toutes leurs sources, dans l'ordre de `DATA_KINDS`. `null` pour un assistant inconnu de cette version.
+ * Genres qu'un accord donné pour cet assistant accepte (`providers.enable`, T3) : genres de toutes ses tâches (facultatifs
+ * compris) et de toutes leurs sources, dans l'ordre de `DATA_KINDS`. `null` pour un assistant inconnu de cette version.
  */
 export function assistantConsentKinds(assistant: string): DataKind[] | null {
   const tasks = ASK_TASKS.filter((t) => t.assistant === assistant);
   if (!tasks.length) return null;
-  const kinds = new Set<string>(tasks.flatMap((t) => [...t.kinds, ...Object.values(t.sources ?? {}).flat()]));
+  const kinds = new Set<string>(tasks.flatMap((t) => [...t.kinds, ...(t.optional ?? []), ...Object.values(t.sources ?? {}).flat()]));
   return DATA_KINDS.filter((k) => kinds.has(k));
 }
 

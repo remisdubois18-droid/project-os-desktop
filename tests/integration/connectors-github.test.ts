@@ -62,7 +62,7 @@ describe('descripteur et catalogue fournis', () => {
     const entry = CONNECTOR_CATALOG.find((e) => e.descriptor?.id === 'github-repo-issues')!;
     expect(entry).toMatchObject({ id: 'github', status: 'simulated', transport: 'network', evidence: 'tests/integration/connectors-github.test.ts', descriptor: { id: 'github-repo-issues', version: 1 } });
     expect(connectorActivatable('github')).toBe(true);
-    expect(connectorStatusLabel(entry)).toBe('testé sur serveur simulé');
+    expect(connectorStatusLabel(entry)).toBe('à essayer avec votre compte');
     expect(availableDescriptors(null).map((a) => [a.descriptor.id, a.entryId, a.activatable])).toContainEqual(['github-repo-issues', 'github', true]);
     // C2 : l'entrée combinée garde son identifiant et son état.
     expect(CONNECTOR_CATALOG.find((e) => e.id === 'github-gitlab')).toMatchObject({ status: 'designed' });

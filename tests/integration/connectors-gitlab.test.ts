@@ -48,7 +48,7 @@ describe('descripteur et catalogue fournis', () => {
     const entry = CONNECTOR_CATALOG.find((e) => e.descriptor?.id === 'gitlab-project-issues')!;
     expect(entry).toMatchObject({ id: 'gitlab', status: 'simulated', descriptor: { id: 'gitlab-project-issues', version: 1 } });
     expect(connectorActivatable('gitlab')).toBe(true);
-    expect(connectorStatusLabel(entry)).toBe('testé sur serveur simulé');
+    expect(connectorStatusLabel(entry)).toBe('à essayer avec votre compte');
     expect(availableDescriptors(null).map((a) => [a.descriptor.id, a.entryId, a.activatable])).toContainEqual(['gitlab-project-issues', 'gitlab', true]);
   });
 

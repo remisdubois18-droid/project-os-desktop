@@ -9,3 +9,4 @@ export * from './signature';
 export * from './panel';
 export * from './sensitive';
 export * from './platform';
+export * from './blocked';

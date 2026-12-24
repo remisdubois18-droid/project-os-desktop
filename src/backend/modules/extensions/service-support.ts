@@ -57,9 +57,13 @@ export interface GrantRow {
   hosts: string | null;
   schedule: string | null;
   granted_by_id: string | null;
-  /** Nœud du poste qui a donné l'accord (EC-46) ; `NULL` : accord de l'espace. */
+  /** Poste où l'accord a été donné (`station.ts`) : il ne vaut que là. `NULL` : enregistré avant que le poste ne soit noté, sans effet. */
   node: string | null;
 }
+
+/** Même accord : permission, portée, hôtes et intervalle identiques. */
+export const sameGrant = (a: Pick<GrantRow, 'permission' | 'scope' | 'hosts' | 'schedule'>, b: Pick<GrantRow, 'permission' | 'scope' | 'hosts' | 'schedule'>): boolean =>
+  a.permission === b.permission && a.scope === b.scope && a.hosts === b.hosts && a.schedule === b.schedule;
 
 export interface RunRow {
   id: string;
@@ -74,7 +78,7 @@ export interface RunRow {
   refused: number;
   isolation: string | null;
   trigger: 'manual' | 'schedule' | 'panel';
-  /** Nœud du poste au lancement (MC10-N-2, migration `extensions.0006_station_data`) ; NULL hors inscription. */
+  /** Poste de l'exécution (`station.ts`) ; NULL : enregistrée avant que le poste ne soit noté. */
   node?: string | null;
 }
 

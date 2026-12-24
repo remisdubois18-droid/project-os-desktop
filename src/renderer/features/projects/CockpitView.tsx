@@ -36,6 +36,7 @@ import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
 import type { BoardMarks } from '../../../core/domain/work-due';
 import { typesWithTrait } from '../../../core/domain/method-model';
+import { joinReasons } from '../../../core/domain/text';
 import { useQuery } from '../../api/hooks';
 import { useCockpitMeetings } from '../../api/meeting-hours';
 import { MeetingTime } from '../../components/MeetingTime';
@@ -644,7 +645,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
                 <button type="button" className="link-button" onClick={() => ctx.openItem(w.id)}>
                   <span className="ref">{w.ref}</span> {w.title}
                 </button>
-                <span className="small muted">{w.messages.join(' ; ')}</span>
+                <span className="small muted">{joinReasons(w.messages)}</span>
               </li>
             ))}
           </ul>
@@ -660,7 +661,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             {pending.data.slice(0, 6).map((p) => (
               <li key={p.id} className="cockpit-entry">
                 <span>
-                  {p.kind === 'update' ? 'Modification de ' : p.kind === 'transition' ? 'Changement d’état de ' : ''}
+                  {p.kind === 'update' ? 'Modification de ' : p.kind === 'transition' ? 'Changement de statut de ' : ''}
                   {p.payload.title}
                 </span>
                 <span className="small muted">
