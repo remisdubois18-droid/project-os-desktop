@@ -81,7 +81,7 @@ export const peopleParams = {
    */
   'people.rename': z.strictObject({ id: idSchema, name }),
   /**
-   * Retire la personne et ses alias de la liste ; aucun élément, aucune capacité, aucun jour de travail n'est touché. Refusé tant qu'un
+   * Retire la personne et ses alias de la liste, avec son taux et sa capacité ; aucun élément, aucun jour de travail n'est touché. Refusé tant qu'un
    * champ « personne » d'un élément non supprimé ou d'un projet cite la fiche (D-319).
    */
   'people.remove': z.strictObject({ id: idSchema }),

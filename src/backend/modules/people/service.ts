@@ -25,6 +25,7 @@ import { isPersonName } from '../../../core/team/rights/values';
 import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type PeopleFollow, type PeopleFollowing, type TeamPeople } from '../../../core/people/team';
 import { everyRubricWritable } from '../../../core/domain/project-writable';
 import type { WorkspaceSession } from '../../workspace/session';
+import { removeCard } from './fiches';
 import { readPeople } from './read';
 
 const UNKNOWN_PERSON = 'Cette personne n’est plus dans la liste : rouvrez la liste et recommencez.';
@@ -187,10 +188,11 @@ export class PeopleService implements PeopleFollow {
     return this.s.tx(() => {
       const person = this.person(this.list(), id);
       if (this.team().isMember(id)) throw new PosError('VALIDATION', `« ${person.name} » est la fiche d’un membre de l’équipe : elle reste dans la liste.`);
-      // D-319 : une fiche citée par un champ « personne » reste dans la liste.
-      const used = this.names().usage(person.name);
-      // D-328 : rôles de projet, cases de liste de contrôle et boutons comptent aussi.
-      const elsewhere = this.holders().map((h) => ({ what: h.what, n: h.usage(person.name) })).filter((x) => x.n > 0);
+      // D-319 : une fiche citée par un champ « personne » reste dans la liste ; un projet qui n'a pas suivi la cite sous une autre écriture.
+      const names = [person.name, ...person.aliases.map((a) => a.name)];
+      const used = names.map((n) => this.names().usage(n)).reduce((a, b) => ({ items: a.items + b.items, projects: a.projects + b.projects }));
+      // D-328 : rôles de projet, cases de liste de contrôle, boutons… comptent aussi.
+      const elsewhere = this.holders().map((h) => ({ what: h.what, n: names.reduce((n, name) => n + h.usage(name), 0) })).filter((x) => x.n > 0);
       if (used.items + used.projects > 0 || elsewhere.length > 0) {
         const parts = [
           used.items ? `${used.items} élément${used.items > 1 ? 's' : ''}` : '',
@@ -200,8 +202,7 @@ export class PeopleService implements PeopleFollow {
         const where = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}` : parts[0]!;
         throw new PosError('VALIDATION', `« ${person.name} » est citée dans ${where} : choisissez d’abord une autre personne à ces endroits, ou fusionnez cette fiche avec une autre.`, used);
       }
-      this.s.db.run('DELETE FROM people_aliases WHERE person_id = ?', id);
-      this.s.db.run('DELETE FROM people WHERE id = ?', id);
+      removeCard(this.s, id);
       return this.list();
     });
   }
