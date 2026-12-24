@@ -177,6 +177,8 @@ const READERS = [
   'src/renderer/features/projects/views/use-automations.ts',
   // T11c : l'ouverture lit les modèles de carte (`board.getTemplates`) pour créer la carte d'une répétition (`runTemplateCard`).
   'src/renderer/features/projects/views/use-open-repeats.ts',
+  // D-535 : régler une répétition ou un bouton demande le droit sur le type de carte que son modèle crée.
+  'src/core/team/rights/judge.ts',
 ];
 const PATTERN = /board\.getTemplates|board\.saveTemplate|board\.archiveTemplate|board\.restoreTemplate|board_card_template/;
 

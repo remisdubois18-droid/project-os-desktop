@@ -7,6 +7,7 @@
  * Une condition signalée « possible » peut malgré tout échouer à l'exécution.
  */
 import type { Condition, FieldDef, Scalar, WorkflowStateDef } from '../contracts/method';
+import { isListField } from '../domain/fields';
 
 export interface ConditionScope {
   /** Libellé du type analysé (messages). */
@@ -57,6 +58,7 @@ function kindOf(field: string, scope: ConditionScope): ValueKind | null {
     case 'boolean':
       return 'boolean';
     case 'multienum':
+    case 'people':
       return 'list';
     default:
       return 'text';
@@ -112,7 +114,7 @@ function emptyConstraints(): FieldConstraints {
 function contradiction(field: string, c: FieldConstraints, scope: ConditionScope): string | null {
   const label = fieldLabel(field, scope);
   const def = scope.fields.find((f) => f.key === field);
-  const isList = def?.type === 'multienum';
+  const isList = !!def && isListField(def);
   const eqValues = c.eq.filter((v) => v !== null);
   const wantsEmpty = c.empty || c.eq.some((v) => v === null);
   if (wantsEmpty && (c.filled || eqValues.length > 0 || c.lower.length > 0 || c.upper.length > 0)) {

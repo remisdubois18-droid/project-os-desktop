@@ -147,6 +147,7 @@ import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 import { type TableDumpLike, PERSON_NAME_COLUMNS, PERSON_NAME_TABLE_COLUMNS, PERSON_NAME_JSON_COLUMNS, jsonPathValues, speakerLabel, PERSON_ID_COLUMN, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, WITHHELD_COLUMNS, fictitiousAddress, pseudonym, numberOf, ID_NAME_BINDINGS, NON_PERSON_LABELS, norm, isIdentityId, tableExists, personFieldValues } from './anonymize-columns';
 import { addressShaped, addressKey, escapeRegExp, columnOnlyWord, NUMERIC, NAME_AFTER, PROTECTED_AFTER, NAME_BEFORE, PROTECTED_BEFORE, AFTER_ESCAPE, multiWord, gapped, foldKey, CASE_UNSAFE, loweredForNames, wordIn, portAt, partOfDateOrAmount, jsonStrings, jsonSegments, SENDER_EXCERPT, NAMED_ADDRESS, NAME_BEFORE_ADDRESS, LOCAL_CHAR, HOST_CHAR, parseStored, eachText, type Span } from './anonymize-text';
+import { isPersonField } from '../../../core/domain/fields';
 
 export interface ExportAnonymizer {
   /** Nombre de numéros attribués (autres comptes, noms orphelins, identifiants de connexion, libellés, adresses sans personne connue). */
@@ -403,7 +404,7 @@ export function buildExportAnonymizer(
     const def = project ? definitionOf.get(`${project.methodKey}@${project.methodVersion}`)?.definition : undefined;
     if (!def) return new Set();
     const fields = typeKey === null ? def.projectFields : (def.objectTypes.find((t) => t.key === typeKey)?.fields ?? []);
-    return new Set(fields.filter((f) => f.type === 'person').map((f) => f.key));
+    return new Set(fields.filter(isPersonField).map((f) => f.key));
   };
   for (const p of data.projects) {
     for (const k of personKeysOf(p.id, null)) for (const v of personFieldValues(p.fields[k])) orphan(v);
@@ -461,7 +462,7 @@ export function buildExportAnonymizer(
   };
   const fieldsOf = (def: MethodDefinition, typeKey: string | null) => (typeKey === null ? def.projectFields : (def.objectTypes.find((t) => t.key === typeKey)?.fields ?? []));
   const personKeysIn = (def: MethodDefinition | undefined, projectId: string, typeKey: string | null): Set<string> =>
-    def ? new Set(fieldsOf(def, typeKey).filter((f) => f.type === 'person').map((f) => f.key)) : personKeysOf(projectId, typeKey);
+    def ? new Set(fieldsOf(def, typeKey).filter(isPersonField).map((f) => f.key)) : personKeysOf(projectId, typeKey);
   for (const e of data.events) {
     if (!e.changes?.some((c) => c.field.startsWith('fields.'))) continue;
     const item = e.entityKind === 'item' ? itemById.get(e.entityId) : undefined;

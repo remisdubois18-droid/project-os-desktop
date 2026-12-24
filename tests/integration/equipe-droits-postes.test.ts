@@ -1,79 +1,28 @@
 /** D-535 entre trois vrais Espaces de travail : ce qu'un poste refuse chez son auteur, les autres le refusent aussi quand cet auteur triche. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { teamScopeKey, type TeamAccess, type TeamAct, type TeamDevice, type TeamProjectScope, type TeamRow, type TeamScope } from '../../src/core/contracts/team';
+import { teamScopeKey, type TeamRow, type TeamScope } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
 import { formatHlc, parseHlc, tick } from '../../src/core/team/hlc';
 import { runDueRepeat, undoDueRun, type DueCall } from '../../src/renderer/features/projects/views/automation-due';
-import { TeamState, type TeamActOp } from '../../src/core/team/acts';
-import type { TeamProfileCells } from '../../src/core/team/profiles';
-import { TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { FIXED_COLUMNS } from '../../src/core/team/rights/tables';
-import { birthFacts, idMark } from '../../src/backend/modules/team/changes/register';
-import { teamLawOf } from '../../src/backend/modules/team/rights/law';
-import { provideTeam } from '../../src/backend/modules/team/rights/port';
+import { birthFacts } from '../../src/backend/modules/team/changes/register';
 import { sha256 } from '../../src/backend/util/hash';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { equipe, fabriquer, idDe, membre, partout, refus, verdicts } from '../helpers/equipe-droits';
 import { hasard } from '../helpers/hasard';
 import { lotOf } from '../helpers/lot-ecran';
-import { creer, echanger, effacer, fermerPostes, lire, memeEtat, modifier, postes, regles, supprimer, suivre, type Envoi, type Poste } from '../helpers/postes';
+import { creer, echanger, effacer, fermerPostes, lire, memeEtat, modifier, regles, supprimer, type Envoi, type Poste } from '../helpers/postes';
 import { context, publishWithOwner, VIEW } from './t11-exec-montage';
 
 afterEach(fermerPostes);
-
-const stateOf = (ops: readonly TeamActOp[]): TeamState =>
-  new TeamState(ops, { teamId: 't', root: ops.find((o) => o.acts[0]?.kind === 'open')!.sha256 }, { device: () => true, seals: () => true });
-/** Aucune signature n'est contrôlée ici : seule la forme compte. */
-const CLE = `${'A'.repeat(43)}=`;
-const membre = (p: Poste): string => p.changes.register.writer()!.memberId;
-const ordinateur = (p: Poste): TeamDevice => ({ id: p.deviceId, memberId: membre(p), label: p.nom, signKey: CLE, exchangeKey: CLE, proof: `${'A'.repeat(86)}==` });
-const personneDe = (p: Poste): string => membre(p);
-const fiche = (p: Poste, admin: boolean, avecFiche = false) => ({ id: membre(p), name: p.nom, personId: avecFiche ? personneDe(p) : null, admin });
-/** Un identifiant que cet ordinateur aurait pu faire. */
-const idDe = (p: Poste): string => `${newId().slice(0, 24)}${idMark(p.deviceId)}`;
-const partout = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(TEAM_RUBRICS.map((r) => [r, right]));
-
-/** Ana ouvre l'équipe et partage un projet ; Bao a ces droits, Cleo tous en Modification. */
-async function equipe(cells: TeamProfileCells, methode: (p: Poste) => Promise<string> = () => Promise.resolve('builtin.simple'), avecFiches = false) {
-  const liste = (await postes('Ana', 'Bao', 'Cleo')) as [Poste, Poste, Poste];
-  const [a, b, c] = liste;
-  for (const p of liste) {
-    provideTeam(p.s, () => ({ state: stateOf(p.changes.teamOps()), memberId: membre(p), deviceId: p.deviceId, stateOf, nextRef: (scope: TeamScope) => ({ deviceId: p.deviceId, seq: (p.changes.received()[teamScopeKey(scope)]?.[p.deviceId] ?? 0) + 1, scope, teamSeen: p.changes.received().team! }) } as never));
-    p.changes.useLaw(teamLawOf(p.s));
-  }
-  a.changes.act([{ kind: 'open', name: 'Équipe', member: fiche(a, true, avecFiches), device: ordinateur(a) }]);
-  a.changes.act([b, c].flatMap((p): TeamAct[] => [{ kind: 'member-add', member: fiche(p, false, avecFiches) }, { kind: 'device-add', device: ordinateur(p) }]));
-  const projet = (await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: await methode(a) })).id;
-  const premiere = await creer(a, projet, 'Écrire le cahier des charges');
-  const scope = a.changes.shareProject(projet) as TeamProjectScope;
-  const donner = (p: Poste, droits: TeamProfileCells | 'none'): void => {
-    const profileId = newId();
-    const access: TeamAccess = droits === 'none' ? { kind: 'none' } : { kind: 'profile', profileId };
-    const recus = a.changes.heads(teamScopeKey(scope))[p.deviceId];
-    const cut = { [teamScopeKey(scope)]: recus ? { [p.deviceId]: recus } : {} };
-    a.changes.act([...(droits === 'none' ? [] : [{ kind: 'profile-set' as const, profile: { id: profileId, name: `Profil ${profileId}`, cells: droits }, cut: {} }]), { kind: 'access-set', project: scope, memberId: membre(p), access, cut }]);
-  };
-  donner(b, cells);
-  donner(c, partout('edit'));
-  suivre([b, c], scope);
-  echanger(liste);
-  return { a, b, c, liste, scope, projet, fiche: premiere.id, donner };
-}
-const refus = (p: Poste): string[] => p.s.db.all<{ reason: string }>("SELECT reason FROM team_ops WHERE state = 'refused' ORDER BY device_id, seq").map((r) => r.reason);
-const verdicts = (p: Poste): unknown[] => p.s.db.all("SELECT scope, device_id, seq, state FROM team_ops WHERE state <> 'waiting' ORDER BY scope, device_id, seq");
-/** Un vrai lot de ce poste, dont les lignes sont remplacées. */
-async function fabriquer(p: Poste, id: string, rows: TeamRow[]): Promise<Envoi> {
-  await modifier(p, id, { title: `Prétexte ${newId()}` });
-  const [lot] = p.envoyer() as [Envoi];
-  return { ...lot, op: { ...lot.op, rows, files: [] }, sha256: sha256(newId()) };
-}
 
 describe('heures notées après un retrait (D-539)', () => {
   it('qui a cité le retrait ne peut plus dire qu’il l’ignorait ; un responsable enlève les heures de qui le tait', async () => {
     const { a, b, c, scope, projet, fiche: id, donner } = await equipe(partout('edit'), async (p) => {
       await p.app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
       return 'exemple.simple_pilotage';
-    }, true);
-    const moi = personneDe(b);
+    }, { avecFiches: true });
+    const moi = membre(b);
     const time: TeamScope = { ...scope, kind: 'time' };
     b.changes.useLaw(regles());
     const noter = (jour: string, n: number): Envoi[] => {
