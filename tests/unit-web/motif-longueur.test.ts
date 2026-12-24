@@ -5,7 +5,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { ProjectFileInspection } from '../../src/core/contracts/project-file';
+import type { ProjectFileInspection } from '../../src/core/contracts/api/projectfile';
 import { MOTIVE_LENGTH, RELAY_LIMITS } from '../../src/core/contracts/project-relay';
 import { judgeMotive } from '../../src/core/domain/project-relay';
 import * as OPEN from '../../src/renderer/features/projectfolder/open-texts';
@@ -22,7 +22,7 @@ describe('longueur du motif : la même à l’écran et dans la règle', () => {
   it('« Reprendre la main », « Reprendre » un fichier, « Ouvrir le projet d’un dossier »', () => {
     const relay = { mode: 'create', offer: null, update: null, alreadyTaken: false, motiveRequired: true } as unknown as ProjectFileInspection['relay'];
     const dialog = renderToStaticMarkup(createElement(MotiveDialog, { mode: { kind: 'motive', projectName: 'École' }, busy: false, error: null, onCancel: () => undefined, onConfirm: () => undefined }));
-    for (const text of [dialog, takeView({ relay } as ProjectFileInspection).motive.label, OPEN.MOTIVE_HINT]) {
+    for (const text of [dialog, takeView({ relay } as unknown as ProjectFileInspection).motive.label, OPEN.MOTIVE_HINT]) {
       expect(text.toLowerCase()).toContain(MOTIVE_LENGTH);
       expect(text).not.toMatch(/\b2 à 500/);
     }
