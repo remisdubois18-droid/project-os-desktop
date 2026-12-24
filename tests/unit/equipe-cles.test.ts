@@ -119,7 +119,7 @@ class Crew {
     const seen = Object.fromEntries([...new Set(this.ops.map((o) => o.deviceId))].filter((d) => d !== deviceId).map((d) => [d, this.ops.filter((o) => o.deviceId === d).length]));
     this.ops.push({ deviceId, seq, sha256: sha256 ?? `${deviceId}-${seq}`, stamp: String((this.clock += 1)).padStart(6, '0'), seen, acts });
   }
-  state = () => new TeamState(this.ops, ROOT, teamProofs(TEAM, () => null));
+  state = () => new TeamState(this.ops, { teamId: TEAM, root: ROOT }, teamProofs(TEAM, () => null));
   ring(name: string): Keyring {
     const ring = new Keyring();
     ring.learn(this.people.get(name)!.identity, this.ops.flatMap((o) => o.acts));
@@ -223,6 +223,23 @@ describe('remises et changements dus', () => {
     crew.write('ana', a);
     crew.write('bo', b);
     expect(new Set(['ana', 'bo', 'dan'].map((n) => crew.current(n, team))).size).toBe(1);
+    expect(crew.current('ana', team)).not.toBeNull();
+    expect([...crew.due('ana'), ...crew.due('bo')]).toEqual([]);
+  });
+  it('deux retraits qui ne se sont pas vus : chaque clé neuve a servi à l’autre personne retirée, il en faut une troisième', () => {
+    const crew = new Crew().join('bo', true).join('cy').join('dan');
+    const before = [...crew.ops];
+    crew.write('ana', [{ kind: 'member-remove', memberId: crew.id('cy'), cut: {} }]);
+    crew.settle('ana');
+    const byAna = crew.ops.splice(before.length);
+    crew.write('bo', [{ kind: 'member-remove', memberId: crew.id('dan'), cut: {} }]);
+    crew.settle('bo');
+    crew.ops.push(...byAna);
+    expect(crew.current('ana', team)).toBeNull();
+    crew.settle('ana');
+    expect(crew.current('bo', team)).toBe(crew.current('ana', team));
+    expect(crew.current('ana', team)).not.toBeNull();
+    expect([crew.current('cy', team), crew.current('dan', team)]).toEqual([null, null]);
     expect([...crew.due('ana'), ...crew.due('bo')]).toEqual([]);
   });
   it('un ordinateur retiré ne remet plus rien', () => {

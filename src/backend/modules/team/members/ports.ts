@@ -7,10 +7,10 @@
  * 2. `renewal.pass(transport, signal)` avant tout envoi : une base restaurée prend une identité neuve ;
  * 3. envoi et réception des lots ; chaque lot de la portée « équipe » reçu passe par `membership.verify`, puis `membership.receive` dans la
  *    transaction qui le garde ;
- * 4. `membership.settle()`, puis `entrance.pass(transport, signal)`, puis un envoi s'il reste des lots.
+ * 4. `membership.settle(heads)`, puis `entrance.pass(transport, signal)`, puis un envoi s'il reste des lots.
  */
 import { PosError } from '../../../../core/contracts/errors';
-import type { TeamAct, TeamHead, TeamSeen, TeamTransport } from '../../../../core/contracts/team';
+import type { TeamAct, TeamHead, TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { DeviceIdentity } from '../keys/identity';
@@ -27,8 +27,6 @@ export interface TeamLog {
   draft(): Pick<TeamActOp, 'seq' | 'stamp' | 'seen'>;
   /** Écrit, dans la transaction de l'appelant, le lot annoncé par `draft`, fermé avec `key` (`sealOp`) et prêt à partir. */
   write(lot: { method: string; acts: readonly TeamAct[]; memberId: string; identity: DeviceIdentity; key: ScopeKey }): TeamActOp;
-  /** Dernier lot reçu de chaque ordinateur, les siens compris, par clé texte de portée. */
-  received(): Record<string, TeamSeen>;
   /** Empreinte d'un lot de cet ordinateur ; `null` : le registre ne l'a pas. */
   ownDigest(scope: string, seq: number): string | null;
   /** Base en retard sur ce que cet ordinateur a déjà déposé : reprend ces lots, et met de côté les siens, jamais partis, qui portent les mêmes numéros. */
