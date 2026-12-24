@@ -164,7 +164,7 @@ describe('compte à lecture partielle', () => {
     const full = await app.call('items.list', { projectId, typeKeys: ['action'] });
     const sent: string[] = [];
     const ctx = {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, items: { requireWhole: () => undefined } }),
       app: { call: async (m: string) => (m === 'projects.get' ? detail : m === 'items.list' ? full.filter((i) => i.id === ids.a!) : Promise.reject(new Error(`appel inattendu ${m}`))) },
       print: { htmlToPdf: async (html: string) => (sent.push(html), new TextEncoder().encode('%PDF-1.7')) },
     } as unknown as ModuleContext;
