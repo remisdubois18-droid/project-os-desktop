@@ -278,6 +278,19 @@ export async function dropTeamFiles({ names, ...at }: TeamSub & { names: readonl
   return gone;
 }
 
+/** Taille et date de fichiers de cet ordinateur ; `null` : absent, ou autre chose qu'un fichier. */
+export async function sizeTeamFiles({ names, ...at }: TeamSub & { names: readonly string[] }, tick: Tick): Promise<({ size: number; at: number } | null)[]> {
+  await requireTeam(at);
+  if (!(await reach(at, false))) return names.map(() => null);
+  const out: ({ size: number; at: number } | null)[] = names.map(() => null);
+  await sideBySide([...names.entries()], async ([i, name]) => {
+    tick.alive();
+    const st = await lstatOrNull(join(pathOf(at), name));
+    if (st?.isFile()) out[i] = { size: st.size, at: st.mtimeMs };
+  });
+  return out;
+}
+
 /** Fichiers d'un même sous-dossier chez tous les ordinateurs, avec leur taille ; `name` : celui-là seulement. */
 export async function findTeamFiles({ prefer, sub, name, ...place }: TeamPlace & { prefer: readonly string[]; sub: readonly string[]; name: string | null }, tick: Tick): Promise<{ deviceId: string; name: string; size: number }[]> {
   await requireTeam(place);
