@@ -3,7 +3,9 @@
  * personne. Création : titre et valeurs proposés ; modification : avant et après pour le titre et chaque champ modifié
  * (et valeur actuelle si l'objet a changé depuis) ; transition : état de départ et état visé, note exigée si le
  * workflow demande un commentaire. Une proposition **périmée** (l'objet a changé depuis) ne s'accepte pas : elle se
- * rejette. Les propositions de création d'une réunion ou d'un assistant se valident dans leur écran (alertes propres).
+ * rejette. Les propositions de création d'une réunion ou d'un assistant se valident dans leur écran (alertes propres) ; la réunion est
+ * nommée et s'ouvre d'ici. Réunion à la corbeille : son écran ne s'ouvre plus, la proposition reste en attente (elle revient avec la
+ * réunion) et peut être rejetée ici, avec un motif comme dans la réunion.
  * Une proposition appliquée par une politique (RC-01, RC-04) est présentée comme telle, jamais comme une validation
  * humaine (revue P3-6).
  */
@@ -12,13 +14,16 @@ import type { FieldValue, Item, Proposal } from '../../../core/contracts/entitie
 import type { FieldDef } from '../../../core/contracts/method';
 import { displayValue, isEmpty } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { meetingDate } from '../../../core/meetings/preparation';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { formatDate } from '../../components/dates';
 import { Badge, Button, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { requestMeeting } from '../../shell/menu/meeting-request';
 import type { ProjectContext } from '../types';
 import { PROPOSAL_SOURCE_LABELS } from './history-text';
-import { itemWritable } from '../../../core/domain/project-writable';
+import { itemWritable, projectWritable } from '../../../core/domain/project-writable';
 import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
 import { askProposalReason, isAskProposal } from '../../../core/providers/ask-proposals';
 
@@ -125,12 +130,30 @@ function useTransitionCheck(p: Proposal) {
   return pending ? options.data?.find((o) => o.to === p.toState) : undefined;
 }
 
-/** Une proposition : détail, source, et pour une proposition en attente, note, « Accepter » et « Rejeter ». */
-export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScope; onDone: () => void }) {
+/** Réunion d'où vient la proposition. Absente des éléments du projet, elle est lue à part : elle est sans doute à la corbeille. */
+function useSourceMeeting(p: Proposal, ctx: ProposalScope): Item | null {
+  const id = p.sourceKind === 'meeting' ? p.sourceId : null;
+  const listed = id ? ctx.items.find((i) => i.id === id) : undefined;
+  const away = listed ? null : id;
+  const read = useQuery(() => (away ? call('items.get', { id: away }) : Promise.resolve(null)), [away]);
+  return listed ?? (away ? (read.data ?? null) : null);
+}
+
+export function openSourceMeeting(ctx: Pick<ProjectContext, 'project' | 'showTab'>, meetingId: string): void {
+  requestMeeting(ctx.project.id, meetingId);
+  ctx.showTab('meetings');
+}
+
+/**
+ * Une proposition : détail, source, et pour une proposition en attente, note, « Accepter » et « Rejeter ». `onOpenMeeting` : absent hors
+ * de la page du projet (conversation avec l'assistant).
+ */
+export function ProposalRow({ p, ctx, onDone, onOpenMeeting }: { p: Proposal; ctx: ProposalScope; onDone: () => void; onOpenMeeting?: (meetingId: string) => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const check = useTransitionCheck(p);
+  const meeting = useSourceMeeting(p, ctx);
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try {
@@ -154,8 +177,11 @@ export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScop
   const header = readAssistantHeader(p);
   const toConfirm = header?.confirm ? `${CONFIRM_REASON_LABELS[header.confirm]}${header.keptDate ? `, date retenue « ${header.keptDate} »` : ''}` : null;
   const [confirming, setConfirming] = useState(false);
-  const editable = itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
-  const noteRequired = !!check?.commentRequired;
+  const meetingDay = meeting && meetingDate(ctx.method.definition, meeting);
+  // Réunion à la corbeille : plus d'écran où valider ; seul le rejet reste possible, avec le droit et le motif demandés dans la réunion.
+  const orphan = own !== undefined && !!meeting?.deletedAt;
+  const mayAnswer = orphan ? projectWritable(ctx.project, 'reunions') : !own && itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
+  const noteRequired = orphan || !!check?.commentRequired;
   const missing = (check?.ask ?? []).filter((a) => a.required && isEmpty(target?.fields[a.field]));
   const askedLabels = missing.map((a) => `« ${(target && findType(ctx.method.definition, target.typeKey)?.fields.find((f) => f.key === a.field)?.label) ?? a.field} »`);
   const blocked = check && !check.allowed ? check.reasons : missing.length ? [`Remplissez d’abord ${askedLabels.join(', ')} dans la fiche de l’élément.`] : [];
@@ -172,6 +198,17 @@ export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScop
       )}
       <Details p={p} ctx={ctx} target={target} />
       {p.sourceLabel && <p className="small">Source : {p.sourceLabel}</p>}
+      {meeting && (
+        <p className="small" data-testid="proposal-meeting">
+          Réunion : {meeting.ref} « {meeting.title} »{meetingDay && `, ${formatDate(meetingDay)}`}
+          {meeting.deletedAt && ' (à la corbeille)'}{' '}
+          {!meeting.deletedAt && onOpenMeeting && (
+            <Button size="sm" aria-label={`Ouvrir la réunion ${meeting.ref} — ${heading}`} onClick={() => onOpenMeeting(meeting.id)}>
+              Ouvrir la réunion
+            </Button>
+          )}
+        </p>
+      )}
       {fromConversation ? (
         <>
           {askProposalReason(p) && (
@@ -192,7 +229,11 @@ export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScop
       <p className="small muted">
         Proposée par {p.createdBy} le {formatDateTime(p.createdAt)}
       </p>
-      {p.status === 'pending' && own && <p className="small muted">{own}</p>}
+      {p.status === 'pending' && own && (
+        <p className="small muted">
+          {orphan ? `Cette réunion est à la corbeille. Restaurez-la pour valider la proposition${mayAnswer ? ', ou rejetez la proposition ici, avec un motif' : ''}.` : own}
+        </p>
+      )}
       {blocked.length > 0 && (
         <p className="small" data-testid="proposal-blocked">
           Changement d’état actuellement bloqué : {blocked.join(' ; ')}.{' '}
@@ -201,16 +242,16 @@ export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScop
             : 'La proposition ne peut pas être acceptée tant que ces conditions ne sont pas remplies.'}
         </p>
       )}
-      {p.status === 'pending' && !own && editable && (
+      {p.status === 'pending' && mayAnswer && (
         <div className="input-row">
           <input
-            aria-label={`Note de décision — ${heading}`}
-            placeholder={noteRequired ? 'Note obligatoire (commentaire exigé par les statuts du type)' : 'Note (facultative)'}
+            aria-label={`${orphan ? 'Motif du rejet' : 'Note de décision'} — ${heading}`}
+            placeholder={orphan ? 'Motif du rejet (obligatoire)' : noteRequired ? 'Note obligatoire (commentaire exigé par les statuts du type)' : 'Note (facultative)'}
             required={noteRequired}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          {!p.stale && (
+          {!p.stale && !orphan && (
             <Button
               size="sm"
               variant="primary"
@@ -229,7 +270,7 @@ export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScop
           <Button
             size="sm"
             aria-label={`Rejeter la proposition — ${heading}`}
-            disabled={busy}
+            disabled={busy || (orphan && !note.trim())}
             onClick={() => void act(() => call('proposals.reject', { id: p.id, ...(note.trim() ? { note: note.trim() } : {}) }), 'Proposition rejetée')}
           >
             Rejeter
@@ -257,6 +298,7 @@ export function ProposalsTab({ ctx }: { ctx: ProjectContext }) {
   );
   if (proposals.error) return <ErrorBanner error={proposals.error} />;
   if (!proposals.data) return <Spinner />;
+  const openMeeting = (meetingId: string) => openSourceMeeting(ctx, meetingId);
   const pending = proposals.data.filter((p) => p.status === 'pending');
   const decided = proposals.data.filter((p) => p.status !== 'pending').reverse();
   return (
@@ -267,7 +309,7 @@ export function ProposalsTab({ ctx }: { ctx: ProjectContext }) {
       ) : (
         <ul className="cockpit-list">
           {pending.map((p) => (
-            <ProposalRow key={p.id} p={p} ctx={ctx} onDone={() => proposals.reload()} />
+            <ProposalRow key={p.id} p={p} ctx={ctx} onDone={() => proposals.reload()} onOpenMeeting={openMeeting} />
           ))}
         </ul>
       )}
@@ -276,7 +318,7 @@ export function ProposalsTab({ ctx }: { ctx: ProjectContext }) {
           <h2>Propositions traitées ({decided.length})</h2>
           <ul className="cockpit-list">
             {decided.map((p) => (
-              <ProposalRow key={p.id} p={p} ctx={ctx} onDone={() => proposals.reload()} />
+              <ProposalRow key={p.id} p={p} ctx={ctx} onDone={() => proposals.reload()} onOpenMeeting={openMeeting} />
             ))}
           </ul>
         </>
