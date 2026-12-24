@@ -76,7 +76,7 @@ export function ActivitySection({
             </Button>
           )}
           <ErrorBanner error={error} />
-          <p className="muted small reminders-note">{ACTIVITY_HORIZON_NOTE}</p>
+          {!load.team && <p className="muted small reminders-note">{ACTIVITY_HORIZON_NOTE}</p>}
           <p className="muted small reminders-note">{load.team ? ACTIVITY_TEAM_NOTE : ACTIVITY_SOLO_NOTE}</p>
         </>
       )}

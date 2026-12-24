@@ -562,7 +562,7 @@ const WRITES: ReadonlySet<GestureName> = new Set(['placeTeamFile', 'writeTeamShe
 /** Une erreur du disque dite avec sa raison : le dossier de l'équipe, ou le disque de cet ordinateur. */
 function explained(e: unknown, name: GestureName, workspace: string): unknown {
   const cause = teamFolderCause(e, WRITES.has(name));
-  if (PosError.is(e)) return cause === null ? e : new TeamFolderAway(cause);
+  if (PosError.is(e)) return cause === null ? e : new TeamFolderAway(cause, (e.details as { path?: string } | undefined)?.path);
   const { code, path } = e as NodeJS.ErrnoException;
   // Lire le dossier ne remplit pas un disque : c'est celui du poste.
   if (path?.startsWith(workspace) || (name === 'bring' && ['ENOSPC', 'EDQUOT'].includes(code ?? ''))) {

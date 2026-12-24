@@ -111,7 +111,7 @@ describe('dossier seul', () => {
     const a = equipe.poste();
     await a.transport.append('team', 1, lots(1, 1), jamais);
     mkdirSync(equipe.dossier(a.deviceId, 'team', runName(2, 2)));
-    await expect(a.transport.append('team', 2, lots(2, 2), jamais)).rejects.toMatchObject({ why: 'notAFolder' });
+    await expect(a.transport.append('team', 2, lots(2, 2), jamais)).rejects.toMatchObject({ why: 'notAFolder', message: expect.stringContaining(runName(2, 2)) });
   });
 
   it('des suites illisibles ne sont rapportées qu’une fois', async () => {

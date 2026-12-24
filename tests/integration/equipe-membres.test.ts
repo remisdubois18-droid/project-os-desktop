@@ -595,7 +595,7 @@ describe('relecture de sécurité', () => {
     const bo = await post('bo');
     await admit(ana, bo, newcomer('Bo'));
     bo.store.set(`team/device.${deviceId(bo)}`, 'abîmé');
-    await expect(bo.call('team.invite', { who: { kind: 'member', memberId: memberId(bo) } })).rejects.toThrow(/illisibles/);
+    await expect(bo.call('team.invite', { who: { kind: 'member', memberId: memberId(bo) } })).rejects.toThrow(/ne peut plus ouvrir les échanges de l’équipe/);
     await admit(ana, bo, { kind: 'member', memberId: memberId(bo) });
     expect(keyOf(bo)).toBe(keyOf(ana));
   });

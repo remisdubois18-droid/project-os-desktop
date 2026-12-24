@@ -4,7 +4,7 @@
  */
 import { useId, useState, type FormEvent } from 'react';
 import type { LeftoverWork } from '../../core/contracts/api/resources';
-import { plural } from '../../core/domain/text';
+import { ofPerson, plural } from './text';
 import { call, toApiError, type ApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { useLockGuard } from './leave-guard';
@@ -36,7 +36,7 @@ function TakeOverDialog({ project, work, without, onClose, onDone }: { project: 
     setError(null);
     try {
       await call('resources.takeOver', { projectId: project.id, from: work.personId, to });
-      toast.success(`Travail prévu de ${work.name} repris par ${choices.find((p) => p.id === to)?.name ?? ''}`);
+      toast.success(`Travail prévu ${ofPerson(work.name)} repris par ${choices.find((p) => p.id === to)?.name ?? ''}`);
       onDone();
       onClose();
     } catch (err) {
@@ -46,7 +46,7 @@ function TakeOverDialog({ project, work, without, onClose, onDone }: { project: 
   };
   return (
     <Modal
-      title={`Qui reprend le travail de ${work.name} ?`}
+      title={`Qui reprend le travail ${ofPerson(work.name)} ?`}
       onClose={() => !busy && onClose()}
       footer={
         <>
@@ -62,7 +62,7 @@ function TakeOverDialog({ project, work, without, onClose, onDone }: { project: 
       <form id={id} onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={error ?? people.error} title="Rien n’a changé." />
         <p>
-          Dans « {project.name} », la responsabilité et les affectations des éléments ouverts changent de personne. Les heures déjà faites restent au nom de {work.name}.
+          Dans « {project.name} », la responsabilité et les affectations des éléments ouverts changent de personne. Les heures déjà faites restent au nom {ofPerson(work.name)}.
         </p>
         <FormField label="Personne qui reprend" htmlFor={`${id}-to`} required>
           <select id={`${id}-to`} value={to} disabled={busy} onChange={(e) => setTo(e.target.value)} data-autofocus>
@@ -95,7 +95,7 @@ export function TakeOverNotice({ project, writable, reread }: { project: Project
         <p key={w.personId}>
           <span>{leftoverText(w)}</span>
           {writable && (
-            <Button size="sm" onClick={() => setChosen(w)} aria-label={`Choisir qui reprend le travail de ${w.name}`}>
+            <Button size="sm" onClick={() => setChosen(w)} aria-label={`Choisir qui reprend le travail ${ofPerson(w.name)}`}>
               Choisir qui reprend…
             </Button>
           )}

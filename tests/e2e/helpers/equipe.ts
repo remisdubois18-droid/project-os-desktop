@@ -4,8 +4,9 @@
  * plusieurs postes, sans simulation, est le lot D-542.
  */
 import type { ElectronApplication } from '@playwright/test';
-import type { TeamActiveView, TeamExchangeView, TeamOverview, TeamProjectView } from '../../../src/core/contracts/api/team';
+import type { TeamActiveView, TeamExchangeView, TeamOverview, TeamProjectView, TeamSharedProjectView } from '../../../src/core/contracts/api/team';
 import { IPC_INVOKE_CHANNEL } from '../../../src/core/contracts/bridge';
+import type { TeamAccess } from '../../../src/core/contracts/team';
 import { TEAM_BASE_PROFILES } from '../../../src/core/team/profiles';
 
 export interface ReponseSimulee {
@@ -63,6 +64,20 @@ export const DOSSIER = '\\\\serveur\\partage\\Équipe projets';
 export const SERVEUR = `https://serveur-equipe:8743/#empreinte=${'ab12'.repeat(16)}`;
 
 export const echange = (plus: Partial<TeamExchangeView> = {}): TeamExchangeView => ({ place: { kind: 'folder', folderPath: DOSSIER }, running: false, lastOkAt: avant(3), toSend: 0, waiting: 0, problem: null, ...plus });
+
+/** Un projet partagé par Camille, tel que l'équipe le liste. */
+export const partage = (id: string, name: string, nadia: TeamAccess = { kind: 'none' }, plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({
+  id,
+  name,
+  here: true,
+  ownerNames: ['Camille Martin'],
+  ownerIds: [ID.camille],
+  memberCount: nadia.kind === 'none' ? 1 : 2,
+  canManage: true,
+  canNameOwners: true,
+  access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: nadia }, { memberId: ID.hugo, access: { kind: 'none' } }],
+  ...plus,
+});
 
 /** Équipe d'exemple : Camille (cet ordinateur, administrateur), Nadia et Hugo. */
 export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {

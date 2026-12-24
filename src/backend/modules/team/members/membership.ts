@@ -321,7 +321,7 @@ export class Membership {
       throw new PosError('CONFLICT', 'Cet Espace de travail vient d’un autre ordinateur : celui-ci n’est pas encore dans l’équipe. Demandez un code d’invitation pour l’y ajouter.', { reason: 'teamOtherDevice' });
     }
     if (found.state === 'unavailable') throw vaultOutOfService();
-    throw new PosError('VALIDATION', 'Les clés de l’équipe sont illisibles dans le coffre de cet ordinateur. Demandez un code d’invitation pour l’ajouter de nouveau.', { reason: 'teamVault' });
+    throw new PosError('VALIDATION', 'Cet ordinateur ne peut plus ouvrir les échanges de l’équipe. Demandez un nouveau code pour l’ajouter.', { reason: 'teamVault' });
   }
 
   /** Clés de portée tenues ici. Demande le coffre ; en mémoire seulement. */

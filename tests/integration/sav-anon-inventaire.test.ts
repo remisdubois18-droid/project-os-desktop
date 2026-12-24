@@ -94,6 +94,8 @@ const TABLES_FIGEES = [
   'team_sheets',
   // D-537 : saisies à vérifier.
   'team_review_kept', 'team_review_read', 'team_review_redone',
+  // D-618 : avis de l'équipe.
+  'team_notices_seen',
 ];
 
 /**
@@ -162,6 +164,7 @@ const HORS_EXPORT: Record<string, string> = {
   team_review_kept: 'lignes gardées malgré une suppression, à lire par la personne (D-537)',
   team_review_read: 'saisies à vérifier déjà lues sur ce poste (D-537)',
   team_review_redone: 'identifiant neuf d’une création refusée puis proposée à nouveau (D-537)',
+  team_notices_seen: 'ce que la personne de ce poste a déjà vu des changements de l’équipe : des identifiants seulement (D-618)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };

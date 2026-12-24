@@ -10,14 +10,15 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { ProjectPresence } from './Presence';
-import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, hasLeft, rightsLines, sortMembers } from './team-texts';
+import { COPY_APART, orphanNote } from './project-texts';
+import { accessChoices, accessIn, accessKey, accessLabel, accessOf, accessQuestion, canChangeAccess, hasLeft, NO_ACCESS, ofPerson, rightsLines, sharedWithText, sortMembers } from './team-texts';
 import { PAGE_EVERY_MS, useReread, stay, useTeamRunner } from './use-team';
 
-function AccessSelect({ team, member, value, owners = true, onChange }: { team: TeamActiveView; member: TeamMemberView; value: TeamAccess; owners?: boolean; onChange: (a: TeamAccess) => void }) {
+export function AccessSelect({ team, label, describedBy, value, owners = true, onChange }: { team: TeamActiveView; label: string; describedBy?: string; value: TeamAccess; owners?: boolean; onChange: (a: TeamAccess) => void }) {
   const choices = accessChoices(team).filter((c) => owners || c.value !== 'owner');
   const key = accessKey(value);
   return (
-    <select aria-label={`Accès de ${member.name}`} value={key} onChange={(e) => onChange(accessOf(e.target.value))}>
+    <select aria-label={label} aria-describedby={describedBy} value={key} onChange={(e) => onChange(accessOf(e.target.value))}>
       {/* Profil pas encore reçu ici : montré tel quel, jamais remplacé par un autre. */}
       {!choices.some((c) => c.value === key) && <option value={key}>{accessLabel(value, team)}</option>}
       {choices.map((c) => (
@@ -28,8 +29,6 @@ function AccessSelect({ team, member, value, owners = true, onChange }: { team: 
     </select>
   );
 }
-
-const NO_ACCESS: TeamAccess = { kind: 'none' };
 
 export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; project: { id: string; name: string } | null; onClose: () => void }) {
   const id = useId();
@@ -43,10 +42,10 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
   const projectId = project?.id ?? chosen;
   // Une personne partie ne recevrait rien : elle n'est pas proposée.
   const others = sortMembers(team.members).filter((m) => !m.me && !hasLeft(team, m));
+  const given = Object.entries(access).flatMap(([memberId, a]) => (a.kind === 'none' ? [] : [{ memberId, access: a }]));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (projectId === '') return;
-    const given = Object.entries(access).flatMap(([memberId, a]) => (a.kind === 'none' ? [] : [{ memberId, access: a }]));
     if (await runner.run(() => call('team.shareProject', { projectId, access: given }), 'Projet partagé')) onClose();
   };
   const nothing = !project && list.data !== undefined && !list.failed && candidates.length === 0;
@@ -87,18 +86,19 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
             <div key={m.id} className="team-access-row">
               <Avatar name={m.name} />
               <span>{m.name}</span>
-              <AccessSelect team={team} member={m} value={access[m.id] ?? NO_ACCESS} onChange={(a) => setAccess({ ...access, [m.id]: a })} />
+              <AccessSelect team={team} label={`Accès ${ofPerson(m.name)}`} value={access[m.id] ?? NO_ACCESS} onChange={(a) => setAccess({ ...access, [m.id]: a })} />
             </div>
           ))}
         </fieldset>
-        <p className="muted small">Vous serez responsable du projet, avec tous les droits. Chaque personne garde ce qu’elle a reçu, même si vous retirez son accès ensuite.</p>
+        {others.length > 0 && !nothing && <p className="team-access-reach" role="status">{sharedWithText(given.length)}</p>}
+        <p className="muted small">Vous serez responsable du projet et pourrez tout y changer. Chaque personne garde ce qu’elle a reçu, même si vous retirez son accès ensuite.</p>
       </form>
     </Modal>
   );
 }
 
-/** Qui a accès à un projet ; les réglages s'enregistrent un par un, dès le choix. */
-export function ProjectAccess({ team, project }: { team: TeamActiveView; project: { id: string; name: string } }) {
+/** Qui a accès à un projet ; les réglages s'enregistrent un par un, dès le choix. `here` faux : un administrateur le règle sans l'avoir reçu. */
+export function ProjectAccess({ team, project }: { team: TeamActiveView; project: { id: string; name: string; here?: boolean } }) {
   const q = useQuery(() => call('team.project', { projectId: project.id }), [project.id, team.id]);
   useReread(q.reload, PAGE_EVERY_MS);
   const runner = useTeamRunner();
@@ -120,13 +120,11 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
     );
   }
 
-  const accessOfMember = (m: TeamMemberView): TeamAccess => view.access.find((a) => a.memberId === m.id)?.access ?? NO_ACCESS;
-  /** Sa propre ligne ne se change que par un administrateur ; celle d'un responsable, par qui peut en nommer. */
-  const canChange = (m: TeamMemberView): boolean => view.canManage && (m.me ? team.admin : view.canNameOwners || accessOfMember(m).kind !== 'owner');
+  const accessOfMember = (m: TeamMemberView): TeamAccess => accessIn(view, m.id);
   const change = async (m: TeamMemberView, access: TeamAccess) => {
     const question = accessQuestion(m, accessOfMember(m), access);
     if (question && !(await askConfirm(question))) return;
-    await runner.run(() => call('team.setAccess', { projectId: project.id, memberId: m.id, access }), `Accès de ${m.name} : ${accessLabel(access, team)}`);
+    await runner.run(() => call('team.setAccess', { projectId: project.id, memberId: m.id, access }), `Accès ${ofPerson(m.name)} : ${accessLabel(access, team)}`);
   };
   const stop = async () => {
     const ok = await askConfirm({
@@ -139,9 +137,12 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
   };
   const shown = sortMembers(team.members).filter((m) => (view.canManage && !hasLeft(team, m)) || accessOfMember(m).kind !== 'none');
   const { mine } = view;
+  const orphan = !team.members.some((m) => accessOfMember(m).kind === 'owner' && !hasLeft(team, m));
   return (
     <>
       <ErrorBanner error={runner.error ?? error} />
+      {team.projects.some((p) => p.id === project.id && p.notice === 'copy') && <p>{COPY_APART}</p>}
+      {orphan && <p className="text-warning">{orphanNote(team, view.canNameOwners)}</p>}
       {!view.canManage && mine && (
         <p>
           <strong>Ce que vous pouvez faire :</strong> {rightsLines((r) => mine[r]).join(' · ')}
@@ -157,15 +158,15 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
               {m.me && <span className="muted"> (vous)</span>}
               {hasLeft(team, m) && <span className="muted"> (plus d’ordinateur dans l’équipe)</span>}
             </span>
-            {canChange(m) ? (
-              <AccessSelect team={team} member={m} value={accessOfMember(m)} owners={view.canNameOwners} onChange={(a) => void change(m, a)} />
+            {canChangeAccess(view, team, m) ? (
+              <AccessSelect team={team} label={`Accès ${ofPerson(m.name)}`} value={accessOfMember(m)} owners={view.canNameOwners} onChange={(a) => void change(m, a)} />
             ) : (
               <span className="muted">{accessLabel(accessOfMember(m), team)}</span>
             )}
           </div>
         ))}
       </div>
-      <TakeOverNotice project={project} writable={mine === null || mine.temps !== 'read'} reread={JSON.stringify(view.access)} />
+      {project.here !== false && <TakeOverNotice project={project} writable={mine === null || mine.temps !== 'read'} reread={JSON.stringify(view.access)} />}
       {view.canNameOwners && (
         <Button variant="ghost" disabled={runner.busy} onClick={() => void stop()}>
           Arrêter le partage…

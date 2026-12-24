@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { TeamAccess } from '../../src/core/contracts/team';
 import type { TeamMemberView, TeamProjectView } from '../../src/core/contracts/api/team';
 import { launch, sandbox, shot } from './app';
-import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, repondre, SERVEUR, type Reponses } from './helpers/equipe';
+import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, partage, repondre, SERVEUR, type Reponses } from './helpers/equipe';
 import { rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
@@ -162,7 +162,7 @@ test('dernier administrateur, refus lisible et panne d’échange', async () => 
 });
 
 test('ordinateur à relier : un code, ou une copie hors de l’équipe ; aucun geste qui échouerait', async () => {
-  const relier = equipe({ relink: 'missing', projects: [{ id: ID.lecture, name: 'Refonte du portail', here: false, ownerNames: ['Nadia Leroy'], memberCount: 2 }] });
+  const relier = equipe({ relink: 'missing', projects: [{ id: ID.lecture, name: 'Refonte du portail', here: false, ownerNames: ['Nadia Leroy'], memberCount: 2, ownerIds: [], canManage: false, canNameOwners: false, access: [] }] });
   const attente = { kind: 'joining', teamName: 'Projets communs', deviceLabel: 'Neuf', waitingFor: { name: 'Nadia Leroy', deviceLabel: 'Ordinateur de Nadia', me: false }, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
   const { app, page } = await ouvrir({ 'team.overview': { data: relier }, 'team.exchange': { data: echange({ place: null }) }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } }, 'team.cancelJoin': { data: relier, next: { 'team.overview': relier } }, 'team.close': { data: { kind: 'none' }, next: { 'team.overview': { kind: 'none' } } } });
   try {
@@ -262,11 +262,11 @@ test('plus personne d’autre dans l’équipe : elle se ferme, au lieu de se qu
 test('partager un projet, changer un accès, et le lire dans la Fiche projet', async () => {
   const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() } });
   const acces = (nadia: TeamAccess): TeamProjectView => ({ projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: nadia }, { memberId: ID.hugo, access: { kind: 'none' } }] });
-  const partage = equipe({ projects: [{ id: projet, name: 'Refonte du portail', here: true, ownerNames: ['Camille Martin'], memberCount: 2 }] });
   const modification = acces({ kind: 'profile', profileId: ID.modification });
+  const partagee = equipe({ projects: [partage(projet, 'Refonte du portail', { kind: 'profile', profileId: ID.modification })] });
   await repondre(app, {
     'team.project': { data: { ...modification, shared: false, access: [] } },
-    'team.shareProject': { data: modification, next: { 'team.overview': partage, 'team.project': modification } },
+    'team.shareProject': { data: modification, next: { 'team.overview': partagee, 'team.project': modification } },
     'team.setAccess': { data: acces({ kind: 'none' }), next: { 'team.project': acces({ kind: 'none' }) } },
   });
   try {
@@ -275,12 +275,23 @@ test('partager un projet, changer un accès, et le lire dans la Fiche projet', a
     await page.getByRole('button', { name: 'Partager un projet…' }).click();
     const partager = fenetre(page, 'Partager un projet');
     await partager.getByLabel('Projet').selectOption('Refonte du portail');
+    await expect(partager.getByText('Personne d’autre ne verra ce projet pour le moment.')).toBeVisible();
+    expect(await phrasesARevoir(page)).toEqual([]);
     await partager.getByLabel('Accès de Nadia Leroy').selectOption('Modification');
+    await expect(partager.getByText('Ce projet sera ouvert à 1 personne.')).toBeVisible();
+    await expect(partager.getByText('Personne d’autre ne verra')).toHaveCount(0);
+    await shot(page, 'equipe-partager', { hideNotifications: true });
     expect(await phrasesARevoir(page)).toEqual([]);
     await partager.getByRole('button', { name: 'Partager ce projet' }).click();
     await expect(page.locator('[data-shared-project="Refonte du portail"]')).toContainText('Responsable : Camille Martin · 2 personnes');
     expect(await dernierAppel(app, 'team.shareProject')).toEqual({ projectId: projet, access: [{ memberId: ID.nadia, access: { kind: 'profile', profileId: ID.modification } }] });
     await shot(page, 'equipe-projets', { hideNotifications: true });
+
+    // Plus aucun projet à partager : rien ne sera ouvert à personne, la phrase n'a pas lieu d'être.
+    await page.getByRole('button', { name: 'Partager un projet…' }).click();
+    await expect(partager).toContainText('Tous vos projets en cours sont déjà partagés.');
+    await expect(partager.getByText('Personne d’autre ne verra')).toHaveCount(0);
+    await partager.getByRole('button', { name: 'Annuler' }).click();
 
     await page.locator('[data-shared-project]').getByRole('button', { name: 'Refonte du portail', exact: true }).click();
     await ongletProjet(page, 'Fiche projet');
@@ -291,6 +302,164 @@ test('partager un projet, changer un accès, et le lire dans la Fiche projet', a
     await retirer.getByRole('button', { name: 'Retirer l’accès' }).click();
     await expect(carte.getByLabel('Accès de Nadia Leroy')).toHaveValue('none');
     expect(await dernierAppel(app, 'team.setAccess')).toEqual({ projectId: projet, memberId: ID.nadia, access: { kind: 'none' } });
+  } finally {
+    await app.close();
+  }
+});
+
+const idDe = (n: number) => `00000000-0000-4000-8000-${String(1000 + n).padStart(12, '0')}`;
+const lecture = { kind: 'profile', profileId: ID.lecture } as const;
+const modification = { kind: 'profile', profileId: ID.modification } as const;
+
+test('« Ses projets… » : vingt projets, un choix pour tous, une seule question, un seul envoi', async () => {
+  const noms = ['Accueil des nouveaux agents', 'Archives municipales : reprise du fonds ancien et mise en ligne des registres d’état civil', ...Array.from({ length: 18 }, (_, i) => `Projet ${String(i + 3).padStart(2, '0')}`)];
+  const projets = noms.map((nom, i) => partage(idDe(i), nom, i === 0 ? lecture : undefined, i === 4 ? { here: false, ownerNames: ['Camille Martin', 'Hugo Bernard'] } : {}));
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ projects: projets }) }, 'team.exchange': { data: echange() }, 'team.setMemberAccess': { data: equipe({ projects: projets }) } });
+  try {
+    await rubrique(page, 'Équipe');
+    const menu = page.getByRole('button', { name: 'Gestes pour Nadia Leroy' });
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'Ses projets…' }).click();
+    const reglage = fenetre(page, 'Projets de Nadia Leroy');
+    await expect(reglage.getByRole('group', { name: 'A accès à 1 projet' })).toContainText('Accueil des nouveaux agents');
+    const enregistrer = reglage.getByRole('button', { name: 'Enregistrer les accès' });
+    await expect(enregistrer).toBeDisabled();
+    await expect(reglage.getByLabel('Accès à « Projet 05 »')).toHaveAccessibleDescription('Responsables : Camille Martin, Hugo Bernard · pas encore reçu sur cet ordinateur');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-ses-projets', { hideNotifications: true });
+    await reglage.getByLabel('Même accès pour ces 19 projets').selectOption('Modification');
+    await expect(reglage.getByLabel('Accès à « Projet 20 »')).toHaveValue(`profile:${ID.modification}`);
+    await reglage.getByLabel('Accès à « Projet 04 »').selectOption('Aucun accès');
+    await reglage.getByLabel('Accès à « Projet 20 »').scrollIntoViewIfNeeded();
+    await shot(page, 'equipe-ses-projets-choix', { hideNotifications: true });
+    await enregistrer.click();
+    const question = fenetre(page, 'Ouvrir 18 projets à Nadia Leroy ?');
+    await expect(question).toContainText('« Projet 03 », « Projet 05 » et 15 autres.');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-ses-projets-question', { hideNotifications: true });
+    // Revenir ne perd rien.
+    await question.getByRole('button', { name: 'Revenir' }).click();
+    await expect(reglage.getByLabel('Accès à « Projet 04 »')).toHaveValue('none');
+    await enregistrer.click();
+    await question.getByRole('button', { name: 'Ouvrir les projets' }).click();
+    await expect(reglage).toHaveCount(0);
+    await expect(menu).toBeFocused();
+    const ouverts = projets.filter((p, i) => i !== 0 && p.name !== 'Projet 04').map((p) => ({ projectId: p.id, access: modification }));
+    expect(ouverts).toHaveLength(18);
+    expect(await dernierAppel(app, 'team.setMemberAccess')).toEqual({ memberId: ID.nadia, access: ouverts });
+
+    // Sans projet partagé, le menu dit quoi faire d'abord.
+    await repondre(app, { 'team.overview': { data: equipe() } });
+    await rubrique(page, 'Projets');
+    await rubrique(page, 'Équipe');
+    await menu.click();
+    await expect(page.getByRole('menuitem', { name: 'Ses projets…' })).toHaveAccessibleDescription('Partagez d’abord un projet.');
+  } finally {
+    await app.close();
+  }
+});
+
+test('après l’entrée d’une personne, ses projets s’ouvrent seuls ; un refus se lit et garde les choix', async () => {
+  const demande = { id: ID.demande, name: 'Inès Petit', forMemberId: null, deviceLabel: 'Ordinateur d’Inès', controlWord: 'ardoise · colline · pinceau', askedAt: new Date().toISOString() };
+  const ines = { id: idDe(90), name: 'Inès Petit', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: idDe(91), label: 'Ordinateur d’Inès', here: false, addedAt: new Date().toISOString(), lastSeenAt: null }], cutDevices: [], sheet: null };
+  const projets = [partage(idDe(1), 'Archives'), partage(idDe(2), 'Site public')];
+  const entree = (projects: typeof projets) => equipe({ projects, members: [...equipe().members, ines] });
+  const accepte = (vue: ReturnType<typeof equipe>) => ({ 'team.answerRequest': { data: vue, next: { 'team.overview': vue } } });
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ projects: projets, requests: [demande] }) }, 'team.exchange': { data: echange() }, ...accepte(entree(projets)), 'team.setMemberAccess': { refus: 'Ce profil n’existe plus.' } });
+  const faireEntrer = async () => {
+    await page.getByRole('button', { name: /^Faire entrer/ }).click({ timeout: 15_000 });
+    await fenetre(page, 'Les mots sont-ils les mêmes ?').getByRole('button', { name: 'Oui, faire entrer' }).click();
+    await expect(page.locator('[data-request]')).toHaveCount(0);
+  };
+  const reglage = fenetre(page, 'Projets d’Inès Petit');
+  try {
+    await rubrique(page, 'Équipe');
+    await faireEntrer();
+    await expect(reglage).toBeVisible();
+    const tous = reglage.getByLabel('Même accès pour ces 2 projets');
+    await expect(tous).toBeFocused();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-entree-projets', { hideNotifications: true });
+    await tous.selectOption('Lecture');
+    await reglage.getByRole('button', { name: 'Enregistrer les accès' }).click();
+    await fenetre(page, 'Ouvrir 2 projets à Inès Petit ?').getByRole('button', { name: 'Ouvrir les projets' }).click();
+    await expect(reglage.getByRole('alert')).toContainText('Ce profil n’existe plus.');
+    await expect(tous).toHaveValue(`profile:${ID.lecture}`);
+    await reglage.getByRole('button', { name: 'Annuler' }).click();
+    await expect(reglage).toHaveCount(0);
+    // « Faire entrer… » n'est plus là : le focus ne se perd pas.
+    await expect(page.getByRole('tab', { name: 'Membres' })).toBeFocused();
+
+    // Second ordinateur d'une personne déjà là : rien ne s'ouvre.
+    await repondre(app, { 'team.overview': { data: { ...entree(projets), requests: [{ ...demande, forMemberId: ID.nadia, name: 'Nadia Leroy' }] } }, ...accepte(entree(projets)) });
+    await faireEntrer();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Aucun projet à ouvrir : rien ne s'ouvre, ni maintenant ni au premier partage.
+    await repondre(app, { 'team.overview': { data: equipe({ requests: [demande] }) }, ...accepte(entree([])) });
+    await faireEntrer();
+    await expect(page.locator('[data-member="Inès Petit"]')).toBeVisible();
+    await repondre(app, { 'team.overview': { data: entree(projets) } });
+    await page.getByRole('tab', { name: 'Projets partagés' }).click();
+    await expect(page.locator('[data-shared-project]')).toHaveCount(2, { timeout: 15_000 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('un administrateur règle les accès d’un projet qu’il n’a pas reçu, et s’en nomme responsable (D-548)', async () => {
+  const recu = '00000000-0000-4000-8000-0000000000f1'; // aucun projet d'ici
+  const acces = (moi: TeamAccess): TeamProjectView => ({ projectId: recu, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: moi }, { memberId: ID.nadia, access: { kind: 'owner' } }, { memberId: ID.hugo, access: { kind: 'none' } }] });
+  const liste = (ownerNames: string[]) => equipe({ projects: [partage(recu, 'Projet partagé par Nadia Leroy le 24/12/2026 à 10:15', { kind: 'owner' }, { here: false, notice: 'closed', ownerNames, ownerIds: ownerNames.map((n) => (n === 'Camille Martin' ? ID.camille : ID.nadia)), memberCount: ownerNames.length })] });
+  const { app, page } = await ouvrir({
+    'team.overview': { data: liste(['Nadia Leroy']) },
+    'team.exchange': { data: echange() },
+    'team.project': { data: acces({ kind: 'none' }) },
+    'team.setAccess': { data: acces({ kind: 'owner' }), next: { 'team.project': acces({ kind: 'owner' }), 'team.overview': liste(['Camille Martin', 'Nadia Leroy']) } },
+  });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('tab', { name: 'Projets partagés' }).click();
+    await page.locator('[data-shared-project]').getByRole('button', { name: /^Accès au projet/ }).click();
+    const reglage = fenetre(page, /^Accès à/);
+    await expect(reglage.getByLabel('Accès de Nadia Leroy')).toHaveValue('owner');
+    await reglage.getByLabel('Accès de Camille Martin').selectOption('owner');
+    await fenetre(page, 'Devenir responsable du projet ?').getByRole('button', { name: 'Devenir responsable' }).click();
+    await expect(reglage.getByLabel('Accès de Camille Martin')).toHaveValue('owner');
+    expect(await dernierAppel(app, 'team.setAccess')).toEqual({ projectId: recu, memberId: ID.camille, access: { kind: 'owner' } });
+    // Rien de ce projet n'est ici : aucune lecture ne doit échouer dans la fenêtre.
+    await expect(page.getByText('introuvable')).toHaveCount(0);
+    await expect(page.locator('[data-shared-project]')).toContainText('Responsables : Camille Martin, Nadia Leroy');
+  } finally {
+    await app.close();
+  }
+});
+
+test('la liste des projets partagés dit où en est chaque copie, et quel projet n’a plus de responsable (D-548)', async () => {
+  const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() } });
+  const autre = (n: number): string => `00000000-0000-4000-8000-0000000000f${n}`;
+  const projects = [
+    partage(projet, 'Refonte du portail', { kind: 'owner' }, { ownerNames: [], ownerIds: [] }),
+    partage(autre(1), 'Site public', { kind: 'owner' }, { notice: 'copy' }),
+    partage(autre(2), 'Ancien site', { kind: 'owner' }, { here: false, notice: 'trashed' }),
+    partage(autre(3), 'Projet partagé par Nadia Leroy le 24/12/2026 à 10:15', { kind: 'owner' }, { here: false }),
+  ];
+  await repondre(app, {
+    'team.overview': { data: equipe({ projects }) },
+    'team.project': { data: { projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'none' } }, { memberId: ID.nadia, access: { kind: 'none' } }] } },
+  });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('tab', { name: 'Projets partagés' }).click();
+    const ligne = (nom: string | RegExp) => page.locator('[data-shared-project]').filter({ hasText: nom });
+    await expect(ligne('Refonte du portail')).toContainText('Ce projet n’a plus de responsable. Nommez-en un, vous par exemple.');
+    await expect(ligne('Site public')).toContainText('Une autre copie de ce projet est déjà sur cet ordinateur. Rien ne s’échange avec elle.');
+    await expect(ligne('Ancien site')).toContainText('À la corbeille.');
+    await expect(ligne(/^Projet partagé par Nadia/)).toContainText('Pas encore reçu sur cet ordinateur.');
+    await shot(page, 'equipe-projets-etats');
+    await ligne('Refonte du portail').getByRole('button', { name: /^Accès au projet/ }).click();
+    await expect(fenetre(page, /^Accès à/)).toContainText('Ce projet n’a plus de responsable.');
   } finally {
     await app.close();
   }

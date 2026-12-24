@@ -116,6 +116,16 @@ export async function passage(o: Ordinateur) {
   await new Promise((fait) => setImmediate(fait));
   return vue;
 }
+/** Le projet passe d'un ordinateur à l'autre par un fichier, hors de l'équipe : mêmes identifiants des deux côtés. */
+export async function parFichier(de: Ordinateur, vers: Ordinateur, projectId: string): Promise<void> {
+  const filePath = join(env.root, `${de.nom}-${vers.nom}.posprojet`);
+  await de.call('projectfile.createSigner', {}).catch(() => undefined); // déjà faite
+  await de.call('projectfile.build', { projectId, filePath, plain: true });
+  await vers.call('projectfile.recognize', { filePath, name: de.nom });
+  const vu = await vers.call('projectfile.inspect', { filePath });
+  const expected = { bodySha256: vu.bodySha256, offerId: vu.relay.offer?.relayId ?? null, motiveRequired: vu.relay.motiveRequired, signerFingerprint: vu.signature.fingerprint! };
+  await vers.call('projectfile.take', { filePath, expected, ...(vu.relay.motiveRequired && { motive: 'Copie de travail' }) });
+}
 export const soi = (o: Ordinateur) => o.s.db.get<{ device_id: string; team_id: string }>('SELECT device_id, team_id FROM team_self')!;
 export const profil = async (nom: string) => (await ana.equipe()).profiles.find((p) => p.name === nom)!;
 export const portee = (o: Ordinateur): string => o.s.db.get<{ scope: string }>("SELECT scope FROM team_scopes WHERE scope LIKE 'project%'")!.scope;

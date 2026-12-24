@@ -39,7 +39,7 @@ describe('dossier', () => {
     await expect(a.heads(jamais)).rejects.toMatchObject({ reason: 'away', why: 'markerNewer' });
     renameSync(join(e.partage, TEAM_DIR), join(e.partage, 'vrai'));
     symlinkSync(join(e.partage, 'vrai'), join(e.partage, TEAM_DIR), 'junction');
-    await expect(a.heads(jamais)).rejects.toMatchObject({ reason: 'away', why: 'notAFolder' });
+    await expect(a.heads(jamais)).rejects.toMatchObject({ reason: 'away', why: 'notAFolder', message: expect.stringContaining(`« ${TEAM_DIR} » n’est pas à sa place`) });
   });
 
   it('lecteur débranché, dont il reste le point de montage vide : refusé, jamais rempli', async () => {
