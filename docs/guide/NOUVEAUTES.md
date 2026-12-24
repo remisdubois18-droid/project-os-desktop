@@ -28,7 +28,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
 - Fiche qui ne peut pas être lue : le projet le dit en haut de l’écran, avec sa référence, la raison et quoi faire. Les autres fiches
   restent utilisables. Les exports des vues, du budget et des registres attendent, et la création d’un point d’avancement aussi,
-  pour ne rien oublier.
+  pour ne rien oublier. Le compte rendu d’une réunion qui la cite attend aussi. Le portefeuille et ses fichiers disent
+  combien de fiches ils ne comptent pas, et le tableau de bord imprimé porte l’avertissement.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour

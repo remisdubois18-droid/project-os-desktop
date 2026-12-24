@@ -89,6 +89,16 @@ describe('graphe des dépendances (export .vsdx)', () => {
     expect(g2.nodes[0]!.label).toBe('B-13 — Poser les baies (non consultable ici) [supprimé]');
   });
 
+  it('fiches liées qui ne se lisent pas (D-532) : une forme sans lien par projet, en tête, jamais coupée', () => {
+    const lu = { ...overview([edge('l1', end('b', 'A-2', 'Installer'), end('a', 'A-1', 'Commander'))]), unreadable: [{ projectId: 'p1', projectName: 'Infrastructure', count: 2 }, { projectId: 'p2', projectName: 'M'.repeat(200), count: 1 }] };
+    const g = dependencyGraph(lu, 'T');
+    expect(g.nodes[0]!.label).toBe('2 fiches du projet « Infrastructure » ne se lisent pas : elles ne sont pas comptées.');
+    expect(g.nodes[1]!.label.length).toBeLessThanOrEqual(300);
+    expect(g.nodes.slice(2).map((n) => n.id)).toEqual(['a', 'b']);
+    expect(g.edges).toEqual([{ from: 'a', to: 'b' }]);
+    expect(() => vsdxParts(g)).not.toThrow();
+  });
+
   it('aucune dépendance : graphe vide (le module refuse l’export avant l’écriture)', () => {
     expect(dependencyGraph(overview([]), 'T')).toEqual({ title: 'T', nodes: [], edges: [] });
   });
