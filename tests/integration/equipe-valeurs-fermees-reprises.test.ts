@@ -263,4 +263,31 @@ describe('mise à jour, droits perdus hors ligne, fiches réunies', () => {
     await tour(dan, ana, dan, ana);
     expect(await taux(ana, projet)).toEqual([700]);
   });
+
+  it('seule responsable, ordinateur restauré d’une copie plus ancienne : ses taux et ses notes d’après la copie se relisent, et durent', async () => {
+    const { bo, dan, projet, item } = await quatre();
+    await acces(projet, dan, 'Lecture');
+    const marie = await ajoute(ana, 'Marie');
+    await saisir(ana, projet, marie, item, LUN, 1, 'Avant la copie');
+    await fixe(ana, projet, marie, 100);
+    await tour(ana, bo, dan);
+    await restaure(ana, async () => {
+      await fixe(ana, projet, marie, 200);
+      await saisir(ana, projet, marie, item, MAR, 1, 'Après la copie');
+      await saisir(ana, projet, marie, item, LUN, 1, 'Changée après');
+      await tour(ana, bo, dan);
+    });
+    const avant = soi(ana).device_id;
+    await tour(ana, ana, bo, dan, ana, bo, dan, ana);
+    expect(soi(ana).device_id).not.toBe(avant);
+    const lu = async () => [await taux(ana, projet), notes(ana)];
+    expect(await lu()).toEqual([[200], ['Changée après', 'Après la copie']]);
+    // La clé est redonnée à l'identité neuve : l'ancienne ne sert plus.
+    ana.coffre.delete(`team/device.${avant}`);
+    await ana.app.call('workspace.close');
+    await ana.demarre(false);
+    await tour(ana, bo, dan, ana);
+    expect(await lu()).toEqual([[200], ['Changée après', 'Après la copie']]);
+    expect(notes(dan)).toEqual([null, null]);
+  });
 });
