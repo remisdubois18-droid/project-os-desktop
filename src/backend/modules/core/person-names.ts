@@ -19,6 +19,7 @@ import { sameName } from '../../../core/domain/workcal-resolve';
 import { closeNames } from '../../../core/people';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { isPersonField } from '../../../core/domain/fields';
 
 function registryOf(s: WorkspaceSession): PeopleRegistry {
   return s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY);
@@ -26,7 +27,7 @@ function registryOf(s: WorkspaceSession): PeopleRegistry {
 
 /** Valeurs à écrire, champs « personne » réglés ; nouvelles fiches inscrites. Doit être appelée dans la transaction de l'écriture. */
 export function settlePersonFields(s: WorkspaceSession, defs: readonly FieldDef[], before: FieldValues, after: FieldValues): FieldValues {
-  if (!defs.some((d) => d.type === 'person')) return after;
+  if (!defs.some(isPersonField)) return after;
   const registry = registryOf(s);
   const plan = settlePersonValues(defs, before, after, registry.directory());
   if (!plan.ok) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', plan.issues);

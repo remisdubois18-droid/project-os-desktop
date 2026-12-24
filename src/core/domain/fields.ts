@@ -16,6 +16,21 @@ export { missingRequired } from './field-rules';
 export const TEXT_MAX = 500;
 export const LONGTEXT_MAX = 100_000;
 
+/** Personnes au plus dans un champ « Plusieurs personnes » (D-613). */
+export const PEOPLE_MAX = 50;
+
+/** Champ qui cite des personnes : une seule, ou plusieurs (D-613). */
+export const isPersonField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'person' || f.type === 'people';
+/** Champ dont la valeur est une liste. */
+export const isListField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'multienum' || f.type === 'people';
+/** Champ qui prend toute la largeur d'un formulaire. */
+export const isWideField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'longtext' || isListField(f);
+/** Noms cités par la valeur d'un champ de personne. */
+export const namesIn = (value: unknown): string[] => (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string' && v.trim() !== '');
+
+/** Signes qui séparent les noms dans un tableur ou un document : un nom qui en contient serait relu comme deux personnes. */
+const NAME_SEPARATOR = /[,;|\r\n]/;
+
 export interface NormalizeResult {
   values: FieldValues;
   issues: Issue[];
@@ -77,6 +92,17 @@ export function normalizeFieldValue(def: FieldDef, raw: unknown): { value: Field
       }
       const unique = [...new Set(raw as string[])];
       return { value: unique.length ? unique : null };
+    }
+    case 'people': {
+      if (raw === '') return { value: null };
+      const names = typeof raw === 'string' ? [raw] : raw;
+      if (!Array.isArray(names) || names.some((v) => typeof v !== 'string')) return { value: null, issue: `${label} doit être une liste de personnes.` };
+      const list = [...new Set((names as string[]).map((n) => n.trim()).filter(Boolean))];
+      if (list.some((n) => n.length > TEXT_MAX)) return { value: null, issue: `${label} dépasse ${TEXT_MAX} caractères pour un nom.` };
+      const cut = list.find((n) => NAME_SEPARATOR.test(n));
+      if (cut !== undefined) return { value: null, issue: `${label} : le nom « ${cut} » contient une virgule, un point-virgule ou une barre. Ajoutez les personnes une par une ; un nom de la liste ne doit pas contenir ces signes.` };
+      if (list.length > PEOPLE_MAX) return { value: null, issue: `${label} cite plus de ${PEOPLE_MAX} personnes.` };
+      return { value: list.length ? list : null };
     }
     case 'reference':
       if (raw === '') return { value: null };

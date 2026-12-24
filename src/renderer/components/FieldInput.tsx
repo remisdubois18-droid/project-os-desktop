@@ -3,11 +3,12 @@ import type { FieldValue, FieldValues } from '../../core/contracts/entities';
 import type { FieldDef } from '../../core/contracts/method';
 import { Sign } from './icons';
 import { withOfferedOptions } from '../../core/domain/field-rules';
-import { displayValue } from '../../core/domain/fields';
+import { displayValue, namesIn } from '../../core/domain/fields';
 import { isFormattedNumber, numberBounds, unitOf } from '../../core/domain/number-format';
 import './field-input.css';
 import { usePeople } from './people-context';
 import { PersonInput } from './PersonInput';
+import { PeopleInput } from './PeopleInput';
 
 export interface ReferenceOption {
   id: string;
@@ -147,6 +148,8 @@ export function FieldInput({
     case 'person':
       // Valeur non textuelle (donnée ancienne ou importée) : montrée vide plutôt que d'interrompre l'écran.
       return <PersonInput {...common} value={typeof value === 'string' ? value : ''} onChange={(v) => onChange(v)} choices={people} />;
+    case 'people':
+      return <PeopleInput id={id} label={def.label} labelledBy={labelledBy} describedBy={describedBy} invalid={invalid} disabled={disabled} required={def.required === true} value={namesIn(value)} onChange={(names) => onChange(names.length ? names : null)} choices={people} />;
     case 'text':
     default:
       return <input {...common} type="text" inputMode={def.format === 'email' ? 'email' : def.format === 'phone' ? 'tel' : undefined} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;

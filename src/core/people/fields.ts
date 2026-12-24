@@ -16,12 +16,15 @@
 import type { FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
+import { isPersonField, namesIn } from '../domain/fields';
 import { normalizeName, sameName } from '../domain/workcal-resolve';
 import { closeNames, type PeopleDirectory } from './index';
 
-/** Clés des champs « personne » parmi des définitions, dans leur ordre. */
+const uniqueNames = (names: readonly string[]): string[] => names.filter((n, i) => names.findIndex((x) => sameName(x, n)) === i);
+
+/** Clés des champs « personne », seuls ou à plusieurs, parmi des définitions, dans leur ordre. */
 export function personFieldKeys(defs: readonly FieldDef[]): string[] {
-  return defs.filter((d) => d.type === 'person').map((d) => d.key);
+  return defs.filter(isPersonField).map((d) => d.key);
 }
 
 export type PersonValuesPlan = { ok: true; values: FieldValues; register: string[] } | { ok: false; issues: Issue[] };
@@ -40,20 +43,10 @@ export function settlePersonValues(
   const values: FieldValues = { ...after };
   const register: string[] = [];
   const issues: Issue[] = [];
-  for (const def of defs) {
-    if (def.type !== 'person') continue;
-    const raw = after[def.key];
-    if (typeof raw !== 'string' || normalizeName(raw) === '' || raw === before[def.key]) continue;
-    const named = dir.people.find((p) => sameName(p.name, raw));
-    if (named) {
-      values[def.key] = normalizeName(named.name);
-      continue;
-    }
-    const bearer = dir.people.find((p) => p.aliases.some((a) => sameName(a, raw)));
-    if (bearer) {
-      values[def.key] = normalizeName(bearer.name);
-      continue;
-    }
+  /** Nom à enregistrer pour cette écriture ; `null` : refusé, la raison est dans `issues`. */
+  const settle = (def: FieldDef, raw: string): string | null => {
+    const named = dir.people.find((p) => sameName(p.name, raw)) ?? dir.people.find((p) => p.aliases.some((a) => sameName(a, raw)));
+    if (named) return normalizeName(named.name);
     const name = normalizeName(raw);
     if (!opts.lenient) {
       const near = dir.people.filter((p) => closeNames(p.name, name) === 'writing');
@@ -62,11 +55,25 @@ export function settlePersonValues(
           path: `fields.${def.key}`,
           message: `« ${def.label} » : « ${name} » ressemble à ${near.map((p) => `« ${normalizeName(p.name)} »`).join(' et à ')} de la liste des personnes. Choisissez la personne de la liste, ou inscrivez d’abord « ${name} » comme une autre personne.`,
         });
-        continue;
+        return null;
       }
     }
-    values[def.key] = name;
     if (!register.some((n) => sameName(n, name))) register.push(name);
+    return name;
+  };
+  for (const def of defs) {
+    if (!isPersonField(def)) continue;
+    const raw = after[def.key];
+    if (Array.isArray(raw)) {
+      // Plusieurs personnes (D-613) : seuls les noms ajoutés sont réglés ; une même personne n'y figure qu'une fois.
+      const old = new Set(namesIn(before[def.key]));
+      const names = namesIn(raw).flatMap((n) => (old.has(n) || normalizeName(n) === '' ? [n] : (settle(def, n) ?? [])));
+      values[def.key] = uniqueNames(names);
+      continue;
+    }
+    if (typeof raw !== 'string' || normalizeName(raw) === '' || raw === before[def.key]) continue;
+    const name = settle(def, raw);
+    if (name !== null) values[def.key] = name;
   }
   return issues.length ? { ok: false, issues } : { ok: true, values, register };
 }
@@ -76,20 +83,18 @@ export function replacePersonValues(defs: readonly FieldDef[], values: FieldValu
   let next: FieldValues | null = null;
   for (const key of personFieldKeys(defs)) {
     const v = values[key];
-    if (typeof v === 'string' && sameName(v, from) && v !== to) {
-      next ??= { ...values };
-      next[key] = to;
-    }
+    const names = namesIn(v);
+    if (!names.some((n) => sameName(n, from) && n !== to)) continue;
+    next ??= { ...values };
+    // Une fusion ne laisse pas deux fois la même personne dans une liste.
+    next[key] = Array.isArray(v) ? uniqueNames(names.map((n) => (sameName(n, from) ? to : n))) : to;
   }
   return next;
 }
 
 /** Vrai si un champ « personne » de `values` porte ce nom. */
 export function usesPerson(defs: readonly FieldDef[], values: FieldValues, name: string): boolean {
-  return personFieldKeys(defs).some((key) => {
-    const v = values[key];
-    return typeof v === 'string' && sameName(v, name);
-  });
+  return personFieldKeys(defs).some((key) => namesIn(values[key]).some((v) => sameName(v, name)));
 }
 
 /**
