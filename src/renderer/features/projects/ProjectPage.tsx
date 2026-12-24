@@ -44,6 +44,7 @@ import { ListTreeSwitch } from './wbs/ListTreeSwitch';
 import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
 import { ViewToolbarExtra } from './views/view-toolbar-extra';
+import { viewStartFields } from './views/use-view-condition';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
@@ -352,6 +353,12 @@ export function ProjectPage({
   const def = ctx.method.definition;
   const { project } = ctx;
   const activeView = active?.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
+  // Créé depuis une vue réglée pour n'en montrer qu'une partie (D-597) : l'élément reçoit de quoi y rester.
+  const createFromView = (typeKey: string) => {
+    const fields = activeView ? viewStartFields(ctx, activeView, typeKey) : {};
+    if (Object.keys(fields).length > 0) ctx.createItem(typeKey, { fields });
+    else ctx.createItem(typeKey);
+  };
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
   const creatable = def.objectTypes;
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
@@ -418,7 +425,7 @@ export function ProjectPage({
             )}
           </div>
         </div>
-        {!copy && projectWritable(project) && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={ctx.createItem} />}
+        {!copy && projectWritable(project) && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} />}
       </header>
       <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
         {announcement}

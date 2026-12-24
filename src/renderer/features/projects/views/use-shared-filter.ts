@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../../core/contracts/method';
+import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
 import { cardHasDoneBox, markedOnBoard, type BoardDoneRecord } from '../../../../core/domain/board-done';
 import { cardDatePassedIds } from '../../../../core/domain/card-dates';
 import { toIsoDate } from '../../../../core/domain/dates';
@@ -18,10 +18,11 @@ import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { readFilterShortcutSetting, writeFilterShortcutSetting } from './filter-shortcut-setting';
 import { rememberFilter, rememberedFilter } from '../projectNavAdapter';
-import { EMPTY_FILTER, applyToItems, isFilterActive, makeFilterEnv, peopleIn, pruneLabelIds, shortcutAction, type FilterEnv, type KanbanFilter } from './kanban-filter';
+import { EMPTY_FILTER, applyToItems, hiddenCount, isFilterActive, makeFilterEnv, peopleIn, pruneLabelIds, shortcutAction, type FilterEnv, type KanbanFilter } from './kanban-filter';
 import { KEYS_NOTHING, keysCleared, type FilterNoun } from './kanban-filter-messages';
 import type { KanbanFilterBarProps } from './KanbanFilterBar';
 import { useCurrentPerson } from './use-current-person';
+import { useViewCondition } from './use-view-condition';
 import { useDoneState } from './use-done-state';
 import { useLabelsState, type LabelsUiState } from './use-labels-state';
 import { useArchiveState } from './use-archive-state';
@@ -196,7 +197,10 @@ export interface ViewFilter {
   hidden: number;
   /** Cartes archivées retirées de la vue (T4a) : ce n'est pas un filtre, « Effacer » ne les rend pas ; la mention les compte. */
   archived: number;
+  /** Un critère de la personne est renseigné. */
   active: boolean;
+  /** L'écran ne montre pas tout : filtre de la personne, ou condition de la vue (D-597). */
+  narrowed: boolean;
   /** Ce que la barre reçoit : `<KanbanFilterBar {...barProps} />`. */
   barProps: KanbanFilterBarProps;
   /** À poser sur le cadre de la vue : `<div {...frameProps}>` (focalisable, reçoit les touches `f` et `x`). */
@@ -209,7 +213,8 @@ export interface ViewFilter {
  * Le filtre commun dans la Liste, le Calendrier et le Planning (TL3). Il ne fait que cacher des éléments sur cet écran : aucune
  * écriture, aucun événement, aucun nombre du projet. `items` : les éléments de la vue, avant tout filtre.
  */
-export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], items: readonly Item[]): ViewFilter {
+export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonly Item[]): ViewFilter {
+  const { typeKeys } = view;
   const def = ctx.method.definition;
   const copy = isCopy(ctx.project);
   const readOnly = copy || ctx.project.status !== 'active';
@@ -222,6 +227,7 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
   // ou un projet sans vue Kanban ne masquent rien.
   const archive = useArchiveState({ projectId: ctx.project.id, readOnly: true, copy });
   const unarchived = withoutArchived(items, archive.hidden);
+  const condition = useViewCondition(ctx, view, unarchived);
   const { env } = computeFilterContext({
     def,
     items: unarchived,
@@ -234,8 +240,9 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
     doneReady: done.ready,
   });
   const { frameProps, keys } = useFilterKeys(shared.active, 'éléments');
+  if (condition.onlyIf) env.onlyIf = condition.onlyIf;
   const kept = applyToItems(unarchived, shared.filter, env);
-  const hidden = unarchived.length - kept.length;
+  const hidden = hiddenCount(unarchived, shared.filter, env);
   const boxes = reads.done ? unarchived.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;
   return {
     kept,
@@ -244,6 +251,7 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
     // Toutes les cartes archivées de la vue, que la recherche de la Liste les retienne ou non : la mention dit ce que l'archive masque.
     archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => typeKeys.includes(i.typeKey) && archive.hidden.has(i.id)).length,
     active: shared.active,
+    narrowed: shared.active || (condition.onlyIf !== undefined && condition.info!.hidden > 0),
     frameProps,
     labels,
     barProps: {
@@ -258,6 +266,7 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
       hidden,
       doneInfo: boxes > 0 ? { done: env.doneIds ? env.doneIds.size : 0, total: boxes } : null,
       otherView: true,
+      condition: condition.info,
     },
   };
 }

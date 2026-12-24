@@ -88,7 +88,7 @@ function ViewListCard({ card, index, ctx }: { card: Extract<DashboardCardDef, { 
   const view = def.views.find((v) => v.key === card.view);
   const limit = card.limit ?? DEFAULT_VIEW_CARD_LIMIT;
   const list = useMemo(
-    () => viewCardEntries(def, view?.typeKeys ?? [], ctx.items, { categories: card.categories, limit }),
+    () => viewCardEntries(def, view?.typeKeys ?? [], ctx.items, { categories: card.categories, limit, showWhen: view?.showWhen }),
     [def, view, ctx.items, card.categories, limit],
   );
   if (!view) return null;

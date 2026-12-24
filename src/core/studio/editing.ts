@@ -23,6 +23,7 @@ import { DRAFT_RESERVED_FIELD_KEYS } from '../domain/method-validation';
 import { formatsFor } from '../domain/number-format';
 import { slugify, stripAccents } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
+import { withoutLostStart } from '../domain/view-start';
 import { methodElementIds, newMethodElementId } from './ids';
 import { suggestPlural } from './plural';
 import { MODULE_DASHBOARD_CARDS, moduleCardsFor } from '../domain/dashboard';
@@ -146,12 +147,14 @@ export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey
     return next;
   });
   const views = def.views.map((v) => {
-    if (!v.columns || !v.typeKeys.includes(typeKey)) return v;
+    if (!v.typeKeys.includes(typeKey)) return v;
+    const kept = withoutLostStart({ ...def, objectTypes }, v);
+    if (!v.columns) return kept;
     const stillKnown = (c: string) =>
       ['ref', 'title', 'state', 'phase'].includes(c) ||
       isModuleColumn(c) ||
       objectTypes.some((t) => v.typeKeys.includes(t.key) && t.fields.some((f) => f.key === c));
-    return { ...v, columns: v.columns.filter(stillKnown) };
+    return { ...kept, columns: v.columns.filter(stillKnown) };
   });
   const workflows = transitionsWithoutField({ ...def, objectTypes }, def.objectTypes.find((t) => t.key === typeKey)?.workflow, fieldKey);
   return { ...def, objectTypes, workflows, views };
@@ -159,7 +162,9 @@ export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey
 
 /** Retire un type d'objet et ses mentions dans les vues (une vue vidée de ses types est retirée). */
 export function removeObjectType(def: MethodDefinition, typeKey: string): MethodDefinition {
-  const views = def.views.map((v) => ({ ...v, typeKeys: v.typeKeys.filter((k) => k !== typeKey) })).filter((v) => v.typeKeys.length > 0);
+  const views = def.views
+    .map((v) => (v.typeKeys.includes(typeKey) ? withoutLostStart(def, { ...v, typeKeys: v.typeKeys.filter((k) => k !== typeKey) }) : v))
+    .filter((v) => v.typeKeys.length > 0);
   return withoutUnavailableCards({ ...def, objectTypes: def.objectTypes.filter((t) => t.key !== typeKey), views });
 }
 
