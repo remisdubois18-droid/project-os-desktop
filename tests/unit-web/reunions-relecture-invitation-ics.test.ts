@@ -30,7 +30,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   },
 }));
 // Les jours de travail ne servent qu'à la répétition, hors de cet essai : pas encore lus.
-vi.mock('../../src/renderer/api/workcal', async (orig) => ({ ...(await orig<object>()), useProjectCalendars: () => ({ calendars: null, failed: false }) }));
+vi.mock('../../src/renderer/features/projects/views/use-project-calendars', async (orig) => ({ ...(await orig<object>()), useProjectCalendars: () => ({ calendars: null, failed: false }) }));
 
 const { MeetingsTab } = await import('../../src/renderer/features/meetings/MeetingsTab');
 
