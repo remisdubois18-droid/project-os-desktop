@@ -373,7 +373,7 @@ export class TeamReview {
     const now = read(row);
     const project = this.project(String(row.project_id));
     return Object.entries(read(this.foldedRow(a.scope, a.tbl, a.key)))
-      .filter(([name]) => !(name in now))
+      .filter(([name]) => !(name in now) && !this.texts.isComputed(a.tbl, project, row, `fields/${name}`))
       .map(([name, value]) => `${this.texts.formerLabel(project, row, name)} (« ${this.texts.value(a.tbl, project, row, `fields/${name}`, JSON.stringify(value))} »)`)
       .join(', ');
   }
