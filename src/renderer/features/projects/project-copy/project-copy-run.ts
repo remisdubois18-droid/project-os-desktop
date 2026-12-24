@@ -13,6 +13,7 @@
  *
  * **En entier ou pas du tout** (audit du 2026-12-11, DATA-01, D-314) : l'écran passe `atomic` (lot de l'écran) ; un échec, un refus, un arrêt ou
  * l'application fermée en cours de copie n'écrivent rien (`rolledBack`). Sans `atomic` (essais), un échec laisse un projet partiel, et le dit.
+ * Un nom de personne trop proche d'une personne de la liste (projet repris d'un fichier) est laissé vide et compté (`project-copy-people.ts`).
  * Ne lève jamais : tout est dans le résultat.
  */
 import type { Atomic } from '../../../api/atomic';
@@ -28,6 +29,7 @@ import {
 } from '../../../../core/domain/project-copy';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { writeScheduling } from '../views/card-copy-run';
+import { createWithPeople, writeCaseDetails, type PersonLeftOut } from './project-copy-people';
 
 export type CopyCall = (method: string, params?: unknown) => Promise<unknown>;
 
@@ -58,6 +60,8 @@ export interface ProjectCopyResult {
   itemsTotal: number;
   /** Éléments créés avec une contrainte de date ou une date limite (D-555). */
   schedulingDone: number;
+  /** Noms laissés vides : trop proches d'une personne de la liste (`project-copy-people.ts`). */
+  peopleLeftOut: PersonLeftOut[];
   refsDone: number;
   refsTotal: number;
   linksDone: number;
@@ -75,6 +79,8 @@ export interface ProjectCopyTarget {
   methodVersion: string;
   /** Types de la méthode : leurs champs `reference` reçoivent l'identifiant neuf. */
   types: readonly ObjectTypeDef[];
+  /** Champs de la fiche du projet. */
+  projectFields: readonly FieldDef[];
 }
 
 export interface ProjectCopyOptions {
@@ -103,6 +109,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
     itemsDone: 0,
     itemsTotal: plan.items.length,
     schedulingDone: 0,
+    peopleLeftOut: [],
     refsDone: 0,
     refsTotal: plan.items.filter((i) => Object.keys(i.laterRefs).length > 0).length,
     linksDone: 0,
@@ -119,13 +126,13 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
   try {
     check();
     progress();
-    const project = (await call('projects.create', {
+    const project = (await createWithPeople(call, 'projects.create', {
       name: target.name,
       methodKey: target.methodKey,
       methodVersion: target.methodVersion,
       ...(plan.description !== '' ? { description: plan.description } : {}),
       ...(Object.keys(plan.projectFields).length > 0 ? { fields: plan.projectFields } : {}),
-    })) as Project;
+    }, target.projectFields, null, result.peopleLeftOut)) as Project;
     result.project = project;
     const projectId = project.id;
 
@@ -162,7 +169,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
       // Références vers un élément déjà créé : identifiant neuf (le plan ne les met ici que dans ce cas).
       const type = target.types.find((t) => t.key === item.typeKey);
       for (const def of type?.fields ?? []) if (def.type === 'reference' && typeof fields[def.key] === 'string') fields[def.key] = mapped(fields[def.key] as string);
-      const made = (await call('items.create', {
+      const made = (await createWithPeople(call, 'items.create', {
         projectId,
         typeKey: item.typeKey,
         title: item.title,
@@ -170,7 +177,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
         phase: item.phase,
         ...(item.methodElement !== undefined ? { methodElement: item.methodElement } : {}),
         ...(item.parentSourceId !== null ? { parentId: mapped(item.parentSourceId) } : {}),
-      })) as Item;
+      }, type?.fields ?? [], item.title, result.peopleLeftOut)) as Item;
       newId.set(item.sourceId, made.id);
       if (item.scheduling) {
         check();
@@ -197,7 +204,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
           const detail = list.details?.[n];
           if (!detail || (detail.assignee === null && detail.dueOn === null)) continue;
           const added = now.lists.find((l) => l.id === listId)!.entries.reduce((a, b) => (b.position > a.position ? b : a));
-          await call('checklist.setDetails', { id: added.id, assignee: detail.assignee, dueOn: detail.dueOn });
+          await writeCaseDetails(call, added.id, detail, item.title, result.peopleLeftOut);
         }
       }
       result.itemsDone += 1;
@@ -344,7 +351,7 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
     if (!planned.ok) return { refusal: planned.message, result: null };
     const copy = (c: CopyCall) => runProjectCopy(
       c,
-      { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: method.definition.objectTypes },
+      { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: method.definition.objectTypes, projectFields: method.definition.projectFields },
       planned.plan,
       {
         ...(args.shouldStop ? { shouldStop: args.shouldStop } : {}),
@@ -367,7 +374,7 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
     } catch (e) {
       const r = partial as ProjectCopyResult | null;
       if (!r) throw e;
-      return { refusal: null, result: { ...r, project: null, rolledBack: true, phasesDone: 0, labelsDone: 0, itemsDone: 0, schedulingDone: 0, refsDone: 0, linksDone: 0 } };
+      return { refusal: null, result: { ...r, project: null, rolledBack: true, phasesDone: 0, labelsDone: 0, itemsDone: 0, schedulingDone: 0, peopleLeftOut: [], refsDone: 0, linksDone: 0 } };
     }
   } catch (e) {
     return { refusal: (e as { message?: string })?.message ?? 'La duplication n’a pas pu commencer.', result: null };
