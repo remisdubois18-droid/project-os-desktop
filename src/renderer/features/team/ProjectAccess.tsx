@@ -97,8 +97,8 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
   );
 }
 
-/** Qui a accès à un projet ; les réglages s'enregistrent un par un, dès le choix. */
-export function ProjectAccess({ team, project }: { team: TeamActiveView; project: { id: string; name: string } }) {
+/** Qui a accès à un projet ; les réglages s'enregistrent un par un, dès le choix. `here` faux : un administrateur le règle sans l'avoir reçu. */
+export function ProjectAccess({ team, project }: { team: TeamActiveView; project: { id: string; name: string; here?: boolean } }) {
   const q = useQuery(() => call('team.project', { projectId: project.id }), [project.id, team.id]);
   useReread(q.reload, PAGE_EVERY_MS);
   const runner = useTeamRunner();
@@ -163,7 +163,7 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
           </div>
         ))}
       </div>
-      <TakeOverNotice project={project} writable={mine === null || mine.temps !== 'read'} reread={JSON.stringify(view.access)} />
+      {project.here !== false && <TakeOverNotice project={project} writable={mine === null || mine.temps !== 'read'} reread={JSON.stringify(view.access)} />}
       {view.canNameOwners && (
         <Button variant="ghost" disabled={runner.busy} onClick={() => void stop()}>
           Arrêter le partage…

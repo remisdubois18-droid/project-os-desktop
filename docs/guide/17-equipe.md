@@ -53,6 +53,9 @@ choisissez :
 - **Responsable** : elle peut tout changer dans le projet, et l’ouvrir à d’autres. Seuls un administrateur et la personne qui a partagé le projet
   peuvent nommer un responsable ou arrêter le partage.
 
+Un **administrateur** règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts : bouton **Accès…** sur la ligne du
+projet. Il n’en reçoit rien pour autant. S’il se nomme responsable, les autres le voient et le projet arrive chez lui à l’échange suivant.
+
 Un accès changé vaut tout de suite. L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
 retirer un accès.
 
