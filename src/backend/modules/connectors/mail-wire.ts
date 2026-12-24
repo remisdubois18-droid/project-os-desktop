@@ -22,7 +22,7 @@ import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { PosError } from '../../../core/contracts/errors';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { OUTCOME_UNKNOWN } from '../../../core/connectors/send-choice';
-import { isCertificateRefusal } from './certificate';
+import { isCertificateRefusal } from '../../util/certificate';
 
 export type MailSecurity = 'tls' | 'starttls' | 'none';
 

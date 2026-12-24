@@ -4,7 +4,7 @@
  */
 import { CHANNEL_TOOL_LABELS, type ChannelTool } from '../../../../core/connectors/channels/tools';
 import { TransportError, boundedFetch } from '../../../../core/providers/transport';
-import { certificateCause, isCertificateRefusal } from '../certificate';
+import { certificateCause, isCertificateRefusal } from '../../../util/certificate';
 
 export type PostOutcome = { outcome: 'sent' } | { outcome: 'failed' | 'unknown'; error: string };
 
