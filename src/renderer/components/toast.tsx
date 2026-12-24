@@ -22,6 +22,8 @@ export interface Toast {
   title: string;
   lines?: string[];
   actions?: ToastAction[];
+  /** Gestes successifs d'une même sorte (déplacer des cartes) : la dernière annonce remplace la précédente. */
+  group?: string;
   /** Moment de l'annonce (millisecondes) : sert à réunir les annonces d'un même geste. */
   at?: number;
 }
@@ -29,6 +31,7 @@ export interface Toast {
 /** Gestes facultatifs d'un succès ou d'une information. */
 export interface ToastOptions {
   actions?: ToastAction[];
+  group?: string;
 }
 
 interface ToastApi {
@@ -94,7 +97,8 @@ export const SAME_GESTURE_MS = 1000;
  * les erreurs ne sont jamais retirées. Une notification qui porte un geste reste jusqu'à son délai (trois au plus), sans rien
  * remplacer : supprimer A puis B ne fait pas perdre l'« Annuler » de A.
  */
-export function addToast(all: Toast[], next: Toast): Toast[] {
+export function addToast(shown: Toast[], next: Toast): Toast[] {
+  const all = next.group === undefined ? shown : shown.filter((t) => t.group !== next.group);
   if (next.tone === 'error') return [...all, next];
   const withGesture = (t: Toast) => (t.actions?.length ?? 0) > 0;
   const kept = all.filter((t) => t.tone === 'error' || withGesture(t) || withGesture(next));
@@ -128,7 +132,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => void clearers.delete(clear);
   }, []);
   const api: ToastApi = {
-    success: (title, options) => push({ tone: 'success', title, ...(options?.actions?.length ? { actions: options.actions } : {}) }),
+    success: (title, options) => push({ tone: 'success', title, ...(options?.actions?.length ? { actions: options.actions } : {}), ...(options?.group ? { group: options.group } : {}) }),
     error: (title, lines) => push({ tone: 'error', title, ...(lines ? { lines } : {}) }),
     info: (title, options) => push({ tone: 'info', title, ...(options?.actions?.length ? { actions: options.actions } : {}) }),
   };

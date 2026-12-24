@@ -111,7 +111,7 @@ test('clavier seul : Alt + flèches déplacent la carte, le focus reste dessus, 
   const { app, page } = await setup(s, 'Projet clavier', 4);
   const live = page.getByTestId('kanban-live');
   const focusOn = (ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"] .kanban-card-open`);
-  await expect(page.locator('.kanban-hint')).toHaveText('Au clavier : les flèches passent d’une carte à l’autre, Alt + flèches déplace la carte. Sur une carte : e modifie, d déplace, l ouvre les étiquettes.');
+  await expect(page.locator('.kanban-hint')).toHaveText('Au clavier : les flèches passent d’une carte à l’autre, Alt + flèches déplace la carte. Ctrl + Z annule le dernier déplacement. Sur une carte : e modifie, d déplace, l ouvre les étiquettes.');
   const url = page.url();
 
   await tabUntilFocused(page, focusOn('A-2'));
