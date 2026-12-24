@@ -202,6 +202,13 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
     expect(other).toBeDefined();
   });
 
+  it('une fiche ouverte depuis « À vérifier » ramène à cet onglet de la page Équipe', () => {
+    const route: Route = { kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'team-review' };
+    expect(myWorkReturnOf(route, 'p1')).toBe('i1');
+    expect(screenBehind(route)).toEqual({ kind: 'section', key: 'team', anchor: 'a-verifier' });
+    expect(screenBehind({ ...route, returnTo: 'my-work' })).toEqual({ kind: 'my-work' });
+  });
+
   it('règle pure `myWorkReturnOf` : l’élément de la route seulement si elle vient de « Mon travail », pour ce projet, avec un élément', () => {
     expect(myWorkReturnOf({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'my-work' }, 'p1')).toBe('i1');
     // Autre projet que celui de la page : aucun retour.

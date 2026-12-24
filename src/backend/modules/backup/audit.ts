@@ -19,7 +19,7 @@ import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from 
 import { plural } from '../../../core/domain/text';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
-const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|team$|profile$)/;
+const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|team$|timesheet|profile$)/;
 
 export interface AuditFilters {
   projectId?: string | null | undefined;
