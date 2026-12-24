@@ -76,6 +76,8 @@ export interface NativeEditorProps {
   onOpenExternal: () => void;
   /** Page qui vient d'être créée (D-590) : ouverte en écriture, curseur dans la page. */
   startInEdit?: boolean;
+  /** L'écriture commence ou s'arrête (D-538 : les collègues le voient). */
+  onWriting?: (writing: boolean) => void;
 }
 
 type ExportFormat = 'docx' | 'pdf' | OpenFormat;
@@ -83,7 +85,7 @@ const EXPORT_FORMATS: readonly ExportFormat[] = ['docx', 'pdf', ...OPEN_FORMATS]
 const exportLabel = (format: ExportFormat) => (format === 'pdf' ? 'PDF (.pdf)' : format === 'docx' ? 'Document Word (.docx)' : OPEN_FORMAT_LABELS[format]);
 const EXTERNAL_HELP = 'Ouverture volontaire dans Word ou LibreOffice (copie de travail) ; la modification revient comme nouvelle version';
 
-export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal, startInEdit }: NativeEditorProps) {
+export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal, startInEdit, onWriting }: NativeEditorProps) {
   const [shown, setShown] = useState<string | undefined>(versionId);
   const doc = useQuery(() => call('documents.readNative', { documentId, ...(shown ? { versionId: shown } : {}) }), [documentId, shown], concernsDocuments(projectId));
   const d = doc.data;
@@ -98,12 +100,12 @@ export function NativeEditor({ documentId, versionId, projectId, title, writable
     <>
       {/* Une relecture en échec se dit au-dessus : l'éditeur ouvert garde ce qui y est écrit. */}
       <ErrorBanner error={doc.error} />
-      <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={!!startInEdit && d.version === 1 && d.latestVersion === 1} />
+      <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={!!startInEdit && d.version === 1 && d.latestVersion === 1} onWriting={onWriting} />
     </>
   );
 }
 
-function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave }: { startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
+function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave, onWriting }: { onWriting: ((writing: boolean) => void) | undefined; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
   const runner = useRunner();
   const { run, busy, error } = runner;
   const [draft, setDraft] = useState<DraftBlock[]>(() => initialDraft(doc));
@@ -116,6 +118,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const [preparing, setPreparing] = useState(false);
   const [note, setNote] = useState('');
   const [editing, setEditing] = useState(startInEdit && writable && doc.editable);
+  useEffect(() => onWriting?.(editing), [editing, onWriting]);
   const page = useRef<PageEditorApi | null>(null);
   /** L'écriture prend toute la place : à l'entrée comme à la sortie (version enregistrée comprise), l'écran revient en tête du texte. */
   const top = useRef<HTMLElement>(null);

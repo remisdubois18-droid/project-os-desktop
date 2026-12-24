@@ -281,6 +281,19 @@ ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a 
 
 Les [durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos) n’effacent jamais un projet partagé.
 
+La liste des documents dit **Ouvert par** suivi d’un nom quand quelqu’un a le document ouvert dans Word, Excel ou LibreOffice. C’est un
+avis : rien ne vous empêche de l’ouvrir. Mieux vaut attendre qu’il soit libre avant de le modifier.
+
+### Un seul dossier pour toute l’équipe
+
+Un projet partagé peut avoir un dossier commun, sur un lecteur que chacun peut ouvrir. La carte **Dossier du projet** est dans la Fiche projet.
+
+1. Une personne clique sur **Choisir le dossier de ce projet…**.
+2. Les autres cliquent sur **Retrouver le dossier…** et montrent ce même dossier. Rien n’y est recopié ni effacé.
+
+Un seul ordinateur garde la copie chiffrée du projet. S’il ne sert plus, un collègue clique sur **Prendre le relais…**. **Ramener dans l’Espace
+de travail** ne retire rien du dossier commun, même si le projet n’est plus partagé. Si plus personne ne s’en sert, effacez-le vous-même.
+
 ## Ce qui est commun, ce qui reste sur chaque ordinateur
 
 **Commun à toute l’équipe :**

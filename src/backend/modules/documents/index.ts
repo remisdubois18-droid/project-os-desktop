@@ -20,7 +20,8 @@ import { documentsShelvesHandlers } from './shelves';
 import type { DocumentsFoldersApi } from '../../../core/contracts/api/documents-folders';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
-import { documentsOnShares, examineChosen, markFile, markForOpening, type Documents } from './on-shares';
+import { openedDocumentsOf } from './opened';
+import { documentsOnShares, examineChosen, followCopies, markFile, markForOpening, type Documents } from './on-shares';
 import { onShares, withShareScopes } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
 import { validateLinkedDeliverables } from './deliverable-validation';
@@ -432,12 +433,14 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     // SEC-N17 (D-377) : marque « venu d'Internet » reposée sur le fichier confié au système (Windows), et contenu actif
     // (macros, liaisons) rendu pour que l'écran prévienne avant l'ouverture.
     'documents.pathToOpen': async (p) => {
-      const session = ctx.requireSession(), documents = d();
-      const target = await documents.pathToOpen(p.documentId, p.versionId);
+      const session = ctx.requireSession(), projectId = projectOfCall(session.db, { documentId: p.documentId });
+      const target = await d().pathToOpen(p.documentId, p.versionId);
+      if (!target.readOnly && projectId !== undefined) await openedDocumentsOf(session).opening(projectId, p.documentId);
       const activeContent = await onShares(session, () => activeContentOf(target.path));
       const path = await realFileToOpen(session.db, target.path);
       return { ...target, path, protectedView: await markForOpening(session, p.documentId, path), activeContent };
     },
+    'documents.opened': (p) => openedDocumentsOf(ctx.requireSession()).list(p.projectId),
     'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
     'documents.prepareFileOpen': async (p) => {
       const s = ctx.requireSession();
@@ -535,6 +538,7 @@ export const documentsModule: BackendModule = {
     return owned(
       { ids: [], files: originals.map((o) => o.rel), contents: originals.map((o) => o.sha256) },
       deleteRowsWhere(db, 'document_working_copies', 'document_id', itemIds),
+      deleteRowsWhere(db, 'document_openings', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_origin_marks', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_shelves', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_versions', 'document_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
@@ -571,7 +575,7 @@ export const documentsModule: BackendModule = {
   replication: {
     replicatedTables: ['document_folders', 'document_shelves', 'document_details', 'document_versions', 'document_templates', 'document_template_versions'],
     // `document_template_links` (SM-19) : hors du fichier d'un projet ; une équipe l'échange (D-618, `team/changes/catalog.ts`).
-    stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
+    stationTables: ['document_working_copies', 'document_openings', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
     managedFiles: [
       {
         table: 'document_versions',
@@ -614,7 +618,7 @@ export const documentsModule: BackendModule = {
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
   onSessionOpen: (session) => {
     void checkFolderAtOpen(session.db);
-    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId) });
+    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId), followCopies: (projectId, refresh) => followCopies(session, projectId, refresh) });
     // CR-MODELE (point 7) : service interne de rendu d'un compte rendu avec un modèle, retrouvé par sa clé (aucune méthode d'API).
     session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s));
   },

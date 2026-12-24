@@ -400,14 +400,19 @@ export class Entrance {
       await keep({ placed: true });
     }
     if (entry.words === null) {
-      const isDrawn = ({ nonce }: { nonce: string }): boolean => commitmentOf(nonce) === offer.commitment;
-      // D'abord celui qui répond à notre demande : quelqu'un qui a le code pourrait recopier le tirage pour une autre.
-      const isOurs = ({ request: digest }: { request: string }): boolean => digest === digestOf(request);
-      const reveal = (await readEntry(transport, code, 'reveal', (found) => isDrawn(found) && isOurs(found), signal)) ?? (await readEntry(transport, code, 'reveal', isDrawn, signal));
+      // Celui qui répond à notre demande, parmi tous : quelqu'un qui a le code pourrait recopier le tirage pour une autre. Une seule lecture : notre
+      // réponse, arrivée entre deux, passerait pour celle faite à un autre.
+      const seen = { other: false };
+      const isOurs = ({ nonce, request: to }: EntryContents['reveal']): boolean => {
+        if (commitmentOf(nonce) !== offer.commitment) return false;
+        seen.other ||= to !== digestOf(request);
+        return to === digestOf(request);
+      };
+      const reveal = await readEntry(transport, code, 'reveal', isOurs, signal);
       if (reveal) {
-        // La réponse à notre demande a pu arriver entre les deux lectures.
-        if (!isOurs(reveal)) return keep({ refused: TAKEN }, 'join_refused');
         await keep({ words: wordsOf(offer, request, reveal.nonce) }, 'join_words');
+      } else if (seen.other) {
+        return keep({ refused: TAKEN }, 'join_refused');
       } else if ((await readEntry(transport, code, 'offer', (found) => digestOf(found) === digestOf(offer), signal)) !== null && !(await readEntry(transport, code, 'request', (found) => digestOf(found) === digestOf(request), signal))) {
         // Perdue avant que l'équipe l'ait lue : une sauvegarde plus ancienne a été remise, ou l'équipe a changé de place.
         await transport.putBlob(entryRef(code, 'request'), sealEntry(code, 'request', request), signal);

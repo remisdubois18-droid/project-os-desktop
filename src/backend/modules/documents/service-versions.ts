@@ -25,16 +25,17 @@ import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type Versi
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
-import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, missingVersion, publicReport, versionRead, workingFileName } from './service-support';
+import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, missingVersion, publicReport, readDigest, versionRead, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
+import { wasShared } from '../../workspace/shared-projects';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { keptDocument, originalContents, originalRel } from '../../workspace/document-contents';
 import { awaitedField, awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
 import { setAsideUncitedVersion } from '../../workspace/orphan-files';
 
 /** Fichier du dossier d'un projet : là, ou vraiment absent. Un serveur qui tombe est un refus, jamais une absence (`existsSync` confond les deux). */
-function presentIn(path: string): boolean {
+export function presentIn(path: string): boolean {
   try {
     lstatSync(path);
     return true;
@@ -53,11 +54,19 @@ function copyThere(path: string): boolean {
   }
 }
 
+/** Document ouvert dans un logiciel sans fichier de verrou : tenu pour ouvert d'ici pendant ce délai. */
+const OPENING_KEPT_MS = 7 * 86_400_000;
+/** Tant qu'un logiciel tient le document, ce délai repart, une fois par jour. */
+const OPENING_RENEWED_MS = 86_400_000;
+/** Dossier tenu à plusieurs : après l'ouverture de Project OS, attente de ce que les collègues ont écrit pendant qu'il était fermé. */
+export const DOCUMENT_TIMES = { backMs: 2 * 60_000 };
 const VERSIONS_SEEN = 'versions_seen';
 const lineageOf = (r: VersionRow) => ({ id: r.id, version: Number(r.version), base: r.made_from, sha256: r.sha256 });
 
 /** Couche des versions du service des documents (voir `service.ts`). */
 export abstract class DocumentVersions extends DocumentRendering {
+  private readonly startedAt = Date.parse(this.s.now());
+
   /**
    * État de la copie de travail par rapport à la dernière version. `reuse` : empreinte mémorisée admise (voir
    * `checkFile`) — affichage (fiche, liste, recherche) et relevé automatique au retour (`oneExternalSnapshot` en mode
@@ -71,7 +80,9 @@ export abstract class DocumentVersions extends DocumentRendering {
     // Copie remplacée par un lien, ou dans un dossier remplacé par un lien : jamais lue ; recréée à l'ouverture si seule la
     // copie est un lien (sinon l'ouverture est refusée : bandeau alors inexact, limite dite).
     if (this.copyLink(details.working_path)) return 'missing';
-    const check = this.checkCopy(details, latest, reuse);
+    let check = this.checkCopy(details, latest, reuse);
+    // Dossier tenu à plusieurs : une copie remplacée par une version d'un collègue n'est pas une modification.
+    if (check === 'different' && this.versionInFolder(details, reuse) !== null) check = 'same';
     // Présent mais illisible (tenu par un autre logiciel, serveur qui tombe) : dans le dossier d'un projet, jamais dit introuvable.
     if (check === 'unreadable' && this.projectPlace(details.working_path) !== null) return 'unreachable';
     // Même règle pour le dossier des documents : quand il ne répond plus, aucun fichier n'est dit supprimé.
@@ -901,6 +912,122 @@ export abstract class DocumentVersions extends DocumentRendering {
     }
     folders.requireWritable(details.project_id);
     this.requirePresentCopy(details);
+    // D-538 : remplacer un fichier qu'un collègue a sous les yeux lui ferait enregistrer, ensuite, un contenu sans cette version.
+    if (folders.together(details.project_id) !== null && this.isOpenElsewhere(place.path)) {
+      throw new PosError('CONFLICT', `« ${basename(place.path)} » est ouvert dans un autre logiciel, ici ou chez un collègue. Attendez qu’il soit fermé, puis réessayez. Rien n’a été enregistré.`, { projectFolder: true, documentOpen: true, documentId: details.document_id });
+    }
+  }
+
+  /** La copie de travail de ce document est ouverte dans un logiciel qui le dit. */
+  isOpenInProgram(documentId: string): boolean {
+    const details = this.details(documentId);
+    if (!details || this.copyLink(details.working_path) !== null) return false;
+    const path = this.abs(details.working_path);
+    if (!presentIn(path)) return false;
+    const open = this.lookAtLock(documentId, path);
+    if (!open) this.closeIfRead(documentId, path);
+    return open;
+  }
+
+  /**
+   * Dossier tenu à plusieurs (D-538) : document ouvert d'ici. Un contenu nouveau est enregistré par l'ordinateur qui l'a ouvert, sinon chacun en ferait
+   * une version à son nom ; et cette version part de ce que la personne avait sous les yeux (`seen`), même si le dossier a changé depuis. Gardé dans la
+   * base : la personne peut fermer Project OS avant son logiciel. Un logiciel sans fichier de verrou ne dit pas quand il se ferme : oublié après un délai.
+   */
+  protected openingOf(documentId: string): { at: number; seen: string; written: string | null; locked: boolean } | null {
+    const r = this.s.db.get<{ opened_at: string; seen: string; written: string | null; locked: number }>('SELECT opened_at, seen, written, locked FROM document_openings WHERE document_id = ?', documentId);
+    const at = r === undefined ? 0 : Date.parse(r.opened_at);
+    return r === undefined || !(Date.parse(this.s.now()) - at < OPENING_KEPT_MS) ? null : { at, seen: r.seen, written: r.written, locked: r.locked === 1 };
+  }
+  /** Vu ouvert dans un logiciel avant la fermeture de Project OS, qui vient de rouvrir : ce qui a changé depuis peut être d'un collègue. */
+  protected isJustBack(opening: { at: number; locked: boolean }): boolean {
+    return opening.locked && opening.at < this.startedAt && Date.parse(this.s.now()) - this.startedAt < DOCUMENT_TIMES.backMs;
+  }
+  private ago(ms: number): string {
+    return new Date(Date.parse(this.s.now()) - ms).toISOString();
+  }
+  /** Ouvert d'ici, ou tenu par un logiciel la dernière fois, même il y a longtemps : le fichier de verrou est à regarder. */
+  protected isLockToCheck(documentId: string): boolean {
+    return this.s.db.get('SELECT 1 AS x FROM document_openings WHERE document_id = ? AND (locked = 1 OR opened_at > ?)', documentId, this.ago(OPENING_KEPT_MS)) !== undefined;
+  }
+  /** Repris sur un autre poste, l'Espace de travail se lit encore, mais rien ne s'y note. */
+  protected noteOpened(sql: string, ...values: (string | null)[]): void {
+    if (!this.s.lockLost) this.s.db.run(sql, ...values);
+  }
+
+  /** Un logiciel tient-il ce fichier ? Tant que oui, l'ouverture d'ici ne s'oublie pas. */
+  protected lookAtLock(documentId: string, path: string): boolean {
+    const open = this.isOpenElsewhere(path);
+    if (open) {
+      this.noteOpened('UPDATE document_openings SET locked = 1 WHERE document_id = ? AND locked = 0 AND opened_at > ?', documentId, this.ago(OPENING_KEPT_MS));
+      this.noteOpened('UPDATE document_openings SET opened_at = ? WHERE document_id = ? AND locked = 1 AND opened_at < ?', this.s.now(), documentId, this.ago(OPENING_RENEWED_MS));
+    }
+    return open;
+  }
+  /** Refermé sans rien y changer, ou dossier revenu à une version connue : ce qui s'y écrira ensuite n'est pas de la personne d'ici. */
+  protected closeIfRead(documentId: string, path: string): void {
+    const open = this.s.db.get<{ seen: string }>('SELECT seen FROM document_openings WHERE document_id = ? AND locked = 1', documentId);
+    if (open === undefined) return;
+    const now = this.digestNow(path);
+    if (now !== null && (now === open.seen || this.versionRows(documentId).some((v) => v.sha256 === now))) this.closeIfDone(documentId);
+  }
+  /** Empreinte du fichier en ce moment ; `null` : il ne se lit pas. */
+  protected digestNow(path: string): string | null {
+    const read = readDigest(path, lstatSync(path, { throwIfNoEntry: false })?.size ?? 0);
+    return typeof read === 'object' ? read.sha : null;
+  }
+  protected closeIfDone(documentId: string): void {
+    this.noteOpened('DELETE FROM document_openings WHERE document_id = ? AND locked = 1', documentId);
+  }
+
+  /** La personne va ouvrir ce fichier. Un collègue le tient déjà : son logiciel le montrera en lecture seule, elle n'y écrira pas. */
+  private noteOpening(documentId: string, path: string): void {
+    if (this.isOpenElsewhere(path)) return;
+    const now = this.digestNow(path);
+    if (now === null) return;
+    // Rouvert avant d'être enregistré : ce texte n'est celui de la personne que si un relevé l'a reconnu, ou si un logiciel a tenu le document depuis
+    // qu'elle l'a ouvert ; il part alors toujours de ce qu'elle avait d'abord sous les yeux. Sans rien qui le dise, un collègue a pu l'écrire.
+    const before = this.openingOf(documentId);
+    const fresh = before !== null && before.seen !== now && !this.versionRows(documentId).some((v) => v.sha256 === now);
+    // Au retour, l'ouverture d'avant reste notée : le relevé attend encore la version d'un collègue.
+    if (fresh && this.isJustBack(before)) return;
+    const own = fresh && (before.locked || before.written === now);
+    this.noteOpened('INSERT OR REPLACE INTO document_openings (document_id, opened_at, seen, written) VALUES (?, ?, ?, ?)', documentId, this.s.now(), own ? before.seen : now, own ? now : null);
+  }
+  /** Dossier tenu à plusieurs : ce que la personne a écrit est enregistré ; son logiciel montre ce contenu, ou bien il est refermé. */
+  protected settleOpening(details: DetailsRow, sha256: string): void {
+    const id = details.document_id;
+    if (projectFoldersOf(this.s.db)?.together(details.project_id) == null) return;
+    this.noteOpened('UPDATE document_openings SET seen = ?, written = NULL WHERE document_id = ?', sha256, id);
+    try {
+      if (!this.isOpenInProgram(id)) this.closeIfDone(id);
+    } catch {
+      // Le dossier ne répond plus : la version est enregistrée quand même, et le relevé suivant dira si le document est refermé.
+    }
+  }
+
+  /**
+   * Dossier tenu à plusieurs (D-538) : version, connue ici, dont la copie du dossier a le contenu. Un collègue peut l'avoir remplacée ; la base de cet
+   * ordinateur ne le sait pas encore. `null` : contenu inconnu, ou dossier tenu seul.
+   */
+  protected versionInFolder(details: DetailsRow, reuse: boolean): VersionRow | null {
+    if (projectFoldersOf(this.s.db)?.together(details.project_id) == null || this.projectPlace(details.working_path) === null) return null;
+    const path = this.abs(details.working_path);
+    const size = lstatSync(path, { throwIfNoEntry: false })?.size;
+    return this.versionRows(details.document_id).reverse().find((v) => Number(v.size) === size && this.checkFile(path, v, reuse) === 'same') ?? null;
+  }
+
+  /**
+   * Version qu'est le contenu du dossier ; `null` : inconnu. Note au passage de laquelle part la copie : celle-là, ou celle que la personne a encore sous les
+   * yeux si elle a ouvert le document d'ici.
+   */
+  protected followFolder(details: DetailsRow): VersionRow | null {
+    const id = details.document_id;
+    const found = this.versionInFolder(details, false);
+    const opening = this.openingOf(id);
+    const from = opening === null ? found : (this.versionRows(id).findLast((v) => v.sha256 === opening.seen) ?? null);
+    if (from !== null && this.baseOf(id)?.versionId !== from.id) this.setBase(id, from);
+    return found;
   }
 
   /** Fichier d'un document dans le dossier de son projet : présent, et atteint sans lien. */
@@ -945,8 +1072,21 @@ export abstract class DocumentVersions extends DocumentRendering {
     const place = folders.placeOf(details.working_path);
     if (place !== null) {
       this.requirePresentCopy(details);
+      if (folders.together(details.project_id) !== null) {
+        const found = this.versionInFolder(details, false);
+        if (found !== null && !this.isOpenElsewhere(place.path)) {
+          if (found.id === latest.id) this.setBase(details.document_id, found);
+          else this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie de travail n’en est pas rafraîchie');
+          this.digests.delete(place.path);
+        }
+        this.noteOpening(details.document_id, place.path);
+        return place.path;
+      }
+      this.followCommonCopy(details, false);
       const base = this.baseOf(details.document_id);
-      if (base && base.versionId !== latest.id && this.checkFile(place.path, base, false) === 'same') {
+      // Partage arrêté : d'anciens collègues ont peut-être encore ce fichier sous les yeux.
+      const held = wasShared(this.s.db, details.project_id) && this.isOpenElsewhere(place.path);
+      if (base && base.versionId !== latest.id && !held && this.checkFile(place.path, base, false) === 'same') {
         this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie de travail n’en est pas rafraîchie');
         this.digests.delete(place.path);
       }
@@ -958,6 +1098,7 @@ export abstract class DocumentVersions extends DocumentRendering {
         this.requireProjectCopy(details, written);
         this.restoreWorkingCopy(latest, written[0]!, 'la copie de travail n’en est pas recréée');
       });
+      if (folders.together(details.project_id) !== null) this.noteOpening(details.document_id, written[0]!);
       return written[0]!;
     } catch (e) {
       for (const f of written) removeQuietly(f);

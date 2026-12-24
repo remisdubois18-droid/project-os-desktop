@@ -653,11 +653,12 @@ export class TeamFiles {
       this.s.notify({ entityKind: 'item', entityId: itemId, projectId: project, action: 'updated' });
     };
     if (folders?.hasFolder(project)) {
-      if (folders.placeOf(rel) === null) {
+      await folders.ready(project);
+      // Dossier tenu à plusieurs : il rattache lui-même ce qu'un autre y a rangé, et un seul ordinateur y range le reste.
+      if (folders.placeOf(rel) === null && folders.together(project) === null) {
         const item = db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', itemId);
         if (!item) return;
         const wanted = folderFileName(item, fileName);
-        await folders.ready(project);
         // Un autre ordinateur l'a peut-être déjà rangée dans ce dossier.
         const own = (await folders.adopt(project, { rel, wanted, sha256: file.sha256 })) ?? (await this.port.lend(ref, (source) => folders.place(project, { rel, wanted, source, sha256: file.sha256 })));
         try {

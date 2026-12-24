@@ -29,6 +29,9 @@ export interface MoveRow extends FolderTarget {
   direction: 'out' | 'back';
   step: 'copying' | 'switched';
   rebind: number;
+  /** Ce que sera le dossier une fois le projet arrivé (`FolderRow`). */
+  kept: number;
+  team: string | null;
   started_at: string;
 }
 interface MoveFileRow {
@@ -91,11 +94,11 @@ export class FolderMoves {
     return { direction: row.direction, step: row.step, folder: row.folder, toConfirm: !this.access.accepted(row), running, done: row.step === 'switched' ? 0 : plan.filter((f) => f.state !== 'planned').length, total };
   }
 
-  begin(row: Omit<MoveRow, 'step' | 'started_at'>): void {
+  begin(row: Omit<MoveRow, 'step' | 'started_at' | 'kept' | 'team'> & Partial<Pick<MoveRow, 'kept' | 'team'>>): void {
     this.s.tx(() =>
       this.s.db.run(
-        "INSERT INTO project_folder_moves (project_id, direction, step, rebind, folder_id, folder, real_folder, created_dirs, started_at) VALUES (?, ?, 'copying', ?, ?, ?, ?, ?, ?)",
-        row.project_id, row.direction, row.rebind, row.folder_id, row.folder, row.real_folder, row.created_dirs, this.s.now(),
+        "INSERT INTO project_folder_moves (project_id, direction, step, rebind, folder_id, folder, real_folder, created_dirs, started_at, kept, team) VALUES (?, ?, 'copying', ?, ?, ?, ?, ?, ?, ?, ?)",
+        row.project_id, row.direction, row.rebind, row.folder_id, row.folder, row.real_folder, row.created_dirs, this.s.now(), row.kept ?? 1, row.team ?? null,
       ),
     );
   }
@@ -232,13 +235,13 @@ export class FolderMoves {
         const entry: MoveFileRow = { rel: file.rel, dir: file.dir, file_name: old ?? file.wanted, sha256: wantedSha, state: 'planned', other: null, other_sha256: null };
         if (there !== null) {
           // Le dossier a déjà ce document : son fichier est gardé. Un autre contenu dans l'Espace de travail est gardé aussi, et dit.
-          if (now !== null && now.sha256 !== there.sha256) await this.keepBoth(projectId, file, now, entry, (wanted, keep) => place(file.rel, file, wanted, keep));
+          if (now !== null && now.sha256 !== there.sha256) await this.keepBoth(row, file, now, entry, (wanted, keep) => place(file.rel, file, wanted, keep));
           this.put(projectId, { ...entry, state: 'bound' });
           continue;
         }
         if ((now === null || file.of === 'attachment') && isUnproven(this.s.db, latest)) {
           // Son fichier n'est pas arrivé de l'équipe : celui d'ici, du même contenu, est peut-être celui d'un projet gardé pour soi.
-          if (file.of === 'attachment') continue;
+          if (file.of === 'attachment' || row.team !== null) continue;
           throw awaitedRefusal(`Le fichier de ${file.label}`, awaitedState(this.s.db, latest.sha256, latest.by) ?? 'coming');
         }
         const from = now !== null ? file.rel : keptContentsOf(this.s.db)?.holds(latest.sha256) ? keptName(latest.sha256) : latest.rel;
@@ -251,6 +254,8 @@ export class FolderMoves {
           // Pièce jointe déjà perdue avant ce geste : elle reste dite indisponible, et n'empêche rien.
           if (file.of === 'attachment') continue;
           const awaited = awaitedState(this.s.db, latest.sha256, latest.by);
+          // Dossier tenu à plusieurs : il y viendra, d'ici ou d'un collègue, une fois arrivé (`together.ts`).
+          if (awaited !== null && row.team !== null) continue;
           throw awaited === null ? damaged(file) : awaitedRefusal(`Le fichier de ${file.label}`, awaited);
         }
         const copied = await place(from, file, file.wanted, (name) => this.put(projectId, Object.assign(entry, { file_name: name })));
@@ -272,11 +277,12 @@ export class FolderMoves {
   }
 
   /** Deux contenus pour un même document : une version déjà gardée est citée, tout autre contenu est copié à côté. */
-  private async keepBoth(projectId: string, file: TrackedFile, now: Content, entry: MoveFileRow, place: (wanted: string, keep: (name: string) => void) => Promise<Content>): Promise<void> {
+  private async keepBoth({ project_id: projectId, team }: MoveRow, file: TrackedFile, now: Content, entry: MoveFileRow, place: (wanted: string, keep: (name: string) => void) => Promise<Content>): Promise<void> {
     const version = file.versions.find((v) => v.sha256 === now.sha256);
     if (version) {
       // Pièce jointe : l'original gardé n'est pas une « version » ; elle est seulement dite modifiée.
-      if (file.of === 'document') entry.other = `version:${version.version}`;
+      // Dossier tenu à plusieurs : chacun arrive avec sa copie, plus ancienne ou plus récente. Rien n'est à comparer.
+      if (file.of === 'document' && team === null) entry.other = `version:${version.version}`;
       return;
     }
     const ext = extname(file.wanted);
@@ -384,6 +390,9 @@ export class FolderMoves {
           if (this.s.isClosed) throw e;
         }
       }
+    } else if (row.team !== null) {
+      // Dossier tenu à plusieurs : les fichiers, la fiche et les copies y restent, pour les autres.
+      await this.access.write(() => this.s.db.run('DELETE FROM project_folder_move_files WHERE project_id = ?', projectId));
     } else {
       const minutes = this.s.db.all<PlacedFile>("SELECT 'minutes' AS dir, file_name, sha256 FROM project_folder_minutes WHERE project_id = ?", projectId);
       const clear = () => clearFolder(this.access, row, [...this.plan(projectId).map((f) => ({ dir: f.dir, file_name: f.file_name, sha256: f.sha256 })), ...minutes], true, true);
@@ -474,8 +483,10 @@ export class FolderMoves {
     if (row.step === 'copying') {
       try {
         if (row.direction === 'out') await this.requireFolder(row, false);
-        for (const f of this.plan(projectId)) await this.dropCopy(row, f);
-        if (row.direction === 'out' && row.rebind === 0) await clearFolder(this.access, row, [], true);
+        // Dossier d'un collègue, ou qu'un collègue a repris depuis : il se sert peut-être déjà de ces copies.
+        const theirs = row.direction === 'out' && row.team !== null && (row.rebind === 1 || (await this.access.contact(row, false, true)) === 'otherFolder');
+        if (!theirs) for (const f of this.plan(projectId)) await this.dropCopy(row, f);
+        if (!theirs && row.direction === 'out' && row.rebind === 0) await clearFolder(this.access, row, [], true);
       } catch (e) {
         if (this.s.isClosed) throw e;
         told = 'Des copies n’ont pas pu être retirées du dossier. Vous pouvez les effacer vous-même.';
