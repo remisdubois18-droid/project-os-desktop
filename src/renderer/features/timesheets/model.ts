@@ -82,20 +82,33 @@ export interface HeldCell {
   text: string;
   saved: number | null;
   why: 'changed' | 'gone' | 'locked';
+  /** Note tapée et retenue avec la case (jour verrouillé). */
+  note?: string;
 }
 
 /** Saisies que la feuille relue ne permet plus d'enregistrer en silence (D-562). Une valeur tapée égale à celle enregistrée n'écrase rien. */
-export function heldCells(week: Pick<TimesheetWeek, 'rows' | 'review'>, draft: Draft): HeldCell[] {
+export function heldCells(week: Pick<TimesheetWeek, 'rows' | 'review'>, draft: Draft, notes: NoteDraft = new Map()): HeldCell[] {
   const locks = lockedDays(week.review);
+  const lockedNote = (key: string, row: TimesheetWeekRow | undefined): string | undefined => {
+    const note = cleanNote(notes.get(key));
+    return row && note !== null && locks.has(dayOfKey(key)) && note !== savedNote(row, dayOfKey(key)) ? note : undefined;
+  };
+  const noteOnly = [...notes.keys()].flatMap((key): HeldCell[] => {
+    const day = dayOfKey(key);
+    const row = draft.has(key) ? undefined : week.rows.find((r) => cellKey(r.itemId, day) === key);
+    const note = lockedNote(key, row);
+    return row && note ? [{ key, ref: row.ref, day, text: '', saved: saved(row, day), why: 'locked', note }] : [];
+  });
   return [...draft].flatMap(([key, t]): HeldCell[] => {
     const day = dayOfKey(key);
     const row = week.rows.find((r) => cellKey(r.itemId, day) === key);
     const now = row ? saved(row, day) : null;
     const q = parseQuantity(t.text);
-    if ((q === 0 ? null : q) === now) return [];
+    const note = lockedNote(key, row);
+    if ((q === 0 ? null : q) === now && !note) return [];
     const why = !row ? 'gone' : locks.has(day) ? 'locked' : now !== t.from ? 'changed' : null;
-    return why ? [{ key, ref: t.ref, day, text: t.text, saved: now, why }] : [];
-  });
+    return why ? [{ key, ref: t.ref, day, text: t.text, saved: now, why, ...(note ? { note } : {}) }] : [];
+  }).concat(noteOnly);
 }
 
 /** Garde la saisie d'une case dont le temps a changé : ce temps, maintenant vu, sera remplacé. */
@@ -112,7 +125,7 @@ export function heldText(cell: HeldCell, unit: string, project?: string): string
   const ref = project ? `${project}, ${cell.ref}` : cell.ref;
   if (cell.why === 'changed') return `${cellChangedText(ref, cell.day, cell.saved, unit)} Choisissez avant d’enregistrer.`;
   const why = cell.why === 'gone' ? 'l’élément n’est plus dans cette feuille' : 'ce jour est maintenant verrouillé par un visa';
-  return `${ref}, ${dayLongName(cell.day)} : ${why}. Votre saisie (${cell.text.trim()}) ne sera pas enregistrée.`;
+  return `${ref}, ${dayLongName(cell.day)} : ${why}. Votre saisie (${[cell.text.trim(), cell.note ? `note « ${cell.note} »` : ''].filter(Boolean).join(', ')}) ne sera pas enregistrée.`;
 }
 
 export const rowTotal = (row: TimesheetWeekRow, days: readonly string[], draft: Draft): number => roundAmount(days.reduce((n, d) => n + cellValue(row, d, draft), 0));
@@ -135,8 +148,8 @@ export interface DraftChanges {
 /**
  * Compare la saisie à la semaine enregistrée : rien n'est envoyé pour une case inchangée (0 et vide valent « aucun temps » ; une note
  * vaut ce qu'elle vaut rognée de ses espaces). Retirer le temps d'une case retire sa note : seule une note **tapée** sur une case sans
- * temps est signalée. Un temps tapé un jour verrouillé par un visa n'est jamais envoyé (`heldCells` le dit) ; une note l'est, et le service
- * la refuse en le disant.
+ * temps est signalée. Un temps ou une note tapés un jour verrouillé par un visa ne partent jamais (`heldCells` le dit) : un seul
+ * jour refusé ferait refuser toute la semaine.
  */
 export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days' | 'review'>, draft: Draft, notes: NoteDraft = new Map()): DraftChanges {
   const entries: DraftChanges['entries'] = [];
@@ -149,7 +162,7 @@ export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days' | 'review
       const key = cellKey(row.itemId, day);
       const typed = draft.get(key);
       const typedNote = notes.get(key);
-      if (typedNote === undefined && (typed === undefined || locks.has(day))) continue;
+      if (locks.has(day) || (typedNote === undefined && typed === undefined)) continue;
       const now = saved(row, day);
       const q = typed === undefined ? now : parseQuantity(typed.text);
       if (q === 'invalid') {

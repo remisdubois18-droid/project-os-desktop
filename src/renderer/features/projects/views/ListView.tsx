@@ -22,6 +22,7 @@ import { startGroup, startOptions } from '../../../../core/domain/view-start';
 import { MoreButton, useSlices } from '../../../components/slices';
 import { useStableCallbacks } from '../../../components/stable-callbacks';
 import { plural } from '../../../components/text';
+import { afterLeaveGuards } from '../../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner } from '../../../components/ui';
 import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
@@ -179,7 +180,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       lastPicked.current = id;
     },
     check: (item, done) => void tasks.check([item], done),
-    edit: (row, column) => setEditing({ row, column }),
+    // Une case dont la valeur a été refusée garde son texte : en ouvrir une autre demande d'abord.
+    edit: (row, column) => (editing ? afterLeaveGuards(() => setEditing({ row, column })) : setEditing({ row, column })),
     save: (item, { column, value, from }) => {
       if (column === 'state') return tasks.status([item], String(value), typeof from === 'string' ? from : undefined);
       const label = `« ${viewColumn(def, view, column).label} » changé`;

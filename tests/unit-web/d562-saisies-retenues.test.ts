@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { TimesheetWeek, TimesheetWeekRow } from '../../src/core/contracts/api/timesheets';
 import { HeldCells } from '../../src/renderer/features/timesheets/HeldCells';
-import { cellText, draftChanges, heldCells, heldText, keepTyped, takeSaved, typeCell, type Draft } from '../../src/renderer/features/timesheets/model';
+import { cellKey, cellText, draftChanges, heldCells, heldText, keepTyped, takeSaved, typeCell, type Draft } from '../../src/renderer/features/timesheets/model';
 
 const THU = '2026-12-24';
 const FRI = '2026-12-25';
@@ -69,6 +69,18 @@ describe('une case où rien ne s’écrit plus', () => {
     const locked = week([row('a-1', [[THU, 1]])], [THU]);
     expect(heldCells(locked, typed('3'))[0]?.why).toBe('locked');
     expect(draftChanges(locked, typed('3')).entries).toEqual([]);
+  });
+
+  it('une note tapée un jour visé entre-temps est dite et ne part pas : le reste de la semaine s’enregistre', () => {
+    const locked = week([row('a-1', [[THU, 1]])], [THU]);
+    const notes = new Map([[cellKey('a-1', THU), 'Relevé'], [cellKey('a-1', FRI), 'Pose']]);
+    const draft = typed('2', FRI, typed('3'));
+    const cells = heldCells(locked, draft, notes);
+    expect(cells).toHaveLength(1);
+    expect(heldText(cells[0]!, 'h')).toContain('Votre saisie (3, note « Relevé ») ne sera pas enregistrée.');
+    expect(draftChanges(locked, draft, notes).entries).toEqual([expect.objectContaining({ day: FRI, quantity: 2, note: 'Pose' })]);
+    const alone = heldCells(locked, new Map(), notes);
+    expect(alone.map((c) => heldText(c, 'h')).join()).toContain('Votre saisie (note « Relevé ») ne sera pas enregistrée.');
   });
 
   it('les deux choix sont nommés par leur case ; aucun choix quand il n’y a rien à choisir', () => {

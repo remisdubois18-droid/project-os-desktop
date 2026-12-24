@@ -17,7 +17,7 @@ import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist, type Checkli
 import { ApiError, call, toApiError, withBatch } from '../../api/client';
 import { missingTemplateLists, type ChecklistTemplate } from '../../../core/domain/checklist-templates';
 import { useQuery } from '../../api/hooks';
-import { notAddedText, useAddQueue } from '../../components/add-queue';
+import { notAddedText, useAddQueue, type PushAdd } from '../../components/add-queue';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
@@ -85,8 +85,8 @@ interface CaseContext {
 }
 /** Contrôle qui reçoit le focus quand la relecture est arrivée (le contrôle qui l'avait a pu disparaître). */
 type FocusTarget = { selector: string; fallback?: string };
-/** Collage dans un champ « Nouvelle case » ; `done` : les cases sont créées. */
-type PasteCases = (e: ClipboardEvent<HTMLInputElement>, listId: string | null, done: () => void) => void;
+/** Collage dans un champ « Nouvelle case » : il prend son tour dans la file de ce champ. */
+type PasteCases = (e: ClipboardEvent<HTMLInputElement>, listId: string | null, push: PushAdd) => void;
 
 function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntry; editable: boolean; busy: boolean; run: Run; ctx: CaseContext }) {
   const people = usePeople();
@@ -392,7 +392,7 @@ function ListSection({ itemId, list, index, last, editable, canAddCase, busy, ru
           <label className="sr-only" htmlFor={`checklist-new-${list.id}`}>
             {newCaseLabel(single ? null : list.title)}
           </label>
-          <input id={`checklist-new-${list.id}`} data-focus={`new-case-${list.id}`} value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => onPaste(e, list.id, () => setText(''))} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
+          <input id={`checklist-new-${list.id}`} data-focus={`new-case-${list.id}`} value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => onPaste(e, list.id, push)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
           <AddButton label={ADD_CASE} wait={ADD_CASE_WAIT} empty={!text.trim()} />
         </form>
       )}
@@ -495,19 +495,21 @@ export function ChecklistPanel({
   const data = list.data;
   const lists = data?.lists ?? [];
   // Plusieurs lignes collées : une case par ligne, toutes ou aucune.
-  const onPaste: PasteCases = (e, listId, done) => {
+  const onPaste: PasteCases = (e, listId, push) => {
     const read = titlesPaste(e, CHECKLIST_MAX_ENTRIES - (data?.total ?? 0));
     if (!read) return;
     e.preventDefault();
-    if (busy) return;
     if ('why' in read) return setError(new ApiError('VALIDATION', `${NOTHING_ADDED}. ${read.why}`));
-    void run(
-      () =>
-        withBatch(async (inBatch) => {
-          for (const line of read.lines) await inBatch('checklist.add', { itemId, text: line, ...(listId === null ? {} : { listId }) });
-        }),
-      { selector: listId === null ? '[data-focus^="new-case-"]' : `[data-focus="new-case-${listId}"]` },
-    ).then((ok) => ok && done());
+    // Refusé : ce qui était tapé avant le collage revient dans le champ.
+    void push(e.currentTarget.value, () =>
+      run(
+        () =>
+          withBatch(async (inBatch) => {
+            for (const line of read.lines) await inBatch('checklist.add', { itemId, text: line, ...(listId === null ? {} : { listId }) });
+          }),
+        { selector: listId === null ? '[data-focus^="new-case-"]' : `[data-focus="new-case-${listId}"]` },
+      ),
+    );
   };
   const canAddList = editable && lists.length < CHECKLIST_MAX_LISTS;
   // Audit US-037 : listes du modèle encore absentes, ajoutées en une seule écriture (tout ou rien) ; une liste présente n'est jamais doublée.
@@ -566,7 +568,7 @@ export function ChecklistPanel({
           <label className="sr-only" htmlFor={`checklist-new-${itemId}`}>
             Nouvelle case
           </label>
-          <input id={`checklist-new-${itemId}`} value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => onPaste(e, null, () => setText(''))} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
+          <input id={`checklist-new-${itemId}`} value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => onPaste(e, null, pushFirst)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
           <AddButton label={ADD_CASE} wait={ADD_CASE_WAIT} empty={!text.trim()} />
         </form>
       )}

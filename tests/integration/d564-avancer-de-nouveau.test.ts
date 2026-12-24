@@ -121,6 +121,19 @@ describe('terminer, annuler, terminer de nouveau', () => {
     expect((await state()).dueRepeats[0]!.cardId).toBe(action.id);
   });
 
+  it('l’action suivante restaurée puis terminée : une autre prend la suite', async () => {
+    await go(action.id, 'fait');
+    const r = await advance();
+    await undo(r);
+    const binned = await get(r.next!.id);
+    await app.call('items.restore', { id: binned.id, rev: binned.rev });
+    await go(binned.id, 'fait');
+    const again = await advance();
+    expect(again.status).toBe('done');
+    expect(again.next!.id).not.toBe(binned.id);
+    expect((await get(again.next!.id)).state).toBe('a_faire');
+  });
+
   it('l’action suivante restaurée, puis réglée pour se répéter seule : elle garde sa répétition, une autre prend la suite', async () => {
     await go(action.id, 'fait');
     const r = await advance();

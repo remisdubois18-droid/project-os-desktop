@@ -167,8 +167,8 @@ export function WbsSectionView(p: WbsSectionViewProps) {
               if (!read) return;
               e.preventDefault();
               // Le navigateur envoie encore le collage à un champ désactivé qui avait le curseur : un second collage créerait tout en double.
-              if (p.busy) return;
-              if ('why' in read) p.onRefuse(read.why);
+              if (p.busy) p.onRefuse('Un ajout est en cours : collez de nouveau dans un instant.');
+              else if ('why' in read) p.onRefuse(read.why);
               else add(read.lines);
             }}
             disabled={p.busy}

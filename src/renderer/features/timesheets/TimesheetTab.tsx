@@ -96,7 +96,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const [closedOpen, setClosedOpen] = useState(() => closedGroupOpenByDefault(groups.closed));
   const closedGroupId = `timesheets-closed-group-${useId()}`;
   const changes = useMemo(() => draftChanges(week, draft, notes), [week, draft, notes]);
-  const held = useMemo(() => heldCells(week, draft), [week, draft]);
+  const held = useMemo(() => heldCells(week, draft, notes), [week, draft, notes]);
   // RCI-05 (audit du 21/12/2026) : heures ou notes tapées et non enregistrées : quitter la rubrique, changer de semaine ou de
   // personne demande confirmation (la grille est remontée à chaque semaine, la saisie serait perdue).
   useDirtyGuard(changes.entries.length + changes.invalid.length + changes.invalidNotes.length + changes.noteWithoutTime.length > 0);

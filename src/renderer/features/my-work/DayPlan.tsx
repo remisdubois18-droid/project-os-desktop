@@ -4,13 +4,13 @@
  */
 import { useState, type DragEvent, type ReactNode } from 'react';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
-import { dayView, reordered, type DayLine } from '../../../core/domain/day-plan';
+import { dayView, placesBack, reordered, type DayLine } from '../../../core/domain/day-plan';
 import { addDays } from '../../../core/domain/dates';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { minutesText, readDuration, readMinutes, TOO_LONG } from '../../../core/domain/quick-add';
 import { tracksTime } from '../../../core/timesheets/convert';
-import { toApiError } from '../../api/client';
+import { call, toApiError } from '../../api/client';
 import { shortDay } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
@@ -25,16 +25,18 @@ import { ItemCheck } from './ItemGestures';
 import { QuickAdd } from './QuickAdd';
 import './day-plan.css';
 
-/** Remet une tâche supprimée à sa place : `list` est le plan tel qu'il était. */
-async function putBack(t: OwnTask, l: DayLine, list: readonly DayLine[], today: string): Promise<void> {
+/** Remet une tâche supprimée à sa place : `before` est le plan tel qu'il était. Rend la raison si seule la place n'a pas pu revenir. */
+async function putBack(t: OwnTask, l: DayLine, before: readonly DayLine[], today: string): Promise<string | null> {
   const back = await writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day: l.day });
-  if (t.doneAt !== null) await writeMyDay('myday.setTaskDone', { id: back.id, done: true });
-  const lines = list.map((x) => ({ ...refOf(x), day: x.day, ...(x.id === l.id ? { id: back.id } : {}) }));
-  // Sans jour, l'ordre suit la création : la tâche et ses voisines prennent une place dans le plan pour garder la leur.
-  const loose = l.day === null && l.dueOn !== null && l.dueOn <= today ? lines.filter((x) => x.day === null) : [];
-  if (loose.length > 1) await writeMyDay('myday.plan', { day: today, targets: loose.map(refOf) });
-  const placed = lines.filter((x) => x.day !== null || loose.includes(x));
-  if (placed.length > 1) await writeMyDay('myday.order', { targets: placed.map(refOf) });
+  try {
+    if (t.doneAt !== null) await writeMyDay('myday.setTaskDone', { id: back.id, done: true });
+    const { plan, order } = placesBack(before, await call('myday.get', undefined), l, back.id, today);
+    if (plan.length > 0) await writeMyDay('myday.plan', { day: today, targets: plan.map(refOf) });
+    if (order.length > 0) await writeMyDay('myday.order', { targets: order.map(refOf) });
+    return null;
+  } catch (e) {
+    return toApiError(e).message;
+  }
 }
 const refOf = (l: Pick<DayLine, 'kind' | 'id'>) => ({ kind: l.kind, id: l.id });
 
@@ -60,7 +62,10 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
   const remove = (l: DayLine, list: readonly DayLine[]) =>
     act(async () => {
       const t = await writeMyDay('myday.removeTask', { id: l.id });
-      toast.success(`« ${t.title} » est supprimée.`, { actions: [{ label: 'Annuler', run: () => act(() => putBack(t, l, list, today), 'La tâche n’est pas revenue') }] });
+      toast.success(`« ${t.title} » est supprimée.`, { actions: [{ label: 'Annuler', run: () => act(async () => {
+        const lost = await putBack(t, l, list, today);
+        if (lost) toast.error('La tâche est revenue, mais pas à sa place', [lost]);
+      }, 'La tâche n’est pas revenue') }] });
     }, 'Rien n’a été supprimé');
 
   const entriesOf = (l: DayLine, list: readonly DayLine[], inPlan: boolean): MenuEntry[] => {
