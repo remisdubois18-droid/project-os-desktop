@@ -48,7 +48,12 @@ describe('autres rythmes', () => {
 
 it('reunions-16 : heure de fin et fin de la série ont chacune leur identifiant et leur étiquette', () => {
   const html = renderToStaticMarkup(
-    h(Fragment, null, h(HoursFields, { idPrefix: 'essai', start: '10:00', end: '11:00', onStart: () => {}, onEnd: () => {}, problem: null }), h(RepeatFields, { idPrefix: 'essai', date: '2027-02-04', choice: { ...NO_REPEAT, rhythm: 'week-1' }, onChange: () => {}, workdays: read })),
+    h(
+      Fragment,
+      null,
+      h(HoursFields, { idPrefix: 'essai', start: '10:00', end: '11:00', onStart: () => {}, onEnd: () => {}, problem: null }),
+      h(RepeatFields, { idPrefix: 'essai', date: '2027-02-04', choice: { ...NO_REPEAT, rhythm: 'week-1' }, onChange: () => {}, workdays: read }),
+    ),
   );
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]!);
   expect(ids.length).toBeGreaterThan(4);
