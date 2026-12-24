@@ -14,7 +14,7 @@ import { KanbanSortDialog } from './KanbanSortDialog';
 import type { BoardWindows, ShowWindow } from './use-board-windows';
 import type { BoardWork } from './use-board-work';
 import type { SortState } from './use-sort-state';
-import { shownPlacements } from './use-status-follow';
+import { groupedMoveSplit, shownPlacements } from './use-status-follow';
 
 export interface KanbanColumnDialogsProps {
   project: ProjectContext['project'];
@@ -81,7 +81,8 @@ export function KanbanColumnDialogs({ project, scope, open, show, work, sort, ge
         <MoveAllDialog
           label={bulk.label}
           count={bulk.cards.length}
-          counted={countedIn(bulk)}
+          addedTo={(id) => bulk.cards.filter((c) => !bulk.done.has(c.id) && groupedMoveSplit([c], id, statusLayout).kept === 0).length}
+          keptBy={(id) => groupedMoveSplit(bulk.cards, id, statusLayout).kept}
           destinations={columns.filter((c) => c.key !== bulk.key && !c.provisional).map((c) => ({ id: c.key, label: c.label, counted: countedIn(c), limit: c.limit }))}
           busy={work.bulk}
           onConfirm={(toKey) => void gestures.confirmMoveAll(bulk, toKey)}

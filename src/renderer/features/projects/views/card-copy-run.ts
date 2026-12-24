@@ -11,6 +11,7 @@
  * cases) : un refus de confirmation de prêt se répéterait pour chaque appel.
  */
 import type { Atomic } from '../../../api/atomic';
+import { refusalText } from '../../../api/refusal';
 import type { Checklist } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
@@ -360,9 +361,9 @@ export interface PasteOutcome {
 }
 
 const reasonOf = (e: unknown): string => {
-  const err = e as { reasons?: unknown; message?: unknown };
+  const err = e as { reasons?: unknown; message?: unknown; issues?: { message: string }[] };
   if (Array.isArray(err?.reasons) && typeof err.reasons[0] === 'string') return err.reasons[0];
-  return typeof err?.message === 'string' ? err.message : 'échec inattendu';
+  return typeof err?.message === 'string' ? refusalText({ message: err.message, issues: err.issues ?? [] }) : 'échec inattendu';
 };
 
 /**

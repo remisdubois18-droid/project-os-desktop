@@ -19,11 +19,11 @@ const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStati
 const noop = () => undefined;
 
 function stub(over: Partial<SelectionState> = {}): SelectionState {
-  return { allowed: true, active: true, raw: [], undo: null, busy: false, enter: noop, leave: noop, toggle: noop, chooseColumn: noop, clear: noop, sync: noop, setUndo: noop, setBusy: noop, reset: noop, focusDone: noop, ...over };
+  return { allowed: true, active: true, raw: [], undo: null, busy: false, enter: noop, leave: noop, toggle: noop, chooseColumn: noop, clear: noop, sync: noop, setUndo: noop, dropUndo: noop, setBusy: noop, reset: noop, focusDone: noop, ...over };
 }
 function layer(over: Partial<SelectionLayerProps> = {}, select: Partial<SelectionState> = {}): string {
   const props: SelectionLayerProps = {
-    projectId: 'p', viewKey: 'kanban', def: { objectTypes: [] } as never, select: stub(select), selected: [], columns: [], placement: {} as never,
+    projectId: 'p', viewKey: 'kanban', def: { objectTypes: [] } as never, select: stub(select), selected: [], columns: [], placement: {} as never, statusLayout: null, undo: { push: () => async () => undefined, forget: noop },
     labels: { state: { projectId: 'p', labels: [{ id: 'l1', name: 'Urgent', color: 'rouge' }], assignments: [] } } as never,
     canArchive: true,
     guard: { pending: null, ask: async () => true, answer: noop }, hiddenByFilter: () => false, archiveMany: async () => undefined, restoreMany: async () => undefined, say: noop,
@@ -91,13 +91,13 @@ describe('barre d’actions', () => {
 describe('fenêtres « Déplacer vers… » et « Étiqueter… »', () => {
   it('Déplacer : le titre s’accorde, le choix de la colonne d’arrivée, l’aide (elles gardent leur étape) et la limite dite avant toute écriture', () => {
     const destinations = [{ id: 'c1', label: 'À faire', counted: 4, limit: 5 }, { id: 'c2', label: 'Fini', counted: 0 }];
-    const out = html(createElement(ChooseMoveDialog, { count: 3, destinations, busy: false, addedTo: () => 3, onConfirm: noop, onClose: noop }));
+    const out = html(createElement(ChooseMoveDialog, { count: 3, destinations, busy: false, addedTo: () => 3, keptBy: () => 0, onConfirm: noop, onClose: noop }));
     expect(out).toContain('Déplacer les cartes choisies');
     expect(out).toContain('Colonne d’arrivée');
     expect(out).toContain('Elles gardent leur statut.');
     expect(out).toContain('La colonne « À faire » aura 7 cartes pour une limite de 5 : le déplacement reste possible.');
     expect(out).toContain('>Déplacer les cartes<');
-    expect(html(createElement(ChooseMoveDialog, { count: 1, destinations: [], busy: false, addedTo: () => 0, onConfirm: noop, onClose: noop }))).toContain('Aucune colonne d’arrivée n’est disponible.');
+    expect(html(createElement(ChooseMoveDialog, { count: 1, destinations: [], busy: false, addedTo: () => 0, keptBy: () => 0, onConfirm: noop, onClose: noop }))).toContain('Aucune colonne d’arrivée n’est disponible.');
   });
   it('Étiqueter : une étiquette, Poser et Enlever ; sans étiquette, la phrase renvoie à « Étiquettes… »', () => {
     const out = html(createElement(ChooseLabelDialog, { count: 2, labels: [{ id: 'l1', name: 'Urgent', color: 'rouge' }], busy: false, onConfirm: noop, onClose: noop }));

@@ -1,5 +1,5 @@
 /**
- * Pilote des règles d'échéance (T12c, UC-37) : après l'ouverture d'un projet à tableau, **un seul tour par projet et par jour**, relancé quand le jour du
+ * Pilote des règles d'échéance (T12c, UC-37) : après l'ouverture d'un projet à tableau, **un seul tour par tableau et par jour**, relancé quand le jour du
  * poste change application ouverte — même rythme que les rappels de bureau (`launch-reminder.ts`) : un pilote d'écran, pas un minuteur du processus
  * principal. **Rien ne tourne application fermée**, rien pour un projet non affiché, rien pour ce qu'un autre poste reçoit.
  *
@@ -16,7 +16,7 @@ import { createDueTourGate, onDueWake, runDueTour, wakeAfterPause } from './rule
 import type { RunCall } from './rules-run';
 import { STATION } from './use-automations';
 
-/** Un tour par projet et par jour pour toute la session d'écran. Essais : `resetDueToursForTests`. */
+/** Un tour par tableau et par jour pour toute la session d'écran : une règle appartient à un tableau, un projet peut en avoir plusieurs (D-606). Essais : `resetDueToursForTests`. */
 const gate = createDueTourGate();
 export const resetDueToursForTests = (): void => gate.reset();
 export { wakeAfterPause };
@@ -49,11 +49,12 @@ function markTourDone(): void {
   if (root) root.dataset.toursEcheance = String(toursDone);
 }
 
-/** Un tour pour le jour donné, si ce projet n'a pas déjà eu le sien ce jour-là. Exporté pour les essais d'écran. */
+/** Un tour pour le jour donné, si ce tableau n'a pas déjà eu le sien ce jour-là. Exporté pour les essais d'écran. */
 export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void> {
-  if (!gate.enter(o.projectId)) return; // un tour est déjà en cours pour ce projet
+  const board = `${o.projectId} ${o.viewKey}`;
+  if (!gate.enter(board)) return; // un tour est déjà en cours pour ce tableau
   try {
-    if (!gate.once(o.projectId, day)) return; // le poste a déjà eu son tour ce jour-là
+    if (!gate.once(board, day)) return; // le poste a déjà eu son tour ce jour-là
     const call: RunCall = (m, p) => (apiCall as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
     let blocked = false;
     const result = await runDueTour({
@@ -72,14 +73,14 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
     });
     // Un tour bloqué (pause, lecture seule, prêt) n'a rien écrit : le jour n'est pas consommé, et sa phrase n'est dite qu'une fois par jour.
     if (blocked) {
-      gate.release(o.projectId, day);
-      if (!gate.saidOnce(o.projectId, day)) return;
+      gate.release(board, day);
+      if (!gate.saidOnce(board, day)) return;
     }
     for (const line of result.lines) o.onSay?.(line);
   } catch {
     /* un échec des règles d'échéance n'empêche jamais d'ouvrir le projet */
   } finally {
-    gate.leave(o.projectId);
+    gate.leave(board);
     markTourDone();
   }
 }

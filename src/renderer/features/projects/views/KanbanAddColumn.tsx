@@ -11,6 +11,7 @@ import { validateColumnLabel, type FreeColumn } from '../../../../core/domain/bo
 import { rankForColumnMove } from '../../../../core/domain/board';
 import { rankAtEnd } from '../../../../core/domain/board-arrange';
 import { call, toApiError } from '../../../api/client';
+import { refusal } from '../../../api/refusal';
 import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import {
@@ -57,8 +58,8 @@ export function KanbanAddColumn({ projectId, viewKey, columns, allColumns, provi
     try {
       await action();
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
     } finally {
       busy.current = false;
     }

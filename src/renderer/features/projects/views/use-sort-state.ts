@@ -3,7 +3,7 @@
  * d'envoyer. Tout est rangé avec le tableau où il est né : un état du tableau précédent n'est jamais lu (leçon 6 : une instance d'écran
  * est réutilisée d'un tableau à l'autre).
  */
-import { useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { boardMode, compareFreeColumns } from '../../../../core/domain/board';
@@ -12,6 +12,7 @@ import { effectivePlacement } from '../../../../core/domain/board-status';
 import { findType, roleDate } from '../../../../core/domain/method-model';
 import type { SortCard, SortCriterion } from '../../../../core/domain/board-sort';
 import { call } from '../../../api/client';
+import type { UndoStep } from './undo-stack';
 import { layoutFromBoard } from './use-status-follow';
 
 export interface SortUndo {
@@ -20,6 +21,8 @@ export interface SortUndo {
   criterion: SortCriterion;
   /** Ordre d'avant et rangs d'avant (`''` : sans rang), dans l'ordre d'affichage d'avant. */
   before: { itemId: string; rank: string }[];
+  /** Le même geste dans la suite que Ctrl + Z défait. */
+  step?: UndoStep;
 }
 
 interface Raw {
@@ -40,11 +43,16 @@ export interface SortState {
   openCopy(columnId: string): void;
   closeCopy(): void;
   setUndo(undo: SortUndo | null): void;
+  /** Retire ce message « Annuler », s'il est encore affiché. */
+  dropUndo(undo: SortUndo): void;
+  /** Remet l'ordre d'avant, d'après le tableau affiché au moment où la personne le demande ; rend la phrase à dire. */
+  restore: RefObject<((undo: SortUndo) => Promise<string>) | null>;
   reset(): void;
 }
 
 export function useSortState(viewKey: string): SortState {
   const [state, setState] = useState<Raw>({ viewKey, columnId: null, copyId: null, undo: null });
+  const restore = useRef<((undo: SortUndo) => Promise<string>) | null>(null);
   const current: Raw = state.viewKey === viewKey ? state : { viewKey, columnId: null, copyId: null, undo: null };
   // Mises à jour fonctionnelles : deux changements dans le même geste (message « Annuler » puis fermeture de la fenêtre) ne s'écrasent pas.
   const patch = (change: Partial<Pick<Raw, 'columnId' | 'copyId' | 'undo'>>) =>
@@ -58,6 +66,8 @@ export function useSortState(viewKey: string): SortState {
     openCopy: (columnId) => patch({ copyId: columnId }),
     closeCopy: () => patch({ copyId: null }),
     setUndo: (undo) => patch({ undo }),
+    dropUndo: (undo) => setState((prev) => (prev.undo === undo ? { ...prev, undo: null } : prev)),
+    restore,
     reset: () => setState({ viewKey, columnId: null, copyId: null, undo: null }),
   };
 }

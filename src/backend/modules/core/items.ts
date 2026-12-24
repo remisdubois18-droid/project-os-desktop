@@ -504,7 +504,7 @@ export class ItemService {
    * permis : ses conditions ne sont pas rejugées, et la méthode n'a pas à prévoir le chemin du retour. Refusé pour un document ou une
    * réunion, dont le passage a pu valider un livrable ou écrire un compte rendu, et pour un passage qui vient d'un import ou d'une proposition.
    */
-  undoTransition(params: { id: string; rev: number }): Item {
+  undoTransition(params: { id: string; rev: number; to?: string | undefined }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
@@ -515,7 +515,7 @@ export class ItemService {
       const changes = last ? parseJson<{ field: string; before: unknown; after: unknown }[]>(last.changes, []) : [];
       const change = changes.find((c) => c.field === 'state');
       const known = typeof change?.before === 'string' && findWorkflow(def, type.key)?.states.some((st) => st.key === change.before);
-      if (!last || !known || last.action !== 'transitioned' || change.after !== current.state) {
+      if (!last || !known || last.action !== 'transitioned' || change.after !== current.state || (params.to !== undefined && change.before !== params.to)) {
         throw new PosError('CONFLICT', UNDO_CHANGED);
       }
       if (type.traits.includes('document') || type.traits.includes('meeting') || last.correlation_id !== null) throw new PosError('FORBIDDEN', UNDO_NOT_HERE);
