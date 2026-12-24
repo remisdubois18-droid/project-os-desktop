@@ -20,6 +20,7 @@ import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { fermerFiche } from './helpers/fiche';
+import { quitterSansEnregistrer } from './helpers/quitter';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -185,7 +186,10 @@ test('Paul donne son projet : lire est libre, la première modification demande 
     await expect(gate2).toContainText(`jusqu’au ${frDay(inDays(20))}`);
     await p.keyboard.press('Escape');
     await expect(gate2).toBeHidden();
-    await fermerFiche(dialog);
+    // La case tapée n'est pas ajoutée : la fiche pose une question avant de se fermer.
+    await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer', exact: true }).click();
+    await quitterSansEnregistrer(p);
+    await expect(dialog).toBeHidden();
 
     /* ------------------------------------------------------------------ Marie rend : le retour est refusé comme annoncé */
     const m = marie.page;

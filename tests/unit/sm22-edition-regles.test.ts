@@ -228,7 +228,9 @@ describe('SM-22 — la condition à plat (sans syntaxe) et ses limites', () => {
       expect(fromFlat(flat)).toEqual(when);
     }
     expect(toFlat(regle(DEF, 'regle_dp').when)!.combinator).toBe('all');
-    expect(toFlat({ op: 'any', conditions: [{ op: 'filled', field: 'fournisseur' }] } as Souple)).toBeNull(); // valeur libre : condition avancée, lisible, non modifiable ici
+    for (const when of [{ op: 'filled', field: 'fournisseur' }, { op: 'not', condition: { op: 'filled', field: 'fournisseur' } }] as Souple[]) {
+      expect(fromFlat(toFlat(when)!)).toEqual(when);
+    }
     expect(toFlat({ op: 'not', condition: { op: 'eq', field: 'fournisseur', value: 'oui' } } as Souple)).toBeNull();
   });
   it('« Ajouter une condition » : la première question à liste égale à son premier choix', () => {

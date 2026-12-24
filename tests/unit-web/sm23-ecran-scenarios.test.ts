@@ -67,8 +67,8 @@ describe('l’écran de la maquette (E10)', () => {
   });
   it('les écarts, en phrases', () => {
     expect(text).toContain('Document « Analyse des données personnelles » : obligatoire seulement dans Scénario 1 (facultatif dans Scénario 2).');
-    expect(text).toContain('Réunion « Réunion de lancement » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
-    expect(text).toContain('Réunion « Réunion de bilan » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
+    expect(text).toContain('Réunion « Réunion de lancement » : obligatoire seulement dans Scénario 2 (facultative dans Scénario 1).');
+    expect(text).toContain('Réunion « Réunion de bilan » : obligatoire seulement dans Scénario 2 (facultative dans Scénario 1).');
     expect(text).toContain('Règle de la méthode : « Lancement si fournisseur ».');
   });
   it('un seul scénario : pas de comparaison ; deux scénarios identiques : « aucune différence »', () => {
