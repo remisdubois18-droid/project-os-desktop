@@ -121,6 +121,7 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   backup: ArchiveRestore,
   // D-375 : rubriques qui avaient le repli neutre (un rond vide dans le menu, lu comme un oubli).
   people: Contact,
+  team: Users,
   'documents-folder': FolderOpen,
   sharing: Share2,
   'disques-montes': FolderLock,

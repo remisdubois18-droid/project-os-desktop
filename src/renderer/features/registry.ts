@@ -45,6 +45,8 @@ import { lockingFeature } from './locking';
 import { projectfolderFeature } from './projectfolder';
 // Suivi des livrables (D-574).
 import { deliverablesFeature } from './deliverables';
+// Mode équipe (D-536).
+import { teamFeature } from './team';
 import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -89,6 +91,7 @@ export const FEATURES: FeatureModule[] = [
   lockingFeature,
   projectfolderFeature,
   deliverablesFeature,
+  teamFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {

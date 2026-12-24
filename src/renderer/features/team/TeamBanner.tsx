@@ -1,0 +1,37 @@
+/** En tête de tout écran : une demande d'entrée à répondre, deux ordinateurs à départager, ou une panne d'échange qui demande un geste. Rien le reste du temps. */
+import { useContext } from 'react';
+import { Button } from '../../components/ui';
+import { NavigationContext } from '../../shell/navigation';
+import { problemTitle, problemToAnnounce, TEAM_SECTION_KEY } from './team-texts';
+import { BANNER_EVERY_MS, useExchange, useTeam } from './use-team';
+
+export function TeamBanner() {
+  const nav = useContext(NavigationContext);
+  const q = useTeam(BANNER_EVERY_MS, nav ? JSON.stringify(nav.route) : '');
+  const team = q.data?.kind === 'active' ? q.data : null;
+  const exchange = useExchange(team, BANNER_EVERY_MS);
+  // La page Équipe dit déjà tout cela.
+  if (!team || (nav?.route.kind === 'section' && nav.route.key === TEAM_SECTION_KEY)) return null;
+  const problem = exchange.data && problemToAnnounce(exchange.data) ? exchange.data.problem : null;
+  const [first] = team.requests;
+  const [conflict] = team.conflicts;
+  if (!first && !problem && !conflict) return null;
+  return (
+    <div className={`banner ${problem || conflict ? 'banner-warning' : 'banner-info'} team-banner`} role="status" data-testid="team-banner">
+      <span>
+        {conflict && <strong>Deux ordinateurs de {conflict.memberName} sont à départager. </strong>}
+        {first && <strong>{team.requests.length === 1 ? first.forMemberId === null ? `${first.name} demande à entrer dans l’équipe. ` : `${first.name} ajoute un ordinateur à l’équipe. ` : `${team.requests.length} demandes d’entrée dans l’équipe attendent. `}</strong>}
+        {problem && (
+          <>
+            <strong>{problemTitle(problem.kind)}.</strong> {problem.message}
+          </>
+        )}
+      </span>
+      {nav && (
+        <Button size="sm" onClick={() => nav.navigate({ kind: 'section', key: TEAM_SECTION_KEY })}>
+          Ouvrir « Équipe »
+        </Button>
+      )}
+    </div>
+  );
+}
