@@ -24,6 +24,7 @@ import { z } from 'zod';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, type ImportTargetOption } from './imports';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
 import type { ConnectorCatalogDescriptor } from '../../connectors/catalog';
+import { connectorsRenvoiParams, type ConnectorsRenvoiResults } from './connectors-renvoi';
 
 /** Genres de connecteur : tableur d'échange bidirectionnel (CSV ou classeur XLSX, écart EC-30) et agenda sortant (fichier ICS, RFC 5545). */
 export const CONNECTOR_KINDS = ['spreadsheet', 'calendar'] as const;
@@ -333,6 +334,8 @@ const m365PlannerInput = {
 };
 
 export const connectorsParams = {
+  // Renvoi vers l'outil (D-589).
+  ...connectorsRenvoiParams,
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
   'connectors.list': z
     .strictObject({
@@ -851,7 +854,7 @@ export interface ConnectorComparisonReset {
   reset: number;
 }
 
-export interface ConnectorsResults {
+export interface ConnectorsResults extends ConnectorsRenvoiResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;

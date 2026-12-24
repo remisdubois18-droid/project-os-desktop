@@ -462,6 +462,8 @@ const INTEGRATED: Record<string, string> = {
   'imports.0005_contents': 'a0c176868c9b091d4b22c21ab079737aa817383a7afe4d71b4a8bac628d8063c',
   // Chantier `accord-envoi` : empreinte du contenu d'un envoi, sans l'heure de son aperçu ; colonnes ajoutées, aucune lecture.
   'connectors.0014_envoi_contenu': '31d99935bc0458ac6df3fc5aedf4c95ed0a3c58ea3c5121127429ed6a3ecde47',
+  // D-589 : réglages et trace du renvoi vers un outil ; tables créées vides, aucune lecture.
+  'connectors.0019_renvoi_outils': '5cd257fcb6667dcb9338f85ff2b6eaa6c02b27b5bd4478b271f38e6bdb4d76ad',
 };
 
 /**

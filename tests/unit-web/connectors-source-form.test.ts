@@ -140,12 +140,12 @@ describe('R-11 d : sous-formulaire REST', () => {
 });
 
 describe('Redmine : écran du connecteur fourni', () => {
-  it('le formulaire du catalogue de la version nomme Redmine, explique l’adresse et la clé d’API, et dit « lecture seule »', async () => {
+  it('le formulaire du catalogue de la version nomme Redmine, explique l’adresse et la clé d’API, et dit que la lecture n’écrit rien', async () => {
     const { REDMINE_DESCRIPTOR } = await vi.importActual<typeof import('../../src/core/connectors/descriptors/redmine')>('../../src/core/connectors/descriptors/redmine');
     const html = renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [REDMINE_DESCRIPTOR], value: null, onChange: () => undefined, idBase: 's' }));
     const t = text(html);
     expect(t).toContain('Depuis un outil : Redmine : demandes');
-    expect(t).toContain('Lecture seule : rien n’est jamais écrit dans l’outil.');
+    expect(t).toContain('La lecture n’écrit jamais rien dans l’outil.');
     expect(t).toContain('par exemple https://redmine.mon-organisation.fr');
     expect(t).toContain('clé d’API Redmine');
     expect(t).toContain('API REST');
@@ -194,7 +194,7 @@ describe('CORR-UC39-ECRAN défauts 1 et 2 : vocabulaire d’un outil', () => {
       expect(t).not.toMatch(/fichier/i);
     }
     expect(connectionIntro(true)).toMatch(/outil/);
-    expect(transportHint('webdav', true)).toMatch(/lecture seule/i);
+    expect(transportHint('webdav', true)).toMatch(/lecture n’écrit jamais/i);
     expect(genreHint('spreadsheet', false, true)).not.toMatch(/bidirectionnel|fichier/i);
     expect(genreHint('spreadsheet', false, false)).toContain('Bidirectionnel');
     // Les textes du connecteur de fichiers restent ceux d'avant.

@@ -46,7 +46,7 @@ test('parcours Jira Cloud de bout en bout (UC-39)', async () => {
     // Choix du connecteur parmi les descripteurs fournis.
     await page.getByLabel('Connecteur', { exact: true }).selectOption({ label: 'Jira Cloud : tickets d’un projet' });
     await expect(page.getByText('Depuis un outil : Jira Cloud : tickets d’un projet')).toBeVisible();
-    await expect(page.getByText('Lecture seule : rien n’est jamais écrit dans l’outil.')).toBeVisible();
+    await expect(page.getByText('La lecture n’écrit jamais rien dans l’outil.')).toBeVisible();
     // Projet exigé (CONN-JT2) : champ obligatoire, plus de requête libre qui lirait tout le site.
     const projet = page.getByLabel('Projet Jira (clé, par exemple ABC)');
     await expect(projet).toHaveAttribute('required', '');
