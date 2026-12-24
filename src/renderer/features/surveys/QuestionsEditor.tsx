@@ -36,7 +36,7 @@ import { useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { AnonymityNotice } from './AnonymityNotice';
 import { changedParts, useSurveyDraft } from './draft';
-import { DRAFT_CHOICE_HINT, DRAFT_KEEP_AS_NEW, DRAFT_KEEP_MINE, DRAFT_OPENED_NOTE, DRAFT_TAKE_SAVED, THRESHOLD_HINT, openSurveyMessage } from './messages';
+import { DRAFT_CHOICE_HINT, DRAFT_KEEP_AS_NEW, DRAFT_KEEP_MINE, DRAFT_OPENED_NOTE, DRAFT_TAKE_SAVED, SHARED_NAMED_NOTE, THRESHOLD_HINT, openSurveyMessage } from './messages';
 
 function QuestionRow({ q, index, count, onChange, onMove, onRemove }: { q: SurveyQuestion; index: number; count: number; onChange: (q: SurveyQuestion) => void; onMove: (delta: number) => void; onRemove: () => void }) {
   const id = useId();
@@ -154,7 +154,7 @@ function QuestionRow({ q, index, count, onChange, onMove, onRemove }: { q: Surve
   );
 }
 
-function QuestionsEditor({ values, onChange, problems, dirty, busy, onSave }: { values: SurveyDefinition; onChange: (next: (v: SurveyDefinition) => SurveyDefinition) => void; problems: readonly string[]; dirty: boolean; busy: boolean; onSave: () => void }) {
+function QuestionsEditor({ values, shared, onChange, problems, dirty, busy, onSave }: { values: SurveyDefinition; shared: boolean; onChange: (next: (v: SurveyDefinition) => SurveyDefinition) => void; problems: readonly string[]; dirty: boolean; busy: boolean; onSave: () => void }) {
   const id = useId();
   const q = values.questionnaire;
   const setQ = (patch: Partial<Questionnaire>) => onChange((d) => ({ ...d, questionnaire: { ...d.questionnaire, ...patch } }));
@@ -214,7 +214,12 @@ function QuestionsEditor({ values, onChange, problems, dirty, busy, onSave }: { 
           </div>
         )}
       </div>
-      {values.mode === 'anonymous' && <AnonymityNotice />}
+      {values.mode === 'anonymous' && <AnonymityNotice shared={shared} />}
+      {values.mode === 'named' && shared && (
+        <p className="small muted" role="note" data-survey="nominatif-partage">
+          {SHARED_NAMED_NOTE}
+        </p>
+      )}
       <h4>Questions</h4>
       <ol className="survey-edit-list">
         {q.questions.map((question, i) => (
@@ -254,6 +259,7 @@ function QuestionsEditor({ values, onChange, problems, dirty, busy, onSave }: { 
 
 export function DraftPanel({
   survey,
+  shared,
   writable,
   busy,
   onSave,
@@ -263,6 +269,8 @@ export function DraftPanel({
   children,
 }: {
   survey: Survey;
+  /** Projet partagé avec une équipe. */
+  shared: boolean;
   writable: boolean;
   busy: boolean;
   /** Enregistre `values` à la place de `base` ; `null` : refusé, l'écran le dit. */
@@ -302,7 +310,7 @@ export function DraftPanel({
 
   const open = async () => {
     if (dirty && !checked()) return;
-    if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message: openSurveyMessage(values.mode, dirty), confirmLabel: 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: false }))) return;
+    if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message: openSurveyMessage(values.mode, dirty, shared), confirmLabel: 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: false }))) return;
     setOpening(true);
     const ready = dirty ? await store() : draft.base;
     if (ready) await onOpen(ready);
@@ -337,7 +345,7 @@ export function DraftPanel({
         </div>
       )}
       <fieldset className="survey-draft" disabled={!writable || opening} aria-label="Questionnaire">
-        <QuestionsEditor values={values} onChange={draft.change} problems={problems} dirty={dirty} busy={busy || waiting} onSave={() => void save()} />
+        <QuestionsEditor values={values} shared={shared} onChange={draft.change} problems={problems} dirty={dirty} busy={busy || waiting} onSave={() => void save()} />
       </fieldset>
       <p className="survey-actions">
         <Button variant="primary" disabled={busy || opening || waiting || !writable} onClick={() => void open()}>

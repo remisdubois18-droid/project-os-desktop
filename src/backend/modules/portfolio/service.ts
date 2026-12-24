@@ -445,11 +445,15 @@ class ReadCache {
   lastEvents(projectIds: readonly string[]): Map<string, HistoryEvent> {
     const out = new Map<string, HistoryEvent>();
     for (const ids of chunksOf(projectIds)) {
+      // Projet partagé : la page s'imprime et s'exporte, les demandes et les arbitrages n'y paraissent pas (D-543).
+      const shared = JSON.stringify(ids.filter((id) => this.s.teamRightsOf?.(this.s, id)));
       const rows = this.s.db.all<Parameters<typeof toEvent>[0]>(
         `SELECT e.* FROM events e
-         JOIN (SELECT project_id, MAX(seq) AS mx FROM events WHERE project_id IN (${marks(ids.length)}) AND ${liveEvent(this.s.db, 'events')} GROUP BY project_id) t
+         JOIN (SELECT project_id, MAX(seq) AS mx FROM events WHERE project_id IN (${marks(ids.length)}) AND ${liveEvent(this.s.db, 'events')}
+                 AND NOT (action LIKE 'portfolio.%' AND project_id IN (SELECT value FROM json_each(?))) GROUP BY project_id) t
            ON e.project_id = t.project_id AND e.seq = t.mx`,
         ...ids,
+        shared,
       );
       for (const r of rows) if (r.project_id) out.set(r.project_id, toEvent(r));
     }

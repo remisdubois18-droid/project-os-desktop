@@ -202,7 +202,7 @@ describe('documents-10 : « Créer une tâche depuis cette branche » enregistre
     const base = branch.current()!;
     await ed.choose('n4');
     await ed.press('Delete');
-    branch.saved(linked(base), 4, base);
+    branch.saved(linked(base), 4, 'v4', base);
     await ed.step();
     expect(ed.root()['data-version']).toBe(4);
     expect(ed.root()['data-dirty']).toBe('true');
@@ -218,7 +218,7 @@ describe('documents-10 : « Créer une tâche depuis cette branche » enregistre
     await ed.choose('n2');
     const branch = ed.state.branch!;
     const base = branch.current()!;
-    branch.saved(linked(base), 4, base);
+    branch.saved(linked(base), 4, 'v4', base);
     await ed.step();
     expect(ed.root()['data-version']).toBe(4);
     expect(ed.root()['data-dirty']).toBe('false');

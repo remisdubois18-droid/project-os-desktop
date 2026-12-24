@@ -264,6 +264,11 @@ export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   resources_rates: new Set(['amount']),
+  // D-544 : les mêmes, dans un projet partagé ; valeurs fermées et clés remises, illisibles hors de l'équipe.
+  resources_project_rates: new Set(['amount', 'sealed']),
+  sealed_rates: new Set(['sealed']),
+  sealed_notes: new Set(['sealed']),
+  sealed_keys: new Set(['wrap']),
   resources_known_people: new Set(['name_key']),
   // BAO-4, relance D-264 R-b1 (passage borné) : note facultative d'un temps, texte libre qui peut citer un nom inconnu de l'espace.
   timesheets_entries: new Set(['note']),

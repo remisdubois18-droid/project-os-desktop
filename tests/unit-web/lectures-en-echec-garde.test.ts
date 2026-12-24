@@ -20,6 +20,7 @@ const SWALLOWED: Readonly<Record<string, string>> = {
   'features/communications/data.ts#loadChosenPoint': 'point disparu ou illisible : « introuvable » est dit, jamais un autre point à sa place',
   'features/complements/LevelingTab.tsx#loadLevelDays': 'jours non lus : aucun lissage proposé, la raison est dite',
   'features/documents/TemplateView.tsx#useQuery': 'projets non lus comptés et dits sous la liste des réunions',
+  'features/documents/opened-documents.ts#useQuery': '« ouvert par » est un avis, relu toutes les quinze secondes : rien n’est montré plutôt qu’une erreur',
   'features/history/JournalPage.tsx#loadProjectMethods': 'méthode retirée de l’espace : libellés généraux, la liste des projets n’est pas avalée',
   'features/meetings/AllMeetingsPage.tsx#loadAllMeetings': 'projets non lus comptés et dits dans la page',
   'features/projects/ClosurePanel.tsx#expected': 'demande de décision : la méthode seule, comme le dit le texte à copier',
@@ -46,7 +47,9 @@ const SWALLOWED: Readonly<Record<string, string>> = {
   'features/studio/MethodProjects.tsx#checks': 'projet non examiné : il est nommé dans la fenêtre avec la raison, et ne peut pas être passé',
 };
 /** `error` consulté sans être montré sur place. Clé : fichier#variable. */
-const SILENT: Readonly<Record<string, string>> = {};
+const SILENT: Readonly<Record<string, string>> = {
+  'features/documents/opened-documents.ts#{…}': 'même avis : la lecture ne peut pas échouer, elle rend une liste vide',
+};
 
 interface Node {
   type: string;

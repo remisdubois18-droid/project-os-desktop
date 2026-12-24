@@ -166,6 +166,7 @@ describe('carte : résultat', () => {
     expect(m.dossierResultText(result({ missing: 2, altered: 1, unverified: 3 }, { replaced: true }))).toBe(
       'Archive exportée (chiffrée) : 12 documents, 31 versions, 30 pièces, 14 visas, 820 événements. 2 pièces introuvables, 1 pièce d’un autre contenu, 3 pièces non vérifiées : voir l’index. Le fichier existant a été remplacé.',
     );
+    expect(m.dossierResultText(result({ missing: 0, awaited: 2 }))).toContain(' 2 pièces pas arrivées sur cet ordinateur : voir l’index.');
     expect(m.dossierResultText(result())).not.toContain('(s)');
   });
 });

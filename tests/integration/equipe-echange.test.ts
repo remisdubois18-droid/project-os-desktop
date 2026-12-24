@@ -96,7 +96,7 @@ beforeEach(() => {
   partage = join(env.root, 'partage');
   mkdirSync(partage);
   // Rien ne part tout seul : chaque essai dit quand.
-  Object.assign(EXCHANGE_TIMES, { soonMs: 3600_000, openMs: 3600_000, retryMs: 3600_000 });
+  Object.assign(EXCHANGE_TIMES, { soonMs: 3600_000, againMs: 3600_000, openMs: 3600_000, retryMs: 3600_000 });
   TEAM_WATCH.everyMs = 3600_000;
 });
 afterEach(() => {
@@ -140,8 +140,31 @@ describe('échanges entre deux ordinateurs', () => {
     expect(textes(a.journal.de(B))).toEqual(textes(b.journal.miens.team!));
   });
 
+  it('longue réception arrêtée en route : dit où elle en est, et reprend sans rien relire', async () => {
+    const [a, b] = [await poste('a', A), await poste('b', B)];
+    a.journal.tranche = 1_000;
+    a.journal.ecrit(1_000);
+    await a.echange.now();
+    const vus: (TeamExchangeView['incoming'] | null)[] = [];
+    const debuts: number[] = [];
+    const recevoir = b.journal.receive.bind(b.journal);
+    b.journal.receive = (scope, de, from, envois) => {
+      debuts.push(from);
+      vus.push(b.echange.view().incoming ?? null);
+      if (debuts.length === 3) throw new Error('arrêt');
+      recevoir(scope, de, from, envois);
+    };
+    await b.echange.now();
+    expect(vus).toEqual([null, { done: 200, total: 1_000 }, { done: 400, total: 1_000 }]);
+    expect(b.journal.de(A)).toHaveLength(400);
+    await b.echange.now();
+    expect(debuts).toEqual([1, 201, 401, 401, 601, 801]);
+    expect(textes(b.journal.de(A))).toEqual(textes(a.journal.miens.team!));
+    expect(b.echange.view().incoming).toBeUndefined();
+  });
+
   it('part tout seul après un geste, et l’autre est prévenu', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 10, openMs: 10 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 10, againMs: 10, openMs: 10 });
     TEAM_WATCH.everyMs = 50;
     const [a, b] = [await poste('a', A), await poste('b', B)];
     await expect.poll(() => a.echange.view().lastOkAt, { timeout: 10_000 }).not.toBeNull();
@@ -289,7 +312,7 @@ function detourne<K extends 'read' | 'acknowledge' | 'heads'>(p: { echange: unkn
 
 describe('rythme', () => {
   it('nouveauté arrivée pendant un passage : un autre le suit', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 20 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20 });
     const [a, b] = [await poste('a', A), await poste('b', B)];
     detourne(b, 'acknowledge', (dire) => async (...args) => {
       if (a.journal.miens.team === undefined) {
@@ -305,7 +328,7 @@ describe('rythme', () => {
   });
 
   it('lot annoncé mais pas encore visible : relu bientôt, sans autre nouveauté', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 20 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20 });
     const [a, b] = [await poste('a', A), await poste('b', B)];
     a.journal.ecrit(1);
     await a.passe();
@@ -316,7 +339,7 @@ describe('rythme', () => {
   });
 
   it('échec après une réception : le prochain essai reste prévu', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 20, retryMs: 300 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20, retryMs: 300 });
     const [a, b] = [await poste('a', A), await poste('b', B)];
     a.journal.ecrit(1);
     await a.passe();
@@ -331,7 +354,7 @@ describe('rythme', () => {
   });
 
   it('portée bloquée : les essais s’espacent, les autres portées passent', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 20 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20 });
     const [a, faussaire] = [await poste('a', A), await poste('f', A)];
     faussaire.journal.ecrit(1);
     await faussaire.passe();

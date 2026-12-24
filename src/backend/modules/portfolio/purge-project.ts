@@ -10,26 +10,10 @@
  * Appelé dans la transaction de l'effacement, protections d'ajout seul levées. Le texte libre d'une décision qui nommerait le
  * projet n'est pas réécrit (limite écrite dans le guide).
  */
-import type { ArbitrationInputs } from '../../../core/contracts/api/portfolio-demand';
-import { outcomeOf } from '../../../core/portfolio/selection';
+import { detailWithoutProjects } from '../../../core/portfolio/shared-rows';
 import type { WorkspaceSession } from '../../workspace/session';
 import { purgeReports } from './reports';
 import { purgeSelections } from './selections';
-
-/** Retire, à toute profondeur, les entrées de liste (objets) dont une propriété vaut l'identifiant du projet. */
-function withoutProject(value: unknown, projectId: string): unknown {
-  if (Array.isArray(value)) {
-    return value
-      .filter((v) => !(v && typeof v === 'object' && !Array.isArray(v) && Object.values(v as Record<string, unknown>).includes(projectId)))
-      .map((v) => withoutProject(v, projectId));
-  }
-  if (value && typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) if (k !== projectId) out[k] = withoutProject(v, projectId);
-    return out;
-  }
-  return value;
-}
 
 export function purgePortfolioProject(s: WorkspaceSession, projectId: string): number {
   const db = s.db;
@@ -43,18 +27,8 @@ export function purgePortfolioProject(s: WorkspaceSession, projectId: string): n
   n += db.run('DELETE FROM portfolio_arbitration_projects WHERE project_id = ?', projectId).changes;
   n += purgeReports(s, projectId);
   n += db.run('DELETE FROM portfolio_goal_projects WHERE project_id = ?', projectId).changes;
-  const cited = db.all<{ id: string; inputs: string }>('SELECT id, inputs FROM portfolio_arbitrations WHERE instr(inputs, ?) > 0', projectId);
-  for (const a of cited) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(a.inputs);
-    } catch {
-      continue;
-    }
-    const clean = withoutProject(parsed, projectId) as Partial<ArbitrationInputs>;
-    const sel = clean.selection;
-    if (sel) sel.outcome = outcomeOf(sel, sel.outcome.rows, sel.outcome.exact);
-    n += db.run('UPDATE portfolio_arbitrations SET inputs = ? WHERE id = ?', JSON.stringify(clean), a.id).changes;
+  for (const a of db.all<{ id: string; inputs: string }>('SELECT id, inputs FROM portfolio_arbitrations WHERE instr(inputs, ?) > 0', projectId)) {
+    n += db.run('UPDATE portfolio_arbitrations SET inputs = ? WHERE id = ?', detailWithoutProjects('portfolio_arbitrations', 'inputs', a.inputs, new Set([projectId])), a.id).changes;
   }
   return n;
 }

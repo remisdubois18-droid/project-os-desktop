@@ -45,15 +45,26 @@ test('deux versions faites en même temps : l’écran le dit, et « Garder » r
     const bandeau = page.getByTestId('document-apart');
     await expect(bandeau).toContainText('Nadia Leroy');
     await expect(bandeau.getByRole('button', { name: 'Ouvrir la version 2 dans l’éditeur du poste' })).toBeEnabled();
-    await expect(page.getByText('fichier en chemin')).toBeVisible();
+    await expect(page.getByText('fichier en chemin', { exact: true })).toBeVisible();
+    // Tant que son fichier n'est pas là, la version 3 ne s'ouvre pas et ne se choisit pas : l'écran dit pourquoi.
+    await expect(bandeau.getByRole('button', { name: 'Garder la version 3' })).toBeDisabled();
+    await expect(bandeau).toContainText('Le fichier de la version 3 est en chemin');
+    await expect(page.getByRole('button', { name: /^(Ouvrir pour modifier|Afficher dans le dossier)$/ })).toBeDisabled();
+    await expect(page.getByTestId('document-awaited')).toContainText('n’est pas encore arrivé sur cet ordinateur');
     expect(await phrasesARevoir(page)).toEqual([]);
     await shot(page, 'equipe-document-a-part');
 
-    await repondre(app, { 'documents.get': { data: { ...seul, versions } } });
+    // Son fichier arrive. Le changement simulé ne prévient pas l'écran : un vrai changement du projet le fait relire.
+    const arrivees = versions.map((v) => ({ ...v, intact: true, awaited: undefined }));
+    await repondre(app, { 'documents.get': { data: { ...seul, currentVersion: 3, versions: arrivees, apart } } });
+    await appelPont(page, 'items.create', { projectId, typeKey: 'action', title: 'Relire' });
+    await expect(bandeau.getByRole('button', { name: 'Garder la version 3' })).toBeEnabled();
+    await expect(page.getByTestId('document-awaited')).toHaveCount(0);
+
+    await repondre(app, { 'documents.get': { data: { ...seul, versions: arrivees } } });
     await bandeau.getByRole('button', { name: 'Garder la version 3' }).click();
     await expect.poll(() => dernierAppel(app, 'documents.keepCurrentVersion')).toEqual({ documentId: seul.item.id, versionId: versions[2]!.id, seen: [versions[1]!.id] });
-    // Le geste simulé ne prévient pas l'écran : un vrai changement du projet le fait relire.
-    await appelPont(page, 'items.create', { projectId, typeKey: 'action', title: 'Relire' });
+    await appelPont(page, 'items.create', { projectId, typeKey: 'action', title: 'Relire encore' });
     await expect(bandeau).toHaveCount(0);
   } finally {
     await app.close();

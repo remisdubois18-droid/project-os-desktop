@@ -89,7 +89,7 @@ const ECARTEES: Record<string, string> = {
 };
 
 /** Tables dont aucune colonne ne garde une personne choisie : registre de l'équipe, dossiers, copies et clés, propres au poste ou à l'échange. */
-const TABLES_SANS_NOM = /^(?:_migrations|team_(?!invitations)\w+|project_(?:cop|folder|events_aside|files_aside|rows_aside|takes|signers)\w*|extension\w*|provider_\w+|trash_pending_files|stored_contents|workspace_meta)$/;
+const TABLES_SANS_NOM = /^(?:_migrations|team_(?!invitations)\w+|project_(?:cop|folder|events_aside|files_aside|rows_aside|takes|signers)\w*|extension\w*|provider_\w+|trash_pending_files|stored_contents|workspace_meta|sealed_\w+)$/;
 
 /** Colonnes qui, par leur nom, sont un identifiant, une date, un état ou l'auteur d'un geste (`_by` : figé). */
 const TECHNIQUE =
@@ -136,6 +136,7 @@ connector_writeback fields statuses create_choices
 connector_writeback_sends targets cause
 doc_review_reviewers reason change_cause source
 document_folders name
+document_openings seen written
 document_template_versions file_name slots problems bindings note notices
 document_templates name description origin_ref
 document_versions source file_name bindings state_at_creation note made_from
@@ -194,6 +195,7 @@ recording_settings value
 recording_transcripts text provider_label model destination
 recordings file_name mime_type source_platform
 ref_counters prefix
+resources_project_rates sealed
 retention_holds reason
 retention_reports copy_name
 retention_rule station_token blocked_message

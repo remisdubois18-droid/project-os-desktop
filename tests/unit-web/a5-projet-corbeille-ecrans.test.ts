@@ -141,11 +141,12 @@ describe('avis d’un projet supprimé', () => {
     expect(out).toContain('>Retour aux projets</button>');
     expect(out).not.toContain('role="tab"');
   });
-  it('projet partagé, sans en être responsable : « Restaurer » grisé, avec la raison', () => {
+  it('projet partagé, sans en être responsable : qui peut le restaurer, et « Retour aux projets » en premier', () => {
     const teamRights = { owner: false, rights: {} } as unknown as ProjectTeamRights;
     const out = html(createElement(TrashedProjectNoticeView, { project: { ...deleted, teamRights }, busy: false, error: null, onRestore: noop, onBack: noop }));
-    expect(out).toMatch(/<button[^>]*\sdisabled[^>]*>Restaurer le projet/);
-    expect(out).toContain('responsable');
+    expect(out).not.toContain('Restaurer le projet');
+    expect(out).toContain('Pour le retrouver, demandez à Camille de le restaurer.');
+    expect(out).toMatch(/btn-primary[^>]*>Retour aux projets/);
   });
   it('en cours : atteignable au clavier', () => {
     const busy = html(createElement(TrashedProjectNoticeView, { project: deleted, busy: true, error: null, onRestore: noop, onBack: noop }));

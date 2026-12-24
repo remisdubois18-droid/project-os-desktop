@@ -263,12 +263,12 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
     }
   };
   const onPurge = async (target: TrashTarget, label: string, project: Project) => {
-    const ok = await confirmWithAside(project.id, async (aside) => askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label, aside) + (await timerWarning({ itemIds: [target.id] })), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' }));
+    const ok = await confirmWithAside(project.id, async (aside) => askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label, aside, project.teamRights !== undefined) + (await timerWarning({ itemIds: [target.id] })), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' }));
     if (ok) await act(target.id, () => erase(project.id, [target]), `« ${label} » supprimé définitivement`);
   };
   const onEmpty = async (group: TrashGroup) => {
     const n = groupCount(group);
-    const ok = await confirmWithAside(group.project.id, async (aside) => askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name, aside) + (await timerWarning({ itemIds: group.items.map((i) => i.id) })), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' }));
+    const ok = await confirmWithAside(group.project.id, async (aside) => askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name, aside, group.project.teamRights !== undefined) + (await timerWarning({ itemIds: group.items.map((i) => i.id) })), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' }));
     if (ok) await act(`empty:${group.project.id}`, () => erase(group.project.id, groupTargets(group)), 'Corbeille vidée');
   };
   const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);

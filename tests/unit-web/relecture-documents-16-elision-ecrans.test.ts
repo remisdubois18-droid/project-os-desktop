@@ -19,8 +19,8 @@ const noop = () => undefined;
 describe('documents-16 — « d’ » devant un nom, à l’écran', () => {
   it('« Pour vous » : visa inscrit ou changé pour une autre personne', () => {
     const line = (kind: 'visa_given' | 'visa_changed'): ActivityLine => ({ key: 'k', kind, projectId: 'p1', projectName: 'Alpha', itemId: 'doc-1', ref: 'N-1', title: 'Cahier', at: '2026-11-27T09:00:00.000Z', seq: 3, by: 'Marc', receivedFrom: INES, verdict: 'favorable' });
-    expect(activityLineMeta(line('visa_given'), 'hier')).toBe('Marc a inscrit le visa reçu d’Inès Moreau : Favorable · Alpha · hier');
-    expect(activityLineMeta(line('visa_changed'), 'hier')).toBe('Marc a changé le visa reçu d’Inès Moreau : Favorable · Alpha · hier');
+    expect(activityLineMeta(line('visa_given'), 'hier')).toBe('Marc a inscrit le visa reçu d’Inès Moreau : Favorable · hier');
+    expect(activityLineMeta(line('visa_changed'), 'hier')).toBe('Marc a changé le visa reçu d’Inès Moreau : Favorable · hier');
   });
 
   it('temps à viser : nom des boutons', () => {

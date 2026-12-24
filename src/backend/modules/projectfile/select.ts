@@ -341,8 +341,11 @@ export function readingRows<T>(table: string, read: () => T): T {
 
 export const orderOf = (table: PlannedTable): string => (table.key.length > 0 ? table.key.map((c) => `t.${ident(c)}`).join(', ') : 't.rowid');
 
-/** Tout ce qui se décide avant de lire les lignes : tables, colonnes, citations à remplacer, décompte de ce qui reste. */
-export function planProject(db: Db, modules: readonly BackendModule[], projectId: string): ProjectPlan {
+/**
+ * Tout ce qui se décide avant de lire les lignes : tables, colonnes, citations à remplacer, décompte de ce qui reste. `formerEvents` :
+ * événements à compter bien qu'ils ne partent plus, pour retrouver un état commun noté par une version d'avant (`common-state.ts`).
+ */
+export function planProject(db: Db, modules: readonly BackendModule[], projectId: string, formerEvents: ReadonlySet<string> = new Set()): ProjectPlan {
   const schema = readSchema(db);
   const { classes, unclassified } = classifyTables(modules, schema);
   const notCarried: Record<string, number> = {};
@@ -435,7 +438,8 @@ export function planProject(db: Db, modules: readonly BackendModule[], projectId
     },
     values({ name, columns }, r) {
       if (name === 'events') {
-        if (isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds) || aside.has(String(r.id))) return null;
+        const id = String(r.id);
+        if (aside.has(id) || (isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds) && !formerEvents.has(id))) return null;
         r.data = withoutForeignLink(r.data, projectId);
         if (quoted.has(String(r.entity_id))) {
           r.changes = scrub(r.changes, '[]');
@@ -452,8 +456,8 @@ export function planProject(db: Db, modules: readonly BackendModule[], projectId
   };
 }
 
-export function collectProject(db: Db, modules: readonly BackendModule[], projectId: string): Collected {
-  const plan = planProject(db, modules, projectId);
+export function collectProject(db: Db, modules: readonly BackendModule[], projectId: string, formerEvents?: ReadonlySet<string>): Collected {
+  const plan = planProject(db, modules, projectId, formerEvents);
   const tables: CollectedTable[] = [];
   let eventIds: string[] = [];
   let head: Collected['head'] = null;

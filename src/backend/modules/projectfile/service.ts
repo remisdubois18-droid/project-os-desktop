@@ -28,8 +28,8 @@ import { relationOf } from '../../util/folder-relation';
 import { refuseInsideDirectory } from '../../util/paths';
 import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
-import { isSameState, stateSha256 } from './older-file';
 import { RowRules } from './row-rules';
+import { commonStateOf, type CommonState } from './common-state';
 import { collectProject, fileTables, tooBigText, type Collected } from './select';
 import { fileStatesOf } from './file-states';
 import { applySigning, signingFor, type Signing } from './signature';
@@ -193,15 +193,6 @@ export interface Fabricated {
   common: CommonState | null;
 }
 
-/** Tête d'historique, nombre d'événements et empreinte des lignes retenues par `collectProject` : le dernier état commun (F3). */
-export interface CommonState {
-  headEventId: string;
-  events: number;
-  rowsSha256: string;
-  /** Vrai si cet état est celui qu'un prêt a noté, même par une version plus ancienne (D-619). */
-  isNoted: (noted: string | null) => boolean;
-}
-
 export interface FiledProject {
   id: string;
   name: string;
@@ -326,7 +317,7 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     if (collected.head === null) throw refusal('VALIDATION', null, 'Ce projet n’a encore aucun historique : il ne peut pas être donné.');
     relay = { v: RELAY_OFFER_VERSION, ...input.relay, headEventId: collected.head.eventId };
     header.relay = relay;
-    common = { headEventId: collected.head.eventId, events: collected.eventIds.length, rowsSha256: stateSha256(collected.tables), isNoted: (noted) => isSameState(session.db, collected.tables, noted) };
+    common = commonStateOf(collected);
   }
   // La signature couvre l'en-tête entier (relais compris) : elle est posée en dernier, après tous les autres contrôles.
   applySigning(header, input.signing);

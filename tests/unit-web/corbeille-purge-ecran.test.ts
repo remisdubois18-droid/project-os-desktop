@@ -74,6 +74,8 @@ describe('phrases', () => {
     expect(emptyConfirmMessage(3, 'Alpha')).toMatch(/^3 objets .* seront effacés définitivement/);
     expect(emptyConfirmMessage(3, 'Alpha')).toContain('avec tout ce qui leur appartient. Leur contenu sera retiré du journal.');
     for (const message of [m, emptyConfirmMessage(1, 'Alpha', { leaves: false, stays: [] })]) expect(message).not.toContain('de côté');
+    expect(m).not.toContain('chez toutes');
+    for (const message of [purgeConfirmMessage('A-1 Relancer', undefined, true), emptyConfirmMessage(2, 'Alpha', undefined, true)]) expect(message).toContain('L’effacement vaut aussi chez toutes les personnes qui ont accès au projet.');
     for (const message of [purgeConfirmMessage('A-1 Relancer', { leaves: true, stays: [] }), emptyConfirmMessage(1, 'Alpha', { leaves: true, stays: [] })]) expect(message).toMatch(/mises de côté dans son dossier partiront aussi.*Vous ne pourrez plus les reprendre\./);
     expect(purgeConfirmMessage('A-1 Relancer', { leaves: false, stays: ['/ancien'] })).toMatch(/restera dans « \/ancien », que cet Espace de travail ne tient plus/);
   });

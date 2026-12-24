@@ -117,7 +117,7 @@ export class ProjectKeys {
 
   /** Trousseau du projet, d'après la base ; `null` : il n'a pas de dossier à lui, ou pas encore de clé. */
   ring(projectId: string): ProjectKeyring | null {
-    const folder = this.access.row(projectId);
+    const folder = this.access.kept(projectId);
     const row = folder && this.row(folder.folder_id);
     return row && this.opened(row).ring;
   }
@@ -227,7 +227,7 @@ export class ProjectKeys {
 
   /** Après une attente : le projet n'a été ni effacé, ni ramené, ni rattaché à un autre dossier. */
   private stillThere(folder: FolderRow): boolean {
-    return this.access.row(folder.project_id)?.folder_id === folder.folder_id;
+    return this.access.kept(folder.project_id)?.folder_id === folder.folder_id;
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
@@ -286,7 +286,7 @@ export class ProjectKeys {
 
   /** Pose la clé voulue par la base. Sans effet si elle est déjà en place, relue à l'identique. */
   private async place(projectId: string): Promise<KeyPlacement> {
-    const folder = this.access.row(projectId);
+    const folder = this.access.kept(projectId);
     let row = folder && this.row(folder.folder_id);
     if (!folder || !row) return { state: 'none' };
     const { folder_id: folderId } = folder;
@@ -323,7 +323,7 @@ export class ProjectKeys {
   }
 
   private async drawnAndPlaced(projectId: string): Promise<KeyPlacement> {
-    const folder = this.access.row(projectId);
+    const folder = this.access.kept(projectId);
     if (!folder) return { state: 'none' };
     if (this.row(folder.folder_id)) {
       await this.raise(folder);
@@ -390,7 +390,7 @@ export class ProjectKeys {
       const now = await this.drawnAndPlaced(projectId);
       // Base sortie d'une sauvegarde : sa clé des projets change d'abord, en une fois avec celles qu'elle enferme.
       if (projectsKeyDue(this.s.db)) await this.access.write(() => void this.ensureProjectsKey());
-      const folder = this.access.row(projectId);
+      const folder = this.access.kept(projectId);
       const row = folder && this.row(folder.folder_id);
       if (now.state === 'waiting') throw new PosError('CONFLICT', `${PROJECT_FOLDER_CAUSES[now.cause].message} ${UNCHANGED}`, { reason: 'waiting', cause: now.cause });
       if (now.state === 'refused') throw new PosError('CONFLICT', `${PROJECT_KEY_REFUSALS[now.refusal]} ${UNCHANGED}`, { reason: 'keyRefused' });
@@ -434,7 +434,7 @@ export class ProjectKeys {
    */
   adopt(projectId: string, sheet?: RecoverySecret): Promise<KeyPlacement> {
     return this.exclusive(async () => {
-      const folder = this.access.row(projectId);
+      const folder = this.access.kept(projectId);
       if (!folder) return { state: 'none' };
       let taken: { file: ProjectKeyFile; ring: ProjectKeyring; bytes: Buffer } | null = null;
       const looked = await this.inFolder(folder, async (dir, name) => {
@@ -475,7 +475,7 @@ export class ProjectKeys {
    */
   async restore(projectId: string): Promise<KeyPlacement> {
     const cleared = await this.exclusive(async () => {
-      const folder = this.access.row(projectId);
+      const folder = this.access.kept(projectId);
       if (!folder) return { state: 'none' } as const;
       const { folder_id: folderId } = folder;
       return this.inFolder(folder, async (dir, name) => {
@@ -518,7 +518,7 @@ export class ProjectKeys {
    * feuille de secours. Rien n'est écrit, ni dans le dossier ni dans la base.
    */
   async former(projectId: string, sheet?: RecoverySecret): Promise<FormerKeys> {
-    const folder = this.access.row(projectId);
+    const folder = this.access.kept(projectId);
     const rings: ProjectKeyring[] = [];
     let closed = 0;
     let more = false;
@@ -578,7 +578,7 @@ export class ProjectKeys {
   pending(): PendingProjectKey[] {
     const sheet = recoveryReference(this.s.db);
     return this.s.db
-      .all<Omit<KeyRow, 'key_file'> & { key_file: string | null; name: string }>('SELECT k.*, p.name FROM project_copy_keys k JOIN project_folders f ON f.folder_id = k.folder_id JOIN projects p ON p.id = k.project_id ORDER BY p.name, p.id')
+      .all<Omit<KeyRow, 'key_file'> & { key_file: string | null; name: string }>('SELECT k.*, p.name FROM project_copy_keys k JOIN project_folders f ON f.folder_id = k.folder_id AND f.kept = 1 JOIN projects p ON p.id = k.project_id ORDER BY p.name, p.id')
       .filter(({ key_file, ...row }) => key_file === null || row.refusal !== null || row.placed_sha256 !== sha256Hex(key_file) || this.behind({ ...row, key_file }, sheet))
       .map((row) => ({ projectId: row.project_id, projectName: row.name, refusal: row.refusal }));
   }

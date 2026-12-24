@@ -38,10 +38,11 @@ export class AutoriteEssai {
   });
 
   /**
-   * Clé et certificat d'un serveur ; `expire` : fini l'an dernier ; `autreNom` : fait pour un autre serveur ; `mauvaisUsage` : clé permise pour
-   * chiffrer une autre clé seulement ; `extensionInconnue` : exige une règle que personne ne connaît ; `sansAdresse` : ne porte pas l'adresse.
+   * Clé et certificat d'un serveur ; `expire` : fini l'an dernier ; `autreNom` : fait pour un autre serveur ; `sansAdresse` : au seul nom
+   * « localhost » ; `mauvaisUsage` : clé permise pour
+   * chiffrer une autre clé seulement ; `extensionInconnue` : exige une règle que personne ne connaît.
    */
-  serveur({ expire = false, autreNom = false, mauvaisUsage = false, extensionInconnue = false, sansAdresse = false } = {}): { key: string; cert: string } {
+  serveur({ expire = false, autreNom = false, sansAdresse = false, mauvaisUsage = false, extensionInconnue = false } = {}): { key: string; cert: string } {
     const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
     const noms = autreNom ? [der(0x82, Buffer.from('autre.exemple.test'))] : [...(sansAdresse ? [] : [der(0x87, Buffer.from([127, 0, 0, 1]))]), der(0x82, Buffer.from('localhost'))];
     const cert = certificat({

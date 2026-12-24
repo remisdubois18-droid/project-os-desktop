@@ -86,10 +86,32 @@ export interface DesktopRemindersDeps {
 }
 
 export const PERSONAL_INVITE = 'Un rappel que vous avez demandé est arrivé. Ouvrez l’Espace de travail pour le voir.';
-/** Une invitation refusée par le système est refaite, une fois par minute, sans insister au-delà. */
+/** Une invitation ou un rappel du jour refusé par le système est refait, une fois par minute, sans insister au-delà. */
 export const INVITE_TRIES = 3;
 
+/**
+ * Rappel du jour refusé par le système, gardé pour le tour suivant de la minuterie : l'écran, lui, ne redemande que le lendemain. `key` : l'espace et le
+ * jour de la demande ; un refus d'un autre jour ou d'un autre espace n'est pas refait.
+ */
+export class RefusedReminder<C> {
+  private waiting: { key: string; counts: C } | null = null;
+  private tries = { key: '', count: 0 };
+
+  refused(key: string, counts: C): void {
+    if (this.tries.key !== key) this.tries = { key, count: 0 };
+    if (++this.tries.count < INVITE_TRIES) this.waiting = { key, counts };
+  }
+
+  /** Nombres à montrer de nouveau, rendus une seule fois. */
+  take(key: string): C | null {
+    const w = this.waiting;
+    this.waiting = null;
+    return w?.key === key ? w.counts : null;
+  }
+}
+
 export class DesktopReminders {
+  private readonly refusedToday = new RefusedReminder<ReminderCounts>();
   private personalAt: string | null = null;
   private inviteTries = 0;
   /** Jour de la dernière invitation de 9 h (D-316), ou jour où elle n'a plus lieu d'être ; en mémoire du processus. */
@@ -124,15 +146,30 @@ export class DesktopReminders {
     const body = reminderText(counts);
     if (body === null) return { shown: false, reason: 'nothing' };
     const before = workspace === null ? null : this.deps.lastDay(workspace);
-    // Le système a refusé l'affichage, tout de suite ou un peu après : rien ne reste inscrit, un prochain tour peut réessayer.
+    // Refus du système, tout de suite ou un peu après : rien ne reste inscrit, `retryRefused` refait l'essai.
+    const key = this.dayKey();
     const shown = this.display(body, () => {
       this.done = false;
       if (workspace !== null) this.deps.setLastDay(workspace, before);
+      this.refusedToday.refused(key, counts);
     });
-    if (!shown) return { shown: false, reason: 'unsupported' };
+    if (!shown) {
+      this.refusedToday.refused(key, counts);
+      return { shown: false, reason: 'unsupported' };
+    }
     this.done = true;
     if (workspace !== null) this.deps.setLastDay(workspace, day);
     return { shown: true };
+  }
+
+  /** Minuterie du programme principal : refait le rappel du jour refusé par le système, `INVITE_TRIES` essais au plus par jour. */
+  retryRefused(): boolean {
+    const counts = this.refusedToday.take(this.dayKey());
+    return counts !== null && this.notify(counts).shown;
+  }
+
+  private dayKey(): string {
+    return `${this.deps.workspaceId()} ${this.deps.today()}`;
   }
 
   /** Rappels posés par la personne et arrivés à l'heure (D-602) : un nombre, jamais leur texte. Sans garde du jour : l'heure est choisie. */

@@ -16,7 +16,7 @@ import { generationStartValues } from '../../../core/documents/generation-fields
 import { checkOtherProjectSource, OTHER_PROJECT_NOTE, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
-import { type CarryOverParam, DOCUMENT_ENTITY, REUSE_SOURCE_LIMITS, type ReferenceValues, projectDeletedAt, restrictionMap, storedRestriction, type VersionRow } from './service-support';
+import { type CarryOverParam, DOCUMENT_ENTITY, REUSE_SOURCE_LIMITS, type ReferenceValues, type TemplateRow, type TemplateVersionRow, projectDeletedAt, restrictionMap, storedRestriction, versionRead, type VersionRow } from './service-support';
 import { DocumentNative } from './service-native';
 import { storedMerge } from '../../../core/documents/merge-list';
 
@@ -31,11 +31,21 @@ export abstract class DocumentReuse extends DocumentNative {
 
   /* ============================================================ Reprise des valeurs d'un document (B3) */
 
+  /** Version publiée du modèle à utiliser : la dernière, ou celle que la personne a choisie (projet resté sur une ancienne version). */
+  protected publishedVersion(t: TemplateRow, p: { templateVersion?: number | undefined; templateVersionId?: string | undefined }): TemplateVersionRow {
+    const published = this.templateVersions(t.id).filter((v) => v.status === 'published');
+    const chosen = p.templateVersion !== undefined || p.templateVersionId !== undefined;
+    const tv = chosen ? versionRead(published, p.templateVersion ?? 0, p.templateVersionId) : published.at(-1);
+    if (tv) return tv;
+    if (p.templateVersionId !== undefined) throw new PosError('VALIDATION', `La version choisie du modèle « ${t.name} » n’est pas publiée, ou n’existe plus.`);
+    throw new PosError('VALIDATION', chosen ? `Le modèle « ${t.name} » n’a pas de version publiée ${p.templateVersion}.` : `Le modèle « ${t.name} » n’a aucune version publiée.`);
+  }
+
   /**
    * Vérifie une demande de reprise avant toute écriture et rend ce qu'elle écrira : les textes d'emplacements lus **par le
    * serveur** dans la version d'origine (jamais ceux du client) et la trace (références et libellés, aucune valeur).
    */
-  protected prepareCarryOver(p: { projectId: string; templateId: string; templateVersion?: number | undefined; documentId?: string | undefined; fields?: FieldValues | undefined }, c: CarryOverParam): { slotValues: Record<string, string>; trace: CarryOverTrace } {
+  protected prepareCarryOver(p: { projectId: string; templateId: string; templateVersion?: number | undefined; templateVersionId?: string | undefined; documentId?: string | undefined; fields?: FieldValues | undefined }, c: CarryOverParam): { slotValues: Record<string, string>; trace: CarryOverTrace } {
     const fieldKeys = c.fields ?? [];
     const slotKeys = c.slots ?? [];
     const total = fieldKeys.length + slotKeys.length;
@@ -47,7 +57,7 @@ export abstract class DocumentReuse extends DocumentNative {
       if (fieldKeys.length) throw new PosError('VALIDATION', 'Une régénération ne reprend pas de champs : ils sont déjà ceux du document.');
     }
     if (slotKeys.length && !c.fromVersionId) throw new PosError('VALIDATION', 'Pour reprendre des valeurs du fichier, indiquez la version du document d’origine que vous avez vue.');
-    const plan = this.reusePlan({ projectId: p.projectId, templateId: p.templateId, templateVersion: p.templateVersion, fromDocumentId: c.fromDocumentId, fromVersionId: c.fromVersionId, documentId: p.documentId });
+    const plan = this.reusePlan({ projectId: p.projectId, templateId: p.templateId, templateVersion: p.templateVersion, templateVersionId: p.templateVersionId, fromDocumentId: c.fromDocumentId, fromVersionId: c.fromVersionId, documentId: p.documentId });
     // Cas 3 : le plan est déjà décidé (lecture, méthode, document) ; ici seulement la forme de la demande.
     if (plan.mode === 'other_project' && slotKeys.length) throw new PosError('VALIDATION', 'Une reprise depuis un autre projet ne reprend que des champs du document.');
     if (plan.fromVersion === null) throw new PosError('VALIDATION', 'Ce document n’a encore aucune version : rien à reprendre.');
@@ -163,15 +173,11 @@ export abstract class DocumentReuse extends DocumentNative {
    * saisies viennent de `divergenceReport` ; leur disponibilité dépend de la lignée de la version, jamais du résultat des écarts
    * (une version importée dirait « retiré » partout).
    */
-  reusePlan(p: { projectId: string; templateId: string; templateVersion?: number | undefined; fromDocumentId: string; fromVersionId?: string | undefined; documentId?: string | undefined }): ReusePlan {
+  reusePlan(p: { projectId: string; templateId: string; templateVersion?: number | undefined; templateVersionId?: string | undefined; fromDocumentId: string; fromVersionId?: string | undefined; documentId?: string | undefined }): ReusePlan {
     const t = this.templateRow(p.templateId);
     if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
     this.requireAssociation(t, 'générer un document');
-    const published = this.templateVersions(t.id).filter((v) => v.status === 'published');
-    const tv = p.templateVersion ? published.find((v) => Number(v.version) === p.templateVersion) : published[published.length - 1];
-    if (!tv) {
-      throw new PosError('VALIDATION', p.templateVersion ? `Le modèle « ${t.name} » n’a pas de version publiée ${p.templateVersion}.` : `Le modèle « ${t.name} » n’a aucune version publiée.`);
-    }
+    const tv = this.publishedVersion(t, p);
     const project = this.s.projects.get(p.projectId);
     if (!this.serving(t, project)) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
     const def = this.s.projects.methodOf(project);

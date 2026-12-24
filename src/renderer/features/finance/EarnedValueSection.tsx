@@ -3,7 +3,7 @@
  * à la date du jour (celle que le serveur lit ; aucun champ de choix), tels que le serveur les rend. Rien n'est écrit.
  *
  * - Les chiffres ne sont rendus que si `status === 'shown'` et que `peopleReason` vaut `counted`, `no_rate` ou `no_load` ;
- *   `not_configured` et `unavailable` : la phrase de `message`, seule ; tout autre contenu : rien ;
+ *   `not_configured`, `unavailable` et `restricted` : la phrase de `message`, seule ; tout autre contenu : rien ;
  * - `useQuery` garde les données précédentes quand une relecture échoue : aucun chiffre n'est rendu si `error` est posé, si la
  *   réponse est vide, ou si les données sont celles d'un autre projet ; la section
  *   relit à tout avis. Le texte d'une erreur n'est jamais montré.
@@ -49,7 +49,7 @@ type Shown = { kind: 'none' } | { kind: 'failed' } | { kind: 'message'; state: s
 
 const NONE: Shown = { kind: 'none' };
 const WITH_FIGURES: readonly unknown[] = ['counted', 'no_rate', 'no_load'];
-const MESSAGE_ONLY: readonly unknown[] = ['not_configured', 'unavailable'];
+const MESSAGE_ONLY: readonly unknown[] = ['not_configured', 'unavailable', 'restricted'];
 
 /** Décision d'affichage, en un seul endroit : rien, la phrase d'échec, la phrase d'un état, ou les chiffres. */
 function decide(state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>, projectId: string): Shown {

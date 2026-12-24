@@ -28,6 +28,8 @@ export interface WeightedRow {
   key: string;
   /** Note par clé de critère ; absente ou `null` : non notée. */
   scores: Readonly<Record<string, number | null | undefined>>;
+  /** Critères qui ne comptent pas pour cette ligne. */
+  without?: ReadonlySet<string> | undefined;
 }
 
 export interface WeightedBounds {
@@ -95,11 +97,12 @@ export function weightedScores(input: { criteria: readonly WeightedCriterion[]; 
   const span = sb.max - sb.min;
 
   const rows: WeightedRowResult[] = input.rows.map((row) => {
-    const total = input.criteria.length;
+    const criteria = row.without ? input.criteria.filter((c) => !row.without!.has(c.key)) : input.criteria;
+    const total = criteria.length;
     let rated = 0;
     let weightSum = 0;
     let weighted = 0;
-    const partial = input.criteria.map((c) => {
+    const partial = criteria.map((c) => {
       const raw = row.scores[c.key];
       if (raw === null || raw === undefined) return { criterion: c.key, score: null, weight: c.weight, value: null };
       if (!inside(raw, sb)) throw new RangeError(`Note hors bornes pour « ${row.key} » / « ${c.key} » : ${raw} (attendu de ${sb.min} à ${sb.max}).`);

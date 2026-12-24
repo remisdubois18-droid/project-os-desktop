@@ -10,6 +10,7 @@ import { formatAmount } from '../../../../core/finance/format';
 import { answerLateDays, OPEN_TO_DECISION } from '../../../../core/portfolio/request-follow';
 import { requestProjectFields } from '../../../../core/portfolio/request-to-project';
 import { call } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
 import { lazyScreen } from '../../../components/lazy-screen';
 import { useFormDraft } from '../../../components/leave-guard';
 import { Sign } from '../../../components/icons';
@@ -100,7 +101,7 @@ export function RequestDialog({
                 Créer le projet
               </Button>
             )}
-            {r.status === 'converted' && r.projectId && (
+            {r.status === 'converted' && r.projectId && r.projectHere && (
               <Button variant="primary" onClick={() => openProject(r.projectId!, 'cockpit')}>
                 Ouvrir le projet
               </Button>
@@ -125,6 +126,7 @@ export function RequestDialog({
           <Detail label="Direction ou service" value={r.direction} />
           <Detail label="Commanditaire pressenti" value={r.sponsor} />
           <Detail label="Programme" value={program?.name ?? ''} />
+          {r.status === 'converted' && !r.projectHere && <Detail label="Projet" value={`${r.convertedAt ? `Créé le ${formatDateTime(r.convertedAt)}, absent` : 'Absent'} de cet ordinateur`} />}
           <Detail label="Responsable" value={r.owner} />
           <Detail label="Réponse promise pour le" value={formatDateFr(r.answerBy)} />
           <Detail label="Coût prévu" value={costLabel(r) ?? ''} />
@@ -224,16 +226,8 @@ export function RequestDialog({
       </Modal>
       {editing && <RequestFormDialog request={r} others={others} programs={programs} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       {converting && (
-        <NewProjectWizard
-          fromRequest={{
-            ref: r.ref,
-            name: r.title,
-            description: [r.need, r.expectedResult && `Résultat attendu : ${r.expectedResult}`].filter(Boolean).join('\n\n'),
-            fields: (projectFields) => requestProjectFields(r, projectFields),
-            link: async (inBatch, projectId) => {
-              await inBatch('portfolio.convertRequest', { id: r.id, rev: r.rev, projectId });
-            },
-          }}
+        <RequestProjectWizard
+          request={r}
           onClose={() => setConverting(false)}
           onCreated={(id) => {
             setConverting(false);
@@ -242,5 +236,29 @@ export function RequestDialog({
         />
       )}
     </>
+  );
+}
+
+/**
+ * Projet créé depuis une demande acceptée. Il pourra être partagé : dans une équipe, sa fiche ne dit pas qu'il vient d'une demande, que seuls des
+ * administrateurs voient (D-543). Équipe non lue : elle ne le dit pas non plus.
+ */
+export function RequestProjectWizard({ request: r, onClose, onCreated }: { request: PortfolioRequest; onClose: () => void; onCreated: (projectId: string) => void }) {
+  const team = useQuery(() => call('team.overview'), [], () => false);
+  if (!team.data && !team.failed) return null;
+  return (
+    <NewProjectWizard
+      fromRequest={{
+        ref: r.ref,
+        name: r.title,
+        description: [r.need, r.expectedResult && `Résultat attendu : ${r.expectedResult}`].filter(Boolean).join('\n\n'),
+        fields: (projectFields) => requestProjectFields(r, projectFields, { withOrigin: team.data?.kind === 'none' }),
+        link: async (inBatch, projectId) => {
+          await inBatch('portfolio.convertRequest', { id: r.id, rev: r.rev, projectId });
+        },
+      }}
+      onClose={onClose}
+      onCreated={onCreated}
+    />
   );
 }

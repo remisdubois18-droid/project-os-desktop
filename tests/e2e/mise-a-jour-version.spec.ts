@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { AutomaticBackup } from '../../src/core/contracts/api/backup';
 import type { HistoryEvent, Item } from '../../src/core/contracts/entities';
 import { ensureTestVault, launch, reglagesDuPoste, sandbox } from './app';
-import { choisirTheme, codePose, comparer, empreintesDuDossier, INSTALLEE, peupler, poser, relever, suivreOuverture, VERROU, type Ecart } from './helpers/mise-a-jour';
+import { choisirTheme, codePose, comparer, dire, empreintesDuDossier, INSTALLEE, peupler, poser, relever, lignesParTable, suivreOuverture, VERROU, type Ecart } from './helpers/mise-a-jour';
 import { appelPont } from './helpers/pont';
 
 const { POS_MAJ_AVANT: AVANT, POS_MAJ_APRES: APRES } = process.env;
@@ -17,26 +17,75 @@ const NOM = 'Projets de la direction';
 const MOT_DE_PASSE = 'essai-chiffrement';
 const MOT_DE_LA_SAUVEGARDE = 'essai-sauvegarde';
 const TACHE = 'Écrite avec la version 2';
+const MESSAGE_DE_LA_COPIE = /Mise à jour de l’Espace de travail[^]*Une sauvegarde de sécurité est d’abord créée dans le dossier files\/backup\/auto/;
 const MINUTE = 60_000;
+
+/** Différence admise : sa raison, ce qu'elle reconnaît et, au besoin, combien de fois exactement. */
+interface Difference {
+  raison: string;
+  est: (e: Ecart) => boolean;
+  fois?: number;
+}
+const nomDuFichier = (chemin: unknown) => String(chemin).split(/[\\/]/).at(-1);
 
 /**
  * Différences voulues entre la version principale et la version 2, chacune avec sa raison. Toute autre est un défaut : elle se corrige
  * dans le produit, ou s'écrit ici avec l'accord de qui décide.
  */
-const VOULUES: { raison: string; est: (e: Ecart) => boolean }[] = [
+const VOULUES: Difference[] = [
   {
     raison: 'La version 2 apporte des éditions plus récentes des méthodes livrées ; le Journal dit leur installation. Les projets gardent la leur.',
     est: ({ ou, avant, apres }) => ou.startsWith('journal[+') && avant === undefined && (apres as HistoryEvent).entityKind === 'method' && (apres as HistoryEvent).action === 'installed' && (apres as { data?: { origin?: string } }).data?.origin === 'builtin',
   },
   { raison: 'Phrases d’aide de l’écran des demandes, écrites par le logiciel : la version 2 en ajoute une, sur les réponses en retard.', est: ({ ou }) => ou.startsWith('demandes / rules[') },
+  { raison: 'La base inscrit chaque évolution de sa structure ; celles d’avant doivent rester inscrites à l’identique.', est: ({ ou, avant }) => ou.startsWith('export / tables / _migrations[+') && avant === undefined },
 ];
-/** Différences voulues entre un Espace de travail et sa sauvegarde restaurée par la même version. */
-const RESTAURE: typeof VOULUES = [
-  { raison: 'Une copie a son propre identifiant et son nom, et le Journal dit la restauration.', est: ({ ou, apres }) => /^espace \/ (id|name)$/.test(ou) || (ou.startsWith('journal[+') && (apres as HistoryEvent).action === 'backup.restored_as_copy') },
-  { raison: 'La sauvegarde manuelle est faite avant que le Journal ne la dise.', est: ({ ou, avant, apres }) => ou.startsWith('journal[') && apres === undefined && (avant as HistoryEvent).action === 'backup.created' },
-  { raison: 'Emplacement d’un fichier dans le dossier : une restauration le range autrement. Son contenu est comparé par son empreinte.', est: ({ ou }) => ou.endsWith(' / absolutePath') },
+/** Une restauration refait l'emplacement de chaque fichier, dans le dossier de l'Espace restauré et sous le même nom ; le contenu est comparé par son empreinte. */
+const EMPLACEMENT: Difference = {
+  raison: 'Emplacement d’un fichier dans le dossier : une restauration le range autrement.',
+  est: ({ ou, avant, apres }) => ou.endsWith(' / absolutePath') && [avant, apres].every((c) => /^<Espace>[\\/]files[\\/]/.test(String(c))) && nomDuFichier(avant) === nomDuFichier(apres),
+};
+/** Windows : le dossier neuf d'une restauration reçoit ses droits, et le Journal le dit. Un échec de ces droits (autre action) reste un écart. */
+const DROITS: Difference = {
+  raison: 'Windows : droits posés sur le dossier restauré.',
+  est: ({ ou, avant, apres }) => process.platform === 'win32' && ou.startsWith('journal[+') && avant === undefined && (apres as HistoryEvent).action === 'security.acl.hardened',
+};
+/** « Comme copie », depuis la copie d'avant la mise à jour : faite après le relevé, elle contient tout le Journal. */
+const COMME_COPIE: Difference[] = [
+  { raison: 'Une copie a son propre identifiant et son nom, sur sa fiche et dans sa base.', fois: 4, est: ({ ou }) => /^(espace \/ (id|name)|export \/ tables \/ workspace_meta\[(id|name)\] \/ value)$/.test(ou) },
+  { raison: 'Le Journal dit la restauration, une fois.', fois: 1, est: ({ ou, apres }) => ou.startsWith('journal[+') && (apres as HistoryEvent).action === 'backup.restored_as_copy' },
+  EMPLACEMENT,
+  DROITS,
 ];
-const imprevus = (ecarts: Ecart[], ...voulues: typeof VOULUES) => ecarts.filter((e) => !voulues.some((v) => v.est(e)));
+/** « À l'identique », depuis la sauvegarde manuelle : même identifiant, même nom, rien d'ajouté au Journal. */
+const A_L_IDENTIQUE: Difference[] = [
+  { raison: 'La sauvegarde manuelle est faite avant que le Journal ne la dise.', fois: 1, est: ({ ou, avant, apres }) => ou.startsWith('journal[') && apres === undefined && (avant as HistoryEvent).action === 'backup.created' },
+  EMPLACEMENT,
+  DROITS,
+];
+/** Écarts qu'aucune différence voulue n'explique, et différences attendues un nombre de fois exact qui ne le sont pas. */
+const imprevus = (ecarts: Ecart[], ...voulues: Difference[]): Ecart[] => [
+  ...ecarts.filter((e) => !voulues.some((v) => v.est(e))),
+  ...voulues.flatMap((v) => {
+    const vues = ecarts.filter((e) => v.est(e)).length;
+    return v.fois === undefined || vues === v.fois ? [] : [{ ou: v.raison, avant: `${v.fois} fois`, apres: `${vues} fois` }];
+  }),
+];
+/**
+ * Tables que `peupler` remplit, dont celles dont la version 2 change la structure (sauf `connector_mail_sends`, qui demande un vrai envoi) :
+ * vides, leur comparaison ne prouverait rien. Les autres tables vides sont écrites au journal de l'essai. Pas joués ici : un projet prêté à
+ * un collègue, un projet rangé dans son propre dossier, le dossier partagé des documents, les enregistrements et les modèles de document.
+ */
+const REMPLIES = [
+  'analyses', 'automation_rules', 'board_columns', 'board_limits', 'board_placements', 'card_comments', 'card_files', 'checklist_items',
+  'checklist_lists', 'communications', 'connector_mail_accounts', 'doc_review_circuits', 'doc_review_reviewers', 'document_details',
+  'document_versions', 'label_assignments', 'labels', 'mailsend_phrases', 'meeting_agenda', 'meeting_details', 'meeting_minutes',
+  'meeting_participants', 'milestone_decisions', 'people', 'people_aliases', 'portfolio_arbitrations', 'portfolio_criteria',
+  'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions', 'portfolio_requests', 'portfolio_scores',
+  'progress_reports', 'project_baselines', 'project_phases', 'resources_assignments', 'resources_capacities', 'resources_rates',
+  'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining', 'timesheets_visas', 'ui_preferences',
+  'workcal_team_days',
+];
 
 const nomOuvert = (page: Page) => page.locator('.sidebar-ws-name');
 const recent = (page: Page, dossier: string) => page.locator('.recent-open').filter({ has: page.locator('.recent-path').getByText(dossier, { exact: true }) });
@@ -79,13 +128,9 @@ async function restaurer(page: Page, sauvegarde: { fichier: string; motDePasse?:
   const faite = page.getByRole('dialog', { name: 'Espace de travail restauré' });
   await expect(faite).toBeVisible({ timeout: 2 * MINUTE });
   await faite.getByRole('button', { name: 'Ouvrir l’Espace de travail restauré' }).click();
-  // Demandé seulement si ce poste n'a pas gardé la clé de cet Espace de travail.
   const motDePasse = faite.getByLabel('Mot de passe de l’Espace de travail');
   await expect(motDePasse.or(nomOuvert(page)).first()).toBeVisible({ timeout: MINUTE });
-  if (await motDePasse.isVisible()) {
-    await motDePasse.fill(MOT_DE_PASSE);
-    await motDePasse.press('Enter');
-  }
+  await expect(motDePasse, 'ce poste a gardé la clé : le mot de passe n’est pas redemandé').toHaveCount(0);
   await expect(nomOuvert(page)).toHaveText(copie ? `${NOM} (copie)` : NOM, { timeout: MINUTE });
 }
 const changerDEspace = async (page: Page) => {
@@ -93,7 +138,7 @@ const changerDEspace = async (page: Page) => {
   await expect(page.locator('.recent-open').first()).toBeVisible({ timeout: MINUTE });
 };
 
-test('la version 2 installée par-dessus la version principale garde tout, et le retour en arrière est possible', async () => {
+test('la version 2 installée par-dessus la version principale garde ce qui y a été saisi, et le retour en arrière est possible', async () => {
   test.skip(!AVANT || !APRES, 'POS_MAJ_AVANT et POS_MAJ_APRES (deux installateurs sous Windows, deux dossiers de sources construites ailleurs) ne sont pas donnés');
   test.setTimeout((INSTALLEE ? 45 : 8) * MINUTE);
   const s = sandbox();
@@ -139,6 +184,11 @@ test('la version 2 installée par-dessus la version principale garde tout, et le
       // Le relevé voit bien ce qui a été saisi : sans cela, deux relevés vides seraient égaux.
       expect((avant['PORTAIL · fiches'] as Item[]).length).toBeGreaterThan(7);
       expect((avant['journal'] as HistoryEvent[]).length).toBeGreaterThan(60);
+      expect(avant['scellement']).toMatchObject({ ok: true, missing: 0, altered: 0, unchained: 0 });
+      const lignes = lignesParTable(avant);
+      expect(REMPLIES.filter((t) => !lignes[t]), 'tables que l’essai dit comparer, et qui sont vides').toEqual([]);
+      const vides = Object.keys(lignes).filter((t) => lignes[t] === 0);
+      console.log(`[mise-a-jour] ${vides.length} tables vides sur ${Object.keys(lignes).length}, non éprouvées par ce parcours : ${vides.join(', ')}`);
       expect(Object.values(avant)).toEqual(expect.arrayContaining([reperes.piece, ...reperes.versions, 'sombre']));
       await fermer();
     });
@@ -146,7 +196,7 @@ test('la version 2 installée par-dessus la version principale garde tout, et le
     await test.step('b. version 2 posée pendant que la version principale est ouverte', async () => {
       await lancer();
       await expect(nomOuvert(page)).toHaveText(NOM, { timeout: MINUTE });
-      expect.soft(comparer(avant, await relever(page), true), 'rouvrir la version principale ne change rien').toEqual([]);
+      expect.soft(dire(comparer(avant, await relever(page), true)), 'rouvrir la version principale ne change rien').toEqual([]);
       if (INSTALLEE) {
         // La clé du poste n'est rangée sur le disque que quelques secondes après le premier lancement (voir `arretBrutal`).
         const cle = join(reglagesDuPoste(s), 'Local State');
@@ -162,19 +212,19 @@ test('la version 2 installée par-dessus la version principale garde tout, et le
       expect(codeApres, 'le programme a été remplacé').not.toBe(codeAvant);
     });
 
-    await test.step('c. version 2 : tout est là, une copie d’avant est gardée, et une tâche s’écrit', async () => {
+    await test.step('c. version 2 : la saisie est là, une copie d’avant est gardée, et une tâche s’écrit', async () => {
       expect(copiesAvantMiseAJour(espace)).toEqual([]);
       await lancer();
       const phases = await suivreOuverture(page);
       await attendreOuverture(page, espace, NOM);
-      // Ouvert tout seul au lancement, l'écran de la mise à jour peut être passé avant que l'essai ne regarde.
-      if (!INSTALLEE) expect((await phases()).join('\n')).toMatch(/Mise à jour de l’Espace de travail[^]*Une copie de sécurité est d’abord faite, dans le dossier files\/backup\/auto/);
+      // Ouvert tout seul au lancement, l'écran de la mise à jour peut être passé avant que l'essai ne regarde : vérifié à l'étape f.
+      if (!INSTALLEE) expect((await phases()).join('\n')).toMatch(MESSAGE_DE_LA_COPIE);
       const copies = copiesAvantMiseAJour(espace);
       expect(copies).toHaveLength(1);
       const listees = await appelPont<AutomaticBackup[]>(page, 'backup.listAutomatic');
       expect(listees.map(({ reason, valid, error }) => ({ reason, valid, error })), 'Paramètres la montre').toEqual([{ reason: 'update', valid: true, error: null }]);
       const apres = await relever(page);
-      expect.soft(imprevus(comparer(avant, apres), ...VOULUES), 'tout ce que la version principale connaissait est resté le même').toEqual([]);
+      expect.soft(dire(imprevus(comparer(avant, apres), ...VOULUES)), 'ce qui a été saisi en version principale est resté le même').toEqual([]);
       await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toContainText('Refonte du portail');
 
       const tache = await appelPont<Item>(page, 'items.create', { projectId: reperes.portail, typeKey: 'action', title: TACHE, fields: { responsable: 'Léa Dubois', echeance: '2026-12-18' } });
@@ -182,7 +232,7 @@ test('la version 2 installée par-dessus la version principale garde tout, et le
       await fermer();
       await lancer();
       await attendreOuverture(page, espace, NOM);
-      expect.soft(comparer(enVersion2, await relever(page), true), 'rouvrir la version 2 ne refait rien').toEqual([]);
+      expect.soft(dire(comparer(enVersion2, await relever(page), true)), 'rouvrir la version 2 ne refait rien').toEqual([]);
       expect((await appelPont<Item>(page, 'items.get', { id: tache.id })).title).toBe(TACHE);
       expect(copiesAvantMiseAJour(espace)).toEqual(copies);
       await fermer();
@@ -205,10 +255,10 @@ test('la version 2 installée par-dessus la version principale garde tout, et le
 
     await test.step('e. version principale : la copie d’avant la mise à jour, puis la sauvegarde manuelle, se restaurent', async () => {
       await restaurer(page, { fichier: copiesAvantMiseAJour(espace)[0]! }, join(s.workspaces, 'Copie d’avant'), true);
-      expect.soft(imprevus(comparer(avant, await relever(page), true), ...RESTAURE), 'copie d’avant la mise à jour').toEqual([]);
+      expect.soft(dire(imprevus(comparer(avant, await relever(page), true), ...COMME_COPIE)), 'copie d’avant la mise à jour').toEqual([]);
       await changerDEspace(page);
       await restaurer(page, { fichier: sauvegarde, motDePasse: MOT_DE_LA_SAUVEGARDE }, join(s.workspaces, 'Sauvegarde reprise'), false);
-      expect.soft(imprevus(comparer(avant, await relever(page), true), ...RESTAURE), 'sauvegarde manuelle').toEqual([]);
+      expect.soft(dire(imprevus(comparer(avant, await relever(page), true), ...A_L_IDENTIQUE)), 'sauvegarde manuelle').toEqual([]);
       await fermer();
       expect(empreintesDuDossier(espace)).toEqual(misAJour);
     });
@@ -219,11 +269,18 @@ test('la version 2 installée par-dessus la version principale garde tout, et le
       await lancer();
       // La version 2 rouvre le dernier Espace de travail, celui que la version principale vient de restaurer, et le met à jour lui aussi.
       await attendreOuverture(page, join(s.workspaces, 'Sauvegarde reprise'), NOM);
-      expect.soft(imprevus(comparer(avant, await relever(page)), ...VOULUES, ...RESTAURE), 'sauvegarde reprise, mise à jour').toEqual([]);
+      expect.soft(dire(imprevus(comparer(avant, await relever(page)), ...VOULUES, ...A_L_IDENTIQUE)), 'sauvegarde reprise, mise à jour').toEqual([]);
+      // Mise à jour déclenchée d'ici, sur l'application installée aussi : le message qui explique la copie de sécurité se voit à coup sûr.
+      await changerDEspace(page);
+      const phases = await suivreOuverture(page);
+      await recent(page, join(s.workspaces, 'Copie d’avant')).click();
+      await expect(nomOuvert(page)).toHaveText(`${NOM} (copie)`, { timeout: MINUTE });
+      expect((await phases()).join('\n')).toMatch(MESSAGE_DE_LA_COPIE);
+      expect.soft(dire(imprevus(comparer(avant, await relever(page)), ...VOULUES, ...COMME_COPIE)), 'copie d’avant, mise à jour').toEqual([]);
       await changerDEspace(page);
       await recent(page, espace).click();
       await expect(nomOuvert(page)).toHaveText(NOM, { timeout: MINUTE });
-      expect.soft(comparer(enVersion2, await relever(page), true), 'Espace de travail mis à jour').toEqual([]);
+      expect.soft(dire(comparer(enVersion2, await relever(page), true)), 'Espace de travail mis à jour').toEqual([]);
       expect(copiesAvantMiseAJour(espace)).toHaveLength(1);
     });
   } finally {

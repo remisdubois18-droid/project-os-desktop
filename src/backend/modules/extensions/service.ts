@@ -30,7 +30,7 @@
  */
 import { parseGrantScope } from './grant-scope';
 import { randomBytes } from 'node:crypto';
-import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ExtensionContributionDecl, ExtensionCallRecord, ExtensionAppliedWrites, ExtensionPanelPlacement, ExtensionPanelView, ExtensionManifest, ExtensionRunOutcome, ExtensionRunRecord, IsolationReport } from '../../../core/contracts/api/extensions';
 import { PosError } from '../../../core/contracts/errors';
@@ -45,6 +45,7 @@ import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_FORMAT_VERS
 import { METHOD_WRITE_LIMITS } from '../../../core/domain/method-validation';
 import { jsonByteLength } from '../../../core/contracts/api/common';
 import { copyExportFile, prepareExportTarget, type ExportWritten } from '../../util/export-target';
+import { removeWorkDirectory } from '../../util/files';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { ZipReader, ZipWriter } from '../../util/zip';
@@ -55,7 +56,7 @@ import { codeRuleFor } from './code-rule';
 import { type CallRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantRow, type PanelEntry, type RunRow, addMinutes, message, safeRunMessage, storedSignature, technicalDetail } from './service-support';
 import { ExtensionInstall } from './service-install';
 import { placeOf } from './station';
-import { temporaryFolder } from '../../util/private-dir';
+import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 
 
 export class ExtensionService extends ExtensionInstall {
@@ -90,7 +91,8 @@ export class ExtensionService extends ExtensionInstall {
         zip.close();
       }
     } finally {
-      rmSync(tmp, { recursive: true, force: true });
+      // Sans attente : entre le contrôle « déjà en cours » et l'inscription de l'exécution, rien d'autre ne doit passer.
+      removeWhatCan(tmp);
     }
   }
 
@@ -799,7 +801,7 @@ export class ExtensionService extends ExtensionInstall {
       );
       return { path: written.path, sha256: checksum, bytes: written.size, manifest, removed, replaced: written.replaced };
     } finally {
-      rmSync(tmp, { recursive: true, force: true });
+      await removeWorkDirectory(tmp);
     }
   }
 }

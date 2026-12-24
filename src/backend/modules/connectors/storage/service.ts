@@ -25,6 +25,7 @@ import { existsSync, readFileSync, statSync } from '../../../util/fs';
 import { checksumOf, sha256 } from '../../../util/hash';
 import { isWithinDirectory } from '../../../util/paths';
 import { INTERNET_ZONE, writeZoneMark } from '../../../util/zone-mark';
+import { awaitedRefusal } from '../../../workspace/awaited-contents';
 import { documentsFolderOf } from '../../../workspace/integrity';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
@@ -222,6 +223,7 @@ export class StorageService {
     const version = doc.versions.find((v) => (p.versionId ? v.id === p.versionId : v.version === latest));
     if (!version) throw new PosError('NOT_FOUND', 'Version du document introuvable. Rien n’a été envoyé.');
     const changed = `Le fichier de la version ${version.version} a disparu ou a été modifié sur le disque : il n’est pas déposé.`;
+    if (version.awaited) throw awaitedRefusal(`Le fichier de la version ${version.version}`, version.awaited);
     if (!version.intact || !existsSync(version.absolutePath)) throw new PosError('CONFLICT', changed);
     const size = statSync(version.absolutePath).size;
     if (size > STORAGE_FILE_MAX_BYTES) throw tooBig(size, STORAGE_FILE_MAX_BYTES, 'un dépôt');

@@ -7,7 +7,8 @@ import { cpSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { BOOK_TIMES, VERSIONS_LIMITS } from '../../src/backend/modules/team/changes/book';
+import { BOOK_TIMES } from '../../src/backend/modules/team/changes/book';
+import { VERSIONS_LIMITS } from '../../src/backend/modules/team/changes/versions-note';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { contentName, notePlace } from '../../src/backend/modules/team/keys/content';
 import { deviceCard, openOp, readEnvelope, sealOp } from '../../src/backend/modules/team/keys/envelope';
@@ -19,7 +20,7 @@ import { EXCHANGE_TIMES, openTeamTransport } from '../../src/backend/modules/tea
 import type { TeamLedger } from '../../src/backend/modules/team/transport/ledger';
 import { TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamHeads, type TeamScope, type TeamTransport } from '../../src/core/contracts/team';
 import { formatHlc } from '../../src/core/team/hlc';
-import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, portee, profil, projetPartage, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, portee, profil, projetPartage, renomme, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 const signal = new AbortController().signal;
@@ -253,6 +254,65 @@ describe('un membre ne peut pas arrêter les autres', () => {
     }
     expect(await cy.fiches(projet)).toContain('Honnête');
     expect((await cy.call('items.get', { id: fiche })).fields.description).toContain('mot mot');
+  }, 120_000);
+  it('un texte long disparu du dossier avant que personne ne l’ait lu : son auteur le remet', async () => {
+    const { bo, fiche } = await projetPartage();
+    Object.assign(TEAM_LIMITS, { cellChars: 1_000 });
+    const contenus = () => readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.includes('contenus') && f.parentPath.includes(soi(ana).device_id));
+    const avant = new Set(contenus().map((f) => f.name));
+    const item = await ana.call('items.get', { id: fiche });
+    await ana.call('items.update', { id: fiche, rev: item.rev, fields: { ...item.fields, description: 'mot '.repeat(2_000) } });
+    await tour(ana);
+    const neufs = contenus().filter((f) => !avant.has(f.name));
+    expect(neufs.length).toBeGreaterThan(0);
+    for (const f of neufs) rmSync(join(f.parentPath, f.name));
+    await renomme(ana, fiche, 'Écrit après le texte');
+    await tour(ana, bo);
+    expect((await bo.call('items.get', { id: fiche })).title).not.toBe('Écrit après le texte');
+    const rythme = BOOK_TIMES.textsMs;
+    BOOK_TIMES.textsMs = 0;
+    try {
+      await tour(ana, bo, bo);
+    } finally {
+      BOOK_TIMES.textsMs = rythme;
+    }
+    const recu = await bo.call('items.get', { id: fiche });
+    expect(recu.title).toBe('Écrit après le texte');
+    expect(recu.fields.description).toContain('mot mot');
+  }, 120_000);
+  it('… et le remet encore après une base restaurée, quand son ordinateur a pris une identité neuve', async () => {
+    const { bo, fiche } = await projetPartage();
+    Object.assign(TEAM_LIMITS, { cellChars: 1_000 });
+    const item = await bo.call('items.get', { id: fiche });
+    await bo.call('items.update', { id: fiche, rev: item.rev, fields: { ...item.fields, description: 'mot '.repeat(2_000) } });
+    await tour(bo);
+    await bo.call('workspace.close');
+    const copie = join(env.root, 'copie');
+    cpSync(bo.espace, copie, { recursive: true });
+    await bo.demarre(false);
+    // Deux lots partis après la copie : au retour, l'équipe en sait plus que cette base.
+    await renomme(bo, fiche, 'Parti après la copie');
+    await tour(bo, ana);
+    await bo.call('workspace.close');
+    rmSync(bo.espace, { recursive: true });
+    cpSync(copie, bo.espace, { recursive: true });
+    await bo.demarre(false);
+    const avant = soi(bo).device_id;
+    for (let i = 0; i < 4; i++) await tour(bo, ana);
+    expect(soi(bo).device_id).not.toBe(avant);
+    // Parti sous l'ancienne identité, puis disparu : la neuve le remet.
+    const projet = teamScopeKey(etat(ana).listProjects()[0]!).slice(8);
+    const contenus = () => readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.includes('contenus') && f.parentPath.includes(projet));
+    expect(contenus().length).toBeGreaterThan(0);
+    for (const f of contenus()) rmSync(join(f.parentPath, f.name));
+    const rythme = BOOK_TIMES.textsMs;
+    BOOK_TIMES.textsMs = 0;
+    try {
+      await tour(bo);
+    } finally {
+      BOOK_TIMES.textsMs = rythme;
+    }
+    expect(contenus().map((f) => f.parentPath.includes(soi(bo).device_id))).toContain(true);
   }, 120_000);
   it('un texte redéposé, puis effacé pour de bon, quitte les postes au ménage et ne repart plus', async () => {
     const { bo, projet, fiche } = await projetPartage();
@@ -651,8 +711,6 @@ describe('clés, versions et remises sans fin', () => {
   it('des milliers de fausses preuves dans un lot qui attend se contrôlent une fois, et n’alertent personne', async () => {
     const { bo, cy } = await trois();
     const vieille = cleEnService(bo)!;
-    await ana.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
-    await tour(ana, cy);
     const { header } = readEnvelope(Buffer.from(dernier(ana, 'team').envelope))!.seal;
     const faux = (i: number) => ({ header: { ...header, seq: 1 }, iv: Buffer.alloc(12, i).toString('base64'), tag: Buffer.alloc(16, i >> 8).toString('base64'), data: 'a'.repeat(64), signature: Buffer.alloc(64, i).toString('base64') });
     const acts = Array.from({ length: 1_000 }, (_, i) => ({ kind: 'device-forked', first: faux(i), second: faux(i + 1) }) as TeamAct);
@@ -661,6 +719,10 @@ describe('clés, versions et remises sans fin', () => {
     const precedent = bo.s.db.get<{ seq: number; sha256: string }>("SELECT seq, sha256 FROM team_ops WHERE scope = 'team' AND device_id = ? ORDER BY seq DESC LIMIT 1", suite.device_id);
     const attente = sealOp(moi(bo).identity(), { format: 'project-os/team-op', version: 1, teamId: suite.team_id, scope: TEAM, deviceId: suite.device_id, seq: (precedent?.seq ?? 0) + 1, previous: precedent?.sha256 ?? null, stamp: formatHlc({ wall: Date.now(), counter: 0, node: suite.device_id }), seen: { [soi(cy).device_id]: { seq: 9_999, sha256: '0'.repeat(64) } }, teamSeen: {}, keyId: vieille.keyId }, corps, vieille.key);
     await depot(bo, suite.device_id).append('team', (precedent?.seq ?? 0) + 1, [attente.bytes], signal);
+    await tour(cy);
+    // Le lot est déjà chez Cy quand son auteur est retiré ; déposé après, il ne se lirait plus.
+    await ana.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
+    await tour(ana);
     EXCHANGE_TIMES.stalledMs = 0;
     await tour(cy, cy);
     expect(cy.s.db.get("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")).toEqual({ n: 1 });
@@ -724,7 +786,7 @@ it('un envoi qui attend trop longtemps se dit à l’écran', async () => {
   expect(await passage(cy)).toMatchObject({ waiting: 0, problem: null });
 }, 60_000);
 
-it('un envoi d’un Project OS plus récent : l’écran dit de mettre cet ordinateur à jour', async () => {
+it('un envoi d’un Project OS plus récent : l’écran dit aussitôt lequel, et de mettre celui-ci à jour', async () => {
   const { bo, cy } = await trois();
   force(bo, []);
   const { seq, envelope } = dernier(bo, 'team');
@@ -733,10 +795,10 @@ it('un envoi d’un Project OS plus récent : l’écran dit de mettre cet ordin
   const op = openOp(lu, cle.key)!;
   const recent = sealOp(moi(bo).identity(), lu.header, { ...op, schema: '0'.repeat(64), rows: [{ table: 'table_de_demain', key: [randomUUID()], kind: 'insert', cells: [] }] }, cle.key);
   await depot(bo, soi(bo).device_id).append('team', seq, [recent.bytes], signal);
-  expect(await passage(cy)).toMatchObject({ waiting: 1, problem: null });
-  EXCHANGE_TIMES.stalledMs = 0;
-  for (let i = 0; i < 2; i++) await passage(cy);
-  expect((await passage(cy)).problem?.message).toMatch(/Mettez Project OS à jour sur cet ordinateur/);
+  // Dès le premier passage : la raison est certaine.
+  const vue = await passage(cy);
+  expect(vue).toMatchObject({ waiting: 1, problem: { kind: 'needsUpdate' } });
+  expect(vue.problem?.message).toBe('Des envois de l’ordinateur « Poste Bo » (Bo) viennent d’une version plus récente de Project OS. Mettez Project OS à jour sur cet ordinateur : ils arriveront ensuite.');
 }, 60_000);
 
 describe('accès, clés et retraits qui se croisent', () => {
@@ -847,9 +909,9 @@ describe('accès, clés et retraits qui se croisent', () => {
     const { bo, bo2, cy, projet } = await quatre();
     await tour(bo, bo2, ana, cy, bo, bo2, ana, cy);
     await bo.call('team.unshareProject', { projectId: projet });
-    // Bo le retire depuis son autre ordinateur, sans avoir reçu l'arrêt ; Ana aussi, sans avoir reçu ce retrait.
-    await bo2.call('team.removeDevice', { deviceId: id(bo) });
     await tour(bo, ana);
+    // Bo le retire depuis son autre ordinateur, sans avoir reçu l'arrêt ; Ana aussi, sans avoir reçu ce retrait : il part de lui-même, elle ne relit rien avant.
+    await bo2.call('team.removeDevice', { deviceId: id(bo) });
     await ana.call('team.removeDevice', { deviceId: id(bo) });
     await tour(bo2, ana, cy, bo2, ana, cy, bo2, ana, cy);
     for (const o of [ana, cy]) expect((await o.equipe()).projects).toHaveLength(1);
