@@ -8,6 +8,8 @@ import type { BackendModule, ProjectPath } from '../../types';
 import { classifyTables, orderByDependencies } from '../../projectfile/select';
 import { primaryKeyOf, readSchema, type ForeignKeyInfo } from '../../projectfile/schema-info';
 import { isStationHistory, stationDataOf } from '../../projectfile/station-data';
+import { PEOPLE_TABLES } from './people-cards';
+import { TIME_TABLES } from './time-scope';
 
 export type Value = string | number | null;
 export type Row = Record<string, Value>;
@@ -30,6 +32,7 @@ export const TEAM_TABLES = [
   'workcal_people',
   'workcal_person_days',
   'workcal_person_rhythms',
+  ...PEOPLE_TABLES,
 ] as const;
 
 /** Champs JSON découpés par clé : deux personnes changent deux champs de la même fiche sans se gêner. */
@@ -53,10 +56,19 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   method_versions: [['status', 'deprecated_at', 'deprecated_by', 'deprecation_reason']],
   workcal_person_days: [['from_day', 'to_day', 'part', 'kind']],
   workcal_team_days: [['from_day', 'to_day', 'part', 'kind', 'key']],
+  timesheets_entries: [['quantity', 'unit']],
+  timesheets_remaining: [['remaining', 'unit']],
+  timesheets_visas: [['state', 'reason', 'covered', 'created_at', 'created_by'], ['period_start', 'period_end']],
+  timesheets_review_settings: [['mode', 'period']],
 };
 
 /** Colonnes propres au poste, en plus de `rev` et de celles que les modules déclarent. */
-const STATION: Readonly<Record<string, readonly string[]>> = { events: ['seq'] };
+const STATION: Readonly<Record<string, readonly string[]>> = {
+  events: ['seq'],
+  // Une note accompagne un temps pour la personne et le chef de projet seuls (D-265) ; les temps, eux, se lisent dans tout le projet partagé.
+  timesheets_entries: ['note'],
+  people: ['me'],
+};
 
 /**
  * Tables qu'un déclencheur protège : une ligne écrite ne change plus. Exception : une suppression définitive en retire ce qui cite l'objet
@@ -103,6 +115,7 @@ export const LOOSE_REFS: Readonly<Record<string, readonly ForeignKeyInfo[]>> = {
   board_card_template_labels: [{ from: 'card_template_id', table: 'board_card_templates', to: 'id' }],
   checklist_items: [{ from: 'list_id', table: 'checklist_lists', to: 'id' }],
   survey_defs: [{ from: 'meeting_id', table: 'items', to: 'id' }],
+  people_aliases: [{ from: 'person_id', table: 'people', to: 'id' }],
 };
 
 /** Contenus de fichiers cités par une ligne. */
@@ -118,12 +131,14 @@ const FILES: Readonly<Record<string, { sha256: string; size: string }>> = {
  * - `number` : prochain numéro libre ; `also` : colonnes qui le contiennent ;
  * - `text` : même texte suivi de « (2) » ou « -2 » ;
  * - `hide` : la ligne ne se montre pas tant que l'autre est là ;
- * - `random` : la valeur contient un identifiant tiré au hasard, le cas n'arrive pas ; s'il arrivait, comme `hide`.
+ * - `random` : la valeur contient un identifiant tiré au hasard, le cas n'arrive pas ; s'il arrivait, comme `hide` ;
+ * - `apart` : deux périodes qui se chevauchent, de `columns[0]` à `columns[1]`, pour les mêmes valeurs de `per` : la plus récente ne se montre pas.
  */
 export type UniqueRule =
   | { kind: 'number'; columns: readonly string[]; number: string; also?: (row: Row, n: number) => Row }
   | { kind: 'text'; columns: readonly string[]; text: string; join: (text: string, n: number) => string }
-  | { kind: 'hide' | 'random'; columns: readonly string[]; when?: (row: Row) => boolean };
+  | { kind: 'hide' | 'random'; columns: readonly string[]; when?: (row: Row) => boolean }
+  | { kind: 'apart'; columns: readonly [string, string]; per: readonly string[] };
 
 const itemRef = (row: Row, n: number): Row => ({ ref: `${String(row.ref).replace(/-\d+$/, '')}-${n}` });
 /** `v3-Titre.docx` : le numéro est dans le nom du fichier et dans son chemin. */
@@ -156,6 +171,11 @@ export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
   board_extra: [{ kind: 'random', columns: ['project_id', 'view_key'] }],
   meeting_attachments: [{ kind: 'random', columns: ['relative_path'] }],
   // L'identifiant est tiré du nom (`n:<empreinte>`) : le même nom donne la même ligne.
+  people: [
+    { kind: 'text', columns: ['name'], text: 'name', join: (t, n) => `${t} (${n})` },
+    { kind: 'random', columns: ['me'] },
+  ],
+  timesheets_visas: [{ kind: 'apart', columns: ['period_start', 'period_end'], per: ['project_id', 'person_id'] }],
   workcal_people: [{ kind: 'random', columns: ['account'] }, { kind: 'random', columns: ['name'], when: (r) => r.account === null }],
 };
 
@@ -170,7 +190,7 @@ export interface Reference {
 
 export interface ExchangedTable {
   name: string;
-  scope: 'project' | 'team';
+  scope: 'project' | 'time' | 'team';
   /** Chemins vers le projet ; vide pour une table de l'équipe. Une ligne ne part que si tous mènent au même projet. */
   paths: ProjectPath[];
   /** Clé d'échange. */
@@ -231,7 +251,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
   const { classes } = classifyTables(modules, schema);
   const eventKinds = new Set(stationDataOf(modules).eventKinds);
   const declaredStation = modules.flatMap((m) => m.replication?.stationColumns ?? []);
-  const names = [...schema.keys()].filter((n) => (classes.get(n)?.kind === 'carried' && !(n in KEPT_HERE)) || (TEAM_TABLES as readonly string[]).includes(n));
+  const names = [...schema.keys()].filter((n) => (classes.get(n)?.kind === 'carried' && !(n in KEPT_HERE)) || (TEAM_TABLES as readonly string[]).includes(n) || n in TIME_TABLES);
   const exchanged = new Set(names);
 
   const travels = (name: string): ((row: Row) => boolean) => {
@@ -269,8 +289,8 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
     const free = FROZEN_EXCEPT[name] ?? [];
     return {
       name,
-      scope: scope ? 'project' : 'team',
-      paths: scope?.kind === 'project' ? [scope.project] : scope?.kind === 'link' ? [...scope.ends] : [],
+      scope: name in TIME_TABLES ? 'time' : scope ? 'project' : 'team',
+      paths: name in TIME_TABLES ? [...TIME_TABLES[name]!] : scope?.kind === 'project' ? [scope.project] : scope?.kind === 'link' ? [...scope.ends] : [],
       key: name === 'events' ? ['id'] : primaryKeyOf(info),
       columns,
       notNull,

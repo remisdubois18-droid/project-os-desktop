@@ -12,13 +12,15 @@ import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { Arranger, type Place } from './arrange';
-import { Capture, partsOf, type Captured } from './capture';
+import { Capture, openAs, partsOf, type Captured } from './capture';
 import type { Catalog, Row } from './catalog';
 import { isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
+import { isTeamCard, peopleAt, peopleIn, settleCard } from './people-cards';
 import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
 import { tidyScope, type ScopeReports } from './tidy';
+import { timeScopeOf, timesOf } from './time-scope';
 
 /** Un geste à juger, tous ses morceaux ensemble. `refs` : ses lots ; rien de ce qu'ils disent ne doit servir à les juger. */
 export interface JudgedLot {
@@ -115,6 +117,11 @@ export class TeamChanges {
   whenAway(isAway: () => boolean): void {
     this.isAway = isAway;
   }
+  /** Équipe dont les fiches de personnes prennent l'identifiant. */
+  forTeam(teamId: () => string): void {
+    this.teamId = teamId;
+  }
+  private teamId: () => string = () => '';
   private readonly afterErasing: () => void;
 
   dispose(): void {
@@ -216,7 +223,28 @@ export class TeamChanges {
   shareTeamData(): void {
     this.s.tx(() => {
       this.commit();
-      this.writeAll(this.capture.whole(TEAM, null, this.arranger.shown(TEAM)));
+      this.writeAll(this.capture.whole({ kind: 'team' }, this.arranger.shown(TEAM)));
+    });
+  }
+
+  /** Fait entrer ces fiches de la liste d'ici dans celle de l'équipe ; rend leurs identifiants, dans le même ordre. */
+  shareCards(people: readonly string[]): string[] {
+    return this.s.tx(() => {
+      this.commit();
+      const ids = people.map((p) => settleCard(this.s.db, this.register, this.teamId(), p));
+      this.capture.drain();
+      this.writeAll(this.capture.cards(ids));
+      return ids;
+    });
+  }
+  isTeamCard(person: string): boolean {
+    return isTeamCard(this.register, person);
+  }
+  /** Rangement propre à ce poste : rien de ce que `fn` écrit ne part. */
+  locally(fn: () => void): void {
+    this.s.tx(() => {
+      this.commit();
+      this.asReceiver(fn);
     });
   }
 
@@ -224,14 +252,18 @@ export class TeamChanges {
   shareProject(projectId: string, acts: readonly TeamAct[] = [], sign: (acts: readonly TeamAct[]) => void = (all) => this.act(all)): TeamScope {
     const scope = { kind: 'project' as const, id: projectId, by: this.requireWriter().deviceId };
     const key = teamScopeKey(scope);
+    const time = timeScopeOf(scope);
     this.s.tx(() => {
       this.commit();
       this.s.projects.get(projectId);
       if (this.register.scopes().some((x) => x.project === projectId)) throw new PosError('CONFLICT', 'Ce projet est déjà partagé avec l’équipe.');
       this.openScope(scope);
+      this.openScope(time);
       sign([{ kind: 'project-share', project: scope }, ...acts]);
       // Partagé une fois déjà : ce qui a changé ici depuis part aussi.
-      this.writeAll(this.capture.whole(key, projectId, this.arranger.shown(key)));
+      this.writeAll(this.capture.whole(scope, this.arranger.shown(key)));
+      this.settleCards(peopleIn(this.s.db, this.catalog.tables, projectId));
+      this.writeAll(this.capture.whole(time, this.arranger.shown(teamScopeKey(time))));
     });
     return scope;
   }
@@ -248,8 +280,10 @@ export class TeamChanges {
         throw new PosError('CONFLICT', 'Ce projet existe déjà sur cet ordinateur : retirez cette copie avant de recevoir celle de l’équipe.');
       }
       // Suivie une fois déjà, puis retirée d'ici : tout se reprend du début.
-      this.s.db.run('DELETE FROM team_scopes WHERE scope = ?', key);
-      this.register.addScope(scope, this.s.now());
+      for (const x of scope.kind === 'project' ? [scope, timeScopeOf(scope)] : [scope]) {
+        this.s.db.run('DELETE FROM team_scopes WHERE scope = ?', teamScopeKey(x));
+        this.register.addScope(x, this.s.now());
+      }
     });
   }
 
@@ -259,18 +293,22 @@ export class TeamChanges {
    */
   resume(scope: TeamScope, before: TeamScope): boolean {
     const [key, old] = [teamScopeKey(scope), teamScopeKey(before)];
-    if (scope.kind !== 'project') return false;
+    if (scope.kind !== 'project' || before.kind !== 'project') return false;
+    const [times, oldTimes] = [timeScopeOf(scope), timeScopeOf(before)];
     try {
       return this.s.tx(() => {
         this.commit();
         // Une portée ne se montre qu'ouverte.
         this.openScope(before);
-        const changed = this.capture.whole(old, scope.id, this.arranger.shown(old));
+        this.openScope(oldTimes);
+        this.settleCards(peopleIn(this.s.db, this.catalog.tables, scope.id));
+        const changed = [before, oldTimes].flatMap((x) => this.capture.whole(x, this.arranger.shown(teamScopeKey(x))));
         if (key === old) this.writeAll(changed);
         else {
-          this.register.closeScope(old, this.s.now());
+          for (const x of [old, teamScopeKey(oldTimes)]) this.register.closeScope(x, this.s.now());
           if (changed.length > 0) return false;
           this.openScope(scope);
+          this.openScope(times);
         }
         return true;
       });
@@ -284,7 +322,9 @@ export class TeamChanges {
   unfollow(scope: string): void {
     this.s.tx(() => {
       this.commit();
+      const of = this.register.scopes().find((x) => x.key === scope)?.scope;
       this.register.closeScope(scope, this.s.now());
+      if (of?.kind === 'project') this.register.closeScope(teamScopeKey(timeScopeOf(of)), this.s.now());
     });
   }
 
@@ -300,8 +340,15 @@ export class TeamChanges {
   private commit(): void {
     const scopes = this.register.scopes();
     if (scopes.length === 0) return;
-    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind === 'project' ? [[x.project, x.key]] : []))), scopes.some((x) => x.key === TEAM) && !this.isAway());
+    this.settleCards(peopleAt(this.s.db, this.capture.touched(), new Set(scopes.flatMap((x) => x.project ?? []))));
+    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), scopes.some((x) => x.key === TEAM) && !this.isAway());
     if (captured.length > 0) this.writeAll(captured);
+  }
+
+  /** Une fiche citée pour la première fois dans un projet partagé prend, avant de partir, l'identifiant que l'équipe lui donnerait partout. */
+  private settleCards(people: readonly string[]): void {
+    const changed = people.filter((p) => settleCard(this.s.db, this.register, this.teamId(), p) !== p);
+    if (changed.length > 0) this.s.notify({ entityKind: 'workspace', entityId: this.s.info.id, projectId: null, action: 'updated' });
   }
 
   private writeAll(captured: readonly Captured[]): void {
@@ -864,7 +911,7 @@ export class TeamChanges {
 
   private citing(scope: string, ids: readonly { id: string; target: boolean }[]): Place[] {
     const { db } = this.s;
-    const out: Place[] = [];
+    const out: Place[] = timesOf(db, scope, new Set(ids.map((x) => x.id)));
     for (const { id, target } of ids) {
       for (const e of db.all<{ id: string }>('SELECT id FROM events WHERE entity_id = ?', id)) if (this.register.knows(scope, 'events', keyText([e.id]))) out.push({ scope, table: 'events', key: keyText([e.id]) });
       // Le registre, pas la table : un contenu déjà effacé ici n'y cite plus rien.
