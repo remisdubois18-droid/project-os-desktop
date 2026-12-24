@@ -27,6 +27,7 @@ import type {
   ItemHooks,
   ItemTransitionHooks,
   ProjectCreateHooks,
+  ProjectMigrationHooks,
   ProjectDataProbes,
   LentWriteGate,
   HandedBackOf,
@@ -119,6 +120,8 @@ export class WorkspaceSession {
   readonly itemHooks: ItemHooks;
   /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
   readonly projectCreateHooks: ProjectCreateHooks;
+  /** Crochets du changement de version de la méthode d'un projet et de son annulation (studio-1). */
+  readonly projectMigrationHooks: ProjectMigrationHooks;
   private pending: ChangeNotice[] = [];
   private hooks: TransactionHooks | null = null;
   /** Lot atomique ouvert (DATA-01) : transaction de premier niveau tenue entre plusieurs appels. */
@@ -153,6 +156,7 @@ export class WorkspaceSession {
     itemTransitionFacts?: WorkspaceSession['itemTransitionFacts'];
     itemHooks?: ItemHooks;
     projectCreateHooks?: ProjectCreateHooks;
+    projectMigrationHooks?: ProjectMigrationHooks;
   }) {
     this.db = opts.db;
     this.info = opts.info;
@@ -171,6 +175,7 @@ export class WorkspaceSession {
     this.itemTransitionFacts = opts.itemTransitionFacts ?? [];
     this.itemHooks = opts.itemHooks ?? { created: [], updated: [], gestures: new Map() };
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
+    this.projectMigrationHooks = opts.projectMigrationHooks ?? new Map();
   }
 
   /** Heure des écritures : l'instant imposé par `atInstant`, sinon l'heure du poste. */

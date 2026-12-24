@@ -70,11 +70,20 @@ function isParentRefusal(e: unknown): boolean {
   return err?.code === 'VALIDATION' && Array.isArray(err.details) && err.details.some((d) => (d as { path?: unknown } | null)?.path === 'parentId');
 }
 
+/** Message d'un refus, suivi de chacune de ses raisons (champ en cause) : le service les donne à part du message (studio-4). */
+export function refusalText(e: unknown): string {
+  const err = e as { message?: unknown; issues?: unknown; details?: unknown };
+  const message = typeof err?.message === 'string' ? err.message : 'Échec inattendu.';
+  const list = Array.isArray(err?.issues) ? err.issues : Array.isArray(err?.details) ? err.details : [];
+  const reasons = new Set(list.map((d) => (d as { message?: unknown } | null)?.message).filter((m): m is string => typeof m === 'string' && m !== message));
+  return reasons.size === 0 ? message : `${message.replace(/\.$/, '')} : ${[...reasons].join(' ')}`;
+}
+
 function failureOf(stage: CopyStage, e: unknown): CopyFailure {
-  const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
+  const err = e as { code?: unknown; details?: { reason?: unknown } | null };
   return {
     stage,
-    message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.',
+    message: refusalText(e),
     code: typeof err?.code === 'string' ? err.code : null,
     reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
   };
@@ -252,6 +261,8 @@ export interface TemplateRecipe {
   fields: Record<string, unknown>;
   labelNames: readonly string[];
   entries: readonly string[];
+  /** Champs du modèle que la carte ne reprend pas (`BoardTemplateRecord.leftFields`). */
+  leftFields?: readonly { label: string; partly?: true }[] | undefined;
 }
 
 export interface TemplateResult {
@@ -260,6 +271,8 @@ export interface TemplateResult {
   placed: boolean;
   /** Étiquettes du modèle qu'on n'a pas retrouvées par leur nom exact (renommées ou retirées). */
   missingLabels: string[];
+  /** Champs du modèle que la méthode n'accepte plus : ils ne sont pas repris (studio-4). */
+  missingFields: readonly { label: string; partly?: true }[];
   labelsDone: number;
   entriesTotal: number;
   entriesDone: number;
@@ -279,7 +292,7 @@ export async function runTemplateCard(
   title: string,
   place: { viewKey: string; columnId: string | null; labelId?: string | null } | null,
 ): Promise<TemplateResult> {
-  const out: TemplateResult = { item: null, placed: false, missingLabels: [], labelsDone: 0, entriesTotal: recipe.entries.length, entriesDone: 0, failures: [] };
+  const out: TemplateResult = { item: null, placed: false, missingLabels: [], missingFields: recipe.leftFields ?? [], labelsDone: 0, entriesTotal: recipe.entries.length, entriesDone: 0, failures: [] };
   let item: Item;
   try {
     item = (await call('items.create', { projectId, typeKey: recipe.typeKey, title, fields: recipe.fields })) as Item;

@@ -29,6 +29,8 @@ export function boardTypes(def: MethodDefinition): ObjectTypeDef[] {
 }
 
 export const BOARD_TYPES_MIXED = 'Ces éléments n’ont pas les mêmes statuts : ils ne vont pas dans le même tableau.';
+export const BOARD_TYPES_GONE = 'Ses éléments n’existent plus dans la méthode.';
+export const PROJECT_BOARDS_FULL = `Un projet garde ${PROJECT_BOARDS_MAX} tableaux ajoutés au plus : retirez-en un d’abord.`;
 export const BOARD_TYPES_UNKNOWN = 'Choisissez au moins un type d’élément qui va dans un tableau.';
 
 /** Phrase de refus des types choisis, ou `null`. */
@@ -52,14 +54,19 @@ export function withProjectBoards(def: MethodDefinition, boards: readonly Projec
   return { ...def, views: [...def.views.slice(0, after), ...added, ...def.views.slice(after)] };
 }
 
-export const BOARD_TYPES_GONE = 'Ses éléments n’existent plus dans la méthode.';
-
 /** Tableaux ajoutés que la méthode `from` montre et que `to` ne montrerait plus. */
 export function boardsStoppedBy(from: MethodDefinition, to: MethodDefinition, boards: readonly ProjectBoard[]): ProjectBoard[] {
   const seen = (def: MethodDefinition) => new Set(withProjectBoards(def, boards).views.flatMap((v) => ownBoardOf(v)?.id ?? []));
   const [before, after] = [seen(from), seen(to)];
   return boards.filter((b) => before.has(b.id) && !after.has(b.id));
 }
+
+/**
+ * Tableaux ajoutés en service que cette méthode ne montre plus : aucun de leurs types d'élément n'y existe (studio-5). `def` peut être la
+ * méthode du projet, ou une version où il pourrait passer. Ils comptent parmi les dix et tiennent leur étiquette tant qu'ils ne sont pas retirés.
+ */
+export const boardsWithoutType = (def: MethodDefinition, boards: readonly ProjectBoard[]): ProjectBoard[] => boards.filter((b) => b.retiredAt === null && lacksTypes(def, b));
+export const lacksTypes = (def: MethodDefinition, board: Pick<ProjectBoard, 'typeKeys'>): boolean => !board.typeKeys.some((k) => findType(def, k));
 
 /** Règle unique d'appartenance : le bon type, et l'étiquette du tableau s'il en a une. `labelled` : cartes qui la portent. */
 export function boardHolds(view: ViewDef, labelled: ReadonlySet<string>): (card: { id: string; typeKey: string }) => boolean {
