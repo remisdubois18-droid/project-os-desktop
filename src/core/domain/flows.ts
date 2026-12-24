@@ -9,6 +9,7 @@ import { addDays } from './dates';
 import { displayValue, isEmpty, normalizeFieldValue } from './fields';
 import { findState, findType, findWorkflow, roleDate, roleField } from './method-model';
 import { plural } from './text';
+import { dueField } from './work-due';
 
 /** Exécutions par heure glissante et par projet : même plafond que les règles du Kanban (D-112). */
 export const FLOW_CAP = 100;
@@ -32,9 +33,8 @@ export const dateFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) 
 export const valueFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && !['person', 'people', 'reference', 'date'].includes(f.type));
 
 export const dueOf = (type: ObjectTypeDef | undefined, item: Pick<Item, 'fields'>): string | null => roleDate(type, item.fields, 'due', 'date');
-/** Champ que `dueOf` lit : une carte sans statuts range son échéance en « date ». */
-export const dueFieldOf = (t: ObjectTypeDef | undefined): FieldDef | undefined => roleField(t, 'due') ?? roleField(t, 'date');
-export const hasDue = (t: ObjectTypeDef): boolean => !!dueFieldOf(t);
+/** Une date à surveiller (déclencheur, `dueOf`) : aussi celle d'un jalon ou d'une réunion. Une échéance à écrire suit `dueField` (work-due.ts). */
+export const hasDue = (t: ObjectTypeDef): boolean => !!(roleField(t, 'due') ?? roleField(t, 'date'));
 
 /* ------------------------------------------------------------------------------------------------ Ce qu'il cite existe-t-il ? */
 
@@ -88,7 +88,7 @@ function actionProblem(a: FlowAction, def: MethodDefinition, type: ObjectTypeDef
     case 'create': {
       const made = creatableTypes(def).find((t) => t.key === a.typeKey);
       if (!made) return 'Le type d’élément à créer n’existe pas dans la méthode du projet, ou se crée par son propre écran.';
-      return a.days !== null && !hasDue(made) ? 'Le type d’élément à créer n’a pas d’échéance.' : null;
+      return a.days !== null && !dueField(def, made.key) ? 'Le type d’élément à créer n’a pas d’échéance.' : null;
     }
     default:
       return null;
@@ -190,7 +190,7 @@ export function flowRecipes(def: MethodDefinition): FlowRecipe[] {
   if (!type || decidedByPeople(type)) return [];
   const states = findWorkflow(def, type.key)?.states ?? [];
   const done = states.find((s) => s.category === 'done');
-  const due = dueFieldOf(type);
+  const due = dueField(def, type.key);
   const base = { typeKey: type.key, only: [] };
   const all: (FlowRecipe | false)[] = [
     hasDue(type) && { key: 'due-soon', label: 'Me prévenir 3 jours avant une échéance', spec: { ...base, when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: 'Échéance dans 3 jours : {titre}' }] } },

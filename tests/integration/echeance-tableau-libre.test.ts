@@ -74,6 +74,15 @@ describe('automatismes', () => {
     await carte('Départ', null);
     expect((await app.call('items.list', { projectId })).find((i) => i.title === 'Suite')!.fields.echeance).toBe(addDays(today, 3));
   });
+  it('« créer un élément » ne date jamais une décision', async () => {
+    const { app } = await monde();
+    const projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.phases' })).id;
+    const save = (days: number | null) => app.call('flow.save', { projectId, name: 'Suite', spec: { typeKey: 'action', only: [], when: { kind: 'created' }, then: [{ kind: 'create', typeKey: 'decision', title: 'Suite', days, samePerson: false, child: false }] } });
+    await expect(save(7)).rejects.toThrow(/n’a pas d’échéance/);
+    await save(null);
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'Départ', fields: {} });
+    expect((await app.call('items.list', { projectId, typeKeys: ['decision'] })).map((i) => [i.title, i.fields.date_decision ?? null])).toEqual([['Suite', null]]);
+  });
 });
 
 describe('recherche', () => {
