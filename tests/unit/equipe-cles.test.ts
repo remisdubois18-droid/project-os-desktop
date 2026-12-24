@@ -216,6 +216,32 @@ describe('remises et changements dus', () => {
     expect(crew.current('cy', project)).toBeNull();
     expect(crew.due('bo')).toEqual([]);
   });
+  it('la personne qui a partagé un projet, et un administrateur, refont les remises d’un autre responsable', () => {
+    const crew = new Crew().join('bo').join('eve').join('cy');
+    const project: TeamProjectScope = { kind: 'project', id: newId(), by: crew.device('bo') };
+    const profileId = newId();
+    crew.write('ana', [{ kind: 'profile-set', profile: { id: profileId, name: 'Lecture', cells: {} }, cut: {} }]);
+    crew.write('bo', [{ kind: 'project-share', project }, { kind: 'access-set', project, memberId: crew.id('eve'), access: { kind: 'owner' }, cut: {} }]);
+    crew.settle('bo');
+    const keyId = crew.current('bo', project)!;
+    crew.write('bo', [{ kind: 'access-set', project, memberId: crew.id('cy'), access: { kind: 'profile', profileId }, cut: {} }]);
+    crew.write('eve', [{ kind: 'key-turn', scope: project, keyId, for: [closeScopeKey({ keyId, key: randomBytes(32) }, { teamId: TEAM, scope: project }, crew.card('cy'))] }]);
+    expect(crew.current('cy', project)).toBeNull();
+    crew.settle('bo');
+    expect(crew.current('cy', project)).toBe(keyId);
+    expect(['bo', 'eve', 'cy'].flatMap((n) => crew.due(n))).toEqual([]);
+    // Une clé tirée par Eve, fausse pour Cy : Bo la lui remet, une fois.
+    crew.write('bo', [{ kind: 'access-set', project, memberId: crew.id('ana'), access: { kind: 'profile', profileId }, cut: {} }]);
+    crew.settle('bo');
+    const drawn = drawScopeKey();
+    const wraps = ['eve', 'bo', 'ana', 'cy'].map((n) => closeScopeKey(n === 'cy' ? { ...drawn, key: randomBytes(32) } : drawn, { teamId: TEAM, scope: project }, crew.card(n)));
+    crew.write('eve', [{ kind: 'key-turn', scope: project, keyId: drawn.keyId, for: wraps }]);
+    expect(crew.ring('cy').get(project, drawn.keyId)).toBeNull();
+    crew.settle('ana');
+    expect(crew.ring('cy').get(project, drawn.keyId)?.equals(drawn.key)).toBe(true);
+    for (let i = 0; i < 2; i++) for (const n of ['ana', 'bo', 'eve', 'cy']) crew.settle(n);
+    expect(['ana', 'bo', 'eve', 'cy'].flatMap((n) => crew.due(n))).toEqual([]);
+  });
   it('deux administrateurs changent la clé en même temps : tous retombent sur la même', () => {
     const crew = new Crew().join('bo', true).join('cy').join('dan');
     crew.write('ana', [{ kind: 'member-remove', memberId: crew.id('cy'), cut: {} }]);
