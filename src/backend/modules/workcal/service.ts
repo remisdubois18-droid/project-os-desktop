@@ -11,6 +11,7 @@ import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, Work
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { canonicalSpans, normalizeName, normalizeRhythm, sameName } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
+import { PART_TEXT, rhythmSummary } from '../../../core/journal/rhythm-text';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, selfEntryOf, type PeopleDirectorySource } from '../../../core/people';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
@@ -36,7 +37,6 @@ interface Wanted {
   key: string;
 }
 
-const PART_TEXT: Record<WorkcalPart, string> = { day: '', am: ' (matin)', pm: ' (après-midi)' };
 const spanText = (s: { from: string; to: string; part: WorkcalPart }): string => `${s.from === s.to ? s.from : `du ${s.from} au ${s.to}`}${PART_TEXT[s.part]}`;
 const rowText = (r: Wanted | TeamDayRow, from = 'from' in r ? r.from : (r as TeamDayRow).from_day, to = 'to' in r ? r.to : (r as TeamDayRow).to_day): string => (r.kind === 'holiday_off' ? `${r.key} ${from.slice(0, 4)}` : spanText({ from, to, part: r.part }));
 const idOf = (kind: string, from: string, to: string, part: string, key: string): string => `${kind}:${from}:${to}:${part}:${key}`;
@@ -138,8 +138,8 @@ export class WorkcalService {
       for (const r of rhRemoved) db.run('UPDATE workcal_team_rhythms SET removed_at = ?, removed_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, r.id);
 
       const changes: { field: string; before: unknown; after: unknown }[] = [];
-      const rhythmWords = (t: string | null) => (t === null ? 'lundi à vendredi' : t);
-      if (!team || beforeRhythm !== rhythmText) changes.push({ field: 'rhythm', before: rhythmWords(beforeRhythm), after: rhythmWords(rhythmText) });
+      const rhythmWords = (t: string | null) => (t === null ? 'lundi à vendredi' : rhythmSummary(JSON.parse(t) as WorkcalRhythm));
+      if (beforeRhythm !== rhythmText) changes.push({ field: 'rhythm', before: rhythmWords(beforeRhythm), after: rhythmWords(rhythmText) });
       if ((!team && input.alsaceMoselle) || (team && beforeAlsace !== input.alsaceMoselle)) changes.push({ field: 'alsaceMoselle', before: beforeAlsace, after: input.alsaceMoselle });
       for (const [kind, field] of [['closed', 'closed'], ['worked', 'worked'], ['holiday_off', 'holidaysOff']] as const) {
         const before = days.filter((d) => d.kind === kind && d.removed_at === null).map((d) => rowText(d));
@@ -307,10 +307,4 @@ export class WorkcalService {
     }
     return wanted;
   }
-}
-
-const WEEKDAY_WORDS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-function rhythmSummary(r: WorkcalRhythm): string {
-  const week = (w: WorkcalRhythm['weeks'][number]) => (w.length === 0 ? 'aucun jour' : w.map((d) => `${WEEKDAY_WORDS[d.day - 1]!}${PART_TEXT[d.part]}`).join(', '));
-  return r.weeks.length === 2 ? `semaine du ${r.anchor ?? ''} : ${week(r.weeks[0]!)} ; semaine suivante : ${week(r.weeks[1]!)}` : week(r.weeks[0]!);
 }

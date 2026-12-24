@@ -9,6 +9,7 @@ import { findState, findType, findWorkflow } from '../../../core/domain/method-m
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
 import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
+import { KIND_LABELS } from '../../../core/journal/kind-labels';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
 import { isPurgedEventData, PURGED_EVENT_LABEL } from '../../../core/trash';
@@ -62,40 +63,6 @@ const MODULE_LABELS: Record<string, string> = {
 /** Origine d'une proposition (`sourceKind`) : table unique du noyau (Demande BAO-16-R5), réexportée pour les écrans. */
 export { PROPOSAL_SOURCE_LABELS } from '../../../core/journal/proposal-sources';
 
-/** Genres d'éléments des modules sans objet du noyau (historique d'un projet ; demandes K-1, M-1, K-8, M-5). */
-const MODULE_KIND_LABELS: Record<string, string> = {
-  document_folder: 'Dossier de documents',
-  access_account: 'Compte',
-  access_role: 'Rôle',
-  access_assignment: 'Attribution',
-  access_denial: 'Refus d’accès',
-  access_invitation: 'Invitation',
-  access_recovery: 'Clé de récupération',
-  provider: 'Fournisseur',
-  provider_run: 'Envoi à un assistant',
-  sync_point: 'Point de synchronisation',
-  recording: 'Enregistrement',
-  recording_consent: 'Accord d’enregistrement',
-  recording_transcript: 'Transcription',
-  recording_retention: 'Conservation des enregistrements',
-  recording_share: 'Partage de transcription',
-  recording_share_grant: 'Demande de partage',
-  recording_share_authorization: 'Autorisation de partage',
-  recording_share_gap: 'Écart avec le point',
-  project_file: 'Fichier du projet',
-  project_file_out: 'Fichier du projet déposé',
-  project_relay_out: 'Don ou prêt de projet',
-  project_signer_out: 'Personne reconnue',
-  team: 'Équipe',
-  project_relay: 'Reprise de projet',
-  profile: 'Nom de session',
-  element_pack: 'Ensemble d’éléments réutilisables',
-  board: 'Tableau',
-  label: 'Étiquette',
-  comment: 'Commentaire',
-  flow: 'Automatisme',
-  card_file: 'Pièce jointe',
-};
 export function actionLabel(ev: HistoryEvent): string {
   // Libellé propre au genre d'élément d'abord (partage des transcriptions, demande M-17).
   const byKind = KIND_ACTION_LABELS[ev.entityKind]?.[ev.action];
@@ -278,7 +245,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
     return { subject: dependency ? 'Dépendance' : 'Lien', detail: `${mark(from)} ${verb} ${mark(to)}${timing ? ` : ${timing}` : ''}` };
   }
   const type = item ? findType(def, item.typeKey) : undefined;
-  const subject = `${item?.ref ?? data.ref ?? MODULE_KIND_LABELS[ev.entityKind] ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
+  const subject = `${item?.ref ?? data.ref ?? KIND_LABELS[ev.entityKind] ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
   const summary = moduleSummary(ev);
   if (summary) return { subject, detail: summary };
   const changeText = (c: HistoryEvent['changes'][number]) => {

@@ -96,6 +96,7 @@ export const HISTORY_MORE = 'Afficher plus';
 /** Le filtre ne porte que sur ce qui est déjà affiché ; on n'affirme jamais qu'il n'y a rien de plus ancien. */
 /** Fin exacte, dite seulement quand tout l'historique a été lu. */
 export const HISTORY_END = 'Aucun événement plus ancien.';
+export const HISTORY_NO_DEROGATION = 'Aucune exception justifiée dans ce projet.';
 export const HISTORY_NO_COMMENT = 'Aucun commentaire dans ce projet.';
 export const eventsAdded = (n: number): string => `${plural(n, 'événement ajouté', 'événements ajoutés')}.`;
 export const eventsShown = (n: number): string => `${plural(n, 'événement affiché', 'événements affichés')}.`;
