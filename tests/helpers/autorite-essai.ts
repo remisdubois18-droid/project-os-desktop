@@ -37,13 +37,18 @@ export class AutoriteEssai {
     extensions: [extension('551d13', suite(der(0x01, Buffer.from([0xff]))), true), extension('551d0f', der(0x03, Buffer.from([1, 0x06])), true)],
   });
 
-  /** Clé et certificat d'un serveur ; `expire` : fini l'an dernier ; `autreNom` : fait pour un autre serveur. */
-  serveur({ expire = false, autreNom = false } = {}): { key: string; cert: string } {
+  /**
+   * Clé et certificat d'un serveur ; `expire` : fini l'an dernier ; `autreNom` : fait pour un autre serveur ; `mauvaisUsage` : clé permise pour
+   * chiffrer une autre clé seulement ; `extensionInconnue` : exige une règle que personne ne connaît.
+   */
+  serveur({ expire = false, autreNom = false, mauvaisUsage = false, extensionInconnue = false } = {}): { key: string; cert: string } {
     const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
     const noms = autreNom ? [der(0x82, Buffer.from('autre.exemple.test'))] : [der(0x87, Buffer.from([127, 0, 0, 1])), der(0x82, Buffer.from('localhost'))];
     const cert = certificat({
       sujet: nom('Serveur d’essai'), emetteur: this.nom, publique: publicKey, signature: this.cles.privateKey, de: AN - 2, a: expire ? AN - 1 : AN + 2,
-      extensions: [extension('551d13', suite(), true), extension('551d25', suite(oid('2b06010505070301'))), extension('551d11', suite(...noms))],
+      extensions: [extension('551d13', suite(), true), extension('551d25', suite(oid('2b06010505070301'))), extension('551d11', suite(...noms)),
+        ...(mauvaisUsage ? [extension('551d0f', der(0x03, Buffer.from([5, 0x20])), true)] : []),
+        ...(extensionInconnue ? [extension('2a0304', der(0x05), true)] : [])],
     });
     return { key: privateKey.export({ format: 'pem', type: 'pkcs8' }) as string, cert };
   }
