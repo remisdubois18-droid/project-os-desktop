@@ -144,7 +144,12 @@ describe('retirer un point de l’ordre du jour (reunions-3)', () => {
   });
 
   it('avec une proposition : dit qu’elle est gardée', async () => {
-    editor({ proposals: [{ agendaId: 'Budget', proposal: { id: 'x' } }, { agendaId: 'Planning', proposal: { id: 'y' } }] });
+    editor({
+      proposals: [
+        { agendaId: 'Budget', proposal: { id: 'x' } },
+        { agendaId: 'Planning', proposal: { id: 'y' } },
+      ],
+    });
     await press(REMOVE);
     expect(asked[0]!.message).toContain('Une proposition');
     expect(asked[0]!.message).toContain('gardée');
@@ -162,7 +167,16 @@ describe('retirer un point de l’ordre du jour (reunions-3)', () => {
 });
 
 describe('retirer une pièce jointe (reunions-3)', () => {
-  const file = { id: 'a1', meetingId: 'm1', fileName: 'budget.pdf', size: 12, addedBy: 'Camille', addedAt: '2027-01-12T10:00:00.000Z', absolutePath: '/espace/files/a1-budget.pdf', file: { state: 'available' } };
+  const file = {
+    id: 'a1',
+    meetingId: 'm1',
+    fileName: 'budget.pdf',
+    size: 12,
+    addedBy: 'Camille',
+    addedAt: '2027-01-12T10:00:00.000Z',
+    absolutePath: '/espace/files/a1-budget.pdf',
+    file: { state: 'available' },
+  };
   const session = (over: Record<string, unknown> = {}) => render(h(SessionPanel, { detail: detail({ attachments: [{ ...file, ...over }] }), ctx }));
 
   it('demande toujours, et ne retire qu’après l’accord', async () => {

@@ -36,7 +36,7 @@ import { prefillFromReport, prefillSentence, requestSeanceReport } from './Prepa
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 import { FollowUps } from './FollowUps';
-import { NO_REPEAT, RepeatFields, repeatToSend, type RepeatChoice } from './RepeatFields';
+import { NO_REPEAT, RepeatFields, repeatToSend, useWorkdays, type RepeatChoice } from './RepeatFields';
 import { useRunner } from '../../components/use-runner';
 import './meetings-frise.css';
 
@@ -344,7 +344,8 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const hours = hoursToSend(startTime, endTime);
   /** D-566 : répétition, facultative ; toute la série est créée d'un coup. */
   const [repetition, setRepetition] = useState<RepeatChoice>(NO_REPEAT);
-  const repeat = repeatToSend(repetition, date);
+  const workdays = useWorkdays(ctx.project.id);
+  const repeat = repeatToSend(repetition, date, null, workdays.calendar);
   /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
   const [invitation, setInvitation] = useState<MeetingInvitation | null>(null);
   const [invitationRefusal, setInvitationRefusal] = useState<string | null>(null);
@@ -506,7 +507,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
-        {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" date={date} choice={repetition} onChange={setRepetition} />}
+        {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" date={date} choice={repetition} onChange={setRepetition} workdays={workdays} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (

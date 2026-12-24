@@ -8,14 +8,15 @@ import { formatDate } from '../../components/dates';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
-import { NO_REPEAT, RepeatFields, repeatToSend, rhythmOf, type RepeatChoice } from './RepeatFields';
+import { NO_REPEAT, RepeatFields, repeatToSend, rhythmOf, useWorkdays, type RepeatChoice } from './RepeatFields';
 import './agenda.css';
 
 function RepeatDialog({ detail, onClose }: { detail: MeetingDetail; onClose: () => void }) {
   const [choice, setChoice] = useState<RepeatChoice>({ ...NO_REPEAT, rhythm: rhythmOf(detail.series) });
   const { run, error, busy } = useRunner();
   const date = detail.date ?? '';
-  const repeat = repeatToSend(choice, date, detail.series?.origin);
+  const workdays = useWorkdays(detail.meeting.projectId);
+  const repeat = repeatToSend(choice, date, detail.series?.origin, workdays.calendar);
   const submit = async () => {
     if (!repeat) return;
     if (await run(() => call('meetings.repeat', { meetingId: detail.meeting.id, repeat }), (r) => plural(r.created, 'réunion créée', 'réunions créées'))) onClose();
@@ -35,7 +36,7 @@ function RepeatDialog({ detail, onClose }: { detail: MeetingDetail; onClose: () 
     >
       <ErrorBanner error={error} />
       <p className="small">Chaque réunion reprend le titre, les heures, le lien, les participants et les points libres de celle-ci. Les notes ne sont pas reprises.</p>
-      <RepeatFields idPrefix="meetings-repeat" date={date} origin={detail.series?.origin ?? null} choice={choice} onChange={setChoice} optional={false} />
+      <RepeatFields idPrefix="meetings-repeat" date={date} origin={detail.series?.origin ?? null} choice={choice} onChange={setChoice} optional={false} workdays={workdays} />
     </Modal>
   );
 }
@@ -95,7 +96,7 @@ function FollowingDialog({ detail, count, onClose }: { detail: MeetingDetail; co
         ))}
       </fieldset>
       <div className="form-field">
-        <label htmlFor="meetings-shift">Décaler les dates (en jours, facultatif)</label>
+        <label htmlFor="meetings-shift">{detail.series?.unit === 'day' ? 'Décaler les dates (en jours de travail, facultatif)' : 'Décaler les dates (en jours, facultatif)'}</label>
         <input id="meetings-shift" type="number" min={-60} max={60} value={shift} onChange={(e) => setShift(e.target.value)} aria-invalid={valid ? undefined : true} />
       </div>
     </Modal>

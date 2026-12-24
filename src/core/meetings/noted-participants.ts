@@ -11,5 +11,8 @@ export function notedParticipants(type: Pick<ObjectTypeDef, 'fields'> | undefine
   const def = type?.fields.find((f) => f.key === 'participants') ?? type?.fields.find((f) => f.label.trim().toLowerCase() === 'participants');
   // Un nom par ligne, avec ou sans tiret : une seule liste, comme les noms d'un compte rendu.
   const lines = def ? displayValue(def, fields?.[def.key]).split('\n') : [];
-  return lines.map((l) => l.replace(/^[\s•*-]+|[\s,;]+$/gu, '')).filter(Boolean).join(', ');
+  return lines
+    .map((l) => l.replace(/^[\s•*-]+|[\s,;]+$/gu, ''))
+    .filter(Boolean)
+    .join(', ');
 }
