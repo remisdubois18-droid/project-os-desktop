@@ -29,6 +29,7 @@ export const KIND_LABELS: Record<string, string> = {
   board: 'Tableau',
   label: 'Étiquette',
   comment: 'Commentaire',
+  flow: 'Automatisme',
   card_file: 'Pièce jointe',
   project_file: 'Fichier du projet',
   project_file_out: 'Fichier du projet déposé',
