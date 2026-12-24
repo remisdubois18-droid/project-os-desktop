@@ -14,6 +14,7 @@ const TranscriptionPanel = lazyScreen(() => import('./TranscriptionPanel'), 'Tra
 import { failureOf, transcribeOnPoste, type CallFn } from './transcription-model';
 import './recordings.css';
 import './transcription.css';
+import './recordings-frise.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export const recordingsFeature: FeatureModule = {

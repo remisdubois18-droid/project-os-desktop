@@ -12,8 +12,8 @@ import { useQuery } from '../../../api/hooks';
 import { Chart } from '../../../components/chart/Chart';
 import { plural } from '../../../components/text';
 import { ErrorBanner, Spinner } from '../../../components/ui';
-import { Rules, useOpenProject } from '../shared';
-import { activeCriteria, DECISION_NOTICE, DIRECTION_LABEL, orderedRows, projectLabel, rankText, runForm, scoreChartModel, scoreText } from './model';
+import { ProjectName, Rules, useOpenProject } from '../shared';
+import { activeCriteria, DECISION_NOTICE, DIRECTION_LABEL, orderedRows, rankText, runForm, scoreChartModel, scoreText } from './model';
 import './priorities.css';
 
 export interface PrioritiesData {
@@ -250,10 +250,10 @@ export function PrioritiesBody({ state, actions, error }: { state: PrioritiesSta
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.projectId} data-priority-row={r.name}>
-                    <td className="portfolio-num">{rankText(r)}</td>
+                    <td className="priorities-rank">{rankText(r)}</td>
                     <th scope="row">
                       <button type="button" className="link-button portfolio-link" onClick={() => actions.onOpen(r)}>
-                        {projectLabel(r)}
+                        <ProjectName code={r.code} name={r.name} />
                       </button>
                       {r.status !== 'active' && <span className="portfolio-flag">{r.status === 'closed' ? 'clôturé' : 'archivé'}</span>}
                     </th>

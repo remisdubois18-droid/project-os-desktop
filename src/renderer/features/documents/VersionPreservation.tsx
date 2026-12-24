@@ -1,18 +1,18 @@
 /**
- * D-288 (Doc-F) — sur la ligne d'une version : « Ce qui a changé depuis la version N-1 » (relevé de préservation partie par partie
+ * D-288 (Doc-F) — dans le menu d'une version : « Ce qui a changé depuis la version N-1 » (relevé de préservation partie par partie
  * d'un DOCX, XLSX ou PPTX, `documents.versionChanges`) et « Exporter l'original… » (fichier `.doc`, `.xls` ou `.ppt` gardé tel quel
  * à l'import, `documents.exportOriginal`). Lecture seule : aucun contenu du document n'est montré, seulement des noms de parties et
  * leur état. Libellés et synthèse : règle du noyau (`package-diff.ts`).
  */
-import { useState } from 'react';
 import type { VersionOriginal } from '../../../core/contracts/api/documents';
 import { categorySummary, PACKAGE_CATEGORY_LABELS, PACKAGE_STATUS_LABELS } from '../../../core/documents/package-diff';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import type { MenuEntry } from '../../components/Menu';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { plural } from '../../components/text';
-import type { Runner } from '../../components/use-runner';
+import { whileBusy, type VersionTarget } from './common';
 import { formatSize } from '../../../core/domain/text';
 
 const TONE = { identical: 'success', modified: 'warning', added: 'info', removed: 'warning', absent: 'neutral' } as const;
@@ -73,20 +73,12 @@ function ChangesBody({ documentId, versionId }: { documentId: string; versionId:
   );
 }
 
-/** Bouton et fenêtre du relevé de préservation d'une version (version 2 et suivantes). */
-export function VersionChangesAction({ documentId, versionId, version }: { documentId: string; versionId: string; version: number }) {
-  const [open, setOpen] = useState(false);
+/** Fenêtre du relevé de préservation d'une version (version 2 et suivantes). */
+export function VersionChangesDialog({ documentId, versionId, version, onClose }: { documentId: string; versionId: string; version: number; onClose: () => void }) {
   return (
-    <>
-      <Button size="sm" onClick={() => setOpen(true)} aria-label={`Ce qui a changé dans la version ${version} depuis la version ${version - 1}`} data-testid="version-changes-open">
-        Ce qui a changé depuis la version {version - 1}
-      </Button>
-      {open && (
-        <Modal title={`Version ${version} : ce qui a changé depuis la version ${version - 1}`} onClose={() => setOpen(false)} footer={<Button onClick={() => setOpen(false)}>Fermer</Button>}>
-          <ChangesBody documentId={documentId} versionId={versionId} />
-        </Modal>
-      )}
-    </>
+    <Modal title={`Version ${version} : ce qui a changé depuis la version ${version - 1}`} onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
+      <ChangesBody documentId={documentId} versionId={versionId} />
+    </Modal>
   );
 }
 
@@ -97,7 +89,7 @@ const extensionOf = (name: string) => {
 };
 
 /** « Exporter l'original (.doc)… » : copie à l'identique du fichier d'origine gardé, à l'emplacement choisi. */
-export function ExportOriginalAction({ documentId, versionId, version, original, title, runner }: { documentId: string; versionId: string; version: number; original: VersionOriginal; title: string; runner: Runner }) {
+export function exportOriginalEntry({ documentId, versionId, version, title, runner }: VersionTarget, original: VersionOriginal): MenuEntry {
   const { run, busy } = runner;
   const extension = extensionOf(original.fileName);
   const exportTo = async () => {
@@ -114,9 +106,11 @@ export function ExportOriginalAction({ documentId, versionId, version, original,
       (r) => `Fichier d’origine « ${r.fileName} » de la version ${r.version} exporté à l’identique${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`,
     );
   };
-  return (
-    <Button size="sm" disabled={busy} onClick={() => void exportTo()} aria-label={`Exporter le fichier d’origine « ${original.fileName} » de la version ${version}`} data-testid="document-export-original">
-      Exporter l’original ({extension || 'fichier'})…
-    </Button>
-  );
+  return {
+    key: 'original',
+    label: <span title={`Fichier d’origine : « ${original.fileName} »`}>Exporter l’original ({extension || 'fichier'})…</span>,
+    testId: 'document-export-original',
+    onSelect: () => void exportTo(),
+    ...whileBusy(busy),
+  };
 }

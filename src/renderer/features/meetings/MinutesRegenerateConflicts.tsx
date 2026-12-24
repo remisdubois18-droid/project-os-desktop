@@ -165,11 +165,11 @@ export function MinutesRegenerateConflicts({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="primary" disabled={busy || !ready} onClick={apply} data-regenerate-apply="">
-            Appliquer
-          </Button>
           <Button variant="ghost" onClick={onCancel}>
             Annuler
+          </Button>
+          <Button variant="primary" disabled={busy || !ready} onClick={apply} data-regenerate-apply="">
+            Appliquer
           </Button>
         </>
       }

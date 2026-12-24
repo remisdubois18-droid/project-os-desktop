@@ -107,11 +107,11 @@ function DecideDialog({ decision, meetingId, ctx, meetingDate, onClose, onDone }
       onClose={onClose}
       footer={
         <>
-          <Button variant="primary" disabled={busy || !chosen || remaining.length > 0 || (commentRequired && !comment.trim())} onClick={() => void save()}>
-            Enregistrer la décision prise en séance
-          </Button>
           <Button variant="ghost" onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" disabled={busy || !chosen || remaining.length > 0 || (commentRequired && !comment.trim())} onClick={() => void save()}>
+            Enregistrer la décision prise en séance
           </Button>
         </>
       }

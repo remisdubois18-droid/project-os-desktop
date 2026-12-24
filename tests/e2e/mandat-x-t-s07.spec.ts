@@ -25,6 +25,7 @@ import { ouvrirProjet as ouvrirLeProjet, rubrique } from './helpers/espaces';
 import { vuePortefeuille } from './helpers/vues-portefeuille';
 import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
 import { enregistrerEtFermer } from './helpers/fiche';
+import { ouvrirAffichage } from './helpers/affichage-planning';
 
 const FERME = '2027-03-03';
 
@@ -172,9 +173,11 @@ test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » et la fr
     await expect(ligne.locator('.timeline-label-col [data-milestone-off]')).toBeVisible();
     await shot(page, 'mandat-jalon-ferme-frise');
     // Échelle « Par semaine » : le signal reste, sans hachure ni colonne grisée.
+    await ouvrirAffichage(page);
     await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Par semaine' }).check();
     await expect(point).toHaveAttribute('aria-label', /, jour non travaillé$/);
     await expect(page.locator('.timeline-off-band, .timeline-bar-off, .timeline-day[data-off]')).toHaveCount(0);
+    await ouvrirAffichage(page);
     await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Automatique' }).check();
     // « Mon travail », « Jalons à surveiller » : la même date est signalée.
     await rubrique(page, 'Mon travail');

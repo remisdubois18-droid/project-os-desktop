@@ -37,3 +37,11 @@
 .providers-answer-region .providers-actions, .providers-proposal .providers-actions { margin-top: 6px; }
 .providers-tab h3.providers-panel-title { margin-top: 12px; }
 }
+@layer apparence {
+/* « Assistants » et « Transcription » : deux tableaux aux mêmes colonnes, alignés l'un sous l'autre. */
+.providers-catalogue { table-layout: fixed; }
+.providers-catalogue th:nth-child(1), .providers-catalogue th:nth-child(3) { width: 26%; }
+.providers-catalogue th:nth-child(2) { width: 15%; }
+.providers-catalogue th:nth-child(4) { width: 20%; }
+.providers-catalogue .badge { white-space: normal; }
+}

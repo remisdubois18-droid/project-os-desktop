@@ -7,6 +7,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { withoutTags } from '../helpers/texte-html';
 import type { PortfolioRoadmap, PortfolioRoadmapRow } from '../../src/core/contracts/api/portfolio';
 import { ApiError } from '../../src/renderer/api/client';
 import { RoadmapBody, type RoadmapState } from '../../src/renderer/features/portfolio/roadmap/RoadmapPanel';
@@ -64,7 +65,9 @@ describe('BAO-17 — onglet « Feuille de route » : lignes', () => {
     const html = render({ kind: 'data', data: data([row({}), row({ projectId: 'p-2', code: null, name: 'Voirie', span: null, datedItems: 0, milestones: [], dependencyConflicts: 0, phases: { applicable: false, reason: 'Étapes non lues' } })]) });
     expect(html.match(/data-roadmap-row=/g)).toHaveLength(2);
     expect(html).toContain('<button type="button" class="link-button roadmap-name"');
-    expect(html).toContain('TRV — Travaux');
+    // Le code est écrit en gris devant le nom : le texte lu reste « TRV — Travaux ».
+    expect(withoutTags(html)).toContain('TRV — Travaux');
+    expect(html).toContain('<span class="portfolio-name-code">TRV</span>');
     expect(html.match(/data-roadmap-bar=/g)).toHaveLength(1); // Voirie : aucune barre
     expect(html).toContain('Aucune date');
     expect(html).toContain('data-roadmap-step="cadrage"');

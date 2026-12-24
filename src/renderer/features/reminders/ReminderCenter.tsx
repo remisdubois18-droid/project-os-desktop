@@ -11,6 +11,7 @@ import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminder
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { MenuIcon } from '../../components/icons';
+import { BlockedTag } from '../../components/overdue';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { BoardCardsSection } from './BoardCardsSection';
@@ -153,11 +154,6 @@ export function ReminderPanel({
         </div>
       ))}
       {groups.length === 0 && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
-      {totalBreakdown(reminders) && (
-        <p className="muted small" data-testid="reminders-breakdown">
-          {totalBreakdown(reminders)}
-        </p>
-      )}
       {groups.map((g) => (
         <section key={g.key} className="reminders-group" aria-label={g.label} data-group={g.key}>
           <h3>
@@ -169,6 +165,7 @@ export function ReminderPanel({
                 <button type="button" className="reminders-line" data-reminder-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
                   {l.ref && <span className="ref">{lineRef(l, l.ref)}</span>}
                   {l.title}
+                  {l.blocked && <BlockedTag label="Bloqué" />}
                   <span className="reminders-meta">{lineMeta(l)}</span>
                 </button>
               </li>
@@ -176,6 +173,11 @@ export function ReminderPanel({
           </ul>
         </section>
       ))}
+      {totalBreakdown(reminders) && (
+        <p className="muted small" data-testid="reminders-breakdown">
+          {totalBreakdown(reminders)}
+        </p>
+      )}
       {board && boardTotal > 0 && <BoardCardsSection ref={boardTitle} board={board} cases={cases} onOpen={onOpen} />}
       {extra}
       <fieldset className="reminders-settings" data-testid="reminders-settings">

@@ -226,7 +226,7 @@ test('contenus hostiles : collage et dépôt d’image ou de HTML refusés, libe
   await expect(page.getByTestId('diagram-version')).toContainText('lecture seule');
   await expect(editor).toHaveAttribute('data-dirty', 'false');
   await expect(page.getByTestId('diagram-save')).toHaveCount(0);
-  await expect(page.getByTestId('diagram-export-svg')).toHaveCount(0);
+  await expect(page.getByTestId('diagram-export')).toHaveCount(0);
   await shot(page, 'schemas-t2-fichier-refuse');
   await page.getByTestId('diagram-restart').click();
   await expect(editor).toHaveAttribute('data-dirty', 'true');
@@ -288,7 +288,7 @@ test('format plus récent : la version écrite par une application plus récente
   await expect(editor).toHaveAttribute('data-dirty', 'false');
   await expect(page.getByTestId('diagram-save')).toHaveCount(0);
   await expect(page.getByTestId('diagram-restart')).toHaveCount(0);
-  await expect(page.getByTestId('diagram-export-png')).toHaveCount(0);
+  await expect(page.getByTestId('diagram-export')).toHaveCount(0);
   await shot(page, 'schemas-r2-format-recent');
 
   // Au clavier : ni ajout, ni enregistrement.

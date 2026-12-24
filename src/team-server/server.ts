@@ -55,14 +55,15 @@ const receivedSchema = z.record(scopeKeySchema, teamSeenSchema);
 export class TeamServer {
   private readonly server: Server;
   private readonly sessions: Sessions;
-  /** Nouveautés : un numéro qui avance, et le dernier de chaque ordinateur. Un redémarrage change `epoch`. */
+  /** Nouveautés : un numéro qui avance. Un redémarrage change `epoch`. */
   private readonly epoch = randomUUID();
   private count = 0;
-  private readonly lastBy = new Map<string, number>();
+  /** Dernier changement, et dernier qui ne vienne pas du même ordinateur. */
+  private last = { by: '', at: 0, otherAt: 0 };
   private readonly waiting = new Set<() => void>();
   /** Dépôts d'invités en route, et invitation de ceux en place (oubliée par un redémarrage). */
-  private readonly arriving = new Set<{ deviceId: string; door: string }>();
-  private readonly doors = new Map<string, string>();
+  private readonly arriving = new Set<{ deviceId: string; door: string; isAdmins: boolean }>();
+  private readonly doors = new Map<string, { door: string; isAdmins: boolean }>();
   /** Par personne : ses ordinateurs ne font garder en mémoire que quelques réponses et quelques envois. */
   private readonly answers = new Slots(TEAM_SERVER_LIMITS.personAnswers);
   private readonly arrivals = new Slots(TEAM_SERVER_LIMITS.personAnswers);
@@ -71,7 +72,7 @@ export class TeamServer {
   private readonly seats: Seats;
   /** La demande en cours de chaque connexion. */
   private readonly talks = new WeakMap<Socket, Talk>();
-  /** Ordinateur de chaque demande qui occupe, ou attend, une place de sa personne. */
+  /** Ordinateur de chaque demande qui occupe, ou attend, une place de sa personne, et de chaque contenu qui arrive. */
   private readonly taking = new Map<ServerResponse, string>();
   /** Dernier signe passager de chaque ordinateur (D-540) : en mémoire, sans réveiller personne. */
   private readonly pulses = new Map<string, { at: number; data: string }>();
@@ -85,7 +86,7 @@ export class TeamServer {
     this.server = o.tls === null ? createHttp({ connectionsCheckingInterval: 5_000 }, answer) : (createHttps({ connectionsCheckingInterval: 5_000, key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2', handshakeTimeout: 10_000 }, answer) as unknown as Server);
     this.seats = new Seats(o.tls !== null);
     this.server.on('connection', (socket: Socket) => this.seats.arrive(socket));
-    Object.assign(this.server, { headersTimeout: 15_000, requestTimeout: 15 * 60_000, keepAliveTimeout: 65_000, maxConnections: 2_000 });
+    Object.assign(this.server, { headersTimeout: 15_000, requestTimeout: TEAM_SERVER_LIMITS.requestMs, keepAliveTimeout: 65_000, maxConnections: 2_000 });
     o.store.onChange((deviceId) => this.tell(deviceId));
   }
 
@@ -129,7 +130,7 @@ export class TeamServer {
   /** Réveille les ordinateurs à l'écoute, sauf celui qui vient de changer quelque chose. */
   private tell(by: string): void {
     this.count += 1;
-    this.lastBy.set(by, this.count);
+    this.last = { by, at: this.count, otherAt: by === this.last.by ? this.last.otherAt : this.last.at };
     for (const wake of [...this.waiting]) wake();
   }
 
@@ -192,9 +193,9 @@ export class TeamServer {
       // Relu : l'attente a pu durer.
       const made = await make({ device, role: this.o.access.roleOf(device) });
       const isBytes = made instanceof Uint8Array;
-      const body = isBytes ? made : Buffer.from(JSON.stringify(made));
-      d.res.writeHead(200, { 'content-type': isBytes ? 'application/octet-stream' : 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store' });
-      await pipeline(Readable.from(slices(body), { objectMode: false }), d.res);
+      const parts = isBytes ? [made] : made instanceof Texts ? made.parts : [Buffer.from(JSON.stringify(made))];
+      d.res.writeHead(200, { 'content-type': isBytes ? 'application/octet-stream' : 'application/json; charset=utf-8', 'content-length': parts.reduce((n, p) => n + p.length, 0), 'cache-control': 'no-store' });
+      await pipeline(Readable.from(slices(parts), { objectMode: false }), d.res);
     });
   }
 
@@ -228,7 +229,7 @@ export class TeamServer {
     if (what === 'GET contenus' && parts[2] === 'join' && parts[3] !== undefined && req.headers.authorization === undefined) return this.sendBlob(d);
     const caller = this.callerOf(req);
     const known = caller.role === 'admin' || caller.role === 'member';
-    if (what === 'GET lots' && parts.length === 1) return this.deliver(d, caller, (now) => this.headsFor(now));
+    if (what === 'GET lots' && parts.length === 1) return this.deliver(d, caller, (now) => this.headsFor(now, d.query.get('depuis') ?? ''));
     if (what === 'GET lots' && (known || caller.role === 'gone')) return this.sendLots(d, caller);
     if (what === 'GET nouvelles' && caller.role !== 'gone') return this.news(d, caller);
     if (what === 'GET contenus' && parts[2] === 'join' && parts[3] !== undefined && caller.role === 'guest') return this.sendBlob(d);
@@ -257,7 +258,14 @@ export class TeamServer {
   }
   private async takeContent(d: Demand, { device }: Caller): Promise<void> {
     const ref = this.blobOf(d.parts);
-    if (d.req.method === 'PUT') return this.takeBlob(d, device.id, ref, TEAM_SERVER_LIMITS.blobBytes, this.stillIn(device));
+    if (d.req.method === 'PUT') {
+      this.taking.set(d.res, device.id);
+      try {
+        return await this.takeBlob(d, device.id, ref, TEAM_SERVER_LIMITS.blobBytes, this.stillIn(device));
+      } finally {
+        this.taking.delete(d.res);
+      }
+    }
     if (d.req.method !== 'DELETE') throw new Refusal('absent');
     return this.o.store.removeBlob(device.id, ref);
   }
@@ -275,7 +283,7 @@ export class TeamServer {
       case 'POST reprise':
         return this.takeOver(d, caller);
       case 'PUT recu':
-        return store.acknowledge(id, await this.bodyOf(req, receivedSchema), still);
+        return store.acknowledge(id, await this.bodyOf(req, receivedSchema), still, access.devicesWith(id));
       case 'PUT ici': {
         const bytes = await this.bytesOf(req, TEAM_LIMITS.pulseBytes);
         still();
@@ -288,8 +296,9 @@ export class TeamServer {
         const list = await this.bodyOf(req, accessListSchema);
         if (!(await access.replace(id, list, this.teamSeqs()))) return;
         this.cutLeavers(d.res);
-        // La personne admise attend peut-être.
-        return this.tell(id);
+        // La personne admise attend peut-être. Dit avant le ménage, qui peut échouer.
+        this.tell(id);
+        return store.forgetSigns((deviceId) => access.isActive(deviceId));
       }
       case 'POST acces':
         return access.add(id, await this.bodyOf(req, accessAddSchema), this.teamSeqs());
@@ -341,10 +350,16 @@ export class TeamServer {
     return Object.fromEntries(this.o.store.heads().filter((h) => h.scope === 'team').map((h) => [h.deviceId, h.seq]));
   }
 
-  private async headsFor({ device, role }: Caller): Promise<ServerHeads> {
+  /** `since` : repère d'une réponse précédente ; seules les suites changées depuis repartent. */
+  private async headsFor({ device, role }: Caller, since: string): Promise<ServerHeads | Texts> {
     const { store, access } = this.o;
     if (role === 'guest') return { role, heads: [], access: null };
-    if (role !== 'gone') return { role, heads: store.heads(), access: access.viewFor(device.id) };
+    if (role !== 'gone') {
+      const [epoch, n] = since.split('.');
+      const partial = epoch === this.epoch && /^\d{1,15}$/.test(n ?? '');
+      const { mark } = store;
+      return new Texts([Buffer.from('{"heads":'), store.headsText(partial ? Number(n) : -1), Buffer.from(`,${JSON.stringify({ role, access: access.viewFor(device.id), at: `${this.epoch}.${mark}`, partial }).slice(1)}`)]);
+    }
     // Un ordinateur écarté voit l'équipe telle qu'à son retrait. Ses propres lots restent annoncés : il ne croira pas à une sauvegarde remise.
     const until = access.untilOf(device.id);
     const heads: TeamHead[] = [];
@@ -374,17 +389,17 @@ export class TeamServer {
     });
   }
 
-  /** Signes de vie des ordinateurs admis, du plus court au plus long : une réponse démesurée arrêterait tout le monde. */
+  /** Dates des signes de vie. Ce que chacun a reçu reste sur le disque : personne ne s'en sert encore, et tout redire à tous arrêterait le serveur. */
   private signs(): TeamSign[] {
-    let size = 0;
-    return this.o.store.signs().filter((s) => this.o.access.isActive(s.deviceId))
-      .map((sign) => ({ sign, bytes: JSON.stringify(sign).length })).sort((a, b) => a.bytes - b.bytes)
-      .filter(({ bytes }) => (size += bytes) <= TEAM_SERVER_LIMITS.signsBytes).map(({ sign }) => sign);
+    return this.o.store.signs().filter((s) => this.o.access.isActive(s.deviceId)).map((s) => ({ ...s, received: {} }));
   }
 
   private pulsesNow(): { deviceId: string; at: string; data: string }[] {
     for (const [id, { at }] of this.pulses) if (this.now() - at > TEAM_SERVER_LIMITS.pulseMs || !this.o.access.isActive(id)) this.pulses.delete(id);
-    return [...this.pulses].map(([deviceId, { at, data }]) => ({ deviceId, at: new Date(at).toISOString(), data }));
+    return this.o.access.inTurn([...this.pulses.keys()]).slice(0, TEAM_LIMITS.devices).map((deviceId) => {
+      const { at, data } = this.pulses.get(deviceId)!;
+      return { deviceId, at: new Date(at).toISOString(), data };
+    });
   }
 
   /** Reprise d'une autre place par un administrateur : lots d'un autre ordinateur, chacun signé de sa clé. */
@@ -411,7 +426,11 @@ export class TeamServer {
   /** Un administrateur dépose sans compter ; ses lots d'équipe, qui écartent quelqu'un, passent même sur un disque plein. */
   private depositor(device: DeviceKey, scope: string): Depositor {
     const isAdmin = this.o.access.roleOf(device) === 'admin';
-    return { devices: isAdmin ? null : this.o.access.devicesWith(device.id), isVital: isAdmin && (scope === 'team' || scope === 'admins') };
+    return { ...this.shareOf(device.id, isAdmin), isVital: isAdmin && (scope === 'team' || scope === 'admins') };
+  }
+
+  private shareOf(deviceId: string, isAdmin: boolean): Depositor {
+    return isAdmin ? { devices: null } : { devices: this.o.access.devicesWith(deviceId), ever: this.o.access.everWith(deviceId) };
   }
 
   private async framesOf({ req }: Demand): Promise<Uint8Array[]> {
@@ -425,7 +444,7 @@ export class TeamServer {
   /** `rang` : le n-ième exemplaire, quand plusieurs ordinateurs ont déposé ce nom. */
   private async sendBlob(d: Demand): Promise<void> {
     const ref = this.blobOf(d.parts);
-    const deviceId = this.o.store.copiesOf(ref)[d.query.has('rang') ? this.numberOf(d, 'rang', 0) : 0];
+    const deviceId = this.o.access.inTurn(this.o.store.copiesOf(ref))[d.query.has('rang') ? this.numberOf(d, 'rang', 0) : 0];
     if (deviceId === undefined) throw new Refusal('absent');
     const blob = await this.o.store.openBlob(deviceId, ref);
     if (blob === null) throw new Refusal('damaged');
@@ -443,7 +462,7 @@ export class TeamServer {
     const sha256 = String(req.headers['x-empreinte'] ?? '');
     if (!Number.isSafeInteger(size) || size < 0 || !/^[0-9a-f]{64}$/.test(sha256)) throw new Refusal('bad');
     if (size > most) throw new Refusal('tooBig');
-    await this.o.store.putBlob(deviceId, ref, { size, sha256 }, req, check, { devices: this.o.access.isAdmin(deviceId) ? null : this.o.access.devicesWith(deviceId) });
+    await this.o.store.putBlob(deviceId, ref, { size, sha256 }, req, check, this.shareOf(deviceId, this.o.access.isAdmin(deviceId)));
   }
 
   /**
@@ -455,26 +474,31 @@ export class TeamServer {
     const ref = this.blobOf(d.parts);
     const door = String(d.req.headers['x-porte'] ?? '');
     const check = (): void => {
-      const isOpen = isBlobName(door) && store.copiesOf({ scope: 'team', kind: 'join', name: door }).some((id) => access.isActive(id));
-      if (ref.scope !== 'team' || ref.kind !== 'join' || !isOpen || access.roleOf(device) === 'gone') throw new Refusal('denied');
+      if (ref.scope !== 'team' || ref.kind !== 'join' || !this.isDoor(door) || access.roleOf(device) === 'gone') throw new Refusal('denied');
     };
     check();
     if (d.req.method === 'DELETE') await store.removeBlob(device.id, ref);
     else {
       const placed = (await this.guestCopies()).filter((g) => g.deviceId !== device.id || g.name !== ref.name);
-      const all = [...placed.map((g) => ({ deviceId: g.deviceId, door: this.doors.get(`${g.deviceId} ${g.name}`) })), ...this.arriving];
+      const all = [...placed.map((g) => ({ deviceId: g.deviceId, ...(this.doors.get(`${g.deviceId} ${g.name}`) ?? { door: null, isAdmins: false }) })), ...this.arriving];
       const { guestBlobs, doorBlobs, allGuestBlobs } = TEAM_SERVER_LIMITS;
-      if (all.filter((g) => g.deviceId === device.id).length >= guestBlobs || all.filter((g) => g.door === door).length >= doorBlobs || all.length >= allGuestBlobs) throw new Refusal('denied');
-      const mine = { deviceId: device.id, door };
+      // Moitié pour les invitations des administrateurs : celles d'un membre ne ferment pas l'entrée aux leurs.
+      const isAdmins = store.copiesOf({ scope: 'team', kind: 'join', name: door }).some((id) => access.isAdmin(id));
+      if (all.filter((g) => g.deviceId === device.id).length >= guestBlobs || all.filter((g) => g.door === door).length >= doorBlobs || all.filter((g) => g.isAdmins === isAdmins).length >= allGuestBlobs / 2) throw new Refusal('denied');
+      const mine = { deviceId: device.id, door, isAdmins };
       this.arriving.add(mine);
       try {
         await this.takeBlob(d, device.id, ref, TEAM_SERVER_LIMITS.guestBlobBytes, check);
-        this.doors.set(`${device.id} ${ref.name}`, door);
+        this.doors.set(`${device.id} ${ref.name}`, { door, isAdmins });
       } finally {
         this.arriving.delete(mine);
       }
     }
     this.json(d.res, {});
+  }
+  /** Invitation déposée par un ordinateur admis. */
+  private isDoor(name: string): boolean {
+    return isBlobName(name) && this.o.store.copiesOf({ scope: 'team', kind: 'join', name }).some((id) => this.o.access.isActive(id));
   }
   /** Demandes en place de qui n'est pas admis ; celles restées sans suite sont retirées. */
   private async guestCopies(): Promise<{ deviceId: string; name: string }[]> {
@@ -491,10 +515,12 @@ export class TeamServer {
   /* ------------------------------------------------------------------ Nouveautés */
 
   /** Répond dès qu'un autre ordinateur change quelque chose, sinon au bout de `listenMs`. */
-  private async news(d: Demand, { device }: Caller): Promise<void> {
+  private async news(d: Demand, { device, role }: Caller): Promise<void> {
+    // Un inconnu ne suit pas le rythme de l'équipe : il attend une réponse à son invitation, ou rien.
+    if (role === 'guest' && !this.isDoor(String(d.req.headers['x-porte'] ?? ''))) throw new Refusal('denied');
     const [epoch, n] = (d.query.get('depuis') ?? '').split('.');
     const since = epoch === this.epoch ? Number(n) : -1;
-    const isNew = (): boolean => since < 0 || [...this.lastBy].some(([id, at]) => id !== device.id && at > since);
+    const isNew = (): boolean => since < 0 || (this.last.by === device.id ? this.last.otherAt : this.last.at) > since;
     if (!isNew()) {
       await new Promise<void>((done) => {
         const end = (): void => {
@@ -553,6 +579,10 @@ export class TeamServer {
   }
 }
 
-function* slices(bytes: Uint8Array): Generator<Uint8Array> {
-  for (let at = 0; at < bytes.length; at += 256 * 1024) yield bytes.subarray(at, at + 256 * 1024);
+/** JSON déjà écrit, en morceaux : le gros est le même pour tous, et ne se garde qu'une fois. */
+class Texts {
+  constructor(readonly parts: readonly Uint8Array[]) {}
+}
+function* slices(parts: readonly Uint8Array[]): Generator<Uint8Array> {
+  for (const bytes of parts) for (let at = 0; at < bytes.length; at += 256 * 1024) yield bytes.subarray(at, at + 256 * 1024);
 }

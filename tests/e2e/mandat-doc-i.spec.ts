@@ -23,6 +23,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
+import { exporterVersionLue } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -130,7 +131,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await docView.getByTestId('document-native').click();
   const refusedPdf = join(s.root, 'cr-annote.pdf');
   await stubSaveDialog(app, refusedPdf);
-  await page.getByTestId('native-editor').locator('[data-native-export="pdf"]').click();
+  await exporterVersionLue(page.getByTestId('native-editor'), 'pdf');
   await expect(page.getByTestId('native-editor').getByText(/Export en PDF sans convertisseur : la version 1 contient un passage que Project OS n’imprime pas fidèlement \(commentaire de relecture\)/)).toBeVisible();
   expect(existsSync(refusedPdf)).toBe(false);
   await page.getByTestId('native-editor').getByRole('button', { name: 'Fermer', exact: true }).click();
@@ -174,7 +175,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await note.locator('[data-native-running]').scrollIntoViewIfNeeded();
   const pdfPath = join(s.root, 'Note de suivi v1.pdf');
   await stubSaveDialog(app, pdfPath);
-  await note.locator('[data-native-export="pdf"]').click();
+  await exporterVersionLue(note, 'pdf');
   await expect(page.getByText(/Version 1 exportée en PDF par Project OS, sans programme tiers/)).toBeVisible({ timeout: 60_000 });
   await shot(page, 'doc-i-03-pdf-en-tete');
   expect(readFileSync(pdfPath).subarray(0, 5).toString('latin1')).toBe('%PDF-');
