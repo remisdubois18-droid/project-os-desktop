@@ -345,7 +345,7 @@ propres états « réussi » et « en échec ».
 - **Préparer une campagne** crée une exécution par cas de test coché ; un cas de test qui a déjà une exécution dans la
   campagne n’en reçoit pas une seconde (la page le dit ; pour le rejouer, créez l’exécution vous-même). **Annuler** met
   les exécutions créées à la corbeille, sauf celles déjà modifiées (la page le dit). 
-- **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion ou campagne).
+- **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion, campagne ou livrable).
   Une réserve se **lève dans sa fiche**, par une personne : l’onglet n’a pas de bouton pour le faire. Les réserves écrites
   dans une décision de jalon « validé avec réserves » sont citées telles quelles, avec les réserves déjà suivies, leur état et
   leurs actions reliées ; **Suivre ces réserves…** en fait des réserves suivies une à une (voir « Suivre les réserves une à
@@ -517,7 +517,8 @@ ce qui reste à produire. En tête : livrables à valider, en retard, validés, 
 
 - **Remettre** : le livrable passe à « À valider ».
 - **Valider** : le livrable est validé. Un commentaire est possible.
-- **Avec réserves** : le livrable est validé, et chaque ligne écrite devient une réserve à lever, reliée au livrable.
+- **Avec réserves** : le livrable est validé, et chaque ligne écrite devient une réserve à lever, reliée au livrable. Une liste
+  collée est nettoyée comme pour un jalon : puces, numéros et doublons sont retirés.
 - **Refuser** : dites ce qui doit être repris ; le livrable revient en rédaction.
 - **Détail** : critères de validation, documents, réserves, puis chaque remise et chaque refus avec sa date.
 

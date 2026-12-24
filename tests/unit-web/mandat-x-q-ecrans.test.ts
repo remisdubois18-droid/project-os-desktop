@@ -17,7 +17,8 @@ import { resolveQualityConfig } from '../../src/core/quality/config';
 import { pvDialogProps } from '../../src/core/quality/proces-verbal';
 import { item as q, link as qlink } from '../fixtures/bao14/items';
 import { methodePV, methodeRecette } from '../fixtures/bao14/methode';
-import { raidItems, raidMethod } from '../fixtures/raid/projet';
+import { item as raidItem, raidItems, raidMethod } from '../fixtures/raid/projet';
+import { phasesMethod } from '../../src/core/methods/builtin';
 
 const state = vi.hoisted(() => ({
   levels: { data: undefined as unknown, error: null as unknown, loading: false },
@@ -51,6 +52,7 @@ const { RecetteTab, RecetteView, PvRefusal, requestProcesVerbal, PARTIAL_TEXT } 
 const { FailedExecutions } = await import('../../src/renderer/features/quality/FailedExecutions');
 const { LinkedCreation, LinkedCreateView, LinkedCreate } = await import('../../src/renderer/components/linked-create');
 const { treatmentColumn } = await import('../../src/renderer/features/raid/RaidTreatments');
+const { RiskSheetTreatment } = await import('../../src/renderer/features/raid/RiskSheetTreatment');
 const { computeTreatments, treatmentTypes, REALIZED_NOTE } = await import('../../src/core/raid/treatments');
 const { resolveRaidConfig } = await import('../../src/core/raid/config');
 const { pvRefusalNote } = await import('../../src/core/quality/chains');
@@ -136,6 +138,25 @@ describe('RAID : colonne « Traitement »', () => {
       ['a-', true],
       ['p-', true],
     ]);
+  });
+
+  it('opportunité : une action de traitement, jamais « Le risque s’est réalisé », dans le tableau comme dans la fiche (D-570)', () => {
+    const items = [raidItem('risque', 'RQ-1', 'Retard de livraison', 'identifie', { nature: 'menace' }), raidItem('risque', 'RQ-4', 'Subvention possible', 'identifie', { nature: 'opportunite' }), raidItem('probleme', 'PB-1', 'Dossier incomplet', 'ouvert', {})];
+    const raidState = resolveRaidConfig(phasesMethod);
+    const links = [rl('l1', 'id-PB-1', 'id-RQ-4')];
+    const ctx = { ...(rctx() as object), method: { definition: phasesMethod }, items } as never;
+    const inTable = (id: string) => renderToStaticMarkup(treatmentColumn(ctx, 'risks', computeTreatments(phasesMethod, raidState, items, []), treatmentTypes(phasesMethod, raidState), true)!.cells({ id })[0] as ReactElement);
+    const inSheet = (item: Item) => renderToStaticMarkup(createElement(RiskSheetTreatment, { projectId: 'p1', item, method: { definition: phasesMethod }, items, writable: true, openItem: () => undefined } as never));
+    state.treat.data = [];
+    expect(inTable('id-RQ-1')).toContain('Le risque s’est réalisé');
+    expect(inSheet(items[0]!)).toContain('Le risque s’est réalisé');
+    for (const html of [inTable('id-RQ-4'), inSheet(items[1]!)]) {
+      expect(html).toContain('Créer une action de traitement');
+      expect(html).not.toContain('réalisé');
+    }
+    // Problème relié avant cette règle, ou à la main : il reste visible, sans dire « Risque réalisé ».
+    state.treat.data = links;
+    expect(inSheet(items[1]!)).toMatch(/Problèmes : .*PB-1 Dossier incomplet/);
   });
 
   it('projet archivé ou clôturé : aucun bouton', () => {

@@ -10,6 +10,7 @@ import { deliverableCounts, deliverableMove, deliverableRows, reserveDrafts, res
 import { changesTables } from '../../src/core/documents/register-print';
 import { phasesMethod as def, simpleMethod } from '../../src/core/methods/builtin';
 import { raidBlockOf, setDecisionReason, validateRaidConfig } from '../../src/core/raid';
+import { reserveLines } from '../../src/core/quality/reserve-follow';
 import { setDecisionField } from '../../src/core/raid/edit';
 
 const TODAY = '2026-06-15';
@@ -125,8 +126,22 @@ describe('changements', () => {
     expect(changeEffect(partial, follow)).toMatchObject({ cost: null, delay: null });
     // Un report au planning n'est pas un report au budget.
     expect(outlook([link(ok, act, 'changes.reported')])).toMatchObject({ toReport: 1000 });
-    const tables = changesTables({ rows: impacts.rows, follow, effect, stateLabel: () => '', envelope: outlook([]), currency: '€' });
+    const tables = changesTables({ def, rows: impacts.rows, follow, effect, envelope: outlook([]), currency: '€' });
     expect(tables[1]!.rows.at(-1)![1]!.replace(/\s/g, ' ')).toBe('6 200,00 €');
+  });
+
+  it('le classement suit le nom du statut, sauf s’il le répète', () => {
+    const states = ['approuvee', 'demandee', 'rejetee'].map((s) => item('changement', s));
+    const impacts = computeChangeImpacts(def, config, states);
+    const follow = changeFollowUps(def, config, impacts.rows, states, [], TODAY);
+    const status = (m: typeof def) => changesTables({ def: m, rows: impacts.rows, follow, effect: changeEffect(impacts, follow), envelope: null, currency: '€' }).at(-1)!.rows.map((r) => r[2]);
+    expect(status(def)).toEqual(['Approuvée', 'Demandée (en attente)', 'Rejetée (non comptée)']);
+    const m = structuredClone(def);
+    const names = m.workflows.find((w) => w.key === m.objectTypes.find((t) => t.key === 'changement')!.workflow)!.states;
+    const rename = (from: string, to: string) => (names.find((s) => s.key === from)!.label = to);
+    rename('approuvee', 'Acceptée');
+    rename('demandee', 'EN ATTENTE');
+    expect(status(m).slice(0, 2)).toEqual(['Acceptée (approuvée)', 'EN ATTENTE']);
   });
 });
 
@@ -153,6 +168,21 @@ describe('livrables', () => {
     m.objectTypes.find((t) => t.key === 'reserve')!.fields.find((f) => f.key === 'campagne')!.required = true;
     expect(reserveDrafts(m, l, 'Logo')[0]!.typeKey).toBe('action');
     expect(reserveTypeKey(m)).not.toBeNull();
+  });
+
+  it('réserves collées depuis une liste : même nettoyage que celles d’un jalon, sans limite cachée, texte entier gardé', () => {
+    const l = { id: 'l', ref: 'L-1', title: 'Cahier de paramétrage' };
+    const titles = (text: string) => reserveDrafts(def, l, text).map((d) => d.title);
+    const pasted = '- Page de garde\n- Sommaire à corriger\n- Page de garde\n• Annexe B ; Annexe C';
+    expect(titles(pasted)).toEqual(['Page de garde', 'Sommaire à corriger', 'Annexe B ; Annexe C']);
+    expect(titles(pasted)).toEqual(reserveLines(pasted).lines);
+    expect(titles('Logo flou ; Menu trop long')).toEqual(['Logo flou', 'Menu trop long']);
+    // Le livrable validé n'offre plus ce geste : aucune ligne n'est laissée de côté.
+    expect(titles(Array.from({ length: 25 }, (_, i) => `${i + 1}. Point ${i + 1}`).join('\n'))).toHaveLength(25);
+    const long = `Reprendre ${'x'.repeat(600)}`;
+    const [draft] = reserveDrafts(def, l, `- ${long}`);
+    expect(draft!.title).toHaveLength(500);
+    expect(draft!.fields.description).toContain(long);
   });
 
   it('un geste suit les passages que la méthode prévoit', () => {

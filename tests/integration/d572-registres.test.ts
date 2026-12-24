@@ -1,11 +1,13 @@
 /**
- * Registres complétés (D-572 à D-574 ; UC-17, UC-19, UC-09) sur l'API réelle et la méthode fournie : remplacement d'une décision lu par le
- * registre, réserves d'un livrable validé en un seul lot, export des quatre registres.
+ * Registres complétés (D-570, D-572 à D-574 ; UC-17, UC-19, UC-09) sur l'API réelle et la méthode fournie : remplacement d'une décision lu par
+ * le registre, réserves d'un livrable validé en un seul lot, export des quatre registres, risques et opportunités du rapport d'un point.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { docxAdapter } from '../../src/backend/modules/documents/docx';
+import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import { answerDeliverable, type AnswerCall } from '../../src/core/deliverables/answer';
 import { resolveDeliverablesConfig } from '../../src/core/deliverables/config';
@@ -61,14 +63,17 @@ describe('livrable remis, refusé, puis validé avec réserves', () => {
     l = await app.call('items.get', { id: l.id });
     expect(l.state).toBe('en_redaction');
     l = await passer(l, 'a_valider');
-    expect(await answerDeliverable(call, def, l, cfg, 'reserves', 'Logo flou\n\n Texte à relire ')).toEqual({ reserves: 2 });
+    // Une puce seule n'est pas une réserve : rien n'est validé.
+    await expect(answerDeliverable(call, def, l, cfg, 'reserves', '- \n;')).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('items.get', { id: l.id })).state).toBe('a_valider');
+    expect(await answerDeliverable(call, def, l, cfg, 'reserves', '- Logo flou\n\n• Texte à relire \n- Logo flou')).toEqual({ reserves: 2 });
 
     const [items, links, events] = await Promise.all([app.call('items.list', { projectId }), app.call('links.list', { projectId, kind: 'reserve_on' }), app.call('history.list', { entityId: l.id, kinds: ['item'] })]);
     const [row] = deliverableRows(def, resolveDeliverablesConfig(def).config, items, links, TODAY);
     expect(row).toMatchObject({ status: 'accepted', late: 0 });
     expect(row!.reserves.map((r) => [r.title, r.done])).toEqual([['Logo flou', false], ['Texte à relire', false]]);
     expect(deliverableSteps(cfg, events).map((s) => [s.kind, s.comment])).toEqual([
-      ['accepted', 'Validé avec réserves : Logo flou\n\n Texte à relire'],
+      ['accepted', 'Validé avec réserves : - Logo flou\n\n• Texte à relire \n- Logo flou'],
       ['submitted', null],
       ['refused', 'Couleurs à revoir'],
       ['submitted', null],
@@ -120,5 +125,32 @@ describe('export d’un registre', () => {
     await app.call('items.delete', { id: action.id, rev: action.rev });
     await exporter('changes');
     expect(html()).toMatch(/12\s500,00 €/);
+  });
+
+  it('demande approuvée : le statut est écrit une fois', async () => {
+    const c = await creer('changement', 'Paiement en ligne', { justification: 'Demande des usagers', impact_cout: 2500 });
+    await passer(await passer(c, 'en_instruction'), 'approuvee', 'Comité');
+    await exporter('changes');
+    expect(html()).toContain('Approuvée');
+    expect(html()).not.toContain('(approuvée)');
+  });
+});
+
+describe('rapport d’un point (D-570)', () => {
+  it('Word et diaporama : une opportunité est dite à part, jamais comptée parmi les risques ouverts', async () => {
+    const menace = await creer('risque', 'Retard du prestataire', { nature: 'menace', probabilite: 'probable', impact: 'fort' });
+    const chance = await creer('risque', 'Subvention possible', { nature: 'opportunite', probabilite: 'quasi_certain', impact: 'critique' });
+    const point = await app.call('report.create', { projectId, reportDate: TODAY, weather: 'watch', weatherNote: '' });
+    const cible = { projectId, reportId: point.id, sections: ['risks' as const] };
+    const textes = [
+      (await docxAdapter.read((await app.call('report.exportWord', { ...cible, targetPath: join(env.root, 'point.docx') })).written.path)).text,
+      (await pptxAdapter.read((await app.call('report.exportDeck', { ...cible, targetPath: join(env.root, 'point.pptx') })).written.path)).text,
+    ];
+    for (const texte of textes) {
+      const lignes = texte.split('\n').filter((l) => l.includes(menace.ref) || l.includes(chance.ref));
+      expect(lignes).toHaveLength(2);
+      expect(lignes[0]).toContain(`${menace.ref} — Retard du prestataire`);
+      expect(lignes[1]).toContain(`Opportunité : ${chance.ref} — Subvention possible`);
+    }
   });
 });
