@@ -118,10 +118,13 @@ export class PeopleService implements PeopleFollow {
     return p;
   }
 
-  /** Pose un alias **signé** (qui confirme, quand) : appelé seulement après une confirmation (`merge`). `absorbed` : la fiche qui portait ce nom. */
+  /**
+   * Pose un alias **signé** (qui confirme, quand) : appelé seulement après une confirmation (`merge`). `absorbed` : la fiche qui portait ce
+   * nom, notée si un projet partagé la cite encore (D-539). Ailleurs, ce qui n'a pas suivi reste sans nom (D-274).
+   */
   private addAlias(personId: string, alias: string, absorbed: string | null = null): void {
     const position = (this.s.db.get<{ n: number | null }>('SELECT MAX(position) AS n FROM people_aliases WHERE person_id = ?', personId)?.n ?? 0) + 1;
-    this.s.db.run('INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by, absorbed_id) VALUES (?, ?, ?, ?, ?, ?)', alias, personId, position, this.s.now(), this.s.actor.name, absorbed);
+    this.s.db.run('INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by, absorbed_id) VALUES (?, ?, ?, ?, ?, (SELECT person_id FROM people_cited WHERE person_id = ? LIMIT 1))', alias, personId, position, this.s.now(), this.s.actor.name, absorbed);
   }
 
   /**

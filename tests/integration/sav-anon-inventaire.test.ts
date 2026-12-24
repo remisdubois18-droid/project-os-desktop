@@ -433,6 +433,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   people_aliases: {
     person_id: ID,
+    absorbed_id: ID,
     position: technique('rang de l’écriture'),
     confirmed_at: DATE,
   },
@@ -786,6 +787,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     period_start: DATE,
     period_end: DATE,
     state: ETAT,
+    covered: technique('JSON : élément et jour, avec la quantité visée, sans nom'),
     created_at: DATE,
   },
 
