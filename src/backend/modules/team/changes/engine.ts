@@ -1141,7 +1141,7 @@ export class TeamChanges {
   }
 
   /** Identifiants de naissance d'une ligne que l'auteur d'un geste connaissait, et l'ordinateur qui l'a créée ; ils restent après un effacement définitif. */
-  birth(scope: string, table: string, key: readonly (string | number)[], lot: Viewed): { row: Row; deviceId: string } | null {
+  birth(scope: string, table: string, key: readonly (string | number)[], lot: Viewed): { row: Row; deviceId: string; seq: number } | null {
     const of: TeamScope = scope === teamScopeKey(lot.scope) ? lot.scope : { kind: 'team' };
     return this.register.birth(scope, table, keyText(key), viewpoint(scope, lot), (ref) => this.requireLaw().mayBear(of, ref), 'by' in lot.scope && scope === teamScopeKey(lot.scope) ? lot.scope.by : null);
   }

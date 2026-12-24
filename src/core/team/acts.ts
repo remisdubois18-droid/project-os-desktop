@@ -310,12 +310,18 @@ export class TeamState {
     const key = memberNameKey(name);
     return this.listMembers().filter((m) => m.id !== id && (m.personId === null || m.personId !== personId) && this.allNames(m.id).some((n) => memberNameKey(n) === key));
   }
-  /** Tous les noms de la personne qui porte ou a porté celui-ci ; aucun si personne, ou plusieurs homonymes. */
-  namesOf(name: string): string[] {
-    const [first, ...others] = this.holdersOf(name, { id: null, personId: null });
-    if (!first || others.some((m) => m.personId === null || m.personId !== first.personId)) return [];
-    const same = first.personId === null ? [first] : this.listMembers().filter((m) => m.personId === first.personId);
-    return [...new Set(same.flatMap((m) => this.allNames(m.id)))];
+  /** Tous les noms de la personne qui porte ou a porté celui-ci, et ces autres écritures, sauf ceux d'une autre personne ; aucun si elles sont plusieurs. */
+  namesOf(name: string, spellings: readonly string[] = []): string[] {
+    const personOf = (m: TeamMemberState): string => m.personId ?? m.id;
+    const holders = (n: string): Set<string> => new Set(this.holdersOf(n, { id: null, personId: null }).map(personOf));
+    const [person, ...others] = holders(name);
+    if (others.length > 0) return [];
+    const own = this.listMembers().filter((m) => personOf(m) === person).flatMap((m) => this.allNames(m.id));
+    return [...new Set([...own, ...spellings])].filter((n) => [...holders(n)].every((p) => p === person));
+  }
+  /** Change avec ce que l'équipe dit des noms. */
+  namesMark(): string {
+    return JSON.stringify([...this.members.values(), [...this.renames].map(([key, changes]) => [key, changes.map((c) => [c.by, c.index, c.value])])]);
   }
   private allNames(id: string): string[] {
     return [this.members.get(id)!.name, ...(this.renames.get(targetKey({ kind: 'member', id })) ?? []).map((c) => c.value)];

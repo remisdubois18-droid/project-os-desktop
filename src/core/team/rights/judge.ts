@@ -69,6 +69,8 @@ export interface RightsFacts {
   value(table: string, key: RowKey, column: string): TeamValue;
   /** La ligne que l'auteur voyait juste avant ce lot, vidée par une suppression définitive venue depuis. « gone » : retirée. `null` : jamais acceptée. */
   seen(table: string, key: RowKey): SeenRow | 'gone' | null;
+  /** Noms de l'équipe pour l'auteur, avec aussi ce qu'en savait le lot qui a créé cette ligne. */
+  namesAt(table: string, key: RowKey): Pick<LotAuthor, 'names' | 'otherNames'>;
   /** Type de naissance d'un élément, gardé après sa suppression définitive. */
   itemType(itemId: string): string | null;
   /**
@@ -366,7 +368,7 @@ class ProjectJudge {
     const name = column ? valueOf(row, column) : null;
     // Une décision posée ou changée sans dire par qui resterait signée de son auteur d'avant.
     if (signs && !isGone(row) && typeof name !== 'string') return true;
-    return typeof name === 'string' && this.author.otherNames.has(memberNameKey(name));
+    return typeof name === 'string' && (row.kind === 'insert' ? this.author : this.facts.namesAt(row.table, row.key)).otherNames.has(memberNameKey(name));
   }
 
   /**
@@ -379,7 +381,8 @@ class ProjectJudge {
     const name = row.kind === 'insert' ? valueOf(row, 'reviewer_name') : this.shownTo(row)?.reviewer_name;
     if (!given || typeof name !== 'string') return false;
     const key = memberNameKey(name);
-    return !this.author.names.has(key) && (this.author.otherNames.has(key) || valueOf(row, 'inscribed') !== 1);
+    const { names, otherNames } = row.kind === 'insert' ? this.author : this.facts.namesAt(row.table, row.key);
+    return !names.has(key) && (otherNames.has(key) || valueOf(row, 'inscribed') !== 1);
   }
 
   /* ---- Ce que demande une ligne */

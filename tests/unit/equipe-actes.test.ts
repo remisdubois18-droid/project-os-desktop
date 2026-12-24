@@ -830,6 +830,15 @@ describe('renommer (D-549)', () => {
     expect(s.state().holdersOf('max', { id: null, personId: null }).map((m) => m.id)).toEqual(['bo', 'eve']);
   });
 
+  it('les autres noms d’une personne ne comptent pas s’ils sont devenus ceux d’une autre', () => {
+    const s = new Story().join('d-ana', 'bo');
+    s.write('d-ana', [nomme('member', 'bo', 'Max'), { kind: 'member-remove', memberId: 'bo', cut: {} }]);
+    expect(s.state().namesOf('Max', ['Maxime'])).toEqual(['bo', 'Max', 'Maxime']);
+    s.write('d-ana', [{ kind: 'member-add', member: { ...member('eve'), name: 'Bo' } }]);
+    expect(s.state().namesOf('Max', ['Bo', 'Maxime'])).toEqual(['Max', 'Maxime']);
+    expect(s.state().namesOf('Dehors', ['Bo', 'D. Dehors'])).toEqual(['D. Dehors']);
+  });
+
   it('le même nom donné par deux administrateurs qui ne se sont pas vus : les deux restent, dans tout ordre d’arrivée', () => {
     const s = new Story().join('d-ana', 'bo', true).join('d-ana', 'cy').join('d-ana', 'dan').sync('d-ana', 'd-bo');
     s.write('d-ana', [nomme('member', 'cy', 'Max')]);

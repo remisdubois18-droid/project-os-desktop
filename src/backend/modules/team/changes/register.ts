@@ -316,7 +316,7 @@ export class Register {
    * création de l'ordinateur dont l'identifiant porte la marque ; sinon de celui qui a partagé (`by`) ; sinon la première acceptée ; sinon la première.
    * Un lot mal formé ne crée rien, ni un lot écarté (`mayBear`).
    */
-  birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen; stamp: string }, mayBear: (ref: OpRef) => boolean, by: string | null): { row: Row; deviceId: string } | null {
+  birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen; stamp: string }, mayBear: (ref: OpRef) => boolean, by: string | null): { row: Row; deviceId: string; seq: number } | null {
     const all = this.db
       .all<{ device_id: string; seq: number; stamp: string; state: OpState; cells: string }>(
         `SELECT r.device_id, r.seq, o.stamp, o.state, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
@@ -328,7 +328,7 @@ export class Register {
       .filter((r) => knewOp(at, { deviceId: r.device_id, seq: r.seq, stamp: r.stamp }) && (r.state === 'accepted' || mayBear({ deviceId: r.device_id, seq: r.seq })));
     const own = keyValues(key).length === 1 ? String(keyValues(key)[0]) : '';
     const first = all.find((r) => isMadeBy(own, r.device_id)) ?? all.find((r) => r.device_id === by) ?? all.find((r) => r.state === 'accepted') ?? all[0];
-    return first ? { row: birthFacts(JSON.parse(first.cells) as TeamCell[]), deviceId: first.device_id } : null;
+    return first ? { row: birthFacts(JSON.parse(first.cells) as TeamCell[]), deviceId: first.device_id, seq: first.seq } : null;
   }
 }
 
