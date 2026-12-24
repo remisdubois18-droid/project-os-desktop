@@ -7,8 +7,7 @@ import { drawPair } from '../../src/backend/modules/team/keys/curves';
 import { deviceIdOf, isSheetId } from '../../src/backend/modules/team/keys/envelope';
 import type { DeviceIdentity } from '../../src/backend/modules/team/keys/identity';
 import { ServerTransport, type ServerDoor } from '../../src/backend/modules/team/transport/server/transport';
-import { serverAddressText, type AccessDevice } from '../../src/core/contracts/team-server';
-import type { TeamSeen } from '../../src/core/contracts/team';
+import { serverAddressText, type AccessDevice, type AccessList } from '../../src/core/contracts/team-server';
 import { Access, SERVER_DIR } from '../../src/team-server/access';
 import { serverCertificate } from '../../src/team-server/certificate';
 import { TeamServer } from '../../src/team-server/server';
@@ -34,7 +33,7 @@ export class ServeurEssai {
     this.pin = tls.pin;
     this.cert = tls.cert;
     this.server = new TeamServer({ store: this.store, access: this.access, tls, origin: null, listenMs: 1_500, now: () => Date.now() + this.avance });
-    if (this.store.isEmpty && (await this.access.code()) === null) await this.access.drawCode();
+    if (this.store.isEmpty && (await this.access.code()) === null) await this.access.drawCode(true);
     this.port = await this.server.listen(this.port, '127.0.0.1');
     return this;
   }
@@ -67,7 +66,7 @@ export class PosteServeur {
   readonly identity: DeviceIdentity;
   readonly memberId: string;
   offre: string | null = null;
-  equipe: { seen: TeamSeen; devices: AccessDevice[] } | null = null;
+  equipe: AccessList | null = null;
   readonly transport: ServerTransport;
 
   constructor(readonly serveur: ServeurEssai, readonly teamId: string, { memberId = randomUUID(), pin = serveur.pin }: { memberId?: string; pin?: string } = {}) {

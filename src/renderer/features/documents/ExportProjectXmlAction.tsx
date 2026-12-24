@@ -7,15 +7,15 @@
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
 import { plural } from '../../components/text';
-import { Button } from '../../components/ui';
-import type { Runner } from '../../components/use-runner';
+import type { MenuEntry } from '../../components/Menu';
+import { whileBusy, type VersionTarget } from './common';
 
 /** Versions pour lesquelles l'action est proposée (un `.xml` qui n'est pas un XML de projet est refusé par le module). */
 export function isPlanningFile(fileName: string): boolean {
   return /\.(mpx|xml)$/i.test(fileName);
 }
 
-export function ExportProjectXmlAction({ documentId, versionId, version, title, runner }: { documentId: string; versionId: string; version: number; title: string; runner: Runner }) {
+export function projectXmlEntry({ documentId, versionId, version, title, runner }: VersionTarget): MenuEntry {
   const { run, busy } = runner;
   const exportTo = async () => {
     const target = await run(() =>
@@ -27,11 +27,13 @@ export function ExportProjectXmlAction({ documentId, versionId, version, title, 
       (r) => `Version ${r.version} exportée en XML de projet (${plural(r.tasks, 'tâche', 'tâches')}, ${plural(r.resources, 'ressource', 'ressources')}${r.replaced ? ', fichier existant remplacé' : ''}) — ${r.path}`,
     );
   };
-  return (
-    <Button size="sm" disabled={busy} onClick={() => void exportTo()} data-export-project-xml={version} title="Fichier XML de projet (MSPDI) écrit par Project OS, lisible par les outils de planification ; ce n’est pas une nouvelle version">
-      Exporter en XML de projet…
-    </Button>
-  );
+  return {
+    key: 'project-xml',
+    label: <span title="Fichier XML de projet (MSPDI) écrit par Project OS, lisible par les outils de planification ; ce n’est pas une nouvelle version">Exporter en XML de projet…</span>,
+    testId: 'document-export-project-xml',
+    onSelect: () => void exportTo(),
+    ...whileBusy(busy),
+  };
 }
 
 /**
@@ -39,7 +41,7 @@ export function ExportProjectXmlAction({ documentId, versionId, version, title, 
  * PDF… », la conversion du fichier par le convertisseur facultatif) : document imprimé par Project OS (impression
  * intégrée, aucun convertisseur), à l'emplacement choisi (fenêtre commune R-41) ; jamais une nouvelle version.
  */
-export function ExportPlanningPdfAction({ documentId, versionId, version, title, runner }: { documentId: string; versionId: string; version: number; title: string; runner: Runner }) {
+export function planningPdfEntry({ documentId, versionId, version, title, runner }: VersionTarget): MenuEntry {
   const { run, busy } = runner;
   const exportTo = async () => {
     const target = await run(() =>
@@ -51,9 +53,11 @@ export function ExportPlanningPdfAction({ documentId, versionId, version, title,
       (r) => `Planning de la version ${r.version} exporté en PDF (${plural(r.tasks, 'tâche', 'tâches')}, ${plural(r.resources, 'ressource', 'ressources')}${r.replaced ? ', fichier existant remplacé' : ''}) — ${r.path}`,
     );
   };
-  return (
-    <Button size="sm" disabled={busy} onClick={() => void exportTo()} data-export-planning-pdf={version} title="Tâches et ressources du planning, imprimées en PDF par Project OS ; ce n’est pas une nouvelle version">
-      Exporter le planning en PDF…
-    </Button>
-  );
+  return {
+    key: 'planning-pdf',
+    label: <span title="Tâches et ressources du planning, imprimées en PDF par Project OS ; ce n’est pas une nouvelle version">Exporter le planning en PDF…</span>,
+    testId: 'document-export-planning-pdf',
+    onSelect: () => void exportTo(),
+    ...whileBusy(busy),
+  };
 }

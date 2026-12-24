@@ -95,11 +95,11 @@ export function CancelSheetDialog({ sheet, colleague, onClose }: { sheet: TeamSh
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="danger" type="submit" form={id} disabled={runner.busy || (asksPassword && password === '')}>
-            Annuler la feuille
-          </Button>
           <Button disabled={runner.busy} onClick={onClose} data-autofocus={asksPassword ? undefined : true}>
             Garder la feuille
+          </Button>
+          <Button variant="danger" type="submit" form={id} disabled={runner.busy || (asksPassword && password === '')}>
+            Annuler la feuille
           </Button>
         </>
       }
