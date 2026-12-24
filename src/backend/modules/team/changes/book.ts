@@ -1098,10 +1098,10 @@ export class TeamBook implements TeamLedger, TeamLog {
       const [signs, signKeys] = [new Map((await transport.signs(signal)).map((sign) => [sign.deviceId, sign.at])), await local(() => new Map(this.membership.state()?.listDevices().map(({ device }) => [device.id, device.signKey])))];
       for (const { id, key } of words) {
         if (left !== null) break;
-        // Signé par celui qu'il nomme, et pas suivi d'un autre signe de lui : personne ne le pose à sa place, ni ne le remet après son retour.
+        // Signé par celui qu'il nomme, et pas suivi d'un autre signe de lui : personne ne le pose à sa place, ni ne le remet après son retour. Sans signe de lui, rien ne le confirme.
         const isTrue = (closed: Uint8Array): boolean => {
           const at = leftAt(openNote(notePlace(teamId, ELSEWHERE, id), key, closed), teamId, id, signKeys.get(id) ?? '');
-          return at !== null && (signs.get(id) ?? '') <= at;
+          return at !== null && (signs.get(id) ?? '~') <= at;
         };
         await ifThere(transport.getBlob({ scope: TEAM, kind: 'file', name: nameOf(id, key) }, signal, isTrue).then((bytes) => void (left = bytes === null ? left : id)));
       }

@@ -314,7 +314,7 @@ describe('équipe assemblée', () => {
     expect(await montre(bo, neuf)).toEqual({ state: 'empty', message: null });
     // Le dossier d'une équipe qui vit, ou marqué depuis un autre ordinateur, reste pris.
     expect(await montre(bo, dossier)).toEqual({ state: 'team', message: null });
-    expect(await montre(ana, neuf)).toEqual({ state: 'team', message: null });
+    expect(await montre(ana, neuf)).toEqual({ state: 'team', message: null, isOther: true });
     await cree();
     expect(await montre(bo, neuf)).toEqual({ state: 'team', message: null });
   }, 60_000);
