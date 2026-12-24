@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import { computeBudget, resolveFinanceConfig } from '../../src/core/finance';
 import { computeBudgetCurve } from '../../src/core/finance/budget-curve';
+import { computeTransfers } from '../../src/core/finance/budget-transfers';
+import { budgetLineTypes, savingLineCandidates } from '../../src/core/changes/report-budget';
 import { simpleMethod as def } from '../../src/core/methods/builtin';
 
 const state = resolveFinanceConfig(def);
@@ -37,6 +39,16 @@ describe('virements', () => {
     expect(s.lines.filter((l) => !l.excluded).map((l) => l.planned)).toEqual([100, 100]);
     expect(s.transfers!.rows.every((t) => t.status === 'invalid')).toBe(true);
     expect(s.alerts.filter((x) => x.message.includes('non compté'))).toHaveLength(4);
+  });
+
+  it('une économie ne reprend jamais plus que le prévu qui reste après les virements', () => {
+    const a = line({ montant_prevu: 10000 });
+    const b = line({ montant_prevu: 100 });
+    const items = [a, b, move(a, b, 8000)];
+    const net = computeTransfers(def, state.config!.budget!, items).net;
+    const setup = { types: budgetLineTypes(def, state) };
+    expect(savingLineCandidates(def, setup, items, 5000, net).map((l) => [l.available, l.canGive])).toEqual([[2000, false], [100, false]]);
+    expect(savingLineCandidates(def, setup, items, 2000, net)[0]!.canGive).toBe(true);
   });
 
   it('retirer plus que le prévu est une alerte', () => {
@@ -75,6 +87,12 @@ describe('courbe des dépenses', () => {
     expect(c.actual).toEqual([100, 100, null, null]);
     expect(c.forecast).toEqual([null, 150, 150, 400]);
     expect(c.undated).toEqual({ planned: 50, committed: 0, actual: 0 });
+  });
+
+  it('une commande datée après ce mois est dite à part, jamais perdue', () => {
+    const c = computeBudgetCurve(budget(line({ montant_prevu: 100, montant_engage: 4000, date_commande: '2027-01-10' })), '2026-12-15')!;
+    expect(c.later).toEqual({ committed: 4000, actual: 0 });
+    expect(c.committed).toEqual([0, null]);
   });
 
   it('rien à dessiner sans date, sur un seul mois, ou avec une date aberrante', () => {

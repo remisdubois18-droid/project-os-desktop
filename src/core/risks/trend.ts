@@ -7,7 +7,7 @@ import type { HistoryEvent, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, stateCategory } from '../domain/method-model';
 import { applyFormulas } from '../domain/expressions';
-import { computeExposure } from './exposure';
+import { expectedCost } from './exposure';
 import type { RaidConfig } from '../raid/config';
 import { computeRiskRegister } from './register';
 
@@ -81,8 +81,7 @@ export function computeRiskTrend({ def, risks, raid, items, events, dates, endOf
         else unrated++;
       }
     }
-    const exposure = computeExposure(def, risks, raid, open);
-    return { date, byLevel, unrated, open: open.length - opportunities, opportunities, expected: exposure.configured ? exposure.after.expected : null };
+    return { date, byLevel, unrated, open: open.length - opportunities, opportunities, expected: expectedCost(def, risks, raid, open) };
   });
   // Un projet récent n'a pas d'histoire : la courbe commence au premier mois où un risque existait.
   const first = points.findIndex((p) => p.open + p.opportunities > 0);

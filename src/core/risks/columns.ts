@@ -37,7 +37,8 @@ export function riskLevelCells(def: MethodDefinition, items: Item[]): Record<str
     if (register.typeKey !== cfg.typeKey) continue;
     for (const r of register.rows) {
       const score = r.score === null ? null : displayValue(SCORE, r.score);
-      if (r.level) out[r.id] = { text: r.level.label, sort: r.score, tone: null, color: r.level.color, detail: `Criticité ${score}` };
+      if (r.opportunity) out[r.id] = { text: 'Opportunité', sort: null, tone: null, color: null, detail: 'Une opportunité n’a pas de niveau de risque.' };
+      else if (r.level) out[r.id] = { text: r.level.label, sort: r.score, tone: null, color: r.level.color, detail: `Criticité ${score}` };
       else if (!r.rated) out[r.id] = { text: 'Non coté', sort: null, tone: null, color: null, detail: 'Probabilité ou impact non renseigné.' };
       else {
         out[r.id] = {

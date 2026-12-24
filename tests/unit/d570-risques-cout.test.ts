@@ -7,7 +7,9 @@ import { resolveChangesConfig } from '../../src/core/changes/config';
 import { resolveDeliverablesConfig, validateDeliverablesConfig } from '../../src/core/deliverables/config';
 import { resolveFinanceConfig, validateFinanceConfig } from '../../src/core/finance/config';
 import { resolveRaidConfig, validateRaidConfig } from '../../src/core/raid/config';
-import { computeExposure, computeRiskRegister, computeRiskTrend, costSpread, itemAsOf, resolveRisksConfig, trendDates, validateRisksConfig } from '../../src/core/risks';
+import { residualOf } from '../../src/core/raid/review';
+import { riskLevelCells } from '../../src/core/risks/columns';
+import { computeExposure, computeRiskRegister, computeRiskTrend, costSpread, expectedCost, itemAsOf, resolveRisksConfig, trendDates, validateRisksConfig } from '../../src/core/risks';
 
 const def = simpleMethod;
 const risks = resolveRisksConfig(def).config!;
@@ -118,6 +120,16 @@ describe('coût probable d’un projet', () => {
     const x = computeExposure(def, risks, raid, [risk({ probabilite: 'rare', impact: 'fort', cout_si_arrive: 8000 })]);
     expect(x.after.p80).toBe(0);
     expect(x.reserve).toBe(800);
+  });
+
+  it('le total est la somme des montants affichés ; une opportunité n’a pas de niveau', () => {
+    const items = [1, 2, 3].map(() => risk({ probabilite: 'rare', impact: 'fort', cout_si_arrive: 10.05 }));
+    const x = computeExposure(def, risks, raid, items);
+    expect(x.before.expected).toBe(Math.round(x.lines.reduce((n, l) => n + l.expected, 0) * 100) / 100);
+    expect(expectedCost(def, risks, raid, items)).toBe(x.after.expected);
+    const chance = risk({ nature: 'opportunite', probabilite: 'quasi_certain', impact: 'critique', probabilite_apres: 'quasi_certain', impact_apres: 'critique' });
+    expect(riskLevelCells(def, [chance])[chance.id]!.text).toBe('Opportunité');
+    expect(residualOf(def, risks, raid.riskReviews![0]!, chance).level).toBeNull();
   });
 
   it('une méthode sans chance chiffrée ne montre rien', () => {

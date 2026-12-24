@@ -208,7 +208,9 @@ function RiskMoneyFields({ def, cfg, base, onChange }: { def: MethodDefinition; 
   const options = (key: string | undefined) => type?.fields.find((x) => x.key === key)?.options ?? [];
   const f = (types: FieldType[]) => fieldsOfType(def, cfg.typeKey, types);
   const id = (k: string) => fid(...base, k);
-  const probabilities = options(cfg.probabilityField);
+  const known = options(cfg.probabilityField);
+  // Une chance réglée pour une option qui n'existe plus reste montrée, pour pouvoir être vidée.
+  const probabilities = [...known, ...Object.keys(cfg.probabilityPercents ?? {}).filter((k) => !known.some((o) => o.key === k)).map((key) => ({ key, label: `${key} (option absente)` }))];
   const setPercent = (key: string, raw: string) => {
     const next = { ...(cfg.probabilityPercents ?? {}) };
     const n = Number(raw.replace(',', '.'));
@@ -416,8 +418,9 @@ function BudgetTransferSettings({ def, budget, onChange }: { def: MethodDefiniti
     const refs = fieldsOfType(def, typeKey, ['reference']);
     return { typeKey, fromField: refs[0]!.key, toField: refs[1]!.key, amountField: fieldsOfType(def, typeKey, ['number'])[0]!.key };
   };
-  const categories = budget.types.flatMap((c) => def.objectTypes.find((x) => x.key === c.typeKey)?.fields.find((x) => x.key === c.categoryField)?.options ?? []);
+  const categories = budget.types.flatMap((c) => [...(def.objectTypes.find((x) => x.key === c.typeKey)?.fields.find((x) => x.key === c.categoryField)?.options ?? [])]);
   const reserve = budget.reserveCategories ?? [];
+  categories.push(...reserve.filter((k) => !categories.some((o) => o.key === k)).map((key) => ({ key, label: `${key} (option absente)` })));
   if (usable.length === 0 && categories.length === 0) return null;
   return (
     <details className="studio-more" id={fid(...base, 'transfers')}>

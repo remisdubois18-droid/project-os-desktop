@@ -2,6 +2,7 @@
  * Virements entre lignes, réserve et courbe des dépenses de l'onglet « Budget » (D-571, UC-18). Calculs : `computeTransfers`,
  * `computeBudget` et `computeBudgetCurve` (noyau) ; un virement se valide par son statut.
  */
+import { useMemo } from 'react';
 import type { BudgetSummary, BudgetTransferStatus } from '../../../core/contracts/api/finance';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { computeBudgetCurve, type BudgetCurve } from '../../../core/finance/budget-curve';
@@ -96,13 +97,14 @@ export function reserveSentence(summary: BudgetSummary, advised: number | null):
 
 export function BudgetReserveLine({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSummary }) {
   const def = ctx.method.definition;
-  const exposure = computeExposure(def, resolveRisksConfig(def).config, resolveRaidConfig(def).config, ctx.items);
-  const s = reserveSentence(summary, exposure.lines.length > 0 ? exposure.reserve : null);
+  const followed = !!summary.reserve;
+  const exposure = useMemo(() => (followed ? computeExposure(def, resolveRisksConfig(def).config, resolveRaidConfig(def).config, ctx.items) : null), [followed, def, ctx.items]);
+  const s = reserveSentence(summary, exposure?.lines.length ? exposure.reserve : null);
   if (!s) return null;
   return (
     <p className={s.short ? 'finance-reserve text-warning' : 'finance-reserve'} data-finance="reserve">
       {s.text}{' '}
-      {exposure.lines.length > 0 && (
+      {!!exposure?.lines.length && (
         <button type="button" className="link-button" onClick={() => ctx.showTab('raid')}>
           Voir les risques
         </button>
@@ -134,12 +136,17 @@ export function BudgetCurveChart({ summary, today }: { summary: BudgetSummary; t
   const curve = computeBudgetCurve(summary, today);
   if (!curve) return null;
   const undated = summary.measures.filter((m) => m.available && curve.undated[m.key] !== 0);
+  const label = (k: 'committed' | 'actual') => summary.measures.find((m) => m.key === k)!.label.toLowerCase();
+  const later = (['committed', 'actual'] as const).filter((k) => curve.later[k] !== 0);
   return (
     <section className="finance-block" aria-labelledby="finance-curve-title" data-finance="courbe">
       <h2 id="finance-curve-title">Dépenses cumulées, mois par mois</h2>
       <Chart model={budgetCurveModel(curve, summary)} name="budget-mois" height={300} />
       {undated.length > 0 && (
-        <p className="small muted">Sans date, donc absents de la courbe : {undated.map((m) => `${m.label.toLowerCase()} ${formatMoney(curve.undated[m.key])} ${summary.currency}`).join(', ')}.</p>
+        <p className="small muted">Sans date, donc absents de leur courbe : {undated.map((m) => `${m.label.toLowerCase()} ${formatMoney(curve.undated[m.key])} ${summary.currency}`).join(', ')}.</p>
+      )}
+      {later.length > 0 && (
+        <p className="small muted">Datés après ce mois, dessinés le moment venu : {later.map((k) => `${label(k)} ${formatMoney(curve.later[k])} ${summary.currency}`).join(', ')}.</p>
       )}
       <HowComputed testId="finance-curve-how">
         Chaque montant est placé au mois de sa date : paiement prévu, commande, paiement. Les dépenses à venir ajoutent au payé ce qui reste jusqu’au coût final estimé.

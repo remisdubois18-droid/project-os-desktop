@@ -17,7 +17,7 @@ import { amountOf, isOpportunity } from './register';
 /** Part des cas couverte par la réserve conseillée. */
 export const RESERVE_CONFIDENCE = 0.8;
 /** Au-delà, les montants possibles sont regroupés par pas égaux : l'écart reste sous un vingt-millième de l'étendue par risque. */
-const MAX_POINTS = 20_000;
+const MAX_POINTS = 6_000;
 
 export interface ExposureLine {
   id: string;
@@ -134,8 +134,13 @@ const percentOf = (cfg: RiskTypeConfig, item: Item, field: string): number | nul
   return p ?? null;
 };
 
-/** Coût probable des risques ouverts (à faire ou en cours) de tous les types réglés par la méthode. */
-export function computeExposure(def: MethodDefinition, risks: RisksConfig | null, raid: RaidConfig | null, items: readonly Item[]): RiskExposure {
+type Exposed = Pick<RiskExposure, 'configured' | 'lines' | 'expectedDelay' | 'missing'>;
+
+/** Somme des montants tels qu'ils sont affichés : le total d'un tableau est celui de ses lignes (RCD-16). */
+const sumOf = (lines: readonly ExposureLine[], key: 'expected' | 'expectedAfter') => roundAmount(lines.reduce((n, l) => n + l[key], 0));
+
+/** Une ligne par risque ouvert et chiffré, sans la répartition du total. */
+function exposed(def: MethodDefinition, risks: RisksConfig | null, raid: RaidConfig | null, items: readonly Item[]): Exposed {
   const types = new Map((risks?.types ?? []).filter((t) => t.costField && t.probabilityPercents && findType(def, t.typeKey)).map((t) => [t.typeKey, t]));
   const lines: ExposureLine[] = [];
   const missing: RiskExposure['missing'] = [];
@@ -181,16 +186,26 @@ export function computeExposure(def: MethodDefinition, risks: RisksConfig | null
     });
   }
   lines.sort((a, b) => Math.abs(b.expectedAfter) - Math.abs(a.expectedAfter) || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+  return { configured: types.size > 0, lines, expectedDelay: delay === null ? null : Math.round(delay * 10) / 10, missing };
+}
+
+/** Coût probable après traitement seul (évolution mois par mois) ; `null` : la méthode ne le suit pas. */
+export function expectedCost(def: MethodDefinition, risks: RisksConfig | null, raid: RaidConfig | null, items: readonly Item[]): number | null {
+  const x = exposed(def, risks, raid, items);
+  return x.configured ? sumOf(x.lines, 'expectedAfter') : null;
+}
+
+/** Coût probable des risques ouverts (à faire ou en cours) de tous les types réglés par la méthode. */
+export function computeExposure(def: MethodDefinition, risks: RisksConfig | null, raid: RaidConfig | null, items: readonly Item[]): RiskExposure {
+  const x = exposed(def, risks, raid, items);
+  const { lines } = x;
   const spread = (percent: 'percent' | 'percentAfter', cost: 'cost' | 'costAfter') => costSpread(lines.map((l) => ({ percent: l[percent], amount: l.opportunity ? -l[cost] : l[cost] })));
-  const after = spread('percentAfter', 'costAfter');
+  const after = { ...spread('percentAfter', 'costAfter'), expected: sumOf(lines, 'expectedAfter') };
   return {
-    configured: types.size > 0,
-    lines,
-    before: spread('percent', 'cost'),
+    ...x,
+    before: { ...spread('percent', 'cost'), expected: sumOf(lines, 'expected') },
     after,
     // Peu de risques, tous improbables : le montant suffisant 8 fois sur 10 peut être nul ; jamais moins que la moyenne.
     reserve: Math.max(0, after.p80, after.expected),
-    expectedDelay: delay === null ? null : Math.round(delay * 10) / 10,
-    missing,
   };
 }

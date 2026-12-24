@@ -76,6 +76,9 @@ function dateOf(fields: FieldValues, key: string | undefined): string | null {
   return isIsoDate(v) ? v : null;
 }
 
+/** Niveau écrit d'un risque dans un document : une opportunité n'a pas de niveau. */
+export const riskLevelText = (row: Pick<RiskRow, 'opportunity' | 'level'>): string => (row.opportunity ? 'Opportunité' : (row.level?.label ?? 'Non coté'));
+
 /**
  * D-570 : la même matrice, chaque risque dans la case où il serait après traitement (`placed`, options de probabilité et d'impact) ;
  * un risque sans « après » saisi garde sa case.
