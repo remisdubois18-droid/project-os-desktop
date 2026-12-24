@@ -15,7 +15,7 @@ export const FLOW_CAP = 100;
 
 /**
  * Une validation ou une décision appartient à une personne (CLAUDE.md) : pour ces sortes d'élément, un automatisme ne change ni le statut ni
- * une valeur. Il peut dater, désigner un responsable, commenter, rappeler, créer un élément.
+ * un champ. Il peut commenter, rappeler, créer un élément.
  */
 const DECIDED_BY_PEOPLE: ReadonlySet<string> = new Set(['meeting', 'decision', 'change', 'document', 'deliverable', 'milestone']);
 export const decidedByPeople = (type: ObjectTypeDef): boolean => type.traits.some((t) => DECIDED_BY_PEOPLE.has(t));
@@ -24,6 +24,8 @@ export const creatableTypes = (def: MethodDefinition): ObjectTypeDef[] => def.ob
 
 const editable = (f: FieldDef): boolean => !f.formula;
 export const watchableFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter(editable);
+/** Champs suivis : un texte long s'enregistre à chaque pause de frappe, il réveillerait plusieurs fois. */
+export const triggerFields = (t: ObjectTypeDef): FieldDef[] => watchableFields(t).filter((f) => f.type !== 'longtext');
 export const personFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && f.type === 'person');
 export const dateFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && f.type === 'date');
 /** Champs comparés ou remplis avec une valeur fixe. */
@@ -36,7 +38,7 @@ export const hasDue = (t: ObjectTypeDef): boolean => !!(roleField(t, 'due') ?? r
 
 const GONE_STATE = 'Un statut choisi n’existe pas pour ce type d’élément.';
 const GONE_FIELD = 'Un champ choisi n’existe pas pour ce type d’élément, ou ne se remplit pas ainsi.';
-export const BY_HAND = 'Le statut et les valeurs de ce type d’élément se changent à la main : une validation appartient à une personne.';
+export const BY_HAND = 'Le statut et les champs de ce type d’élément se changent à la main : une validation appartient à une personne.';
 const NO_DUE = 'Ce type d’élément n’a pas d’échéance.';
 
 /** Pourquoi cet automatisme ne peut pas agir avec cette méthode, sinon `null`. */
@@ -53,7 +55,7 @@ export function flowProblem(spec: FlowSpec, def: MethodDefinition): string | nul
 
   const { when } = spec;
   if (when.kind === 'state' && (when.to === null ? !workflow : state(when.to))) return GONE_STATE;
-  if (when.kind === 'field' && among(watchableFields(type), when.field)) return GONE_FIELD;
+  if (when.kind === 'field' && among(triggerFields(type), when.field)) return GONE_FIELD;
   if (when.kind === 'due' && !hasDue(type)) return NO_DUE;
 
   for (const c of spec.only) {
@@ -78,9 +80,9 @@ function actionProblem(a: FlowAction, def: MethodDefinition, type: ObjectTypeDef
       return !f || !editable(f) ? GONE_FIELD : f.required ? `Le champ « ${f.label} » est obligatoire : il ne se vide pas.` : null;
     }
     case 'person':
-      return on.among(personFields(type), a.field);
+      return decidedByPeople(type) ? BY_HAND : on.among(personFields(type), a.field);
     case 'date':
-      return on.among(dateFields(type), a.field);
+      return decidedByPeople(type) ? BY_HAND : on.among(dateFields(type), a.field);
     case 'create': {
       const made = creatableTypes(def).find((t) => t.key === a.typeKey);
       if (!made) return 'Le type d’élément à créer n’existe pas dans la méthode du projet, ou se crée par son propre écran.';
@@ -108,12 +110,12 @@ export const isClosed = (def: MethodDefinition, item: Pick<Item, 'typeKey' | 'st
 };
 
 /**
- * Vrai si l'automatisme d'échéance doit agir : le jour visé est venu. Jour manqué, application fermée : il agit à l'ouverture suivante. Il
- * n'agit pas sur ce qui était déjà passé quand il a été réglé (`since`), sauf une échéance encore à venir.
+ * Vrai si l'automatisme d'échéance doit agir : le jour visé est venu. Jour manqué, application fermée : il agit à l'ouverture suivante.
+ * « Avant l'échéance » n'a plus de sens une fois l'échéance passée. Le jour même ou après, rien de ce qui était déjà passé à `since`.
  */
 export function dueReached(days: number, due: string, today: string, since: string): boolean {
   const day = addDays(due, days);
-  return day <= today && (day >= since || (days <= 0 && due >= today));
+  return day <= today && (days < 0 ? due >= today : day >= since);
 }
 
 /** `{titre}` et `{référence}` d'un texte, remplacés par ceux de l'élément. */
@@ -188,7 +190,7 @@ export interface FlowRecipe {
 /** Modèles que la méthode du projet permet, pour son premier type à suivre (action, sinon le premier à statuts). */
 export function flowRecipes(def: MethodDefinition): FlowRecipe[] {
   const type = def.objectTypes.find((t) => t.traits.includes('action')) ?? def.objectTypes.find((t) => findWorkflow(def, t.key) && !decidedByPeople(t));
-  if (!type) return [];
+  if (!type || decidedByPeople(type)) return [];
   const states = findWorkflow(def, type.key)?.states ?? [];
   const done = states.find((s) => s.category === 'done');
   const due = roleField(type, 'due');

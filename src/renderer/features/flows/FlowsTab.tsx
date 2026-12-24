@@ -40,12 +40,13 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   const page = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [allRuns, setAllRuns] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Jamais de bouton désactivé pendant l'attente : il perdrait le focus du clavier. Un second geste est ignoré.
+  const busy = useRef(false);
   const q = useQuery<FlowsState>(() => call('flow.list', { projectId }), [projectId], (notices) => notices.some((n) => n.projectId === projectId || n.entityId === projectId));
 
   /** Rend la raison d'un refus, ou `null`. */
   const attempt = async (run: () => Promise<unknown>): Promise<string | null> => {
-    setBusy(true);
+    busy.current = true;
     try {
       await run();
       q.reload();
@@ -53,10 +54,11 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
     } catch (e) {
       return toApiError(e).message;
     } finally {
-      setBusy(false);
+      busy.current = false;
     }
   };
   const act = async (run: () => Promise<unknown>, refusedTitle: string): Promise<boolean> => {
+    if (busy.current) return false;
     const refused = await attempt(run);
     if (refused) toast.error(refusedTitle, [refused]);
     return refused === null;
@@ -66,9 +68,8 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
     if (!(await act(() => call('flow.remove', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être supprimé.'))) return;
     // Sa ligne disparaît avec son bouton : le focus va au bouton de création.
     page.current?.querySelector<HTMLElement>('[data-flow-new]')?.focus();
-    const { spec } = f;
-    const undo = () => void act(() => call('flow.save', { projectId, name: f.name, spec: spec!, enabled: f.enabled }), 'L’automatisme n’a pas pu être remis.');
-    toast.success('Automatisme supprimé', spec ? { actions: [{ label: 'Annuler', run: undo }] } : undefined);
+    const undo = () => void act(() => call('flow.restore', { projectId, id: f.id }), 'L’automatisme n’a pas pu être remis.');
+    toast.success('Automatisme supprimé', { actions: [{ label: 'Annuler', run: undo }] });
   };
 
   const state = q.data;
@@ -89,7 +90,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
           {writable && (
             <div className="flows-commands">
               {state.flows.length > 0 && (
-                <Button disabled={busy} onClick={() => void act(() => call('automation.setPaused', { projectId, paused: !state.paused }), 'La pause n’a pas pu être changée.')}>
+                <Button onClick={() => void act(() => call('automation.setPaused', { projectId, paused: !state.paused }), 'La pause n’a pas pu être changée.')}>
                   {state.paused ? 'Reprendre' : 'Tout mettre en pause'}
                 </Button>
               )}
@@ -117,7 +118,6 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                 flow={f}
                 def={def}
                 writable={writable}
-                busy={busy}
                 onToggle={() => void act(() => call('flow.setEnabled', { projectId, id: f.id, rev: f.rev, enabled: !f.enabled }), 'L’automatisme n’a pas pu être changé.')}
                 onEdit={() => f.spec && setEditing({ flow: f, start: { name: f.name, spec: f.spec } })}
                 onRemove={() => void remove(f)}
@@ -182,12 +182,12 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   );
 }
 
-function FlowLine({ flow: f, def, writable, busy, onToggle, onEdit, onRemove }: { flow: FlowRecord; def: MethodDefinition; writable: boolean; busy: boolean; onToggle(): void; onEdit(): void; onRemove(): void }) {
+function FlowLine({ flow: f, def, writable, onToggle, onEdit, onRemove }: { flow: FlowRecord; def: MethodDefinition; writable: boolean; onToggle(): void; onEdit(): void; onRemove(): void }) {
   const said = f.spec && flowSentence(f.spec, def);
   const name = f.name || (said ? `Quand ${said.when}` : 'Automatisme illisible');
   return (
     <li className={f.enabled ? 'flow-row' : 'flow-row is-off'} data-flow={f.id}>
-      <input type="checkbox" role="switch" className="flow-switch" checked={f.enabled} disabled={!writable || busy} aria-label={`Actif : ${name}`} onChange={onToggle} />
+      <input type="checkbox" role="switch" className="flow-switch" checked={f.enabled} disabled={!writable} aria-label={`Actif : ${name}`} onChange={onToggle} />
       <div className="flow-body">
         {f.name && <strong>{f.name}</strong>}
         {said && (
@@ -209,7 +209,7 @@ function FlowLine({ flow: f, def, writable, busy, onToggle, onEdit, onRemove }: 
               Modifier
             </Button>
           )}
-          <Button size="sm" variant="ghost" disabled={busy} aria-label={`Supprimer : ${name}`} onClick={onRemove}>
+          <Button size="sm" variant="ghost" aria-label={`Supprimer : ${name}`} onClick={onRemove}>
             Supprimer
           </Button>
         </div>

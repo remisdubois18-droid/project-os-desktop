@@ -465,7 +465,7 @@ const INTEGRATED: Record<string, string> = {
   // Chantier `accord-envoi` : empreinte du contenu d'un envoi, sans l'heure de son aperçu ; colonnes ajoutées, aucune lecture.
   'connectors.0014_envoi_contenu': '31d99935bc0458ac6df3fc5aedf4c95ed0a3c58ea3c5121127429ed6a3ecde47',
   // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.
-  'flows.0001_init': '691f0c17fccb8c16271be9d1edbda8eef9cb5a11cda2a02d8a1bb2846d734ba4',
+  'flows.0001_init': '1a54969d1abf043f46aa50e03220314407f782001969709ab2be21c56294c4c4',
   // Rappels posés par la personne (D-602) : table nouvelle, aucune lecture.
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
 };

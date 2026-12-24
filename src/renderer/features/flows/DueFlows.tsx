@@ -18,12 +18,16 @@ export function DueFlows() {
     let live = true;
     let told = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    const failed = (title: string, line: string) => {
+      if (!live || told) return;
+      told = true; // dit une fois, pas tous les quarts d'heure
+      tell.current.error(title, [line]);
+    };
     const check = () =>
-      void call('flow.runDue', {}).catch((e: unknown) => {
-        if (!live || told) return;
-        told = true; // dit une fois, pas tous les quarts d'heure
-        tell.current.error('Les automatismes liés aux échéances n’ont pas pu être vérifiés.', [toApiError(e).message]);
-      });
+      void call('flow.runDue', {}).then(
+        (r) => r.failed > 0 && failed('Un automatisme n’a pas pu agir.', 'La raison est dans la rubrique « Automatismes » de son projet.'),
+        (e: unknown) => failed('Les automatismes liés aux échéances n’ont pas pu être vérifiés.', toApiError(e).message),
+      );
     check();
     const off = onAppEvent('data.changed', (notices) => {
       if (!notices.some((n) => n.entityKind === 'flow')) return;

@@ -45,8 +45,8 @@ export class RemindersService {
     return rows.map((r) => this.view(r)).sort((a, b) => (a.at ?? '9').localeCompare(b.at ?? '9') || a.id.localeCompare(b.id));
   }
 
-  create(p: ApiParsedParams<'reminder.create'>): PersonalReminder {
-    return this.s.tx(() => this.dated(this.insert(p)));
+  create(p: ApiParsedParams<'reminder.create'>, max = REMINDERS_MAX): PersonalReminder {
+    return this.s.tx(() => this.dated(this.insert(p, max)));
   }
 
   restore({ notified, ...p }: ApiParsedParams<'reminder.restore'>): PersonalReminder {
@@ -57,12 +57,12 @@ export class RemindersService {
     });
   }
 
-  private insert(p: ApiParsedParams<'reminder.create'>): PersonalReminder {
+  private insert(p: ApiParsedParams<'reminder.create'>, max = REMINDERS_MAX): PersonalReminder {
     if (p.itemId === null && p.note === '') throw new PosError('VALIDATION', 'Écrivez ce qu’il faut vous rappeler.');
     if (p.itemId === null && p.when.kind === 'due') throw new PosError('VALIDATION', 'Un rappel lié à une échéance demande un élément.');
     const item = p.itemId === null ? null : this.s.db.get<{ project_id: string }>('SELECT i.project_id FROM items i JOIN projects x ON x.id = i.project_id WHERE i.id = ? AND i.deleted_at IS NULL AND x.deleted_at IS NULL', p.itemId);
     if (item === undefined) throw new PosError('NOT_FOUND', 'Cet élément n’existe plus.');
-    if (this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM personal_reminders r LEFT JOIN items i ON i.id = r.item_id LEFT JOIN projects p ON p.id = r.project_id WHERE ${LIVE}`)!.n >= REMINDERS_MAX) throw new PosError('VALIDATION', `${REMINDERS_MAX} rappels en attente au plus : retirez-en un.`);
+    if (this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM personal_reminders r LEFT JOIN items i ON i.id = r.item_id LEFT JOIN projects p ON p.id = r.project_id WHERE ${LIVE}`)!.n >= max) throw new PosError('VALIDATION', `${max} rappels en attente au plus : retirez-en un.`);
     const id = newId();
     const now = this.s.now();
     const w = columns(p.when);

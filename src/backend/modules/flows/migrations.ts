@@ -8,7 +8,7 @@ export const flowsMigrations: Migration[] = [
     up(db) {
       db.exec(`
         -- Un automatisme : spec est une forme fermée (contracts/api/flows.ts), relue de façon tolérante. since : jour depuis lequel il compte
-        -- les échéances ; remis au jour du réglage quand son déclencheur change.
+        -- les échéances ; remis au jour du réglage quand son déclencheur change. removed_at : supprimé, encore récupérable.
         CREATE TABLE flows (
           id TEXT PRIMARY KEY,
           project_id TEXT NOT NULL REFERENCES projects (id),
@@ -21,7 +21,8 @@ export const flowsMigrations: Migration[] = [
           created_at TEXT NOT NULL,
           created_by TEXT NOT NULL,
           updated_at TEXT NOT NULL,
-          updated_by TEXT NOT NULL
+          updated_by TEXT NOT NULL,
+          removed_at TEXT
         );
         CREATE INDEX flows_project ON flows (project_id, position);
         -- Une exécution. flow : l'automatisme a pu être supprimé depuis ; flow_name reste lisible.

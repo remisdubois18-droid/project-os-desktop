@@ -2,7 +2,7 @@
 import { FlowSpecSchema, type FlowAction, type FlowCondition, type FlowSpec, type FlowTrigger } from '../../../core/contracts/api/flows';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { creatableTypes, dateFields, decidedByPeople, flowProblem, hasDue, personFields, valueFields, watchableFields } from '../../../core/domain/flows';
+import { creatableTypes, dateFields, decidedByPeople, flowProblem, hasDue, personFields, triggerFields, valueFields, watchableFields } from '../../../core/domain/flows';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 
 export interface Choice<K extends string> {
@@ -19,7 +19,7 @@ export function triggerChoices(def: MethodDefinition, type: ObjectTypeDef): Choi
   return [
     { kind: 'created', label: 'il est créé' },
     ...(flow ? [{ kind: 'state' as const, label: 'son statut change' }] : []),
-    ...(watchableFields(type).length > 0 ? [{ kind: 'field' as const, label: 'un de ses champs change' }] : []),
+    ...(triggerFields(type).length > 0 ? [{ kind: 'field' as const, label: 'un de ses champs change' }] : []),
     ...(hasDue(type) ? [{ kind: 'due' as const, label: 'son échéance approche ou est passée' }] : []),
     { kind: 'children', label: 'tous ses sous-éléments sont terminés' },
   ];
@@ -39,8 +39,8 @@ export function actionChoices(def: MethodDefinition, type: ObjectTypeDef): Choic
   return [
     { kind: 'remind', label: 'me prévenir' },
     ...(free && statesOf(def, type.key).length > 0 ? [{ kind: 'state' as const, label: 'changer son statut' }] : []),
-    ...(personFields(type).length > 0 ? [{ kind: 'person' as const, label: 'désigner une personne' }] : []),
-    ...(dateFields(type).length > 0 ? [{ kind: 'date' as const, label: 'fixer une date' }] : []),
+    ...(free && personFields(type).length > 0 ? [{ kind: 'person' as const, label: 'désigner une personne' }] : []),
+    ...(free && dateFields(type).length > 0 ? [{ kind: 'date' as const, label: 'fixer une date' }] : []),
     ...(free && valueFields(type).length > 0 ? [{ kind: 'value' as const, label: 'remplir un champ' }] : []),
     { kind: 'comment', label: 'écrire un commentaire' },
     ...(creatableTypes(def).length > 0 ? [{ kind: 'create' as const, label: 'créer un élément' }] : []),

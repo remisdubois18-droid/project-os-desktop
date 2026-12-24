@@ -240,6 +240,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'flows.enabled': 'Automatisme activé',
   'flows.disabled': 'Automatisme désactivé',
   'flows.removed': 'Automatisme supprimé',
+  'flows.restored': 'Automatisme remis',
   'flows.fired': 'Un automatisme a agi',
   'flows.failed': 'Un automatisme n’a pas pu agir',
   'automation.button_added': 'Bouton ajouté',

@@ -19,6 +19,7 @@ function createFlowHandlers(ctx: ModuleContext): Handlers<keyof FlowsApi & strin
     'flow.save': (p) => svc().save(p),
     'flow.setEnabled': (p) => svc().setEnabled(p),
     'flow.remove': (p) => svc().remove(p),
+    'flow.restore': (p) => svc().restore(p),
     'flow.runDue': () => svc().runDue(),
   };
 }

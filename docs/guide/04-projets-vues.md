@@ -1784,7 +1784,7 @@ Ouvrez un projet, puis **Fiche projet** et **Automatismes**. Cliquez sur un **mo
    écrire un commentaire ou créer un élément.
 
 L’interrupteur de chaque ligne l’arrête ou le relance. **Tout mettre en pause** arrête tous les automatismes du projet, y compris ceux
-du Kanban. **Ce qui s’est passé** montre les dernières fois où ils ont agi, avec la raison quand rien n’a pu être fait.
+du Kanban ; à la reprise, les échéances passées pendant la pause sont traitées. **Ce qui s’est passé** montre les dernières fois où ils ont agi, avec la raison quand rien n’a pu être fait.
 
 À savoir :
 
@@ -1793,7 +1793,10 @@ du Kanban. **Ce qui s’est passé** montre les dernières fois où ils ont agi,
   demande de changement ne changent jamais tout seuls.
 - Les échéances sont vérifiées à l’ouverture, puis tous les quarts d’heure. Si Project OS était fermé, elles le sont à l’ouverture
   suivante.
-- Un import ne déclenche aucun automatisme.
+- « Avant l’échéance » n’agit plus une fois la date passée. Rien n’est rattrapé pour ce qui était déjà en retard.
+- Un import ne déclenche rien sur le moment. Les échéances à venir des éléments importés comptent ensuite.
+- Un champ de texte long ne déclenche rien : il s’enregistre pendant que vous écrivez.
+- Les automatismes ne suivent pas la copie d’un projet. Ils suivent son fichier.
 - Les cartes d’un Kanban sans statut gardent leurs propres règles : voir « Règles automatiques ».
 
 ### Pour vous

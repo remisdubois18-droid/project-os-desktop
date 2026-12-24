@@ -13,6 +13,8 @@ export type ReminderWhen =
 export const REMINDER_NOTE_MAX = 200;
 export const REMINDER_DAYS_BEFORE_MAX = 60;
 export const REMINDERS_MAX = 500;
+/** Au-delà, un automatisme n'en pose plus : le reste est gardé pour la personne (D-603). */
+export const AUTO_REMINDERS_MAX = 400;
 
 /** Date et heure du poste → instant ISO ; `null` si elles ne forment pas une date réelle. */
 export function localInstant(day: string, time: string): string | null {
