@@ -45,11 +45,11 @@ on:
         default: ''
         type: string
       e2e_parts:
-        description: Parts des parcours d'écran Windows (une tâche par part ; une seule part dépasse 2 h depuis la version 2) ; « equipe » = seulement la recette de l'équipe sur un partage réseau (portée installateur)
+        description: Parts des parcours d'écran Windows (une tâche par part ; une seule part dépasse 2 h depuis la version 2) ; « equipe » = seulement la recette de l'équipe sur un partage réseau, « mise-a-jour » = seulement le passage de la version principale à celle-ci (portée installateur)
         required: false
         default: '4'
         type: choice
-        options: ['1', '2', '3', '4', '5', '6', '7', '8', 'equipe']
+        options: ['1', '2', '3', '4', '5', '6', '7', '8', 'equipe', 'mise-a-jour']
       e2e_files:
         description: Parcours ciblés, fichiers tests/e2e/….spec.ts séparés par une espace (une seule part) ; vide = tous
         required: false
@@ -62,7 +62,7 @@ permissions:
 concurrency:
   # Une seule recette complète à la fois par étendue ; une recette ciblée (quelques fichiers, une machine) n'attend pas la
   # fin d'une recette complète (échéance de la version 2, 24/12/2026).
-  group: recette-windows-${{ inputs.scope || 'demande' }}-${{ (inputs.vitest_files || inputs.e2e_files || inputs.e2e_parts == 'equipe') && 'ciblee' || 'complete' }}
+  group: recette-windows-${{ inputs.scope || 'demande' }}-${{ (inputs.vitest_files || inputs.e2e_files || inputs.e2e_parts == 'equipe' || inputs.e2e_parts == 'mise-a-jour') && 'ciblee' || 'complete' }}
   cancel-in-progress: false
 
 env:
@@ -118,9 +118,10 @@ jobs:
           # Parcours d'écran (version 2) : une part et tous les fichiers, sauf lancement manuel qui en décide autrement.
           e2e_nb_parts=1
           e2e_files=
-          # Recette de l'équipe à trois applications installées, sur un vrai partage réseau (portée installateur) : une machine de plus
-          # au lancement manuel, ou elle seule (« equipe »).
-          equipe=non
+          # Recettes à part (portée installateur) : l'équipe à trois applications installées, sur un vrai partage réseau (« equipe »), et le
+          # passage de la version principale à celle-ci (« mise-a-jour ») : une machine de plus chacune au lancement manuel, ou l'une seule.
+          a_part='[]'
+          seule=non
           if [ "$EVENT" = "workflow_dispatch" ]; then
             autorise="$IN_AUTH"; etendue="$IN_SCOPE"
             [ "$IN_SHA" = "$REF_SHA" ] || autorise=false
@@ -136,16 +137,16 @@ jobs:
             # Parcours d'écran : même règle que pour Vitest (4 parts par défaut, une seule quand des fichiers sont nommés ; un nom
             # hors du motif refuse toute la demande et n'est pas recopié dans les sorties).
             case "${IN_E2E_PARTS:-4}" in
-              [1-8]) e2e_nb_parts="${IN_E2E_PARTS:-4}"; equipe=aussi ;;
-              equipe)
-                equipe=seule
-                if [ "$IN_SCOPE" != "installateur" ] || [ -n "${IN_E2E_FILES:-}" ]; then echo "demande refusée : la recette de l'équipe se joue avec la portée installateur, sans e2e_files"; autorise=false; fi
+              [1-8]) e2e_nb_parts="${IN_E2E_PARTS:-4}"; a_part='["equipe","mise-a-jour"]' ;;
+              equipe|mise-a-jour)
+                a_part="[\"$IN_E2E_PARTS\"]"; seule=oui
+                if [ "$IN_SCOPE" != "installateur" ] || [ -n "${IN_E2E_FILES:-}" ]; then echo "demande refusée : la recette de l'équipe et celle de la mise à jour se jouent avec la portée installateur, sans e2e_files"; autorise=false; fi
                 ;;
-              *) echo "demande refusée : e2e_parts doit être un nombre entier de 1 à 8, ou equipe"; autorise=false ;;
+              *) echo "demande refusée : e2e_parts doit être un nombre entier de 1 à 8, equipe ou mise-a-jour"; autorise=false ;;
             esac
             parcours=$(jq -cn --arg f "${IN_E2E_FILES:-}" '$f | split(" ") | map(select(. != ""))')
             if [ "$parcours" != '[]' ]; then
-              e2e_nb_parts=1; equipe=non
+              e2e_nb_parts=1; a_part='[]'; seule=non
               if [ "$(jq -r 'all(test("\\Atests/e2e/[A-Za-z0-9._-]+[.]spec[.]ts\\z"))' <<< "$parcours")" = "true" ]; then
                 e2e_files=$(jq -r 'join(" ")' <<< "$parcours")
               else
@@ -203,11 +204,7 @@ jobs:
           case "$nb_parts" in [1-8]) ;; *) autorise=false; nb_parts=1 ;; esac
           parts=$(jq -cn --argjson n "$nb_parts" '[range(1; $n + 1)]')
           e2e_parts=$(jq -cn --argjson n "$e2e_nb_parts" '[range(1; $n + 1)]')
-          case "$equipe" in
-            aussi) installateur_parts=$(jq -c '. + ["equipe"]' <<< "$e2e_parts") ;;
-            seule) installateur_parts='["equipe"]' ;;
-            *) installateur_parts="$e2e_parts" ;;
-          esac
+          if [ "$seule" = oui ]; then installateur_parts="$a_part"; else installateur_parts=$(jq -c --argjson p "$a_part" '. + $p' <<< "$e2e_parts"); fi
           echo "autorise=$autorise" >> "$GITHUB_OUTPUT"
           echo "etendue=$etendue" >> "$GITHUB_OUTPUT"
           echo "vitest_files=${vitest_files:-}" >> "$GITHUB_OUTPUT"
@@ -937,7 +934,7 @@ jobs:
           Write-Host ("[recette] écran : {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
       - name: End-to-end journeys on the installed application
         id: parcours
-        if: ${{ matrix.part != 'equipe' }}
+        if: ${{ matrix.part != 'equipe' && matrix.part != 'mise-a-jour' }}
         # D-226 : même arrêt propre à 140 min que sur les sources (--global-timeout), sous le plafond de 150 min.
         # D-227 : passe principale SANS LibreOffice, comme sur les sources : l'application installée ignore
         # PROJECT_OS_CONVERTER ; les parcours « sans LibreOffice » ne peuvent voir son absence qu'ici.
@@ -974,6 +971,73 @@ jobs:
           $code = $LASTEXITCODE
           Write-Host "[recette] equipe exit=$code"
           if ($code -eq 0 -and -not (Select-String -LiteralPath $log -Pattern '^\s*1 passed' -Quiet)) { throw 'EQUIPE_NON_JOUEE' }
+          exit $code
+      - name: Last commit of the main version, without persisted credentials
+        if: ${{ matrix.part == 'mise-a-jour' }}
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          # Dossier ignoré du dépôt (.gitignore).
+          path: .tmp/version-principale
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+          lfs: false
+      - name: Recette package of the main version (never uploaded)
+        if: ${{ matrix.part == 'mise-a-jour' }}
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          $principale = Join-Path (Get-Location) '.tmp/version-principale'
+          # Les deux versions peuvent porter le même numéro, donc le même nom d'installateur : chacun est gardé à part, sous le sien.
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          Copy-Item -LiteralPath "release/Project-OS-Setup-$version.exe" -Destination (Join-Path $env:RUNNER_TEMP 'version-2.exe')
+          # Composants livrés, préparés plus haut (build/) : repris si les deux versions les préparent de la même façon, sinon refaits. Le
+          # contrôle du paquet de la version principale refuse de toute façon un composant qui n'est pas le sien.
+          $memes = $true
+          foreach ($f in 'scripts/components', 'scripts/prepare-composants.mjs', 'scripts/prepare-java.mjs', 'scripts/prepare-access.mjs', 'scripts/prepare-mpp.mjs', 'scripts/fetch-local-stt.mjs') {
+            git diff --no-index --quiet -- $f "$principale/$f"
+            if ($LASTEXITCODE -ne 0) { $memes = $false; Write-Host "[recette] $f diffère entre les deux versions : composants refaits" }
+          }
+          # Le lecteur OneNote vient de la tâche Ubuntu : la version principale doit attendre les mêmes empreintes.
+          foreach ($empreinte in $env:ONE_WASM_MANIFEST_SHA256, $env:ONE_WASM_MODULE_SHA256) {
+            if (-not (Select-String -LiteralPath "$principale/.github/workflows/recette-windows.yml" -SimpleMatch $empreinte -Quiet)) { throw 'COMPOSANT_ONE_DIFFERENT' }
+          }
+          Get-ChildItem build -Directory | Where-Object { $_.Name -eq 'one' -or ($memes -and $_.Name -ne 'sheetjs') } | Copy-Item -Destination "$principale/build" -Recurse
+          Set-Location $principale
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $memes) {
+            node scripts/prepare-composants.mjs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            node scripts/fetch-local-stt.mjs --source=hf
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $env:POS_DIST_RECETTE = '1'
+          cmd /c "node scripts/dist-win.mjs 2>&1" | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'dist-win-principale.log')
+          $code = $LASTEXITCODE
+          Write-Host "[recette] dist:win (version principale, paquet de recette) exit=$code"
+          if ($code -ne 0) { exit $code }
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          Copy-Item -LiteralPath "release/Project-OS-Setup-$version.exe" -Destination (Join-Path $env:RUNNER_TEMP 'version-principale.exe')
+          Write-Host "[recette] version principale : $version, commit $(git rev-parse HEAD)"
+      - name: This version installed over the main version, then back (what a person will do on their own computer)
+        # Le parcours lance lui-même les deux installateurs, l'un par-dessus l'autre, application ouverte comprise. Ignoré vaut un échec.
+        if: ${{ matrix.part == 'mise-a-jour' }}
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'e2e-installee.log'
+          $env:POS_E2E_CAPTURE_FERMETURE = '1'
+          $env:POS_MAJ_AVANT = Join-Path $env:RUNNER_TEMP 'version-principale.exe'
+          $env:POS_MAJ_APRES = Join-Path $env:RUNNER_TEMP 'version-2.exe'
+          cmd /c "node scripts/run-e2e.mjs tests/e2e/mise-a-jour-version.spec.ts --trace off 2>&1" | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Write-Host "[recette] mise-a-jour exit=$code"
+          if ($code -eq 0 -and -not (Select-String -LiteralPath $log -Pattern '^\s*1 passed' -Quiet)) { throw 'MISE_A_JOUR_NON_JOUEE' }
           exit $code
       - name: Screen state of failed journeys (installee)
         # D-453 : arbre de l'écran au moment de chaque échec (error-context.md de Playwright), imprimé borné, et captures
@@ -1054,6 +1118,7 @@ jobs:
           name: recette-windows-installateur-${{ github.sha }}-${{ github.run_id }}-part${{ matrix.part }}
           path: |
             ${{ runner.temp }}/dist-win.log
+            ${{ runner.temp }}/dist-win-principale.log
             ${{ runner.temp }}/e2e-installee.log
             ${{ runner.temp }}/e2e-installee-libreoffice.log
             ${{ runner.temp }}/captures-echecs/installee
