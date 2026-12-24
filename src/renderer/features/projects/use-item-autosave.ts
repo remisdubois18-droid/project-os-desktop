@@ -103,6 +103,7 @@ export function useFieldGestures(engine: ItemAutosave | null, unsaved: AutosaveS
         return { pauseMs: LONG_TEXT_PAUSE_MS };
       case 'boolean':
       case 'multienum':
+      case 'people':
         return 'now';
       case 'enum':
       case 'reference':
