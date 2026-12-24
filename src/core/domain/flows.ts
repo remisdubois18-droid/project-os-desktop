@@ -69,6 +69,13 @@ export function flowProblem(spec: FlowSpec, def: MethodDefinition): string | nul
   return null;
 }
 
+/**
+ * Automatismes en marche d'un projet que la méthode `to` arrêterait, avec la raison de leur onglet. Un automatisme éteint, ou déjà arrêté avec
+ * `from`, n'y est pas. Le module `flows` l'inscrit sous cette clé de service ; le noyau l'annonce avant un changement de version.
+ */
+export const STOPPED_FLOWS_SERVICE = 'flows.stopped';
+export type StoppedFlows = (projectId: string, from: MethodDefinition, to: MethodDefinition) => { name: string; why: string }[];
+
 function actionProblem(a: FlowAction, def: MethodDefinition, type: ObjectTypeDef, on: { state(k: string): string | null; among(f: FieldDef[], k: string): string | null; valued(k: string, v: FieldValue): string | null }): string | null {
   switch (a.kind) {
     case 'state':

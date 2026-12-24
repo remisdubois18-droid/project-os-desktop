@@ -52,6 +52,15 @@ export function withProjectBoards(def: MethodDefinition, boards: readonly Projec
   return { ...def, views: [...def.views.slice(0, after), ...added, ...def.views.slice(after)] };
 }
 
+export const BOARD_TYPES_GONE = 'Ses éléments n’existent plus dans la méthode.';
+
+/** Tableaux ajoutés que la méthode `from` montre et que `to` ne montrerait plus. */
+export function boardsStoppedBy(from: MethodDefinition, to: MethodDefinition, boards: readonly ProjectBoard[]): ProjectBoard[] {
+  const seen = (def: MethodDefinition) => new Set(withProjectBoards(def, boards).views.flatMap((v) => ownBoardOf(v)?.id ?? []));
+  const [before, after] = [seen(from), seen(to)];
+  return boards.filter((b) => before.has(b.id) && !after.has(b.id));
+}
+
 /** Règle unique d'appartenance : le bon type, et l'étiquette du tableau s'il en a une. `labelled` : cartes qui la portent. */
 export function boardHolds(view: ViewDef, labelled: ReadonlySet<string>): (card: { id: string; typeKey: string }) => boolean {
   const types = new Set(view.typeKeys);
