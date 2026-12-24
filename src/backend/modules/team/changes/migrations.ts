@@ -127,17 +127,8 @@ export const changesMigrations: Migration[] = [
           tidied INTEGER NOT NULL DEFAULT 0 CHECK (tidied IN (0, 1)),
           PRIMARY KEY (id, scope, device_id, seq)
         );
-
-        -- Identifiants de naissance (jamais un texte saisi) d'une ligne dont les écritures ont été retirées : le contrôle des droits en a besoin.
-        CREATE TABLE team_births (
-          scope TEXT NOT NULL REFERENCES team_scopes (scope) ON DELETE CASCADE,
-          tbl TEXT NOT NULL,
-          key TEXT NOT NULL,
-          facts TEXT NOT NULL,
-          PRIMARY KEY (scope, tbl, key)
-        );
       `);
     },
   },
 ];
-export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_births'] as const;
+export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged'] as const;

@@ -41,13 +41,42 @@ function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unkno
   return direct !== null && scope.kind === 'project' && value(direct) !== scope.id ? 'wrong' : null;
 }
 
+/** Un numéro plus grand n'est pas une saisie : il empêcherait de donner le suivant. */
+const MAX_NUMBER = 899_999_999;
+
 function isFit(table: ExchangedTable, cell: TeamCell): boolean {
+  if ('value' in cell && typeof cell.value === 'string' && isTooDeep(cell.value)) return false;
   if (cell.key !== undefined) return table.split.has(cell.column) && (!('value' in cell) || cell.value === null || (typeof cell.value === 'string' && isJson(cell.value)));
   if (!('value' in cell)) return !table.numeric.has(cell.column);
   if (cell.value === null) return !table.notNull.has(cell.column);
   // Un numéro d'événement voyage sous l'identifiant de l'événement.
   if (cell.column === table.eventNumber) return typeof cell.value === 'string';
-  return typeof cell.value === (table.numeric.has(cell.column) ? 'number' : 'string');
+  if (!table.numeric.has(cell.column)) return typeof cell.value === 'string';
+  // Au-delà, la base rend un entier que l'application ne sait pas lire.
+  if (typeof cell.value !== 'number' || Math.abs(cell.value) > Number.MAX_SAFE_INTEGER) return false;
+  return !table.unique.some((u) => u.kind === 'number' && u.number === cell.column) || (Number.isInteger(cell.value) && cell.value >= 0 && cell.value <= MAX_NUMBER);
+}
+
+/** Texte long arrivé à part : mêmes règles que dans une case. */
+export const isLargeFit = (cell: TeamCell, text: string): boolean => !isTooDeep(text) && (cell.key === undefined || isJson(text));
+
+const MAX_DEPTH = 200;
+/** JSON imbriqué au point d'épuiser qui le parcourt. Un texte qui n'est pas du JSON ne sera pas parcouru. */
+function isTooDeep(text: string): boolean {
+  if (!/^\s*[[{]/.test(text)) return false;
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '\\') i++;
+      else if (c === '"') quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === '[' || c === '{') {
+      if (++depth > MAX_DEPTH) return true;
+    } else if (c === ']' || c === '}') depth--;
+  }
+  return false;
 }
 
 function isJson(text: string): boolean {

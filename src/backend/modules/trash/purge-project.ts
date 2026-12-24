@@ -31,7 +31,7 @@ import { pruneDamagedFiles } from '../../workspace/file-checks';
 import { projectRowQueries } from '../projectfile/select';
 import type { BackendModule, PurgeOwned } from '../types';
 import { notePendingFiles, removePendingFiles } from './pending-files';
-import { purgeableFile, TRASH_IN_BATCH_MESSAGE, withProtectionsLifted } from './purge';
+import { eraseEvents, purgeableFile, TRASH_IN_BATCH_MESSAGE, withProtectionsLifted } from './purge';
 
 
 export const PROJECT_NOT_TRASHED_MESSAGE = 'Seul un projet supprimé peut être effacé définitivement : supprimez-le d’abord. Rien n’a été effacé.';
@@ -209,12 +209,15 @@ export const RECEIVED_PROJECT_PURGE_SUMMARY = 'Projet effacé définitivement pa
 /** Objets effacés définitivement sur un autre ordinateur de l'équipe (D-532) : chaque module retire les siens ici. Mêmes règles de fichiers. */
 export function dropReceived(s: WorkspaceSession, modules: readonly BackendModule[], kind: 'item' | 'survey', projectId: string, purgeId: string, itemIds: readonly string[]): void {
   if (kind === 'survey') {
-    for (const m of modules) m.trashSources?.find((source) => source.kind === kind)?.purge(s, projectId, itemIds);
+    const gone = modules.flatMap((m) => m.trashSources?.find((source) => source.kind === kind)?.purge(s, projectId, itemIds) ?? []);
+    eraseEvents(s.db, purgeId, projectId, [...itemIds, ...gone.flatMap((o) => o.entityIds ?? [])], itemIds);
     return;
   }
   const owned: PurgeOwned[] = [];
   for (const m of modules) if (m.purgeItemData) owned.push(m.purgeItemData(s, { projectId, itemIds }));
   for (const m of modules) m.onTrashPurged?.(s, projectId);
+  // Le Journal de ce poste aussi, y compris ce qui n'y vient pas de l'équipe.
+  eraseEvents(s.db, purgeId, projectId, [...itemIds, ...owned.flatMap((o) => o.entityIds ?? [])], itemIds);
   const items = new Set(itemIds);
   const paths = new Set(owned.flatMap((o) => o.files ?? []).flatMap((rel) => purgeableFile(rel, items)?.join('/') ?? []));
   const contents = new Set(owned.flatMap((o) => o.contents ?? []).filter((sha) => /^[0-9a-f]{64}$/.test(sha)));

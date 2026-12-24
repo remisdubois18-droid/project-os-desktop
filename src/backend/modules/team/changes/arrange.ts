@@ -9,12 +9,14 @@
 import type { ChangeNotice, EntityKind } from '../../../../core/contracts/entities';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { scrubPurgedJson, type PurgedEventData } from '../../../../core/trash';
+import { newId } from '../../../../core/domain/ids';
 import type { TrashPort } from '../../../../core/trash/port';
 import { quoteIdent as q, SqliteDb, type Db } from '../../../db/sqlite';
-import { extendEventChain, forgetChainCheck, lastEventSeq } from '../../../workspace/event-chain';
+import { extendEventChain, forgetChainCheck, lastEventSeq, rebuildEventChain } from '../../../workspace/event-chain';
 import type { Capture } from './capture';
 import type { Catalog, ExchangedTable, Row, UniqueRule, Value } from './catalog';
 import { foldRow, type RowView } from './fold';
+import { homeOf, isForeign } from './ownership';
 import { keyOf, keyText, keyValues, type Register } from './register';
 
 export interface Place {
@@ -22,7 +24,7 @@ export interface Place {
   table: string;
   key: string;
 }
-type Reason = 'parent' | 'reference' | 'number' | 'text' | 'twin' | 'cycle' | 'invalid';
+type Reason = 'taken' | 'parent' | 'reference' | 'number' | 'text' | 'twin' | 'cycle' | 'invalid';
 
 interface Entry {
   table: ExchangedTable;
@@ -36,8 +38,8 @@ interface Entry {
   aside: { reason: Reason; by: string | null } | null;
 }
 
-/** Valeur qui n'entre en conflit avec aucune autre, le temps d'un échange de numéros. */
-const PARKING = 900_000_000;
+/** Premier numéro d'attente, le temps d'un échange : hors de ce qu'un lot peut contenir (`check.ts`), et tiré au hasard pour un texte qui l'imiterait. */
+const parking = (): number => 1_000_000_000 + Math.floor(Math.random() * 1e15);
 const MAX_PASSES = 50;
 
 export class Arranger {
@@ -59,9 +61,21 @@ export class Arranger {
     this.checker = null;
   }
 
-  /** Remet en accord les lignes données, et toutes celles que cela touche. À appeler dans une transaction, relevé vidé. */
-  settle(places: Iterable<Place>): void {
-    const pass = new Pass(this.db, this.catalog, this.register, this.trash, this.notify, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row));
+  private pass(everything: boolean): Pass {
+    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, everything, (t, row) => this.isValid(t, row), (t, row, by) => this.isCited(t, row, by));
+  }
+
+  /** Ce que l'équipe montre d'une portée, sans rien écrire. */
+  shown(scope: string): { table: ExchangedTable; key: string; row: Row }[] {
+    return this.pass(false).peek(scope);
+  }
+
+  /**
+   * Remet en accord les lignes données, et toutes celles que cela touche. À appeler dans une transaction, relevé vidé. `everything` : avec tout ce qui
+   * est mis de côté ; faux : l'appelant a donné ce qui peut en changer.
+   */
+  settle(places: Iterable<Place>, everything = true): void {
+    const pass = this.pass(everything);
     let next = [...places];
     const chained = lastEventSeq(this.db);
     try {
@@ -70,11 +84,14 @@ export class Arranger {
         pass.run(next);
         // Ce que la base ou un module a changé de lui-même en passant : réexaminé aussi.
         next = this.capture.drain().filter((t) => !pass.wrote(t)).flatMap((t) => {
-          const scope = this.register.scopeOf(t.table, t.key);
+          const table = this.catalog.byName.get(t.table)!;
+          const scope = homeOf(this.db, this.register, table, t.key, this.capture.read(table, t.key));
           return scope === null ? [] : [{ ...t, scope }];
         });
         if (next.length === 0) break;
       }
+      // Protections encore levées : elles l'ont été pour retirer la ligne.
+      if (pass.firstEventRemoved !== null) rebuildEventChain(this.db, pass.firstEventRemoved);
     } finally {
       pass.end();
     }
@@ -102,7 +119,8 @@ export class Arranger {
     return db;
   }
 
-  private isCited(table: ExchangedTable, row: Row): boolean {
+  /** `by` : « station », citée par une donnée propre à ce poste seulement. */
+  private isCited(table: ExchangedTable, row: Row, by: 'any' | 'station'): boolean {
     let refs = this.citing.get(table.name);
     if (!refs) {
       refs = this.db.all<{ table: string; from: string; to: string | null }>(
@@ -111,7 +129,7 @@ export class Arranger {
       ).map((r) => ({ table: r.table, from: r.from, to: r.to ?? table.key[0]! }));
       this.citing.set(table.name, refs);
     }
-    return refs.some((r) => this.db.get(`SELECT 1 AS x FROM ${q(r.table)} WHERE ${q(r.from)} = ? LIMIT 1`, row[r.to]) !== undefined);
+    return refs.some((r) => (by === 'any' || !this.catalog.byName.has(r.table)) && this.db.get(`SELECT 1 AS x FROM ${q(r.table)} WHERE ${q(r.from)} = ? LIMIT 1`, row[r.to]) !== undefined);
   }
 }
 
@@ -127,7 +145,10 @@ class Pass {
   private readonly told = new Set<string>();
   private readonly erasedScopes = new Map<string, boolean>();
   private readonly projects: Map<string, string | null>;
-  private purged: Map<string, { purgeId: string; stamp: string; target: boolean }> | null = null;
+  private readonly purged = new Map<string, Map<string, { purgeId: string; stamp: string; target: boolean }>>();
+  /** Lignes de ce poste qui tiennent à un autre projet : jamais touchées. */
+  private readonly foreign = new Map<string, boolean>();
+  firstEventRemoved: number | null = null;
   private restore: (() => void) | null = null;
   private started = false;
 
@@ -137,8 +158,9 @@ class Pass {
     private readonly register: Register,
     private readonly trash: () => TrashPort,
     private readonly notify: (notice: ChangeNotice) => void,
+    private readonly everything: boolean,
     private readonly isValid: (table: ExchangedTable, row: Row) => boolean,
-    private readonly isCited: (table: ExchangedTable, row: Row) => boolean,
+    private readonly isCited: (table: ExchangedTable, row: Row, by: 'any' | 'station') => boolean,
   ) {
     this.projects = new Map(register.scopes().map((s) => [s.key, s.project]));
   }
@@ -159,8 +181,20 @@ class Pass {
       this.started = true;
     }
     for (const p of places) this.add(p.table, p.key, p.scope);
-    for (const a of this.db.all<{ scope: string; tbl: string; key: string }>('SELECT scope, tbl, key FROM team_aside')) this.add(a.tbl, a.key, a.scope);
+    if (this.everything) for (const a of this.db.all<{ scope: string; tbl: string; key: string }>('SELECT scope, tbl, key FROM team_aside')) this.add(a.tbl, a.key, a.scope);
     for (const table of this.catalog.tables) if (this.todo.has(table.name)) this.runTable(table);
+  }
+
+  peek(scope: string): { table: ExchangedTable; key: string; row: Row }[] {
+    for (const r of this.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ?', scope)) this.add(r.tbl, r.key, scope);
+    return this.catalog.tables.flatMap((table) => (this.todo.has(table.name) ? [...this.evaluate(table).values()].flatMap((e) => (e.show ? [{ table, key: e.key, row: e.show }] : [])) : []));
+  }
+
+  private rowAt(table: ExchangedTable, key: string): Row | undefined {
+    return this.db.get<Row>(`SELECT * FROM ${q(table.name)} WHERE ${table.key.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...keyValues(key));
+  }
+  private home(table: ExchangedTable, key: string): string | null {
+    return homeOf(this.db, this.register, table, key, this.rowAt(table, key) ?? null);
   }
 
   private add(table: string, key: string, scope: string): boolean {
@@ -169,6 +203,13 @@ class Pass {
     if (rows.has(key)) return false;
     rows.set(key, scope);
     this.todo.set(table, rows);
+    // Relevé avant toute écriture du passage : un parent retiré ensuite ne dirait plus à quel projet tient la ligne.
+    const id = `${scope} ${table} ${key}`;
+    if (!this.foreign.has(id)) {
+      const t = this.catalog.byName.get(table)!;
+      const now = this.rowAt(t, key);
+      this.foreign.set(id, now !== undefined && isForeign(this.db, t, now, this.projects.get(scope)!));
+    }
     return true;
   }
 
@@ -222,12 +263,17 @@ class Pass {
     const view = foldRow(table, table.name === 'events' ? writes.filter((w) => w.kind !== 'purge') : writes, this.register.text);
     let want: Row | null = view.presence === 'present' ? { ...view.values } : null;
     if (want && !table.travels(want)) want = null;
-    if (want && table.name === 'events') want = this.withoutErased(key, want);
+    if (want && table.name === 'events') want = this.withoutErased(scope, key, want);
     if (want && table.scrubbed.length > 0) {
-      const ids = new Set(this.purgedIn().keys());
+      const ids = new Set(this.purgedIn(scope).keys());
       for (const c of table.scrubbed) if (typeof want[c] === 'string') want[c] = scrubPurgedJson(want[c], ids) ?? want[c];
     }
     return { table, scope, key, view, want, show: null, aside: null };
+  }
+
+  /** Une ligne d'un autre projet porte déjà cet identifiant ici. */
+  private isTaken(e: Entry): boolean {
+    return this.foreign.get(`${e.scope} ${e.table.name} ${e.key}`) === true;
   }
 
   private hide(e: Entry, reason: Reason, by: string | null): void {
@@ -240,6 +286,7 @@ class Pass {
     e.aside = null;
     e.show = e.want ? { ...e.want } : null;
     if (!e.show) return;
+    if (this.isTaken(e)) return this.hide(e, 'taken', null);
     for (const r of e.table.references) {
       const wanted = r.from.map((c) => e.show![c] ?? null);
       if (wanted.some((v) => v === null)) continue;
@@ -247,7 +294,7 @@ class Pass {
       if (r.table === e.table.name || this.exists(r.table, r.to, wanted, e.table.scope === 'project' ? this.projects.get(e.scope)! : null)) continue;
       if (r.required) {
         // Effacé pour de bon, le parent ne reviendra pas : rien à attendre.
-        if (wanted.some((v) => this.purgedIn().has(String(v)))) {
+        if (wanted.some((v) => this.purgedIn(e.scope).has(String(v)))) {
           e.show = null;
           e.want = null;
           return;
@@ -277,7 +324,7 @@ class Pass {
   /** Ajoute au calcul une ligne déjà montrée ; faux : elle est propre à ce poste, elle garde sa valeur. */
   private enlist(table: ExchangedTable, key: string): boolean {
     if (this.todo.get(table.name)!.has(key)) return true;
-    const scope = this.register.scopeOf(table.name, key);
+    const scope = this.home(table, key);
     if (scope === null) return false;
     this.add(table.name, key, scope);
     return this.todo.get(table.name)!.has(key);
@@ -312,13 +359,16 @@ class Pass {
     }
     losers.sort((a, b) => older(a.e, b.e));
     const taken = new Set(claims.keys());
+    /** Dernier numéro donné par valeur disputée : mille doublons ne se comptent pas mille fois. */
+    const given = new Map<string, number>();
     for (const { e, winner } of losers) {
       if (rule.kind !== 'number' && rule.kind !== 'text') {
         this.hide(e, 'twin', winner);
         continue;
       }
       const base = e.show!;
-      for (let n = rule.kind === 'number' ? Number(base[rule.number]) + 1 : 2; ; n++) {
+      const disputed = claimOf(base)!;
+      for (let n = given.get(disputed) ?? (rule.kind === 'number' ? Number(base[rule.number]) + 1 : 2); ; n++) {
         const row = derived(rule, base, n);
         const claim = claimOf(row)!;
         if (taken.has(claim)) continue;
@@ -328,6 +378,7 @@ class Pass {
           continue;
         }
         taken.add(claim);
+        given.set(disputed, n + 1);
         e.show = row;
         e.aside = { reason: rule.kind, by: winner };
         break;
@@ -437,16 +488,18 @@ class Pass {
 
   /* ---------------------------------------------------------------- Suppressions définitives */
 
-  private purgedIn(): Map<string, { purgeId: string; stamp: string; target: boolean }> {
-    if (this.purged) return this.purged;
-    this.purged = new Map();
-    for (const r of this.db.all<{ id: string; purge_id: string; stamp: string; target: number }>('SELECT id, purge_id, stamp, target FROM team_purged ORDER BY stamp DESC')) this.purged.set(r.id, { purgeId: r.purge_id, stamp: r.stamp, target: r.target === 1 });
-    return this.purged;
+  private purgedIn(scope: string): ReadonlyMap<string, { purgeId: string; stamp: string; target: boolean }> {
+    const known = this.purged.get(scope);
+    if (known) return known;
+    const rows = this.db.all<{ id: string; purge_id: string; stamp: string; target: number }>('SELECT id, purge_id, stamp, target FROM team_purged WHERE scope = ? ORDER BY stamp DESC', scope);
+    const out = new Map(rows.map((r) => [r.id, { purgeId: r.purge_id, stamp: r.stamp, target: r.target === 1 }]));
+    this.purged.set(scope, out);
+    return out;
   }
 
   /** Un événement perd son contenu s'il porte sur un objet effacé, ou s'il en cite un ; le jeton est celui de la plus ancienne suppression. */
-  private withoutErased(key: string, want: Row): Row {
-    const purged = this.purgedIn();
+  private withoutErased(scope: string, key: string, want: Row): Row {
+    const purged = this.purgedIn(scope);
     if (purged.size === 0) return want;
     const text = `${String(want.data ?? '')} ${String(want.changes)}`;
     const found = [purged.get(String(keyValues(key)[0])), purged.get(String(want.entity_id))];
@@ -458,16 +511,21 @@ class Pass {
     return first ? { ...want, changes: '[]', data: JSON.stringify({ purged: first.purgeId } satisfies PurgedEventData) } : want;
   }
 
-  /** Fiches et sondages qui quittent la base : chaque module retire d'abord ce qu'il garde pour elles, sur ce poste compris. */
+  /** Fiches et sondages effacés pour de bon : chaque module retire d'abord ce qu'il garde pour eux, sur ce poste compris. */
   private dropOwned(kind: 'item' | 'survey', table: ExchangedTable, entries: ReadonlyMap<string, Entry>): void {
-    const byProject = new Map<string, string[]>();
+    const groups = new Map<string, { project: string; purgeId: string; ids: string[] }>();
     for (const e of entries.values()) {
       const id = String(keyValues(e.key)[0]);
-      const row = e.show ? undefined : this.db.get<{ project_id: string }>(`SELECT project_id FROM ${q(table.name)} WHERE id = ?`, id);
-      if (row) byProject.set(row.project_id, [...(byProject.get(row.project_id) ?? []), id]);
+      const purge = e.show || this.isTaken(e) ? undefined : this.purgedIn(e.scope).get(id);
+      const row = purge && this.db.get<{ project_id: string }>(`SELECT project_id FROM ${q(table.name)} WHERE id = ?`, id);
+      if (!row) continue;
+      const at = `${row.project_id} ${purge.purgeId}`;
+      const group = groups.get(at) ?? { project: row.project_id, purgeId: purge.purgeId, ids: [] };
+      group.ids.push(id);
+      groups.set(at, group);
     }
-    if (byProject.size > 0) this.lift();
-    for (const [project, ids] of byProject) this.trash().dropReceived(kind, project, this.purgedIn().get(ids[0]!)?.purgeId ?? ids[0]!, ids);
+    if (groups.size > 0) this.lift();
+    for (const { project, purgeId, ids } of groups.values()) this.trash().dropReceived(kind, project, purgeId, ids);
   }
 
   private lift(): void {
@@ -495,7 +553,8 @@ class Pass {
     for (const e of entries.values()) {
       const now = this.db.get<Row>(`SELECT * FROM ${q(table.name)} WHERE ${where}`, ...keyValues(e.key));
       if (!e.show) {
-        if (now && !this.staysHere(e, now)) {
+        if (now && !this.isTaken(e) && !this.staysHere(e, now)) {
+          if (table.name === 'events') this.firstEventRemoved = Math.min(this.firstEventRemoved ?? Infinity, Number(now.seq));
           this.addChildren(table, now);
           if (table.frozen.size > 0) this.lift();
           this.db.run(`DELETE FROM ${q(table.name)} WHERE ${where}`, ...keyValues(e.key));
@@ -504,6 +563,7 @@ class Pass {
       } else if (!now) inserts.push(e);
       else {
         if (table.name === 'method_versions' && now.origin === 'builtin') continue;
+        if (table.name === 'method_versions' && now.status === 'draft') this.archiveDraft(now);
         const changed: Row = {};
         for (const [c, v] of Object.entries(e.show)) if (now[c] !== v && !(table.split.has(c) && typeof now[c] === 'string' && typeof v === 'string' && jsonEqual(JSON.parse(now[c]), JSON.parse(v)))) changed[c] = v;
         if (Object.keys(changed).length > 0) updates.push({ e, changed });
@@ -514,9 +574,10 @@ class Pass {
       if (rule.kind !== 'number' && rule.kind !== 'text') continue;
       const moving = updates.filter(({ changed }) => rule.columns.some((c) => c in changed));
       if (moving.length + inserts.length < 2) continue;
+      const parked0 = parking();
       moving.forEach(({ e, changed }, i) => {
         const now = this.db.get<Row>(`SELECT * FROM ${q(table.name)} WHERE ${where}`, ...keyValues(e.key))!;
-        const parked = derived(rule, now, PARKING + i);
+        const parked = derived(rule, now, parked0 + i);
         const columns = Object.keys(parked).filter((c) => parked[c] !== now[c]);
         if (table.frozen.size > 0) this.lift();
         this.db.run(`UPDATE ${q(table.name)} SET ${columns.map((c) => `${q(c)} = ?`).join(', ')} WHERE ${where}`, ...columns.map((c) => parked[c]), ...keyValues(e.key));
@@ -538,10 +599,30 @@ class Pass {
     }
   }
 
+  /** Un collègue a publié la version dont ce poste tenait un brouillon : le brouillon rejoint les brouillons archivés, d'où il se restaure. */
+  private archiveDraft(now: Row): void {
+    const columns = ['method_key', 'version', 'origin', 'name', 'description', 'definition', 'checksum', 'created_at', 'created_by', 'derived_from_key', 'derived_from_version', 'method_uid', 'applies_to'];
+    this.db.run(
+      `INSERT INTO method_draft_archive (id, archived_at, archived_by, reason, ${columns.join(', ')}) VALUES (?, ?, ?, ?, ${columns.map(() => '?').join(', ')})`,
+      newId(),
+      new Date().toISOString(),
+      String(now.created_by),
+      'La même version a été publiée par un autre membre de l’équipe.',
+      ...columns.map((c) => now[c] ?? null),
+    );
+  }
+
   /** Une ligne de l'équipe encore citée sur ce poste y reste, comme une méthode fournie avec le logiciel ; un projet ne part que s'il est effacé. */
   private staysHere(e: Entry, now: Row): boolean {
+    // Un brouillon d'ici n'est pas à l'équipe.
+    if (!e.table.travels(now)) return true;
+    if (e.table.trash !== null && e.table.scope === 'project' && e.view.presence !== 'purged' && this.isCited(e.table, now, 'station')) {
+      // Refusée après coup, mais ce poste y tient des données à lui (temps passés) : elle va dans sa corbeille, d'où elle se reprend.
+      if (now[e.table.trash] === null) this.db.run(`UPDATE ${q(e.table.name)} SET ${q(e.table.trash)} = ? WHERE id = ?`, new Date().toISOString(), now.id);
+      return true;
+    }
     if (e.table.name === 'projects' || (e.table.name === 'method_versions' && now.origin === 'builtin')) return true;
-    return e.table.scope === 'team' && this.isCited(e.table, now);
+    return e.table.scope === 'team' && this.isCited(e.table, now, 'any');
   }
 
   /** Les lignes qui citaient une ligne retirée se règlent ensuite. */
@@ -550,7 +631,7 @@ class Pass {
       if (child.name === table.name) continue;
       for (const c of this.db.all<Row>(`SELECT * FROM ${q(child.name)} WHERE ${r.from.map((x) => `${q(x)} = ?`).join(' AND ')}`, ...r.to.map((x) => row[x]))) {
         const key = keyOf(child, c);
-        const scope = this.register.scopeOf(child.name, key);
+        const scope = this.home(child, key);
         if (scope !== null) this.add(child.name, key, scope);
       }
     }
@@ -560,7 +641,7 @@ class Pass {
     this.written.add(`${e.table.name} ${e.key}`);
     const projectId = this.projects.get(e.scope) ?? null;
     const kind = e.table.name === 'events' ? String(row.entity_kind) : 'project';
-    const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: 'project', entityId: projectId ?? 'team', projectId, action: 'team_received' };
+    const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: 'project', entityId: projectId ?? 'team', projectId, action: 'updated' };
     const text = JSON.stringify(notice);
     if (this.told.has(text)) return;
     this.told.add(text);

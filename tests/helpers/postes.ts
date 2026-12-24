@@ -2,6 +2,8 @@
  * Plusieurs ordinateurs d'une équipe dans un essai (D-532) : de vrais Espaces de travail, sans clés ni droits, reliés par une liste de lots.
  * L'empreinte d'un lot est celle de son texte ; tout est accepté, sauf ce que `refuse` écarte.
  */
+import { expect } from 'vitest';
+import type { Item } from '../../src/core/contracts/entities';
 import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, teamHeaderSchema, teamOpSchema, teamScopeKey, type TeamHeader, type TeamOp, type TeamScope } from '../../src/core/contracts/team';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { newId } from '../../src/core/domain/ids';
@@ -101,7 +103,7 @@ export function etat(p: Poste, scope: TeamScope): Record<string, unknown[]> {
     if (t.scope !== (scope.kind === 'team' ? 'team' : 'project')) continue;
     const lignes = p.s.db.all<Record<string, string | number | null>>(`SELECT * FROM ${t.name}`).flatMap((r) => {
       const k = JSON.stringify(t.key.map((c) => r[c]));
-      if (p.changes.register.scopeOf(t.name, k) !== key) return [];
+      if (!p.changes.register.knows(key, t.name, k)) return [];
       const vu = Object.fromEntries(t.columns.map((c) => [c, t.split.has(c) && typeof r[c] === 'string' ? JSON.parse(r[c]) : c === t.eventNumber && r[c] !== null ? p.s.db.get<{ id: string }>('SELECT id FROM events WHERE seq = ?', r[c])!.id : r[c]]));
       return [{ k, texte: canonicalJson(vu) }];
     });
@@ -109,3 +111,38 @@ export function etat(p: Poste, scope: TeamScope): Record<string, unknown[]> {
   }
   return out;
 }
+
+/* ---------------------------------------------------------------- Mises en place */
+
+const ouverts: Poste[] = [];
+export const fermerPostes = (): void => ouverts.splice(0).forEach((p) => p.fermer());
+
+export async function postes(...noms: string[]): Promise<Poste[]> {
+  const liste = await Promise.all(noms.map((n) => ouvrirPoste(n)));
+  ouverts.push(...liste);
+  return liste;
+}
+
+/** Un projet partagé par le premier poste et reçu par les autres. */
+export async function partage(...noms: string[]): Promise<{ postes: Poste[]; scope: TeamScope; projet: string; fiche: string }> {
+  const liste = await postes(...noms);
+  const [a, ...autres] = liste as [Poste, ...Poste[]];
+  const projet = await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' } as never);
+  const fiche = (await a.app.call('items.create', { projectId: projet.id, typeKey: 'action', title: 'Écrire le cahier des charges' })).id;
+  const scope = a.changes.shareProject(projet.id);
+  suivre(autres, scope);
+  echanger(liste);
+  return { postes: liste, scope, projet: projet.id, fiche };
+}
+
+export const memeEtat = (liste: readonly Poste[], scope: TeamScope): void => {
+  const reference = etat(liste[0]!, scope);
+  for (const p of liste.slice(1)) expect(etat(p, scope), p.nom).toEqual(reference);
+};
+
+export const parent = (p: Poste, id: string): string | null => p.s.db.get<{ parent_id: string | null }>('SELECT parent_id FROM items WHERE id = ?', id)!.parent_id;
+export const lire = (p: Poste, id: string): Item => p.s.items.get(id);
+export const modifier = (p: Poste, id: string, change: Record<string, unknown>): Promise<unknown> => p.app.call('items.update', { id, rev: lire(p, id).rev, ...change } as never);
+export const creer = async (p: Poste, projectId: string, title: string): Promise<Item> => (await p.app.call('items.create', { projectId, typeKey: 'action', title })) as Item;
+export const supprimer = (p: Poste, id: string): Promise<unknown> => p.app.call('items.delete', { id, rev: lire(p, id).rev });
+export const effacer = (p: Poste, projectId: string, id: string): Promise<unknown> => p.app.call('trash.purge', { projectId, targets: [{ kind: 'item', id }] } as never);

@@ -1,45 +1,14 @@
 /** D-532 : relevé des changements d'un poste, et application de ceux des autres. */
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Item } from '../../src/core/contracts/entities';
-import { TEAM_LIMITS, teamScopeKey, type TeamCell, type TeamScope } from '../../src/core/contracts/team';
+import { TEAM_LIMITS, teamScopeKey, type TeamCell } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
 import { formatHlc, parseHlc } from '../../src/core/team/hlc';
 import type { TeamLaw } from '../../src/backend/modules/team/changes/engine';
 import { verifyEventChain } from '../../src/backend/workspace/event-chain';
-import { echanger, etat, ouvrirPoste, regles, suivre, type Envoi, type Poste } from '../helpers/postes';
+import { creer, echanger, effacer, etat, fermerPostes, lire, memeEtat, modifier, parent, partage, postes, regles, supprimer, type Envoi, type Poste } from '../helpers/postes';
 
-const ouverts: Poste[] = [];
-afterEach(() => ouverts.splice(0).forEach((p) => p.fermer()));
+afterEach(fermerPostes);
 
-async function postes(...noms: string[]): Promise<Poste[]> {
-  const liste = await Promise.all(noms.map((n) => ouvrirPoste(n)));
-  ouverts.push(...liste);
-  return liste;
-}
-
-/** Un projet partagé par le premier poste et reçu par les autres. */
-async function partage(...noms: string[]): Promise<{ postes: Poste[]; scope: TeamScope; projet: string; fiche: string }> {
-  const liste = await postes(...noms);
-  const [a, ...autres] = liste as [Poste, ...Poste[]];
-  const projet = await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' } as never);
-  const fiche = (await a.app.call('items.create', { projectId: projet.id, typeKey: 'action', title: 'Écrire le cahier des charges' })).id;
-  const scope = a.changes.shareProject(projet.id);
-  suivre(autres, scope);
-  echanger(liste);
-  return { postes: liste, scope, projet: projet.id, fiche };
-}
-
-const memeEtat = (liste: readonly Poste[], scope: TeamScope): void => {
-  const reference = etat(liste[0]!, scope);
-  for (const p of liste.slice(1)) expect(etat(p, scope), p.nom).toEqual(reference);
-};
-
-const parent = (p: Poste, id: string): string | null => p.s.db.get<{ parent_id: string | null }>('SELECT parent_id FROM items WHERE id = ?', id)!.parent_id;
-const lire = (p: Poste, id: string): Item => p.s.items.get(id);
-const modifier = (p: Poste, id: string, change: Record<string, unknown>): Promise<unknown> => p.app.call('items.update', { id, rev: lire(p, id).rev, ...change } as never);
-const creer = async (p: Poste, projectId: string, title: string): Promise<Item> => (await p.app.call('items.create', { projectId, typeKey: 'action', title })) as Item;
-const supprimer = (p: Poste, id: string): Promise<unknown> => p.app.call('items.delete', { id, rev: lire(p, id).rev });
-const effacer = (p: Poste, projectId: string, id: string): Promise<unknown> => p.app.call('trash.purge', { projectId, targets: [{ kind: 'item', id }] } as never);
 const conflits = (p: Poste): { tbl: string; key: string; cell: string }[] => p.s.db.all('SELECT tbl, key, cell FROM team_conflicts ORDER BY tbl, key, cell');
 const attentes = (p: Poste): string[] => p.s.db.all<{ reason: string }>("SELECT DISTINCT reason FROM team_ops WHERE state = 'waiting' AND reason IS NOT NULL").map((r) => r.reason);
 const refus = (p: Poste): string[] => p.s.db.all<{ reason: string }>("SELECT reason FROM team_ops WHERE state = 'refused'").map((r) => r.reason);
@@ -152,11 +121,11 @@ describe('effacement définitif', () => {
     }
     const vus = (p: Poste) => p.changes.received()[cle]!;
     // Un poste qui n'a pas encore tout reçu : rien ne part.
-    expect(a!.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: b!.deviceId, received: { ...vus(b!), [a!.deviceId]: 1 }, made: vus(a!)[b!.deviceId]! }] })).toBe(false);
+    expect(a!.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: b!.deviceId, received: { ...vus(b!), [a!.deviceId]: 1 }, made: vus(a!)[b!.deviceId]!, teamMade: 0 }] })).toBe(false);
     for (const [p, q] of [[a!, b!], [b!, a!]] as const) {
-      expect(p.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: q.deviceId, received: vus(q), made: vus(p)[q.deviceId]! }] })).toBe(true);
+      expect(p.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: q.deviceId, received: vus(q), made: vus(p)[q.deviceId]!, teamMade: 0 }] })).toBe(true);
       expect([...traces(p, 'Secret-Alpha'), ...traces(p, 'Secret-Beta')]).toEqual([]);
-      expect(p.changes.birth(cle, 'items', [fiche], [])).toMatchObject({ id: fiche, project_id: projet, type_key: 'action' });
+      expect(p.changes.birth(cle, 'items', [fiche], { scope, refs: [{ deviceId: p.deviceId, seq: 1e6 }], seen: vus(p), teamSeen: {} })).toMatchObject({ id: fiche, project_id: projet, type_key: 'action' });
     }
     // Le ménage ne change rien à ce qu'on voit, et la suite se réunit toujours.
     memeEtat([a!, b!], scope);
@@ -175,7 +144,7 @@ describe('effacement définitif', () => {
     for (const [p, q] of [[a!, b!], [b!, a!]] as const) {
       for (const t of ['projects', 'items', 'project_phases']) expect(p.s.db.all(`SELECT 1 AS x FROM ${t}`), t).toEqual([]);
       expect(verifyEventChain(p.s.db)).toMatchObject({ altered: 0, unchained: 0 });
-      p.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: q.deviceId, received: q.changes.received()[cle]!, made: p.changes.received()[cle]![q.deviceId] ?? 0 }] });
+      p.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: q.deviceId, received: q.changes.received()[cle]!, made: p.changes.received()[cle]![q.deviceId] ?? 0, teamMade: 0 }] });
       expect(traces(p, 'Secret-Gamma')).toEqual([]);
     }
   });
@@ -316,7 +285,8 @@ describe('le relevé suit les transactions', () => {
     const lots = b!.envoyer();
     for (const l of lots) a!.changes.receive(l);
     a!.changes.useLaw(regles(() => { throw new Error('panne'); }));
-    expect(() => a!.changes.advance()).toThrow('panne');
+    expect(a!.changes.advance()).toBe(false);
+    expect(attentes(a!)).toEqual(['fault']);
     expect(lire(a!, fiche).title).toBe('Écrire le cahier des charges');
     a!.changes.useLaw(regles());
     a!.recevoir(lots);

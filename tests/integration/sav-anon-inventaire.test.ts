@@ -76,7 +76,7 @@ const TABLES_FIGEES = [
   'stored_contents',
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
   // D-532 : registre des changements de l'équipe.
-  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_births',
+  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged',
 ];
 
 /**
@@ -126,7 +126,6 @@ const HORS_EXPORT: Record<string, string> = {
   team_aside: 'lignes mises de côté en réunissant les changements (D-532)',
   team_conflicts: 'saisies faites en même temps, à vérifier (D-532)',
   team_purged: 'identifiants des objets effacés pour de bon (D-532)',
-  team_births: 'identifiants des lignes dont le contenu est parti (D-532)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
