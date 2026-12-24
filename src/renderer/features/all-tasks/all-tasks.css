@@ -1,0 +1,18 @@
+/* Toutes les tâches (D-614) : filtres sur une ligne, projet dit par son code dans une pastille neutre. */
+@layer apparence {
+/* Les cinq colonnes tiennent sur un écran courant : une carte se glisse d'un bout à l'autre sans faire défiler. */
+.all-tasks .kanban { --kanban-col-min: 200px; align-items: stretch; }
+}
+@layer ecrans {
+.all-tasks-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-bottom: 14px; }
+.all-tasks-filters .form-field { margin: 0; }
+.all-tasks-filters select { max-width: 220px; }
+.all-tasks-filters > [role="status"] { display: inline-flex; align-items: center; min-height: 36px; }
+.all-tasks-filters .check { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+.project-code { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text-2); font-size: var(--size-small); font-weight: var(--weight-strong); }
+.all-tasks-group { margin-bottom: 22px; }
+.all-tasks-group > h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: var(--size-lead); }
+.all-tasks-group .kanban-col { min-height: 96px; }
+.all-tasks-waiting { min-height: 140px; }
+.all-tasks-choices { display: grid; justify-items: start; gap: 8px; }
+}
