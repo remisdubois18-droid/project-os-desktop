@@ -47,6 +47,15 @@ Si un code fait sur cet ordinateur attend déjà cette personne, Project OS dema
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
 
+## Changer un nom
+
+- **L’équipe** : bouton **Renommer l’équipe…**, en haut de la page. Réservé aux administrateurs.
+- **Une personne** : son menu, **Renommer…**. Réservé aux administrateurs. Le nom change aussi sur sa fiche et dans les projets partagés.
+- **Un ordinateur** : dépliez vos ordinateurs, puis **Renommer…**. Chacun nomme les siens.
+
+Une personne garde ce qui lui a été demandé sous son ancien nom, par exemple un visa à donner. Le nom d’une autre personne de l’équipe ne peut
+pas être repris, même si elle ne le porte plus.
+
 ## Partager un projet
 
 Onglet **Projets partagés**, bouton **Partager un projet…**, ou carte **Partage avec l’équipe** de la **Fiche projet**. Pour chaque personne,

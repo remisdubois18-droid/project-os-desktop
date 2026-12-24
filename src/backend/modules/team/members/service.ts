@@ -3,6 +3,8 @@ import type { TeamActiveView, TeamOverview } from '../../../../core/contracts/ap
 import { PosError } from '../../../../core/contracts/errors';
 import { teamScopeKey, type TeamAct } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
+import { normalizeName } from '../../../../core/domain/workcal-resolve';
+import { memberNameKey } from '../../../../core/team/names';
 import { TEAM_BASE_PROFILES } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -132,10 +134,55 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
       }
       const removal = { kind: 'device-remove' as const, deviceId: change.deviceId, cut };
       membership.commit('team.removeDevice', restated ? [removal, ...accessesToRestate(s, membership, state, removal)] : [removal]);
-      entrance.tell('device_remove', { name: member.name, device: device!.label });
+      entrance.tell('device_remove', { name: member.name, device: state.listDevices().find((d) => d.device.id === change.deviceId)!.label });
     }
   });
   // Ce qu'un retrait doit citer (dernier lot de chaque ordinateur écarté) se complète au passage, d'après le transport.
+  teamPort(s, 'places').soon();
+}
+
+/** D-549 : nomme l'équipe, une personne ou un ordinateur. Le même nom : sans effet. */
+export function rename(s: WorkspaceSession, ctx: ModuleContext, target: Extract<TeamAct, { kind: 'rename' }>['target'], raw: string): void {
+  const { membership, entrance } = teamMembersOf(s, ctx);
+  s.tx(() => {
+    const state = membership.state();
+    if (!state || membership.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
+    const name = target.kind === 'member' ? normalizeName(raw) : raw.trim();
+    if (memberNameKey(name) === '') throw new PosError('VALIDATION', 'Écrivez un nom.');
+    const me = membership.self()!.member_id;
+    const members = state.listMembers();
+    const admin = members.some((m) => m.id === me && m.admin);
+    const act: TeamAct = { kind: 'rename', target, name };
+    if (target.kind === 'device') {
+      const found = state.listDevices().find((d) => d.device.id === target.id && !d.removed);
+      if (!found) throw new PosError('NOT_FOUND', 'Cet ordinateur n’est plus dans l’équipe.');
+      if (found.device.memberId !== me) throw new PosError('FORBIDDEN', 'Chaque personne nomme ses propres ordinateurs. Rien n’a changé.', { reason: 'teamActs' });
+      if (found.label === name) return;
+      membership.commit('team.rename', [act]);
+      entrance.tell('device_rename', { name: `${found.label} devient ${name}` });
+      return;
+    }
+    if (!admin) throw new PosError('FORBIDDEN', 'Seul un administrateur de l’équipe peut changer ce nom. Rien n’a changé.', { reason: 'teamActs' });
+    if (target.kind === 'team') {
+      if (state.name === name) return;
+      const before = state.name;
+      membership.commit('team.rename', [act]);
+      entrance.tell('team_rename', { name: `${before} devient ${name}` });
+      return;
+    }
+    const member = members.find((m) => m.id === target.id && !m.removed);
+    if (!member) throw new PosError('NOT_FOUND', 'Cette personne n’est plus dans l’équipe.');
+    if (member.name === name) return;
+    const other = state.holderOf(name, member);
+    if (other) {
+      const isNow = memberNameKey(other.name) === memberNameKey(name);
+      throw new PosError('CONFLICT', isNow ? `${other.name} porte déjà ce nom dans l’équipe. Choisissez-en un autre.` : `${other.name} a porté ce nom dans l’équipe : le donner à une autre personne prêterait à confusion. Choisissez-en un autre.`, { reason: 'teamNameTaken' });
+    }
+    membership.commit('team.rename', [act]);
+    // Sa fiche porte le même nom : c'est elle que citent les projets.
+    if (member.personId !== null) teamCards(s)?.rename(member.personId, name);
+    entrance.tell('member_rename', { name: `${member.name} devient ${name}` });
+  });
   teamPort(s, 'places').soon();
 }
 
@@ -161,6 +208,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const addedAt = new Map<string, string>();
   for (const op of membership.ops()) for (const act of op.acts) if ((act.kind === 'open' || act.kind === 'device-add') && !addedAt.has(act.device.id)) addedAt.set(act.device.id, instantOf(op.stamp));
   const members = state.listMembers().filter((m) => !m.removed);
+  const labels = new Map(state.listDevices().map((d) => [d.device.id, d.label]));
   const devices = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
   const admin = members.some((m) => m.id === memberId && m.admin);
   const shared = state.listProjects().map((project) => ({ project, access: new Map(members.map((m) => [m.id, state.accessOf(project, m.id)])) })).filter(({ access }) => admin || access.get(memberId)?.kind !== 'none');
@@ -180,7 +228,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         personId: m.personId,
         admin: m.admin,
         me: m.id === memberId,
-        devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label, here: d.id === deviceId, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
+        devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: labels.get(d.id)!, here: d.id === deviceId, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
       }))
       .sort(byName),
@@ -193,6 +241,6 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
       .sort(byName),
     invitations: entrance.invitations(),
     requests: entrance.requests(),
-    conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label })) })) : [],
+    conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: labels.get(d.id)! })) })) : [],
   };
 }

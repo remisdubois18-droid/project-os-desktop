@@ -381,6 +381,8 @@ export type TeamRightsOf = (session: WorkspaceSession, projectId: string) => Pro
 export interface ProjectTeamNames {
   /** Nom de la personne de cet ordinateur dans l'équipe. */
   mine: string;
+  /** Tous ses noms, d'hier et d'aujourd'hui, par `memberNameKey`. */
+  own: ReadonlySet<string>;
   /** Noms des autres membres de l'équipe, par `memberNameKey`. */
   others: ReadonlySet<string>;
   /** Noms des membres qui peuvent donner leur visa (Modification des Documents), à proposer. */

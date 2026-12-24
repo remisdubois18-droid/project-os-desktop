@@ -9,6 +9,7 @@ import type { TeamInvitationView, TeamRequestView } from '../../../../core/contr
 import { PosError } from '../../../../core/contracts/errors';
 import type { TeamAct, TeamTransport } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
+import { memberNameKey } from '../../../../core/team/names';
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { awayFromQueue } from '../../../shared/call-place';
@@ -100,6 +101,11 @@ export class Entrance {
     if (who.kind === 'member' && !member) throw new PosError('NOT_FOUND', 'Cette personne n’est plus dans l’équipe.');
     if (who.kind === 'new' && who.personId !== null && members.some((m) => !m.removed && m.personId === who.personId)) {
       throw new PosError('CONFLICT', 'Cette personne est déjà dans l’équipe. Pour un ordinateur de plus, ouvrez sa ligne et choisissez « Ajouter un ordinateur ».', { reason: 'teamAlreadyMember' });
+    }
+    // Une personne renommée garde ses anciens noms (D-549) : un nouveau venu n'en prend pas un, il répondrait à ce qui lui était demandé.
+    const former = who.kind === 'new' ? state.holderOf(who.name, { id: null, personId: who.personId }) : null;
+    if (former && !former.removed && who.kind === 'new' && memberNameKey(former.name) !== memberNameKey(who.name)) {
+      throw new PosError('CONFLICT', `${former.name} a porté ce nom dans l’équipe. Invitez cette personne sous un autre nom.`, { reason: 'teamNameTaken' });
     }
     const identity = this.team.identity();
     const code = drawInvitationCode();

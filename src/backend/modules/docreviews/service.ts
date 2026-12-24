@@ -34,6 +34,7 @@ import {
   whoseTurn,
 } from '../../../core/doc-reviews';
 import type { WorkspaceSession } from '../../workspace/session';
+import { memberNameKey } from '../../../core/team/names';
 import { provideReviewEvidence } from '../core/phases';
 
 interface CircuitRow {
@@ -226,7 +227,7 @@ export class DocReviewService {
     const mine = this.s.teamRightsOf?.(this.s, projectId);
     if (!mine) return null;
     const names = this.s.teamNamesOf?.(this.s, projectId);
-    return { name: names?.mine ?? this.s.actor.name, owner: mine.owner, others: names?.others ?? new Set() };
+    return { own: names?.own ?? new Set([memberNameKey(this.s.actor.name)]), owner: mine.owner, others: names?.others ?? new Set() };
   }
 
   private record(d: { item: Item; project: Project }, action: string, c: Pick<CircuitRow, 'id' | 'version'>, summary: string, more: Record<string, unknown> = {}): void {

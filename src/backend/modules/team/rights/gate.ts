@@ -43,7 +43,7 @@ export function namesOf(session: WorkspaceSession, projectId: string): ProjectTe
     return access.kind === 'profile' && teamRightAtLeast(rightOn(projectRight(cells.get(access.profileId) ?? {}), 'documents'), 'edit');
   };
   const members = here.state.listMembers().filter((m) => reviews(m.id)).map((m) => m.name);
-  return { mine: verdict.author.name, others: verdict.author.otherNames, members: [...new Set(members)].sort((x, y) => x.localeCompare(y, 'fr')) };
+  return { mine: verdict.author.name, own: verdict.author.names, others: verdict.author.otherNames, members: [...new Set(members)].sort((x, y) => x.localeCompare(y, 'fr')) };
 }
 
 const shown = (right: ProjectRight): ProjectTeamRights => ({ owner: right.owner, rights: Object.fromEntries(TEAM_RUBRICS.map((r) => [r, rightOn(right, r)])) as ProjectTeamRights['rights'] });
@@ -60,9 +60,9 @@ export function placesOf(session: WorkspaceSession, projectId: string, heardAt: 
     const cells = access.kind === 'profile' ? profiles.get(access.profileId) : undefined;
     return access.kind === 'owner' ? shown(projectRight('owner')) : cells ? shown(projectRight(cells)) : null;
   };
-  const open = here.state.listDevices().flatMap(({ device, removed }) => {
+  const open = here.state.listDevices().flatMap(({ device, label, removed }) => {
     const rights = removed ? null : rightsOf(device.memberId);
-    return rights ? [{ deviceId: device.id, owner: members.get(device.memberId) ?? '', label: device.label, rights }] : [];
+    return rights ? [{ deviceId: device.id, owner: members.get(device.memberId) ?? '', label, rights }] : [];
   });
   return {
     here: here.deviceId,
