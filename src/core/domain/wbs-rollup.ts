@@ -22,7 +22,7 @@
  *   pondérée **par parent** (`byId`) garde la règle BAO-2 (feuilles chargées seulement) : elle n'est pas changée ici.
  */
 import type { Item } from '../contracts/entities';
-import type { MethodDefinition } from '../contracts/method';
+import type { MethodDefinition, ViewDef } from '../contracts/method';
 import { resolveFinanceConfig } from '../finance/config';
 import { plannedLoad } from '../timesheets/summary';
 import { stateCategory } from './method-model';
@@ -204,6 +204,8 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
 export interface ShownSpans {
   /** Du premier au dernier jour montré, compris ; `null` : sans date. */
   of: (item: Item) => { start: string; end: string } | null;
+  /** Dates tirées des sous-éléments ; `null` : aucun n'est daté, l'élément garde ses dates propres. */
+  rolled: (item: Item) => { start: string; end: string } | null;
   /** Éléments qui ont des sous-éléments : leur barre suit les leurs, elle ne se déplace pas. */
   parentIds: ReadonlySet<string>;
 }
@@ -218,11 +220,14 @@ export function shownSpans(def: MethodDefinition, items: readonly Item[], typeKe
   const tree = buildWbsTree(items.filter((i) => !i.deletedAt && typeKeys.includes(i.typeKey)));
   const parentIds = new Set([...tree.byId.values()].filter((n) => n.children.length > 0).map((n) => n.item.id));
   const rollups = parentIds.size > 0 ? computeWbsRollups(def, tree.roots).byId : null;
-  return {
-    parentIds,
-    of: (item) => {
-      const dates = rollups?.get(item.id)?.dates;
-      return dates ? { start: dates.start, end: dates.end } : planningSpan(def, item);
-    },
+  const rolled: ShownSpans['rolled'] = (item) => {
+    const dates = rollups?.get(item.id)?.dates;
+    return dates ? { start: dates.start, end: dates.end } : null;
   };
+  return { parentIds, rolled, of: (item) => rolled(item) ?? planningSpan(def, item) };
+}
+
+/** Types de l'arbre qui donne ses dates à une vue : le Planning a les siens, une autre vue suit le premier Planning de la méthode. */
+export function spanTypeKeys(def: MethodDefinition, view: ViewDef): readonly string[] {
+  return (view.kind === 'timeline' ? view : (def.views.find((v) => v.kind === 'timeline') ?? view)).typeKeys;
 }

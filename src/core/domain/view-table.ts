@@ -12,7 +12,9 @@ import { displayValue } from './fields';
 import { findType, findWorkflow, stateCategory } from './method-model';
 import { chosenColumns } from './list-display';
 import { isRollupColumn } from './rollups';
+import { roleCellText, roleColumnKeys, roleColumnLabel } from './view-role-columns';
 import { isModuleColumn, moduleColumnsFor } from './view-columns';
+import type { ShownSpans } from './wbs-rollup';
 
 /** Options d'affichage d'une vue : recherche, masquage des éléments terminés ou annulés, tri. */
 export interface ViewTableOptions {
@@ -67,9 +69,9 @@ export function compareCells(a: ModuleCell | undefined, b: ModuleCell | undefine
   return String(va).localeCompare(String(vb), 'fr', { numeric: true });
 }
 
-/** Colonnes de la vue : celles choisies par la personne, sinon celles configurées, sinon référence, titre, statut et colonnes calculées de ses types. */
+/** Colonnes de la vue : celles choisies par la personne, sinon celles configurées, sinon référence, titre, statut, dates et responsable (hors Liste) et colonnes calculées de ses types. */
 export function viewColumnKeys(def: MethodDefinition, view: ViewDef, chosen?: readonly string[]): string[] {
-  return chosenColumns(def, view, chosen) ?? view.columns ?? ['ref', 'title', 'state', ...moduleColumnsFor(def, view.typeKeys).map((c) => c.key)];
+  return chosenColumns(def, view, chosen) ?? view.columns ?? ['ref', 'title', 'state', ...roleColumnKeys(def, view), ...moduleColumnsFor(def, view.typeKeys).map((c) => c.key)];
 }
 
 /** Libellé d'une colonne, tel qu'affiché en en-tête. */
@@ -79,6 +81,8 @@ export function viewColumn(def: MethodDefinition, view: ViewDef, key: string): V
   if (key === 'title') return { key, label: types[0]?.titleLabel ?? 'Titre' };
   if (key === 'state') return { key, label: 'Statut' };
   if (key === 'phase') return { key, label: 'Étape' };
+  const role = roleColumnLabel(key);
+  if (role) return { key, label: role };
   if (isModuleColumn(key)) {
     const c = moduleColumnsFor(def, view.typeKeys).find((x) => x.key === key);
     return c ? { key, label: c.label, description: c.description } : { key, label: key };
@@ -140,7 +144,9 @@ export function viewCellText(def: MethodDefinition, item: Item, key: string, cel
 }
 
 /** Cellule d'un export : un nombre y garde toutes ses décimales, sans unité, pour rester un nombre dans un tableur (D-595). */
-function exportCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined): string {
+function exportCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined, spans: ShownSpans | undefined): string {
+  const role = roleCellText(def, item, key, spans);
+  if (role !== null) return role;
   // Un total suit la même règle (D-611) : sa valeur exacte.
   if (isRollupColumn(key)) {
     const cell = cells?.[key]?.[item.id];
@@ -152,11 +158,11 @@ function exportCellText(def: MethodDefinition, item: Item, key: string, cells: M
   return displayValue(plain, item.fields[key]);
 }
 
-/** Table complète d'une vue (export) : colonnes et lignes dans l'ordre affiché. */
-export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined, arrange: (rows: Item[]) => Item[] = (rows) => rows): ViewTable {
+/** Table complète d'une vue (export) : colonnes et lignes dans l'ordre affiché. `spans` : périodes que la vue montre. */
+export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined, arrange: (rows: Item[]) => Item[] = (rows) => rows, spans?: ShownSpans): ViewTable {
   const keys = viewColumnKeys(def, view, options.columns);
   return {
     columns: keys.map((k) => viewColumn(def, view, k)),
-    rows: arrange(viewRows(def, view, items, options, cells)).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => exportCellText(def, i, k, cells)) })),
+    rows: arrange(viewRows(def, view, items, options, cells)).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => exportCellText(def, i, k, cells, spans)) })),
   };
 }
