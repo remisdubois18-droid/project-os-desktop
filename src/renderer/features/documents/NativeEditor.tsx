@@ -19,7 +19,7 @@ import type { NativeBlock, NativeDocument } from '../../../core/contracts/api/do
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { useLockSave } from '../../components/leave-guard';
+import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { concernsDocuments } from './common';
 import { NativeMergePanel } from './NativeMergePanel';
@@ -103,6 +103,8 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   }, [editing, cameFromSave]);
   /** Dernière version connue quand la modification a commencé : la base envoyée à l'enregistrement (refus si une autre est arrivée). */
   const [base, setBase] = useState(doc.latestVersion);
+  /** Pendant l'enregistrement, la page ne reçoit plus de frappe : ce qui s'écrirait alors serait perdu avec l'ancien éditeur. */
+  const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState<{ message: string; latest: number } | null>(null);
   const [other, setOther] = useState<NativeDocument | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -136,6 +138,8 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
     // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
     const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft, slideOrder), ...(orderChange ? { slideOrder: orderChange } : {}) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft) };
+    const writing = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSaving(true);
     const saved = await run(
       () => call('documents.saveNativeVersion', { documentId: doc.documentId, baseVersion, ...sourceVersion, ...content, ...(note.trim() ? { note: note.trim() } : {}) }),
       (r) => `Version ${r.currentVersion} enregistrée (les versions précédentes sont conservées)`,
@@ -144,6 +148,9 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
         if (e.code === 'CONFLICT' && typeof latest === 'number') setConflict({ message: e.message, latest });
       },
     );
+    setSaving(false);
+    // Refusé : la frappe reprend là où elle était.
+    if (!saved) window.setTimeout(() => writing?.focus({ preventScroll: true }), 0);
     if (saved) {
       setEditing(false);
       setOther(null);
@@ -152,7 +159,11 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     return !!saved;
   };
   // Verrouillage de l'espace (FDP-04) : le texte en cours devient une version du document, les précédentes restent.
-  useLockSave(editing && dirty, () => save(base));
+  useDirtyGuard(editing && dirty, () => save(base), 'save');
+  const close = async () => {
+    if (editing && dirty && !(await confirmLeaveGuards())) return;
+    onClose();
+  };
 
   /** Doc-H : relit la dernière version et ouvre la comparaison avec le brouillon (rien n'est écrit avant le choix de la personne). */
   const openMerge = async () => {
@@ -317,7 +328,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
         <Button variant="ghost" onClick={onOpenExternal} title="Ouverture volontaire dans Word ou LibreOffice (copie de travail) ; la modification revient comme nouvelle version">
           Ouvrir dans l’éditeur du poste
         </Button>
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
+        <Button variant="ghost" disabled={busy} onClick={() => void close()}>
           {editing && dirty ? 'Fermer sans enregistrer' : 'Fermer'}
         </Button>
       </div>
@@ -327,7 +338,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       {editing && (
         <div className="native-edit" data-testid="native-edit">
           {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} slideOrder={slideOrder} onSlideOrder={setSlideOrder} />}
-          {!office && <PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} onChange={setDraft} label="Mise en forme du texte" api={page} autoFocus={startInEdit} />}
+          {!office && <div inert={saving}><PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} onChange={setDraft} label="Mise en forme du texte" api={page} autoFocus={startInEdit} /></div>}
           <div className="native-save-bar">
             <FormField label="Note de version" htmlFor={`${headingId}-note`} hint="Facultative. La nouvelle version s’ajoute ; aucune version n’est remplacée.">
               <input id={`${headingId}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />

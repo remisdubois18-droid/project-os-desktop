@@ -21,6 +21,8 @@ export interface DraftBlock extends TableRanks {
   from: number | null;
   /** Bloc nouveau : rang du bloc de départ dont il prend la mise en forme de Word. */
   like?: number;
+  /** Fusion : rang de départ d'un bloc déplacé (`mergeDraft`). */
+  movedFrom?: number;
   block: NativeBlock;
   dirty: boolean;
 }
@@ -150,7 +152,7 @@ export function mergeDraft(draft: readonly DraftBlock[]): DraftBlock[] {
   const kept = inOrder(draft.map((d) => d.from));
   return draft.flatMap((d): DraftBlock[] => {
     if (d.from === null || kept.has(d.from)) return [d];
-    return d.block.kind === 'locked' ? [] : [{ ...d, from: null, dirty: true }];
+    return d.block.kind === 'locked' ? [] : [{ ...d, from: null, dirty: true, movedFrom: d.from }];
   });
 }
 
@@ -158,10 +160,11 @@ export function mergeDraft(draft: readonly DraftBlock[]): DraftBlock[] {
 export function draftForMerge(draft: readonly DraftBlock[]): NativeMergeMine[] {
   return draft.map((d): NativeMergeMine => {
     const b = d.block;
-    if (b.kind !== 'table') return { from: d.from, block: b };
+    const place = { ...(d.movedFrom === undefined ? {} : { movedFrom: d.movedFrom }), ...(d.like === undefined ? {} : { like: d.like }) };
+    if (b.kind !== 'table') return { from: d.from, block: b, ...place };
     // Colonnes changées : les lignes ne se comparent plus une à une à celles de départ.
     const rows = straight(d.columnsFrom, b.columns.length) ? d.rowsFrom : undefined;
     const known = rows ? inOrder(rows) : new Set<number>();
-    return { from: d.from, block: b, rowsFrom: b.rows.map((_, n) => (rows?.[n] != null && known.has(rows[n]!) ? rows[n]! : null)) };
+    return { from: d.from, block: b, ...place, rowsFrom: b.rows.map((_, n) => (rows?.[n] != null && known.has(rows[n]!) ? rows[n]! : null)) };
   });
 }

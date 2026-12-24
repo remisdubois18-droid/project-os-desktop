@@ -7,7 +7,7 @@
  */
 import {
   $addUpdateTag, $createRangeSelection, $getNearestNodeFromDOMNode, $getRoot, $getSelection, $isEventFromEmbeddedInput, $isNodeSelection, $isRangeSelection, $isTextNode, $setSelection,
-  COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, CONTROLLED_TEXT_INSERTION_COMMAND, COPY_COMMAND, CUT_COMMAND, DRAGSTART_COMMAND, DROP_COMMAND, FORMAT_ELEMENT_COMMAND, FORMAT_TEXT_COMMAND,
+  COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, CONTROLLED_TEXT_INSERTION_COMMAND, COPY_COMMAND, CUT_COMMAND, DELETE_CHARACTER_COMMAND, DELETE_LINE_COMMAND, DELETE_WORD_COMMAND, DRAGSTART_COMMAND, DROP_COMMAND, FORMAT_ELEMENT_COMMAND, FORMAT_TEXT_COMMAND,
   HISTORY_MERGE_TAG, INDENT_CONTENT_COMMAND, INSERT_TAB_COMMAND, KEY_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_SPACE_COMMAND, KEY_TAB_COMMAND, OUTDENT_CONTENT_COMMAND, PASTE_COMMAND, PASTE_TAG,
   REDO_COMMAND, RootNode, SET_TEXT_FORMAT_COMMAND, TEXT_TYPE_TO_FORMAT, TextNode, UNDO_COMMAND, mergeRegister,
   type LexicalEditor, type TextFormatType,
@@ -18,7 +18,7 @@ import { RichLinkNode } from '../RichLinkNode';
 import { FORMATS, $nodeOf, type Placed } from './convert';
 import { $isPageTextNode, PageTextNode, type PageNode } from './nodes';
 import {
-  $applyStart, $enter, $insertPlaced, $keepPageBlocks, $moveBlocks, $pageNodeOf, $pageNodes, $pasteLink, $readSelection, $removeBlock, $selectedBlocks, $shiftDepth, $toggleDone, blocksOfText, copyOf, plainOf,
+  $applyStart, $enter, $insertPlaced, $keepPageBlocks, $moveBlocks, $pageNodeOf, $pageNodes, $pasteLink, $readSelection, $removeBlock, $selectedBlocks, $shiftDepth, $stopAtWidget, $toggleDone, blocksOfText, copyOf, plainOf,
 } from './ops';
 
 /** Marque d'une mise à jour qui charge la page : jamais une écriture de la personne. */
@@ -127,6 +127,7 @@ export interface PageBehaviour {
 export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKept }: PageBehaviour): () => void {
   const refuse = () => true;
   const locked = blocks.flatMap((b, i) => (b.kind === 'locked' ? [i] : []));
+  let loaded = false;
   /** Événement d'un champ de tableau ou de formulaire : il se traite dans ce champ, Lexical n'y touche pas. */
   const embedded = (event: unknown) => !!event && $isEventFromEmbeddedInput(event as Event);
   return mergeRegister(
@@ -168,6 +169,7 @@ export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKe
       event?.preventDefault();
       return true;
     }, COMMAND_PRIORITY_HIGH),
+    ...[DELETE_CHARACTER_COMMAND, DELETE_WORD_COMMAND, DELETE_LINE_COMMAND].map((command) => editor.registerCommand(command, (isBackward) => $stopAtWidget(isBackward), COMMAND_PRIORITY_HIGH)),
     editor.registerCommand(KEY_SPACE_COMMAND, (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey || !$applyStart()) return false;
       event.preventDefault();
@@ -238,7 +240,9 @@ export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKe
     editor.registerNodeTransform(RootNode, $keepPageBlocks),
     // Passage verrouillé retiré avec le reste (tout choisir puis supprimer) : il revient, le fichier Word doit le garder.
     editor.registerUpdateListener(({ editorState, tags }) => {
-      if (locked.length === 0 || tags.has(LOAD_TAG)) return;
+      // Avant le chargement, la page est vide : rien n'y manque encore.
+      if (tags.has(LOAD_TAG)) loaded = true;
+      if (locked.length === 0 || !loaded || tags.has(LOAD_TAG)) return;
       const present = editorState.read(() => new Set($pageNodes().map((n) => n.getOrigin().from)));
       const missing = locked.filter((i) => !present.has(i));
       if (missing.length === 0) return;

@@ -127,6 +127,8 @@ function readBox(sdt: XmlElement): boolean | null {
   const pr = firstElement(sdt, 'w:sdtPr');
   const box = pr && elements(pr).find((e) => e.name.endsWith(':checkbox'));
   if (!box) return null;
+  // Case reliée à une donnée du fichier, ou contenu protégé : la changer ici serait défait par Word à l'ouverture.
+  if (elements(pr!).some((e) => e.name.endsWith(':dataBinding') || (e.name === 'w:lock' && /content/i.test(attr(e, 'w:val') ?? '')))) return null;
   const checked = elements(box).find((e) => e.name.endsWith(':checked'));
   return checked ? ['1', 'true', 'on'].includes(checked.attrs.find((a) => a.name.endsWith(':val'))?.raw ?? '1') : false;
 }
@@ -346,23 +348,69 @@ function ordered(base: readonly RunProp[], formats: readonly NativeFormat[], com
 
 const literal = (text: string) => [{ text, tag: null, alias: null, marker: false }];
 
+/** Lien nouveau dans un paragraphe : la police et la taille du paragraphe, la couleur d'un lien. */
+function linkLook(rPr: readonly RunProp[]): RunProp[] {
+  const [color] = ownLook({ kind: 'text' }).linkRPr;
+  const at = rPr.findIndex((p) => RUN_ORDER.indexOf(p.name) > RUN_ORDER.indexOf('w:color'));
+  const kept = rPr.filter((p) => p.name !== 'w:color');
+  const place = at < 0 ? kept.length : kept.indexOf(rPr[at]!);
+  return [...kept.slice(0, place), color!, ...kept.slice(place)];
+}
+
 /** Paragraphe écrit avec sa mise en forme. `parts` : reçoit l'adresse d'un lien nouveau. */
 export function styledParagraphXml(runs: readonly NativeRun[], look: NativeLook, parts: NativeParts): string {
   const piece = (r: NativeRun, base: readonly RunProp[]) => nativeSegmentsXml(literal(r.text), keyOf(ordered(base, formatsOf(r), look.complex)));
   const gap = look.box?.gap ? piece({ kind: 'text', text: look.box.gap }, look.rPr) : '';
   const content = runs
     .filter((r) => r.text !== '')
-    .map((r) => (r.kind === 'link' && r.href !== undefined ? `<w:hyperlink ${NS_R} r:id="${parts.linkId(r.href)}" w:history="1">${piece(r, look.linkRPr.length ? look.linkRPr : ownLook({ kind: 'text' }).linkRPr)}</w:hyperlink>` : piece(r, look.rPr)))
+    .map((r) => (r.kind === 'link' && r.href !== undefined ? `<w:hyperlink ${NS_R} r:id="${parts.linkId(r.href)}" w:history="1">${piece(r, look.linkRPr.length ? look.linkRPr : linkLook(look.rPr))}</w:hyperlink>` : piece(r, look.rPr)))
     .join('');
-  // Paragraphe vide : sa marque garde la mise en forme du texte qui y sera saisi.
   return `<w:p>${look.pPr.length ? `<w:pPr>${keyOf(look.pPr)}</w:pPr>` : ''}${look.lead}${look.box?.xml ?? ''}${gap}${content}${look.trail}</w:p>`;
 }
 
 export const PAGE_BREAK_XML = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
 
-/** Même mise en forme, élément de liste à une autre profondeur. */
-export function lookAtDepth(look: NativeLook, depth: number): NativeLook {
-  return { ...look, pPr: look.pPr.map((p) => (p.name === 'w:numPr' ? { ...p, xml: p.xml.includes('<w:ilvl ') ? p.xml.replace(/<w:ilvl [^>]*>/, `<w:ilvl w:val="${depth}"/>`) : p.xml.replace('<w:numPr>', `<w:numPr><w:ilvl w:val="${depth}"/>`) } : p)) };
+/** Propriétés qui viennent avant `w:numPr` dans le schéma. */
+const BEFORE_LIST = new Set(['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl'].map((n) => `w:${n}`));
+
+/** Même mise en forme, élément de liste à une autre profondeur ; `null` si la liste du fichier n'a pas ce niveau, sous la même forme. */
+export function lookAtDepth(look: NativeLook, depth: number, parts: NativeParts): NativeLook | null {
+  const own = look.pPr.find((p) => p.name === 'w:numPr');
+  const styleId = /w:val="([^"]*)"/.exec(look.pPr.find((p) => p.name === 'w:pStyle')?.xml ?? '')?.[1];
+  const style = styleId === undefined ? null : parts.style(styleId);
+  const numId = /<w:numId w:val="([^"]*)"/.exec(own?.xml ?? '')?.[1] ?? style?.numId ?? null;
+  if (numId === null) return null;
+  const level = Number(/<w:ilvl w:val="(\d+)"/.exec(own?.xml ?? '')?.[1] ?? style?.ilvl ?? 0);
+  const here = parts.list(numId, level);
+  if (!here || parts.list(numId, depth)?.kind !== here.kind) return null;
+  const numPr: RunProp = { name: 'w:numPr', xml: `<w:numPr><w:ilvl w:val="${depth}"/><w:numId w:val="${numId}"/></w:numPr>` };
+  if (own) return { ...look, pPr: look.pPr.map((p) => (p === own ? numPr : p)) };
+  const at = look.pPr.findIndex((p) => !BEFORE_LIST.has(p.name));
+  return { ...look, pPr: at < 0 ? [...look.pPr, numPr] : [...look.pPr.slice(0, at), numPr, ...look.pPr.slice(at)] };
+}
+
+/** Case du fichier, cochée ou décochée : le contrôle garde son nom, son repère et ses signes. `null` : forme que l'on ne sait pas changer. */
+export function toggledBox(box: NonNullable<NativeLook['box']>, done: boolean): NativeLook['box'] | null {
+  const checked = /<(\w+):checked\b[^>]*\/>/;
+  const prefix = checked.exec(box.xml)?.[1];
+  const cut = box.xml.indexOf('<w:sdtContent>');
+  if (!prefix || cut < 0) return null;
+  const state = new RegExp(`<${prefix}:${done ? 'checkedState' : 'uncheckedState'}\\b[^>]*>`).exec(box.xml)?.[0] ?? '';
+  const code = parseInt(/:val="([0-9A-Fa-f]{1,5})"/.exec(state)?.[1] ?? (done ? '2612' : '2610'), 16);
+  const font = /:font="([^"]*)"/.exec(state)?.[1];
+  const content = box.xml.slice(cut);
+  const sign = /<w:t(?: [^>]*)?>[^<]*<\/w:t>|<w:sym [^>]*\/>/g;
+  if ((content.match(sign) ?? []).length !== 1) return null;
+  const drawn = content.replace(sign, () => `<w:t>${String.fromCodePoint(code)}</w:t>`);
+  const dressed = font ? drawn.replace(/<w:rFonts [^>]*>/g, (f) => f.replace(/(w:(?:ascii|eastAsia|hAnsi|cs)=)"[^"]*"/g, (_all, name: string) => `${name}"${font}"`)) : drawn;
+  return { ...box, xml: box.xml.slice(0, cut).replace(checked, () => `<${prefix}:checked ${prefix}:val="${done ? 1 : 0}"/>`) + dressed };
+}
+
+/** Paragraphe vidé : sa marque prend la mise en forme du texte, celui qu'on y saisira plus tard la retrouve. */
+export function markedLook(look: NativeLook): NativeLook {
+  if (look.rPr.length === 0) return look;
+  const mark: RunProp = { name: 'w:rPr', xml: `<w:rPr>${keyOf(look.rPr)}</w:rPr>` };
+  return { ...look, pPr: [...look.pPr.filter((p) => p.name !== 'w:rPr'), mark] };
 }
 
 /** Langue notée sur le texte (`w:lang`), gardée quand le paragraphe change de genre. */

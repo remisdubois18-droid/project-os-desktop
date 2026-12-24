@@ -162,21 +162,65 @@ export function $removeBlock(node: PageNode): boolean {
   return true;
 }
 
+/**
+ * Effacer au bord d'un tableau, d'un champ ou d'un passage verrouillé : il est d'abord choisi, visible, et seul un second appui le
+ * supprime. Rend `false` ailleurs, où l'effacement suit son cours.
+ */
+export function $stopAtWidget(isBackward: boolean): boolean {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+  const block = $pageNodeOf(selection.anchor.getNode());
+  if (!$isPageTextNode(block)) return false;
+  const shape = block.getShape();
+  // Un titre ou un élément de liste redevient d'abord un paragraphe (`collapseAtStart`).
+  if (isBackward && (shape.kind !== 'text' || shape.role)) return false;
+  const beside = isBackward ? block.getPreviousSibling() : block.getNextSibling();
+  if (!$isPageNode(beside) || $isPageTextNode(beside)) return false;
+  const { key, offset, type } = selection.anchor;
+  const leaf = isBackward ? block.getFirstDescendant() : block.getLastDescendant();
+  const edge = block.isEmpty() || (type === 'element' ? key === block.getKey() && offset === (isBackward ? 0 : block.getChildrenSize()) : key === leaf?.getKey() && offset === (isBackward ? 0 : leaf.getTextContentSize()));
+  if (!edge) return false;
+  $focusBlock(beside);
+  return true;
+}
+
+/** Passages verrouillés qui vont ensemble (début et fin d'un sommaire, d'un signet) : dans l'ordre du fichier. */
+const $tiedOrder = (): string => $pageNodes().filter((n) => !$isPageTextNode(n) && n.getWidget().block.kind === 'locked' && (n.getWidget().block as { tied?: true }).tied).map((n) => n.getKey()).join();
+
+/** Fait un déplacement, ou le défait s'il croise deux passages qui vont ensemble. */
+export function $keepingTied(blocks: readonly PageNode[], move: () => void): boolean {
+  const before = $tiedOrder();
+  const last = blocks[blocks.length - 1]!;
+  const next = last.getNextSibling();
+  move();
+  if ($tiedOrder() === before) return true;
+  for (const b of blocks) {
+    if (next) next.insertBefore(b, false);
+    else $getRoot().append(b);
+  }
+  return false;
+}
+
 /** Monte ou descend les blocs choisis, ensemble. Rend `false` au bord de la page. */
 export function $moveBlocks(blocks: readonly PageNode[], by: 1 | -1): boolean {
   if (blocks.length === 0) return false;
   const edge = by < 0 ? blocks[0]!.getPreviousSibling() : blocks[blocks.length - 1]!.getNextSibling();
   if (!edge) return false;
-  if (by < 0) blocks[blocks.length - 1]!.insertAfter(edge, false);
-  else blocks[0]!.insertBefore(edge, false);
-  return true;
+  const before = $tiedOrder();
+  const put = (way: 1 | -1) => (way < 0 ? blocks[blocks.length - 1]!.insertAfter(edge, false) : blocks[0]!.insertBefore(edge, false));
+  put(by);
+  if ($tiedOrder() === before) return true;
+  put(by < 0 ? 1 : -1);
+  return false;
 }
 
 /** Pose un bloc devant un autre (`null` : à la fin). */
-export function $placeBefore(node: PageNode, before: PageNode | null): void {
-  if (before?.is(node) || (before && node.getNextSibling()?.is(before))) return;
-  if (before) before.insertBefore(node, false);
-  else $getRoot().append(node);
+export function $placeBefore(node: PageNode, before: PageNode | null): boolean {
+  if (before?.is(node) || (before && node.getNextSibling()?.is(before))) return true;
+  return $keepingTied([node], () => {
+    if (before) before.insertBefore(node, false);
+    else $getRoot().append(node);
+  });
 }
 
 /** Signes de début de ligne : ce qui est écrit devant l'espace devient une forme. */
@@ -297,16 +341,25 @@ export function blocksOfText(raw: string): NativeBlock[] {
     while (end < lines.length && lines[end]!.replace(/^\t+/, '').includes('\t')) end++;
     if (end - i >= 2) {
       const rows = lines.slice(i, end).map((l) => l.split('\t'));
-      const width = Math.min(NATIVE_LIMITS.columns, Math.max(...rows.map((r) => r.length)));
+      const width = Math.max(...rows.map((r) => r.length));
+      // Trop large pour un tableau de page : les lignes restent du texte, rien n'est coupé.
+      if (width > NATIVE_LIMITS.columns) {
+        out.push(...lines.slice(i, end).map((l) => text(l)));
+        i = end - 1;
+        continue;
+      }
       const full = rows.map((r) => Array.from({ length: width }, (_, n) => r[n] ?? ''));
-      out.push({ kind: 'table', columns: full[0]!, rows: full.slice(1, NATIVE_LIMITS.rows + 1).map((cells) => ({ cells, links: cells.map(() => []) })) });
+      // Trop de lignes pour un seul tableau : la suite va dans un autre, sous le même en-tête.
+      for (let r = 1; r < full.length; r += NATIVE_LIMITS.rows) out.push({ kind: 'table', columns: full[0]!, rows: full.slice(r, r + NATIVE_LIMITS.rows).map((cells) => ({ cells, links: cells.map(() => []) })) });
       i = end - 1;
       continue;
     }
     const line = lines[i]!;
     const item = /^(\s*)(?:(?:[-*•–▪]\s+)?\[([ xX]?)\]|([-*•▪])|(\d{1,3})[.)])\s+(.*)$/.exec(line);
     const head = /^(#{1,3})\s+(.+)$/.exec(line);
-    if (item) {
+    // Une liste qui ne commence pas à 1 garde ses numéros, écrits dans le texte : la page numérote toujours depuis 1.
+    const last = out[out.length - 1];
+    if (item && !(item[4] && item[4] !== '1' && !(last?.kind === 'text' && last.role))) {
       const depth = Math.min(NATIVE_DEPTH_MAX, Math.floor(item[1]!.replace(/\t/g, '  ').length / 2));
       const prev = out[out.length - 1];
       const above = prev?.kind === 'text' && prev.role && isListed({ kind: 'text', role: prev.role }) ? (prev.depth ?? 0) + 1 : 0;

@@ -25,7 +25,7 @@ import { hasRevision } from './wordml-review';
 import { RICH_LINK_REFUSAL, safeRichLink } from '../domain/rich-text-links';
 import type { NativeLevel, NativeRole } from '../contracts/api/documents';
 import { NativeParts } from './wordml-parts';
-import { languageOf, lookAtDepth, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
+import { languageOf, lookAtDepth, markedLook, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, toggledBox, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
 
 /* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
 
@@ -45,7 +45,7 @@ export type NativeParsed =
   /** `langs` (tranche word-langue) : langue du paragraphe de chaque cellule, ligne d'en-tête comprise (rang 0), si l'une en porte. `looks` (D-590) : de même, mise en forme gardée d'une cellule. */
   | { kind: 'table'; columns: string[]; rows: NativeSegment[][][]; element: XmlElement; langs?: (NativeLang | undefined)[][]; looks?: (NativeLook | undefined)[][] }
   | { kind: 'divider'; page?: true }
-  | { kind: 'locked'; reason: string; preview: string };
+  | { kind: 'locked'; reason: string; preview: string; tied?: true };
 
 /** Bloc du corps : sa lecture et ses nœuds (l'élément principal `main`, plus signets et blancs qui l'accompagnent). */
 export interface NativeBodyBlock {
@@ -447,11 +447,41 @@ export function readNativeBody(doc: XmlDocument, parts: NativeParts = new Native
     } else {
       parsed = { kind: 'locked', reason: c.name === 'w:sdt' ? 'contrôle de contenu' : reasonOf(c.name), preview: lockedPreview(c) };
     }
+    if (parsed.kind === 'locked' && rangesOut([c], true).size > 0) parsed.tied = true;
     blocks.push({ parsed, main: c, nodes: [...pending, c] });
     pending = [];
   }
   const tail = tailStart < 0 ? pending : [...pending, ...body.children.slice(tailStart)];
   return { body, blocks, tail, parts };
+}
+
+/**
+ * Repères qui s'ouvrent à un endroit et se ferment à un autre (champ calculé, signet, commentaire, zone de permission) : ceux dont la
+ * fin vient avant le début, et avec `open` ceux qui restent ouverts. Word dit endommagé un fichier où une fin passe devant son début.
+ */
+const RANGE = /^w:(bookmark|commentRange|perm|moveFromRange|moveToRange)(Start|End)$/;
+function rangesOut(nodes: readonly XmlNode[], open = false): Set<string> {
+  const opened = new Map<string, number>();
+  const out = new Set<string>();
+  const step = (key: string, by: number) => {
+    const n = (opened.get(key) ?? 0) + by;
+    if (n < 0) out.add(key);
+    opened.set(key, Math.max(0, n));
+  };
+  // Un nœud écrit par Project OS (`raw`) ne porte que des repères ouverts et fermés dans le même paragraphe.
+  for (const n of nodes) {
+    if (n.type !== 'element') continue;
+    walk({ type: 'element', name: '', attrs: [], children: [n] }, (e) => {
+      const m = RANGE.exec(e.name);
+      if (m) step(`${m[1]} ${attr(e, 'w:id') ?? ''}`, m[2] === 'Start' ? 1 : -1);
+      else if (e.name === 'w:fldChar') {
+        const type = attr(e, 'w:fldCharType');
+        if (type === 'begin' || type === 'end') step('field', type === 'begin' ? 1 : -1);
+      }
+    });
+  }
+  if (open) for (const [key, n] of opened) if (n > 0) out.add(key);
+  return out;
 }
 
 /** Clé d'écart d'une valeur reliée (même règle que `documents.divergences`). */
@@ -480,7 +510,7 @@ export function nativeApiBlocks(body: NativeBody): NativeBlock[] {
       case 'divider':
         return { kind: 'divider', ...(b.page ? { page: true } : {}) };
       case 'locked':
-        return { kind: 'locked', reason: b.reason, preview: b.preview };
+        return { kind: 'locked', reason: b.reason, preview: b.preview, ...(b.tied ? { tied: true } : {}) };
     }
   });
 }
@@ -554,7 +584,7 @@ function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns
     return 0;
   };
   // Tranche word-langue : chaque cellule garde la langue de la cellule d'origine (une ligne nouvelle, celle de la ligne copiée).
-  const fill = (tr: XmlElement, cells: NativeSegment[][], isHeader: boolean): XmlElement => {
+  const fill = (tr: XmlElement, cells: NativeSegment[][], isHeader: boolean, copied = false): XmlElement => {
     const row = cloneNode(tr);
     const at = trs.indexOf(tr);
     const tcs = elements(row, 'w:tc');
@@ -565,7 +595,10 @@ function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns
       if (widths && tcW) tcW.attrs = [{ name: 'w:w', raw: String(widths[i]) }, { name: 'w:type', raw: 'dxa' }];
       const look = t.looks?.[at]?.[source];
       // Une ligne ajoutée sous un tableau réduit à son en-tête ne prend pas le gras de l'en-tête.
-      const own = look && (at > 0 || isHeader) ? look : undefined;
+      const shown = look && (at > 0 || isHeader) ? look : undefined;
+      // Une ligne ou une colonne ajoutée ne répète pas les signets de celle dont elle prend la forme.
+      const added = columnsFrom?.[i] === null || copied;
+      const own = shown && added ? { ...shown, lead: '', trail: '' } : shown;
       const text = cells[i] ?? [];
       const xml = own ? styledParagraphXml([{ kind: 'text', text: segText(text) }], own, parts) : nativeCellParagraphXml(text, isHeader, t.langs?.[at]?.[source]);
       return { type: 'element', name: 'w:tc', attrs: tcs[source]!.attrs, children: [...(tcPr ? [tcPr] : []), raw(xml)] };
@@ -575,7 +608,7 @@ function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns
     return row;
   };
   const literal = (text: string): NativeSegment[] => (text ? [{ text, tag: null, alias: null, marker: false }] : []);
-  const newRows = [fill(header, columns.map(literal), true), ...rows.map((r) => fill(r.source === null ? model : trs[r.source + 1]!, r.cells, false))];
+  const newRows = [fill(header, columns.map(literal), true), ...rows.map((r) => fill(r.source === null ? model : trs[r.source + 1]!, r.cells, false, r.source === null))];
   const firstRow = out.children.indexOf(header);
   out.children = [...out.children.slice(0, firstRow).filter((c) => !(c.type === 'element' && c.name === 'w:tr')), ...newRows];
   return out;
@@ -593,6 +626,15 @@ const roleShape = (e: { role?: NativeRole | undefined; depth?: number | undefine
 const LIST_ROLES: ReadonlySet<NativeRole> = new Set(['bullet', 'number', 'todo', 'done']);
 /** Une case cochée et une case à cocher ont la même mise en forme. */
 const formOf = (role: NativeRole | undefined) => (role === 'done' ? 'todo' : role);
+
+/** « Note : » en gras puis du texte se relirait comme un champ, au libellé figé : le blanc final du passage en gras passe hors du gras. */
+function notAField(runs: readonly NativeRun[]): readonly NativeRun[] {
+  const [first, ...rest] = runs;
+  if (first?.kind !== 'strong' || first.plus?.length || !first.text.endsWith(' : ')) return runs;
+  const next = rest[0];
+  const head = { ...first, text: first.text.slice(0, -1) };
+  return next?.kind === 'text' ? [head, { ...next, text: ` ${next.text}` }, ...rest.slice(1)] : [head, { kind: 'text', text: ' ' }, ...rest];
+}
 
 /** Passages reçus de l'écran : adresse d'un lien rejugée, texte d'un lien sur une ligne. */
 function safeRuns(spans: readonly NativeRun[]): NativeRun[] {
@@ -652,20 +694,24 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
         const { box: own, ...rest } = p.look;
         const depth = shape.kind === 'text' ? (shape.depth ?? 0) : 0;
         const moved = shape.kind === 'text' && p.kind === 'text' && (p.depth ?? 0) !== depth;
-        const canonical = ownLook(shape);
-        const box = shape.kind === 'text' && p.kind === 'text' && p.role === shape.role ? own : canonical.box;
-        const look: NativeLook = { ...(moved && !LISTED.has(formOf(shape.kind === 'text' ? shape.role : undefined)) ? { ...rest, pPr: canonical.pPr } : moved ? lookAtDepth(rest, depth) : rest), ...(box ? { box } : {}) };
+        const listed = LISTED.has(formOf(shape.kind === 'text' ? shape.role : undefined));
+        const shifted = moved && listed ? lookAtDepth(rest, depth, parts) : null;
+        const canonical = ownLook(shape, moved && listed && !shifted ? listOf(shape) : '');
+        const box = shape.kind === 'text' && p.kind === 'text' && p.role === shape.role ? own : ((own && shape.kind === 'text' && toggledBox(own, shape.role === 'done')) ?? canonical.box);
+        const look: NativeLook = { ...(shifted ?? (moved ? { ...rest, pPr: canonical.pPr } : rest)), ...(box ? { box } : {}) };
         // Signets et case de départ appartiennent au bloc repris, jamais à un bloc qui prend seulement sa mise en forme.
         const kept = from ? look : { ...look, lead: '', trail: '', ...(canonical.box ? { box: canonical.box } : {}) };
-        if (shape.kind === 'text' && shape.role === 'number' && p.kind === 'text' && p.list) numbering = p.list;
-        return styledParagraphXml(runs, kept, parts);
+        if (shape.kind === 'text' && shape.role === 'number' && p.kind === 'text' && p.list && (!moved || shifted)) numbering = p.list;
+        return styledParagraphXml(shape.kind === 'text' ? notAField(runs) : runs, shape.kind === 'text' && runs.length === 0 ? markedLook(kept) : kept, parts);
       }
     }
     const marks = p && from && 'look' in p && p.look ? { lead: p.look.lead, trail: p.look.trail } : {};
-    return styledParagraphXml(runs, { ...withLanguage(ownLook(shape, listOf(shape)), langFrom(from).lang?.text ?? null, langFrom(from).lang?.mark ?? null), ...marks }, parts);
+    return styledParagraphXml(shape.kind === 'text' ? notAField(runs) : runs, { ...withLanguage(ownLook(shape, listOf(shape)), langFrom(from).lang?.text ?? null, langFrom(from).lang?.mark ?? null), ...marks }, parts);
   };
   const out: XmlNode[] = [];
-  for (const [at, e] of edits.entries()) {
+  /** Tableau réécrit : celui du fichier dont il tient la place. */
+  const rewritten = new Map<XmlNode, XmlNode>();
+  for (const e of edits) {
     const listed = e.kind === 'keep' ? base.blocks[e.from]?.parsed : e.kind === 'text' ? e : null;
     if (!(listed && 'role' in listed && listed.role && LIST_ROLES.has(listed.role))) numbering = null;
     if (e.kind === 'keep') {
@@ -708,10 +754,8 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
         if (e.rows.some((r) => r.cells.length !== e.columns.length)) throw badEdit('Une ligne du tableau n’a pas le nombre de colonnes de son en-tête.');
         if (!from) {
           const xml = nativeBlockXml({ kind: 'table', columns: e.columns, rows: e.rows.map((r) => r.cells.map((c) => alignSegments([], c))) });
-          // Word veut un paragraphe après un tableau : la ligne vide écrite d'office n'est gardée que si aucun texte ne suit.
-          const next = edits[at + 1];
-          const kind = next?.kind === 'keep' ? base.blocks[next.from]?.parsed.kind : next?.kind;
-          emit(kind && kind !== 'table' && kind !== 'locked' ? xml.slice(0, xml.lastIndexOf('</w:tbl>') + '</w:tbl>'.length) : xml);
+          // La ligne vide écrite d'office après un tableau n'est remise que si rien ne suit (`spacedTables`).
+          emit(xml.slice(0, xml.lastIndexOf(TABLE_END) + TABLE_END.length));
           break;
         }
         if (from.parsed.kind !== 'table') throw badEdit('Seul un tableau devient un tableau.');
@@ -730,7 +774,9 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
           return { source: r.from, cells: r.cells.map((c, i) => alignSegments(column(i) === null ? [] : (prev[column(i)!] ?? []), c)) };
         });
         const changed = columnsFrom && (columnsFrom.length !== t.columns.length || columnsFrom.some((c, i) => c !== i));
-        out.push(...replaceMain(from, [rewriteNativeTable(t, e.columns, rows, changed ? columnsFrom : null, parts)]));
+        const table = rewriteNativeTable(t, e.columns, rows, changed ? columnsFrom : null, parts);
+        rewritten.set(table, from.main);
+        out.push(...replaceMain(from, [table]));
         break;
       }
     }
@@ -740,7 +786,27 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
   });
   // Un corps compte au moins un paragraphe (exigence de Word).
   if (!out.some((n) => n.type === 'raw' || (n.type === 'element' && (n.name === 'w:p' || n.name === 'w:tbl')))) out.push(raw('<w:p></w:p>'));
-  return pairedBookmarks(out);
+  const written = pairedBookmarks(spacedTables(out, base.body.children, rewritten));
+  const before = rangesOut(base.body.children);
+  if ([...rangesOut(written)].some((key) => !before.has(key))) throw badEdit('Deux passages verrouillés qui vont ensemble (un sommaire, un signet) ont changé d’ordre : remettez-les dans l’ordre du fichier.');
+  return written;
+}
+const TABLE_END = '</w:tbl>';
+
+/** Word réunit deux tableaux qui se touchent, et veut un paragraphe après le dernier : une ligne vide y est mise, sauf là où le fichier était déjà ainsi. */
+function spacedTables(nodes: readonly XmlNode[], original: readonly XmlNode[], rewritten: ReadonlyMap<XmlNode, XmlNode>): XmlNode[] {
+  const isTable = (n: XmlNode | undefined) => !!n && (n.type === 'raw' ? n.raw.endsWith(TABLE_END) : n.type === 'element' && n.name === 'w:tbl');
+  const solid = (list: readonly XmlNode[]) => list.filter((n) => (n.type === 'raw' ? n.raw.trim() !== '' : n.type === 'element' && !TRANSPARENT.has(n.name) && n.name !== 'w:sectPr'));
+  const started = solid(original);
+  const order = solid(nodes);
+  const after = new Set<XmlNode>();
+  order.forEach((n, i) => {
+    const next = order[i + 1];
+    if (!isTable(n) || (next && !isTable(next))) return;
+    const at = started.indexOf(rewritten.get(n) ?? n);
+    if (at < 0 || started[at + 1] !== (next && (rewritten.get(next) ?? next))) after.add(n);
+  });
+  return after.size === 0 ? [...nodes] : nodes.flatMap((n) => (after.has(n) ? [n, raw('<w:p></w:p>')] : [n]));
 }
 const LISTED: ReadonlySet<NativeRole | undefined> = new Set(['bullet', 'number']);
 

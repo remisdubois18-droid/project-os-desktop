@@ -88,7 +88,7 @@ function $slashOf(): { key: string; query: string } | null {
   const node = selection.anchor.getNode();
   const block = $pageNodeOf(node);
   if (!$isPageTextNode(block) || block.getShape().role === 'code' || block.getShape().kind === 'title' || !node.getParent()?.is(block)) return null;
-  const query = /(?:^|\s)\/([\p{L}\d ]{0,24})$/u.exec(node.getTextContent().slice(0, selection.anchor.offset))?.[1];
+  const query = /(?:^|\s)\/((?:\p{L}[\p{L}\d ]{0,23})?)$/u.exec(node.getTextContent().slice(0, selection.anchor.offset))?.[1];
   return query === undefined || query.startsWith(' ') ? null : { key: node.getKey(), query };
 }
 
@@ -186,6 +186,12 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
     editor.update(() => {
       if ($getSelection() === null) $getRoot().selectEnd();
     }, { discrete: true });
+    const inText = editor.getEditorState().read(() => $selectedBlocks().every((n) => $isPageTextNode(n) && n.getShape().kind === 'text' && n.getShape().role !== 'code'));
+    if (!inText) {
+      setNotice('Un lien se pose dans un paragraphe ou une liste, pas dans un titre, un tableau ou du code.');
+      return;
+    }
+    setNotice(null);
     setLink(editor.getEditorState().read($linkDraft));
   };
   const closeLink = (): void => {
@@ -217,6 +223,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
         return { ...found, left: Math.max(0, Math.min(rect.left - frame.left, frame.width - 300)), top: rect.bottom - frame.top + 6 };
       });
     };
+    let loaded = false;
     const stop = mergeRegister(
       registerRichText(editor),
       registerHistory(editor, createEmptyHistoryState(), 400),
@@ -245,7 +252,9 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
         const next = editorState.read($barOf);
         setBar((prev) => (prev.block === next.block && prev.choice === next.choice && prev.formats === next.formats && prev.link === next.link ? prev : next));
         readSlash();
-        if (tags.has(LOAD_TAG) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) return;
+        // L'éditeur se dessine une première fois vide, avant le chargement : cette page vide n'est pas une écriture de la personne.
+        if (tags.has(LOAD_TAG)) loaded = true;
+        if (!loaded || tags.has(LOAD_TAG) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) return;
         const page = editorState.read(() => $readPage(blocks));
         setCurrent(page);
         latestOnChange.current(page);
@@ -331,12 +340,18 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
     const node = handleKey ? $getNodeByKey(handleKey) : null;
     return $isPageNode(node) ? [node] : [];
   };
+  /** Un déplacement refusé se dit, sauf au bord de la page. */
+  const told = (done: boolean): void => {
+    const node = handleKey ? $getNodeByKey(handleKey) : null;
+    const tied = $isPageWidgetNode(node) && node.getWidget().block.kind === 'locked';
+    if (!done && tied) setNotice('Ce passage va avec un autre (un sommaire, un signet) : leur ordre ne change pas ici.');
+  };
   const isLocked = handleKey !== null && widgets[handleKey]?.block.kind === 'locked';
   const blockEntries: MenuEntry[] = [
     { key: 'below', label: 'Ajouter une ligne dessous', onSelect: () => act(() => { const last = $targets().at(-1); if (last) { const fresh = last.insertAfter($newLine(last)) as PageNode; $focusBlock(fresh); } }) },
     { key: 'copy', label: 'Dupliquer', onSelect: () => act(() => { for (const n of $targets().reverse()) $duplicate(n); }), ...(isLocked ? { disabled: 'Un passage verrouillé ne se copie pas ici.' } : {}) },
-    { key: 'up', label: 'Monter', onSelect: () => act(() => { $moveBlocks($targets(), -1); }) },
-    { key: 'down', label: 'Descendre', onSelect: () => act(() => { $moveBlocks($targets(), 1); }) },
+    { key: 'up', label: 'Monter', onSelect: () => act(() => { told($moveBlocks($targets(), -1)); }) },
+    { key: 'down', label: 'Descendre', onSelect: () => act(() => { told($moveBlocks($targets(), 1)); }) },
     { key: 'remove', label: 'Supprimer', separatorBefore: true, onSelect: () => act(() => { for (const n of $targets()) $removeBlock(n); }), ...(isLocked ? { disabled: 'Un passage verrouillé reste dans le document.' } : {}) },
   ];
 
@@ -372,7 +387,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
       act(() => {
         const node = $getNodeByKey(dragged);
         const at = before ? $getNodeByKey(before) : null;
-        if ($isPageNode(node)) $placeBefore(node, $isPageNode(at) ? at : null);
+        if ($isPageNode(node)) told($placeBefore(node, $isPageNode(at) ? at : null));
       });
     };
     window.addEventListener('pointermove', move);

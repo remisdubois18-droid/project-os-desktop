@@ -36,6 +36,10 @@ export interface NativeMergeMine {
   block: NativeBlock;
   /** Tableau : rang de chaque ligne dans le tableau de `base` (`null` : ligne ajoutée). Absent : lignes sans rang. */
   rowsFrom?: readonly (number | null)[];
+  /** Bloc déplacé (`from` à `null`) : son rang dans `base`. */
+  movedFrom?: number;
+  /** Bloc nouveau : rang dans `base` du bloc dont il prend la mise en forme de Word. */
+  like?: number;
 }
 
 /** État d'un morceau repris sans choix. */
@@ -353,6 +357,15 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
     const shaped = t && (t.kind === 'heading' || t.kind === 'title' || t.kind === 'text') && (t.styled || (t.kind === 'heading' && t.level) || (t.kind === 'text' && t.role));
     return { kind: 'mine', mine: i, from, ...(shaped ? { like: like! } : {}), status: 'mine' };
   };
+  /** Bloc ajouté ou déplacé par le brouillon : un bloc que la version arrivée n'a pas touché garde tout (mise en forme, valeurs reliées) ; sinon sa mise en forme. */
+  const takeAdded = (i: number): NativeMergeTaken => {
+    const { movedFrom, like } = mine[i]!;
+    const at = (rank: number | undefined) => (rank === undefined ? -1 : theirsFrom.indexOf(rank));
+    const moved = at(movedFrom);
+    if (moved >= 0 && tBodies[moved] === bBodies[movedFrom!]) return takeMine(i, moved);
+    const shape = moved >= 0 ? moved : at(like);
+    return takeMine(i, null, shape >= 0 ? shape : undefined);
+  };
   const conflict = (id: string, reason: string, options: { side: NativeMergeSide; pieces: NativeMergeTaken[] }[]) => {
     conflicts.push(id);
     pieces.push({ kind: 'conflict', id, reason, options });
@@ -363,7 +376,7 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
     if (slot.gap) {
       const locked = slot.theirs.filter((i) => theirs[i]!.kind === 'locked');
       const open = slot.theirs.filter((i) => theirs[i]!.kind !== 'locked');
-      const minePieces = slot.mine.map((i) => takeMine(i, null));
+      const minePieces = slot.mine.map(takeAdded);
       const same = slot.mine.length === slot.theirs.length && slot.mine.every((i, k) => mBodies[i] === tBodies[slot.theirs[k]!]);
       if (same) slot.theirs.forEach((i) => pieces.push(takeTheirs(i, 'same')));
       else if (!slot.mine.length || !open.length) {

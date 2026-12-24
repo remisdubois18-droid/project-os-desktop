@@ -2,14 +2,14 @@
  * D-590 — éditeur de page : passage entre les blocs du document et l'éditeur, gestes sur les blocs, collage, demande d'enregistrement.
  * Éditeur Lexical sans écran : les gestes sont appelés comme le fait l'écran.
  */
-import { $createRangeSelection, $getRoot, $getSelection, $isRangeSelection, $selectAll, $setSelection, createEditor, type LexicalEditor } from 'lexical';
+import { $createRangeSelection, $getRoot, $getSelection, $isNodeSelection, $isRangeSelection, $selectAll, $setSelection, createEditor, type LexicalEditor } from 'lexical';
 import { describe, expect, it } from 'vitest';
 import type { NativeBlock } from '../../src/core/contracts/api/documents';
 import { $loadPage, $readPage } from '../../src/renderer/components/rich-editor/page/convert';
 import { $pasteText, LOAD_TAG, registerPage } from '../../src/renderer/components/rich-editor/page/behaviour';
 import { draftChanged, draftForMerge, initialDraft, inOrder, mergeDraft, nativeEdits, type DraftBlock } from '../../src/core/documents/native-draft';
 import { PAGE_NODES, type PageTextNode } from '../../src/renderer/components/rich-editor/page/nodes';
-import { $addChoice, $applyStart, $duplicate, $enter, $moveBlocks, $pageNodes, $placeBefore, $removeBlock, $setShape, $shiftDepth, $toggleDone, BLOCK_CHOICES, blocksOfText, findChoices } from '../../src/renderer/components/rich-editor/page/ops';
+import { $addChoice, $applyStart, $duplicate, $enter, $moveBlocks, $pageNodes, $placeBefore, $removeBlock, $setShape, $shiftDepth, $stopAtWidget, $toggleDone, BLOCK_CHOICES, blocksOfText, findChoices } from '../../src/renderer/components/rich-editor/page/ops';
 
 const p = (text: string, extra: Partial<Extract<NativeBlock, { kind: 'text' }>> = {}): NativeBlock => ({ kind: 'text', text, links: [], spans: text ? [{ kind: 'text', text }] : [], ...extra });
 const table: NativeBlock = { kind: 'table', columns: ['Solution', 'Coût'], rows: [{ cells: ['A', '10'], links: [[], [{ key: 'cout', text: '10', missing: false }]] }, { cells: ['B', '20'], links: [[], []] }] };
@@ -196,4 +196,41 @@ it('la page ne porte jamais que des blocs de page', () => {
   const { act, texts } = page([p('a')]);
   act(() => { $getRoot().clear(); });
   expect(texts()).toEqual(['']);
+});
+
+describe('D-590 — défauts trouvés à la relecture', () => {
+  it('retour arrière sous un tableau : il est d’abord choisi, supprimé au second appui seulement', () => {
+    const { act, texts, caret, editor } = page([p('Avant'), table, p('Après')]);
+    act(() => { caret(2, 0); expect($stopAtWidget(true)).toBe(true); });
+    act(() => { caret(0); expect($stopAtWidget(true)).toBe(false); expect($stopAtWidget(false)).toBe(true); });
+    expect(texts()).toEqual(['Avant', 'table', 'Après']);
+    expect(editor.getEditorState().read(() => $isNodeSelection($getSelection()))).toBe(true);
+  });
+  it('deux passages qui vont ensemble gardent leur ordre ; les autres blocs passent librement', () => {
+    const tied = (preview: string): NativeBlock => ({ kind: 'locked', reason: 'champ calculé', preview, tied: true });
+    const { act, read } = page([tied('début'), p('Un'), tied('fin')]);
+    const order = () => read().map((d) => d.from);
+    act(() => { expect($moveBlocks([$pageNodes()[2]!], -1)).toBe(true); });
+    expect(order()).toEqual([0, 2, 1]);
+    act(() => { expect($moveBlocks([$pageNodes()[1]!], -1)).toBe(false); });
+    act(() => { expect($placeBefore($pageNodes()[0]!, null)).toBe(false); });
+    expect(order()).toEqual([0, 2, 1]);
+  });
+  it('collage : rien n’est coupé, et une liste qui part de 5 garde ses numéros', () => {
+    const long = ['Titre\tB', ...Array.from({ length: 2500 }, (_, i) => `${i}\tx`)].join('\n');
+    expect(blocksOfText(long).reduce((n, b) => n + (b.kind === 'table' ? b.rows.length : 0), 0)).toBe(2500);
+    const wide = Array.from({ length: 40 }, (_, i) => `c${i}`).join('\t');
+    expect(blocksOfText(`${wide}\n${wide}`).map((b) => ('text' in b ? b.text : b.kind))).toEqual([wide, wide]);
+    expect(blocksOfText('5. Cinq\n6. Six').map((b) => ('text' in b ? b.text : ''))).toEqual(['5. Cinq', '6. Six']);
+    expect(blocksOfText('1. Un\n2. Deux')).toMatchObject([{ role: 'number' }, { role: 'number' }]);
+  });
+  it('un éditeur encore vide, avant le chargement, ne fait revenir aucun passage verrouillé', () => {
+    const editor = createEditor({ namespace: 'essai', nodes: [...PAGE_NODES], onError: (e) => { throw e; } });
+    let kept = 0;
+    registerPage(editor, { blocks: DOC, onLink: () => undefined, onLockedKept: () => { kept++; } });
+    editor.update(() => $setSelection(null), { discrete: true });
+    editor.update(() => $loadPage(initialDraft({ blocks: DOC })), { discrete: true, tag: LOAD_TAG });
+    expect(kept).toBe(0);
+    expect(draftChanged(editor.getEditorState().read(() => $readPage(DOC)), DOC)).toBe(false);
+  });
 });
