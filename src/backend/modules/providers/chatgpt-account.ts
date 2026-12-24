@@ -16,7 +16,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { TransportError, boundedFetch, scrubSecrets } from '../../../core/providers/transport';
 import { appIsPackaged } from '../../app/packaged';
-import { OAuthError, refreshTokens, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../connectors/oauth';
+import { OAuthError, refreshTokens, revokeToken, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../connectors/oauth';
 import { openAuthorization, type OAuthBrowser } from '../connectors/oauth-browser';
 import { IdTokenError, verifyIdToken } from './id-token';
 
@@ -29,16 +29,23 @@ export const CHATGPT_SCOPES = ['openid', 'profile', 'email', 'offline_access', '
 const PLAN_SCOPE = 'chatgpt.tokens.use.direct';
 /** Place au coffre de l'identifiant d'hôte du poste (une par poste, toutes connexions confondues). */
 export const CHATGPT_HOST_SLOT = 'providers/chatgpt-host';
+/** Codes publiés par OpenAI pour un renouvellement refusé définitivement (en plus de `invalid_grant`). */
+const RECONNECT_CODES = ['invalid_refresh_token', 'token_expired', 'refresh_token_expired', 'refresh_token_invalidated', 'refresh_token_reused'] as const;
 const REFRESH_MARGIN_MS = 2 * 60_000;
 
-export const CHATGPT_NOT_CONNECTED = 'Connectez votre compte ChatGPT (bouton « Se connecter avec ChatGPT ») : rien n’a été envoyé.';
-export const CHATGPT_RECONNECT = 'La connexion à votre compte ChatGPT a expiré ou a été retirée : reconnectez-vous (bouton « Se connecter avec ChatGPT »). Rien n’a été envoyé.';
+export const CHATGPT_NOT_CONNECTED = 'Connectez votre compte ChatGPT (bouton « Continuer avec ChatGPT ») : rien n’a été envoyé.';
+export const CHATGPT_RECONNECT = 'La connexion à votre compte ChatGPT a expiré ou a été retirée : reconnectez-vous (bouton « Continuer avec ChatGPT »). Rien n’a été envoyé.';
+
+/** Retrait non confirmé par OpenAI : le poste a tout effacé, la personne peut finir dans ChatGPT. */
+export const CHATGPT_REVOKE_UNCONFIRMED = 'Compte déconnecté de ce poste. OpenAI n’a pas confirmé le retrait de l’accès : vous pouvez retirer Project OS dans les réglages de ChatGPT.';
 
 export interface ChatGptEndpoints {
   issuer: string;
   authorize: string;
   token: string;
   jwks: string;
+  /** Description publiée du service de connexion : l'adresse de retrait d'un jeton y est lue (D-580). */
+  discovery: string;
   /** Ressource demandée (API de l'abonnement). */
   resource: string;
   /** Seule adresse d'envoi d'une connexion par compte ChatGPT (jamais l'adresse gardée dans l'espace). */
@@ -50,6 +57,7 @@ const OPENAI: ChatGptEndpoints = {
   authorize: 'https://auth.openai.com/api/accounts/authorize',
   token: 'https://auth.openai.com/api/accounts/oauth/token',
   jwks: 'https://auth.openai.com/.well-known/jwks.json',
+  discovery: 'https://auth.openai.com/.well-known/openid-configuration',
   resource: 'https://api.openai.com/v1',
   api: 'https://api.openai.com/v1',
 };
@@ -71,7 +79,7 @@ export function chatGptEndpoints(): ChatGptEndpoints {
   const api = (!packaged ? process.env.POS_CHATGPT_API_BASE : undefined) || OPENAI.api;
   if (!base) return { ...OPENAI, api };
   const b = base.replace(/\/+$/, '');
-  return { issuer: b, authorize: `${b}/api/accounts/authorize`, token: `${b}/api/accounts/oauth/token`, jwks: `${b}/.well-known/jwks.json`, resource: OPENAI.resource, api };
+  return { issuer: b, authorize: `${b}/api/accounts/authorize`, token: `${b}/api/accounts/oauth/token`, jwks: `${b}/.well-known/jwks.json`, discovery: `${b}/.well-known/openid-configuration`, resource: OPENAI.resource, api };
 }
 
 export interface ChatGptRecord {
@@ -124,7 +132,8 @@ export interface AccountVault {
   /** Valeur gardée pour la connexion, `null` si aucune ; lève si le coffre est verrouillé. */
   read(configId: string): string | null;
   write(configId: string, value: string): void;
-  remove(configId: string): void;
+  /** Vrai si une valeur était gardée. */
+  remove(configId: string): boolean;
   readHost(): string | null;
   writeHost(value: string): void;
   /** Vrai si l'erreur dit que le coffre est verrouillé (à faire remonter telle quelle). */
@@ -173,6 +182,7 @@ export class ChatGptAccounts {
       authorizationEndpoint: e.authorize,
       tokenEndpoint: e.token,
       revocationEndpoint: null,
+      reconnectCodes: RECONNECT_CODES,
       clientId,
       scopes: CHATGPT_SCOPES,
       redirect: { host: '127.0.0.1', path: '/auth/callback' },
@@ -252,6 +262,56 @@ export class ChatGptAccounts {
     this.lastError.delete(configId);
   }
 
+  /**
+   * Déconnexion complète (D-580) : jetons effacés du poste **d'abord**, puis retrait demandé à OpenAI. Sans confirmation,
+   * la personne est prévenue ; rien ne revient jamais au coffre. Rend vrai si un compte était gardé.
+   */
+  async disconnect(configId: string, onRemoved?: () => void): Promise<boolean> {
+    let read: ChatGptRead = { state: 'absent' };
+    try {
+      const stored = this.vault.read(configId);
+      const record = stored === null ? null : parseRecord(stored);
+      if (record) read = { state: 'ok', record };
+    } catch {
+      /* coffre illisible : effacement tenté quand même, sans retrait chez OpenAI */
+    }
+    this.forget(configId);
+    const removed = this.vault.remove(configId);
+    if (removed) onRemoved?.();
+    if (read.state !== 'ok') return removed;
+    const { clientId, accessToken, refreshToken } = read.record;
+    await this.discard(configId, clientId, accessToken, refreshToken);
+    return removed;
+  }
+
+  /** Retrait de jetons que le poste ne garde pas ; sans confirmation, la personne est prévenue. */
+  private async discard(configId: string, clientId: string, accessToken: string, refreshToken: string | null): Promise<void> {
+    const revoked = await this.revoke(clientId, refreshToken ?? accessToken, refreshToken !== null);
+    // Une connexion refaite pendant le retrait n'affiche pas l'avis de l'ancienne ; une cause déjà dite n'est pas remplacée.
+    if (!revoked && !this.pending.has(configId) && !this.lastError.has(configId) && this.accountMissing(configId)) this.lastError.set(configId, CHATGPT_REVOKE_UNCONFIRMED);
+  }
+
+  private accountMissing(configId: string): boolean {
+    try {
+      return this.vault.read(configId) === null;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Retrait du jeton chez OpenAI ; l'adresse vient de sa description publiée, sur la même origine seulement. */
+  private async revoke(clientId: string, token: string, isRefresh: boolean): Promise<boolean> {
+    try {
+      const e = chatGptEndpoints();
+      const doc = (await fetchJson(e.discovery)) as { revocation_endpoint?: unknown } | null;
+      const url = doc?.revocation_endpoint;
+      if (typeof url !== 'string' || new URL(url).origin !== new URL(e.issuer).origin) return false;
+      return await revokeToken({ ...this.provider(clientId, {}), revocationEndpoint: url }, token, isRefresh ? 'refresh_token' : undefined);
+    } catch {
+      return false;
+    }
+  }
+
   private fail(configId: string, entry: Pending, e: unknown): void {
     if (this.pending.get(configId) !== entry) return;
     this.pending.delete(configId);
@@ -260,17 +320,22 @@ export class ChatGptAccounts {
   }
 
   private async complete(configId: string, entry: Pending, tokens: OAuthTokens, apiOrigin: string): Promise<void> {
-    if (this.pending.get(configId) !== entry) return;
+    // Jetons reçus mais non gardés (connexion abandonnée, droit absent, identité refusée) : retirés aussi chez OpenAI, sauf si
+    // un compte est encore connecté ici, dont l'accès pourrait être retiré avec eux.
+    const drop = () => {
+      if (tokens.clientId && this.accountMissing(configId)) void this.discard(configId, tokens.clientId, tokens.accessToken, tokens.refreshToken);
+    };
+    if (this.pending.get(configId) !== entry) return drop();
     const tokenTexts = [tokens.accessToken, tokens.refreshToken ?? '', tokens.idToken ?? ''];
     try {
       if (tokens.scopesReturned !== true || !tokens.scopes.includes(PLAN_SCOPE)) {
-        throw new PosError('VALIDATION', 'Votre compte ChatGPT n’a pas accordé l’usage de l’abonnement à Project OS (offre Plus ou Pro attendue) : rien n’a été gardé.');
+        throw new PosError('VALIDATION', 'Votre compte ChatGPT n’a pas accordé l’usage de l’abonnement à Project OS (offre Plus ou Pro attendue) : rien n’a été gardé. Recommencez en acceptant, ou utilisez une clé API OpenAI.');
       }
       if (!tokens.idToken || !tokens.clientId) throw new PosError('VALIDATION', 'Réponse incomplète du service de connexion (jeton d’identité absent) : rien n’a été gardé.');
       const e = chatGptEndpoints();
       const jwks = await fetchJson(e.jwks);
       const claims = verifyIdToken(tokens.idToken, { jwks, issuer: e.issuer, audience: tokens.clientId, nonce: entry.nonce, nowMs: this.nowMs() });
-      if (this.pending.get(configId) !== entry) return;
+      if (this.pending.get(configId) !== entry) return drop();
       const record: ChatGptRecord = { v: 1, kind: 'chatgpt-account', apiOrigin, clientId: tokens.clientId, sub: claims.sub, account: claims.email ?? '', accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, expiresAt: tokens.expiresAt };
       this.refreshing.delete(configId);
       this.vault.write(configId, JSON.stringify(record));
@@ -286,6 +351,7 @@ export class ChatGptAccounts {
       if (this.pending.get(configId) === entry) this.pending.delete(configId);
       const msg = e instanceof IdTokenError ? `Connexion refusée : ${e.message} Rien n’a été gardé.` : errorMessages(e).join(' ');
       this.lastError.set(configId, scrubSecrets(msg.slice(0, 500), tokenTexts) || 'La connexion n’a pas abouti.');
+      drop();
     }
   }
 
@@ -333,7 +399,10 @@ export class ChatGptAccounts {
     }
     const next: ChatGptRecord = { ...current, accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: t.expiresAt };
     // Déconnexion ou nouvelle connexion pendant le renouvellement : rien n'est réécrit, la demande n'est pas envoyée.
-    if (!this.stillHolds(configId, current)) throw new PosError('VALIDATION', CHATGPT_NOT_CONNECTED);
+    if (!this.stillHolds(configId, current)) {
+      if (this.accountMissing(configId)) void this.discard(configId, current.clientId, t.accessToken, t.refreshToken);
+      throw new PosError('VALIDATION', CHATGPT_NOT_CONNECTED);
+    }
     // Rotation : le nouveau jeton est écrit au coffre avant d'être utilisé.
     this.vault.write(configId, JSON.stringify(next));
     return next;
