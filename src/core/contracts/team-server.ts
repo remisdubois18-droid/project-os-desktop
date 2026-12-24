@@ -20,7 +20,7 @@ export const TEAM_SERVER_LIMITS = {
   /** Une enveloppe, une suite de lots déposée d'un coup, une lecture. */
   envelopeBytes: 12 * 1024 * 1024,
   framesBytes: 20 * 1024 * 1024 + 4 * 500,
-  readBytes: 16 * 1024 * 1024,
+  readBytes: 4 * 1024 * 1024,
   lots: 500,
   blobBytes: 512 * 1024 * 1024,
   /** Dépôts d'un invité : sa demande seulement. */
@@ -30,16 +30,21 @@ export const TEAM_SERVER_LIMITS = {
   doorBlobs: 16,
   allGuestBlobs: 512,
   guestMs: 30 * 24 * 3600_000,
-  /** Ce que les ordinateurs disent avoir reçu, rendu d'un coup. */
-  signsBytes: 24 * 1024 * 1024,
+  /** Ordinateurs qu'une liste d'accès peut citer, retirés compris : tous ceux que l'équipe a eus. Un lot, lui, n'en cite que `TEAM_LIMITS.devices`. */
+  listed: 4_096,
   /** Pour une même personne, tous ses ordinateurs ensemble : suites de lots et contenus. `allScopes` : la liste des lots reste lisible d'un coup. */
   scopes: 4_096,
   allScopes: 100_000,
   blobs: 50_000,
+  /** Contenus en tout : la liste de leurs noms reste lisible d'un coup. */
+  allBlobs: 200_000,
+  /** Ce que tous les ordinateurs d'une personne disent avoir reçu : tous ensemble, ils ne remplissent pas le disque. */
+  personReceived: 8 * 1024 * 1024,
   /** Grosses réponses en route, et envois en route, pour une même personne. */
   personAnswers: 4,
-  /** Une connexion où plus rien ne passe pendant une demande est coupée. */
+  /** Une connexion où plus rien ne passe pendant une demande est coupée. C'est elle qui veille : un gros contenu peut passer des heures sur une ligne lente. */
   stallMs: 60_000,
+  requestMs: 6 * 3600_000,
   /** Avant de s'être présenté : temps pour envoyer toute sa demande, et connexions en tout. */
   strangerMs: 30_000,
   strangers: 1_000,
@@ -67,8 +72,13 @@ export type DeviceKey = z.infer<typeof deviceKeySchema>;
 /** Ordinateur admis. `memberId` : identifiant au hasard ; le nom de la personne et celui de l'ordinateur ne sont jamais envoyés. */
 export const accessDeviceSchema = z.strictObject({ id: uuid, memberId: uuid, signKey: key32, admin: z.boolean() });
 export type AccessDevice = z.infer<typeof accessDeviceSchema>;
-/** Ordinateurs admis, d'après les lots `seen` de la portée « équipe » (les siens compris). */
-export const accessListSchema = z.strictObject({ seen: teamSeenSchema, devices: z.array(accessDeviceSchema).min(1).max(TEAM_LIMITS.devices) });
+/** Dernier lot d'équipe de chaque ordinateur, retirés compris. */
+export const accessSeenSchema = z.record(uuid, z.int().min(1)).refine((s) => Object.keys(s).length <= TEAM_SERVER_LIMITS.listed);
+/**
+ * Ordinateurs admis, d'après les lots `seen` de la portée « équipe » (les siens compris). `out` : ordinateurs déjà sortis de l'équipe. Le serveur n'en a
+ * peut-être jamais connu certains, et c'est lui qui doit leur apprendre leur sortie.
+ */
+export const accessListSchema = z.strictObject({ seen: accessSeenSchema, devices: z.array(accessDeviceSchema).min(1).max(TEAM_SERVER_LIMITS.listed), out: z.array(accessDeviceSchema).max(TEAM_SERVER_LIMITS.listed).optional() });
 export type AccessList = z.infer<typeof accessListSchema>;
 /** Un membre inscrit lui-même un autre de ses ordinateurs. `seq` : son dernier lot d'équipe, qui le dit ; une liste d'avant ne l'efface pas. */
 export const accessAddSchema = z.strictObject({ seq: z.int().min(1), devices: z.array(deviceKeySchema).min(1).max(16) });
@@ -100,6 +110,9 @@ export interface ServerHeads {
   heads: TeamHead[];
   /** Pour un membre : empreinte de `accessText`, et ordinateurs de sa personne admis (`mine`) et écartés (`out`). */
   access: { sha256: string; mine: string[]; out: string[] } | null;
+  /** Repère à redonner (`depuis`) ; `partial` : seules les suites changées depuis celui de la demande sont là. */
+  at?: string | undefined;
+  partial?: boolean | undefined;
 }
 export interface ServerSign {
   deviceId: string;
@@ -110,6 +123,8 @@ export const serverHeadsSchema = z.object({
   role: z.enum(['admin', 'member', 'guest', 'gone']),
   heads: z.array(z.object({ scope: scopeKeySchema, deviceId: uuid, first: z.int().min(1), seq: z.int().min(1), sha256: z.string().regex(/^[0-9a-f]{64}$/) })),
   access: z.object({ sha256: z.string(), mine: z.array(z.string()), out: z.array(z.string()) }).nullable(),
+  at: z.string().max(200).optional(),
+  partial: z.boolean().optional(),
 });
 export const serverStateSchema = z.object({ format: z.literal(TEAM_SERVER_FORMAT), version: z.int(), teamId: uuid.nullable() });
 export const serverWelcomeSchema = z.object({ token: z.string().min(20).max(200), role: z.enum(['admin', 'member', 'guest', 'gone']) });
