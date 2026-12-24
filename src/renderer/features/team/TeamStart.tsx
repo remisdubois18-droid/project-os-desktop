@@ -178,13 +178,13 @@ export function TeamJoining({ joining }: { joining: Extract<TeamOverview, { kind
         </>
       ) : (
         <>
-          <h2>{joining.controlWord === null ? 'En attente d’un administrateur' : 'Comparez ces mots avec l’administrateur'}</h2>
+          <h2>{joining.controlWord === null ? 'Demande envoyée' : 'Comparez ces mots avec la personne qui vous a invité'}</h2>
           {joining.controlWord === null ? (
-            <p>Votre demande pour {team} est envoyée. Project OS doit être ouvert chez la personne qui vous a invité, sur l’ordinateur où elle a créé le code.</p>
+            <p>La réponse pour {team} s’affichera ici. Project OS doit être ouvert chez la personne qui vous a invité, sur l’ordinateur où elle a créé le code.</p>
           ) : (
             <>
               <ControlWord word={joining.controlWord} />
-              <p>L’administrateur voit les mêmes mots sur son écran. S’ils sont différents, renoncez et prévenez-le.</p>
+              <p>La personne qui vous a invité doit voir les mêmes mots. Comparez-les vous-même, de vive voix. S’ils sont différents, renoncez.</p>
             </>
           )}
         </>

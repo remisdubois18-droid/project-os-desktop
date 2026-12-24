@@ -88,6 +88,7 @@ export interface TeamMemberView {
   admin: boolean;
   /** La personne de cet ordinateur. */
   me: boolean;
+  /** Vide : la personne a quitté l'équipe ; elle reste ici jusqu'à son retrait ou un nouveau code. */
   devices: TeamDeviceView[];
   /** Projets partagés ouverts à cette personne et connus de cet ordinateur. */
   projectCount: number;
@@ -138,17 +139,20 @@ export interface TeamActiveView {
   profiles: TeamProfileView[];
   /** Projets partagés connus ici. `here` : déjà reçu sur cet ordinateur. */
   projects: { id: string; name: string; here: boolean; ownerNames: string[]; memberCount: number }[];
-  /** Ces trois listes : vides pour une personne qui n'est pas administratrice. */
+  /**
+   * Invitations et demandes : toutes pour un administrateur ; pour les autres, celles faites sur cet ordinateur pour leur propre second
+   * ordinateur, qu'ils confirment eux-mêmes.
+   */
   invitations: TeamInvitationView[];
   requests: TeamRequestView[];
-  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. */
+  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Vide pour les autres. */
   conflicts: TeamDeviceConflictView[];
 }
 
 export type TeamOverview =
   | { kind: 'none' }
   /**
-   * `controlWord` nul : l'ordinateur qui a créé l'invitation n'a pas encore répondu ; le mot n'existe qu'après, sinon un code intercepté
+   * `controlWord` nul : l'ordinateur qui a créé l'invitation n'a pas encore répondu, ou la demande est acceptée et l'équipe arrive ; le mot n'existe qu'après, sinon un code intercepté
    * suffirait à le fabriquer. `refused` : un administrateur a dit non, ou le code n'est plus valable.
    */
   | { kind: 'joining'; teamName: string | null; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null }

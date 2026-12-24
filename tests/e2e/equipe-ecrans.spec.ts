@@ -74,7 +74,7 @@ test('rejoindre une équipe : attente, mots de contrôle, refus', async () => {
     await entrer.getByRole('button', { name: 'Demander à entrer' }).click();
     expect(await dernierAppel(app, 'team.join')).toEqual({ code: 'ABCD-EFGH', deviceLabel: 'Portable', folderPath: DOSSIER });
     const etat = page.getByTestId('team-joining');
-    await expect(etat).toContainText('En attente d’un administrateur');
+    await expect(etat).toContainText('Demande envoyée');
     await repondre(app, { 'team.overview': { data: { ...attente, teamName: 'Projets communs', controlWord: 'ardoise · colline · pinceau' } } });
     // La page se relit seule.
     await expect(etat.getByTestId('team-control-word')).toHaveText('ardoise · colline · pinceau', { timeout: 15_000 });
@@ -263,6 +263,26 @@ test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur
     // Son propre rôle ne se change pas.
     await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
     await expect(page.getByRole('menuitem')).toHaveText(['Ajouter un ordinateur…', 'Quitter l’équipe…']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('sans être administrateur : son propre second ordinateur, rien pour les autres ; une personne partie est dite', async () => {
+  const base = equipe();
+  const membre = equipe({ admin: false, members: base.members.map((m) => (m.me ? { ...m, admin: false } : m.name === 'Nadia Leroy' ? { ...m, admin: true } : { ...m, devices: [] })) });
+  const invitation = { id: ID.invitation, name: 'Camille Martin', forMemberId: ID.camille, admin: false, createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
+  const { app, page } = await ouvrir({ 'team.overview': { data: membre }, 'team.exchange': { data: echange() }, 'team.invite': { data: { code: 'K7QF-2MRT-9XWD', invitation } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await expect(page.locator('[data-member="Hugo Bernard"]')).toContainText('Plus d’ordinateur dans l’équipe');
+    await expect(page.getByRole('button', { name: 'Inviter une personne…' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Gestes pour Nadia Leroy' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
+    await page.getByRole('menuitem', { name: 'Ajouter un ordinateur…' }).click();
+    await fenetre(page, 'Ajouter un ordinateur pour Camille Martin').getByRole('button', { name: 'Obtenir le code' }).click();
+    await expect(fenetre(page, 'Code pour Camille Martin').getByTestId('team-code')).toHaveText('K7QF-2MRT-9XWD');
+    expect(await dernierAppel(app, 'team.invite')).toEqual({ who: { kind: 'member', memberId: ID.camille } });
   } finally {
     await app.close();
   }
