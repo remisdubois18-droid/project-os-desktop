@@ -279,7 +279,8 @@ export interface MinutesDraft {
   dayState?: MinutesDayState | undefined;
   /**
    * Mandat D-288, suites-cr (relance 2, D-311) : éléments liés dont l'état au jour de la réunion n'a pas pu être reconstitué
-   * depuis leur historique (historique absent ou incomplet, élément créé après ce jour), en phrases ; absent s'il n'y en a pas.
+   * depuis leur historique (historique absent ou incomplet, élément créé après ce jour), ou qui ne se lisent pas (D-532), en phrases ;
+   * absent s'il n'y en a pas.
    */
   dayGaps?: string[] | undefined;
 }

@@ -20,6 +20,7 @@ import { useQuery } from '../../../api/hooks';
 import { OtherActions } from '../../../components/OtherActions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../../components/ui';
+import { UncountedNotice } from '../../../components/UncountedNotice';
 import { useRunner } from '../../../components/use-runner';
 import { useSaveQueue } from '../../../components/use-save-queue';
 import { todayIso } from '../shared';
@@ -333,6 +334,7 @@ function ReportView({
         </div>
       )}
       <ErrorBanner error={run.error} />
+      <UncountedNotice counts={run.data?.unreadable} />
       {def.widgets.length === 0 ? (
         <EmptyState title="Ce rapport est vide">{editing ? 'Ajoutez un premier cadre : un nombre, des barres, une courbe ou un tableau.' : 'Choisissez « Modifier » pour y ajouter des cadres.'}</EmptyState>
       ) : !run.data ? (
