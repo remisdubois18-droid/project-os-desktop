@@ -1,4 +1,4 @@
-/** W4-1 : la table des genres de l’écran du Journal (`KIND_LABELS`, JournalPage.tsx) dit la même chose que celle du CSV et du filtre (`ENTITY_KIND_LABELS`, audit.ts). */
+/** W4-1 : la table des genres de l’écran du Journal (`KIND_LABELS`, core/journal/kind-labels.ts) dit la même chose que celle du CSV et du filtre (`ENTITY_KIND_LABELS`, audit.ts). */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ENTITY_KIND_LABELS } from '../../src/backend/modules/backup/audit';
@@ -13,7 +13,7 @@ function table(source: string, name: string): Record<string, string> {
 
 describe('W4-1 — genres du Journal : écran et export disent la même chose', () => {
   it('mêmes genres, mêmes libellés', () => {
-    const ecran = table(readFileSync(new URL('../../src/renderer/features/history/JournalPage.tsx', import.meta.url), 'utf8'), 'KIND_LABELS');
+    const ecran = table(readFileSync(new URL('../../src/core/journal/kind-labels.ts', import.meta.url), 'utf8'), 'KIND_LABELS');
     expect(Object.keys(ecran).length).toBeGreaterThan(40);
     expect(ecran).toEqual(ENTITY_KIND_LABELS);
   });

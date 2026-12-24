@@ -36,9 +36,7 @@ const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'features/connectors/ConnectionForm.tsx', ligne: 'vers un autre poste', raison: 'service installé sur un autre ordinateur du réseau' },
   { fichier: 'features/connectors/SyncPanel.tsx', ligne: 'autre session ou autre poste', raison: 'clé d’une connexion chiffrée pour un autre PC' },
   { fichier: 'features/projects/views/automation-messages.ts', ligne: 'En cours chez un autre poste', raison: 'suite de gestes commencée avant que l’espace soit rouvert sur un autre PC' },
-  { fichier: 'features/history/JournalPage.tsx', ligne: "sync_point: 'Point de synchronisation'", raison: 'libellé d’entrées anciennes du Journal (mode équipe retiré)' },
   { fichier: 'features/projects/history-text.ts', ligne: "sync: 'point de synchronisation'", raison: 'libellé d’entrées anciennes de l’historique' },
-  { fichier: 'features/projects/history-text.ts', ligne: "sync_point: 'Point de synchronisation'", raison: 'libellé d’entrées anciennes de l’historique' },
 ];
 
 /** Texte sans les commentaires (`/* … *\/` et `// …`), lignes gardées à leur place. */
