@@ -131,6 +131,8 @@ function Cards({ section, onAction }: { section: GallerySection; onAction: (card
 export function MethodGallery({
   gallery: whole,
   contents,
+  query,
+  onQuery,
   onPath,
   onAction,
   onLibrary,
@@ -141,6 +143,9 @@ export function MethodGallery({
   gallery: GalleryModel;
   /** Contenus déjà lus : la recherche porte aussi sur les étapes et la description. */
   contents?: ReadonlyMap<string, CardContent>;
+  /** Recherche, tenue par la page : elle survit à l'ouverture d'une carte. */
+  query: string;
+  onQuery: (query: string) => void;
   onPath: (id: PathId) => void;
   onAction: (card: GalleryCard, action: CardAction) => void;
   /** Ouvre la fenêtre « Méthodes prêtes à l’emploi », gardée telle quelle. */
@@ -152,7 +157,6 @@ export function MethodGallery({
   /** Gestes rares de la page (packs d'éléments), repliés sous « Autres gestes » en bas de page. */
   otherActions?: ReactNode;
 }) {
-  const [query, setQuery] = useState('');
   const searching = query.trim() !== '';
   const gallery = filterGallery(whole, query, contents);
   const found = gallery.sections.reduce((n, s) => n + s.cards.length, 0);
@@ -188,7 +192,7 @@ export function MethodGallery({
       </details>
       <div className="studio-gallery-search">
         <label htmlFor="gallery-search">{GALLERY.search}</label>
-        <input id="gallery-search" type="search" value={query} placeholder={GALLERY.searchHint} onChange={(e) => setQuery(e.target.value)} />
+        <input id="gallery-search" type="search" value={query} placeholder={GALLERY.searchHint} onChange={(e) => onQuery(e.target.value)} />
         <span className="muted small" role="status">
           {searching && (found === 0 ? GALLERY.noMatch : plural(found, 'méthode trouvée', 'méthodes trouvées'))}
         </span>

@@ -44,8 +44,8 @@ Le bouton **Nouvelle méthode**, en haut, déplie le bandeau **Créer une métho
 - **Adapter une méthode existante (recommandé)** : choisissez la méthode de départ dans **Partir de**, donnez un **Nom de
   la méthode**, puis **Créer le brouillon** ;
 - **Partir d’un projet** : choisissez un projet et les éléments à reprendre. Le brouillon garde la méthode du projet, et ces
-  éléments sont proposés à chaque nouveau projet. Ni les personnes, ni les dates, ni les liens ne sont repris. Le projet ne
-  change pas ;
+  éléments sont proposés à chaque nouveau projet. Ceux que la méthode proposait déjà
+  sont gardés. Les personnes, adresses, téléphones, dates et liens ne sont pas repris. Le projet ne change pas ;
 - **Créer avec un assistant** : quelques questions (voir « Créer ma méthode par questions ») ;
 - **Importer un fichier** : une méthode exportée depuis Project OS (voir « Partager une méthode ou des éléments ») ;
 - **Créer une méthode vide** : un nom, puis **Créer le brouillon**.
@@ -571,8 +571,9 @@ tant que le projet n’a pas été modifié depuis.
 ### Passer plusieurs projets ensemble
 
 Sur la page d’une version, le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. **Passer des
-projets à la version …** examine ceux qui sont en retard. Un projet **Prêt à passer** change de version avec les autres. Un projet
-qui demande un choix (un statut à remplacer, une valeur à perdre) s’ouvre avec **Ouvrir**, et vous choisissez dans sa fiche.
+projets à la version …** examine ceux qui sont en retard. Un projet **Prêt à passer** change de version avec les autres ;
+la fenêtre dit ce qui changera pour lui. Un projet qui demande un choix (un statut à remplacer, une valeur à perdre) s’ouvre
+avec **Ouvrir**, et vous choisissez dans sa fiche.
 
 ### Passer à une copie de sa méthode
 

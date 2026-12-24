@@ -190,6 +190,7 @@ export function StudioPage() {
   /** « Utiliser » d'une carte : la création d'un projet s'ouvre avec cette méthode et cette version déjà choisies (E13). */
   const [using, setUsing] = useState<{ key: string; version: string } | null>(null);
   const contents = useCardContents(methods.data);
+  const [query, setQuery] = useState('');
   const archived = useQuery(() => call('methods.archivedDrafts', {}), [], (n) => n.some((x) => x.entityKind === 'method'));
   const archivedDrafts = archived.data ?? [];
 
@@ -459,6 +460,8 @@ export function StudioPage() {
         <MethodGallery
           gallery={gallery}
           contents={contents}
+          query={query}
+          onQuery={setQuery}
           onPath={onPath}
           onAction={onCardAction}
           onLibrary={() => {

@@ -6,10 +6,11 @@ import { methodPrintDocument } from '../../src/core/documents/method-print';
 import { printHtml } from '../../src/core/documents/print-html';
 import { phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
+import { isCompleteLibraryMethod } from '../../src/core/analyses/config';
 import { buildGallery, contentKey, filterGallery, type CardContent } from '../../src/core/studio/gallery';
 import { methodFromProject, STARTERS_MAX } from '../../src/core/studio/from-project';
-import { latestPublished, methodUses, moveObstacles, type ProjectRef } from '../../src/core/studio/method-projects';
-import { starterItems, starterPublicationIssues } from '../../src/core/studio/starter-items';
+import { latestPublished, methodUses, moveNotes, moveObstacles, moveTogether, type ProjectRef } from '../../src/core/studio/method-projects';
+import { starterItems, starterPublicationIssues, withStarterItems } from '../../src/core/studio/starter-items';
 import { methodeIncident } from '../fixtures/champs-sous-condition';
 
 const summary = (key: string, version: string, over: Partial<MethodVersionSummary> = {}): MethodVersionSummary =>
@@ -24,6 +25,10 @@ describe('recherche dans les méthodes', () => {
     expect(names('VELO')).toEqual(['Achat d’un vélo']);
     expect(names('achat velo')).toEqual(['Achat d’un vélo']);
     expect(names('achat bateau')).toEqual([]);
+    // Apostrophe du clavier, apostrophe d'imprimerie.
+    expect(names("d'un vélo")).toEqual(['Achat d’un vélo']);
+    // Une ligne de service de la carte (« Utilisée par aucun projet ») ne compte pas.
+    expect(names('utilisée par')).toEqual([]);
   });
   it('par le nom d’une étape', () => {
     expect(names(phasesMethod.phases[0]!.label)).toContain(phasesMethod.name);
@@ -47,10 +52,40 @@ describe('projets d’une méthode', () => {
     expect(uses.map((u) => [u.project.id, u.newer])).toEqual([['z', '1.1.0'], ['a', null], ['b', null]]);
   });
   it('un choix à faire empêche le passage groupé, et il est dit', () => {
-    const plan = { blocking: [], stateMappings: [], dataLoss: [], ruleViolations: [], leftBehind: [], toVerify: [] } as unknown as MigrationPlan;
+    const plan = { blocking: [], stateMappings: [], dataLoss: [], ruleViolations: [], leftBehind: [], toVerify: [], lostTraits: [], fields: [] } as unknown as MigrationPlan;
     expect(moveObstacles(plan)).toEqual([]);
-    expect(moveObstacles({ ...plan, blocking: ['Projet rendu.'] })).toEqual(['Projet rendu.']);
-    expect(moveObstacles({ ...plan, blocking: ['2 éléments à trancher'], leftBehind: [{}, {}] as never, dataLoss: [{}] as never })).toEqual(['2 nouveautés de la méthode à trancher', '1 valeur serait retirée']);
+    expect(moveObstacles({ ...plan, blocking: ['Projet rendu.'] })).toEqual(['Projet rendu']);
+    // Un vrai blocage n'est pas caché par une autre ligne.
+    expect(moveObstacles({ ...plan, blocking: ['Projet rendu.'], dataLoss: [{}] as never })).toEqual(['Projet rendu', '1 valeur serait retirée']);
+    expect(moveObstacles({ ...plan, lostTraits: [{ typeKey: 'x', label: 'Danger', trait: 'risk', itemCount: 2 }, { typeKey: 'y', label: 'Vide', trait: 'risk', itemCount: 0 }] })).toEqual([expect.stringMatching(/^« Danger » perdrait l’usage .*\(2 éléments\)$/)]);
+    expect(moveObstacles({ ...plan, blocking: ['2 éléments à trancher'], leftBehind: [{}, {}] as never, dataLoss: [{}] as never })).toEqual(['2 éléments à trancher', '1 valeur serait retirée']);
+  });
+  it('un projet prêt dit ce qui changera pour lui', () => {
+    const field = (change: string, affectedItems: number, typeKey: string | null = 't') => ({ typeKey, fieldKey: change, label: change, change, affectedItems });
+    const plan = { impacts: ['Le document « Bilan » devient obligatoire.'], fields: [field('became_required', 2), field('added', 0), field('formula_changed', 1), field('added', 1, null)] } as unknown as MigrationPlan;
+    expect(moveNotes(plan)).toEqual(['Le document « Bilan » devient obligatoire', '« became_required » à compléter dans 2 éléments', '« formula_changed » sera calculé dans 1 élément', '« added » à compléter dans la fiche projet']);
+  });
+  it('un échec n’arrête pas les suivants ; un choix apparu entre-temps arrête ce projet seul', async () => {
+    const empty = { blocking: [], stateMappings: [], dataLoss: [], ruleViolations: [], lostTraits: [], fields: [] } as unknown as MigrationPlan;
+    const migrated: [string, number][] = [];
+    const out = new Map<string, unknown>();
+    await moveTogether(
+      ['a', 'b', 'c', 'd'],
+      {
+        rev: async () => 7,
+        plan: async (id) => (id === 'b' ? { ...empty, dataLoss: [{}] as never } : empty),
+        migrate: async (id, rev) => {
+          if (id === 'a') throw new Error('Disque plein.');
+          migrated.push([id, rev]);
+        },
+        reason: (e) => (e as Error).message,
+      },
+      (id, o) => out.set(id, o),
+    );
+    expect(migrated).toEqual([['c', 7], ['d', 7]]);
+    expect(out.get('a')).toEqual({ ok: false, reason: 'Disque plein' });
+    expect(out.get('b')).toEqual({ ok: false, reason: 'le projet a changé : 1 valeur serait retirée' });
+    expect(out.get('d')).toEqual({ ok: true });
   });
 });
 
@@ -67,7 +102,34 @@ describe('méthode tirée d’un projet', () => {
     expect(take(source, true).kept[0]!.fields).toEqual({ domaine: 'materiel', cause: 'panne', cout: 12 });
     expect(JSON.stringify(take(source, true).definition)).not.toContain('Dana');
   });
-  it('un champ exigé dans la situation de l’élément est toujours repris', () => {
+  it('adresses et téléphones ne sont jamais repris', () => {
+    expect(take([item('Écran', { contact: 'dana@exemple.org', cout: 3 })], true).kept[0]!.fields).toEqual({ cout: 3 });
+  });
+  it('sans les valeurs : seulement ce que l’élément de départ exigera lui-même', () => {
+    // Le motif n'est exigé que par des valeurs qui restent dans le projet.
+    expect(take([item('Serveur', { urgent: true, domaine: 'materiel', motif_urgence: 'Texte libre' })]).kept[0]!.fields).toBeUndefined();
+    // Une liste liée obligatoire vient avec la liste dont elle dépend.
+    const strict = structuredClone(def);
+    strict.objectTypes[0]!.fields.find((f) => f.key === 'cause')!.required = true;
+    const r = methodFromProject(strict, [item('Serveur', { domaine: 'materiel', cause: 'panne', cout: 4 })], { typeKeys: ['incident'], withValues: false });
+    expect(r.left).toEqual([]);
+    expect(r.kept[0]!.fields).toMatchObject({ domaine: 'materiel', cause: 'panne' });
+    expect(r.kept[0]!.fields).not.toHaveProperty('cout');
+  });
+  it('les éléments de départ de la méthode restent, avec leurs valeurs d’exemple', () => {
+    const own = [{ key: 'a', typeKey: 'incident', title: 'Écran noir', fields: { cout: 5 } }, { key: 'b', typeKey: 'incident', title: 'Oublié', fields: { cout: 9 } }];
+    const source = withStarterItems(def, null, own);
+    const from = (withValues: boolean, typeKeys = ['incident']) => methodFromProject(source, [item('Écran noir', { cout: 7 }), item('Nouveau')], { typeKeys, withValues });
+    expect(starterItems(from(false).definition).map((s) => [s.key, s.fields])).toEqual([['a', { cout: 5 }], ['b', { cout: 9 }], ['projet_1', undefined]]);
+    expect(starterItems(from(true).definition)[0]!.fields).toEqual({ cout: 7 });
+    expect(from(false).already).toBe(1);
+    expect(starterItems(from(false, []).definition)).toEqual(own);
+  });
+  it('depuis une méthode prête à l’emploi, l’onglet Analyses reste', () => {
+    const library = METHOD_LIBRARY.find((e) => e.definition.key.startsWith('pret.') && e.definition.modules?.analyses === undefined && isCompleteLibraryMethod(e.definition.key))!.definition;
+    expect(methodFromProject(library, [], { typeKeys: [], withValues: false }).definition.modules?.analyses).toEqual({});
+  });
+  it('un champ exigé dans la situation de l’élément est repris avec les valeurs', () => {
     const source = [item('Serveur', { urgent: true, domaine: 'materiel', motif_urgence: 'Accueil fermé' })];
     const r = take(source, true);
     expect(r.left).toEqual([]);
@@ -86,6 +148,7 @@ describe('méthode tirée d’un projet', () => {
     withNote.modules.starter.items[0]!.description = 'À faire en premier';
     const again = methodFromProject(withNote, [item('Écran noir'), item('Nouveau')], { typeKeys: ['incident'], withValues: false });
     expect(again.kept.map((k) => [k.key, k.description])).toEqual([['projet_1', 'À faire en premier'], ['projet_3', undefined]]);
+    expect(starterItems(again.definition).map((k) => k.title)).toEqual(['Écran noir', 'Lenteur', 'Nouveau']);
     expect(validateMethodDefinition(again.definition).ok).toBe(true);
     expect(starterPublicationIssues(again.definition)).toEqual([]);
   });
