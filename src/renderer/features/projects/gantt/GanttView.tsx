@@ -17,6 +17,7 @@
  */
 import { Sign } from '../../../components/icons';
 import { MoreHelp } from '../../../components/MoreHelp';
+import { afterLeaveGuards } from '../../../components/leave-guard';
 import { blockedWords, overdueIds } from '../../../components/overdue';
 import { ReadFailed } from '../../../components/query-state';
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
@@ -1150,7 +1151,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                         <button
                           type="button"
                           className="btn btn-link btn-sm"
-                          onClick={() => setProgressEdit(progressEdit === r.id ? null : r.id)}
+                          onClick={() => afterLeaveGuards(() => setProgressEdit(progressEdit === r.id ? null : r.id))}
                           disabled={busy}
                           aria-expanded={progressEdit === r.id}
                           aria-label={M.progressEditLabel(r.ref)}
