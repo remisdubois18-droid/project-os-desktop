@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer as createHttp, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import type { AddressInfo, Socket } from 'node:net';
+import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { isBlobName, isDeviceId, isScope, sealDigest } from '../backend/modules/team/transport/folder/layout';
@@ -18,7 +19,9 @@ import {
 import { Access } from './access';
 import { Refusal } from './refusal';
 import { Sessions } from './sessions';
-import type { AppendOptions, TeamStore } from './store';
+import { Seats } from './seats';
+import { Slots } from './slots';
+import type { AppendOptions, Depositor, TeamStore } from './store';
 
 export interface TeamServerOptions {
   store: TeamStore;
@@ -42,6 +45,11 @@ interface Demand {
   parts: string[];
   query: URLSearchParams;
 }
+interface Talk {
+  isWaiting: boolean;
+  isOver: boolean;
+  over: Promise<void>;
+}
 const receivedSchema = z.record(scopeKeySchema, teamSeenSchema);
 
 export class TeamServer {
@@ -55,6 +63,14 @@ export class TeamServer {
   /** Dépôts d'invités en route, et invitation de ceux en place (oubliée par un redémarrage). */
   private readonly arriving = new Set<{ deviceId: string; door: string }>();
   private readonly doors = new Map<string, string>();
+  /** Par personne : ses ordinateurs ne font garder en mémoire que quelques réponses et quelques envois. */
+  private readonly answers = new Slots(TEAM_SERVER_LIMITS.personAnswers);
+  private readonly arrivals = new Slots(TEAM_SERVER_LIMITS.personAnswers);
+  private readonly seats: Seats;
+  /** La demande en cours de chaque connexion. */
+  private readonly talks = new WeakMap<Socket, Talk>();
+  /** Ordinateur de chaque demande qui occupe, ou attend, une place de sa personne. */
+  private readonly taking = new Map<ServerResponse, string>();
   /** Dernier signe passager de chaque ordinateur (D-540) : en mémoire, sans réveiller personne. */
   private readonly pulses = new Map<string, { at: number; data: string }>();
   private readonly now: () => number;
@@ -64,26 +80,48 @@ export class TeamServer {
     this.now = o.now ?? Date.now;
     this.sessions = new Sessions(o.now);
     const answer = (req: IncomingMessage, res: ServerResponse): void => void this.answer(req, res);
-    this.server = o.tls === null ? createHttp(answer) : (createHttps({ key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2', handshakeTimeout: 10_000 }, answer) as unknown as Server);
-    if (o.tls !== null) this.limitPeers();
+    this.server = o.tls === null ? createHttp({ connectionsCheckingInterval: 5_000 }, answer) : (createHttps({ connectionsCheckingInterval: 5_000, key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2', handshakeTimeout: 10_000 }, answer) as unknown as Server);
+    this.seats = new Seats(o.tls !== null);
+    this.server.on('connection', (socket: Socket) => this.seats.arrive(socket));
     Object.assign(this.server, { headersTimeout: 15_000, requestTimeout: 15 * 60_000, keepAliveTimeout: 65_000, maxConnections: 2_000 });
     o.store.onChange((deviceId) => this.tell(deviceId));
   }
 
-  /** Une seule machine ne prend pas toutes les places. Derrière un relais, tout vient de lui : c'est à lui de compter. */
-  private limitPeers(): void {
-    const open = new Map<string, number>();
-    this.server.on('connection', (socket: Socket) => {
-      const peer = socket.remoteAddress ?? '';
-      const n = (open.get(peer) ?? 0) + 1;
-      open.set(peer, n);
-      socket.once('close', () => {
-        const left = open.get(peer)! - 1;
-        if (left > 0) open.set(peer, left);
-        else open.delete(peer);
-      });
-      if (n > TEAM_SERVER_LIMITS.peerConnections) socket.destroy();
+  /** Un inconnu envoie toute sa demande sans traîner, et personne ne laisse une demande dormir. */
+  private hurry(req: IncomingMessage): void {
+    const { socket } = req;
+    // Node coupe de lui-même une connexion restée muette ce temps-là, et règle sa propre attente entre deux demandes.
+    socket.setTimeout(TEAM_SERVER_LIMITS.stallMs);
+    const timer = setTimeout(() => {
+      if (!req.complete && this.seats.isStranger(socket)) socket.destroy();
+    }, TEAM_SERVER_LIMITS.strangerMs).unref();
+    // Sinon elle retiendrait la demande, déjà servie, jusqu'à son terme.
+    req.once('close', () => clearTimeout(timer));
+  }
+  /**
+   * Une demande à la fois par connexion. Enchaînées sans attendre la réponse, elles ne sauraient pas que la connexion est tombée, et garderaient ce
+   * qu'elles tiennent. Une peut attendre ; une de plus, et la connexion est coupée. Faux : plus personne n'écoute.
+   */
+  private async isTurn({ socket }: IncomingMessage, res: ServerResponse): Promise<boolean> {
+    const before = this.talks.get(socket);
+    const mine: Talk = { isWaiting: before?.isOver === false, isOver: false, over: Promise.resolve() };
+    mine.over = new Promise((done) => {
+      const end = (): void => {
+        res.off('close', end);
+        socket.off('close', end);
+        mine.isOver = true;
+        done();
+      };
+      res.once('close', end);
+      socket.once('close', end);
     });
+    this.talks.set(socket, mine);
+    if (mine.isWaiting) {
+      if (before!.isWaiting) return void socket.destroy(), false;
+      await before!.over;
+      mine.isWaiting = false;
+    }
+    return !socket.destroyed;
   }
 
   /** Réveille les ordinateurs à l'écoute, sauf celui qui vient de changer quelque chose. */
@@ -115,6 +153,9 @@ export class TeamServer {
   /* ------------------------------------------------------------------ Demandes */
 
   private async answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    this.hurry(req);
+    if (!(await this.isTurn(req, res))) return;
+    this.seats.belongsTo(req.socket, null);
     try {
       const url = new URL(req.url ?? '/', 'http://serveur');
       const [version, ...parts] = url.pathname.split('/').slice(1).map(decodeURIComponent);
@@ -143,6 +184,38 @@ export class TeamServer {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store', ...(last ? { connection: 'close' } : {}) }).end(body);
   }
 
+  /** Une réponse qui peut être grosse : préparée seulement quand elle peut partir, et par morceaux, au rythme de qui la lit. */
+  private deliver(d: Demand, { device, role }: Caller, make: (now: Caller) => unknown): Promise<void> {
+    return this.inTurn(this.answers, d.res, { device, role }, async () => {
+      // Relu : l'attente a pu durer.
+      const made = await make({ device, role: this.o.access.roleOf(device) });
+      const isBytes = made instanceof Uint8Array;
+      const body = isBytes ? made : Buffer.from(JSON.stringify(made));
+      d.res.writeHead(200, { 'content-type': isBytes ? 'application/octet-stream' : 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store' });
+      await pipeline(Readable.from(slices(body), { objectMode: false }), d.res);
+    });
+  }
+
+  /** Un ordinateur écarté, volé peut-être, ne prend pas les places de ceux que la personne garde. */
+  private async inTurn(slots: Slots, res: ServerResponse, { device, role }: Caller, work: () => Promise<void>): Promise<void> {
+    this.taking.set(res, device.id);
+    try {
+      await slots.take(`${role === 'gone' ? 'gone ' : ''}${this.o.access.personOf(device.id)}`, res, work);
+    } finally {
+      this.taking.delete(res);
+    }
+  }
+  /** Un ordinateur qui sort rend les places qu'il tient. Il redemandera, et apprendra son retrait. */
+  private cutLeavers(asking: ServerResponse): void {
+    for (const [res, deviceId] of this.taking) {
+      // Qui se retire lui-même reçoit sa réponse.
+      if (res === asking || this.o.access.isActive(deviceId)) continue;
+      if (res.req.complete) res.destroy();
+      // Ce qu'il envoie encore sera refusé à l'arrivée : le même temps qu'à un inconnu pour finir.
+      else setTimeout(() => this.taking.has(res) && res.destroy(), TEAM_SERVER_LIMITS.strangerMs).unref();
+    }
+  }
+
   private async route(d: Demand): Promise<void> {
     const { req, res, parts } = d;
     const what = `${req.method} ${parts[0] ?? ''}`;
@@ -153,62 +226,73 @@ export class TeamServer {
     if (what === 'GET contenus' && parts[2] === 'join' && parts[3] !== undefined && req.headers.authorization === undefined) return this.sendBlob(d);
     const caller = this.callerOf(req);
     const known = caller.role === 'admin' || caller.role === 'member';
-    if (what === 'GET lots' && parts.length === 1) return this.json(res, await this.headsFor(caller));
+    if (what === 'GET lots' && parts.length === 1) return this.deliver(d, caller, (now) => this.headsFor(now));
     if (what === 'GET lots' && (known || caller.role === 'gone')) return this.sendLots(d, caller);
     if (what === 'GET nouvelles' && caller.role !== 'gone') return this.news(d, caller);
     if (what === 'GET contenus' && parts[2] === 'join' && parts[3] !== undefined && caller.role === 'guest') return this.sendBlob(d);
     if ((what === 'PUT contenus' || what === 'DELETE contenus') && caller.role === 'guest') return this.guestBlob(d, caller);
     if (!known) throw new Refusal('denied');
-    const still = this.stillIn(caller.device);
+    if (req.method === 'GET') return this.give(d, caller);
+    // Un contenu va droit au disque ; le reste passe par la mémoire.
+    if (parts[0] === 'contenus') await this.takeContent(d, caller);
+    else await this.inTurn(this.arrivals, res, caller, () => this.take(d, caller));
+    this.json(res, {});
+  }
 
-    switch (what) {
+  /** Ce qu'un ordinateur admis vient lire. */
+  private give(d: Demand, caller: Caller): Promise<void> {
+    const { parts } = d;
+    const still = this.stillIn(caller.device);
+    const list = (make: () => unknown): Promise<void> => this.deliver(d, caller, () => (still(), make()));
+    if (parts[0] === 'signes') return list(() => this.signs());
+    if (parts[0] === 'ici') return list(() => this.pulsesNow());
+    if (parts[0] !== 'contenus') throw new Refusal('absent');
+    if (parts[3] !== undefined) return this.sendBlob(d);
+    // Un nom de demande d'entrée ouvre un dépôt à un inconnu : seuls les administrateurs, qui portent tout d'une place à l'autre, en ont la liste.
+    if (parts[2] === 'join' && caller.role !== 'admin') throw new Refusal('denied');
+    const [scope, kind] = [this.scopeOf(parts[1]), this.kindOf(parts[2])];
+    return list(() => this.o.store.listBlobs(scope, kind));
+  }
+  private async takeContent(d: Demand, { device }: Caller): Promise<void> {
+    const ref = this.blobOf(d.parts);
+    if (d.req.method === 'PUT') return this.takeBlob(d, device.id, ref, TEAM_SERVER_LIMITS.blobBytes, this.stillIn(device));
+    if (d.req.method !== 'DELETE') throw new Refusal('absent');
+    return this.o.store.removeBlob(device.id, ref);
+  }
+  private async take(d: Demand, caller: Caller): Promise<void> {
+    const { req, parts } = d;
+    const { store, access } = this.o;
+    const { id } = caller.device;
+    const still = this.stillIn(caller.device);
+    switch (`${req.method} ${parts[0]}`) {
       case 'POST lots':
-        await this.append(caller.device.id, this.scopeOf(parts[1]), this.numberOf(d, 'de'), await this.framesOf(d), { check: still });
-        break;
+        return this.append(id, this.scopeOf(parts[1]), this.numberOf(d, 'de'), await this.framesOf(d), { check: still }, caller.device);
       case 'DELETE lots':
-        await this.o.store.retire(caller.device.id, this.scopeOf(parts[1]), this.numberOf(d, 'jusque'));
-        break;
+        return store.retire(id, this.scopeOf(parts[1]), this.numberOf(d, 'jusque'));
       case 'POST reprise':
-        await this.takeOver(d, caller);
-        break;
-      case 'GET signes':
-        return this.json(res, this.signs());
+        return this.takeOver(d, caller);
       case 'PUT recu':
-        await this.o.store.acknowledge(caller.device.id, await this.bodyOf(req, receivedSchema), still);
-        break;
-      case 'GET ici':
-        return this.json(res, this.pulsesNow());
+        return store.acknowledge(id, await this.bodyOf(req, receivedSchema), still);
       case 'PUT ici': {
         const bytes = await this.bytesOf(req, TEAM_LIMITS.pulseBytes);
         still();
-        if (bytes.length === 0) this.pulses.delete(caller.device.id);
-        else this.pulses.set(caller.device.id, { at: this.now(), data: bytes.toString('base64') });
-        break;
+        if (bytes.length === 0) this.pulses.delete(id);
+        else this.pulses.set(id, { at: this.now(), data: bytes.toString('base64') });
+        return;
       }
-      case 'GET contenus':
-        // Un nom de demande d'entrée ouvre un dépôt à un inconnu : seuls les administrateurs, qui portent tout d'une place à l'autre, en ont la liste.
-        if (parts[3] === undefined && parts[2] === 'join' && caller.role !== 'admin') throw new Refusal('denied');
-        return parts[3] === undefined ? this.json(res, this.o.store.listBlobs(this.scopeOf(parts[1]), this.kindOf(parts[2]))) : this.sendBlob(d);
-      case 'PUT contenus':
-        await this.takeBlob(d, caller.device.id, this.blobOf(parts), TEAM_SERVER_LIMITS.blobBytes, still);
-        break;
-      case 'DELETE contenus':
-        await this.o.store.removeBlob(caller.device.id, this.blobOf(parts));
-        break;
       case 'PUT acces': {
         if (caller.role !== 'admin') throw new Refusal('denied');
         const list = await this.bodyOf(req, accessListSchema);
+        if (!(await access.replace(id, list, this.teamSeqs()))) return;
+        this.cutLeavers(d.res);
         // La personne admise attend peut-être.
-        if (await this.o.access.replace(caller.device.id, list, this.teamSeqs())) this.tell(caller.device.id);
-        break;
+        return this.tell(id);
       }
       case 'POST acces':
-        await this.o.access.add(caller.device.id, await this.bodyOf(req, accessAddSchema), this.teamSeqs());
-        break;
+        return access.add(id, await this.bodyOf(req, accessAddSchema), this.teamSeqs());
       default:
         throw new Refusal('absent');
     }
-    this.json(res, {});
   }
 
   /* ------------------------------------------------------------------ Entrée */
@@ -237,7 +321,9 @@ export class TeamServer {
     const [, token] = /^Bearer ([\w-]{20,200})$/.exec(req.headers.authorization ?? '') ?? [];
     const device = token === undefined ? null : this.sessions.deviceOf(token);
     if (device === null) throw new Refusal('session');
-    return { device, role: this.o.access.roleOf(device) };
+    const role = this.o.access.roleOf(device);
+    if (role === 'admin' || role === 'member') this.seats.belongsTo(req.socket, this.o.access.personOf(device.id));
+    return { device, role };
   }
 
   /** Relu au moment d'écrire : un envoi peut durer, et son auteur être écarté pendant ce temps. */
@@ -268,18 +354,21 @@ export class TeamServer {
     return { role, heads, access: null };
   }
 
-  private async sendLots(d: Demand, { device, role }: Caller): Promise<void> {
+  private sendLots(d: Demand, caller: Caller): Promise<void> {
     const [, scope, deviceId] = d.parts;
     if (deviceId === undefined || !isDeviceId(deviceId)) throw new Refusal('bad');
     const at = this.scopeOf(scope);
     const from = this.numberOf(d, 'de');
-    let to = this.numberOf(d, 'a');
-    if (role === 'gone' && deviceId !== device.id) {
-      if (at !== 'team') throw new Refusal('denied');
-      to = Math.min(to, this.o.access.untilOf(device.id)[deviceId] ?? 0);
-    }
-    const body = to < from ? new Uint8Array() : packFrames(await this.o.store.read(deviceId, at, from, to));
-    d.res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': body.length }).end(body);
+    const upTo = this.numberOf(d, 'a');
+    return this.deliver(d, caller, async ({ device, role }) => {
+      let to = upTo;
+      if (role === 'guest') throw new Refusal('denied');
+      if (role === 'gone' && deviceId !== device.id) {
+        if (at !== 'team') throw new Refusal('denied');
+        to = Math.min(to, this.o.access.untilOf(device.id)[deviceId] ?? 0);
+      }
+      return to < from ? new Uint8Array() : packFrames(await this.o.store.read(deviceId, at, from, to));
+    });
   }
 
   /** Signes de vie des ordinateurs admis, du plus court au plus long : une réponse démesurée arrêterait tout le monde. */
@@ -306,14 +395,20 @@ export class TeamServer {
     envelopes.forEach((bytes, i) => {
       if (!isLotOf(bytes, { teamId: this.o.store.teamId ?? '', deviceId, scope, seq: from + i, signKey })) throw new Refusal('bad');
     });
-    await this.append(deviceId, scope, from, envelopes, { anywhere: true, check: this.stillIn(device, true) });
+    await this.append(deviceId, scope, from, envelopes, { anywhere: true, check: this.stillIn(device, true) }, device);
   }
 
   /** Le premier dépôt donne le serveur à l'équipe : le code d'installation ne sert plus. */
-  private async append(deviceId: string, scope: string, from: number, envelopes: Uint8Array[], how: AppendOptions): Promise<void> {
+  private async append(deviceId: string, scope: string, from: number, envelopes: Uint8Array[], how: AppendOptions, giver: DeviceKey): Promise<void> {
     const isFirst = this.o.store.isEmpty;
-    await this.o.store.append(deviceId, scope, from, envelopes, how);
+    await this.o.store.append(deviceId, scope, from, envelopes, { ...how, by: this.depositor(giver, scope) });
     if (isFirst) await this.o.access.spend();
+  }
+
+  /** Un administrateur dépose sans compter ; ses lots d'équipe, qui écartent quelqu'un, passent même sur un disque plein. */
+  private depositor(device: DeviceKey, scope: string): Depositor {
+    const isAdmin = this.o.access.roleOf(device) === 'admin';
+    return { devices: isAdmin ? null : this.o.access.devicesWith(device.id), isVital: isAdmin && (scope === 'team' || scope === 'admins') };
   }
 
   private async framesOf({ req }: Demand): Promise<Uint8Array[]> {
@@ -345,7 +440,7 @@ export class TeamServer {
     const sha256 = String(req.headers['x-empreinte'] ?? '');
     if (!Number.isSafeInteger(size) || size < 0 || !/^[0-9a-f]{64}$/.test(sha256)) throw new Refusal('bad');
     if (size > most) throw new Refusal('tooBig');
-    await this.o.store.putBlob(deviceId, ref, { size, sha256 }, req, check);
+    await this.o.store.putBlob(deviceId, ref, { size, sha256 }, req, check, { devices: this.o.access.isAdmin(deviceId) ? null : this.o.access.devicesWith(deviceId) });
   }
 
   /**
@@ -453,4 +548,8 @@ export class TeamServer {
       throw new Refusal('bad');
     }
   }
+}
+
+function* slices(bytes: Uint8Array): Generator<Uint8Array> {
+  for (let at = 0; at < bytes.length; at += 256 * 1024) yield bytes.subarray(at, at + 256 * 1024);
 }
