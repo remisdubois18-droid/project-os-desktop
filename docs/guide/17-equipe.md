@@ -84,8 +84,8 @@ aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajo
 La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
 dossier ou le serveur, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
 
-Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, si deux ordinateurs sont à départager, si une de vos saisies est
-à vérifier, ou si un échange a besoin de vous. Un dossier
+Hors de cette page, un bandeau ne paraît que si quelque chose vous attend ou vous concerne. C’est une demande d’entrée, deux ordinateurs à
+départager ou une de vos saisies à vérifier. C’est aussi un changement fait par un collègue, ou un échange qui a besoin de vous. Un dossier
 ou un serveur injoignable n’est annoncé qu’après une journée.
 
 ## Si l’application s’arrête ou si l’endroit d’échange coupe
@@ -126,6 +126,15 @@ personne n’est sur la fiche : la personne a pu masquer sa présence, ou travai
 - **Confier** : mettez son nom dans **Responsable**. Écrivez-le comme dans l’équipe. L’élément paraît chez elle dans **Mon travail**, encart **Confié par vos collègues**.
 - **Être prévenu** : si vous êtes dans une autre fenêtre, une notification de l’ordinateur dit combien de nouveautés vous attendent, sans dire
   lesquelles.
+
+## Être prévenu d’un changement pour vous
+
+Un avis paraît en haut de l’écran quand un collègue vous ouvre un projet, change votre accès ou le retire. Un partage arrêté,
+un projet partagé supprimé, restauré ou effacé en donne un aussi. De même si votre profil ou votre rôle change, ou si l’on vous retire de
+l’équipe.
+
+Les avis se lisent un par un. Chacun reste jusqu’à **C’est vu**, sur chacun de vos ordinateurs. Vos propres gestes n’en donnent pas. Aucun
+message n’est envoyé et aucun son n’est joué.
 
 ## Quand deux personnes changent la même chose
 

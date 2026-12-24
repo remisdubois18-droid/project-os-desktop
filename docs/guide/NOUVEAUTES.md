@@ -23,6 +23,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   projets partagés et ce que chaque personne peut y faire.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
+- Équipe : un avis en haut de l’écran dit qu’un collègue vous a ouvert un projet, ou a changé ou retiré votre accès. Un partage
+  arrêté ou un retrait de l’équipe s’annonce aussi. L’avis reste jusqu’à « C’est vu ».
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
