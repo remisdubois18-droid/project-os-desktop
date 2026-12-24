@@ -390,14 +390,26 @@ export function checkFileInPlace(directory: string, file: RequiredFile): FilePro
  * des cartes et des réunions (ouverture de l'espace) ; un même chemin n'est lu qu'une fois.
  */
 export function inspectFilesOnDisk(db: Db, directory: string, skipDocuments?: SkippedDocuments, withAttachments = false): { required: RequiredFile[]; problems: FileProblem[] } {
+  const steps = inspectSteps(db, directory, skipDocuments, withAttachments);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** Même relevé, un fichier à la fois : `yield` après chaque lecture, avec les octets annoncés lus et à lire. */
+export function* inspectSteps(db: Db, directory: string, skipDocuments?: SkippedDocuments, withAttachments = false): Generator<{ done: number; total: number }, { required: RequiredFile[]; problems: FileProblem[] }> {
   const required = [...requiredFiles(db, skipDocuments), ...(withAttachments ? attachmentFiles(db) : [])];
   const states = new Map<string, DiskState>();
   const problems: FileProblem[] = [];
+  const total = [...new Map(required.map((f) => [f.path, f.size ?? 0])).values()].reduce((n, size) => n + size, 0);
+  let done = 0;
   for (const file of required) {
     let state = states.get(file.path);
     if (!state) {
       state = diskStateOf(db, directory, file);
       states.set(file.path, state);
+      yield { done: (done += file.size ?? 0), total };
     }
     const problem = problemOf(file, state);
     if (problem) problems.push({ ...file, problem });

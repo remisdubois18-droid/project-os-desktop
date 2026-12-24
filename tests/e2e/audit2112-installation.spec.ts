@@ -42,7 +42,7 @@ test('RCD-09 : après une mise à jour, 3 sauvegardes de sécurité gardées ; �
 
   // Espace « d'une version antérieure » : une migration livrée retirée ; trois copies d'avant mises à jour plus anciennes.
   const db = openWorkspaceDbWithPassword(dir, PW_ESPACE);
-  db.exec(`DROP TABLE resources_capacities; DELETE FROM _migrations WHERE id = '${MIGRATION}';`);
+  db.exec(`DROP TABLE resources_capacities; DELETE FROM _migrations WHERE id = '${MIGRATION}'; UPDATE _migrations SET app_version = '0.9.0';`);
   db.close();
   const auto = join(dir, 'files', 'backup', 'auto');
   mkdirSync(auto, { recursive: true });
@@ -63,9 +63,14 @@ test('RCD-09 : après une mise à jour, 3 sauvegardes de sécurité gardées ; �
     expect(existsSync(join(auto, anciennes[1]!))).toBe(true);
     expect(existsSync(join(auto, anciennes[2]!))).toBe(true);
 
-    await rubrique(page, 'Sauvegarde et restauration');
-    await autresGestes(page);
+    // D-619 : la mise à jour est dite, « Voir les sauvegardes » mène à la carte dépliée, « Fermer » vaut pour de bon.
+    const avis = page.getByTestId('backup-update-notice');
+    await expect(avis).toContainText('Une copie de l’état d’avant, faite le');
+    await avis.getByRole('button', { name: 'Voir les sauvegardes' }).click();
     const carte = page.locator('.backup-autos');
+    await expect(carte).toBeFocused();
+    await avis.getByRole('button', { name: 'Fermer' }).click();
+    await expect(avis).toHaveCount(0);
     await expect(carte).toContainText('Les 3 plus récentes sont gardées');
     await expect(carte.getByTestId('backup-autos-local')).toContainText('ne remplacent pas une sauvegarde gardée hors du PC');
     await expect(carte.locator('tbody tr')).toHaveCount(3, { timeout: 60_000 });

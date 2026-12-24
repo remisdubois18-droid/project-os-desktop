@@ -153,7 +153,7 @@ describe('F2 — la liste : fichiers hostiles, sans empêcher de lister les autr
       ['json-invalide.posprojet', '{"format": ', 'not-project-file'],
       ['bom.posprojet', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), good]), 'not-project-file'],
       ['autre-format.posprojet', `${JSON.stringify({ ...header, format: 'autre/chose' })}\n{}`, 'not-project-file'],
-      ['plus-recent.posprojet', `${JSON.stringify({ format: header.format, formatVersion: 3 })}\n{}`, 'too-new'],
+      ['plus-recent.posprojet', `${JSON.stringify({ format: header.format, formatVersion: 4 })}\n{}`, 'too-new'],
       ['un-octet-de-moins.posprojet', good.subarray(0, good.length - 1), 'incomplete'],
       ['un-octet-de-plus.posprojet', Buffer.concat([good, Buffer.from('x')]), 'incomplete'],
       ['tronque.posprojet', good.subarray(0, Math.floor(good.length / 2)), 'incomplete'],
@@ -280,8 +280,8 @@ describe('F2 — la liste : textes venus du fichier, compatibilité', () => {
     const variants: [string, (m: string[]) => string[], string][] = [
       ['meme.posprojet', (m) => m, 'same'],
       ['recent.posprojet', (m) => [...m, extra], 'file-newer'],
-      ['ancien.posprojet', (m) => m.slice(0, -1), 'here-newer'],
-      ['les-deux.posprojet', (m) => [...m.slice(0, -1), extra], 'both'],
+      ['ancien.posprojet', (m) => m.slice(1), 'here-newer'],
+      ['les-deux.posprojet', (m) => [...m.slice(1), extra], 'both'],
     ];
     for (const [name, change, expected] of variants) {
       const bytes = forge(good, (_b, h) => {

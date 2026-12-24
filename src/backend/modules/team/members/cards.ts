@@ -66,6 +66,7 @@ export class CardsFollower {
       names: (id) => this.isMine(here, id),
       locally: (fn) => this.changes.locally(fn),
     });
+    this.changes.settleArrival();
   }
 
   /** Projet d'ici, ou partagé dont cette personne est responsable : un seul ordinateur y réécrit les noms, et le Journal ne le dit qu'une fois. */

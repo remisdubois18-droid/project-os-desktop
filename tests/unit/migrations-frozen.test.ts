@@ -480,6 +480,8 @@ const INTEGRATED: Record<string, string> = {
   'projectcopy.0005_renewal': 'cf7cbb244b2c8d22a225cfa5a8bce82ef82c7f79eec3eb911534138e48679c68',
   // D-500, magasin-chiffre, troisième demande : anciennes versions des documents déposées dans le dossier.
   'projectcopy.0006_versions': '8570cd3cd9bd8a4c05d9f6461cbc99768bb90169a24fc8f19efef9c1f9bb0f39',
+  // D-619 : structure de la base qui a fait chaque copie ; colonne nulle, aucune lecture.
+  'projectcopy.0007_structure': '533cce1428352e0f68698d1abb05e6c22aa3656386d3f366de0fa4270aaec5f6',
   // D-500, magasin-chiffre, quatrième demande : son des réunions et fichiers importés dans le magasin.
   'recordings.0015_contents': '096906a78dc52caefbc92b6fbfb4495da7034b7c9079ef4906cbfb3c38707cd7',
   'imports.0005_contents': 'a0c176868c9b091d4b22c21ab079737aa817383a7afe4d71b4a8bac628d8063c',
@@ -506,6 +508,8 @@ const INTEGRATED: Record<string, string> = {
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   'team.0203_waiting': '1c97a233af2fa7931b4ad93c0ee6ee4307de32e8c6ddf30ac13d19606526e48b',
+  // D-619 : ce que l’entrée dans l’équipe a remplacé ici ; colonne nulle.
+  'team.0206_arrival': '1413c0dfe69bb6263ab9c7be9d68f08446a0381961e4f665e0abd97fdd72be6f',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
   'team.0801_files': '88edce9c24c777da22e805bf983cf608dd3a4310bd43f2f0a7906af7a210f06b',

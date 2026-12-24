@@ -13,6 +13,7 @@ const BackupPage = lazyScreen(() => import('./BackupPage'), 'BackupPage');
 import { BackupReminder } from './ReminderBanner';
 import { ScheduledProgressBanner } from './ScheduledBanner';
 import { FilesToCheckPanel } from './FilesToCheck';
+import { UpdateNotice } from './UpdateNotice';
 import './backup.css';
 
 import { ProjectDossierShortcut } from './ProjectDossierExport';
@@ -41,5 +42,7 @@ export const backupFeature: FeatureModule = {
     { key: 'backup-scheduled-progress', order: 5, render: () => <ScheduledProgressBanner /> },
     // D-372 : pièces conservées absentes ou endommagées trouvées à l'ouverture, avant tout autre bandeau.
     { key: 'backup-files-to-check', order: 1, render: () => <FilesToCheckPanel /> },
+    // Espace mis à jour par une version plus récente : dit une fois (D-619).
+    { key: 'backup-update-notice', order: 2, render: () => <UpdateNotice /> },
   ],
 };

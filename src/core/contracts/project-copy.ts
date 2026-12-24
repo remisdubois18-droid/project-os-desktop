@@ -13,7 +13,13 @@ import { PROJECT_FILE_LIMITS, type ProjectFileLimits } from './project-file';
 /* ------------------------------------------------------------------ Fichier de la clé */
 
 export const PROJECT_KEY_FORMAT = 'project-os/project-key';
-export const PROJECT_KEY_VERSION = 1;
+/**
+ * Version 2 (D-619) : même contenu qu'en version 1. Elle dit aux versions 0.9 de Project OS que les copies du dossier ne sont plus pour elles :
+ * sans quoi elles proposeraient la dernière qu'elles savent lire, périmée, et prendraient le dossier. La version 1 se lit toujours.
+ */
+export const PROJECT_KEY_VERSION = 2;
+/** Version à laquelle les enveloppes du fichier sont liées. Elle ne change pas avec le fichier : celle du mot de passe ne se refait pas sans lui. */
+export const PROJECT_KEY_ENVELOPE_VERSION = 1;
 /**
  * Un nom par identifiant de dossier : un autre Espace de travail qui reprend le dossier lui donne un nouvel identifiant, donc un autre
  * fichier. La clé d'avant, seule à ouvrir les copies d'avant, n'est jamais remplacée.
@@ -275,6 +281,8 @@ export interface FolderOpened {
   continuations: FolderContinuation[];
   /** Copies abîmées, ou signées par une personne que l'on a cessé de reconnaître : laissées de côté. */
   unreadable: number;
+  /** Copies faites avec une version plus récente de Project OS : elles sont bonnes, mais cette version ne sait pas les lire. */
+  newer: number;
   /** Copies de ce dossier que son fichier de clé n'ouvre pas : il a pu être remplacé par un plus ancien. */
   otherKey: number;
   /** Le dossier contient trop de copies : elles n'ont pas toutes été regardées. */
