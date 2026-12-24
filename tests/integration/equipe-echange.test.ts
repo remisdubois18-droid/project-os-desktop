@@ -96,7 +96,7 @@ beforeEach(() => {
   partage = join(env.root, 'partage');
   mkdirSync(partage);
   // Rien ne part tout seul : chaque essai dit quand.
-  Object.assign(EXCHANGE_TIMES, { soonMs: 3600_000, openMs: 3600_000, retryMs: 3600_000 });
+  Object.assign(EXCHANGE_TIMES, { soonMs: 3600_000, againMs: 3600_000, openMs: 3600_000, retryMs: 3600_000 });
   TEAM_WATCH.everyMs = 3600_000;
 });
 afterEach(() => {
@@ -141,7 +141,7 @@ describe('échanges entre deux ordinateurs', () => {
   });
 
   it('part tout seul après un geste, et l’autre est prévenu', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 10, openMs: 10 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 10, againMs: 10, openMs: 10 });
     TEAM_WATCH.everyMs = 50;
     const [a, b] = [await poste('a', A), await poste('b', B)];
     await expect.poll(() => a.echange.view().lastOkAt, { timeout: 10_000 }).not.toBeNull();
@@ -289,7 +289,7 @@ function detourne<K extends 'read' | 'acknowledge' | 'heads'>(p: { echange: unkn
 
 describe('rythme', () => {
   it('nouveauté arrivée pendant un passage : un autre le suit', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 20 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20 });
     const [a, b] = [await poste('a', A), await poste('b', B)];
     detourne(b, 'acknowledge', (dire) => async (...args) => {
       if (a.journal.miens.team === undefined) {
@@ -305,7 +305,7 @@ describe('rythme', () => {
   });
 
   it('lot annoncé mais pas encore visible : relu bientôt, sans autre nouveauté', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 20 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20 });
     const [a, b] = [await poste('a', A), await poste('b', B)];
     a.journal.ecrit(1);
     await a.passe();
@@ -316,7 +316,7 @@ describe('rythme', () => {
   });
 
   it('échec après une réception : le prochain essai reste prévu', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 20, retryMs: 300 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20, retryMs: 300 });
     const [a, b] = [await poste('a', A), await poste('b', B)];
     a.journal.ecrit(1);
     await a.passe();
@@ -331,7 +331,7 @@ describe('rythme', () => {
   });
 
   it('portée bloquée : les essais s’espacent, les autres portées passent', async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 20 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20 });
     const [a, faussaire] = [await poste('a', A), await poste('f', A)];
     faussaire.journal.ecrit(1);
     await faussaire.passe();
