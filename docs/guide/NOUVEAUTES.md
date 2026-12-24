@@ -28,6 +28,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
 - Supprimer un projet partagé : la fenêtre dit chez qui il disparaîtra aussi, et ce que chacun perdrait à l’effacement. Un bouton
   arrête d’abord le partage, pour que chacun garde sa copie. Les durées de conservation n’effacent plus un projet partagé.
+- Sondages d’un projet partagé : l’écran dit, dès la création, où l’on vote et qui lira les réponses. Un sondage anonyme se vote sur un
+  seul ordinateur, celui qui l’ouvre. Le guide liste ce qui est commun à l’équipe et ce qui reste chez vous.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour

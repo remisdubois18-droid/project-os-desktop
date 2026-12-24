@@ -30,7 +30,7 @@ import {
 import { Button } from '../../components/ui';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { AnonymityNotice } from './AnonymityNotice';
-import { THRESHOLD_HINT } from './messages';
+import { SHARED_NAMED_NOTE, THRESHOLD_HINT } from './messages';
 
 export interface DraftValues {
   questionnaire: Questionnaire;
@@ -160,7 +160,7 @@ function QuestionRow({ q, index, count, onChange, onMove, onRemove }: { q: Surve
   );
 }
 
-export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy: boolean; onSave: (values: DraftValues) => Promise<boolean> }) {
+export function QuestionsEditor({ survey, shared = false, busy, onSave }: { survey: Survey; shared?: boolean; busy: boolean; onSave: (values: DraftValues) => Promise<boolean> }) {
   const id = useId();
   const [draft, setDraft] = useState<DraftValues>(() => draftOf(survey));
   const [problems, setProblems] = useState<string[]>([]);
@@ -234,7 +234,12 @@ export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy
           </div>
         )}
       </div>
-      {draft.mode === 'anonymous' && <AnonymityNotice />}
+      {draft.mode === 'anonymous' && <AnonymityNotice shared={shared} />}
+      {draft.mode === 'named' && shared && (
+        <p className="small muted" role="note" data-survey="nominatif-partage">
+          {SHARED_NAMED_NOTE}
+        </p>
+      )}
       <h4>Questions</h4>
       <ol className="survey-edit-list">
         {q.questions.map((question, i) => (

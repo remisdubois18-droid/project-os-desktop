@@ -1,13 +1,14 @@
 /**
  * D-542 : trois applications assemblées et un vrai dossier partagé, sans rien simuler. La mise en place passe par les mêmes demandes que l'écran ; le
- * travail et ce que chacun voit se lisent à l'écran. L'une des applications est arrêtée net, puis rouverte.
+ * travail et ce que chacun voit se lisent à l'écran. Un sondage anonyme dit à chacun où l'on vote. L'une des applications est arrêtée net, puis rouverte.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TeamActiveView, TeamOverview } from '../../src/core/contracts/api/team';
 import { arretBrutal, ensureTestVault, launch, sandbox, shot, type Sandbox } from './app';
-import { rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 
 const MOT_DE_PASSE = 'essai-chiffrement';
@@ -24,6 +25,7 @@ async function ouvrir(nom: string): Promise<Ordinateur> {
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’Espace de travail').fill(nom);
   await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
+  await page.getByLabel('Votre nom').fill(nom);
   await page.locator('#ws-password').fill(MOT_DE_PASSE);
   await page.locator('#ws-password2').fill(MOT_DE_PASSE);
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
@@ -78,6 +80,27 @@ test('trois ordinateurs partagent un projet ; l’un s’arrête net et retrouve
       await o.page.locator('[data-shared-project]').getByRole('button', { name: 'Refonte du portail', exact: true }).click({ timeout: 60_000 });
       await expect(o.page.getByRole('heading', { name: 'Refonte du portail' })).toBeVisible();
     }
+
+    // Sondage anonyme : Ana sait avant de le créer, puis avant de l'ouvrir, que l'on ne votera que chez elle ; Bo lit où aller voter.
+    await ouvrirProjet(ana.page, 'Refonte du portail');
+    await ongletProjet(ana.page, 'Sondages');
+    await ana.page.getByRole('button', { name: 'Nouveau sondage' }).click();
+    const nouveau = ana.page.getByRole('dialog', { name: 'Nouveau sondage' });
+    await expect(nouveau).toContainText('toute personne qui y a accès lira les réponses, avec les noms');
+    await nouveau.getByRole('radio', { name: 'Anonyme' }).check();
+    await expect(nouveau.locator('[data-survey="anonyme-partage"]')).toContainText('on ne vote que sur l’ordinateur qui ouvre le sondage');
+    await shot(ana.page, 'equipe-sondage-anonyme', { hideNotifications: true });
+    await nouveau.getByRole('button', { name: 'Créer le brouillon' }).click();
+    await ana.page.getByRole('button', { name: 'Ouvrir le sondage' }).click();
+    const confirmer = ana.page.getByRole('dialog', { name: 'Ouvrir ce sondage ?' });
+    await expect(confirmer).toContainText('vos collègues devront voter sur cet ordinateur');
+    await confirmer.getByRole('button', { name: 'Ouvrir le sondage' }).click();
+    await expect(ana.page.locator('[data-survey="urne-ici-partage"]')).toBeVisible();
+    await ongletProjet(bo.page, 'Sondages');
+    await bo.page.locator('[data-survey="liste"]').getByRole('button', { name: /Satisfaction après la réunion.*Ouvert/ }).click({ timeout: 60_000 });
+    await expect(bo.page.locator('[data-survey="urne-ailleurs"]')).toContainText('Ana a ouvert ce sondage sur son ordinateur.');
+    await expect(bo.page.getByText('Répondre depuis un autre poste')).toHaveCount(0);
+    await shot(bo.page, 'equipe-sondage-urne-ailleurs', { hideNotifications: true });
 
     // Cléo vient d'enregistrer : son application s'arrête net, pendant que les autres continuent.
     await appelPont(cleo.page, 'items.create', { projectId: projet, typeKey: 'action', title: 'Juste avant la panne' });
