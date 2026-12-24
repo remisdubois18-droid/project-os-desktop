@@ -155,3 +155,28 @@
 :is(.phases-tab, .sheet-layout) .title-with-help > :is(h2, h3) { margin: 0; }
 .sheet > .btn { margin: 0 8px; }
 .milestone-planning input[type='date'] { max-width: 190px; }
+
+/* ---------- Autres rubriques d'un projet (D-522) : les parties se suivent, séparées par un trait ; un seul titre, celui de la page ---------- */
+:is(.baselines-tab, .changes-tab) > .card, .quality-block, .stk-block, .comm-plan { margin: 0; padding: 22px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+:is(.baselines-tab, .changes-tab) > .card:first-child, .quality-block:first-child, .stk-block:first-child, .comm-plan { padding-top: 8px; border-top: 0; }
+.changes-tab, .quality, .stk { gap: 0; }
+:is(.baselines-tab, .changes-tab) > .card > h2, .quality-block > h2, .stk-block > h2, .comm h2 { margin: 0 0 10px; font-size: var(--size-lead); }
+.stk > .stk-toolbar { margin-bottom: 16px; }
+:is(.baselines-tab, .changes-tab, .quality, .stk, .comm-plan) .table-wrap { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+:is(.comm-side, .comm-main) { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.comm-main { padding-left: 20px; border-left: 1px solid var(--border); }
+.comm-item[aria-current='true'] { border-color: transparent; background: var(--primary-soft); }
+.quality-tests { padding: 0; border: 0; }
+.doc-visas-reviewer { padding: 8px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.doc-visas-form { padding: 12px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+/* Titre lu seulement : le geste principal se place au début de la ligne. */
+:is(.section-header, .reports-toolbar):has(> h2.sr-only) { justify-content: flex-start; margin-bottom: 10px; }
+/* Dans un tableau, un titre se lit en noir ; il devient bleu quand on le vise. */
+.table td .link-button { color: var(--text); font-weight: var(--weight-medium); }
+.table td .link-button:hover { color: var(--primary); }
+@media (max-width: 900px) { .comm-main { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--border); } }
+
+/* Avancement du tableau de bord, sous la frise : une partie de la page, sans cadre. */
+.cockpit-frise + .cockpit-card { margin: 24px 0; padding: 20px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+.cockpit-frise + .cockpit-card h2 { font-size: var(--size-lead); }
+.demand-arbitrations > .portfolio-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

@@ -48,7 +48,7 @@ import { FILTER_EMPTY_PLANNING, VIEW_EMPTY_DATED } from '../views/kanban-filter-
 import { rowDaysOf, type RowDays } from './gantt-row-days';
 import { dropShift, isoOf, localDate, stepper, svarEnd } from './gantt-dates';
 import * as M from './gantt-messages';
-import { columnHoldsToday, ganttScaleAvailable, ganttScalePlan, registerMondayWeek, spanDays } from './gantt-scale';
+import { columnHoldsToday, ganttScaleAvailable, ganttScalePlan, registerMondayWeek, shownRange, spanDays } from './gantt-scale';
 import { GANTT_DEFAULT, useDisplay, type GanttDisplay } from '../views/view-display-memory';
 import { TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { SCALE_LABELS, SCALE_TOO_FINE } from '../views/timeline-messages';
@@ -163,11 +163,19 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const refFinishGap = refFinish && planFinish && calendar ? endGap(calendar, { end: planFinish }, { start: refFinish, end: refFinish }) : null;
   const refOf = (id: string): string => itemById.get(id)?.ref ?? M.OTHER_PROJECT_END;
 
-  const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null }>({ text: '', undo: null });
+  const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null; quiet?: boolean }>({ text: '', undo: null });
   /** Annuler un ajout met à la corbeille : la Suppression est demandée (D-535). */
   const undoNote = message.undo?.kind === 'created' ? rightNote(message.undo.itemId, 'delete') : null;
   /** Une phrase qui n'est pas un changement réussi (refus, échec) : l'annulation précédente reste offerte (I1, relance 1). */
   const say = useCallback((text: string) => setMessage((prev) => ({ text, undo: prev.undo })), []);
+  // Une phrase sans geste s'efface de l'écran après quelques secondes ; elle reste dans la page pour les lecteurs d'écran.
+  const [faded, setFaded] = useState(false);
+  useEffect(() => {
+    setFaded(message.quiet === true);
+    if (!message.text || message.undo || message.quiet) return undefined;
+    const timer = setTimeout(() => setFaded(true), 6000);
+    return () => clearTimeout(timer);
+  }, [message]);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   // Éléments rendus par `items.update` : un second geste rapide part de leur `rev`, même si la liste du projet n'est pas encore relue (I1, relance 1).
@@ -540,10 +548,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const late = useMemo(() => overdueIds(def, viewItems, today), [def, viewItems, today]);
   const limits = useMemo(() => new Map(viewItems.flatMap((i) => (i.deadline ? [[i.id, i.deadline] as const] : []))), [viewItems]);
   // UX-N10 : jours, semaines (au lundi) ou mois selon la durée du planning montré, comme « Automatique » de la Frise.
-  const days = spanDays(shownRows.map((r) => ({ start: localDate(r.start), end: svarEnd(r.end) })));
+  const shownDates = shownRows.map((r) => ({ start: localDate(r.start), end: svarEnd(r.end) }));
+  const days = spanDays(shownDates);
+  const range = shownRange(shownDates);
   // D-440 : choix de la personne, « Automatique » si le niveau choisi est trop fin pour la durée montrée.
   const scaleChoice: TimelineScale = ganttScaleAvailable(display.scale, days) ? display.scale : 'auto';
-  const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice), [days, scaleChoice]);
+  const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice, range), [days, scaleChoice, range?.start.getTime(), range?.end.getTime()]);
   // Autre échelle : le diagramme revient sur aujourd'hui, sinon le défilement gardé en points montre une autre période (D-555).
   useEffect(() => {
     const before = levelRef.current;
@@ -694,7 +704,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         onChange={(e) => {
           const next = e.target.value as TimelineScale;
           setDisplay({ ...display, scale: next });
-          say(M.announceScale(SCALE_LABELS[next]));
+          // Le changement se voit sur le diagramme : dit aux lecteurs d'écran seulement.
+          setMessage((prev) => ({ text: M.announceScale(SCALE_LABELS[next]), undo: prev.undo, quiet: !prev.undo }));
         }}
         data-testid="gantt-scale-select"
       >
@@ -914,7 +925,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
       {/* UI-R01 : l'annonce d'un geste flotte en bas du diagramme au lieu de réserver une ligne au-dessus (le diagramme ne saute pas). */}
       <div className={`gantt-stage${shownRows.length > 0 ? ' has-chart' : ''}`}>
-      <div className={`gantt-status${shownRows.length > 0 ? ' is-floating' : ''}${message.text || message.undo ? '' : ' is-empty'}`} data-testid="gantt-status">
+      <div className={`gantt-status${shownRows.length > 0 ? ' is-floating' : ''}${message.text || message.undo ? '' : ' is-empty'}${faded && !message.undo ? ' is-faded' : ''}`} data-testid="gantt-status">
         <span role="status" aria-live="polite" aria-atomic="true" data-testid="gantt-announce">
           {message.text}
         </span>

@@ -99,7 +99,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 
 /* ---------- Kanban : cartes aérées, informations en pastilles, gestes au survol ---------- */
 /* --kanban-col-min : largeur plancher d'une colonne ouverte, lue aussi par les pistes posées en ligne quand une colonne est repliée (KanbanView). */
-.kanban { --kanban-col-min: 240px; gap: 14px; grid-auto-columns: minmax(min(var(--kanban-col-min), 100%), 1fr); }
+.kanban { --kanban-col-min: 204px; gap: 14px; grid-auto-columns: minmax(min(var(--kanban-col-min), 100%), 1fr); }
 .kanban-col { background: var(--column-bg); border-radius: var(--radius-lg); padding: 12px; }
 .kanban-col.drop-target { background: var(--primary-soft); }
 .kanban-col-header { align-items: center; font-size: var(--size-body); }
@@ -415,11 +415,9 @@ details.sharing-give > summary::-webkit-details-marker { display: none; }
 details.sharing-give[open] > summary { margin-bottom: 10px; }
 details.sharing-more { margin-top: 16px; }
 details.sharing-more > summary { cursor: pointer; padding: 6px 0; font-weight: var(--weight-medium); }
-/* Connecteurs : « Nouvelle connexion » demande d'abord ce que l'on relie (D-450). */
-.connectors-new-genre { margin-bottom: 12px; }
 /* Mes jours de travail : jours non travaillés d'abord, rythme et jours travaillés quand même repliés (D-450). */
 details.workdays-more { margin-top: 12px; }
 details.workdays-more > summary { cursor: pointer; padding: 6px 0; font-weight: var(--weight-medium); }
 /* Bouton indisponible (DSA-21, charte §5) : lisible, sans transparence ; placé en dernier pour valoir pour tous les genres de bouton. */
-.btn:disabled { background: var(--surface-2); color: var(--muted); border: 1px dashed var(--border-strong); box-shadow: none; }
+.btn:disabled { background: var(--surface-2); color: var(--muted); border: 1px solid transparent; box-shadow: none; }
 .btn-ghost:disabled, .kanban-col-header .btn:disabled, .kanban-card-actions .btn:disabled { background: transparent; border-color: transparent; }

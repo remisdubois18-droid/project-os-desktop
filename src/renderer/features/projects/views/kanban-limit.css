@@ -2,7 +2,9 @@
 /* Limite de cartes du tableau Kanban (D2a) : état de l'en-tête de colonne et fenêtres. Couleurs par les jetons de jetons.css. */
 /* Le sens est écrit dans l'en-tête (« limite atteinte », « limite dépassée ») et porté par un contour : jamais la couleur seule. */
 .kanban-col .kanban-col-header { flex-wrap: wrap; align-items: flex-start; gap: 2px 8px; }
-.kanban-col-header .count[data-limit-state] { white-space: normal; text-align: right; margin-left: auto; }
+.kanban-col-header .count[data-limit-state] { order: 3; flex: none; max-width: 100%; margin: 0; white-space: normal; text-align: left; }
+/* Le nom et « … » sur la première ligne, la limite sur la seconde. */
+.kanban-col-header:has(> .count[data-limit-state])::after { content: ''; order: 2; flex: 0 0 100%; height: 0; }
 .kanban-col-header .count[data-limit-state='reached'] { border: 2px solid var(--warning); color: var(--text); font-weight: var(--weight-strong); }
 .kanban-col-header .count[data-limit-state='exceeded'] { border: 2px solid var(--danger); color: var(--danger); font-weight: var(--weight-strong); }
 .kanban-limit-line { margin: -4px 0 6px; }
