@@ -20,6 +20,7 @@ import { cardHasDoneBox, countedCards, doneAnnouncement } from '../../../../core
 import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
+import { isRollupColumn } from '../../../../core/domain/rollups';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
 import { useSlices } from '../../../components/slices';
@@ -275,7 +276,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   });
   // Dernière position du pointeur pendant un glisser : le défilement vertical continue même quand la main ne bouge plus.
   const pointerY = useRef<number | null>(null);
-  const computedDefs = moduleColumnsFor(def, view.typeKeys);
+  // Un total (D-611) ne se lit sur les cartes que si la personne l'a choisi dans « Affichage ».
+  const computedDefs = moduleColumnsFor(def, view.typeKeys).filter((c) => !isRollupColumn(c.key) || display.fields.includes(c.key));
   const computed = useModuleColumnValues(
     ctx,
     copy ? [] : computedDefs.map((c) => c.key),
