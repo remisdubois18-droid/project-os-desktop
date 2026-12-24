@@ -120,8 +120,10 @@ Une contrainte de la base ne refuse jamais un lot, sinon le résultat dépendrai
   signés, contrôlée par chaque poste (`src/core/team/acts.ts`). L'invitation porte l'empreinte du lot d'ouverture.
 - **Rang des administrateurs** : on ne retire, ne nomme ou n'équipe que quelqu'un nommé après soi. Deux retraits croisés n'ont donc qu'une issue, même
   si l'un antidate. Conséquence : personne d'autre ne retire le créateur. **[ouvert]**
+- Personne ne se retire ni ne se démet lui-même comme membre (un voleur le ferait) : on part en retirant ses ordinateurs.
 - Un ordinateur retiré n'exclut plus personne. Entre deux ordinateurs d'une même personne qui se retirent l'un l'autre sans s'être vus, les deux
-  sortent, sans toucher au travail passé. Un membre retiré qui revient reçoit un nouveau membre, relié
+  sortent. Un administrateur retire le volé : ce que le voleur a fait ensuite tombe, le travail écarté revient.
+- Un membre retiré qui revient reçoit un nouveau membre, relié
   à la même fiche de personne.
 - **Deux lots sous le même numéro** (poste copié, fraude) : chaque lot cite l'empreinte de ceux qu'il a reçus, donc cela se voit. La preuve, déposée par
   n'importe quel membre, écarte l'ordinateur à partir de là dans cette portée ; il ne reçoit plus de clé, et un administrateur le
