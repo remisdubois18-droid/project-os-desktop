@@ -323,12 +323,15 @@ export class TeamChanges {
 
   /**
    * Suit de nouveau un projet dont le partage s'était arrêté, sous la même portée ou sous une neuve de la même personne. Faux : la copie d'ici a changé
-   * depuis, et ces saisies ne peuvent pas partir ; elle reste telle quelle.
+   * depuis, et ces saisies ne peuvent pas partir ; elle reste telle quelle. `since` : date de l'entrée dans l'équipe ; ce qui a changé ici pendant une
+   * absence ne part pas non plus.
    */
-  resume(scope: TeamScope, before: TeamScope): boolean {
+  resume(scope: TeamScope, before: TeamScope, since: string): boolean {
     const [key, old] = [teamScopeKey(scope), teamScopeKey(before)];
     if (scope.kind !== 'project' || before.kind !== 'project') return false;
     const [times, oldTimes] = [timeScopeOf(scope), timeScopeOf(before)];
+    const closed = this.register.closedAt(old);
+    const away = closed !== null && closed < since;
     try {
       this.s.tx(() => {
         this.commit();
@@ -361,11 +364,12 @@ export class TeamChanges {
           const rows = c.rows.flatMap((r) => isOwn(c.scope, r));
           return rows.length > 0 ? [{ ...c, rows }] : [];
         });
+        // Ce qui a changé ici pendant une absence ne part pas non plus. Rien ne reste de cet essai : la date de la sortie est gardée.
+        if (changed.length > 0 && (key !== old || away)) throw new PosError('CONFLICT', 'La copie d’ici a changé depuis l’arrêt du partage.');
         if (key === old) {
           this.writeAll(changed);
           this.arrangeQuietly(() => this.arranger.settle([...places, ...erased]));
         } else {
-          if (changed.length > 0) throw new PosError('CONFLICT', 'La copie d’ici a changé depuis l’arrêt du partage.');
           for (const x of olds) this.register.closeScope(x, this.s.now());
           this.openScope(scope);
           this.openScope(times);

@@ -88,6 +88,11 @@ retirer un accès.
 
 **À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.
 
+Quand votre accès à un projet est retiré, le projet reste sur votre ordinateur, **en lecture**. Une phrase en haut du projet dit depuis quand.
+**Retirer de cet ordinateur…** l’enlève de chez vous. Rien ne change pour l’équipe, et le projet revient en entier si l’accès vous est rendu.
+La fenêtre dit d’abord ce qui serait perdu : les modifications faites ici qui ne sont jamais parties.
+Le dossier des documents du projet n’est pas effacé.
+
 ## Savoir qui a changé un accès
 
 Ouvrez le **Journal**, type **Équipe**. Il dit qui a fait le geste, et quand : projet partagé, accès donné ou retiré, responsable nommé, partage arrêté,
@@ -222,9 +227,17 @@ moment** : un administrateur nommera quelqu’un plus tard. Si vous ne pouvez pa
 **À savoir :** quand la personne retirée est seule à avoir reçu un projet, nommez d’abord qui le reprend. Attendez ensuite que l’ordinateur de la
 personne ait échangé une fois. L’écran le rappelle ; sans cet échange, l’équipe n’aurait plus le contenu.
 
-Quand vous quittez l’équipe, vos dernières modifications partent d’abord. Vous gardez ce que vous avez reçu. Les projets dont vous étiez responsable
-se modifient de nouveau librement, à part de ceux de l’équipe. Les autres projets partagés restent en lecture.
+Quand vous quittez l’équipe, vos dernières modifications partent d’abord. Vous gardez ce que vous avez reçu.
+
+Une fois sorti de l’équipe, la page **Équipe** dit ce que devient chaque projet sur votre ordinateur :
+
+- **À vous seul** : vous en étiez responsable. Vous le modifiez librement, et rien ne part vers l’équipe ;
+- **Consultation seule** : le projet d’une autre personne. Vous pouvez le garder, ou le retirer de cet ordinateur.
+
+Si vous revenez dans l’équipe, un projet que vous n’avez pas changé entre-temps reprend ses échanges. Un projet changé pendant votre absence
+reste à part : rien ne s’y mélange.
 
 Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
 d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
-lequel est perdu ; le travail de l’autre revient.
+lequel est perdu ; le travail de l’autre revient. En attendant, leurs projets se consultent seulement. Si un seul de vos ordinateurs est sorti
+de l’équipe, vos projets s’y consultent seulement aussi : vous les modifiez sur l’autre.

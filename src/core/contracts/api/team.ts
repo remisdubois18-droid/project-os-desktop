@@ -64,6 +64,8 @@ export const teamParams = {
    * arrive aux échanges suivants. Rien n'en part vers l'équipe.
    */
   'team.takeTeamCopy': z.strictObject({ projectId: idSchema }),
+  /** Retire de cet ordinateur la copie d'un projet qui n'est plus ouvert à la personne. Rien ne change pour l'équipe ; refusé pour tout autre projet. */
+  'team.dropProjectCopy': z.strictObject({ projectId: idSchema }),
   /** Refusé s'il ne resterait aucun responsable du projet. */
   'team.setAccess': z.strictObject({ projectId: idSchema, memberId: idSchema, access: teamAccessSchema }),
 
@@ -188,10 +190,21 @@ export type TeamOverview =
    * suffirait à le fabriquer. `refused` : un administrateur a dit non, ou le code n'est plus valable.
    */
   | { kind: 'joining'; teamName: string | null; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null }
-  /** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
-  /** `toSettle` : sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
-  | { kind: 'removed'; teamName: string; removedAt: string; toSettle?: boolean }
+  | TeamRemovedView
   | TeamActiveView;
+
+/** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
+export interface TeamRemovedView {
+  kind: 'removed';
+  teamName: string;
+  removedAt: string;
+  /** Sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
+  toSettle?: boolean;
+  /** Cet ordinateur seulement : la personne est encore dans l'équipe par un autre. Absent : non. */
+  elsewhere?: boolean;
+  /** Projets de l'équipe encore ici. `free` : la personne en était responsable, il est de nouveau à elle seule ; les autres sont en lecture. */
+  projects: { id: string; name: string; free: boolean; removable: boolean }[];
+}
 
 /** Partage d'un projet, vu de cet ordinateur. */
 export interface TeamProjectView {
@@ -205,6 +218,14 @@ export interface TeamProjectView {
   canNameOwners: boolean;
   /** Toutes les personnes de l'équipe, celles sans accès comprises (`{ kind: 'none' }`). Vide sans équipe. */
   access: { memberId: string; access: TeamAccess }[];
+  /** Seulement quand le projet n'est plus ouvert à la personne : ce que retirer la copie d'ici ferait perdre, ou laisserait en place. */
+  copy?: TeamProjectCopy;
+}
+export interface TeamProjectCopy {
+  /** Modifications faites ici, jamais arrivées dans l'équipe. */
+  unsent: number;
+  /** Dossier des documents du projet : il a pu servir à d'autres, il n'est pas effacé. */
+  folder: string | null;
 }
 
 /** `empty` : la place convient, sans équipe ; `team` : une équipe y échange déjà ; `unusable` : la raison est dans `message`. */
@@ -253,6 +274,7 @@ export interface TeamResults {
   'team.unshareProject': TeamProjectView;
   /** Le projet à part. */
   'team.takeTeamCopy': { projectId: string; name: string };
+  'team.dropProjectCopy': TeamOverview;
   'team.setAccess': TeamProjectView;
   'team.checkPlace': TeamPlaceCheck;
   'team.exchange': TeamExchangeView;

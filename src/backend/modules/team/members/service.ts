@@ -9,6 +9,7 @@ import { awayFromQueue } from '../../../shared/call-place';
 import type { ModuleContext } from '../../types';
 import { deviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity } from '../keys/identity';
+import { projectsLeft, releaseProjects } from '../rights/departure';
 import { isErased, sharedProjects } from '../rights/shared-projects';
 import { Entrance } from './entrance';
 import { instantOf, Membership } from './membership';
@@ -113,6 +114,7 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
       const { op } = membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: change.deviceId, cut: restated ? membership.receivedFrom(change.deviceId) : {} }]);
       entrance.tell('device_remove', { name: member.name, device: device!.label }, op);
     }
+    releaseProjects(s);
   });
   // Ce qu'un retrait doit citer (dernier lot de chaque ordinateur écarté) se complète au passage, d'après le transport.
   teamPort(s, 'places').soon();
@@ -131,7 +133,7 @@ export function overviewOf(s: WorkspaceSession, ctx: ModuleContext): TeamOvervie
   if (!state || standing === 'waiting') return { kind: 'joining', teamName: self.name, deviceLabel: self.device_label, controlWord: null, askedAt: self.since, refused: null };
   if (standing === 'out') {
     const toSettle = activeAdmins(state).length > 0 && membership.rivals().flat().some((d) => d.id === self.device_id);
-    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }) };
+    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }), ...projectsLeft(s) };
   }
   return activeView(s, state, self.team_id, self.member_id, self.device_id, membership, entrance);
 }

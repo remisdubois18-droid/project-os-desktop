@@ -1,7 +1,6 @@
 /** Projets : création rattachée à une version de méthode publiée (UC-04, UC-05). */
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import { writesSomething } from '../../../core/domain/project-writable';
-import { refusalMessage } from '../../../core/team/rights/judge';
+import { teamRightNote, writesSomething } from '../../../core/domain/project-writable';
 import type { FieldValues, Item, Link, ModuleColumnValues, Project, ProjectBoard, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
@@ -140,7 +139,7 @@ export class ProjectService {
     if (refusal) throw new PosError('FORBIDDEN', refusal);
     // D-535 : une personne en Lecture est refusée avant tout travail ; le droit de chaque rubrique se juge à la validation.
     const team = this.s.teamRightsOf?.(this.s, project.id);
-    if (team && !writesSomething(team)) throw new PosError('FORBIDDEN', refusalMessage({ code: 'readOnly' }));
+    if (team && !writesSomething(team)) throw new PosError('FORBIDDEN', teamRightNote({ teamRights: team })!);
     this.assertLentConfirmed(project);
   }
 
