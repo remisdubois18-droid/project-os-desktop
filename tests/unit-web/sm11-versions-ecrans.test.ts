@@ -8,6 +8,7 @@
 import { createElement, isValidElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MenuEntry } from '../../src/renderer/components/Menu';
 import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../src/core/contracts/entities';
 import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { simulateMethod } from '../../src/core/studio/simulation';
@@ -134,6 +135,7 @@ const { DraftEditor } = await import('../../src/renderer/features/studio/DraftEd
 const { PhaseTimeline } = await import('../../src/renderer/features/studio/PhaseTimeline');
 const { TrialPanel } = await import('../../src/renderer/features/studio/TrialPanel');
 const { Button, Modal } = await import('../../src/renderer/components/ui');
+const { MenuButton } = await import('../../src/renderer/components/Menu');
 const { ApiError } = await import('../../src/renderer/api/client');
 
 type El = { type: unknown; props: Record<string, unknown> };
@@ -150,6 +152,9 @@ const findAll = (node: unknown, keep: (e: El) => boolean, out: El[] = []): El[] 
 const archiveDialogOf = (tree: El) => findAll(tree, (e) => e.type === archive.ArchiveDraftDialog)[0];
 const conflictDialogOf = (tree: El) => findAll(tree, (e) => e.type === Modal && e.props.title === 'Brouillon modifié ailleurs')[0];
 const press = (tree: El, label: string) => {
+  // « Archiver ce brouillon… » est dans le menu « … » (G-studio-35).
+  const entry = findAll(tree, (e) => e.type === MenuButton).flatMap((e) => e.props.entries as MenuEntry[]).find((x) => x.label === label);
+  if (entry) return entry.onSelect();
   const button = findAll(tree, (e) => e.type === Button && e.props.children === label)[0];
   expect(button, `bouton « ${label} »`).toBeDefined();
   (button!.props.onClick as () => void)();

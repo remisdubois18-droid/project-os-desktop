@@ -31,10 +31,10 @@ import {
 
 export const TRIAL_INTRO = 'Ceci est un projet d’essai : il n’existe qu’à l’écran. Rien n’est enregistré et aucun projet n’est créé.';
 export const TRIAL_RULES_NOTE =
-  'L’essai joue les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes libres (un essai automatique le compare au vrai moteur) ; pour le reste, voyez « Ce que cet essai ne montre pas ».';
+  'L’essai joue les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes libres ; pour le reste, voyez « Ce que cet essai ne montre pas ».';
 export const TRIAL_BOARD_NOTE =
   'Le tableau de l’essai n’est pas le vrai tableau : pas de glisser, pas d’ordre manuel. Il range les cartes par statut pour montrer les passages. Dans un vrai projet, déplacer une carte change son statut ; le projet peut aussi choisir des colonnes libres.';
-export const TRIAL_SIMULATION_LINK = 'Pour les alertes de la méthode, voyez l’onglet « Simulation ».';
+export const TRIAL_SIMULATION_LINK = 'Pour les alertes de la méthode, voyez « Simulation », dans les réglages avancés.';
 /** Dans l'onglet « Simulation » : renvoi vers l'essai. */
 export const SIMULATION_TRIAL_LINK = 'Pour essayer la méthode avec plusieurs cartes et un tableau, utilisez « Essayer ma méthode ».';
 export const LINKED_NOT_TRIED = 'Cette condition sur les éléments liés n’est pas essayée ici : elle ne s’évalue qu’avec de vrais éléments.';
@@ -126,7 +126,7 @@ export function summaryLines(p: TrialProject, today: string): string[] {
 
 export const SCENARIO_INTRO =
   'Choisissez des réponses à la fiche du projet : les étapes, les points de validation et le rôle qui en décide, les documents, les réunions, ce qui bloquerait le passage et les indicateurs calculables s’affichent aussitôt. Aucun projet n’est créé.';
-export const SCENARIO_NO_STEPS = 'Cette méthode n’a pas de statut à montrer ici. Essayez des cartes dans l’onglet « Cartes ».';
+export const SCENARIO_NO_STEPS = 'Cette méthode n’a pas d’étape à montrer ici. Essayez des cartes dans l’onglet « Cartes ».';
 export const SCENARIO_MAX = 3;
 /** « Ce que cet essai ne montre pas », côté scénarios : chaque limite, dite sans détour. */
 export const SCENARIO_NOT_SHOWN: readonly string[] = [
@@ -145,7 +145,7 @@ export function deciderWords(decider: ScenarioDecider | null): string {
   return `Rôle qui décide : ${decider.label ?? 'un rôle qui n’existe plus dans la méthode'}`;
 }
 
-export const presenceWord = (p: ScenarioPresence): string => (p === 'required' ? 'obligatoire' : p === 'optional' ? 'facultatif' : 'absent');
+export const presenceWord = (p: ScenarioPresence, kind?: ScenarioDiffLine['kind']): string => (p === 'required' ? 'obligatoire' : `${p === 'optional' ? 'facultati' : 'absen'}${p === 'optional' ? (kind === 'meeting' ? 've' : 'f') : kind === 'meeting' ? 'te' : 't'}`);
 const KIND_WORD: Record<ScenarioDiffLine['kind'], string> = { point: 'Point', document: 'Document', meeting: 'Réunion' };
 
 /** Les écarts entre deux scénarios, en phrases : « obligatoire » est écrit, la couleur ne dit jamais seule. */
@@ -153,9 +153,9 @@ export function diffSentences(lines: readonly ScenarioDiffLine[], nameA: string,
   return lines.map((l) => {
     const head = `${KIND_WORD[l.kind]} « ${l.label} » : `;
     let body: string;
-    if (l.a === 'required' && l.b !== 'required') body = `obligatoire seulement dans ${nameA} (${presenceWord(l.b)} dans ${nameB}).`;
-    else if (l.b === 'required' && l.a !== 'required') body = `obligatoire seulement dans ${nameB} (${presenceWord(l.a)} dans ${nameA}).`;
-    else body = `présent seulement dans ${l.a === 'absent' ? nameB : nameA}.`;
+    if (l.a === 'required' && l.b !== 'required') body = `obligatoire seulement dans ${nameA} (${presenceWord(l.b, l.kind)} dans ${nameB}).`;
+    else if (l.b === 'required' && l.a !== 'required') body = `obligatoire seulement dans ${nameB} (${presenceWord(l.a, l.kind)} dans ${nameA}).`;
+    else body = `présent${l.kind === 'meeting' ? 'e' : ''} seulement dans ${l.a === 'absent' ? nameB : nameA}.`;
     const why = l.because.length === 0 ? '' : ` ${l.because.length > 1 ? 'Règles' : 'Règle'} de la méthode : ${l.because.map((r) => `« ${r} »`).join(', ')}.`;
     // Tranche l3-2 : un point présent d'un seul côté dit qui en décide ; un point sans rôle ne dit rien de plus (comportement d'avant).
     const who = l.kind === 'point' && l.decider ? ` ${deciderWords(l.decider)}.` : '';
@@ -194,10 +194,11 @@ export function scenarioDiffs(columns: readonly ScenarioColumnView[]): ScenarioD
 }
 
 /** Où un document ou une réunion est contrôlé, en mots. */
-export function whereWords(where: ScenarioItem['where']): string {
+export function whereWords(where: ScenarioItem['where'], kind?: 'meeting'): string {
+  const checked = kind === 'meeting' ? 'contrôlée' : 'contrôlé';
   if (where.kind === 'reminder') return 'simple rappel dans cette étape';
-  if (where.kind === 'uncontrolled') return where.label === null ? 'non contrôlé : son point de validation ne s’applique pas ici' : `non contrôlé : le point « ${where.label} » ne s’applique pas ou n’est que pour information`;
-  return where.label === null ? 'contrôlé à la sortie' : `contrôlé à « ${where.label} »`;
+  if (where.kind === 'uncontrolled') return where.label === null ? `non ${checked} : son point de validation ne s’applique pas ici` : `non ${checked} : le point « ${where.label} » ne s’applique pas ou n’est que pour information`;
+  return where.label === null ? `${checked} à la sortie` : `${checked} à « ${where.label} »`;
 }
 
 /* ------------------------------------------------------------------ Indicateurs de ce projet (tranche l3-2, L3.5-c) */

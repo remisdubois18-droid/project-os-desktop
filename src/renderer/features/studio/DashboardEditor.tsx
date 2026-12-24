@@ -123,7 +123,7 @@ function ViewCardFields({ def, card, index, onChange }: { def: MethodDefinition;
           Statuts retenus {categories.length === 0 ? '(par défaut : éléments ouverts)' : ''}
           <span className="muted small">
             {' '}
-            Un type sans cycle de vie compte comme ouvert : ses éléments figurent dès que « {OPEN_STATE_CATEGORIES.map((c) => CATEGORY_LABELS[c]).join(' » ou « ')} » est retenu.
+            Un type sans statuts compte comme ouvert : ses éléments figurent dès que « {OPEN_STATE_CATEGORIES.map((c) => CATEGORY_LABELS[c]).join(' » ou « ')} » est retenu.
           </span>
         </span>
         <div className="checkbox-group">

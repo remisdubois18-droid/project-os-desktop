@@ -11,7 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { buildGuidedDraft, emptyAnswers, type GuidedAnswers } from '../../src/core/studio/guided';
 import { launch, sandbox, shot } from './app';
-import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { archiverBrouillon, ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -205,13 +205,13 @@ test('archivage : seulement après la confirmation (le catalogue, l’essai) ou 
 
   // Éditeur : la fenêtre d'archivage (motif facultatif) ; « Annuler » n'archive rien.
   await page.getByRole('button', { name: 'Modifier « À jeter 2 » v1.0.0' }).click();
-  await page.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
+  await archiverBrouillon(page);
   const archive = page.getByRole('dialog', { name: /Archiver le brouillon « À jeter 2 » v1\.0\.0/ });
   await expect(archive).toContainText('rien n’est effacé');
   await archive.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByRole('heading', { name: /À jeter 2 v1\.0\.0/ })).toBeVisible();
   expect(await drafts()).toHaveLength(2);
-  await page.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
+  await archiverBrouillon(page);
   await archive.getByLabel('Motif (facultatif)').fill('Essai abandonné');
   await archive.getByRole('button', { name: 'Archiver le brouillon', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();

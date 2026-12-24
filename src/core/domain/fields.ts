@@ -163,7 +163,7 @@ export function displayValue(def: FieldDef | undefined, value: FieldValue | unde
       return /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : s;
     }
     case 'number':
-      return typeof value === 'number' && isFormattedNumber(def) ? formatNumber(def, value) : String(value);
+      return typeof value === 'number' && isFormattedNumber(def) ? formatNumber(def, value) : typeof value === 'number' ? String(value).replace('.', ',') : String(value);
     default:
       return Array.isArray(value) ? value.join(', ') : String(value);
   }

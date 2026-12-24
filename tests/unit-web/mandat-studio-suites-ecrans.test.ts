@@ -12,6 +12,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
+/** Comparaisons proposées pour toute question (G-studio-7). */
+const RENSEIGNE = ['est renseigné', 'n’est pas renseigné'];
+
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined, confirm: () => false };
 
@@ -153,7 +156,7 @@ describe('D1 — « Montant estimé » est inférieur à « 40 000 », à l’é
     expect(champ(arbre, 'select', `Question de la condition 1 ${de}`)!.props.value).toBe('q:montant');
     const comparaison = champ(arbre, 'select', `Comparaison de la condition 1 ${de}`);
     expect(comparaison!.props.value).toBe('lt');
-    expect(lister(comparaison)).toEqual(['est', 'est inférieur à', 'est inférieur ou égal à', 'est supérieur à', 'est supérieur ou égal à']);
+    expect(lister(comparaison)).toEqual(['est', 'est inférieur à', 'est inférieur ou égal à', 'est supérieur à', 'est supérieur ou égal à', ...RENSEIGNE]);
     const valeur = champ(arbre, 'input', `Valeur de la condition 1 ${de}`);
     expect(valeur!.props).toMatchObject({ inputMode: 'decimal', value: '40000' });
     expect(t).toContain('En clair : Si « Montant estimé » est inférieur à « 40 000 », alors « Délibération budgétaire » est retiré.');
@@ -198,18 +201,18 @@ describe('D1 — « Montant estimé » est inférieur à « 40 000 », à l’é
     (champ(phrase(def, { onChange }), 'input', `Valeur de la condition 1 ${de}`)!.props.onBlur as () => void)();
     expect(champ(phrase(def, { onChange }), 'input', `Valeur de la condition 1 ${de}`)!.props.value).toBe('0,05');
   });
-  it('une question à liste : « est » et « au moins », inchangé ; texte : « est » seul, champ texte', () => {
+  it('une liste de deux choix : « est », jamais « au moins » ; texte : « est » seul, champ texte', () => {
     const liste = phrase(avecQuand({ op: 'eq', field: 'secteur', value: 'nord' }));
-    expect(lister(champ(liste, 'select', `Comparaison de la condition 1 ${de}`))).toEqual(['est', 'au moins']);
+    expect(lister(champ(liste, 'select', `Comparaison de la condition 1 ${de}`))).toEqual(['est', ...RENSEIGNE]);
     expect(lister(champ(liste, 'select', `Valeur de la condition 1 ${de}`))).toEqual(['Nord', 'Sud']);
     const libre = phrase(avecQuand({ op: 'eq', field: 'commentaire', value: 'urgent' }));
-    expect(lister(champ(libre, 'select', `Comparaison de la condition 1 ${de}`))).toEqual(['est']);
+    expect(lister(champ(libre, 'select', `Comparaison de la condition 1 ${de}`))).toEqual(['est', ...RENSEIGNE]);
     expect(champ(libre, 'input', `Valeur de la condition 1 ${de}`)!.props.inputMode).toBeUndefined();
     expect(texte(libre)).not.toContain('Sans réponse');
   });
   it('une question date : champ date, « est avant le »…, date dite JJ/MM/AAAA', () => {
     const arbre = phrase(avecQuand({ op: 'lt', field: 'lancement', value: '2027-03-01' }));
-    expect(lister(champ(arbre, 'select', `Comparaison de la condition 1 ${de}`))).toEqual(['est', 'est avant le', 'est au plus tard le', 'est après le', 'est au plus tôt le']);
+    expect(lister(champ(arbre, 'select', `Comparaison de la condition 1 ${de}`))).toEqual(['est', 'est avant le', 'est au plus tard le', 'est après le', 'est au plus tôt le', ...RENSEIGNE]);
     expect(champ(arbre, 'input', `Valeur de la condition 1 ${de}`)!.props).toMatchObject({ type: 'date', value: '2027-03-01' });
     expect(texte(arbre)).toContain('Si « Date de lancement » est avant le « 01/03/2027 »');
   });
@@ -219,7 +222,7 @@ describe('D1 — « Montant estimé » est inférieur à « 40 000 », à l’é
     const arbre = phrase(def);
     const comparaison = champ(arbre, 'select', `Comparaison de la condition 1 ${de}`);
     expect(comparaison!.props.value).toBe('lt');
-    expect(lister(comparaison)).toEqual(['est', 'est inférieur à']);
+    expect(lister(comparaison)).toEqual(['est', ...RENSEIGNE, 'est inférieur à']);
     expect(texte(arbre)).toContain('« Montant estimé » n’est ni un nombre ni une date : « est inférieur à » ne s’applique pas.');
   });
 });

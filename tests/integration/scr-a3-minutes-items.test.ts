@@ -45,12 +45,17 @@ describe('brouillon avec section items', () => {
     await app.call('meetings.addAgendaPoint', { meetingId: m.meeting.id, itemId: action.id });
     await app.call('links.create', { projectId, fromId: m.meeting.id, toId: autreLien.id, kind: 'relates_to' });
 
+    // Lien écrit dans l'autre sens (« issu de la réunion » part de l'élément) : listé aussi (G-studio-2).
+    const issue = await mk('Note partie vers la réunion');
+    await app.call('links.create', { projectId, fromId: issue.id, toId: m.meeting.id, kind: 'relates_to' });
+
     const draft = await app.call('meetings.generateMinutes', { meetingId: m.meeting.id });
     const ouvertes = draft.sections.find((s) => s.key === 'ouvertes')!.body;
     expect(ouvertes).toBe(`- ${lie.ref} Note liée ouverte (Rédacteur : Zed) — état : Brouillon`);
     expect(ouvertes).not.toContain(nonLie.ref);
     expect(ouvertes).not.toContain('Action liée');
     expect(draft.sections.find((s) => s.key === 'toutes')!.body).toContain('Note liée autrement');
+    expect(draft.sections.find((s) => s.key === 'toutes')!.body).toContain('Note partie vers la réunion');
     expect(draft.sections.find((s) => s.key === 'toutes')!.body).not.toContain('Note liée ouverte');
   });
 });

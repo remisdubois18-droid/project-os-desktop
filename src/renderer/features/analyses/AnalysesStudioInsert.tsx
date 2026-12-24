@@ -17,7 +17,7 @@ export function AnalysesStudioInsert({ draft, apply }: StudioDraftContext) {
   const issues = checked ? validateAnalysesBlock(block) : [];
   return (
     <section className="packs-insert" data-testid="analyses-studio" aria-labelledby="analyses-studio-title">
-      <h3 id="analyses-studio-title">Analyses (bloc « modules.analyses »)</h3>
+      <h3 id="analyses-studio-title">Analyses</h3>
       <label>
         <input
           type="checkbox"

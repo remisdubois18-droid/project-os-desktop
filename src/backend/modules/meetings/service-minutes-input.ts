@@ -51,8 +51,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
   }
 
   /**
-   * Objets reliés à la réunion pour chaque section `items` (lien réunion → objet, genre configuré ou
-   * `AGENDA_LINK_KIND`).
+   * Objets reliés à la réunion pour chaque section `items` (genre configuré ou `AGENDA_LINK_KIND`), dans les deux
+   * sens : « issu de la réunion » et « décision prise en réunion » partent de l'élément.
    */
   protected linkedItemsBySection(c: { project: Project; meeting: Item }, meetingType: MeetingTypeConfig, includeDeleted = false): Map<string, Item[]> {
     const out = new Map<string, Item[]>();
@@ -61,7 +61,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
       if (sec.kind !== 'items' || !sec.items) continue;
       const kind = sec.items.linkKind ?? AGENDA_LINK_KIND;
       if (!links.has(kind)) {
-        const ids = this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind }).filter((l) => l.fromId === c.meeting.id).map((l) => l.toId);
+        const ids = this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind }).map((l) => (l.fromId === c.meeting.id ? l.toId : l.fromId));
         links.set(kind, new Set(ids));
       }
       const ids = [...links.get(kind)!];

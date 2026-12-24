@@ -202,7 +202,7 @@ async function decideWithReserves(app: BackendApp, projectId: string, def: Metho
         await reach(app, def, it, wantedStates(def, typeKey, k.condition));
       }
     }
-    // Documents et réunions obligatoires de l'étape (format 2) : un élément qui les porte, mené à un état « fait ».
+    // Documents et réunions obligatoires de l'étape (format 2) : un élément qui les porte, mené à un statut « fait ».
     const v2 = def as MethodDefinition & {
       deliverables?: { id: string; phase: string | null; typeKey: string; obligation: string }[];
       expectedMeetings?: { id: string; phase: string | null; obligation: string }[];

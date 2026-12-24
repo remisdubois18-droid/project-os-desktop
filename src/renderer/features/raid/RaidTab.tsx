@@ -207,7 +207,7 @@ function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
             ))}
           </ul>
         )}
-        <p>Un bloc « modules.risks » de la méthode désigne les types de risque, les champs de probabilité, d’impact et de criticité, et les seuils de niveau (Méthodes, onglet « Modules »).</p>
+        <p>Les réglages des risques désignent les types de risque, les champs de probabilité, d’impact et de criticité, et les seuils de niveau (Méthodes, onglet « Modules »).</p>
       </div>
     );
   }
