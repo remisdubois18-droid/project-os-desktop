@@ -188,6 +188,7 @@ export abstract class MeetingServiceBase {
 
   /** Dans l'Espace de travail, ou dans le dossier de son projet (D-485). */
   private attachmentPath(r: AttachmentRow): string {
+    if (isUnproven(this.s.db, { sha256: r.sha256, by: { source: 'meeting_attachments', owner: r.id } })) return `${join(this.s.info.directory, 'files', 'meetings', r.id)}.en-chemin`;
     return projectFoldersOf(this.s.db)?.placeOf(r.relative_path)?.path ?? join(this.s.info.directory, ...r.relative_path.split('/'));
   }
 

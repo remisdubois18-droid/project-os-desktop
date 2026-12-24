@@ -139,8 +139,11 @@ export function documentPath(db: Db, workspaceDir: string, content: DocumentCont
 export function placeNow(db: Db, workspaceDir: string, path: string): string {
   const rel = pathRelative(workspaceDir, path).split(sep).join('/');
   if (!rel.startsWith(DOCUMENTS_FILES_PREFIX) || lstatSync(path, { throwIfNoEntry: false }) !== undefined) return path;
-  const content = documentContents(db).find((c) => c.rel === rel);
-  return (content && keptDocument(db, content)) ?? path;
+  for (const content of documentContents(db)) {
+    const kept = content.rel === rel ? keptDocument(db, content) : null;
+    if (kept !== null) return kept;
+  }
+  return path;
 }
 
 /** Fichier à lire, ou contenu gardé par l'application, qui se lit par `KeptContents`. */
@@ -152,10 +155,11 @@ export type AttachmentSource = { path: string; kept?: undefined } | { kept: stri
  */
 export function attachmentSource(db: Db, workspaceDir: string, { rel: relative, sha256, by }: DocumentContent): AttachmentSource {
   const inside = insideWorkspace(workspaceDir, relative);
+  if (isLineUnproven(db, { sha256, by })) return { path: `${inside}.en-chemin` };
   const folders = projectFoldersOf(db);
   const place = folders?.placeOf(relative) ?? null;
   if (place === null) return { path: inside };
-  if (SHA256_HEX.test(sha256) && !isLineUnproven(db, { sha256, by }) && keptContentsOf(db)?.find(sha256)) return { kept: sha256 };
+  if (SHA256_HEX.test(sha256) && keptContentsOf(db)?.find(sha256)) return { kept: sha256 };
   const refused = folders!.unreachable(place.projectId);
   if (refused) throw refused;
   return { path: resolveDocumentPath(db, workspaceDir, relative) };

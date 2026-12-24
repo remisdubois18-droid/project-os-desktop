@@ -236,7 +236,7 @@ export class FolderMoves {
           this.put(projectId, { ...entry, state: 'bound' });
           continue;
         }
-        if (now === null && isUnproven(this.s.db, latest)) {
+        if ((now === null || file.of === 'attachment') && isUnproven(this.s.db, latest)) {
           // Son fichier n'est pas arrivé de l'équipe : celui d'ici, du même contenu, est peut-être celui d'un projet gardé pour soi.
           if (file.of === 'attachment') continue;
           throw awaitedRefusal(`Le fichier de ${file.label}`, awaitedState(this.s.db, latest.sha256, latest.by) ?? 'coming');

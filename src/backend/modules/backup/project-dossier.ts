@@ -60,6 +60,7 @@ import { prepareExportTarget, streamExportFile, type ExportTarget } from '../../
 import { TEMP_SUFFIX } from '../../util/files';
 import { isWithinDirectory, realPathOf, requireAbsolute } from '../../util/paths';
 import { isSafeArchivePath } from '../../../core/domain/archive-paths';
+import { isUnproven } from '../../workspace/awaited-contents';
 import { MANIFEST_FILE } from '../../workspace/layout';
 import { parseJson } from '../../util/json';
 import { attachmentSource, DOCUMENTS_FILES_PREFIX, documentPath, documentsFolderOf, insideWorkspace } from '../../workspace/integrity';
@@ -257,6 +258,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       let root = inShared ? sharedFolder! : workspaceDir;
       let onServer = false;
       if (kept) before = null;
+      // Son fichier n'est pas arrivé de l'équipe : le chemin que porte la ligne peut être celui d'un autre fichier, jamais lu (D-538).
+      else if (isUnproven(s.db, content)) before = 'missing';
       else try {
         absolutePath = documentPath(s.db, workspaceDir, content);
         // Espace de travail restauré : le fichier est revenu dans l'Espace de travail, pas dans le dossier commun.
