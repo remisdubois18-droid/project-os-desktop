@@ -187,3 +187,14 @@ administrateur doit d’abord en nommer un autre. Quitter l’équipe fait sorti
 Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
 d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
 lequel est perdu ; le travail de l’autre revient.
+
+### Retirer un administrateur
+
+Un administrateur peut en retirer un autre, y compris la personne qui a créé l’équipe. Elle ne peut pas s’y opposer. Son écran lui dit qui l’a
+retirée, et quand. En revanche, on n’enlève le rôle d’administrateur qu’à quelqu’un nommé après soi.
+
+**Nommez au moins trois administrateurs.** Si deux d’entre eux se retirent l’un l’autre au même moment, rien ne dit qui a commencé. La page
+« Équipe » le montre alors à tout le monde, et le troisième choisit qui part avec **Retirer…**. En attendant, tous deux lisent encore les projets, mais leurs
+décisions d’administrateur ne comptent pas.
+
+Sans troisième administrateur, l’un des deux peut quitter l’équipe. Sinon, créez une nouvelle équipe.

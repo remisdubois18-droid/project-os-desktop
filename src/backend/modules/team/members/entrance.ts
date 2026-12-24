@@ -20,7 +20,7 @@ import {
 } from './entry-blobs';
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
 import { isOneDevice } from '../transport/folder/causes';
-import type { Membership } from './membership';
+import { SENIOR_DEVICE, type Membership } from './membership';
 import { teamCards, teamPort } from './ports';
 import { forgetOnceKept, quietTx } from './quiet';
 
@@ -98,6 +98,7 @@ export class Entrance {
     if (!admin && !(who.kind === 'member' && who.memberId === self.member_id)) throw new PosError('FORBIDDEN', 'Seul un administrateur de l’équipe peut inviter quelqu’un.', { reason: 'teamActs' });
     const member = who.kind === 'member' ? members.find((m) => m.id === who.memberId && !m.removed) : null;
     if (who.kind === 'member' && !member) throw new PosError('NOT_FOUND', 'Cette personne n’est plus dans l’équipe.');
+    if (member && member.id !== self.member_id && state.isSenior(member.id, self.member_id)) throw new PosError('FORBIDDEN', SENIOR_DEVICE, { reason: 'teamRank' });
     if (who.kind === 'new' && who.personId !== null && members.some((m) => !m.removed && m.personId === who.personId)) {
       throw new PosError('CONFLICT', 'Cette personne est déjà dans l’équipe. Pour un ordinateur de plus, ouvrez sa ligne et choisissez « Ajouter un ordinateur ».', { reason: 'teamAlreadyMember' });
     }

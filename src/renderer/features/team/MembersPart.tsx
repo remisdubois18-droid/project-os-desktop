@@ -9,10 +9,11 @@ import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { Runner } from '../../components/use-runner';
+import { adminsAdvice, afterChoice, removalQuestion } from './dispute-texts';
 import { InviteDialog } from './InviteDialog';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
-import { agoText, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
+import { agoText, hasLeft, lastSeenOf, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -73,17 +74,19 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
       title: member.me ? 'Quitter l’équipe ?' : `Retirer ${member.name} de l’équipe ?`,
       message: member.me
         ? `Plus rien ne s’échangera avec l’équipe. ${member.devices.length > 1 ? `Vos ${member.devices.length} ordinateurs en sortent. ` : ''}Les projets déjà reçus restent sur cet ordinateur. Pour revenir, il faudra une nouvelle invitation.`
-        : `Plus rien ne lui sera envoyé. ${KEEPS_RECEIVED} Pour revenir, il lui faudra une nouvelle invitation.`,
+        : removalQuestion(member),
       confirmLabel: member.me ? 'Quitter l’équipe' : 'Retirer de l’équipe',
       cancelLabel: member.me ? 'Rester' : 'Garder',
     });
-    if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), member.me ? 'Vous avez quitté l’équipe' : `${member.name} ne fait plus partie de l’équipe`);
+    if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), (after) => (member.me ? 'Vous avez quitté l’équipe' : afterChoice(after, { memberId: member.id, name: member.name, device: null })));
   };
+  // Son rang protège encore son rôle et ses ordinateurs : agir à sa place serait décider sous son nom. Le retrait, lui, ne dépend pas du rang (D-545).
+  const senior = member.senior ? { disabled: 'Cette personne a été nommée avant vous.' } : {};
   const entries: MenuEntry[] = [
-    ...(team.admin || member.me ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
+    ...(team.admin || member.me ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice, ...senior }] : []),
     ...(team.admin
       ? [
-          ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
+          ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin(), ...senior }]),
         ]
       : []),
     ...(team.admin || member.me
@@ -120,6 +123,7 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
   const [inviting, setInviting] = useState<{ member: TeamMemberView | null } | null>(null);
   const present = byPerson(usePresence().present);
   useEffect(refreshPresence, []);
+  const advice = adminsAdvice(team);
   const cancel = async (id: string, name: string) => {
     const ok = await askConfirm({
       title: 'Annuler cette invitation ?',
@@ -145,6 +149,7 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
           <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} />
         ))}
       </ul>
+      {advice !== null && <p className="muted small">{advice}</p>}
       <PresenceSetting />
       {team.invitations.length > 0 && (
         <section aria-label="Invitations en attente">

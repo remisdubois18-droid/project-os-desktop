@@ -64,7 +64,7 @@ describe('état des échanges : une seule réponse', () => {
 });
 
 describe('personnes et ordinateurs', () => {
-  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, me, projectCount: 0, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
+  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, founder: false, senior: false, me, projectCount: 0, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
 
   it('vous d’abord, puis par nom ; le dernier signe est celui de l’ordinateur le plus récent', () => {
     expect(sortMembers([member('Zoé'), member('Élodie'), member('Hugo', true), member('Eric')]).map((m) => m.name)).toEqual(['Hugo', 'Élodie', 'Eric', 'Zoé']);

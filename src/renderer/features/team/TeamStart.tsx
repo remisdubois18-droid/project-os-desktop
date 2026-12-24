@@ -126,8 +126,9 @@ export function TeamStart({ removed }: { removed: Extract<TeamOverview, { kind: 
     <>
       {removed && (
         <div className="banner banner-warning" role="status">
-          <strong>Vous ne faites plus partie de l’équipe « {removed.teamName} ».</strong> Depuis le {formatDateTime(removed.removedAt)}, plus rien ne s’échange. Les projets déjà reçus restent
-          ici.
+          <strong>Vous ne faites plus partie de l’équipe « {removed.teamName} ».</strong>{' '}
+          {removed.removedBy === null ? `Depuis le ${formatDateTime(removed.removedAt)}, plus rien ne s’échange.` : `Retrait fait par ${removed.removedBy} le ${formatDateTime(removed.removedAt)}. Plus rien ne s’échange.`} Les projets
+          déjà reçus restent ici.
           {removed.toSettle && ' Deux de vos ordinateurs se sont retirés l’un l’autre. Dites à un administrateur lequel est perdu, et attendez sa réponse avant de recommencer ici.'}
         </div>
       )}

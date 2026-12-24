@@ -6,6 +6,7 @@ import { OtherActions } from '../../components/OtherActions';
 import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { ConflictsPart } from './ConflictsPart';
+import { DisputesPart } from './DisputesPart';
 import { ExchangeLine } from './ExchangeLine';
 import { MembersPart } from './MembersPart';
 import { PlaceField, type PlaceChoice } from './PlaceField';
@@ -116,6 +117,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
   return (
     <>
       <ExchangeLine exchange={exchange} />
+      <DisputesPart team={team} />
       <ConflictsPart team={team} />
       <RequestsPart team={team} />
       <Tabs tabs={[...PARTS, { key: 'review', label: reviewTabLabel(review.data) }]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
