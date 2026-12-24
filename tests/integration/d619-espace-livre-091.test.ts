@@ -21,6 +21,15 @@ const description = JSON.parse(readFileSync(fichier('.json'), 'utf8')) as Descri
 /** L'ouverture y ajoute des lignes : évolutions appliquées, Journal, poste qui ouvre, méthodes fournies parues depuis, clés de l'espace. */
 const AJOUTS_ADMIS = new Set(['_migrations', 'events', 'event_chain', 'actors', 'method_versions', 'workspace_meta']);
 
+/** Lignes que l'application tient elle-même à l'ouverture, dans la 0.9.1 aussi : exécution restée « en cours », close ; annonce d'effacement d'un projet qui n'est pas échu, retirée ; date du dernier passage de la règle de conservation. */
+const REFAITES: Record<string, (l: Record<string, unknown>) => boolean> = {
+  extension_runs: (l) => l.outcome === 'running',
+  retention_announcements: () => true,
+  retention_rule: () => true,
+};
+/** Comptées dans l'espace d'origine : la fin de la sauvegarde ajoute son événement au Journal ; un dossier de projet appartient au poste d'où il vient. */
+const PROPRES_AU_POSTE = new Set(['events', 'event_chain', 'project_folders', 'project_folder_asides', 'project_folder_traces']);
+
 let env: TestEnv;
 beforeEach(() => {
   env = testEnv();
@@ -33,7 +42,7 @@ async function restaure(app: BackendApp, directory: string): Promise<void> {
 }
 async function prendre(app: BackendApp, filePath: string) {
   const vu = await app.call('projectfile.inspect', { filePath });
-  return app.call('projectfile.take', { filePath, expected: { bodySha256: vu.bodySha256, offerId: vu.relay.offer?.relayId ?? null, motiveRequired: vu.relay.motiveRequired, signerFingerprint: vu.signature.fingerprint! } });
+  return app.call('projectfile.take', { filePath, expected: { bodySha256: vu.bodySha256, offerId: vu.relay.offer?.relayId ?? null, motiveRequired: vu.relay.motiveRequired, signerFingerprint: vu.signature.fingerprint! }, ...(vu.relay?.motiveRequired ? { motive: 'Reprise sur un autre poste' } : {}) });
 }
 
 describe('Espace de travail complet de la 0.9.1, ouvert par la version courante', () => {
@@ -43,7 +52,7 @@ describe('Espace de travail complet de la 0.9.1, ouvert par la version courante'
     const premier = poste('un');
     await restaure(premier, directory);
     const avant = lireTout(directory, mdp);
-    expect(Object.fromEntries(Object.entries(avant.lignes).map(([t, l]) => [t, l.length]).filter(([t, n]) => n !== description.tables[t as string]))).toEqual({});
+    expect(Object.fromEntries(Object.entries(avant.lignes).map(([t, l]) => [t, l.length]).filter(([t, n]) => !PROPRES_AU_POSTE.has(t as string) && n !== description.tables[t as string]))).toEqual({});
     expect(avant.lignes._migrations!.map((m) => m.id)).toEqual(description.migrations);
 
     expect((await premier.call('workspace.open', { directory, password: mdp })).name).toBe(description.espace);
@@ -51,15 +60,23 @@ describe('Espace de travail complet de la 0.9.1, ouvert par la version courante'
       const lus = await premier.call('items.list', { projectId: id });
       expect(Object.fromEntries(lus.map((e) => [e.ref, { titre: e.title, etat: e.state, champs: e.fields }])), code).toEqual(elements);
     }
-    expect(await premier.call('history.verifyChain')).toMatchObject({ ok: true });
+    expect((await premier.call('backup.auditIntegrity')).messages.join('\n')).toMatch(/Contenu vérifié : chaque ligne correspond à son empreinte/);
     premier.dispose();
 
     const apres = lireTout(directory, mdp);
+    const ecarts: Record<string, unknown> = {};
     for (const [t, lignes] of Object.entries(avant.lignes)) {
-      expect(apres.colonnes[t], `la table ${t} a disparu`).toEqual(expect.arrayContaining(avant.colonnes[t]!));
-      expect(manquantes(projeter(lignes, avant.colonnes[t]!), projeter(apres.lignes[t]!, avant.colonnes[t]!)), `lignes de ${t} perdues ou changées`).toEqual([]);
-      if (!AJOUTS_ADMIS.has(t)) expect(apres.lignes[t]!.length, `lignes ajoutées dans ${t}`).toBe(lignes.length);
+      const colonnes = avant.colonnes[t]!;
+      const retirees = apres.colonnes[t] ? colonnes.filter((c) => !apres.colonnes[t]!.includes(c)) : ['toute la table'];
+      if (retirees.length > 0) {
+        ecarts[t] = { retirees };
+        continue;
+      }
+      const perdues = manquantes(projeter(lignes.filter((l) => !REFAITES[t]?.(l)), colonnes), projeter(apres.lignes[t]!, colonnes));
+      const ajoutees = AJOUTS_ADMIS.has(t) || REFAITES[t] ? 0 : apres.lignes[t]!.length - lignes.length;
+      if (perdues.length > 0 || ajoutees !== 0) ecarts[t] = { perdues, ajoutees };
     }
+    expect(ecarts, 'lignes perdues, changées ou ajoutées par la mise à jour').toEqual({});
 
     const second = poste('un');
     await second.call('workspace.open', { directory, password: mdp });
@@ -70,8 +87,11 @@ describe('Espace de travail complet de la 0.9.1, ouvert par la version courante'
     const neuf = join(env.root, 'restaure');
     const autre = poste('deux');
     await autre.call('backup.restore', { path: copie, directory: neuf, password: 'essai-copie-courante' });
+    // La fiche de la personne porte l'heure de sa dernière ouverture ; la règle de conservation, celle de son dernier passage.
+    const comparees = Object.entries(apres.lignes).filter(([t]) => t !== 'actors' && !REFAITES[t]);
     for (const [nom, base] of [['seconde ouverture', relu], ['sauvegarde restaurée', lireTout(neuf, mdp)]] as const) {
-      for (const [t, lignes] of Object.entries(apres.lignes)) expect(manquantes(projeter(lignes, apres.colonnes[t]!), projeter(base.lignes[t]!, apres.colonnes[t]!)), `${nom} : ${t}`).toEqual([]);
+      const perdues = comparees.map(([t, lignes]) => [t, manquantes(projeter(lignes, apres.colonnes[t]!), projeter(base.lignes[t]!, apres.colonnes[t]!))] as const).filter(([, l]) => l.length > 0);
+      expect(Object.fromEntries(perdues), nom).toEqual({});
     }
   });
 

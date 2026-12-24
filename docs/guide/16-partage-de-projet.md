@@ -165,8 +165,9 @@ L’échéance d’un prêt et son retard se comptent aussi en jours de travail 
 - **Copie illisible** : l’écran dit « Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place. » Les règles n’agissent pas, l’échéance
   d’un bouton n’est pas posée, le planning n’est ni grisé ni hachuré, les écarts des références restent en jours du calendrier, de même que les rappels et la charge de ce
   projet — jamais un repli silencieux sur vos jours. Dans la liste des prêts, le retard d’un prêt se compte alors en jours du calendrier, et la ligne le dit (« En retard de 4 jours (jours du calendrier) ») ; « tombe un jour non travaillé » n’y est pas dit.
-- **Un prêt fait avant la mise à jour ne porte aucun jour** : l’emprunteur compte avec les siens jusqu’au prochain prêt. Mettez les deux postes à jour avant le retour : un poste en
-  retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
+- **Un prêt fait avant la mise à jour ne porte aucun jour** : l’emprunteur compte avec les siens jusqu’au prochain prêt. Un prêt commencé
+  avec la version 0.9.1 se reprend et se rend avec une version plus récente. L’inverse est refusé : un poste resté en 0.9.1 ne lit pas
+  un fichier plus récent. Mettez donc les deux postes à jour avant le retour.
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
 - **La charge partagée (portefeuille)** compte la charge d’un projet emprunté avec les jours de travail portés par le prêt, comme la rubrique « Charge » du projet ; la capacité
   de chaque personne et les jours dits sous chaque nom restent ceux de votre Espace de travail (la capacité, rangée sur la fiche de la personne, ne voyage pas avec le projet).

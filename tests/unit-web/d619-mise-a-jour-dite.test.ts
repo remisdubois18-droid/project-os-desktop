@@ -2,6 +2,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { filesToLeave, UpdateWithoutFiles } from '../../src/renderer/shell/UpdateWithoutFiles';
 import { UpdateNoticeBanner } from '../../src/renderer/features/backup/UpdateNotice';
 
 const html = (copyAt: string | null) =>
@@ -21,5 +22,22 @@ describe('Bandeau « Espace de travail mis à jour »', () => {
     const h = html(null);
     expect(h).toContain('n’est plus dans le dossier');
     expect(h).not.toContain('faite le');
+  });
+});
+
+describe('Mise à jour sans un fichier absent', () => {
+  it('proposée seulement pour ce refus, quand le poste dit qu’elle est possible', () => {
+    const refus = { integrity: 'damaged_before_update', canLeave: true, count: 2 };
+    expect(filesToLeave({ details: refus })).toBe(2);
+    expect(filesToLeave({ details: { ...refus, canLeave: false } })).toBe(0);
+    expect(filesToLeave({ details: { ...refus, integrity: 'damaged' } })).toBe(0);
+    expect(filesToLeave(null)).toBe(0);
+  });
+  it('dit d’abord de remettre le fichier ; accord au singulier et au pluriel ; bouton arrêté pendant l’ouverture', () => {
+    const h = (count: number, busy = false) => renderToStaticMarkup(createElement(UpdateWithoutFiles, { count, busy, onUpdate: () => undefined }));
+    expect(h(1)).toContain('Mettre à jour sans ce fichier');
+    expect(h(1)).toContain('faites-le d’abord');
+    expect(h(3)).toContain('Mettre à jour sans ces 3 fichiers ?');
+    expect(h(1, true)).toContain('disabled');
   });
 });

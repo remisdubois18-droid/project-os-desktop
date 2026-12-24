@@ -463,6 +463,13 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   coffre demande le mot de passe deux fois.
 - Les sauvegardes de sécurité faites avant une mise à jour de l’espace ne s’accumulent plus : les 3 plus récentes sont
   gardées, et « Supprimer… » en retire une dans « Sauvegarde et restauration ».
+- Espace de travail mis à jour par une nouvelle version : un bandeau le dit une fois, avec la date de la copie d’avant. S’il manque un fichier
+  gardé, l’écran le nomme et vous pouvez continuer sans lui.
+- Un projet prêté ou enregistré avec la version 0.9.1 se reprend et se rend après la mise à jour. Une version plus ancienne qui reçoit un fichier plus
+  récent demande de mettre Project OS à jour. La copie gardée dans le dossier d’un projet est refaite toute seule après la mise à jour.
+- Anciens modèles : un brouillon qui contient des parties « si » se publie de nouveau. Un calcul qui sort des limites de son champ reste vide et le dit,
+  au lieu de bloquer la fiche ou tout le projet.
+- Marchés : un préavis démesuré n’empêche plus d’ouvrir la synthèse ni le tableau de bord.
 - Quand une sauvegarde programmée a été manquée (application fermée à l’heure prévue), un cadre le dit en haut de
   l’écran avec l’âge de la dernière sauvegarde, puis un message confirme le rattrapage.
 - Quand le dossier Documents est synchronisé (OneDrive), l’accueil propose d’emblée un dossier du PC pour un nouvel espace.

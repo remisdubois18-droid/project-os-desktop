@@ -123,6 +123,14 @@ describe('computeProcurement — un marché', () => {
 });
 
 describe('computeProcurement — cas limites', () => {
+  it('préavis démesuré : pas d’échéance, au lieu d’une synthèse impossible (D-619)', () => {
+    seq = 0;
+    for (const preavis_jours of [1_234_567, 9e15]) {
+      const r = computeProcurement(def, state, [item('marche', { montant_initial: 1000, date_fin: '2026-12-31', preavis_jours })], TODAY);
+      expect(r.contracts[0]).toMatchObject({ noticeDays: preavis_jours, noticeDeadline: null, noticeDaysLeft: null });
+    }
+  });
+
   it('sans plafond : le montant actuel sert de plafond ; sans montant : rien d’inventé', () => {
     seq = 0;
     const mc = item('marche', { montant_initial: 1000 });
