@@ -39,11 +39,11 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
-            Enregistrer le profil
-          </Button>
           <Button disabled={runner.busy} onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
+            Enregistrer le profil
           </Button>
         </>
       }
