@@ -71,7 +71,11 @@ const fake = vi.hoisted(() => {
       if (!s.has || changed(s.deps, deps)) {
         s.has = true;
         s.deps = deps;
-        f.effects.push(fn);
+        // Comme React : le nettoyage de l'effet précédent passe avant le nouvel effet.
+        f.effects.push(() => {
+          if (typeof s.value === 'function') (s.value as () => void)();
+          s.value = fn();
+        });
       }
     },
   };

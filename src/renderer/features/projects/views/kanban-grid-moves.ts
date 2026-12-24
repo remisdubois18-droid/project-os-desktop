@@ -51,7 +51,7 @@ export function gridMoves(scope: BoardScope, { grid, ctx, moves, drag, source, c
       const column = grid.columns.find((c) => c.key === to.column)?.board ?? null;
       const due = dueWritten(item, changes, ctx);
       const label = cellLabel(grid, to);
-      return await moves.commit({ item, column, plan, label: due === null ? label : withDue(label, due), fields: Object.assign({}, ...changes.map((c) => c.fields ?? {})), also: changes.length > 0 ? groupWrite(changes, (card) => changesBetween(grid, card, from, to, ctx), (done) => publishChanges(scope.projectId, item.id, done)) : undefined });
+      return await moves.commit({ item, column, plan, label: due === null ? label : withDue(label, due), fromLabel: cellLabel(grid, from), fields: Object.assign({}, ...changes.map((c) => c.fields ?? {})), also: changes.length > 0 ? groupWrite(changes, (card) => changesBetween(grid, card, from, to, ctx), (done) => publishChanges(scope.projectId, item.id, done)) : undefined });
     } catch (err) {
       moves.failure(err);
       return false;

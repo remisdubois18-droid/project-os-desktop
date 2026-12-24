@@ -42,7 +42,7 @@ export function useMoveUndo(a: UndoVoice & { projectId: string; viewKey: string 
         viewKey: move.viewKey,
         undo: async () => {
           const { ref, id } = move.item;
-          return (await undoMove(move, withBatch)) ? { done: true, text: movedBack(ref, move.fromColumn?.label ?? null), itemId: id } : { done: false, text: UNDO_CHANGED_SINCE(ref) };
+          return (await undoMove(move, withBatch)) ? { done: true, text: movedBack(ref, move.fromLabel ?? move.fromColumn?.label ?? null), itemId: id } : { done: false, text: UNDO_CHANGED_SINCE(ref) };
         },
       }),
     push: stack.push,
