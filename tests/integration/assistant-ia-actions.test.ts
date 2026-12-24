@@ -103,12 +103,15 @@ describe('changements proposés par l’assistant dans une conversation', () => 
     expect(left).toEqual([]);
   });
 
-  it('un élément changé depuis la proposition : la proposition est périmée et ne s’accepte pas', async () => {
+  it('la valeur proposée a changé depuis : la proposition est périmée et ne s’accepte pas ; un autre changement ne la périme pas (D-584)', async () => {
     const { app, action, ask } = await workspace();
     replyWith([{ nature: 'echeance', reference: 'A-1', echeance: '2027-03-01' }]);
     const { result } = await ask('Repousse');
-    await app.call('items.update', { id: action.id, rev: action.rev, title: 'Relancer le prestataire (fait)' });
-    const [p] = await app.call('proposals.list', { projectId: action.projectId, status: ['pending'] });
+    const pending = async () => (await app.call('proposals.list', { projectId: action.projectId, status: ['pending'] }))[0];
+    const renamed = await app.call('items.update', { id: action.id, rev: action.rev, title: 'Relancer le prestataire (fait)' });
+    expect((await pending())!.stale).toBe(false);
+    await app.call('items.update', { id: action.id, rev: renamed.rev, fields: { echeance: '2027-02-15' } });
+    const p = await pending();
     expect(p!.id).toBe(result.proposals[0]!.id);
     expect(p!.stale).toBe(true);
     await expect(app.call('proposals.accept', { id: p!.id })).rejects.toThrow(/périmée/);
