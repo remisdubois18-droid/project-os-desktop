@@ -9,6 +9,15 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Gantt : un tableau à gauche des barres, à changer d’un clic. Titre, personne, début, fin, durée et avancement sont à la
+  hauteur de chaque barre, et une ligne en bas ajoute une tâche. Ce qui est bloqué est en rouge, ce qui est en retard en jaune.
+- Dates imposées : dans la fiche d’une tâche, dites qu’elle ne peut pas commencer avant une date, ou qu’elle doit finir au
+  plus tard à une autre. Une date limite prévient sans rien bloquer. « Pourquoi cette date ? » dit ce qui retient la tâche.
+- Plan de l’équipe : dans le Planning, le bouton « Équipe » montre une ligne par personne, avec ses tâches, ses absences et
+  ses jours pris. Glissez une tâche d’une personne à l’autre pour la lui donner.
+- Calendrier : une tâche de plusieurs jours est une barre, du début à la fin. Les jours fériés portent leur nom, les absences
+  se voient, un « + » dans une case ajoute une tâche, et « Liste » donne le mois ligne par ligne.
+- Échange avec Microsoft Project : les contraintes de date et les dates limites partent et reviennent avec le planning.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à

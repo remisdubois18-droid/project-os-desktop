@@ -15,6 +15,8 @@ import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElemen
 import { plural } from '../domain/text';
 import type { CsvIssue, CsvTable } from './csv';
 import { DEFAULT_WORK_TIME, dependencyTypeOf, validMinutesPerDay, type PlanningTaskLinks } from './planning-links';
+import type { TaskScheduling } from '../domain/task-constraint';
+import { constraintFromFile } from './scheduling';
 import { clipValue, joinBounded, PLANNING_LIMITS, quoteShort, valueCutMessage, type PlanningLimits } from './mpx';
 
 export interface MspdiTask {
@@ -47,6 +49,8 @@ export interface MspdiTask {
   /** D-337 : dates de la référence n° 0 (`Baseline`) ; `null` ou absent : tâche non enregistrée dans la référence. */
   baselineStart?: string | null;
   baselineFinish?: string | null;
+  /** D-559 : contrainte de date et date limite (`ConstraintType`, `ConstraintDate`, `Deadline`) ; absent : aucune. */
+  scheduling?: TaskScheduling;
 }
 
 export interface MspdiResource {
@@ -211,8 +215,16 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
       actualStart: dateOf(text(t, 'ActualStart')),
       actualFinish: dateOf(text(t, 'ActualFinish')),
       ...baselineOf(t),
+      ...schedulingRead(t),
     });
   }
+}
+
+/** D-559 : contrainte et date limite d'une tâche ; rien si le fichier n'en donne pas (ou une contrainte sans effet, `constraintFromFile`). */
+function schedulingRead(t: Parameters<typeof baselineOf>[0]): { scheduling?: TaskScheduling } {
+  const constraint = constraintFromFile(text(t, 'ConstraintType'), dateOf(text(t, 'ConstraintDate')), dateOf(text(t, 'Start')));
+  const deadline = dateOf(text(t, 'Deadline'));
+  return constraint || deadline ? { scheduling: { constraint, deadline } } : {};
 }
 
 export const MSPDI_TASK_HEADERS = [
@@ -257,6 +269,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
   let chars = 0;
   const rows: CsvTable['rows'] = [];
   const planningLinks: PlanningTaskLinks[] = [];
+  const planningScheduling: (TaskScheduling | null)[] = [];
   for (const [i, t] of p.tasks.entries()) {
     const line = i + 1;
     const where = `Tâche ${quoteShort(t.id || t.uid)}`;
@@ -295,6 +308,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     chars += size;
     rows.push({ line, cells, issue: t.name ? null : `${where} sans nom.` }); // identifiant cité coupé (MC17-R-2)
     // D-424 : liens structurés (identifiant unique cité, type, décalage), à côté de la colonne de texte.
+    planningScheduling.push(t.scheduling ?? null);
     planningLinks.push({
       key: t.uid,
       predecessors: t.predecessors.map((l) => ({
@@ -305,7 +319,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
       })),
     });
   }
-  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks };
+  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks, ...(planningScheduling.some(Boolean) ? { planningScheduling } : {}) };
 }
 
 /** Tableau des ressources (une ressource = une ligne). */
