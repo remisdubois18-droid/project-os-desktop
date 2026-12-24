@@ -102,7 +102,8 @@ export abstract class ImportServiceBase {
     /** BAO-2 : parent d'une création (élément de la ligne `parentIndex`, résolu par l'appelant) ; `null` : à la racine. */
     parentId: string | null = null,
   ): Applied {
-    const { def, type } = context;
+    const { def } = context;
+    let type = context.type;
     let item: Item;
     let before: BeforeSnapshot | null = null;
     let untouched: FieldValues | null = null;
@@ -128,6 +129,8 @@ export abstract class ImportServiceBase {
       });
     } else {
       item = this.s.items.get(matchItemId!);
+      // Planning exporté par Project OS : un élément reconnu garde son type, qui peut ne pas être celui de l'import (D-559).
+      type = findType(def, item.typeKey) ?? type;
       if (expectedRev !== null && item.rev !== expectedRev) {
         throw new PosError('CONFLICT', `${item.ref} a été modifié depuis l’aperçu confirmé (révision ${item.rev} au lieu de ${expectedRev}).`);
       }

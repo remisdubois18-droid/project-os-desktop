@@ -14,6 +14,8 @@
  * de début du projet (`StartDate`) et, quand le modèle la donne, une contrainte « Ne pas commencer avant » (`ConstraintType` 4) : Microsoft Project
  * recalcule une tâche planifiée automatiquement à l'ouverture du fichier, la contrainte la garde à la date écrite (règle « seulement repousser » du
  * recalcul de Project OS). Durée : `DurationFormat` 7 (jours) quand le modèle la donne en jours de 8 h.
+ * D-559 : référence et identifiant de l'élément de Project OS (`origin`) en champs texte personnalisés. Ordre du schéma de Microsoft : `ExtendedAttributes`
+ * avant `Tasks` dans `Project` ; `ExtendedAttribute` entre `PredecessorLink` et `Baseline` dans `Task`.
  */
 import type { MpxProject } from '../imports/mpx';
 import type { MspdiProject, MspdiResource, MspdiTask } from '../imports/mspdi';
@@ -24,6 +26,7 @@ import type { MspdiProject, MspdiResource, MspdiTask } from '../imports/mspdi';
  */
 export type MspdiWriteTask = MspdiTask & { constraintStart?: string | null; inactive?: boolean; baselineDurationHours?: number | null };
 import type { TaskScheduling } from '../domain/task-constraint';
+import { PROJECT_OS_FIELDS } from '../imports/planning-return';
 import { constraintCode } from '../imports/scheduling';
 import { escapeXml } from '../documents/xml';
 
@@ -73,6 +76,11 @@ function hours(h: number): string {
   return `PT${Math.floor(total / 60)}H${total % 60}M0S`;
 }
 
+const EXTENDED_ATTRIBUTES = `<ExtendedAttributes>${Object.values(PROJECT_OS_FIELDS)
+  .map((f) => `<ExtendedAttribute><FieldID>${f.fieldId}</FieldID><FieldName>${f.name}</FieldName><Alias>${f.alias}</Alias></ExtendedAttribute>`)
+  .join('')}</ExtendedAttributes>`;
+const extendedAttribute = (fieldId: string, value: string) => `<ExtendedAttribute><FieldID>${fieldId}</FieldID><Value>${escapeXml(value)}</Value></ExtendedAttribute>`;
+
 /** Texte XML de projet (MSPDI) d'un planning. `startDate` (D-337) : début du projet (AAAA-MM-JJ), écrit s'il est donné. */
 export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> & { tasks: readonly MspdiWriteTask[]; startDate?: string | null }): string {
   const taskUid = numericUids(p.tasks.map((t) => t.uid));
@@ -102,6 +110,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
           (t.baselineDurationHours === null || t.baselineDurationHours === undefined ? '' : `<Duration>${hours(t.baselineDurationHours)}</Duration>${inDays(t.baselineDurationHours) ? '<DurationFormat>7</DurationFormat>' : ''}`) +
           '</Baseline>'
         : '';
+    const origin = t.origin ? extendedAttribute(PROJECT_OS_FIELDS.ref.fieldId, t.origin.ref) + extendedAttribute(PROJECT_OS_FIELDS.id.fieldId, t.origin.id) : '';
     return (
       '<Task>' +
       el('UID', taskUidAt(k)) + el('ID', t.id) + el('Name', t.name) + (t.inactive ? '<Active>0</Active>' : '') + el('WBS', t.wbs) + el('OutlineNumber', t.outlineNumber) + el('OutlineLevel', t.outlineLevel) +
@@ -111,7 +120,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
       el('ActualStart', at(t.actualStart, '08:00:00')) + el('ActualFinish', at(t.actualFinish, '17:00:00')) +
       constraintXml(t.scheduling, t.constraintStart) + el('Deadline', at(t.scheduling?.deadline, '17:00:00')) +
       el('Notes', t.notes) +
-      links + baseline + '</Task>'
+      links + origin + baseline + '</Task>'
     );
   });
   const resources = p.resources.map(
@@ -126,6 +135,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="${NS}">` +
     el('Name', p.name) + el('Title', p.title) + (p.startDate ? `<ScheduleFromStart>1</ScheduleFromStart>${el('StartDate', at(p.startDate, '08:00:00'))}` : '') +
+    (p.tasks.some((t) => t.origin) ? EXTENDED_ATTRIBUTES : '') +
     `<Tasks>${tasks.join('')}</Tasks><Resources>${resources.join('')}</Resources><Assignments>${assignments.join('')}</Assignments></Project>\n`
   );
 }

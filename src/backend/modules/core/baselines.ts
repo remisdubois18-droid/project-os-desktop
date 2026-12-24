@@ -7,6 +7,7 @@ import type { Baseline, BaselineComparison, BaselineItem, BaselineMilestone, Ite
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { compareBaseline, compareMilestones, snapshotItems, snapshotMilestones } from '../../../core/domain/baselines';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { referenceSpans } from '../../../core/domain/reference-spans';
 import {
   compareBudgetSnapshots,
   readBudgetSnapshot,
@@ -131,8 +132,17 @@ export class BaselineService {
       });
       const latest = this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE project_id = ? ORDER BY number DESC LIMIT 1', project.id);
       if (latest) {
-        const before = new Map(parseJson<{ items: BaselineItem[] }>(latest.snapshot, { items: [] }).items.map((b) => [b.id, b]));
-        const same = items.filter((b) => params.spans.has(b.id)).every((b) => before.get(b.id)?.start === b.start && before.get(b.id)?.due === b.due);
+        const latestItems = parseJson<{ items: BaselineItem[] }>(latest.snapshot, { items: [] }).items;
+        const before = new Map(latestItems.map((b) => [b.id, b]));
+        // D-559 : un planning exporté porte la période que montre le Gantt (une seule date sert de début et de fin, un parent suit ses sous-éléments).
+        const current = this.s.items.list({ projectId: project.id });
+        const shown = referenceSpans(def, compareBaseline(def, latestItems, current), current);
+        const same = items.every((b) => {
+          const span = params.spans.get(b.id);
+          if (!span || (before.get(b.id)?.start === b.start && before.get(b.id)?.due === b.due)) return true;
+          const was = shown.get(b.id);
+          return !!was && was !== 'absent' && was.start === span.start && was.end === span.end;
+        });
         if (same) return null;
       }
       const milestones = def.phases.length > 0 ? snapshotMilestones(this.s.phases.overview(project.id).phases) : [];

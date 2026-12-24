@@ -1,7 +1,7 @@
 /**
  * Planning d'un projet → XML de projet de Microsoft Project (MSPDI ; D-337, suite de D-323, D-329 et D-333 ; UC-16, UC-19, UC-21) : noyau pur, sans
  * base ni horloge. Construit le modèle écrit par `mspdiXml` à partir de ce que montre le Gantt : mêmes éléments (types de la vue), même arbre
- * (`buildWbsTree`, barre d'un parent calculée par `computeWbsRollups`), mêmes dates (`planningSpan`), mêmes dépendances (`depends_on` d'un même projet,
+ * (`buildWbsTree`, barre d'un parent calculée par `computeWbsRollups`), mêmes dates (`exportedPeriod`), mêmes dépendances (`depends_on` d'un même projet,
  * type et décalage), avancement réel saisi (D-333) et, si une référence est choisie, ses dates (`referenceSpans`, D-329) en référence n° 0.
  *
  * Choix (réversibles) :
@@ -11,6 +11,7 @@
  * - durée en jours de travail du calendrier de l'équipe, comptée en jours de 8 h (calendrier « Standard » de Microsoft Project) ; sans calendrier lu,
  *   aucune durée (Microsoft Project la déduit du début et de la fin) ;
  * - tâche annulée : écrite inactive (`Active` 0) ; un parent n'a ni pourcentage ni réel propres (Microsoft Project les calcule) ;
+ * - référence et identifiant de l'élément : champs texte personnalisés, pour le retrouver au retour (D-559, `imports/planning-return.ts`) ;
  * - ressource : la personne en charge (rôle « responsable ») ; le numéro hiérarchique est recalculé dans l'ordre du Gantt.
  * Non écrit : calendriers des personnes, charge, coûts, liens vers un autre projet (comptés), notes.
  */
@@ -22,11 +23,11 @@ import type { ReferenceSpan } from '../domain/reference-spans';
 import { schedulingOf } from '../domain/task-constraint';
 import { computeWbsRollups } from '../domain/wbs-rollup';
 import { buildWbsTree, type WbsNode } from '../domain/wbs-tree';
-import { planningSpan } from '../domain/workday-spans';
 import { countWorkdays, type WorkCalendar } from '../domain/workdays';
 import { DEPENDENCY_KIND } from '../portfolio/dependencies';
 import { assigneeOf } from '../reminders/work';
 import type { MspdiResource } from '../imports/mspdi';
+import { exportedPeriod } from '../imports/planning-return';
 import type { MspdiWriteTask } from './mspdi-writer';
 
 export interface PlanningExportInput {
@@ -74,7 +75,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     for (const n of [...nodes].sort((x, y) => byRef(x.item, y.item))) {
       const hasKids = n.children.length > 0;
       const computed = hasKids ? roll.byId.get(n.item.id)?.dates : undefined;
-      const span = computed ? { start: computed.start, end: computed.end } : planningSpan(a.def, n.item);
+      const span = computed ? { start: computed.start, end: computed.end } : exportedPeriod(a.def, n.item, hasKids);
       if (!span) {
         // Sans période (ni propre ni calculée) : non écrit ; ses sous-éléments datés restent au niveau du parent écrit le plus proche (comme le Gantt).
         unplanned += 1;
@@ -84,7 +85,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       k += 1;
       const outline = prefix ? `${prefix}.${k}` : String(k);
       const milestone = !hasKids && isMilestoneType(a.def, n.item.typeKey);
-      rows.push({ item: n.item, level, outline, start: milestone ? span.end : span.start, end: span.end, summary: hasKids, milestone });
+      rows.push({ item: n.item, level, outline, start: span.start, end: span.end, summary: hasKids, milestone });
       if (hasKids) walk(n.children, level + 1, outline);
     }
   };
@@ -141,6 +142,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       uid: String(i + 1),
       id: String(i + 1),
       name: item.title || item.ref,
+      origin: { ref: item.ref, id: item.id },
       outlineLevel: r.level,
       outlineNumber: r.outline,
       wbs: r.outline,
