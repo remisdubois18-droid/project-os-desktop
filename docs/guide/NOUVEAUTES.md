@@ -87,6 +87,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à
   venir sont dessinées dans le temps, avec le nombre de jours de retard. Un retard est maintenant en jaune partout.
+- Tableau de bord d’un projet : « À venir » annonce aussi les risques, les problèmes et les documents. Un jalon dont la date est
+  passée y est dit, comme dans le Portefeuille. « À venir » est repris dans le fichier exporté et se règle dans « Personnaliser ».
 - Kanban : des cartes plus faciles à lire. Une carte bloquée porte un bandeau rouge qui dit depuis combien de jours, un
   retard s’écrit en jours. Un clic sur les initiales change le responsable, un clic ailleurs ouvre la fiche. Au-dessus du
   tableau, un clic sur une personne ne montre que ses cartes.
@@ -98,6 +100,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   jours ; dans le Planning, un trait jaune va de l’échéance à aujourd’hui.
 - « Mon travail » : les sept prochains jours en cases, à ouvrir d’un clic. Ce qui est bloqué vient ensuite, en rouge,
   avec le motif. Les retards sont écrits en jours, et « Mes projets » montre où en est chaque projet.
+- « Mon travail », « Ce qui me concerne » : tout ce dont vous êtes responsable y est, documents et risques compris. « Tous mes
+  projets » reste choisi quand vous revenez d’une fiche.
+- Page « Projets » : un projet clôturé ou archivé n’annonce plus de retard, et « Modifié le » suit ce qui change dans le projet.
+- Clôture d’un projet : la fenêtre dit aussi quels rappels resteront. Ensuite, les notes et images d’un diaporama se lisent
+  seulement. Mise à la corbeille : elle n’annonce plus de faux conflit.
 - Portefeuille : les projets bloqués viennent en premier, puis ceux en retard. Une barre montre l’avancement de chacun ;
   le graphique s’ouvre sous le tableau.
 - Risques d’un projet : la liste vient en premier, du plus critique au moins critique, avec la personne en charge. La
@@ -115,8 +122,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Un point se marque « Traité » ou « Reporté » en séance. Les points laissés de côté sont proposés à la réunion suivante, et
   « Suites des réunions » réunit tout ce qui en est sorti, avec le responsable et l’échéance.
 - Écran d’accueil : le nom de l’application et un dessin à gauche, une seule chose à faire à droite, écrite en grand. Vos
-  Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits. Un écran
-  encore vide porte un petit dessin au lieu d’un cadre en pointillé.
+  Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits, et un double
+  clic sur un bouton ne les referme plus aussitôt. Un écran encore vide porte un petit dessin au lieu d’un cadre en pointillé.
 - Paramètres : chaque page se lit de la même façon, le nom du réglage à gauche et ce qui se règle à droite. La page
   « Sauvegarde et restauration » dit d’abord de quand date la dernière sauvegarde.
 - Studio : chaque carte de méthode montre ses étapes en une petite frise. L’éditeur de méthode est plus calme, et ses

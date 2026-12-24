@@ -1312,10 +1312,11 @@ Le **Tableau de bord** du projet est calculé sur les données réelles : avance
 prochaine action, décisions attendues, prochaine réunion, prochain jalon (méthodes à étapes), propositions en
 attente, activité récente. Chaque élément cité s’ouvre d’un clic.
 
-En haut, en rouge avec une main, ce qui est bloqué. Dessous, les tâches en retard puis les tâches à venir, dessinées dans le
+En haut, en rouge avec une main, ce qui est bloqué. Dessous, tout ce qui est en retard puis tout ce qui arrive à échéance (actions,
+documents, risques, problèmes…, sauf ce qui est bloqué), dessiné dans le
 temps : la barre va du début à l’échéance, sa partie jaune montre le retard, et le trait vertical est aujourd’hui. Viennent
-ensuite les décisions attendues, la prochaine réunion, le prochain jalon et la prochaine action (jamais une action déjà
-« En retard ») ; puis l’avancement (le détail des mesures sous **Voir le
+ensuite les décisions attendues, la prochaine réunion, le prochain jalon (précédé des jalons dont la date est dépassée) et la prochaine
+action (jamais une action déjà « En retard ») ; puis l’avancement (le détail des mesures sous **Voir le
 détail**), ce qui est à vérifier et les propositions à valider. La météo, les risques, le budget, les documents et
 l’activité récente sont sous **Voir le détail**, en bas. Un tableau composé par la méthode ou personnalisé garde sa
 disposition.
@@ -1381,9 +1382,9 @@ source.
 le cochez, la provenance des données), la frise des jalons du point, le graphique du budget, une photo ou un schéma du projet. Chaque
 image demande un texte de remplacement, lu par un lecteur d’écran. Ces choix servent à « Exporter le diaporama » et à « Diffuser… »
 en diaporama (voir ci-dessous). Une photo de plus de 1 Mio, ou un fichier qui n’est pas une image PNG ou JPEG, est refusé.
-Sans ces choix, le diaporama est celui d’avant, sans notes d’orateur. Ces choix sont gardés avec le point : vous les retrouvez en
+Sans ces choix, le diaporama n’a ni notes ni images. Ces choix sont gardés avec le point : vous les retrouvez en
 rouvrant « Notes et images du diaporama… ». Une fois le point diffusé en diaporama, ils sont ceux de la diffusion et se lisent
-seulement ; corrigez alors le diaporama diffusé dans « Documents », « Modifier dans Project OS » (ordre des diapositives, notes, texte).
+seulement ; corrigez alors le diaporama diffusé dans « Documents », « Modifier dans Project OS » (ordre des diapositives, notes, texte). Dans un projet clôturé, ils se lisent seulement aussi.
 
 **Préparer la réunion de comité…** ouvre la rubrique « Réunions » sur ce point : la prochaine réunion ouverte à venir est proposée (choisissez-en
 une autre, ou une nouvelle réunion). Les décisions attendues du point sont ajoutées à l’ordre du jour, et ses pièces sont jointes au
@@ -1741,13 +1742,13 @@ il vient en tête, avec son nombre de jours de retard. Un élément **bloqué** 
 avec les blocages. Un élément sans échéance, terminé ou annulé n’y figure pas non plus ; une date de réunion
 n’est pas une échéance.
 
-Le bouton **Ce qui me concerne** n’y garde que les éléments qui vous sont attribués ; **Tous mes projets** montre ceux de tous vos
+Le bouton **Ce qui me concerne** n’y garde que les éléments dont vous êtes responsable et les actions où votre nom figure ; **Tous mes projets** montre ceux de tous vos
 projets actifs. Chaque ligne donne la référence, le titre, le projet, la personne et l’échéance ; un clic ouvre la fiche.
 Au-delà de douze lignes, **Voir les N éléments** ouvre la liste complète. L’encart se masque, se déplace ou se remet en place
 par **Personnaliser** comme les autres ; une disposition enregistrée avant son arrivée le reçoit en dernière position.
 
-Sous la liste, **À venir (30 jours)**, replié à l’ouverture, montre les échéances qui suivent la semaine, jusqu’à trente jours ;
-**Tous mes éléments ouverts** (« Tous les éléments ouverts » en « Tous mes projets ») ouvre la liste de tous les éléments à
+Sous la liste, **À venir (30 jours)**, replié à l’ouverture, montre les échéances qui suivent la semaine, jusqu’à trente jours,
+sauf ce qui est bloqué ; **Tous mes éléments ouverts** (« Tous les éléments ouverts » en « Tous mes projets ») ouvre la liste de tous les éléments à
 échéance non terminés : en retard, à venir, plus lointains ou sans date. Le panneau **Rappels** dit de quoi est fait son nombre
 (« 3 en retard, 1 jalon… ») : il compte tous vos projets actifs, pas seulement ce qui vous concerne.
 
