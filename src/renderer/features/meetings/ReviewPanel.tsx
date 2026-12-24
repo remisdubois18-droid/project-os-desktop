@@ -9,7 +9,7 @@
  *
  * Mandat D-288, tranche r4-propositions (RD-3b, RD-3d) : les propositions de l'assistant rattachées à la réunion sont rangées
  * point par point, avec leur nature (action, décision, réserve, question) et la mention « à confirmer » ; Claire accepte, corrige
- * puis accepte, ou écarte chacune (`proposals.accept`, `proposals.reject`). Une proposition « à confirmer » ne s'accepte qu'après
+ * puis accepte, ou rejette chacune (`proposals.accept`, `proposals.reject`). Une proposition « à confirmer » ne s'accepte qu'après
  * un second geste qui le confirme. Rien n'entre au registre sans ce geste.
  */
 import { useState, type FormEvent } from 'react';
@@ -30,6 +30,7 @@ import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
+import { AssistantExcerpt } from '../projects/proposal-parts';
 import { proposalAlerts } from '../../../core/meetings/similarity';
 import { plural } from '../../components/text';
 import { itemRightNote, itemWritable, projectWritable } from '../../../core/domain/project-writable';
@@ -405,7 +406,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
         <Badge tone="info">{nature}</Badge>
         {reason && p.status === 'pending' && <Badge tone="warning">À confirmer : {reason}</Badge>}
         {p.status === 'accepted' && <Badge tone="success">Acceptée</Badge>}
-        {p.status === 'rejected' && <Badge tone="warning">Écartée</Badge>}
+        {p.status === 'rejected' && <Badge tone="warning">Rejetée</Badge>}
         <strong>{p.payload.title}</strong>
         {result && (
           <button type="button" className="link-button" onClick={() => ctx.openItem(result.id)}>
@@ -427,12 +428,12 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
       {(h ? h.rest : p.sourceExcerpt) && (
         <blockquote className="meetings-excerpt">
           <span className="sr-only">Extrait source : </span>
-          {h ? h.rest : p.sourceExcerpt}
+          <AssistantExcerpt p={p} point={false} />
         </blockquote>
       )}
       {p.status !== 'pending' && (
         <div className="small muted">
-          {p.status === 'accepted' ? 'Acceptée' : 'Écartée'} par {p.decidedBy ?? '?'}
+          {p.status === 'accepted' ? 'Acceptée' : 'Rejetée'} par {p.decidedBy ?? '?'}
           {p.decidedAt ? ` le ${formatDateTime(p.decidedAt)}` : ''}
           {p.decisionNote ? ` — ${p.decisionNote}` : ''}
         </div>
@@ -448,7 +449,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
             Corriger puis accepter
           </Button>
           <Button size="sm" variant="danger" disabled={busy} onClick={() => setRejecting(true)}>
-            Écarter
+            Rejeter
           </Button>
         </div>
       )}
@@ -482,14 +483,14 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
           className="comment-box"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => call('proposals.reject', { id: p.id, ...(motif.trim() ? { note: motif } : {}) }), 'Proposition écartée').then((r) => r && setRejecting(false));
+            void run(() => call('proposals.reject', { id: p.id, ...(motif.trim() ? { note: motif } : {}) }), 'Proposition rejetée').then((r) => r && setRejecting(false));
           }}
         >
           <FormField label="Motif (facultatif)" htmlFor={`meetings-ecart-${p.id}`}>
             <textarea id={`meetings-ecart-${p.id}`} rows={2} value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={2000} />
           </FormField>
           <Button size="sm" variant="danger" type="submit" disabled={busy}>
-            Confirmer l’écart
+            Confirmer le rejet
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>
             Annuler

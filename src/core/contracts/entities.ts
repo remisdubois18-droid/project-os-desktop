@@ -932,9 +932,10 @@ export interface Proposal {
   /** État visé (transition), sinon `null`. */
   toState: string | null;
   /**
-   * Calculé à la lecture, pour une proposition en attente de modification ou de transition : l'objet visé a changé
-   * depuis la proposition (révision différente) ou a été supprimé. Une proposition périmée ne peut pas être acceptée
-   * (aucune fusion, aucun écrasement) : elle se rejette, une nouvelle peut être faite.
+   * Calculé à la lecture, pour une proposition en attente de modification ou de transition : une des valeurs que la
+   * proposition remplace (`expected`) n'est plus celle de l'objet visé, ou il a été supprimé (D-584). Un changement étranger à
+   * la proposition ne la périme pas. Une proposition périmée ne peut pas être acceptée (aucune fusion, aucun écrasement) :
+   * elle se rejette, une nouvelle peut être faite.
    */
   stale: boolean;
   /**

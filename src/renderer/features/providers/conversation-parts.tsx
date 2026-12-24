@@ -68,15 +68,17 @@ export function SentDetails({ preview }: { preview: AskPreview | null }) {
 /** Une question n'écrit rien au Journal : la conversation prévient elle-même la ligne de consommation quand elle finit. */
 const usageListeners = new Set<() => void>();
 export const usageChanged = (): void => usageListeners.forEach((l) => l());
+/** Prévient à la fin de chaque demande ; rend de quoi arrêter. */
+export const onUsageChanged = (l: () => void): (() => void) => {
+  usageListeners.add(l);
+  return () => void usageListeners.delete(l);
+};
 
 /** Consommation du mois, telle que dite par le service ; rien tant qu'aucune demande n'est partie. */
 export function UsageLine({ configId }: { configId: string }) {
   const usage = useQuery(() => call('providers.usage', undefined), [], (n) => n.some((x) => x.entityKind === 'provider' || x.entityKind === 'provider_run'));
   const { reload } = usage;
-  useEffect(() => {
-    usageListeners.add(reload);
-    return () => void usageListeners.delete(reload);
-  }, [reload]);
+  useEffect(() => onUsageChanged(reload), [reload]);
   const u = usage.data?.find((x) => x.configId === configId);
   if (!u) return null;
   const count = (n: number) => n.toLocaleString('fr-FR');

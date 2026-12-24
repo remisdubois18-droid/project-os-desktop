@@ -8,6 +8,7 @@
  */
 import type { Condition, FieldDef, Scalar, WorkflowStateDef } from '../contracts/method';
 import { isListField } from '../domain/fields';
+import { joinReasons } from '../domain/text';
 
 export interface ConditionScope {
   /** Libellé du type analysé (messages). */
@@ -208,7 +209,7 @@ export function impossibleReasons(conditions: Condition[] | undefined, scope: Co
       case 'any': {
         const branches = cond.conditions.map((c) => impossibleReasons([c], scope));
         if (branches.every((b) => b.length > 0)) {
-          reasons.push(`Aucune des alternatives (« ou ») ne peut être remplie : ${branches.map((b) => b[0]).join(' ; ')}`);
+          reasons.push(`Aucune des alternatives (« ou ») ne peut être remplie : ${joinReasons(branches.map((b) => b[0]!))}`);
         }
         return;
       }

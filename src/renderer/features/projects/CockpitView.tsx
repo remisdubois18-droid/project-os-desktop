@@ -32,6 +32,7 @@ import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
 import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { joinReasons } from '../../../core/domain/text';
 import { useQuery } from '../../api/hooks';
 import { READ_LOADING, ReadFailed } from '../../components/query-state';
 import './cockpit-detail.css';
@@ -618,7 +619,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
                 <button type="button" className="link-button" onClick={() => ctx.openItem(w.id)}>
                   <span className="ref">{w.ref}</span> {w.title}
                 </button>
-                <span className="small muted">{w.messages.join(' ; ')}</span>
+                <span className="small muted">{joinReasons(w.messages)}</span>
               </li>
             ))}
           </ul>
@@ -634,7 +635,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             {pending.data.slice(0, 6).map((p) => (
               <li key={p.id} className="cockpit-entry">
                 <span>
-                  {p.kind === 'update' ? 'Modification de ' : p.kind === 'transition' ? 'Changement d’état de ' : ''}
+                  {p.kind === 'update' ? 'Modification de ' : p.kind === 'transition' ? 'Changement de statut de ' : ''}
                   {p.payload.title}
                 </span>
                 <span className="small muted">

@@ -1,8 +1,10 @@
 /**
  * Onglet de projet « Assistants » (UC-41) : affiché seulement si un assistant est activé (ou si le projet a déjà des
  * envois). L'utilisateur saisit ou colle un compte rendu, voit **exactement** les données envoyées et leur
- * destination, confirme l'envoi ; l'assistant ne crée que des **propositions**, validées ou rejetées ici par un humain
- * (`proposals.accept` / `proposals.reject` du noyau, D-08). Rien n'est créé sans validation.
+ * destination, confirme l'envoi ; l'assistant ne crée que des **propositions**, acceptées ou rejetées ici par un humain
+ * (`proposals.accept` / `proposals.reject` du noyau, D-08). Rien n'est créé sans validation. Une création de « Réunion — actions »
+ * se valide sur sa carte (`ProposalCard`) ; un changement, et tout ce qui vient d'une conversation, avec la même ligne que la
+ * rubrique « Propositions » (`ProposalRow`) : mêmes contrôles et mêmes phrases aux deux endroits.
  */
 import { MeetingActionsPreview } from './MeetingActionsPreview';
 import { useId, useState } from 'react';
@@ -12,10 +14,15 @@ import type { Proposal } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { assistantsReads } from './reads';
-import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, FormField } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { proposalAlerts } from '../../../core/meetings/similarity';
+import { itemReadOnlyReason, itemWritable } from '../../../core/domain/project-writable';
+import { isAskProposal } from '../../../core/providers/ask-proposals';
 import { AlertList } from '../projects/AlertList';
+import { ProposalRow } from '../projects/ProposalsTab';
+import { AssistantExcerpt, RequiredFields, useRequiredAnswers } from '../projects/proposal-parts';
+import { SentRuns } from './SentRuns';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import { consentAssistants } from '../../../core/providers/consent';
 import { AssistantConversation } from './AssistantConversation';
@@ -24,8 +31,9 @@ import { plural } from '../../components/text';
 import { localFirst } from '../../../core/providers/local-first';
 import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
 
-/** Alertes de doublon et de contradiction du noyau (même fonction que l'écran de la réunion), sans rien écrire. */
+/** Alertes de doublon et de contradiction du noyau (même fonction que l'écran de la réunion), sans rien écrire : une création seulement. */
 export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pending: Proposal[]): ProposalAlert[] {
+  if (p.kind !== 'create') return [];
   return proposalAlerts({
     method: ctx.method.definition,
     targetTypeKey: p.targetTypeKey,
@@ -65,7 +73,7 @@ export function MeetingActionsConnections({ configs }: { configs: readonly Provi
 }
 
 /**
- * « Valider » en un clic sans alerte ; avec alerte, il faut confirmer « J'ai vérifié : accepter » (comme la réunion). Mandat D-288,
+ * « Accepter » en un clic sans alerte ; avec alerte, il faut confirmer « J'ai vérifié : accepter » (comme la réunion). Mandat D-288,
  * r4-propositions : une proposition « à confirmer » (`toConfirm`, sa raison) demande toujours le second geste « Je confirme : accepter ».
  */
 export function ValidationControls({
@@ -73,6 +81,7 @@ export function ValidationControls({
   toConfirm,
   confirming,
   busy,
+  incomplete = false,
   onValidate,
   onConfirm,
   onCancel,
@@ -83,6 +92,8 @@ export function ValidationControls({
   toConfirm?: string | null | undefined;
   confirming: boolean;
   busy: boolean;
+  /** Un champ obligatoire reste à remplir : rien ne s'accepte encore. */
+  incomplete?: boolean;
   onValidate: () => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -90,14 +101,14 @@ export function ValidationControls({
 }) {
   if (confirming) {
     return (
-      <div className="providers-actions" role="group" aria-label="Confirmation de la validation">
-        {toConfirm && <p className="small">Ce point n’a pas été arrêté en séance ({toConfirm}). Validez-le seulement si vous le confirmez.</p>}
+      <div className="providers-actions" role="group" aria-label="Confirmation de l’acceptation">
+        {toConfirm && <p className="small">Ce point n’a pas été arrêté en séance ({toConfirm}). Acceptez-le seulement si vous le confirmez.</p>}
         {alerts > 0 && (
           <p className="small">
-            {alerts} {alerts > 1 ? 'alertes signalées' : 'alerte signalée'} ci-dessus. La validation créera l’élément officiel : confirmez que vous les avez vérifiées.
+            {alerts} {alerts > 1 ? 'alertes signalées' : 'alerte signalée'} ci-dessus. L’acceptation créera l’élément officiel : confirmez que vous les avez vérifiées.
           </p>
         )}
-        <Button size="sm" variant="primary" disabled={busy} onClick={onConfirm}>
+        <Button size="sm" variant="primary" disabled={busy || incomplete} onClick={onConfirm}>
           {toConfirm ? 'Je confirme : accepter' : 'J’ai vérifié : accepter'}
         </Button>
         <Button size="sm" onClick={onCancel}>
@@ -108,8 +119,8 @@ export function ValidationControls({
   }
   return (
     <div className="providers-actions">
-      <Button size="sm" variant="primary" disabled={busy} onClick={alerts > 0 || toConfirm ? onValidate : onConfirm}>
-        Valider
+      <Button size="sm" variant="primary" disabled={busy || incomplete} onClick={alerts > 0 || toConfirm ? onValidate : onConfirm}>
+        Accepter
       </Button>
       <Button size="sm" disabled={busy} onClick={onReject}>
         Rejeter
@@ -118,12 +129,14 @@ export function ValidationControls({
   );
 }
 
-export function ProposalCard({ p, ctx, onDone, pending = [] }: { p: Proposal; ctx: ProjectContext; onDone: () => void; pending?: Proposal[] }) {
+/** Création proposée par « Réunion — actions ». `from` : l'écran où elle se rejette, écrit dans le motif. */
+export function ProposalCard({ p, ctx, onDone, pending = [], from = 'l’onglet « Assistant IA »' }: { p: Proposal; ctx: ProjectContext; onDone: () => void; pending?: Proposal[]; from?: string }) {
   const [error, setError] = useState<ApiError | null>(null);
   const [confirming, setConfirming] = useState(false);
   const alerts = assistantProposalAlerts(p, ctx, pending);
   const header = readAssistantHeader(p);
   const toConfirm = header?.confirm ? `${CONFIRM_REASON_LABELS[header.confirm]}${header.keptDate ? `, date retenue « ${header.keptDate} »` : ''}` : null;
+  const answers = useRequiredAnswers(p, ctx.method.definition);
   const type = ctx.method.definition.objectTypes.find((t) => t.key === p.targetTypeKey);
   const fields = Object.entries(p.payload.fields).filter(([, v]) => v !== null && v !== '');
   const act = async (fn: () => Promise<unknown>) => {
@@ -143,25 +156,39 @@ export function ProposalCard({ p, ctx, onDone, pending = [] }: { p: Proposal; ct
           {type?.label ?? p.targetTypeKey}
           {fields.map(([k, v]) => ` · ${type?.fields.find((f) => f.key === k)?.label ?? k} : ${Array.isArray(v) ? v.join(', ') : String(v)}`)}
         </div>
-        {p.sourceExcerpt && <div className="small providers-excerpt">{p.sourceExcerpt}</div>}
+        {p.sourceExcerpt && (
+          <div className="small providers-excerpt">
+            <AssistantExcerpt p={p} />
+          </div>
+        )}
       </div>
       <AlertList alerts={alerts} ctx={ctx} />
       <ErrorBanner error={error} />
-      <ValidationControls
-        alerts={alerts.length}
-        toConfirm={toConfirm}
-        confirming={confirming}
-        busy={false}
-        onValidate={() => setConfirming(true)}
-        onConfirm={() =>
-          act(() => {
-            const note = [toConfirm ? `Confirmé après la séance (${toConfirm})` : null, alerts.length > 0 ? `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` : null].filter(Boolean).join(' ; ');
-            return call('proposals.accept', { id: p.id, ...(note ? { note } : {}) });
-          })
-        }
-        onCancel={() => setConfirming(false)}
-        onReject={() => act(() => call('proposals.reject', { id: p.id, note: 'Rejetée depuis l’onglet Assistants' }))}
-      />
+      {!itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey) ? (
+        <p className="small muted" data-testid="proposal-read-only">
+          {itemReadOnlyReason(ctx.project, ctx.method.definition, p.targetTypeKey)}
+        </p>
+      ) : (
+        <>
+          <RequiredFields p={p} ctx={ctx} answers={answers} />
+          <ValidationControls
+            alerts={alerts.length}
+            toConfirm={toConfirm}
+            confirming={confirming}
+            busy={false}
+            incomplete={answers.incomplete}
+            onValidate={() => setConfirming(true)}
+            onConfirm={() =>
+              act(() => {
+                const note = [toConfirm ? `Confirmé après la séance (${toConfirm})` : null, alerts.length > 0 ? `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` : null].filter(Boolean).join(' ; ');
+                return call('proposals.accept', { id: p.id, ...(note ? { note } : {}), ...(answers.fields ? { overrides: { fields: answers.fields } } : {}) });
+              })
+            }
+            onCancel={() => setConfirming(false)}
+            onReject={() => act(() => call('proposals.reject', { id: p.id, note: `Rejetée depuis ${from}` }))}
+          />
+        </>
+      )}
     </li>
   );
 }
@@ -173,7 +200,6 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
   const proposals = useQuery(() => assistantsReads.proposals(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
   // Doublons : comparés aux propositions en attente de toute origine (réunion comprise), pas seulement à celles de l'assistant.
   const allProposals = useQuery(() => assistantsReads.alertProposals(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal'));
-  const runs = useQuery(() => assistantsReads.runs(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'provider_run'));
   const enabled = meetingActionsConnections(configs.data ?? []);
   const projectConnections = projectAssistantConnections(configs.data ?? []);
   const actionTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action'));
@@ -335,7 +361,6 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                       setResult(r);
                       setPreview(null);
                       proposals.reload();
-                      runs.reload();
                     })
                   }
                 >
@@ -377,59 +402,26 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
           <p className="muted small">Aucune proposition en attente.</p>
         ) : (
           <ul className="providers-proposals">
-            {pending.map((p) => (
-              <ProposalCard
-                key={p.id}
-                p={p}
-                ctx={ctx}
-                pending={pendingAny}
-                onDone={() => {
-                  proposals.reload();
-                  allProposals.reload();
-                }}
-              />
-            ))}
+            {pending.map((p) => {
+              const Shown = isAskProposal(p) || p.kind !== 'create' ? ProposalRow : ProposalCard;
+              return (
+                <Shown
+                  key={p.id}
+                  p={p}
+                  ctx={ctx}
+                  pending={pendingAny}
+                  onDone={() => {
+                    proposals.reload();
+                    allProposals.reload();
+                  }}
+                />
+              );
+            })}
           </ul>
         )}
       </section>
 
-      <section className="card" aria-labelledby={`${uid}-runs`}>
-        <h2 id={`${uid}-runs`}>Envois</h2>
-        {runs.error && !runs.data ? (
-          <p className="small providers-error" data-unreadable="runs">
-            Les envois de ce projet n’ont pas pu être lus.
-          </p>
-        ) : (runs.data ?? []).length === 0 ? (
-          <p className="muted small">Aucun envoi.</p>
-        ) : (
-          <table aria-label="Envois" className="table providers-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Assistant</th>
-                <th>Destination</th>
-                <th>Envoyé</th>
-                <th>Résultat</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(runs.data ?? []).map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    {formatDateTime(r.at)} · {r.by}
-                  </td>
-                  <td>
-                    {r.configLabel} ({r.model})
-                  </td>
-                  <td>{r.destination}</td>
-                  <td>{r.sentChars} caractères</td>
-                  <td>{r.outcome === 'failed' ? <span className="providers-error">Échec : {r.error}</span> : plural(r.proposalIds.length, 'proposition', 'propositions')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+      <SentRuns read={() => assistantsReads.runs(projectId)} scope={projectId} unread="Les envois de ce projet n’ont pas pu être lus." />
     </div>
   );
 }
