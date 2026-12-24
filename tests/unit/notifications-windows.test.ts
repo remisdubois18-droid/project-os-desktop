@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { configureTechLog } from '../../src/backend/app/tech-log';
 import type { ReminderSettings } from '../../src/core/contracts/api/shell';
+import { LOCKED_REMINDER_TEXT } from '../../src/main/background';
+import { BoardDesktopReminders } from '../../src/main/board-reminders';
 import { DesktopReminders, electronNotificationPort, INVITE_TRIES, WINDOWS_APP_ID } from '../../src/main/desktop-reminders';
 
 let dir: string;
@@ -104,5 +106,72 @@ describe('affichage refusé par Windows', () => {
     r.expectPersonal('2026-12-24T13:59:30.000Z');
     expect(r.invitePersonal(locked)).toBe(true);
     expect(r.invitePersonal(locked)).toBe(false);
+    // Refusée pendant la demande : même suite.
+    FakeNotification.during = 'sans code';
+    r.expectPersonal('2026-12-24T13:59:40.000Z');
+    expect(r.invitePersonal(locked)).toBe(false);
+    FakeNotification.during = null;
+    expect(r.invitePersonal(locked)).toBe(true);
+    expect(r.invitePersonal(locked)).toBe(false);
+  });
+
+  /** Neuf heures, Espace de travail verrouillé, arrière-plan actif. */
+  const nineOClock = { background: true, enabled: true, daily: true, hour: 9, lastWorkspace: true, workspaceOpen: false, opening: false, nowHour: 9, today: '2026-12-24' };
+
+  it('invitation de 9 h : refusée, elle n’est plus comptée comme montrée ; refaite, puis abandonnée jusqu’au lendemain', () => {
+    const { r } = reminders();
+    for (let i = 0; i < INVITE_TRIES; i++) {
+      // Refus pendant la demande au premier essai, après coup ensuite.
+      FakeNotification.during = i === 0 ? 'sans code' : null;
+      expect(r.inviteLocked(nineOClock), `essai ${i + 1}`).toBe(i > 0);
+      if (i > 0) FakeNotification.shown[i]!.refuse('sans code');
+    }
+    expect(r.inviteLocked(nineOClock)).toBe(false);
+    expect(FakeNotification.shown.map((n) => n.options.body)).toEqual(Array(INVITE_TRIES).fill(LOCKED_REMINDER_TEXT));
+    expect(logged()).toHaveLength(INVITE_TRIES);
+    // Lendemain : les essais repartent de zéro. Montrée, l'invitation reste unique.
+    const tomorrow = { ...nineOClock, today: '2026-12-25' };
+    expect(r.inviteLocked(tomorrow)).toBe(true);
+    FakeNotification.shown.at(-1)!.refuse('sans code');
+    expect(r.inviteLocked(tomorrow)).toBe(true);
+    expect(r.inviteLocked(tomorrow)).toBe(false);
+  });
+
+  it('invitation de 9 h : aucune quand la personne est déjà venue ce jour-là ; le programme principal passe par elle', () => {
+    const seen = reminders().r;
+    expect(seen.inviteLocked({ ...nineOClock, workspaceOpen: true })).toBe(false);
+    expect(seen.inviteLocked(nineOClock)).toBe(false);
+    const left = reminders().r;
+    left.settleLocked(nineOClock.today);
+    expect(left.inviteLocked(nineOClock)).toBe(false);
+    expect(left.inviteLocked({ ...nineOClock, today: '2026-12-25' })).toBe(true);
+    const main = readFileSync('src/main/main.ts', 'utf8');
+    expect(main).toContain('desktopReminders.inviteLocked({');
+    expect(main).toContain('desktopReminders.settleLocked(toIsoDate(new Date()));');
+  });
+
+  it('cartes du tableau : le jour refusé est repris, un autre tour les montre', () => {
+    const days = new Map<string, string>([['ws-1', '2026-12-23']]);
+    const cards = new BoardDesktopReminders({
+      port: electronNotificationPort(FakeNotification as never),
+      read: () => ({ enabled: true, leadDays: 3 }),
+      write: () => ({ enabled: true, leadDays: 3 }),
+      today: () => '2026-12-24',
+      workspaceId: () => 'ws-1',
+      lastDay: (id) => days.get(id) ?? null,
+      setLastDay: (id, day) => void (day === null ? days.delete(id) : days.set(id, day)),
+      focusWindow: () => undefined,
+      title: 'Project OS · Cartes du tableau',
+    });
+    FakeNotification.during = 'sans code';
+    expect(cards.notify({ overdue: 1, soon: 0 })).toEqual({ shown: false, reason: 'unsupported' });
+    expect(days.get('ws-1')).toBe('2026-12-23');
+    FakeNotification.during = null;
+    expect(cards.notify({ overdue: 1, soon: 0 })).toEqual({ shown: true });
+    expect(days.get('ws-1')).toBe('2026-12-24');
+    FakeNotification.shown.at(-1)!.refuse('sans code');
+    expect(days.get('ws-1')).toBe('2026-12-23');
+    expect(cards.notify({ overdue: 1, soon: 0 })).toEqual({ shown: true });
+    expect(cards.notify({ overdue: 1, soon: 0 })).toEqual({ shown: false, reason: 'already' });
   });
 });
