@@ -55,8 +55,11 @@ export interface ReportStep {
 
 export type ReportRefusal = 'not_approved' | 'unset' | 'unrated' | 'zero' | 'negative' | 'not_integer' | 'no_affected';
 
+/** `absent` : élément concerné qui n'est plus dans le projet (un lien « concerne » n'en sort jamais) : supprimé, ou hors de la copie tenue sur ce poste. */
+export type ReportKeptReason = KeptReason | 'absent';
+
 export type ReportPlan =
-  | { status: 'ok'; days: number; steps: ReportStep[]; kept: { id: string; reason: KeptReason }[] }
+  | { status: 'ok'; days: number; steps: ReportStep[]; kept: { id: string; reason: ReportKeptReason }[] }
   | { status: ReportRefusal }
   | { status: 'no_calendar' }
   | { status: 'cycle'; ids: string[] }
@@ -98,8 +101,8 @@ export function planChangeReport(a: ReportInput): ReportPlan {
   for (const t of a.tasks) if (!byId.has(t.id)) byId.set(t.id, t);
 
   const steps = new Map<string, ReportStep>();
-  const kept: { id: string; reason: KeptReason }[] = [];
-  const keep = (id: string, reason: KeptReason) => {
+  const kept: { id: string; reason: ReportKeptReason }[] = [];
+  const keep = (id: string, reason: ReportKeptReason) => {
     if (!kept.some((k) => k.id === id)) kept.push({ id, reason });
   };
   const take = (s: ReportStep) => {
@@ -113,7 +116,7 @@ export function planChangeReport(a: ReportInput): ReportPlan {
   for (const id of affected) {
     const t = byId.get(id);
     if (!t) {
-      keep(id, a.projectItemIds && !a.projectItemIds.has(id) ? 'other_project' : 'outside_view');
+      keep(id, a.projectItemIds && !a.projectItemIds.has(id) ? 'absent' : 'outside_view');
       continue;
     }
     if (t.category === 'done' || t.category === 'cancelled') {

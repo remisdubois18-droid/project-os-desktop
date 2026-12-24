@@ -38,6 +38,7 @@ import { useQuery } from '../../../api/hooks';
 import { useThemeName } from '../../../shell/use-theme-name';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
+import { ArchiveMention } from '../views/KanbanArchivePanel';
 import { KanbanFilterBar } from '../views/KanbanFilterBar';
 import { loadDueDays } from '../views/use-automations';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
@@ -113,11 +114,19 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  // Bouts des liens absents du projet (supprimés, autre projet) : lus seulement s'il y en a, pour les nommer. Relus à toute écriture : un autre projet compte.
+  const absent = [...new Set((links.data ?? []).flatMap((l) => (l.toEnd ? [] : [l.fromId, l.toId])))].filter((id) => !itemById.has(id)).join(',');
+  const dependencies = useQuery(() => (absent === '' ? Promise.resolve(null) : call('portfolio.dependencies', { today: toIsoDate(new Date()), projectId })), [projectId, absent]);
+  const ends = useMemo(() => dependencies.data && new Map(dependencies.data.edges.flatMap((e) => [e.downstream, e.upstream]).map((x) => [x.itemId, x])), [dependencies.data]);
+  // Archivés du tableau : sans ligne ici, comme dans les autres vues, mais comptés dans le calcul (l'archive est un repère, D-66).
+  const present = new Set(filter.unarchived);
+  const archivedKey = viewItems.flatMap((i) => (present.has(i) ? [] : [i.id])).join(',');
+  const archived = useMemo(() => new Set(archivedKey.split(',')), [archivedKey]);
   const keptSignature = filter.kept.map((i) => `${i.id}:${i.rev}`).join(',');
   const model = useMemo(
-    () => buildGanttModel({ def, viewItems, kept: filter.kept, projectItems: ctx.items, links: links.data ?? null, phases: phases.data?.phases ?? null, collapsed }),
+    () => buildGanttModel({ def, viewItems, kept: filter.kept, projectItems: ctx.items, links: links.data ?? null, ends, archived, phases: phases.data?.phases ?? null, collapsed }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, viewItems, keptSignature, ctx.items, links.data, phases.data, collapsed],
+    [def, viewItems, keptSignature, ctx.items, links.data, ends, archived, phases.data, collapsed],
   );
   const isTree = model.rows.some((r) => r.hasChildren === true || (r.level ?? 1) > 1);
   // Jours de chaque ligne : la personne en charge, sinon l'équipe (avec une mention si ses jours ne se lisent pas). Tant que la lecture des jours des
@@ -161,7 +170,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const planFinish = cpm.finish;
   const refFinish = refMap ? referenceFinish(cpm.tasks.map((t) => t.id).filter((id) => !model.parentIds.has(id)), refMap) : null;
   const refFinishGap = refFinish && planFinish && calendar ? endGap(calendar, { end: planFinish }, { start: refFinish, end: refFinish }) : null;
-  const refOf = (id: string): string => itemById.get(id)?.ref ?? M.OTHER_PROJECT_END;
+  const refOf = (id: string): string => itemById.get(id)?.ref ?? model.otherRefs.get(id) ?? M.ABSENT_END;
+  const critical = cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id));
 
   const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null }>({ text: '', undo: null });
   /** Annuler un ajout met à la corbeille : la Suppression est demandée (D-535). */
@@ -717,7 +727,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           <div className="gantt-plan-bar" data-testid="gantt-plan-bar">
             {calendar !== null && planFinish && (
               <p className="small" data-testid="gantt-plan-finish">
-                {M.planFinishText(planFinish, cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id)).length)}{' '}
+                {M.planFinishText(planFinish, critical.length, critical.filter((t) => archived.has(t.id)).length)}{' '}
                 {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
               </p>
             )}
@@ -760,6 +770,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           </div>
         }
       />
+      <ArchiveMention count={filter.archived} withExport={true} />
       {!canEdit && (
         <p className="muted small" role="note" data-testid="gantt-readonly">
           {readOnlySentence}
@@ -814,7 +825,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       {filterEmptied && <FilterHidesAll text={FILTER_EMPTY_PLANNING} />}
       {criticalOnly && !filterEmptied && !viewEmptied && shownRows.length === 0 && (
         <p className="muted small" role="note" data-testid="gantt-critical-empty">
-          {M.CRITICAL_ONLY_EMPTY}
+          {critical.length > 0 ? M.CRITICAL_ONLY_HIDDEN : M.CRITICAL_ONLY_EMPTY}
         </p>
       )}
 
@@ -1006,6 +1017,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             {shownRows.map((r) => {
               const s = scheduled.get(r.id);
               const preds = model.links.filter((l) => l.succ === r.id);
+              const unseen = model.unseen.filter((l) => l.succ === r.id);
               const externals = model.external.filter((x) => x.itemId === r.id && x.direction === 'pred');
               return (
                 <tr
@@ -1053,7 +1065,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   <td>{marginOf(r, s, 'freeFloat')}</td>
                   <td data-testid="gantt-critical">{s?.critical ? <strong>{M.YES}</strong> : M.NO}</td>
                   <td>
-                    {preds.length === 0 && externals.length === 0 ? (
+                    {preds.length === 0 && unseen.length === 0 && externals.length === 0 ? (
                       M.NONE
                     ) : (
                       <ul className="gantt-preds">
@@ -1118,9 +1130,14 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                             )}
                           </li>
                         ))}
+                        {unseen.map((l) => (
+                          <li key={l.id} className="muted">
+                            {M.unseenPred(refOf(l.pred), l)}
+                          </li>
+                        ))}
                         {externals.map((x) => (
                           <li key={x.id} className="muted">
-                            {x.otherRef ?? M.OTHER_PROJECT_END} ({M.OTHER_PROJECT_END})
+                            {M.externalText(x)}
                           </li>
                         ))}
                       </ul>
@@ -1250,7 +1267,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             <ul>
               {model.external.map((x) => (
                 <li key={`${x.id}-${x.direction}`}>
-                  {x.direction === 'pred' ? M.externalPred(refOf(x.itemId), x.otherRef) : M.externalSucc(refOf(x.itemId), x.otherRef)}
+                  {x.direction === 'pred' ? M.externalPred(refOf(x.itemId), x) : M.externalSucc(refOf(x.itemId), x)}
                 </li>
               ))}
             </ul>

@@ -5,6 +5,7 @@
 import { formatDateFr } from '../../../../core/domain/dates';
 import { DEPENDENCY_TYPE_LABELS, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
 import { plural } from '../../../../core/domain/text';
+import { REPLACEMENT_END_LABEL } from '../../../../core/portfolio/dependencies';
 
 export const SWITCH_LABEL = 'Affichage du planning';
 export const SWITCH_TIMELINE = 'Frise';
@@ -51,8 +52,11 @@ export const MILESTONE = 'jalon';
 export const PHASE_MILESTONE = 'jalon d’étape, en lecture';
 
 export const UNPLANNED_TITLE = (n: number) => `Non planifiés (${n})`;
-export const OTHER_PROJECT_TITLE = 'Dépendances vers un autre projet (montrées, hors du calcul)';
+export const OTHER_PROJECT_TITLE = 'Dépendances vers un autre projet ou un élément supprimé (montrées, hors du calcul)';
 export const OTHER_PROJECT_END = 'élément d’un autre projet';
+const ABSENT = `supprimé ou ${REPLACEMENT_END_LABEL}`;
+/** Élément du projet qui n'est plus dans la liste lue : supprimé, ou hors de la copie tenue sur ce poste. */
+export const ABSENT_END = `élément ${ABSENT}`;
 export const LATE_TITLE = 'Retards sur une dépendance';
 export const EXCLUDED_TITLE = 'Hors du calcul des marges';
 
@@ -102,8 +106,20 @@ export const WEEKDAYS_SHORT = ['di', 'lu', 'ma', 'me', 'je', 've', 'sa'];
 export const COL_DAYS = 'Jours comptés';
 /** Repli sur l'équipe faute de lire les jours de la personne. */
 export const teamFallback = (team: string, name: string): string => `${team} : jours de ${name} non lus`;
-export const externalPred = (ref: string, other: string | null) => `${ref} dépend de ${other ?? OTHER_PROJECT_END}, dans un autre projet.`;
-export const externalSucc = (ref: string, other: string | null) => `${other ? `${other}, dans un autre projet,` : `Un ${OTHER_PROJECT_END}`} dépend de ${ref}.`;
+/** Bout d'un lien absent du projet, dans les mots de l'onglet « Dépendances » : `unreadable`, hors de la copie tenue sur ce poste ; `null` : pas encore lu. */
+export type ExternalWhy = 'deleted' | 'other_project' | 'unreadable';
+interface ExternalEnd {
+  otherRef: string | null;
+  why: ExternalWhy | null;
+}
+const EXTERNAL_WORDS: Record<ExternalWhy, string> = { deleted: 'supprimé', other_project: 'dans un autre projet', unreadable: REPLACEMENT_END_LABEL };
+const externalUnnamed = (x: ExternalEnd): string => `élément ${x.why === null ? 'supprimé ou d’un autre projet' : EXTERNAL_WORDS[x.why]}`;
+export const externalText = (x: ExternalEnd): string => (x.otherRef && x.why ? `${x.otherRef} (${EXTERNAL_WORDS[x.why]})` : externalUnnamed(x));
+export const externalPred = (ref: string, x: ExternalEnd): string => (x.otherRef && x.why ? `${ref} dépend de ${x.otherRef}, ${EXTERNAL_WORDS[x.why]}.` : `${ref} dépend d’un ${externalUnnamed(x)}.`);
+export const externalSucc = (ref: string, x: ExternalEnd): string => (x.otherRef && x.why ? `${x.otherRef}, ${EXTERNAL_WORDS[x.why]}, dépend de ${ref}.` : `Un ${externalUnnamed(x)} dépend de ${ref}.`);
+/** Prédécesseur du projet qui n'a pas de ligne dans ce diagramme, et pourquoi (`hidden` : le filtre, ou son parent est plié). */
+export type UnseenWhy = 'archived' | 'outside_view' | 'no_dates' | 'hidden';
+const UNSEEN_WORDS: Record<UnseenWhy, string> = { archived: 'archivé', outside_view: 'hors de cette vue', no_dates: 'sans dates', hidden: 'masqué' };
 
 /* GANTT-LIENS (D-258) : types de lien, décalage, repoussement des successeurs, une seule annulation. */
 export const ADD_LINK_TYPE = 'Type';
@@ -118,6 +134,7 @@ export const CHANGE_CLOSE = 'Fermer';
 export const typeLabel = (t: DependencyType): string => DEPENDENCY_TYPE_LABELS[t];
 /** Prédécesseur dans la liste : « R-12 » pour « fin → début, 0 jour » (comme avant), sinon « R-12 (début → début, + 2 j) ». */
 export const predText = (ref: string, type: DependencyType, lag: number): string => (isDefaultTiming({ type, lag }) ? ref : `${ref} (${timingShort(type, lag)})`);
+export const unseenPred = (ref: string, l: { type?: DependencyType; lag?: number; why: UnseenWhy }): string => `${predText(ref, l.type ?? 'fs', l.lag ?? 0)} (${UNSEEN_WORDS[l.why]})`;
 /** Info-bulle d'une flèche : SVAR ne dessine pas le décalage, le texte le dit. */
 export const linkTitle = (succ: string, pred: string, type: DependencyType, lag: number): string => `${succ} dépend de ${pred} : ${timingLong(type, lag)}`;
 
@@ -128,13 +145,14 @@ export const announceLinkChanged = (succ: string, pred: string, type: Dependency
 /** « 3 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). » */
 export const shiftedSentence = (steps: readonly { ref: string; days: number }[]): string =>
   steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${steps.map((x) => `${x.ref} (${lagShort(x.days)})`).join(', ')}.`;
-export type KeptWhy = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range' | 'constraint';
+export type KeptWhy = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
 const KEPT_WORDS: Record<KeptWhy, string> = {
   done: 'est terminé',
   cancelled: 'est annulé',
   no_dates: 'n’a pas de dates',
   outside_view: 'est hors de cette vue',
   other_project: 'est dans un autre projet',
+  absent: `est ${ABSENT}`,
   out_of_range: 'sortirait de 2000 à 2999',
   constraint: 'est tenu par sa contrainte de date',
 };
@@ -226,6 +244,7 @@ export const rescheduleDone = (n: number, finish: string) => `Planning recalcul�
 export const floatTitle = (n: number): string => `Marge totale : ${days(n)}`;
 export const CRITICAL_ONLY = 'Chemin critique seulement';
 export const CRITICAL_ONLY_EMPTY = 'Aucun élément critique : le chemin critique est vide.';
+export const CRITICAL_ONLY_HIDDEN = 'Les éléments critiques sont archivés ou masqués : aucun n’est montré ici.';
 export const REF_LABEL = 'Comparer à la référence';
 export const REF_NONE = 'aucune';
 export const refOption = (number: number, label: string, at: string): string => `n° ${number} — ${label} (${formatDateFr(at.slice(0, 10))})`;
@@ -245,8 +264,11 @@ export const COL_REF_END = 'Fin réf.';
 export const COL_REF_GAP = 'Écart de fin';
 export const REF_ADDED = 'ajouté depuis';
 export const refGapText = (n: number | null): string => (n === null ? '—' : n === 0 ? 'à l’heure' : n > 0 ? `${days(n)} de retard` : `${days(-n)} d’avance`);
-export const planFinishText = (finish: string | null, critical: number): string =>
-  finish === null ? '' : `Fin du planning : ${formatDateFr(finish)} ; ${critical} élément${critical > 1 ? 's' : ''} critique${critical > 1 ? 's' : ''}.`;
+/** `archived` : éléments critiques archivés, comptés mais absents du diagramme. */
+export const planFinishText = (finish: string | null, critical: number, archived = 0): string => {
+  const gone = archived === 0 ? '' : `, ${critical > 1 ? `dont ${archived} ` : ''}archivé${archived > 1 ? 's' : ''}`;
+  return finish === null ? '' : `Fin du planning : ${formatDateFr(finish)} ; ${critical} élément${critical > 1 ? 's' : ''} critique${critical > 1 ? 's' : ''}${gone}.`;
+};
 export const refFinishText = (number: number, finish: string | null, gap: number | null): string =>
   finish === null ? `Référence n° ${number} : aucune date.` : `Référence n° ${number} : fin le ${formatDateFr(finish)}${gap === null ? '' : ` (${refGapText(gap)})`}.`;
 
