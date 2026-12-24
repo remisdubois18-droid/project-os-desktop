@@ -12,7 +12,7 @@ import type { AppSettingsStore } from '../../../app/settings';
 import { awayFromQueue, inBackground } from '../../../shared/call-place';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
-import { folderProblem, TeamFolderAway, teamFolderRefusal } from './folder/causes';
+import { folderProblem, isOneDevice, TeamFolderAway, teamFolderRefusal } from './folder/causes';
 import { FolderTransport } from './folder/transport';
 import type { InBase, TeamLedger } from './ledger';
 import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from './place';
@@ -42,9 +42,17 @@ export interface ExchangeIdentity {
   deviceId: string;
   ledger: TeamLedger;
 }
+interface Planned {
+  at: number;
+  handle: NodeJS.Timeout;
+}
+interface PassEnd {
+  problem: Problem | null;
+  /** Une lecture ou un dépôt n'a pas pu aller au bout. */
+  unfinished: boolean;
+}
 type Problem = { kind: TeamProblemKind; message: string };
-/** `null` : aucun transport possible, ce poste ne connaît pas la place. */
-export type TransportMaker = (session: WorkspaceSession, place: TeamPlaceSetting, who: ExchangeIdentity) => TeamTransport;
+export type TransportMaker = (session: WorkspaceSession, place: Pick<TeamPlaceSetting, 'folder' | 'real'>, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId'>) => TeamTransport;
 
 const NO_PLACE: Problem = { kind: 'other', message: 'Cet ordinateur ne connaît pas le dossier de l’équipe. Montrez où il est.' };
 const FOREIGN: Problem = {
@@ -75,7 +83,15 @@ export class TeamExchange {
   private transport: TeamTransport | null = null;
   private stopped = new AbortController();
   private unwatch: (() => void) | null = null;
-  private timer: { at: number; handle: NodeJS.Timeout } | null = null;
+  private timers: { any?: Planned; send?: Planned } = {};
+  /** Demandé pendant un passage. */
+  private again = false;
+  /** Passages de suite qui ont laissé quelque chose en suspens. */
+  private unfinished = 0;
+  /** Lots restés à envoyer après le dernier passage entier. */
+  private left = 0;
+  private signs = new Map<string, string>();
+  private signsAt = 0;
   private pass: Promise<void> | null = null;
   private problem: TeamExchangeView['problem'] = null;
   private failures = 0;
@@ -91,7 +107,7 @@ export class TeamExchange {
   ) {
     this.unlisten = s.onChange(() => {
       // Pendant une panne, un geste n'avance pas le prochain essai.
-      if (this.failures === 0) this.wake(EXCHANGE_TIMES.soonMs, true);
+      if (this.failures === 0) this.wake('send', EXCHANGE_TIMES.soonMs);
     });
   }
 
@@ -106,8 +122,8 @@ export class TeamExchange {
       return;
     }
     this.transport = this.make(this.s, this.place, who);
-    this.unwatch = this.transport.watch(() => this.wake(0));
-    this.wake(EXCHANGE_TIMES.openMs);
+    this.unwatch = this.transport.watch(() => this.wake('any', 0));
+    this.wake('any', EXCHANGE_TIMES.openMs);
   }
 
   /** Équipe quittée, ou Espace de travail qui se ferme. */
@@ -115,10 +131,12 @@ export class TeamExchange {
     this.stopped.abort();
     this.stopped = new AbortController();
     this.unwatch?.();
-    if (this.timer !== null) clearTimeout(this.timer.handle);
-    this.who = this.place = this.transport = this.unwatch = this.timer = this.pass = this.problem = this.said = this.lastOkAt = null;
-    this.failures = 0;
-    this.noted = 0;
+    for (const planned of Object.values(this.timers)) clearTimeout(planned.handle);
+    this.timers = {};
+    this.again = false;
+    this.signs = new Map();
+    this.who = this.place = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = null;
+    this.failures = this.unfinished = this.left = this.noted = this.signsAt = 0;
   }
 
   dispose(): void {
@@ -152,7 +170,10 @@ export class TeamExchange {
   /** Avant la fermeture : un dernier dépôt, s'il reste quelque chose à envoyer et que rien ne dit que la place est en panne. */
   async settle(ms: number): Promise<void> {
     if (this.who === null) return;
-    if (this.transport !== null && this.failures === 0 && this.who.ledger.counts().toSend > 0) await within(ms, () => this.run());
+    if (this.transport !== null && this.failures === 0) await within(ms, async () => {
+      // Le passage qui court a pu déposer avant le dernier geste.
+      for (let i = 0; i < 2 && this.failures === 0 && this.toSend() > 0; i++) await this.run();
+    });
     this.note(true);
   }
 
@@ -168,23 +189,42 @@ export class TeamExchange {
     return this.now();
   }
 
+  /** Un passage bientôt, même sans rien à envoyer. */
+  soon(): void {
+    this.wake('any', 0);
+  }
+
+  /** Dernier signe connu d'un ordinateur, sans rien demander au réseau. */
+  lastSeenAt(deviceId: string): string | null {
+    return this.signs.get(deviceId) ?? null;
+  }
+
   /* ------------------------------------------------------------------ Quand */
 
-  /** `ifAny` : seulement s'il y a alors quelque chose à envoyer. */
-  private wake(ms: number, ifAny = false): void {
+  /** Prévoit un passage : `any`, quoi qu'il arrive ; `send`, seulement s'il y a alors du neuf à envoyer. L'un ne cache jamais l'autre. */
+  private wake(why: 'any' | 'send', ms: number): void {
     if (this.transport === null) return;
     const at = Date.now() + ms;
-    if (this.timer !== null) {
-      if (this.timer.at <= at) return;
-      clearTimeout(this.timer.handle);
+    const planned = this.timers[why];
+    if (planned !== undefined) {
+      if (planned.at <= at) return;
+      clearTimeout(planned.handle);
     }
     const handle = inBackground(() =>
       setTimeout(() => {
-        this.timer = null;
-        if (!ifAny || (this.who?.ledger.counts().toSend ?? 0) > 0) void this.run();
+        delete this.timers[why];
+        // Bloqué ou en panne, ce qui attendait déjà ne fait pas repartir un passage : l'essai suivant est prévu à part.
+        if (why === 'send' && this.toSend() <= this.left) return;
+        if (this.pass === null) void this.run();
+        // Celui qui court a pu lire ou déposer avant cette nouveauté.
+        else this.again = true;
       }, ms));
     handle.unref();
-    this.timer = { at, handle };
+    this.timers[why] = { at, handle };
+  }
+
+  private toSend(): number {
+    return this.who?.ledger.counts().toSend ?? 0;
   }
 
   /** Un passage à la fois. Ne lève jamais. */
@@ -193,29 +233,47 @@ export class TeamExchange {
     if (transport === null || who === null) return Promise.resolve();
     this.pass ??= inBackground(async () => {
       const { signal } = this.stopped;
-      let problem: Problem | null = null;
+      let done: PassEnd = { problem: null, unfinished: true };
       let whole = true;
+      this.again = false;
       try {
-        problem = await new Pass(this.s, transport, who, signal).run(this.said, (said) => (this.said = said));
+        done = await new Pass(this.s, transport, who, signal, this.said, (said) => (this.said = said)).run();
+        await this.readSigns(transport, signal);
       } catch (e) {
         whole = false;
-        problem = problemOf(e);
-        if (problem === BROKEN && !signal.aborted && !this.s.isClosed) console.error('[team] échange', e);
+        done = { problem: problemOf(e), unfinished: true };
+        if (done.problem === BROKEN && !signal.aborted && !this.s.isClosed) console.error('[team] échange', e);
       }
       // Arrêté ou repris ailleurs entre-temps : l'état n'est plus le sien.
-      if (signal.aborted) return;
+      if (signal.aborted || this.s.isClosed) return;
       this.pass = null;
       this.failures = whole ? 0 : this.failures + 1;
-      if (problem === null) {
+      this.unfinished = done.unfinished ? this.unfinished + 1 : 0;
+      this.left = whole ? this.toSend() : 0;
+      if (done.problem === null) {
         this.problem = null;
         this.lastOkAt = this.s.now();
         this.note(false);
-      } else this.fail(problem);
-      // Une panne limitée à un ordinateur ne ralentit pas les échanges des autres.
-      if (whole) this.wake(EXCHANGE_TIMES.soonMs, true);
-      else this.wake(Math.min(EXCHANGE_TIMES.retryAtMostMs, EXCHANGE_TIMES.retryMs * 2 ** Math.min(this.failures - 1, 10)));
+      } else this.fail(done.problem);
+      this.planNext(whole);
     });
     return this.pass;
+  }
+
+  /** Panne : de plus en plus tard. Lecture ou portée restée en suspens : de même, mais plus tôt. Sinon, un passage de temps en temps, quoi qu'il arrive. */
+  private planNext(whole: boolean): void {
+    const T = EXCHANGE_TIMES;
+    const later = (first: number, times: number) => Math.min(T.retryAtMostMs, first * 2 ** Math.min(times - 1, 10));
+    if (!whole) this.wake('any', later(T.retryMs, this.failures));
+    else if (this.again) this.wake('any', T.soonMs);
+    else this.wake('any', this.unfinished > 0 ? later(T.soonMs, this.unfinished) : T.retryAtMostMs);
+  }
+
+  private async readSigns(transport: TeamTransport, signal: AbortSignal): Promise<void> {
+    if (this.signs.size > 0 && Date.now() - this.signsAt < EXCHANGE_TIMES.noteMs) return;
+    const signs = await transport.signs(signal);
+    this.signsAt = Date.now();
+    this.signs = new Map(signs.map((s) => [s.deviceId, s.at]));
   }
 
   private fail({ kind, message }: Problem): void {
@@ -238,18 +296,21 @@ export class TeamExchange {
 class Pass {
   private readonly ledger: TeamLedger;
   private problem: Problem | null = null;
+  private unfinished = false;
 
   constructor(
     private readonly s: WorkspaceSession,
     private readonly transport: TeamTransport,
     private readonly who: ExchangeIdentity,
     private readonly signal: AbortSignal,
+    private readonly said: { text: string; at: number } | null,
+    private readonly say: (said: { text: string; at: number }) => void,
   ) {
     this.ledger = who.ledger;
   }
 
-  async run(said: { text: string; at: number } | null, say: (said: { text: string; at: number }) => void): Promise<Problem | null> {
-    const { transport, ledger, signal, local } = this;
+  async run(): Promise<PassEnd> {
+    const { transport, ledger, signal, local, said, say } = this;
     const heads = (await transport.heads(signal)).sort((a, b) => rank(a.scope) - rank(b.scope));
     const stuck = await this.settleOwn(heads.filter((h) => h.deviceId === this.who.deviceId));
     for (const head of heads) if (head.deviceId !== this.who.deviceId) await this.take(head);
@@ -262,7 +323,7 @@ class Pass {
       say({ text, at: Date.now() });
     }
     await ledger.tend?.(transport, signal, local);
-    return this.problem;
+    return { problem: this.problem, unfinished: this.unfinished || stuck.size > 0 };
   }
 
   private readonly local: InBase = async (fn) => {
@@ -282,15 +343,20 @@ class Pass {
         if (from < head.first) return await this.local(() => this.ledger.needsSnapshot(head));
         const envelopes = await this.transport.read({ scope, deviceId, from, to: seq }, this.signal);
         // Annoncés mais pas encore visibles : au passage suivant.
-        if (envelopes.length === 0) return;
+        if (envelopes.length === 0) {
+          this.unfinished = true;
+          return;
+        }
         await this.local(() => this.ledger.receive(scope, deviceId, from, envelopes));
         before = from;
       }
     } catch (e) {
       const reason = e instanceof TeamTransportError ? e.reason : null;
       if (reason === 'retired') await this.local(() => this.ledger.needsSnapshot(head));
-      else if (reason === 'damaged') this.problem ??= problemOf(e);
-      else throw e;
+      else if (reason === 'damaged' || isOneDevice(e)) {
+        this.unfinished = true;
+        this.problem ??= problemOf(e);
+      } else throw e;
     }
   }
 
@@ -316,6 +382,7 @@ class Pass {
       const envelopes = await this.transport.read({ scope, deviceId: this.who.deviceId, from, to }, this.signal);
       if (envelopes.length === 0) return;
       const verdict = await this.local(() => this.ledger.compare(scope, from, envelopes));
+      if (verdict === 'same') stuck.delete(scope);
       if (verdict === 'foreign') this.problem ??= FOREIGN;
     } catch (e) {
       if (!(e instanceof TeamTransportError) || e.reason === 'away') throw e;
@@ -340,7 +407,8 @@ class Pass {
           await this.transport.append(scope, from, envelopes, this.signal);
         } catch (e) {
           if (!(e instanceof TeamTransportError) || e.reason === 'away') throw e;
-          if (e.reason === 'gap' && !rewound.has(scope)) {
+          // `retired` : il manque des lots avant ceux qu'on propose, ou l'on repart de trop loin ; `last` dit d'où reprendre.
+          if ((e.reason === 'gap' || e.reason === 'retired') && !rewound.has(scope)) {
             rewound.add(scope);
             tried.delete(scope);
             await this.local(() => this.ledger.rewind(scope, e.last ?? 0));
@@ -374,6 +442,9 @@ async function within(ms: number, work: () => Promise<void>): Promise<void> {
     }
   });
 }
+
+/** Transport vers une place contrôlée par `lookAtTeamPlace`, sans rien en retenir. */
+export const openTeamTransport = (session: WorkspaceSession, place: Pick<TeamPlaceSetting, 'folder' | 'real'>, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId'>): TeamTransport => folderTransport(session, place, who);
 
 const live = new WeakMap<WorkspaceSession, TeamExchange>();
 export function teamExchangeOf(session: WorkspaceSession, settings: AppSettingsStore): TeamExchange {

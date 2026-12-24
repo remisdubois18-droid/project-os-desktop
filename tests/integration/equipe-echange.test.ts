@@ -1,19 +1,20 @@
 /** Boucle d'échange de l'équipe (D-534) : deux Espaces de travail réels, un dossier partagé, et un journal des lots tenu en mémoire. */
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { getEventListeners } from 'node:events';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { EXCHANGE_TIMES, settleTeamExchange, teamExchangeOf } from '../../src/backend/modules/team/transport/exchange';
-import { TEAM_FOLDER_CAUSES } from '../../src/backend/modules/team/transport/folder/causes';
+import { TEAM_FOLDER_CAUSES, TeamFolderAway } from '../../src/backend/modules/team/transport/folder/causes';
 import { TEAM_DIR } from '../../src/backend/modules/team/transport/folder/layout';
-import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
+import { TEAM_WATCH, type FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
 import type { OutgoingLots, OwnLots, TeamLedger } from '../../src/backend/modules/team/transport/ledger';
 import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf } from '../../src/backend/modules/team/transport/place';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import type { TeamExchangeView } from '../../src/core/contracts/api/team';
-import type { TeamHead } from '../../src/core/contracts/team';
+import type { TeamHead, TeamTransport } from '../../src/core/contracts/team';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { empreinte, lot, octets, textes } from '../helpers/equipe-dossier';
+import { empreinte, jamais, lot, octets, textes } from '../helpers/equipe-dossier';
 import { PartageMuet } from '../helpers/partage-muet';
 
 const EQUIPE = '10000000-0000-4000-8000-000000000001';
@@ -143,6 +144,7 @@ describe('échanges entre deux ordinateurs', () => {
     Object.assign(EXCHANGE_TIMES, { soonMs: 10, openMs: 10 });
     TEAM_WATCH.everyMs = 50;
     const [a, b] = [await poste('a', A), await poste('b', B)];
+    await expect.poll(() => a.echange.view().lastOkAt, { timeout: 10_000 }).not.toBeNull();
     a.journal.ecrit(1);
     a.session.tx(() => void a.session.record({ projectId: null, entityKind: 'workspace', entityId: a.session.info.id, action: 'updated' }));
     await expect.poll(() => b.journal.de(A).length, { timeout: 10_000 }).toBe(1);
@@ -271,6 +273,193 @@ describe('pannes', () => {
     const a = await poste('a', A, true);
     a.journal.ecrit(1);
     expect(await a.passe()).toMatchObject({ place: null, toSend: 1, problem: { kind: 'other', message: expect.stringContaining('Montrez où il est') } });
+  });
+});
+
+/** Transport d'un poste, dont un geste est remplacé ou suivi. */
+type Interne = { transport: TeamTransport; timers: { any?: { at: number }; send?: { at: number } }; failures: number };
+const interne = (p: { echange: unknown }) => p.echange as Interne;
+const enregistre = (p: { session: BackendApp['currentSession'] }) =>
+  p.session!.tx(() => void p.session!.record({ projectId: null, entityKind: 'workspace', entityId: p.session!.info.id, action: 'updated' }));
+/** `ordinaire` : le vrai geste. */
+function detourne<K extends 'read' | 'acknowledge' | 'heads'>(p: { echange: unknown }, geste: K, faire: (ordinaire: TeamTransport[K]) => TeamTransport[K]): void {
+  const t = interne(p).transport;
+  t[geste] = faire(t[geste].bind(t) as TeamTransport[K]);
+}
+
+describe('rythme', () => {
+  it('nouveauté arrivée pendant un passage : un autre le suit', async () => {
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20 });
+    const [a, b] = [await poste('a', A), await poste('b', B)];
+    detourne(b, 'acknowledge', (dire) => async (...args) => {
+      if (a.journal.miens.team === undefined) {
+        a.journal.ecrit(1);
+        await a.echange.now();
+        b.echange.soon();
+        await new Promise((fait) => setTimeout(fait, 50));
+      }
+      return dire(...args);
+    });
+    await b.passe();
+    await expect.poll(() => b.journal.de(A).length, { timeout: 5_000 }).toBe(1);
+  });
+
+  it('lot annoncé mais pas encore visible : relu bientôt, sans autre nouveauté', async () => {
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20 });
+    const [a, b] = [await poste('a', A), await poste('b', B)];
+    a.journal.ecrit(1);
+    await a.passe();
+    let caches = 2;
+    detourne(b, 'read', (lire) => (...args) => (caches-- > 0 ? Promise.resolve([]) : lire(...args)));
+    await b.passe();
+    await expect.poll(() => b.journal.de(A).length, { timeout: 5_000 }).toBe(1);
+  });
+
+  it('échec après une réception : le prochain essai reste prévu', async () => {
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, retryMs: 300 });
+    const [a, b] = [await poste('a', A), await poste('b', B)];
+    a.journal.ecrit(1);
+    await a.passe();
+    let echecs = 1;
+    detourne(b, 'acknowledge', (dire) => (...args) => {
+      enregistre(b);
+      return echecs-- > 0 ? Promise.reject(new TeamFolderAway('noAnswer')) : dire(...args);
+    });
+    expect((await b.passe()).problem?.kind).toBe('unreachable');
+    b.journal.ecrit(1);
+    await expect.poll(() => b.echange.view(), { timeout: 5_000 }).toMatchObject({ toSend: 0, problem: null });
+  });
+
+  it('portée bloquée : les essais s’espacent, les autres portées passent', async () => {
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20 });
+    const [a, faussaire] = [await poste('a', A), await poste('f', A)];
+    faussaire.journal.ecrit(1);
+    await faussaire.passe();
+    let passages = 0;
+    detourne(a, 'heads', (lire) => (...args) => ((passages += 1), lire(...args)));
+    a.journal.ecrit(1);
+    await a.passe();
+    await new Promise((fait) => setTimeout(fait, 1_000));
+    expect(passages).toBeLessThan(9);
+    a.journal.ecrit(1, 'admins');
+    enregistre(a);
+    await expect.poll(() => a.journal.deposes.admins, { timeout: 5_000 }).toBe(1);
+  });
+
+  it('fermeture pendant un passage : le dernier geste part aussi', async () => {
+    const a = await poste('a', A);
+    a.journal.ecrit(1);
+    detourne(a, 'acknowledge', (dire) => (...args) => {
+      if (a.journal.miens.team!.length === 1) a.journal.ecrit(1);
+      return dire(...args);
+    });
+    void a.echange.now();
+    await settleTeamExchange(a.session, false);
+    expect(a.journal.deposes.team).toBe(2);
+  });
+
+  it('un seul signal pour toute la séance : rien ne s’y accumule', async () => {
+    const a = await poste('a', A);
+    const { signal } = (a.echange as unknown as { stopped: AbortController }).stopped;
+    for (let i = 0; i < 3; i++) await a.passe();
+    expect(getEventListeners(signal, 'abort')).toEqual([]);
+  });
+});
+
+describe('fautes dans le dossier', () => {
+  it('le dossier fautif d’un ordinateur n’arrête pas les autres', async () => {
+    const [a, b, c] = [await poste('a', A), await poste('b', B), await poste('c', C)];
+    for (const p of [a, b]) {
+      p.journal.ecrit(1);
+      await p.passe();
+    }
+    rmSync(join(partage, TEAM_DIR, A, 'team'), { recursive: true });
+    symlinkSync(env.root, join(partage, TEAM_DIR, A, 'team'), 'junction');
+    c.journal.ecrit(1);
+    expect(await c.passe()).toMatchObject({ toSend: 0, problem: { kind: 'damaged' } });
+    expect(c.journal.de(B)).toHaveLength(1);
+  });
+
+  it.each([
+    ['au milieu, manquant', 'team', 2, 'manque'],
+    ['au milieu, portée d’un projet', 'admins', 2, 'manque'],
+    ['le premier, manquant', 'team', 1, 'manque'],
+    ['le premier, portée d’un projet', 'admins', 1, 'manque'],
+    ['le dernier, vide', 'team', 4, 'vide'],
+    ['le dernier, manquant', 'admins', 4, 'manque'],
+  ])('un de ses lots : %s, il est remis par son auteur', async (_cas, scope, n, faute) => {
+    const [a, b] = [await poste('a', A), await poste('b', B)];
+    a.journal.tranche = 1;
+    a.journal.ecrit(4, scope);
+    await a.passe();
+    const fichier = join(partage, TEAM_DIR, A, scope, `lots-${String(n).padStart(10, '0')}-${String(n).padStart(10, '0')}.lots`);
+    if (faute === 'vide') writeFileSync(fichier, '');
+    else rmSync(fichier);
+    a.echange.start({ teamId: EQUIPE, deviceId: A, ledger: a.journal });
+    expect(await a.passe()).toMatchObject({ toSend: 0, problem: null });
+    await b.passe();
+    expect(textes(b.journal.de(A, scope))).toEqual(textes(a.journal.miens[scope]!));
+  });
+
+  it('dernier lot abîmé après un ménage : remis, sans redemander ce qui est parti', async () => {
+    const a = await poste('a', A);
+    a.journal.tranche = 1;
+    a.journal.ecrit(5, 'admins');
+    await a.passe();
+    await interne(a).transport.retire('admins', 2, jamais);
+    writeFileSync(join(partage, TEAM_DIR, A, 'admins', 'lots-0000000005-0000000005.lots'), '');
+    a.echange.start({ teamId: EQUIPE, deviceId: A, ledger: a.journal });
+    expect(await a.passe()).toMatchObject({ toSend: 0, problem: null });
+    const [tete] = await interne(await poste('b', B)).transport.heads(jamais);
+    expect(tete).toMatchObject({ first: 3, seq: 5, sha256: empreinte(a.journal.miens.admins![4]!) });
+  });
+
+  it('sa fiche changée par un autre, remise à une ancienne ou abîmée : refaite d’après ses fichiers', async () => {
+    const [a, b] = [await poste('a', A), await poste('b', B)];
+    a.journal.ecrit(1);
+    await a.passe();
+    const fiche = join(partage, TEAM_DIR, A, 'ou-j-en-suis.json');
+    const ancienne = JSON.parse(readFileSync(fiche, 'utf8')) as { n: number; scopes: { team: { sha256: string } } };
+    a.journal.ecrit(1);
+    await a.passe();
+    const juste = { seq: 2, sha256: empreinte(a.journal.miens.team![1]!) };
+    const vue = async () => (await interne(b).transport.heads(jamais)).find((h) => h.deviceId === A);
+    writeFileSync(fiche, JSON.stringify({ ...ancienne, n: 50 }));
+    expect(await vue()).toMatchObject({ seq: 1 });
+    await a.passe();
+    expect(await vue()).toMatchObject(juste);
+    writeFileSync(fiche, 'abîmée');
+    await a.passe();
+    expect(await vue()).toMatchObject(juste);
+    const { scopes, ...reste } = JSON.parse(readFileSync(fiche, 'utf8')) as typeof ancienne;
+    writeFileSync(fiche, JSON.stringify({ ...reste, scopes: { team: { ...scopes.team, sha256: 'f'.repeat(64) } } }));
+    a.echange.start({ teamId: EQUIPE, deviceId: A, ledger: a.journal });
+    a.journal.ecrit(1);
+    expect(await a.passe()).toMatchObject({ toSend: 0, problem: null });
+  });
+
+  it('contenu : l’exemplaire faux ne cache pas le bon', async () => {
+    const [a, b] = [await poste('a', A), await poste('b', B)];
+    const ref = { scope: 'admins', kind: 'file', name: 'c' } as const;
+    await interne(a).transport.putBlob(ref, Buffer.from('faux'), jamais);
+    await interne(b).transport.putBlob(ref, Buffer.from('juste'), jamais);
+    const lu = await (interne(b).transport as FolderTransport).getBlob(ref, jamais, (x) => Buffer.from(x).toString() === 'juste');
+    expect(Buffer.from(lu!).toString()).toBe('juste');
+  });
+
+  it('dernier signe des autres, sans réseau', async () => {
+    const [a, b] = [await poste('a', A), await poste('b', B)];
+    await b.passe();
+    expect(a.echange.lastSeenAt(B)).toBeNull();
+    await a.passe();
+    expect(a.echange.lastSeenAt(B)).toMatch(/^\d{4}-/);
+  });
+
+  it('création de l’équipe arrêtée en route : elle se reprend', async () => {
+    mkdirSync(join(partage, TEAM_DIR));
+    writeFileSync(join(partage, TEAM_DIR, 'equipe.json'), '');
+    const a = await poste('a', A);
+    expect(await a.passe()).toMatchObject({ problem: null });
   });
 });
 

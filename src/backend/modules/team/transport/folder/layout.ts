@@ -87,6 +87,13 @@ export function lastStretch(runs: readonly Run[]): { first: number; last: number
   return at;
 }
 
+/** Suite sans trou à partir de `first`, premier lot que l'ordinateur sait avoir gardé ; `last` vaut `first - 1` si ce lot manque. */
+export function stretchFrom(runs: readonly Run[], first: number): { first: number; last: number } {
+  let last = first - 1;
+  for (const run of runs) if (run.from <= last + 1) last = Math.max(last, run.to);
+  return { first, last };
+}
+
 /** Répartit des lots en suites. */
 export function cut(from: number, envelopes: readonly Uint8Array[]): { from: number; to: number; envelopes: Uint8Array[] }[] {
   const out: { from: number; to: number; envelopes: Uint8Array[] }[] = [];

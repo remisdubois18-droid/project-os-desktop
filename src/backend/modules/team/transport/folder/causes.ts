@@ -48,6 +48,9 @@ export function teamFolderCause(e: unknown, writing = true): TeamFolderCause | n
   return ['EACCES', 'EPERM'].includes(code) ? (writing ? 'noWrite' : 'noAccess') : 'location';
 }
 
+/** Ces raisons, dites en lisant le dossier d'un seul ordinateur, ne disent rien des autres. */
+export const isOneDevice = (e: unknown): boolean => e instanceof TeamFolderAway && ['notAFolder', 'noAccess', 'busy'].includes(e.why);
+
 const KINDS: Record<TeamFolderCause, TeamProblemKind> = {
   noWrite: 'readOnly', full: 'full', location: 'unreachable', noAnswer: 'unreachable', notChecked: 'unreachable', noAccess: 'unreachable', busy: 'other',
   gone: 'unreachable', noTeam: 'unreachable', otherTeam: 'otherTeam', markerNewer: 'needsUpdate', markerDamaged: 'damaged', notAFolder: 'damaged', inWorkspace: 'other',
