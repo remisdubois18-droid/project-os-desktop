@@ -69,13 +69,16 @@ async function menuDe(page: Page, titre: string, entree: string): Promise<void> 
   await carte(page, titre).click({ button: 'right', position: { x: 12, y: 12 } });
   await page.getByTestId(`kanban-card-menu-${entree}`).click();
 }
+/** Thème appliqué, fondus de couleur terminés. */
+async function theme(page: Page, nom: 'light' | 'dark'): Promise<void> {
+  await page.evaluate(`document.documentElement.setAttribute('data-theme', '${nom}'); Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)))`);
+}
 /** Aucune violation grave ou critique, en clair et en sombre. */
 async function verifierAccessibilite(page: Page, ecran: string): Promise<void> {
-  for (const theme of ['dark', 'light']) {
-    await page.evaluate(`document.documentElement.setAttribute('data-theme', '${theme}')`);
-    await page.waitForTimeout(300);
+  for (const nom of ['dark', 'light'] as const) {
+    await theme(page, nom);
     const { violations } = await mesurerAccessibilite(page);
-    expect(graves(violations), `${ecran} (${theme}) :\n${decrire(graves(violations))}`).toEqual([]);
+    expect(graves(violations), `${ecran} (${nom}) :\n${decrire(graves(violations))}`).toEqual([]);
   }
 }
 /** Image pour une relecture à l'œil, seulement si `KANBAN_CAPTURES` nomme un dossier. */
@@ -83,13 +86,11 @@ async function image(page: Page, nom: string): Promise<void> {
   const dossier = process.env.KANBAN_CAPTURES;
   if (!dossier) return;
   mkdirSync(dossier, { recursive: true });
-  await page.waitForTimeout(400);
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(`document.documentElement.setAttribute('data-theme', '${theme}')`);
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: join(dossier, `${nom}-${theme}.png`) });
+  for (const couleurs of ['light', 'dark'] as const) {
+    await theme(page, couleurs);
+    await page.screenshot({ path: join(dossier, `${nom}-${couleurs}.png`) });
   }
-  await page.evaluate(`document.documentElement.setAttribute('data-theme', 'light')`);
+  await theme(page, 'light');
 }
 
 test('lignes par responsable : glisser d’une ligne à l’autre change le responsable et le statut ; affichage gardé et retrouvé', async () => {
@@ -240,9 +241,11 @@ test('lignes par étiquette, au clavier : chaque geste part de l’exemplaire qu
   await page.keyboard.press('Alt+ArrowRight');
   await expect(ligne(page, 'Budget').locator('.kanban-cell').nth(1).locator('.kanban-card')).toHaveCount(1);
   await expect(dans('Budget').locator('.kanban-card-open')).toBeFocused();
-  await page.waitForTimeout(2200); // la touche est ignorée tant que le geste précédent n'est pas revenu
-  await page.keyboard.press('Alt+Shift+ArrowDown');
-  await expect(dans('Contenu')).toHaveCount(1);
+  // La touche est ignorée tant que le geste précédent n'est pas revenu dans la liste.
+  await expect(async () => {
+    if ((await dans('Contenu').count()) === 0) await page.keyboard.press('Alt+Shift+ArrowDown');
+    await expect(dans('Contenu')).toHaveCount(1, { timeout: 1500 });
+  }).toPass();
   await expect(dans('Budget')).toHaveCount(0);
   await expect(dans('Atelier')).toHaveCount(1);
   await expect(dans('Contenu').locator('.kanban-card-open')).toBeFocused();
