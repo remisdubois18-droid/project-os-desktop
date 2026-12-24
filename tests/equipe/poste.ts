@@ -15,7 +15,7 @@ import type { PosError } from '../../src/core/contracts/errors';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import '../helpers/backend';
 import { etat, horsEquipe } from '../helpers/etat-equipe';
-import { geste } from '../helpers/gestes-equipe';
+import { geste, GESTES_DE_TEMPS, GESTES_DU_PROJET } from '../helpers/gestes-equipe';
 import { hasard, type Hasard } from '../helpers/hasard';
 import { armer, conduire, etapes, surveillerBase, surveillerDisque } from './mort';
 
@@ -89,7 +89,7 @@ const ORDRES: Record<string, (a: never) => unknown> = {
     return vue;
   },
   async gestes(a: { projet: string; combien: number }) {
-    for (let i = 0; i < a.combien; i++) await geste(poste(), tirage, a.projet);
+    for (let i = 0; i < a.combien; i++) await geste(poste(), tirage, a.projet, [...GESTES_DU_PROJET, ...GESTES_DE_TEMPS]);
   },
   armer: (a: { etape: number | null }) => armer(a.etape),
   etapes: () => etapes(),

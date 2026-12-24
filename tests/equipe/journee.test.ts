@@ -30,7 +30,7 @@ afterAll(retirerProgrammes);
 
 describe.each(LIEUX)('par un %s', (lieu) => {
   it('gestes au hasard, arrêts nets et coupures : le même état partout, rien de perdu', async () => {
-    const t = await troisPostes(lieu);
+    const t = await troisPostes(lieu, {}, null, true);
     const e = t.equipe;
     const debranche = `${e.partage}-debranche`;
     await journee(e, t.projet, {

@@ -2,6 +2,7 @@
 import { PosError } from '../../src/core/contracts/errors';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import type { Hasard } from './hasard';
 
 /** Ce qu'un geste demande d'un poste. */
@@ -11,6 +12,7 @@ export interface PosteDeGestes {
   s: WorkspaceSession;
 }
 type Geste = (p: PosteDeGestes, h: Hasard, projet: string) => Promise<unknown> | unknown;
+export type Gestes = readonly (readonly [poids: number, nom: string, faire: Geste])[];
 /** Rien à prendre : le geste n'a pas d'objet sur ce poste, à ce moment. */
 class Rien extends Error {}
 const pris = <T>(x: T | undefined): T => {
@@ -22,7 +24,7 @@ const fiche = (p: PosteDeGestes, h: Hasard, projet: string) => un<{ id: string; 
 const appel = (p: PosteDeGestes, methode: string, params: unknown): Promise<unknown> => (p.app.call as (m: string, x: unknown) => Promise<unknown>)(methode, params);
 
 /** Chaque geste passe par la même porte que l'écran ; un refus normal (fiche disparue, boucle) ou une liste vide ne comptent pas. */
-const GESTES_POSSIBLES: readonly [number, string, Geste][] = [
+export const GESTES_DU_PROJET: Gestes = [
   [14, 'créer', (p, h, projectId) => appel(p, 'items.create', { projectId, typeKey: h.parmi(['action', 'risk', 'decision']), title: `Fiche ${h.nombre(1000)} de ${p.nom}` })],
   [12, 'renommer', (p, h, projet) => { const f = fiche(p, h, projet); return appel(p, 'items.update', { id: f.id, rev: f.rev, title: `Titre ${h.nombre(1000)} de ${p.nom}` }); }],
   [12, 'remplir', (p, h, projet) => { const f = fiche(p, h, projet); return appel(p, 'items.update', { id: f.id, rev: f.rev, fields: { [h.parmi(['description', 'echeance'])!]: h.parmi([null, `2027-0${1 + h.nombre(9)}-15`])! } }); }],
@@ -52,18 +54,45 @@ const GESTES_POSSIBLES: readonly [number, string, Geste][] = [
   [4, 'placer', (p, h, projet) => appel(p, 'board.placeCard', { itemId: fiche(p, h, projet).id, viewKey: 'kanban', columnId: un<{ id: string }>(p, h, 'SELECT id FROM board_columns WHERE project_id = ? ORDER BY id', projet).id })],
   [2, 'renommer le projet', (p, h, projet) => appel(p, 'projects.update', { id: projet, rev: p.s.projects.get(projet).rev, name: `Projet ${h.nombre(100)}` })],
 ];
-const TOTAL = GESTES_POSSIBLES.reduce((n, [poids]) => n + poids, 0);
+
+/** D-539 : temps, visas et affectations, mêlés aux gestes d'au-dessus (éléments effacés pour de bon, projets renommés) dans une autre portée. */
+const LUNDIS = ['2026-11-09', '2026-11-16', '2026-11-23'] as const;
+const plus = (jour: string, n: number): string => new Date(Date.parse(`${jour}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const personne = (p: PosteDeGestes, h: Hasard): string => un<{ id: string }>(p, h, 'SELECT id FROM people ORDER BY id').id;
+const periode = (p: PosteDeGestes, h: Hasard, projectId: string) => {
+  const start = h.parmi(LUNDIS)!;
+  return { projectId, personId: personne(p, h), start, end: plus(start, 6) };
+};
+export const GESTES_DE_TEMPS: Gestes = [
+  [30, 'saisir un temps', (p, h, projet) => appel(p, 'timesheets.setFor', { projectId: projet, personId: personne(p, h), entries: [{ itemId: fiche(p, h, projet).id, day: plus(h.parmi(LUNDIS)!, h.nombre(5)), quantity: h.parmi([null, 0.5, 1, 1.5])! }] })],
+  [14, 'viser', (p, h, projet) => appel(p, 'timesheets.approve', periode(p, h, projet))],
+  [5, 'ôter un visa', (p, h, projet) => { const v = un<{ person_id: string; period_start: string; period_end: string }>(p, h, 'SELECT person_id, period_start, period_end FROM timesheets_visas WHERE project_id = ? ORDER BY person_id, period_start', projet); return appel(p, 'timesheets.unapprove', { projectId: projet, personId: v.person_id, start: v.period_start, end: v.period_end }); }],
+  [5, 'refuser une période', (p, h, projet) => appel(p, 'timesheets.refuse', { ...periode(p, h, projet), reason: `Motif ${h.nombre(50)}` })],
+  [2, 'régler les visas', (p, h, projet) => appel(p, 'timesheets.setReviewSettings', { projectId: projet, mode: h.nombre(4) === 0 ? 'none' : 'visa', period: 'week' })],
+  [6, 'affecter', (p, h, projet) => appel(p, 'resources.assign', { projectId: projet, itemId: fiche(p, h, projet).id, parts: h.nombre(4) === 0 ? [] : [{ personId: personne(p, h), percent: 10 * (1 + h.nombre(10)) }] })],
+  [4, 'reste à faire', (p, h, projet) => appel(p, 'timesheets.setRemaining', { projectId: projet, itemId: fiche(p, h, projet).id, remaining: h.parmi([null, 2, 5])! })],
+];
+
+/** Un projet dont la méthode suit les temps, avec deux personnes de plus et leurs premières heures, à viser chaque semaine. */
+export async function preparerTemps(appeler: (methode: string, params: unknown) => Promise<unknown>): Promise<string> {
+  await appeler('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  const { id: projectId } = (await appeler('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'exemple.simple_pilotage' })) as { id: string };
+  const { id: itemId } = (await appeler('items.create', { projectId, typeKey: 'action', title: 'Écrire le cahier des charges' })) as { id: string };
+  await appeler('people.add', { name: 'Marie' });
+  const { people } = (await appeler('people.add', { name: 'Noé' })) as { people: { id: string }[] };
+  for (const { id: personId } of people) await appeler('timesheets.setFor', { projectId, personId, entries: LUNDIS.map((day) => ({ itemId, day, quantity: 1 })) });
+  await appeler('timesheets.setReviewSettings', { projectId, mode: 'visa', period: 'week' });
+  return projectId;
+}
 
 export const faits = new Map<string, number>();
 export const refus = new Map<string, string>();
-export async function geste(p: PosteDeGestes, h: Hasard, projet: string): Promise<void> {
-  let n = h.nombre(TOTAL);
-  await faireGeste(p, h, projet, GESTES_POSSIBLES.find(([poids]) => (n -= poids) < 0)!);
+export async function geste(p: PosteDeGestes, h: Hasard, projet: string, possibles: Gestes = GESTES_DU_PROJET): Promise<void> {
+  let n = h.nombre(possibles.reduce((t, [poids]) => t + poids, 0));
+  await faireGeste(p, h, projet, possibles.find(([poids]) => (n -= poids) < 0)!);
 }
-export const NOMS_DES_GESTES = GESTES_POSSIBLES.map(([, nom]) => nom);
-/** Ce geste-là ; faux s'il est refusé ou sans objet. */
-export const gesteNomme = (p: PosteDeGestes, h: Hasard, projet: string, nom: string): Promise<boolean> => faireGeste(p, h, projet, GESTES_POSSIBLES.find(([, n]) => n === nom)!);
-async function faireGeste(p: PosteDeGestes, h: Hasard, projet: string, [, nom, faire]: (typeof GESTES_POSSIBLES)[number]): Promise<boolean> {
+/** Faux si ce geste est refusé ou sans objet. */
+export async function faireGeste(p: PosteDeGestes, h: Hasard, projet: string, [, nom, faire]: Gestes[number]): Promise<boolean> {
   try {
     await faire(p, h, projet);
     faits.set(nom, (faits.get(nom) ?? 0) + 1);

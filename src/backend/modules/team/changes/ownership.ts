@@ -15,7 +15,7 @@ export const projectsOf = (db: Db, table: ExchangedTable, row: Row): (string | n
   });
 
 /** Vrai : la ligne tient à un autre projet que celui-ci. */
-export const isForeign = (db: Db, table: ExchangedTable, row: Row, project: string | null): boolean => table.scope === 'project' && projectsOf(db, table, row).some((p) => p !== null && p !== project);
+export const isForeign = (db: Db, table: ExchangedTable, row: Row, project: string | null): boolean => table.scope !== 'team' && projectsOf(db, table, row).some((p) => p !== null && p !== project);
 
 /** Portée ouverte qui connaît cette ligne et à laquelle elle appartient ici. `row` : la ligne de la base, ou ce qu'elle était. */
 export function homeOf(db: Db, register: Register, table: ExchangedTable, key: string, row: Row | null): string | null {

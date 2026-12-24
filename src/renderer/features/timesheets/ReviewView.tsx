@@ -6,7 +6,7 @@
 import { useState, type FormEvent } from 'react';
 import type { TimesheetReviewPeriodRow, TimesheetReviewSettings } from '../../../core/contracts/api/timesheets';
 import { formatAmount } from '../../../core/finance/format';
-import { decisionText, REVIEW_PERIOD_LABELS, REVIEW_PERIODS, reviewSettingText, TIME_NOTE_MAX, type ReviewMode, type ReviewPeriod } from '../../../core/timesheets';
+import { changedSinceText, decisionText, REVIEW_PERIOD_LABELS, REVIEW_PERIODS, reviewSettingText, TIME_NOTE_MAX, type ReviewMode, type ReviewPeriod } from '../../../core/timesheets';
 import { Button } from '../../components/ui';
 import { periodText, reviewStateLabel } from './review';
 
@@ -125,11 +125,12 @@ export function ReviewView(props: ReviewViewProps) {
                     <td>
                       {reviewStateLabel(r.state)}
                       {r.decidedAt && r.decidedBy && (r.state === 'approved' || r.state === 'refused') && <span className="muted small"> — {decisionText(r.state, r.decidedAt, r.decidedBy)}</span>}
+                      {r.changed && r.state !== 'open' && r.state !== 'to_review' && <strong className="small"> — {changedSinceText(r.state)}</strong>}
                       {r.reason && <span className="small"> — motif : « {r.reason} »</span>}
                     </td>
                     {writable && (
                       <td>
-                        {(r.state === 'to_review' || r.state === 'refused') && (
+                        {(r.state === 'to_review' || r.state === 'refused' || r.changed) && (
                           <Button size="sm" disabled={busy} onClick={() => onApprove(r)} aria-label={`Viser ${of}`}>
                             Viser
                           </Button>
@@ -171,7 +172,7 @@ export function ReviewView(props: ReviewViewProps) {
           </table>
         </div>
       )}
-      <p className="muted small">Réglage et visas sont enregistrés dans cet Espace de travail.</p>
+      <p className="muted small">Réglage et visas sont enregistrés dans cet Espace de travail et, si le projet est partagé, chez ses autres membres.</p>
     </section>
   );
 }

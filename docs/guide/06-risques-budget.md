@@ -577,8 +577,8 @@ Cela reste valable. Ce qui est nouveau ici : le taux est celui de la **personne*
 
 Limites :
 
-- Les taux et les affectations sont enregistrés **sur ce poste seulement** : ils ne sont pas dans le fichier d’un projet. Un projet
-  ouvert sur un autre poste n’a ni taux ni affectations.
+- Les **taux** restent toujours **sur ce poste**, même en équipe. Les affectations suivent un projet partagé avec l’équipe
+  ([chapitre 17](17-equipe.md)). Ni les uns ni les autres ne sont dans le fichier d’un projet.
 - **Charge partagée du portefeuille.** Elle suit les mêmes règles que la rubrique « Charge » de chaque projet : un
   élément affecté à plusieurs personnes est compté par part, chacune sous sa personne ; un élément qui a des temps
   passés ou un reste réestimé compte pour son reste à faire ; un élément ouvert dont la fin est passée est « non
@@ -632,7 +632,7 @@ peut revenir. Ce choix n’empêche pas de fusionner plus tard ces deux noms, vo
 Il vaut pour ces deux noms **écrits ainsi** : si l’un est renommé, ou fusionné sous un autre nom, une proposition nouvelle peut apparaître. Le signalement
 « Homonymie possible » du portefeuille (un même nom dans plusieurs projets) n’en dépend pas.
 
-Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille) ; la liste et les « personnes distinctes » sont **gardées sur ce poste**.
+Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille) ; les « personnes distinctes » sont **gardées sur ce poste** ; dans une équipe, les fiches citées dans un projet partagé arrivent chez ses membres.
 
 La liste est **commune à l’Espace de travail**, pas à un projet. **Retirer** une personne efface aussi ses autres écritures, avec le
 nom de qui avait confirmé chaque fusion et la date : **rien n’en garde la trace** (aucune ligne au Journal, aucun
@@ -702,7 +702,7 @@ personne d’autre. ». Une case qui porte une note
 est marquée ✎, et le lecteur d’écran dit « avec une note ». Une note se saisit avec un temps : une note sur une case vide est refusée avec une phrase
 (« Une note accompagne un temps : saisissez le temps, ou retirez la note ») ; retirer le temps retire sa note ; une note faite d’espaces est retirée.
 La note n’est jamais dans le tableau, ni au Journal, ni dans un envoi à l’assistant ; l’export « sans les noms des autres » la retire (elle peut citer
-un nom). Comme les temps, elle reste sur ce poste. La note d’un temps saisi dans une ancienne unité n’est pas affichée. Après la fusion de deux
+un nom). Elle reste sur ce poste, même en équipe. La note d’un temps saisi dans une ancienne unité n’est pas affichée. Après la fusion de deux
 personnes, deux notes du même jour sont jointes par « ; ». En lecture seule, les notes de la semaine sont listées sous la grille.
 
 **Qui saisit et qui voit quoi** : vous saisissez vos temps en choisissant dans la liste la personne dont vous
@@ -745,7 +745,8 @@ si le réglage passe au mois, et une période qui chevaucherait un visa déjà p
 visa). Une période sans aucun temps ne se vise pas. Repasser en « Pas de validation » garde les visas comme trace et
 lève le verrou. Après la fusion de deux personnes, les visas suivent la personne gardée ; une période visée qui reçoit
 des temps de l’autre personne perd son visa. Effacer les temps d’une personne retirée efface aussi ses visas.
-**Limites** : réglage et visas sont **propres à ce poste**, comme les temps — le viseur ne vise que les temps saisis sur son poste.
+Dans un projet partagé avec l’équipe, réglage et visas arrivent chez ses membres, comme les temps. Si un temps écrit ailleurs arrive **après** le
+visa, la période se rouvre et la ligne dit « des temps ont changé depuis ce visa » : relisez, puis visez de nouveau.
 
 **Prévu, réalisé, reste à faire, écart.** Le tableau du bas donne, pour chaque élément :
 
@@ -824,7 +825,7 @@ proposition sans rien garder : l’élément revient dans la liste tant que sa f
 ### Dans Mon travail : la semaine de tous vos projets
 
 L’écran **Mon travail** montre, après ses encarts, le bloc **Mes temps de la semaine, tous projets** : vos propres temps de la semaine en cours,
-sur tous les projets actifs dont la méthode configure la charge. Seuls vos temps saisis sur ce poste sont montrés.
+sur tous les projets actifs dont la méthode configure la charge. Seuls vos temps sont montrés.
 
 Le bloc est **replié** : il donne le total de la semaine et le bouton **Saisir mes temps de la semaine**. Déplié, il montre une seule grille :
 
@@ -853,7 +854,7 @@ Ce que le bloc ne fait pas, et ses limites :
   ouverture de l’écran. Il n’apparaît pas quand il n’a rien à montrer (aucun projet actif qui suive les temps, et aucun temps de la semaine) ;
 - les projets clôturés ou archivés n’y figurent pas ; une copie rendue non plus ; les projets dont la méthode ne configure pas la charge sont
   seulement comptés (« N projets ne suivent pas les temps ») ;
-- comme tous les temps, ceux du bloc sont **propres à ce poste**.
+- dans un projet partagé avec l’équipe, vos temps saisis sur un autre de vos ordinateurs y sont aussi.
 
 Limites : la **charge partagée du portefeuille** applique la même règle du retard (un élément ouvert dont la fin est
 passée y est « non planifié », comme dans la rubrique « Charge »), et elle reprend les temps et les restes à faire (voir
