@@ -105,6 +105,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'documents.exportPdf': { targetPath: W },
   'documents.exportPlanningPdf': { targetPath: W },
   'documents.exportPortfolio': { targetPath: W },
+  'documents.exportSheet': { targetPath: W },
   'documents.exportProjectPlanXml': { targetPath: W },
   'documents.exportProjectXml': { targetPath: W },
   'documents.exportTemplateFile': { targetPath: W },

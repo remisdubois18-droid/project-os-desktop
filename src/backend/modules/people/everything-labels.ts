@@ -194,6 +194,7 @@ export const COLUMN_WORDS: Readonly<Record<string, string>> = {
   verdict: 'Avis',
   requester: 'Demandeur',
   sponsor: 'Commanditaire',
+  owner: 'Responsable',
   need: 'Besoin',
   expected_result: 'Résultat attendu',
   constraints: 'Contraintes',
