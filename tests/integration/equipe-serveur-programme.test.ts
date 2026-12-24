@@ -87,6 +87,12 @@ describe('programme', () => {
     expect(await commande('sauvegarder', copie, '--donnees', donnees)).toMatchObject({ code: 0 });
     expect(await commande('exporter', dossier, '--donnees', donnees)).toMatchObject({ code: 0 });
     expect(await commande('sauvegarder', join(donnees, 'dedans'), '--donnees', donnees)).toMatchObject({ code: 1 });
+    if (process.platform === 'win32') {
+      expect(await commande('sauvegarder', join(donnees.toUpperCase(), 'dedans'), '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('en dehors') });
+      const libre = [...'QRSTUVWXYZ'].find((l) => !existsSync(`${l}:\\`))!;
+      expect(await commande('exporter', `${libre}:\\Equipe`, '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('introuvable') });
+    }
+    expect(existsSync(join(donnees, 'dedans'))).toBe(false);
     expect(existsSync(join(dossier, 'serveur'))).toBe(false);
     expect((await TeamStore.open(dossier)).heads()).toMatchObject([{ deviceId: ana.deviceId, seq: 6 }]);
 
