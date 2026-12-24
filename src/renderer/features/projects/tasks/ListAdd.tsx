@@ -9,7 +9,8 @@ import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
-import { viewStartFields } from '../views/use-view-condition';
+import { addedOutsideList } from '../views/kanban-filter-messages';
+import { staysInView, viewStartFields } from '../views/use-view-condition';
 import { publishCardCreated } from '../views/rules-events';
 import { pastedTitles } from '../wbs/WbsSection';
 
@@ -59,6 +60,8 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
       });
       for (const i of made) publishCardCreated(ctx.project.id, i.id);
       if (made.length > 1) toast.success(`${plural(made.length, 'élément ajouté', 'éléments ajoutés')}.`);
+      const hidden = made.filter((i) => !staysInView(ctx, view, i)).length;
+      if (hidden > 0) toast.info(addedOutsideList(hidden));
       setTitle('');
       input.current?.focus();
     } catch (e) {

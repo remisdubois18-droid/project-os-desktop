@@ -389,6 +389,43 @@ export type FormSectionDef = z.infer<typeof FormSectionSchema>;
 export const FormLayoutSchema = z.strictObject({ sections: z.array(FormSectionSchema).min(1) });
 export type FormLayoutDef = z.infer<typeof FormLayoutSchema>;
 
+/**
+ * Total d'un type (D-611) : nombre, somme, moyenne, plus petite ou plus grande valeur, part terminée, sur les éléments reliés à chacun de ses
+ * éléments. Calculé à la lecture, jamais écrit dans l'élément. Colonne de vue : `rollup.<clé>`.
+ */
+/**
+ * Période d'une vue (D-612), comptée depuis le jour où on la regarde : `past` (avant aujourd'hui), `today`, `next` (d'aujourd'hui à N jours),
+ * `until` (`next`, retards compris), `last` (les N derniers jours, aujourd'hui compris). Hors de `Condition`, qui ne lit jamais l'horloge.
+ */
+export const VIEW_PERIODS = ['past', 'today', 'next', 'until', 'last'] as const;
+export type ViewPeriodKind = (typeof VIEW_PERIODS)[number];
+export const VIEW_PERIOD_MAX_DAYS = 3650;
+export const ViewPeriodSchema = z.discriminatedUnion('when', [
+  z.strictObject({ field: keySchema, when: z.enum(['past', 'today']) }),
+  z.strictObject({ field: keySchema, when: z.enum(['next', 'until', 'last']), days: z.number().int().min(1).max(VIEW_PERIOD_MAX_DAYS) }),
+]);
+export type ViewPeriod = z.infer<typeof ViewPeriodSchema>;
+
+export const ROLLUP_OPS = ['count', 'sum', 'avg', 'min', 'max', 'done'] as const;
+export type RollupOp = (typeof ROLLUP_OPS)[number];
+/** Totaux d'un type : ils se lisent ensemble dans la fiche (une demande de `projects.columnValues`). */
+export const ROLLUPS_MAX = 20;
+
+export const RollupSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  /** Type des éléments comptés. */
+  typeKey: keySchema,
+  /** Comment ils sont reliés : sous-éléments directs, lien entre les deux fiches (dans un sens ou l'autre), ou leur champ référence. */
+  via: z.union([z.literal('children'), z.literal('links'), z.strictObject({ reference: fieldRefSchema })]),
+  op: z.enum(ROLLUP_OPS),
+  /** Champ lu, pour `sum` et `avg` (nombre), `min` et `max` (nombre ou date). */
+  field: fieldRefSchema.optional(),
+  /** Seulement les éléments qui remplissent la condition (leurs champs, `title`, `state`) ; jamais `linked`. */
+  where: z.lazy(() => ConditionSchema).optional(),
+});
+export type RollupDef = z.infer<typeof RollupSchema>;
+
 export const ObjectTypeSchema = z.strictObject({
   key: keySchema,
   label: labelSchema,
@@ -404,6 +441,8 @@ export const ObjectTypeSchema = z.strictObject({
   rules: z.array(RuleSchema).optional(),
   /** Mise en page du formulaire (UC-08) ; absente : champs dans l'ordre de `fields`. */
   form: FormLayoutSchema.optional(),
+  /** Totaux sur les éléments liés (D-611). */
+  rollups: z.array(RollupSchema).max(ROLLUPS_MAX).optional(),
 });
 export type ObjectTypeDef = z.infer<typeof ObjectTypeSchema>;
 
@@ -525,6 +564,8 @@ export const ViewSchema = z.strictObject({
    * peut toujours choisir autrement. `showWhen` : champs des types de la vue, `title` et `state` ; jamais `linked`.
    */
   showWhen: z.lazy(() => ConditionSchema).optional(),
+  /** Seulement les éléments dont cette date tombe dans la période (D-612) ; s'ajoute à `showWhen`. */
+  showPeriod: ViewPeriodSchema.optional(),
   /** Liste : colonne de tri à la première ouverture. */
   sort: z.strictObject({ key: z.string().min(1).max(120), dir: z.enum(['asc', 'desc']) }).optional(),
   /** Liste : groupes (`state`, `due`, `phase`, `field:<clé>`). Kanban : lignes (`person`, `priority`, `due`, `type`, `phase`, `field:<clé>`). */
