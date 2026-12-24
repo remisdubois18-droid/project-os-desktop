@@ -76,6 +76,9 @@ export interface Preview {
   note: string | null;
 }
 
+/** Éléments que le plan ne déplace pas ; celui qui n'est plus dans le projet n'a pas de référence à écrire. */
+const keptOf = (plan: Extract<ReportPlan, { status: 'ok' }>, refOf: (id: string) => string) => plan.kept.map((k) => ({ ref: k.reason === 'absent' ? 'un élément' : refOf(k.id), why: k.reason }));
+
 /** Aperçu du report d'une demande approuvée : plan du noyau, écritures sur les clés réelles, éléments non déplacés, mention des jours. Pur. */
 export function buildPreview(data: ReportData, change: ChangeRow, affects: readonly Link[]): Preview {
   const rowDays = reportRowDays(data);
@@ -85,7 +88,7 @@ export function buildPreview(data: ReportData, change: ChangeRow, affects: reado
   const byId = new Map<string, Item>(data.items.map((i) => [i.id, i]));
   const refOf = (id: string) => byId.get(id)?.ref ?? G.OTHER_PROJECT_END;
   const w = reportWrites(data.def, plan.steps, (id) => byId.get(id), rowDays, data.team.calendar);
-  const kept = [...plan.kept.map((k) => ({ ref: refOf(k.id), why: k.reason })), ...w.kept];
+  const kept = [...keptOf(plan, refOf), ...w.kept];
   return {
     change,
     plan,
@@ -183,7 +186,8 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
   const writable = projectWritable(ctx.project, 'taches');
   const loading = reported.data === undefined || deps.data === undefined || team.data === undefined || affects === undefined;
   const itemById = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
-  const refOf = (id: string) => itemById.get(id)?.ref ?? G.OTHER_PROJECT_END;
+  // Éléments déjà reportés, toujours du projet : absents, ils sont supprimés ou hors de la copie tenue sur ce poste.
+  const refOf = (id: string) => itemById.get(id)?.ref ?? G.ABSENT_END;
   const budgetKeys = budgetReportSetup(def).lineTypeKeys;
 
   const open = (change: ChangeRow) =>
@@ -387,7 +391,7 @@ export function planText(o: OptionComparison, refOf: (id: string) => string): st
   const sentence = planSentence(o.plan);
   if (sentence !== null || o.plan.status !== 'ok') return sentence ?? '';
   const moved = G.shiftedSentence(o.plan.steps.map((s) => ({ ref: refOf(s.id), days: s.days })));
-  const kept = G.keptSentence(o.plan.kept.map((k) => ({ ref: refOf(k.id), why: k.reason })));
+  const kept = G.keptSentence(keptOf(o.plan, refOf));
   return [moved.charAt(0).toUpperCase() + moved.slice(1), kept.charAt(0).toUpperCase() + kept.slice(1)].filter((x) => x !== '').join(' ');
 }
 
@@ -589,6 +593,7 @@ export function OptionsCompareSection({
   const byId = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
   const rowById = new Map(rows.map((r) => [r.id, r]));
   const refOf = (id: string) => byId.get(id)?.ref ?? G.OTHER_PROJECT_END;
+  const tracedRef = (id: string) => byId.get(id)?.ref ?? G.ABSENT_END;
   const stateOf = (id: string) => {
     const r = rowById.get(id);
     return r ? (findState(findWorkflow(def, r.typeKey), r.state)?.label ?? r.state ?? '(sans état)') : '';
@@ -642,8 +647,8 @@ export function OptionsCompareSection({
         onOpen={(id) => ctx.openItem(id)}
         writable={projectWritable(ctx.project, 'taches')}
         reported={(id) => ({
-          planning: planningTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
-          budget: budgetTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
+          planning: planningTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(tracedRef),
+          budget: budgetTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(tracedRef),
         })}
       />
     );
