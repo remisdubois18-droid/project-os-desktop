@@ -8,7 +8,7 @@
 
 1. Cliquez sur **Enregistrer le brouillon**, puis lisez la zone **Validation de la méthode** : chaque ligne est **Bloquant** ou **À vérifier**.
 2. Pour un problème, cliquez sur le bouton de sa ligne (par exemple **Aller à l’étape** ou **Aller au document**) et corrigez-le.
-3. Cliquez sur **Publier…** (le bouton est absent sans le droit de publier : demandez à un administrateur).
+3. Cliquez sur **Publier…** (sans le droit de publier, un message le dit : demandez à un administrateur).
 4. Lisez la fenêtre : elle dit que la publication est irréversible et que les projets existants restent sur leur version.
 5. Si un rappel le propose, cliquez sur **Essayer d’abord**. Écrivez au besoin la **Note de version (facultatif)**.
 6. Cliquez sur **Publier définitivement la version 1.0.0** (« … malgré 5 points à vérifier » s’il en reste).

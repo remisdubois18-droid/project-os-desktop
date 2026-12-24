@@ -2,7 +2,7 @@
  * Emplacement du module RAID dans le brouillon de méthode du Studio (`studioInserts`, onglet « Types d'objets ») :
  * réglage du bloc `modules.raid` (types de problème et d'hypothèse) et ajout, sur demande, des exemples « Problème » et
  * « Hypothèse » (audit US-035).
- * Le brouillon complet modifié est transmis à `apply` : rien n'est enregistré avant « Enregistrer ».
+ * Le brouillon complet modifié est transmis à `apply` : rien n'est enregistré avant « Enregistrer le brouillon ».
  */
 import { useState } from 'react';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
@@ -39,7 +39,7 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
     <section className="raid-studio" aria-labelledby="raid-studio-title" data-raid="studio">
       <h3 id="raid-studio-title">Module RAID : risques, hypothèses, problèmes, dépendances, décisions, actions</h3>
       <p className="small muted">
-        Sans réglage, la rubrique « RAID » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
+        Sans ces réglages, la rubrique « RAID » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
         sections « Hypothèses » ni « Problèmes ».
       </p>
       <fieldset className="raid-studio-problems">
@@ -97,13 +97,13 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
         )}
         {done && (
           <p className="small" role="status">
-            Ajouté au brouillon : {done.join(', ')}. Rien n’est enregistré avant « Enregistrer ».
+            Ajouté au brouillon : {done.join(', ')}. Rien n’est enregistré avant « Enregistrer le brouillon ».
           </p>
         )}
       </div>
       {issues.length > 0 && (
         <div className="banner banner-warning" role="status" data-raid="studio-anomalies">
-          <strong>Bloc « modules.raid » à corriger avant la publication :</strong>
+          <strong>Réglages de la rubrique « RAID » à corriger avant la publication :</strong>
           <ul>
             {issues.map((i, k) => (
               <li key={k}>

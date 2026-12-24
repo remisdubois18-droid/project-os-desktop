@@ -184,7 +184,8 @@ export function displayValue(def: FieldDef | undefined, value: FieldValue | unde
   }
 }
 
-/** Même valeur pour un tableur : un nombre y garde toutes ses décimales, sans espace ni unité, pour rester un nombre (D-595). */
+/** Même valeur pour un tableur : un nombre y garde toutes ses décimales, avec une virgule, sans espace ni unité, pour rester un nombre dans un tableur français (D-595). */
+export const exactNumber = (value: number): string => String(value).replace('.', ',');
 export function exactValue(def: FieldDef | undefined, value: FieldValue | undefined, names?: ItemNames): string {
-  return def?.type === 'number' && typeof value === 'number' ? String(value) : displayValue(def, value, names);
+  return def?.type === 'number' && typeof value === 'number' ? exactNumber(value) : displayValue(def, value, names);
 }

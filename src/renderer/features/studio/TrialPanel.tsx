@@ -149,7 +149,7 @@ function AddCardForm({ def, onAdd, issues }: { def: MethodDefinition; onAdd: Tri
     <section className="trial-add" aria-label="Ajouter une carte">
       <h4>Ajouter une carte</h4>
       <div className="trial-add-grid">
-        <FormField label="Sorte d’élément" htmlFor="trial-type">
+        <FormField label="Type d’élément" htmlFor="trial-type">
           <select
             id="trial-type"
             value={typeKey}
@@ -393,7 +393,6 @@ export function TrialPanel({
       wide
       footer={
         <>
-          <Button onClick={onClose}>Fermer</Button>
           <Button onClick={onClose}>Continuer à modifier</Button>
           <Button variant="primary" onClick={onPublish}>
             Publier…

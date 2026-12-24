@@ -50,7 +50,7 @@ describe('rapports', () => {
     const r = runReport(facts, def, []).widgets[0]!;
     expect(r.groups.map((g) => [g.label, ...g.values])).toEqual([['Paie', 0, 2], ['Idées', null, null]]);
     expect(r.totals).toEqual([0, 2]);
-    expect(r.notes).toEqual(['1 projet dont la méthode ne suit pas les retards.', '1 projet dont la méthode ne suit pas les blocages.']);
+    expect(r.notes).toEqual(['Blocages non suivis par la méthode : 1 projet.', 'Retards non suivis par la méthode : 1 projet.']);
     expect(reportRows(facts, def, [], 'a')!.rows.map((x) => [x.title, x.late, x.values])).toEqual([['Paie', true, [0, 2]], ['Idées', false, [null, null]]]);
   });
   it('aucun projet : zéro, pas « sans valeur »', () => {

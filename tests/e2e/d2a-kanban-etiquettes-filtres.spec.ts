@@ -14,6 +14,7 @@ import { columnMenuButton, openLimitDialog } from './helpers/tl2-menus';
 import { existsSync, readFileSync } from 'node:fs';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { quitterSansEnregistrer } from './helpers/quitter';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -86,6 +87,12 @@ const closeDialog = async (page: Page, ref: string) => {
   await labelsDialog(page, ref).locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
   await expect(labelsDialog(page, ref)).toBeHidden();
 };
+/** Même geste quand un nom tapé n'a pas été créé : une question d'abord. */
+const closeAndDrop = async (page: Page, ref: string) => {
+  await labelsDialog(page, ref).locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+  await quitterSansEnregistrer(page);
+  await expect(labelsDialog(page, ref)).toBeHidden();
+};
 /** Crée une étiquette depuis la fenêtre ouverte, la pose sur la carte de la fenêtre. */
 const createLabel = async (dlg: ReturnType<typeof labelsDialog>, ref: string, name: string, color: string) => {
   await dlg.locator('#kanban-label-new-name').fill(name);
@@ -136,7 +143,7 @@ test('étiquettes : créer depuis une carte, poser plusieurs, voir le nom écrit
   await dlg.getByRole('button', { name: 'Créer et poser sur A-3' }).click();
   await expect(dlg.getByTestId('labels-error')).toHaveText('Une étiquette « Client » existe déjà : posez-la plutôt.');
   await expect(card(page, 'A-3').getByTestId('kanban-labels')).toHaveCount(0);
-  await closeDialog(page, 'A-3');
+  await closeAndDrop(page, 'A-3');
 
   // 6. Renommer et recolorer « Urgent » (posée sur A-1 et A-2).
   dlg = await openLabels(page, 'A-1');

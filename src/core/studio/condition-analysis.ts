@@ -86,7 +86,7 @@ function valueProblem(field: string, value: Scalar, scope: ConditionScope, order
     return null;
   }
   if (kind === 'number' && typeof value !== 'number') return `« ${label} » est un nombre : il ne peut jamais valoir « ${String(value)} ».`;
-  if (kind === 'boolean' && typeof value !== 'boolean') return `« ${label} » est un booléen : il ne peut jamais valoir « ${String(value)} ».`;
+  if (kind === 'boolean' && typeof value !== 'boolean') return `« ${label} » est une réponse Oui ou Non : elle ne peut jamais valoir « ${String(value)} ».`;
   if ((kind === 'text' || kind === 'list' || kind === 'state') && typeof value !== 'string') {
     return `« ${label} » ne peut jamais valoir ${String(value)}.`;
   }
