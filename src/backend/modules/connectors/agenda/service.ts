@@ -59,6 +59,7 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
 import { remoteProblems } from '../remote';
 import { CONNECTOR_ENTITY, CONNECTOR_SYNC_ENTITY } from '../service-support';
+import { LIVE_PROJECT, ofTrashedProject } from '../trashed';
 import { outgoingAgendaAt } from './places';
 import { AGENDA_PORTS, stationZone } from './ports';
 
@@ -248,7 +249,7 @@ export class AgendaService {
 
   list(p: { projectId?: string | undefined } = {}): AgendaConnection[] {
     return this.s.db
-      .all<ConnectionRow>('SELECT * FROM connector_agenda_connections WHERE archived_at IS NULL AND (? IS NULL OR project_id = ?) ORDER BY created_at, id', p.projectId ?? null, p.projectId ?? null)
+      .all<ConnectionRow>(`SELECT * FROM connector_agenda_connections WHERE archived_at IS NULL AND ${LIVE_PROJECT} AND (? IS NULL OR project_id = ?) ORDER BY created_at, id`, p.projectId ?? null, p.projectId ?? null)
       .map((r) => this.toConnection(r));
   }
 
@@ -302,7 +303,7 @@ export class AgendaService {
         .find((r) => (server ? originOf(this.serverOf(r)?.url ?? '') === originOf(server.url) : r.account_id === p.accountId));
       if (same) throw new PosError('CONFLICT', `Cet agenda est déjà relié à ce projet (« ${same.label} »).`);
       const outgoing = server ? outgoingAgendaAt(this.s.db, server.url, calendar.id) : null;
-      if (outgoing) throw new PosError('CONFLICT', `La connexion « ${outgoing} » envoie déjà un agenda à cet endroit, et y retire ce qu’elle ne connaît pas. Retirez-la d’abord, ou choisissez un autre agenda.`);
+      if (outgoing) throw new PosError('CONFLICT', `La connexion « ${outgoing.label} »${ofTrashedProject(this.s, outgoing.project_id)} envoie déjà un agenda à cet endroit, et y retire ce qu’elle ne connaît pas. Retirez-la d’abord, ou choisissez un autre agenda.`);
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(

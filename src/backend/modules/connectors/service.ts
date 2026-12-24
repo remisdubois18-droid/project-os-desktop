@@ -47,6 +47,7 @@ import { requireRev } from '../core/errors';
 import { checkEndpoint, hostOf, originOf } from '../../../core/providers/endpoint';
 import { remotePut, remoteRestore } from './remote';
 import { backupFileName, DEFAULT_SHEET_NAME, encodeExchange, exchangeFormat, readBytes, readExchange, readExchangeBytes, renderWorkbook, truncatedSheetProblem, writeExchange, type ExchangeFile, type ExchangeFormat } from './files';
+import { PROJECT_TRASHED_PHRASE, isProjectTrashed } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
 import { meetingHoursOfRow, type MeetingHours, type MeetingHoursColumns } from '../../../core/contracts/api/meetings';
 import { type Analysis, type ApplyIo, type ApplyParams, CONNECTOR_SYNC_ENTITY, type ConnectionRow, DeferredFailure, DryRun, EMPTY_COUNTS, INCOMING_MANUAL, type LinkRow, POLICY_WITHOUT_ACCOUNT, type RenderedSheet, RollbackSimulation, SOURCE_MANUAL, type Snapshot, type WriteAccount, calendarSheet, fileNameOf, formulaProblem, incomingCalendar, pathPart, publicRow, readIncomingCalendar, removedRowProblem, sameBytes, verdictCounts } from './service-support';
@@ -122,10 +123,11 @@ export class ConnectorService extends ConnectorSettings {
     const summary = this.summary(conn);
     const fileName = fileNameOf(conn.file_path);
     const writable = project.status === 'active';
-    // Contrôle refait à chaque analyse (donc à chaque application) : le dossier a pu changer depuis la création.
-    const insideWorkspace = !remote && isWithinDirectory(this.s.info.directory, conn.file_path)
-      ? ['Le fichier d’échange se trouve désormais dans le dossier de l’Espace de travail (lien ou dossier déplacé) : rien n’est écrit. Choisissez un fichier hors de l’Espace de travail.']
-      : [];
+    // Contrôles refaits à chaque analyse (donc à chaque application) : le projet et le dossier ont pu changer depuis la création.
+    const refusals = isProjectTrashed(project) ? [PROJECT_TRASHED_PHRASE] : [];
+    if (!remote && isWithinDirectory(this.s.info.directory, conn.file_path)) {
+      refusals.push('Le fichier d’échange se trouve désormais dans le dossier de l’Espace de travail (lien ou dossier déplacé) : rien n’est écrit. Choisissez un fichier hors de l’Espace de travail.');
+    }
     let result: Analysis;
 
     if ('spreadsheet' in cfg || incoming) {
@@ -174,7 +176,7 @@ export class ConnectorService extends ConnectorSettings {
         fileName,
         currentPhase: project.currentPhase,
       });
-      const allProblems = [...insideWorkspace, ...problems, ...plan.problems];
+      const allProblems = [...refusals, ...problems, ...plan.problems];
       const rows = allProblems.length ? [] : plan.rows;
       const warnings = [...plan.warnings];
       if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Récurrences refusées. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
@@ -312,7 +314,7 @@ export class ConnectorService extends ConnectorSettings {
     } else {
       const config = cfg.calendar;
       if (config.direction === 'incoming') throw new PosError('INTERNAL', 'Configuration entrante sans plan.');
-      const problems: string[] = [...insideWorkspace];
+      const problems: string[] = [...refusals];
       if (!writable) problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, la synchronisation est impossible.');
       let bytes: Uint8Array | null = null;
       try {
