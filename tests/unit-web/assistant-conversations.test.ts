@@ -366,10 +366,14 @@ describe('propre à « Tous mes projets »', () => {
     const e = await rubrique();
     expect(e.champ(CHAMP).props.value).toBe(longue);
     expect(e.bouton('Envoyer').props.disabled).toBe(true);
-    // Une autre question se place devant ce qui est déjà dans le champ, sans l'effacer.
+    // Laissée telle quelle, elle est remplacée par la suivante ; un texte tapé, lui, est gardé à la suite.
     requestAssistantQuestion('Quels retards ?');
     await e.calme();
-    expect(e.champ(CHAMP).props.value).toBe(`Quels retards ?\n\n${longue}`);
+    expect(e.champ(CHAMP).props.value).toBe('Quels retards ?');
+    await e.ecrire(CHAMP, 'Note tapée');
+    requestAssistantQuestion('Quels risques ?');
+    await e.calme();
+    expect(e.champ(CHAMP).props.value).toBe('Quels risques ?\n\nNote tapée');
     expect(pont.de('providers.askPreview')).toHaveLength(0);
   });
 
