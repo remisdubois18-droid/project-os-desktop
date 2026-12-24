@@ -13,6 +13,7 @@ import { awayFromQueue, inBackground } from '../../../shared/call-place';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
 import { folderProblem, isOneDevice, TeamFolderAway, teamFolderRefusal } from './folder/causes';
+import { FolderTransport } from './folder/transport';
 import { carryTeam } from './carry';
 import type { InBase, TeamLedger } from './ledger';
 import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from './place';
@@ -39,6 +40,11 @@ export const EXCHANGE_TIMES = {
   signMs: 24 * 3600_000,
   /** La date du dernier échange est notée dans les réglages du poste au plus à ce rythme. */
   noteMs: 10 * 60_000,
+  /** Des lots reçus qui en attendent un autre depuis ce délai, et depuis `STALLED_PASSES` passages : l'écran le dit. */
+  stalledMs: 60 * 60_000,
+  /** Pertes comptées ensemble ; plus dites quand la dernière date de `lostSaidMs`. */
+  lostMs: 60 * 60_000,
+  lostSaidMs: 15 * 60_000,
 };
 
 export interface ExchangeIdentity {
@@ -56,6 +62,12 @@ interface PassEnd {
   problem: Problem | null;
   /** Une lecture ou un dépôt n'a pas pu aller au bout. */
   unfinished: boolean;
+  /** Des envois déposés d'ici n'y étaient plus. */
+  lost: boolean;
+  /** Des envois annoncés par un autre ne se lisent pas, ou ne font pas avancer. */
+  missing: boolean;
+  /** À dire, sans que rien ait été empêché. */
+  notice: Problem | null;
 }
 type Problem = { kind: TeamProblemKind; message: string };
 /** Même certificat : même serveur, même données. Sans empreinte (`--sans-tls`), rien ne le prouve. */
@@ -75,6 +87,18 @@ const STUCK: Problem = {
   kind: 'damaged',
   message: 'L’endroit où l’équipe échange a perdu des envois que cet ordinateur ne peut plus remettre. Demandez à la personne qui le gère de remettre une sauvegarde.',
 };
+const WAITING: Problem = {
+  kind: 'other',
+  message: 'Des changements reçus attendent depuis un moment un envoi qui n’arrive pas. Si cela dure, prévenez un administrateur de l’équipe.',
+};
+const LOST: Problem = {
+  kind: 'damaged',
+  message: 'Ce que cet ordinateur envoie disparaît de l’endroit où l’équipe échange. Demandez à la personne qui le gère de vérifier qui peut y écrire.',
+};
+/** Passages de suite avant de tenir une attente pour anormale. */
+const STALLED_PASSES = 3;
+/** Autant de pertes en `lostMs` se disent ; une seule, comme après une sauvegarde remise, jamais. */
+const LOST_LIMIT = 3;
 const BROKEN: Problem = { kind: 'other', message: 'Les échanges de l’équipe se sont arrêtés sur une erreur. Project OS réessaiera.' };
 
 const anyTransport: TransportMaker = (session, place, who) => transportTo(session, place, who, who.door);
@@ -96,6 +120,9 @@ export class TeamExchange {
   private unfinished = 0;
   /** Lots restés à envoyer après le dernier passage entier. */
   private left = 0;
+  /** Passages entiers de suite qui ont laissé des lots en attente, et depuis quand ; moments où des envois d'ici avaient disparu. */
+  private waited = { passes: 0, since: 0 };
+  private losses: number[] = [];
   private signs = new Map<string, string>();
   private signsAt = 0;
   private pass: Promise<void> | null = null;
@@ -155,6 +182,8 @@ export class TeamExchange {
     this.signs = new Map();
     this.who = this.place = this.heard = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = this.held = null;
     this.failures = this.unfinished = this.left = this.noted = this.signsAt = 0;
+    this.losses = [];
+    this.waited = { passes: 0, since: 0 };
   }
 
   dispose(): void {
@@ -307,7 +336,7 @@ export class TeamExchange {
     if (transport === null || who === null) return Promise.resolve();
     this.pass ??= inBackground(async () => {
       const { signal } = this.stopped;
-      let done: PassEnd = { problem: null, unfinished: true };
+      let done: PassEnd = { problem: null, unfinished: true, lost: false, missing: false, notice: null };
       let whole = true;
       this.again = false;
       try {
@@ -315,7 +344,7 @@ export class TeamExchange {
         await this.readSigns(transport, signal);
       } catch (e) {
         whole = false;
-        done = { problem: problemOf(e), unfinished: true };
+        done = { ...done, problem: problemOf(e), unfinished: true };
         if (done.problem === BROKEN && !signal.aborted && !this.s.isClosed) console.error('[team] échange', e);
       }
       // Arrêté ou repris ailleurs entre-temps : l'état n'est plus le sien.
@@ -325,13 +354,24 @@ export class TeamExchange {
       this.unfinished = done.unfinished ? this.unfinished + 1 : 0;
       this.left = whole ? this.toSend() : 0;
       if (done.problem === null) {
-        this.problem = null;
         this.lastOkAt = this.heard = this.s.now();
         this.note(false);
+        const slow = this.stalled(who, done) ?? done.notice;
+        if (slow === null) this.problem = null;
+        else this.fail(slow);
       } else this.fail(done.problem);
       this.planNext(whole);
     });
     return this.pass;
+  }
+
+  /** Tout s'est échangé, et pourtant rien n'avance : le dire, sans arrêter les échanges. */
+  private stalled({ ledger }: ExchangeIdentity, { lost, missing }: PassEnd): Problem | null {
+    const now = Date.now();
+    this.losses = [...this.losses, ...(lost ? [now] : [])].filter((at) => now - at < EXCHANGE_TIMES.lostMs).slice(-LOST_LIMIT);
+    this.waited = ledger.counts().waiting === 0 && !missing ? { passes: 0, since: 0 } : { passes: this.waited.passes + 1, since: this.waited.since || now };
+    if (this.losses.length >= LOST_LIMIT && (lost || now - this.losses.at(-1)! < EXCHANGE_TIMES.lostSaidMs)) return LOST;
+    return this.waited.passes >= STALLED_PASSES && now - this.waited.since >= EXCHANGE_TIMES.stalledMs ? WAITING : null;
   }
 
   /** Panne : de plus en plus tard. Lecture ou portée restée en suspens : de même, mais plus tôt. Sinon, un passage de temps en temps, quoi qu'il arrive. */
@@ -377,6 +417,10 @@ class Pass {
   private readonly ledger: TeamLedger;
   private problem: Problem | null = null;
   private unfinished = false;
+  /** Dernier lot écrit ici, par portée. */
+  private made = new Map<string, number>();
+  private lost = false;
+  private missing = false;
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -394,7 +438,8 @@ class Pass {
     const heads = (await transport.heads(signal)).sort((a, b) => rank(a.scope) - rank(b.scope));
     const stuck = await this.settleOwn(heads.filter((h) => h.deviceId === this.who.deviceId));
     for (const head of heads) if (head.deviceId !== this.who.deviceId) await this.take(head);
-    await ledger.prepare?.(transport, signal, local);
+    // Le contenu d'un seul lot ne se dépose pas : ce lot attend, les autres portées passent.
+    await this.unlessOneFile(async () => ledger.prepare?.(transport, signal, local));
     await this.deposit(stuck);
     const received = await local(() => ledger.received());
     const text = JSON.stringify(received);
@@ -402,15 +447,20 @@ class Pass {
       await transport.acknowledge(received, signal);
       say({ text, at: Date.now() });
     }
+    // Le fichier d'un seul ordinateur : les lots, eux, sont passés.
+    await this.unlessOneFile(async () => ledger.tend?.(transport, signal, local));
+    const notice = transport instanceof FolderTransport ? transport.notice() : null;
+    return { lost: this.lost, missing: this.missing, notice: notice && problemOf(notice), problem: this.problem, unfinished: this.unfinished || stuck.size > 0 };
+  }
+
+  private async unlessOneFile(work: () => Promise<void>): Promise<void> {
     try {
-      await ledger.tend?.(transport, signal, local);
+      await work();
     } catch (e) {
-      // Le fichier d'un seul ordinateur : les lots, eux, sont passés.
       if (!isOneDevice(e)) throw e;
       this.unfinished = true;
       this.problem ??= problemOf(e);
     }
-    return { problem: this.problem, unfinished: this.unfinished || stuck.size > 0 };
   }
 
   private readonly local: InBase = async (fn) => {
@@ -426,12 +476,17 @@ class Pass {
     try {
       for (let before = 0; ; ) {
         const from = await this.local(() => this.ledger.next(head));
-        if (from === null || from > seq || from <= before) return;
-        if (from < head.first) return await this.local(() => this.ledger.needsSnapshot(head));
+        if (from === null || from > seq) return;
+        if (from <= before) {
+          this.stall(deviceId);
+          return;
+        }
+        if (from < head.first) return await this.gap(head);
         const envelopes = await this.transport.read({ scope, deviceId, from, to: seq }, this.signal);
         // Annoncés mais pas encore visibles : au passage suivant.
         if (envelopes.length === 0) {
           this.unfinished = true;
+          this.stall(deviceId);
           return;
         }
         await this.local(() => this.ledger.receive(scope, deviceId, from, envelopes));
@@ -439,7 +494,7 @@ class Pass {
       }
     } catch (e) {
       const reason = e instanceof TeamTransportError ? e.reason : null;
-      if (reason === 'retired') await this.local(() => this.ledger.needsSnapshot(head));
+      if (reason === 'retired') await this.gap(head);
       else if (reason === 'damaged' || isOneDevice(e)) {
         this.unfinished = true;
         this.problem ??= problemOf(e);
@@ -447,16 +502,30 @@ class Pass {
     }
   }
 
+  /** Il manque des lots avant ceux qui sont là : un instantané les remplace ; d'ici là, cet ordinateur attend. */
+  private gap(head: TeamHead): Promise<void> {
+    this.stall(head.deviceId);
+    return this.local(() => this.ledger.needsSnapshot(head));
+  }
+  /** Rien n'avance chez cet ordinateur. Celui qui n'est pas de l'équipe ne compte pas : n'importe qui peut poser une fiche. */
+  private stall(deviceId: string): void {
+    if (this.who.door === undefined || this.who.door.signKeyOf(deviceId) !== null) this.missing = true;
+  }
+
   /** Ce que le transport a de cet ordinateur est-il ce qu'il a déposé ? Rend les portées où rien ne doit être déposé pendant ce passage. */
   private async settleOwn(heads: readonly TeamHead[]): Promise<Set<string>> {
     const stuck = new Set<string>();
     const own = await this.local(() => this.ledger.own());
+    this.made = new Map(Object.entries(own).map(([scope, { made }]) => [scope, made]));
     const there = new Map(heads.map((h) => [h.scope, h]));
     // Une portée que le transport connaît et pas la base : base restaurée d'avant elle.
     for (const scope of new Set([...Object.keys(own), ...there.keys()])) {
       const mine = own[scope] ?? { made: 0, deposited: 0, sha256: null };
       const head = there.get(scope);
-      if ((head?.seq ?? 0) < mine.deposited) await this.local(() => this.ledger.rewind(scope, head?.seq ?? 0));
+      if ((head?.seq ?? 0) < mine.deposited) {
+        this.lost = true;
+        await this.local(() => this.ledger.rewind(scope, head?.seq ?? 0));
+      }
       else if (head !== undefined && head.seq > mine.made) await this.compare(scope, Math.max(head.first, mine.made + 1), head.seq, stuck);
       else if (head !== undefined && head.seq === mine.deposited && head.sha256 !== mine.sha256) await this.compare(scope, head.seq, head.seq, stuck);
     }
@@ -493,12 +562,22 @@ class Pass {
         try {
           await this.transport.append(scope, from, envelopes, this.signal);
         } catch (e) {
+          if (isOneDevice(e)) {
+            stuck.add(scope);
+            this.problem ??= problemOf(e);
+            continue;
+          }
           if (!(e instanceof TeamTransportError) || e.reason === 'away') throw e;
           // `retired` : il manque des lots avant ceux qu'on propose, ou l'on repart de trop loin ; `last` dit d'où reprendre.
           if ((e.reason === 'gap' || e.reason === 'retired') && !rewound.has(scope)) {
             rewound.add(scope);
             tried.delete(scope);
-            await this.local(() => this.ledger.rewind(scope, e.last ?? 0));
+            const last = e.last ?? 0;
+            // Plus loin que ce qui a été écrit ici : le dossier ment, et rien ne doit passer pour envoyé.
+            if (last > Math.max(this.made.get(scope) ?? 0, from - 1)) {
+              stuck.add(scope);
+              this.problem ??= STUCK;
+            } else await this.local(() => this.ledger.rewind(scope, last));
           } else if (e.reason === 'taken') await this.compare(scope, from, from + envelopes.length - 1, stuck);
           else {
             stuck.add(scope);

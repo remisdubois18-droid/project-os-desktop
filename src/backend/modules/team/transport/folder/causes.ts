@@ -18,7 +18,8 @@ export const TEAM_FOLDER_CAUSES = {
   otherTeam: 'Ce dossier sert déjà à une autre équipe. Choisissez-en un autre.',
   markerNewer: 'Ce dossier d’équipe vient d’une version plus récente de Project OS. Mettez Project OS à jour pour l’utiliser.',
   markerDamaged: 'La fiche du dossier d’équipe est illisible. Demandez à la personne qui gère le dossier de la remettre depuis une sauvegarde.',
-  notAFolder: `Dans le dossier de l’équipe, un fichier ou un lien occupe la place d’un dossier de « ${TEAM_DIR} ». Demandez à la personne qui gère le dossier de le retirer.`,
+  notAFolder: `Dans le dossier de l’équipe, un fichier, un dossier ou un lien n’est pas à sa place dans « ${TEAM_DIR} ». Demandez à la personne qui gère le dossier de le retirer.`,
+  crowded: 'Le dossier de l’équipe contient trop de dossiers d’ordinateurs : certains ne sont plus lus. Demandez à la personne qui gère le dossier de retirer ceux qui sont de trop.',
   inWorkspace: 'Ce dossier est dans un Espace de travail. Choisissez un dossier que toute l’équipe peut ouvrir.',
 } as const;
 export type TeamFolderCause = keyof typeof TEAM_FOLDER_CAUSES;
@@ -53,6 +54,6 @@ export const isOneDevice = (e: unknown): boolean => e instanceof TeamFolderAway 
 
 const KINDS: Record<TeamFolderCause, TeamProblemKind> = {
   noWrite: 'readOnly', full: 'full', location: 'unreachable', noAnswer: 'unreachable', notChecked: 'unreachable', noAccess: 'unreachable', busy: 'other',
-  gone: 'unreachable', noTeam: 'unreachable', otherTeam: 'otherTeam', markerNewer: 'needsUpdate', markerDamaged: 'damaged', notAFolder: 'damaged', inWorkspace: 'other',
+  gone: 'unreachable', noTeam: 'unreachable', otherTeam: 'otherTeam', markerNewer: 'needsUpdate', markerDamaged: 'damaged', notAFolder: 'damaged', crowded: 'damaged', inWorkspace: 'other',
 };
 export const folderProblem = (why: TeamFolderCause): { kind: TeamProblemKind; message: string } => ({ kind: KINDS[why], message: TEAM_FOLDER_CAUSES[why] });
