@@ -1,18 +1,21 @@
 /**
- * Rubrique « Toutes les tâches » du Portefeuille (D-614) : les tâches de tous les projets actifs sur un même Kanban, rangées par leur vrai
- * statut. La fiche s'ouvre dans son projet et se referme ici. Les filtres restent en place tant que l'application est ouverte.
+ * Rubrique « Toutes les tâches » du Portefeuille (D-614 à D-616) : le travail de tous les projets actifs en Kanban, en calendrier et en planning.
+ * La fiche s'ouvre dans son projet et se referme ici. L'affichage et les filtres restent en place tant que l'application est ouverte.
  */
-import { useMemo, useState } from 'react';
-import { dueMatches, type DueFilter } from '../../../core/domain/all-tasks';
+import { useMemo, useState, type ReactNode } from 'react';
+import { dueMatches, type CommonView, type DueFilter } from '../../../core/domain/all-tasks';
 import { toIsoDate } from '../../../core/domain/dates';
 import { projectPrefix } from '../../../core/domain/qualified-ref';
 import { searchFold } from '../../../core/domain/search-text';
 import { plural } from '../../components/text';
-import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
+import '../projects/gantt/gantt-switch.css';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
 import { AllTasksBoard } from './AllTasksBoard';
-import { useAllTasks, type ProjectTasks } from './data';
+import { AllTasksCalendar } from './AllTasksCalendar';
+import { AllTasksTimeline } from './AllTasksTimeline';
+import { forView, useAllTasks, type ProjectTasks } from './data';
 
 interface Filters {
   project: string;
@@ -23,7 +26,25 @@ interface Filters {
 }
 const NO_FILTER: Filters = { project: '', person: '', due: 'all', text: '', byProject: false };
 const NOBODY = '\u0000';
+const VIEWS: readonly { key: CommonView; label: string; lead: string }[] = [
+  { key: 'kanban', label: 'Kanban', lead: 'Les tâches de tous vos projets actifs. Déplacer une carte change son statut dans son projet.' },
+  { key: 'calendar', label: 'Calendrier', lead: 'Les dates de tous vos projets actifs. Déplacer un élément change sa date dans son projet.' },
+  { key: 'timeline', label: 'Planning', lead: 'Les périodes de tous vos projets actifs, projet par projet.' },
+];
 let remembered: Filters = NO_FILTER;
+let rememberedView: CommonView = 'kanban';
+
+/** Ce que reçoit chaque affichage. */
+export interface CommonViewProps {
+  /** Projets et éléments que les filtres gardent ; un projet sans rien à montrer n'y est pas. */
+  projects: readonly ProjectTasks[];
+  /** Tous les projets lus, avec les éléments de cet affichage. */
+  everyProject: readonly ProjectTasks[];
+  today: string;
+  /** Ligne d'outils : les filtres communs, puis les réglages propres à l'affichage. */
+  tools: (own?: ReactNode) => ReactNode;
+  onOpen: (projectId: string, itemId: string) => void;
+}
 
 function filtered(projects: readonly ProjectTasks[], f: Filters, today: string): ProjectTasks[] {
   const words = searchFold(f.text).split(/\s+/).filter(Boolean);
@@ -44,12 +65,14 @@ export function AllTasksPage() {
   const { navigate } = useNavigation();
   const q = useAllTasks();
   const [filters, setFilters] = useState(remembered);
+  const [view, setView] = useState(rememberedView);
   const change = (next: Partial<Filters>) => {
     remembered = { ...filters, ...next };
     setFilters(remembered);
   };
-  const all = q.data?.projects;
+  const read = q.data?.projects;
   const today = toIsoDate(new Date());
+  const all = useMemo(() => read && forView(read, view), [read, view]);
   const shown = useMemo(() => filtered(all ?? [], filters, today), [all, filters, today]);
   const people = useMemo(() => [...new Set((all ?? []).flatMap((p) => p.tasks.flatMap((t) => (t.person ? [t.person] : []))))].sort((a, b) => a.localeCompare(b, 'fr')), [all]);
   const total = (all ?? []).reduce((n, p) => n + p.tasks.length, 0);
@@ -58,13 +81,72 @@ export function AllTasksPage() {
   const lostProject = filters.project !== '' && all !== undefined && !all.some((p) => p.project.id === filters.project);
   const lostPerson = filters.person !== '' && filters.person !== NOBODY && !people.includes(filters.person);
   const active = filters.project !== '' || filters.person !== '' || filters.due !== 'all' || filters.text.trim() !== '';
+  const counted = (n: number) => (view === 'kanban' ? plural(n, 'tâche', 'tâches') : plural(n, 'élément', 'éléments'));
+
+  // Chaque filtre dit ce qu'il filtre par son premier choix : tous tiennent sur une ligne, sans titre au-dessus.
+  const tools = (own?: ReactNode) => (
+    <div className="all-tasks-filters" role="group" aria-label="Filtrer les tâches">
+      <select aria-label="Projet" value={filters.project} onChange={(e) => change({ project: e.target.value })}>
+        <option value="">Tous les projets</option>
+        {lostProject && <option value={filters.project}>Projet absent de cette page</option>}
+        {(all ?? []).map((p) => (
+          <option key={p.project.id} value={p.project.id}>
+            {p.project.name}
+          </option>
+        ))}
+      </select>
+      <select aria-label="Responsable" value={filters.person} onChange={(e) => change({ person: e.target.value })}>
+        <option value="">Tout le monde</option>
+        <option value={NOBODY}>Sans responsable</option>
+        {lostPerson && <option value={filters.person}>{filters.person}</option>}
+        {people.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+      <select aria-label="Échéance" value={filters.due} onChange={(e) => change({ due: e.target.value as DueFilter })}>
+        <option value="all">Toutes les échéances</option>
+        <option value="late">En retard</option>
+        <option value="week">Dans les 7 jours</option>
+        <option value="none">Sans échéance</option>
+      </select>
+      <input type="search" aria-label="Rechercher" placeholder="Rechercher" value={filters.text} onChange={(e) => change({ text: e.target.value })} />
+      {active && (
+        <Button variant="ghost" size="sm" onClick={() => change({ ...NO_FILTER, byProject: filters.byProject })}>
+          Tout montrer
+        </Button>
+      )}
+      <span className="muted small" role="status" data-testid="all-tasks-count">
+        {active ? `${count} sur ${counted(total)}` : counted(total)}
+      </span>
+      {own && <div className="all-tasks-own">{own}</div>}
+    </div>
+  );
+  const props: CommonViewProps = { projects: shown, everyProject: all ?? [], today, tools, onOpen: (projectId, itemId) => navigate({ kind: 'project', projectId, itemId, returnTo: 'all-tasks' }) };
 
   return (
     <div className="page all-tasks">
       <header className="page-header">
         <div>
           <h1>Toutes les tâches</h1>
-          <p className="muted">Les tâches de tous vos projets actifs. Déplacer une carte change son statut dans son projet.</p>
+          <p className="muted">{VIEWS.find((v) => v.key === view)!.lead}</p>
+        </div>
+        <div className="gantt-switch" role="radiogroup" aria-label="Affichage des tâches">
+          {VIEWS.map((v) => (
+            <label key={v.key} className={`gantt-switch-option${v.key === view ? ' is-checked' : ''}`}>
+              <input
+                type="radio"
+                name="all-tasks-view"
+                checked={v.key === view}
+                onChange={() => {
+                  rememberedView = v.key;
+                  setView(v.key);
+                }}
+              />
+              <span>{v.label}</span>
+            </label>
+          ))}
         </div>
       </header>
       <ErrorBanner error={q.error} />
@@ -75,59 +157,9 @@ export function AllTasksPage() {
         </p>
       )}
       {all && total === 0 && !q.error && <EmptyState title="Aucune tâche">{all.length === 0 ? 'Vous n’avez pas de projet actif.' : 'Vos projets actifs n’ont pas encore de tâche.'}</EmptyState>}
-      {all && total > 0 && (
-        <>
-          <div className="all-tasks-filters" role="group" aria-label="Filtrer les tâches">
-            <FormField label="Projet" htmlFor="all-tasks-project">
-              <select id="all-tasks-project" value={filters.project} onChange={(e) => change({ project: e.target.value })}>
-                <option value="">Tous les projets</option>
-                {lostProject && <option value={filters.project}>Projet absent de cette page</option>}
-                {all.map((p) => (
-                  <option key={p.project.id} value={p.project.id}>
-                    {p.project.name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField label="Responsable" htmlFor="all-tasks-person">
-              <select id="all-tasks-person" value={filters.person} onChange={(e) => change({ person: e.target.value })}>
-                <option value="">Tout le monde</option>
-                <option value={NOBODY}>Sans responsable</option>
-                {lostPerson && <option value={filters.person}>{filters.person}</option>}
-                {people.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField label="Échéance" htmlFor="all-tasks-due">
-              <select id="all-tasks-due" value={filters.due} onChange={(e) => change({ due: e.target.value as DueFilter })}>
-                <option value="all">Toutes</option>
-                <option value="late">En retard</option>
-                <option value="week">Dans les 7 jours</option>
-                <option value="none">Sans échéance</option>
-              </select>
-            </FormField>
-            <FormField label="Rechercher" htmlFor="all-tasks-text">
-              <input id="all-tasks-text" type="search" value={filters.text} onChange={(e) => change({ text: e.target.value })} />
-            </FormField>
-            <label className="check">
-              <input type="checkbox" checked={filters.byProject} onChange={(e) => change({ byProject: e.target.checked })} />
-              Ranger par projet
-            </label>
-            {active && (
-              <Button variant="ghost" onClick={() => change({ ...NO_FILTER, byProject: filters.byProject })}>
-                Tout montrer
-              </Button>
-            )}
-            <span className="muted small" role="status" data-testid="all-tasks-count">
-              {active ? `${count} sur ${plural(total, 'tâche', 'tâches')}` : plural(total, 'tâche', 'tâches')}
-            </span>
-          </div>
-          <AllTasksBoard projects={shown} everyProject={all} byProject={filters.byProject} today={today} onOpen={(projectId, itemId) => navigate({ kind: 'project', projectId, itemId, returnTo: 'all-tasks' })} />
-        </>
-      )}
+      {all && total > 0 && view === 'kanban' && <AllTasksBoard {...props} byProject={filters.byProject} onByProject={(byProject) => change({ byProject })} />}
+      {all && total > 0 && view === 'calendar' && <AllTasksCalendar {...props} />}
+      {all && total > 0 && view === 'timeline' && <AllTasksTimeline {...props} />}
       <StatusRepeatWatcher defOf={(id) => all?.find((p) => p.project.id === id)?.def ?? null} />
     </div>
   );

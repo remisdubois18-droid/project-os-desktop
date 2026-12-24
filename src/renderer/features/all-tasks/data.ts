@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import type { Item, ProjectSummary } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { columnOfTask, taskDue, taskPerson, tasksOf, type CommonColumn } from '../../../core/domain/all-tasks';
+import { columnOfTask, taskDue, taskPerson, tasksOf, typesShown, type CommonColumn, type CommonView } from '../../../core/domain/all-tasks';
 import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { computeCockpit } from '../../../core/domain/cockpit';
@@ -30,7 +30,18 @@ export interface Task {
 export interface ProjectTasks {
   project: ProjectSummary;
   def: MethodDefinition;
+  /** Éléments montrés par l'un des trois affichages, puis par le seul affichage ouvert (`forView`). */
   tasks: Task[];
+  /** Tous les éléments du projet : une date déplacée regarde aussi les suivantes. */
+  items: Item[];
+}
+
+/** Ce que montre un affichage : les seuls types qu'il connaît dans chaque projet. */
+export function forView(projects: readonly ProjectTasks[], view: CommonView): ProjectTasks[] {
+  return projects.map((p) => {
+    const types = typesShown(p.def, view);
+    return { ...p, tasks: p.tasks.filter((t) => types.has(t.item.typeKey)) };
+  });
 }
 
 export interface AllTasks {
@@ -44,7 +55,8 @@ async function readProject(projectId: string): Promise<Omit<ProjectTasks, 'proje
   const def = withProjectBoards(detail.method.definition, detail.boards);
   const today = toIsoDate(new Date());
   const archive = def.views.some((v) => v.kind === 'kanban') ? await call('board.getArchive', { projectId }) : null;
-  const kept = tasksOf(def, items, archive ? hiddenIds(archive.cards, archive.columns) : new Set());
+  const kept = tasksOf(def, items, archive ? hiddenIds(archive.cards, archive.columns) : new Set(), new Set([...typesShown(def, 'calendar'), ...typesShown(def, 'timeline')]));
+  const actions = typesShown(def, 'kanban');
   const boxed = kept.some((i) => cardHasDoneBox(def, i.typeKey));
   const doneIds = new Set(boxed ? (await call('board.getDone', { projectId })).done.map((r) => r.itemId) : []);
   const late = new Set(computeCockpit(def, items, today).overdue.map((e) => e.id));
@@ -58,12 +70,12 @@ async function readProject(projectId: string): Promise<Omit<ProjectTasks, 'proje
         column,
         person: taskPerson(def, item),
         due,
-        late: late.has(item.id) || (column === 'none' && due !== null && due < today),
+        late: late.has(item.id) || (column === 'none' && actions.has(item.typeKey) && due !== null && due < today),
         blocked: column === 'blocked' ? (findState(findWorkflow(def, item.typeKey), item.state)?.label ?? null) : null,
       },
     ];
   });
-  return { def, tasks };
+  return { def, tasks, items };
 }
 
 export function useAllTasks(): QueryState<AllTasks> {

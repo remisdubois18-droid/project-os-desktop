@@ -7,6 +7,7 @@ import { projectPrefix, qualifiedRef } from '../../../core/domain/qualified-ref'
 import { MoreButton } from '../../components/slices';
 import { Button, EmptyState, Modal } from '../../components/ui';
 import { KanbanCard } from '../projects/views/KanbanCard';
+import type { CommonViewProps } from './AllTasksPage';
 import type { ProjectTasks, Task } from './data';
 import { ProjectMover, type MoveTask } from './ProjectMover';
 
@@ -28,16 +29,7 @@ interface CardHandlers {
   ask: (card: Card) => void;
 }
 
-export interface AllTasksBoardProps {
-  projects: readonly ProjectTasks[];
-  /** Tous les projets lus : une fenêtre ouverte reste là même si un filtre cache la carte. */
-  everyProject: readonly ProjectTasks[];
-  byProject: boolean;
-  today: string;
-  onOpen: (projectId: string, itemId: string) => void;
-}
-
-export function AllTasksBoard({ projects, everyProject, byProject, today, onOpen }: AllTasksBoardProps) {
+export function AllTasksBoard({ projects, everyProject, byProject, onByProject, today, tools, onOpen }: CommonViewProps & { byProject: boolean; onByProject: (on: boolean) => void }) {
   const movers = useRef(new Map<string, MoveTask>());
   const register = useCallback((id: string, move: MoveTask | null) => void (move ? movers.current.set(id, move) : movers.current.delete(id)), []);
   const [drag, setDrag] = useState<Card | null>(null);
@@ -97,6 +89,12 @@ export function AllTasksBoard({ projects, everyProject, byProject, today, onOpen
 
   return (
     <div ref={board} data-testid="all-tasks-board">
+      {tools(
+        <label className="check">
+          <input type="checkbox" checked={byProject} onChange={(e) => onByProject(e.target.checked)} />
+          Ranger par projet
+        </label>,
+      )}
       {projects.length === 0 && <EmptyState title="Aucune tâche avec ces filtres">« Tout montrer » les retire.</EmptyState>}
       {groups.map((g, i) => {
         if (projects.length === 0) return null;

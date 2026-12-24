@@ -1,5 +1,5 @@
 /**
- * Toutes les tâches de tous les projets (D-614) : colonnes communes du Kanban, passage d'une carte, filtres. Fonctions pures.
+ * Toutes les tâches de tous les projets (D-614 à D-616) : éléments montrés, colonnes communes du Kanban, passage d'une carte, filtres. Fonctions pures.
  *
  * - Une tâche est un élément d'un type de trait « action ». Les exigences, risques, incidents… gardent leurs propres tableaux.
  * - La colonne se lit sur le vrai statut : annulé (hors du tableau), terminé, puis bloqué, en cours, à faire. Une carte sans statuts (tableau libre)
@@ -28,9 +28,17 @@ export function columnOfTask(def: MethodDefinition, item: Pick<Item, 'typeKey' |
   return columnOfState(def, item.typeKey, item.state);
 }
 
-/** Tâches d'un projet : types « action », hors corbeille et hors cartes archivées. */
-export function tasksOf(def: MethodDefinition, items: readonly Item[], archived: ReadonlySet<string>): Item[] {
-  const types = new Set(typesWithTrait(def, 'action').map((t) => t.key));
+export type CommonView = 'kanban' | 'calendar' | 'timeline';
+
+/** Types montrés par un affichage commun. Kanban : les tâches. Calendrier et planning : ce que montrent ceux du projet, plus ses tâches et ses jalons. */
+export function typesShown(def: MethodDefinition, view: CommonView): ReadonlySet<string> {
+  const tasks = typesWithTrait(def, 'action').map((t) => t.key);
+  if (view === 'kanban') return new Set(tasks);
+  return new Set([...def.views.flatMap((v) => (v.kind === view ? v.typeKeys : [])), ...tasks, ...typesWithTrait(def, 'milestone').map((t) => t.key)]);
+}
+
+/** Éléments d'un projet de ces types (les tâches par défaut), hors corbeille et hors cartes archivées. */
+export function tasksOf(def: MethodDefinition, items: readonly Item[], archived: ReadonlySet<string>, types: ReadonlySet<string> = typesShown(def, 'kanban')): Item[] {
   return items.filter((i) => types.has(i.typeKey) && !i.deletedAt && !archived.has(i.id));
 }
 
