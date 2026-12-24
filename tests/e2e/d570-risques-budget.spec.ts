@@ -20,11 +20,9 @@ const jour = (n: number): string => {
 
 async function capture(page: Page, nom: string) {
   if (!DOSSIER) return;
-  await page.waitForTimeout(400);
   for (const [theme, suffixe] of [['dark', 'sombre'], ['light', 'clair']] as const) {
     await page.evaluate(`document.documentElement.setAttribute('data-theme', '${theme}')`);
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: join(DOSSIER, `${nom}-${suffixe}.png`) });
+    await page.screenshot({ path: join(DOSSIER, `${nom}-${suffixe}.png`), animations: 'disabled' });
   }
 }
 
