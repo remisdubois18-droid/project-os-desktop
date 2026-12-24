@@ -3,16 +3,22 @@
  * personne ne l'a repris. Les temps passés restent à son nom.
  */
 import { useId, useState, type FormEvent } from 'react';
-import type { LeftoverWork } from '../../../core/contracts/api/resources';
-import { call, toApiError, type ApiError } from '../../api/client';
-import { useQuery } from '../../api/hooks';
-import { useLockGuard } from '../../components/leave-guard';
-import { useToast } from '../../components/toast';
-import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { leftoverText } from './resources-messages';
-import './resources.css';
+import type { LeftoverWork } from '../../core/contracts/api/resources';
+import { plural } from '../../core/domain/text';
+import { call, toApiError, type ApiError } from '../api/client';
+import { useQuery } from '../api/hooks';
+import { useLockGuard } from './leave-guard';
+import { useToast } from './toast';
+import { Button, ErrorBanner, FormField, Modal } from './ui';
+import './take-over.css';
 
 type ProjectRef = { id: string; name: string };
+
+/** D-278 : ce qui attend une reprise, dit sans jugement sur la personne. */
+export function leftoverText(w: LeftoverWork): string {
+  const parts = [w.items > 0 ? plural(w.items, 'élément ouvert', 'éléments ouverts') : '', w.assignments > 0 ? plural(w.assignments, 'affectation', 'affectations') : ''].filter(Boolean);
+  return `${w.name} n’a pas accès à ce projet et y garde du travail prévu : ${parts.join(' et ')}.`;
+}
 
 function TakeOverDialog({ project, work, without, onClose, onDone }: { project: ProjectRef; work: LeftoverWork; without: readonly string[]; onClose: () => void; onDone: () => void }) {
   const id = useId();
@@ -84,7 +90,7 @@ export function TakeOverNotice({ project, writable, reread }: { project: Project
   const work = q.data ?? [];
   if (work.length === 0) return null;
   return (
-    <div className="resources-leftovers" role="note" data-resources="reprise">
+    <div className="take-over" role="note" data-resources="reprise">
       {work.map((w) => (
         <p key={w.personId}>
           <span>{leftoverText(w)}</span>

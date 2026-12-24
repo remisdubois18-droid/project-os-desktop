@@ -2,8 +2,8 @@
  * Module backend « people » — responsable : chantier RES-PERS (liste des personnes de l'espace ; UC-18, UC-16, UC-20, UC-36).
  * Migrations : identifiants `people.NNNN_nom`. Méthodes d'API : `people.*` (contrat : src/core/contracts/api/people.ts).
  *
- * **Propre au poste** (fiche RES-PERS) : les tables (dont `people_distinct`, refus mémorisés de RES-PERS2) ne sont pas dans le fichier
- * d'un projet ; aucun événement. L'historique du lien personne-compte est retiré avec le mode équipe (`people.0004_drop_account_links`, D-313).
+ * **Hors du fichier d'un projet** (fiche RES-PERS), sans événement ; `people_distinct` (refus de RES-PERS2) reste sur le poste. Dans une
+ * équipe, les fiches des membres et des personnes citées dans un projet partagé s'échangent (D-539). L'historique du lien personne-compte est retiré avec le mode équipe (`people.0004_drop_account_links`, D-313).
  */
 import type { PeopleApi } from '../../../core/contracts/api';
 import { BACKUP_PORT, type BackupPort } from '../../../core/backup/port';

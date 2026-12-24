@@ -1,5 +1,5 @@
 /**
- * Service des temps passés (BAO-4, UC-18). Tables propres au poste. La personne du poste saisit pour toute personne de la liste.
+ * Service des temps passés (BAO-4, UC-18). La personne du poste saisit pour toute personne de la liste.
  * Élément inconnu, supprimé ou d'un autre projet : le même refus (`UNKNOWN_ITEM`). Journal : une ligne par enregistrement, qui dit pour
  * qui, jamais le jour, la quantité ni la note. La note ne sort que par `week`. Aucune surveillance.
  */
