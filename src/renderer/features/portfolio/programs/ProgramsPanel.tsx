@@ -65,19 +65,19 @@ function DirectionTotals({ rows }: { rows: readonly PortfolioProjectRow[] }) {
 
 function ClassifyRow({ row, programs, run, busy }: { row: PortfolioProjectRow; programs: PortfolioProgram[]; run: (fn: () => Promise<unknown>) => Promise<boolean>; busy: boolean }) {
   const open = useOpenProject();
-  const [direction, setDirection] = useState(row.direction ?? '');
-  // Saisie en cours : enregistrée en quittant le champ, gardée si l'application se ferme avant.
-  const [typing, setTyping] = useState(false);
+  // Saisie en cours : enregistrée en quittant le champ, gardée si l'application se ferme avant ; sinon, la direction enregistrée.
+  const [typed, setTyped] = useState<string | null>(null);
+  const direction = typed ?? row.direction ?? '';
   const [refused, setRefused] = useState(false);
   const save = (programId: string | null, dir: string) => run(() => call('portfolio.classifyProject', { projectId: row.projectId, programId, direction: dir.trim() || null }));
   const differs = direction.trim() !== (row.direction ?? '');
   const commit = async () => {
-    if (!differs) return setTyping(false);
+    if (!differs) return setTyped(null);
     // Refusée : le texte reste, et sortir de l'écran le demande.
-    if (await save(row.program?.id ?? null, direction)) setTyping(false);
+    if (await save(row.program?.id ?? null, direction)) setTyped(null);
     else setRefused(true);
   };
-  const leave = useCommitField({ pending: typing && differs, valid: !refused, commit });
+  const leave = useCommitField({ pending: typed !== null && differs, valid: !refused, commit });
   const choices = programs.filter((p) => p.archivedAt === null || p.id === row.program?.id);
   return (
     <tr data-classement={row.name}>
@@ -103,9 +103,8 @@ function ClassifyRow({ row, programs, run, busy }: { row: PortfolioProjectRow; p
           list="prog-directions"
           value={direction}
           onChange={(e) => {
-            setTyping(true);
             setRefused(false);
-            setDirection(e.target.value);
+            setTyped(e.target.value);
           }}
           onBlur={leave}
           onKeyDown={(e) => {
@@ -256,7 +255,7 @@ export function ProgramsPanel({ today }: { today: string }) {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <ClassifyRow key={`${r.projectId}|${r.program?.id ?? ''}|${r.direction ?? ''}`} row={r} programs={list} run={run} busy={busy} />
+                <ClassifyRow key={r.projectId} row={r} programs={list} run={run} busy={busy} />
               ))}
             </tbody>
           </table>

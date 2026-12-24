@@ -77,10 +77,9 @@ export function ReportsPage() {
   const create = (name: string, definition: ReportDefinition, edit: boolean) =>
     actions.run(async () => {
       await edits.settled();
-      const names = new Set(all.map((r) => r.name));
       const stem = name.slice(0, 114);
       let free = stem;
-      for (let n = 2; names.has(free); n += 1) free = `${stem} ${n}`;
+      for (let n = 2; nameTaken('Un rapport', free, all, null); n += 1) free = `${stem} ${n}`;
       const r = await call('portfolio.saveReport', { name: free, definition });
       choose(r.id);
       setCreating(false);
