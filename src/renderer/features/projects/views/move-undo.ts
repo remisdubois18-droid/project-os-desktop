@@ -3,6 +3,7 @@
  * seulement si la carte est encore telle que le geste l'a laissée : un changement fait depuis n'est jamais écrasé.
  */
 import type { Item } from '../../../../core/contracts/entities';
+import { jsonEqual } from '../../../../core/domain/canonical';
 import type { AxisChange } from '../../../../core/domain/board-axes';
 import type { Atomic, CallFn } from '../../../api/atomic';
 
@@ -54,7 +55,7 @@ export function untouchedSince(move: DoneMove, now: { item: Item; column: string
   if (!columns.includes(now.column)) return false;
   return move.changes.every(
     (c) =>
-      Object.entries(c.fields ?? {}).every(([k, v]) => (now.item.fields[k] ?? null) === (v ?? null)) &&
+      Object.entries(c.fields ?? {}).every(([k, v]) => jsonEqual(now.item.fields[k] ?? null, v ?? null)) &&
       (c.phase === undefined || now.item.phase === c.phase) &&
       (!c.attach || now.labelIds.includes(c.attach)) &&
       (!c.detach || !now.labelIds.includes(c.detach)),

@@ -7,6 +7,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { addDays, dayNumber } from './dates';
 import type { LabelRecord } from './labels';
 import { foldText } from './text';
+import { namesIn, PEOPLE_MAX } from './fields';
 
 /** `field:<clé>` : un champ à liste, une personne ou un oui/non de la méthode. */
 export type BoardAxis = 'person' | 'priority' | 'label' | 'due' | 'type' | 'phase' | `field:${string}`;
@@ -49,7 +50,7 @@ export interface AxisGroup {
 
 /** Ce qu'une carte doit recevoir pour entrer dans un groupe ; `null` : elle y est déjà. */
 export interface AxisChange {
-  fields?: Record<string, string | boolean | null>;
+  fields?: Record<string, string | boolean | string[] | null>;
   phase?: string | null;
   attach?: string;
   detach?: string;
@@ -71,7 +72,7 @@ const fieldOf = (type: ObjectTypeDef | undefined, axis: BoardAxis) => {
   return key === undefined ? undefined : type?.fields.find((f) => f.key === key);
 };
 
-const GROUPABLE = new Set(['enum', 'person', 'boolean']);
+const GROUPABLE = new Set(['enum', 'person', 'people', 'boolean']);
 
 /** Axes proposés pour ce tableau, les plus courants d'abord ; un axe qui ne ferait qu'un seul groupe n'est pas proposé. */
 export function axisChoices(ctx: Pick<AxisContext, 'def' | 'typeKeys' | 'labels'>): AxisChoice[] {
@@ -155,7 +156,10 @@ function dueOf(type: ObjectTypeDef | undefined, card: AxisCard): { key: string; 
   return null;
 }
 
-/** Groupes d'une carte : un seul, sauf pour les étiquettes (une carte est montrée sous chacune des siennes). */
+/** Vrai si une carte peut être dans plusieurs groupes de l'axe : étiquettes, et champ à plusieurs personnes (D-613). */
+export const manyGroups = (axis: BoardAxis | null, ctx: Pick<AxisContext, 'def' | 'typeKeys'>): boolean => axis === 'label' || (axis !== null && typesIn(ctx).some((t) => fieldOf(t, axis)?.type === 'people'));
+
+/** Groupes d'une carte : un seul, sauf pour les étiquettes et les personnes citées (une carte est montrée sous chacune). */
 export function groupKeysOf(axis: BoardAxis, card: AxisCard, ctx: AxisContext): string[] {
   if (axis === 'label') {
     const known = ctx.labelIdsOf(card.id).filter((id) => ctx.labels.some((l) => l.id === id));
@@ -172,6 +176,10 @@ export function groupKeysOf(axis: BoardAxis, card: AxisCard, ctx: AxisContext): 
   if (!field) return [NO_VALUE];
   const raw = card.fields[field.key];
   if (field.type === 'boolean') return [keyOf(raw === true ? 'true' : 'false')];
+  if (field.type === 'people') {
+    const names = [...new Set(namesIn(raw).map((n) => n.trim()))];
+    return names.length > 0 ? names.map(keyOf) : [NO_VALUE];
+  }
   const value = text(raw);
   if (value === null || (field.type === 'enum' && !(field.options ?? []).some((o) => o.key === value))) return [NO_VALUE];
   return [keyOf(value)];
@@ -213,7 +221,7 @@ export function axisGroups(axis: BoardAxis, ctx: AxisContext): AxisGroup[] {
 const refuse = (reason: string): AxisPlan => ({ ok: false, reason });
 
 /**
- * Ce qui change quand `card` passe du groupe `from` au groupe `to`. `from` ne sert qu'aux étiquettes : la carte perd celle du groupe quitté
+ * Ce qui change quand `card` passe du groupe `from` au groupe `to`. `from` sert aux étiquettes et aux personnes citées : la carte perd celle du groupe quitté
  * et garde les autres ; dans « Sans étiquette », elle doit les perdre toutes, ce qui se fait dans la fenêtre « Étiquettes ».
  */
 export function planAxisChange(axis: BoardAxis, card: AxisCard, from: string, to: string, ctx: AxisContext): AxisPlan {
@@ -242,6 +250,17 @@ export function planAxisChange(axis: BoardAxis, card: AxisCard, from: string, to
     }
     const date = dueDateFor(value as DueKey, ctx.today);
     return date === null ? refuse('Ce groupe ne correspond pas à une date précise : changez l’échéance dans la carte.') : { ok: true, change: { fields: { [field.key]: date } } };
+  }
+  if (field.type === 'people') {
+    // La personne du groupe quitté est échangée ; les autres restent, à leur place.
+    const names = namesIn(card.fields[field.key]);
+    if (value === null && names.length > 1) return refuse(`« ${field.label} » cite plusieurs personnes : retirez-les dans la fiche.`);
+    const left = from === NO_VALUE ? null : from.slice(1);
+    const next = [...new Set(names.flatMap((n) => (n.trim() === left ? (value === null ? [] : [value]) : [n])))];
+    if (value !== null && !next.some((n) => n.trim() === value)) next.push(value);
+    if (next.length > PEOPLE_MAX) return refuse(`« ${field.label} » cite déjà ${PEOPLE_MAX} personnes.`);
+    if (next.length === 0 && field.required) return refuse(`« ${field.label} » est obligatoire.`);
+    return { ok: true, change: { fields: { [field.key]: next.length > 0 ? next : null } } };
   }
   if (value === null) return field.required ? refuse(`« ${field.label} » est obligatoire.`) : { ok: true, change: { fields: { [field.key]: null } } };
   if (field.type === 'boolean') return { ok: true, change: { fields: { [field.key]: value === 'true' } } };
