@@ -39,7 +39,7 @@ const citingDevices = (db: Db, projectId: string): string[] =>
 
 /** Vrai : l'effacement de ce projet reste à dire aux autres administrateurs. */
 export const isErasureToTell = (db: Db, projectId: string): boolean =>
-  db.get("SELECT 1 AS x FROM team_purged WHERE scope = 'admins' AND id = ?", projectId) === undefined && citingDevices(db, projectId).length > 0;
+  db.get("SELECT 1 AS x FROM team_purged WHERE tbl = 'projects' AND scope = 'admins' AND id = ?", projectId) === undefined && citingDevices(db, projectId).length > 0;
 
 /** Une personne admise de nouveau est la même sous ses deux identités. */
 export function projectOwners(ops: readonly TeamActOp[], state: TeamState | null): ProjectOwners {
@@ -71,7 +71,7 @@ export function isWholeHere(db: Db, owners: ProjectOwners, projectId: string, me
 
 /** Projets dont cet ordinateur sait l'effacement : par leur propre portée, s'ils n'ont jamais été qu'à une personne, ou par `noteErasure`. */
 export function erasedProjects(db: Db, owners: () => ProjectOwners): string[] {
-  const known = db.all<{ id: string; noted: number }>("SELECT id, max(device_id = '') AS noted FROM team_purged WHERE scope LIKE 'project.' || id || '.%' OR (scope = 'team' AND device_id = '') GROUP BY id");
+  const known = db.all<{ id: string; noted: number }>("SELECT id, max(device_id = '') AS noted FROM team_purged WHERE tbl = 'projects' AND (scope LIKE 'project.' || id || '.%' OR (scope = 'team' AND device_id = '')) GROUP BY id");
   if (known.length === 0) return [];
   const { ofProject } = owners();
   return known.filter((r) => r.noted === 1 || ofProject(r.id).size === 1).map((r) => r.id);
@@ -79,7 +79,7 @@ export function erasedProjects(db: Db, owners: () => ProjectOwners): string[] {
 
 /** Garde de quoi dire cet effacement le jour où cette personne administrera de nouveau l'équipe : aucun lot ne le porte (ordinateur vide, numéro 0). */
 export const noteErasure = (db: Db, projectId: string): void =>
-  void db.run("INSERT OR IGNORE INTO team_purged (id, scope, device_id, seq, purge_id, stamp, target) VALUES (?1, 'team', '', 0, ?1, '', 1)", projectId);
+  void db.run("INSERT OR IGNORE INTO team_purged (tbl, id, scope, device_id, seq, purge_id, stamp, target) VALUES ('projects', ?1, 'team', '', 0, ?1, '', 1)", projectId);
 
 /** Ce qu'une écriture garde d'une ligne, sans ces projets : le ménage du registre dit alors la même chose que les tables. */
 export function cellsWithoutProjects(register: Register, table: string, key: readonly (string | number)[], cells: readonly TeamCell[], ids: ReadonlySet<string>): TeamCell[] {

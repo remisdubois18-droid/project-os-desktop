@@ -42,6 +42,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   // Lecture facultative : demandée par l'écran **et** utile à un encart affiché (un encart masqué n'est jamais lu).
   const wanted = new Set(plan.sections);
   const sections = new Set(p.sections.filter((s) => wanted.has(s)));
+  ctx.requireSession().items.requireWhole(p.projectId);
   const items = await ctx.app.call('items.list', { projectId: p.projectId });
   const progressShown = plan.cards.some((c) => c.kind === 'builtin' && c.key === 'avancement');
   // Éditions diffusées des points hors de la méthode retirées de l'avancement, comme à l'écran, si l'encart est repris (D-291).

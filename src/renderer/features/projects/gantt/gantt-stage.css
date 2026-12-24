@@ -19,6 +19,8 @@
   background: var(--surface);
   box-shadow: var(--shadow-pop);
 }
+/* Phrase lue depuis quelques secondes : effacée de l'écran, gardée pour les lecteurs d'écran. */
+.gantt-stage.has-chart > .gantt-status.is-floating.is-faded { opacity: 0; pointer-events: none; }
 /* Rien à dire : ni cadre ni place prise (la zone lue reste dans la page pour les lecteurs d'écran). */
 .gantt-stage > .gantt-status.is-empty {
   min-height: 0;

@@ -5,10 +5,12 @@
  */
 import type { ApiError } from '../../api/client';
 import type { DependencyEnd } from '../../../core/contracts/api/portfolio';
+import type { UnreadableCount } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import type { RaidDependencies } from '../../../core/raid/dependencies';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { UncountedNotice } from '../../components/UncountedNotice';
 import type { ProjectContext } from '../types';
 
 function End({ ctx, end }: { ctx: ProjectContext; end: DependencyEnd }) {
@@ -29,7 +31,7 @@ function End({ ctx, end }: { ctx: ProjectContext; end: DependencyEnd }) {
   );
 }
 
-export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDependencies | null; loading: boolean; error: ApiError | null }) {
+export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDependencies | null; unreadable?: UnreadableCount[] | undefined; loading: boolean; error: ApiError | null }) {
   const { ctx, data } = p;
   const shown = data?.rows.length ?? 0;
   return (
@@ -44,6 +46,7 @@ export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDepe
           Gérer les dépendances
         </Button>
       </p>
+      <UncountedNotice counts={p.unreadable} />
       {p.loading && !data && <Spinner label="Lecture des dépendances…" />}
       {p.error && <ErrorBanner error={p.error} title="Impossible de lire les dépendances du projet." />}
       {data && data.rows.length === 0 && <p className="muted small">Aucune dépendance dans cette sélection.</p>}

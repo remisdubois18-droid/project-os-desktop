@@ -10,6 +10,7 @@
  */
 import { Fragment, useState, type ReactNode } from 'react';
 import './meeting-tools.css';
+import './meeting-panels-frise.css';
 import type { MeetingDetail, MeetingTypeConfig } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';

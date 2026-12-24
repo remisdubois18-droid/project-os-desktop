@@ -14,15 +14,15 @@
 .documents-row-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .documents-excerpt { color: var(--text-2); font-style: italic; }
 .documents-detail { min-width: 0; }
-/* Les boutons passent sous le titre quand la place manque : jamais une lettre du titre par ligne. */
-.documents-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 10px; }
-.documents-header > div:first-child { min-width: 0; flex: 1 1 260px; }
-.documents-header > .documents-actions { flex: 0 1 auto; }
+/* Le titre, puis une seule ligne de gestes dessous. */
+.documents-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 10px; }
 .documents-versions td, .documents-versions th { padding: 6px 8px; }
 .documents-versions .documents-when { white-space: nowrap; }
-/* Colonne « Origine » : jamais un mot par ligne (la cellule d'actions, en flex, la comprimait ; revue V11c, défaut 20). */
-.documents-versions th:nth-child(2), .documents-versions td:nth-child(2) { min-width: 12rem; }
-.documents-version-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Colonne « Origine » : jamais un mot par ligne (revue V11c, défaut 20). */
+.documents-versions th:nth-child(2), .documents-versions td:nth-child(2) { min-width: 9rem; }
+/* « Voir » et le menu « … » de la ligne, calés à droite : la colonne n'a que leur largeur. */
+.documents-versions .documents-version-actions { width: 1%; }
+.documents-version-gestures { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
 .documents-header h2 { margin: 0 0 6px; }
 .documents-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .documents-toolbar { margin-bottom: 12px; }
@@ -71,5 +71,10 @@
 .page-starters legend { padding: 0; margin-bottom: 6px; font-weight: var(--weight-medium); }
 .page-starter { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
 .page-starter > span { display: grid; gap: 2px; }
+/* « Partir d'un fichier… » : même carte que les autres points de départ, une icône à la place du choix. */
+button.page-starter { background: none; color: inherit; font: inherit; text-align: left; }
+button.page-starter:hover:not(:disabled) { background: var(--surface-2); }
+button.page-starter > .icon { flex: none; margin-top: 2px; color: var(--muted); }
+.page-starter-other { margin: -4px 0 12px; }
 .page-starter:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
 }

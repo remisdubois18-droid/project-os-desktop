@@ -57,12 +57,17 @@ export function PrintButton({ root, label = 'Imprimer' }: { root: string; label?
   );
 }
 
-/** Titre de la zone, imprimé seulement. */
-export function PrintHeading({ title, subtitle }: { title: string; subtitle?: string }) {
+/** Titre de la zone, imprimé seulement ; `warning` : ce que l'écran dit hors de la zone et que la page doit porter. */
+export function PrintHeading({ title, subtitle, warning }: { title: string; subtitle?: string; warning?: string | undefined }) {
   return (
     <header className="print-heading" aria-hidden="true">
       <h1>{title}</h1>
       {subtitle && <p>{subtitle}</p>}
+      {warning && (
+        <p>
+          <strong>{warning}</strong>
+        </p>
+      )}
     </header>
   );
 }

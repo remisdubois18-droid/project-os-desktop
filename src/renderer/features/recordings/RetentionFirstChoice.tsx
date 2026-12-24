@@ -9,6 +9,7 @@ import type { RecordingSettings, RetentionSetup } from '../../../core/contracts/
 import { RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_JUSTIFICATION, RETENTION_DEFAULT_LABEL, RETENTION_LABELS, retentionChoicePending } from '../../../core/recordings/retention';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { MoreHelp } from '../../components/MoreHelp';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 
@@ -25,7 +26,8 @@ export function setupDoneSentence(r: Pick<RetentionSetup, 'autoEnabled' | 'overd
   return base + auto + late;
 }
 
-export function RetentionFirstChoiceView({ onSaved }: { onSaved: (message: string) => void }) {
+/** `main` : ce choix est le geste principal de l'écran (rubrique) ; dans une réunion, c'est démarrer l'enregistrement. */
+export function RetentionFirstChoiceView({ onSaved, main = true }: { onSaved: (message: string) => void; main?: boolean }) {
   const uid = useId();
   const [choice, setChoice] = useState<Choice>('default');
   const [other, setOther] = useState('');
@@ -52,10 +54,16 @@ export function RetentionFirstChoiceView({ onSaved }: { onSaved: (message: strin
   return (
     <fieldset className="recordings-box" data-retention-first>
       <legend>Combien de temps garder les enregistrements ?</legend>
-      <p className="small">
-        Le son et le texte des réunions sont des données personnelles : mieux vaut ne pas les garder plus longtemps qu’utile. Project OS propose 12 mois ; choisissez
-        ce qui convient à votre usage. Rien n’est réglé ni effacé tant que vous n’avez pas validé.
-      </p>
+      <MoreHelp lead="Rien n’est réglé ni effacé tant que vous n’avez pas validé.">
+        <p>
+          Le son et le texte des réunions sont des données personnelles : mieux vaut ne pas les garder plus longtemps qu’utile. Project OS propose 12 mois ; choisissez
+          ce qui convient à votre usage.
+        </p>
+        <p>
+          La durée vaut pour le son et pour les transcriptions ; vous pourrez la changer, ou les régler séparément, dans la rubrique « Enregistrements ». Les sauvegardes
+          déjà faites ne sont pas modifiées.
+        </p>
+      </MoreHelp>
       <ErrorBanner error={error} />
       <div role="radiogroup" aria-label="Durée de conservation" className="recordings-retention-choice">
         <label className="recordings-check">
@@ -83,11 +91,7 @@ export function RetentionFirstChoiceView({ onSaved }: { onSaved: (message: strin
           </label>
         </>
       )}
-      <p className="small muted">
-        La durée vaut pour le son et pour les transcriptions ; vous pourrez la changer, ou les régler séparément, dans la rubrique « Enregistrements ». Les sauvegardes déjà
-        faites ne sont pas modifiées.
-      </p>
-      <Button variant="primary" disabled={busy} onClick={() => void save()}>
+      <Button {...(main ? { variant: 'primary' as const } : {})} disabled={busy} onClick={() => void save()}>
         Valider cette durée
       </Button>
     </fieldset>
@@ -108,6 +112,7 @@ export function RetentionFirstChoice({ settings, onSaved }: { settings?: Recordi
   if (!s || !retentionChoicePending(s.retention)) return null;
   return (
     <RetentionFirstChoiceView
+      main={!!settings}
       onSaved={(m) => {
         setDone(m);
         own.reload();

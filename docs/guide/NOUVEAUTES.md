@@ -9,6 +9,19 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Écrans allégés : le Planning et le Kanban n’ont plus qu’une ligne d’outils. Les réglages de la frise sont sous « Affichage ».
+  Un élément bloqué n’est montré qu’une fois sur le tableau de bord, avec son retard, et passe en premier dans les rappels.
+  « Étapes et jalons », « Dépendances » et « Fiche projet » n’ont plus de cadres empilés.
+- Même apparence partout : boutons, listes de choix, textes à déplier et menus se ressemblent sur tous les écrans, en clair et en sombre.
+  Dans une fenêtre, « Annuler » est à gauche et le geste principal à droite. Les gestes rares sont dans un menu « … ».
+- Documents : la fiche prend toute la largeur. Une version s’ouvre par « Voir » ; ses autres gestes sont dans son menu « … ». Les exports sont
+  réunis sous « Exporter ». Le menu « … » du haut garde « Nouveau dossier… », « Générer depuis une liste… » et la vérification des fichiers.
+- Tableau blanc : une seule barre d’outils. Choisissez un outil, puis cliquez où le poser. Au clavier, Entrée le pose.
+- Connecteurs, Services d’IA, Enregistrements et envois : une section par sujet, et les textes longs sous « En savoir plus ».
+- Portefeuille : la feuille de route a les mêmes barres que le Planning, avec « Aujourd’hui ». Un projet bloqué passe avant un projet en
+  retard. Les personnes ont leurs initiales, comme dans les projets.
+- Studio : l’éditeur tient sa barre et ses onglets sur une ligne. « Créer une méthode » présente cinq choix côte à côte.
+- Kanban : quatre colonnes tiennent sur un petit écran. La limite de cartes s’écrit sous le nom de la colonne.
 - « Toutes les tâches », dans le Portefeuille : un seul Kanban réunit les tâches de tous vos projets actifs. Chaque carte porte le code de son
   projet. Déplacer une carte change son statut dans son projet, avec les règles de ce projet. Vous pouvez filtrer et ranger par projet.
 - « Toutes les tâches » a aussi un Calendrier et un Planning communs. Dans le Calendrier, glisser un élément change sa date dans son projet.
@@ -40,6 +53,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
+- Fiche qui ne peut pas être lue : le projet le dit en haut de l’écran, avec sa référence, la raison et quoi faire. Les autres fiches
+  restent utilisables. Les exports des vues, du budget et des registres attendent, et la création d’un point d’avancement aussi,
+  pour ne rien oublier. Le compte rendu d’une réunion qui la cite attend aussi. Le portefeuille et ses fichiers disent
+  combien de fiches ils ne comptent pas, et le tableau de bord imprimé porte l’avertissement.
 - Supprimer un projet partagé : la fenêtre dit chez qui il disparaîtra aussi, et ce que chacun perdrait à l’effacement. Un bouton
   arrête d’abord le partage, pour que chacun garde sa copie. Les durées de conservation n’effacent plus un projet partagé.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
