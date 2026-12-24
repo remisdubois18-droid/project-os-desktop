@@ -305,6 +305,7 @@ export class TeamPresence {
       const open = (scope: TeamScope) => openWith(ring, state.keyIdsOf(scope), scope, pulse, boxes);
       const age = now - pulse.at;
       const until = before === undefined ? now + PRESENCE_TIMES.freshMs - Math.abs(age) : age > PRESENCE_TIMES.driftMs ? 0 : now + PRESENCE_TIMES.freshMs;
+      this.exchange.heardFrom(device.id, new Date(Math.min(pulse.at, now)).toISOString());
       this.heard.set(device.id, {
         at: pulse.at,
         until: open(TEAM) === null ? 0 : until,

@@ -269,7 +269,7 @@ export class Entrance {
     const entry = this.readEntry();
     if (!entry) return null;
     const { offer, request, words, refused } = entry;
-    return { teamName: offer.teamName, deviceLabel: request.device.label, waitingFor: { name: offer.byName, deviceLabel: offer.by.label, me: offer.by.memberId === offer.memberId }, controlWord: words, askedAt: request.askedAt, refused };
+    return { teamName: offer.teamName, memberName: offer.memberName, deviceLabel: request.device.label, waitingFor: { name: offer.byName, deviceLabel: offer.by.label, me: offer.by.memberId === offer.memberId }, controlWord: words, askedAt: request.askedAt, refused };
   }
   /** Nom de l'invitation à laquelle répond la demande en cours : le petit serveur l'exige d'un ordinateur qu'il ne connaît pas (D-541). */
   offerName(): string | null {
@@ -471,8 +471,10 @@ export class Entrance {
         if (action) this.tell(action, { name: offer.teamName });
       });
     };
-    // Tant que personne n'y a répondu, elle est remise si la place l'a perdue (D-546).
+    const isEnded = async (): Promise<boolean> => (await readEntry(transport, code, 'end', (found) => isEndOf(offer, found), signal)) !== null;
+    // Tant que personne n'y a répondu, elle est remise si la place l'a perdue (D-546). Offre close : un serveur la refuserait.
     if (!entry.placed || (entry.words === null && !(await readEntry(transport, code, 'request', (found) => digestOf(found) === digestOf(request), signal)))) {
+      if (entry.refused === null && (await isEnded())) return keep({ refused: CANCELLED }, 'join_refused');
       await transport.putBlob(entryRef(code, 'request'), sealEntry(code, 'request', request), signal);
       await keep({ placed: true });
     }
@@ -490,7 +492,7 @@ export class Entrance {
     if (!answer) {
       if (entry.refused !== null) return;
       if (offer.expiresAt <= this.s.clockNow()) await keep({ refused: EXPIRED }, 'join_refused');
-      else if (await readEntry(transport, code, 'end', (found) => isEndOf(offer, found), signal)) await keep({ refused: CANCELLED }, 'join_refused');
+      else if (await isEnded()) await keep({ refused: CANCELLED }, 'join_refused');
       return;
     }
     // La demande a servi : elle ne reste pas dans le dossier.

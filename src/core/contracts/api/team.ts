@@ -234,10 +234,11 @@ export type TeamOverview =
    * suffirait à le fabriquer. `refused` : un administrateur a dit non, ou le code n'est plus valable. `waitingFor` : l'ordinateur qui a créé l'invitation,
    * et sa personne (`me` : la même que celle qui demande), d'après l'invitation ; `null` : pas connu.
    */
-  | { kind: 'joining'; teamName: string | null; deviceLabel: string; waitingFor: { name: string; deviceLabel: string; me: boolean } | null; controlWord: string | null; askedAt: string; refused: string | null }
+  | { kind: 'joining'; teamName: string | null; memberName?: string; deviceLabel: string; waitingFor: { name: string; deviceLabel: string; me: boolean } | null; controlWord: string | null; askedAt: string; refused: string | null }
   /** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
   /** `toSettle` : sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
-  | { kind: 'removed'; teamName: string; removedAt: string; toSettle?: boolean }
+  /** `stays` : la personne, elle, est encore dans l'équipe avec un autre ordinateur. */
+  | { kind: 'removed'; teamName: string; removedAt: string; toSettle?: boolean; stays?: boolean }
   | TeamRescueView
   | TeamActiveView;
 
@@ -261,6 +262,8 @@ export interface TeamPlaceCheck {
   message: string | null;
   /** Dossier sans équipe, quand il y en a une ici : peut-elle y repartir (`team.movePlace`, `restart`) ? Sinon, `message` dit pourquoi. */
   canRestart?: boolean;
+  /** L'équipe qui y échange n'est pas celle d'ici. */
+  isOther?: boolean;
 }
 
 export type TeamProblemKind = 'unreachable' | 'readOnly' | 'full' | 'otherTeam' | 'needsUpdate' | 'damaged' | 'other';

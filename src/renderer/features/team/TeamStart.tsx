@@ -1,16 +1,16 @@
 /** Avant d'être dans une équipe : en créer une, en rejoindre une, y revenir avec une feuille de secours (D-547), ou attendre la réponse d'un administrateur. */
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { TeamOverview } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { emptyRecoveryWords, recoveryWordsComplete, RecoveryWordsInput, unknownWordsOf } from '../../components/recovery/RecoveryWordsInput';
-import { Button, EmptyState, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
+import { Button, ConfirmClose, EmptyState, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
 import { ControlWord } from './ControlWord';
-import { PlaceField, type PlaceChoice } from './PlaceField';
+import { PlaceField, placeMissing, type PlaceChoice, type PlaceKind } from './PlaceField';
 import { agoText, defaultDeviceLabel, knownName, waitingText } from './team-texts';
-import { stay, useTeamRunner } from './use-team';
+import { stay, useExchange, useTeamRunner } from './use-team';
 
 /** La personne de cet ordinateur : sa fiche « moi », sinon le nom du profil. */
 function useMyself() {
@@ -18,6 +18,15 @@ function useMyself() {
   const people = useQuery(() => call('people.list', undefined), []);
   const me = people.data?.people.find((p) => p.me) ?? null;
   return { ready: profile.data !== undefined && people.data !== undefined, name: me?.name ?? knownName(profile.data?.name), personId: me?.id ?? null };
+}
+
+/** À gauche des boutons : ce qui se passe, ou ce qui manque pour continuer. */
+function DialogNote({ sending, missing }: { sending: string | null; missing: PlaceKind | null }) {
+  return (
+    <span className="muted small team-dialog-note" role="status">
+      {sending ?? (missing === null ? '' : placeMissing(missing))}
+    </span>
+  );
 }
 
 function CreateDialog({ onClose }: { onClose: () => void }) {
@@ -28,10 +37,15 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const [typedMember, setMember] = useState<string | null>(null);
   const [typedDevice, setDevice] = useState<string | null>(null);
   const [place, setPlace] = useState<PlaceChoice | null>(null);
+  const [kind, setKind] = useState<PlaceKind>('folder');
+  const [leaving, setLeaving] = useState(false);
   const member = typedMember ?? me.name;
   const device = typedDevice ?? defaultDeviceLabel(member);
   useLockGuard(name !== '' || typedMember !== null || typedDevice !== null, 'copy');
-  const ready = me.ready && name.trim() !== '' && member.trim() !== '' && device.trim() !== '' && place !== null;
+  const named = me.ready && name.trim() !== '' && member.trim() !== '' && device.trim() !== '';
+  const ready = named && place !== null;
+  const close = () => (name !== '' || typedMember !== null || typedDevice !== null || place !== null ? setLeaving(true) : onClose());
+  if (leaving) return <ConfirmClose message="L’équipe n’est pas encore créée. Ce que vous avez écrit sera perdu." onContinue={() => setLeaving(false)} onDiscard={onClose} />;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
@@ -42,13 +56,14 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title="Créer une équipe"
-      onClose={runner.busy ? stay : onClose}
+      onClose={runner.busy ? stay : close}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
+          <DialogNote sending={runner.busy ? 'Création en cours. Cela peut prendre quelques secondes.' : null} missing={named && place === null ? kind : null} />
+          <Button variant="primary" type="submit" form={id} disabled={!ready} aria-disabled={runner.busy}>
             Créer l’équipe
           </Button>
-          <Button disabled={runner.busy} onClick={onClose}>
+          <Button aria-disabled={runner.busy} onClick={runner.busy ? stay : close}>
             Annuler
           </Button>
         </>
@@ -62,10 +77,10 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <FormField label="Votre nom dans l’équipe" htmlFor={`${id}-member`} required>
           <input id={`${id}-member`} value={member} maxLength={200} onChange={(e) => setMember(e.target.value)} />
         </FormField>
-        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
+        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître. Exemple : « Portable de Bo ».">
           <input id={`${id}-device`} value={device} maxLength={200} onChange={(e) => setDevice(e.target.value)} />
         </FormField>
-        <PlaceField purpose="create" place={place} onChange={setPlace} runner={runner} />
+        <PlaceField purpose="create" place={place} onChange={setPlace} onKind={setKind} runner={runner} />
         <p className="muted small">Vos projets restent à vous seul tant que vous ne les partagez pas.</p>
       </form>
     </Modal>
@@ -79,13 +94,15 @@ export function JoinDialog({ onClose }: { onClose: () => void }) {
   const [code, setCode] = useState('');
   const [typedDevice, setDevice] = useState<string | null>(null);
   const [place, setPlace] = useState<PlaceChoice | null>(null);
+  const [kind, setKind] = useState<PlaceKind>('folder');
   const device = typedDevice ?? defaultDeviceLabel(me.name);
   // Verrouillage : le code quitte l'écran et n'est gardé nulle part (`data-typing-ignored`) ; il se recopie depuis le message reçu.
   useLockGuard(code !== '', 'save', () => {
     setCode('');
     return Promise.resolve(true);
   });
-  const ready = me.ready && code.trim() !== '' && device.trim() !== '' && place !== null;
+  const named = me.ready && code.trim() !== '' && device.trim() !== '';
+  const ready = named && place !== null;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
@@ -97,10 +114,11 @@ export function JoinDialog({ onClose }: { onClose: () => void }) {
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
+          <DialogNote sending={runner.busy ? 'Envoi en cours. Cela peut prendre quelques secondes.' : null} missing={named && place === null ? kind : null} />
+          <Button variant="primary" type="submit" form={id} disabled={!ready} aria-disabled={runner.busy}>
             Demander à entrer
           </Button>
-          <Button disabled={runner.busy} onClick={onClose}>
+          <Button aria-disabled={runner.busy} onClick={runner.busy ? stay : onClose}>
             Annuler
           </Button>
         </>
@@ -111,10 +129,10 @@ export function JoinDialog({ onClose }: { onClose: () => void }) {
         <FormField label="Code reçu" htmlFor={`${id}-code`} required hint="Il vient d’un administrateur, ou de votre autre ordinateur. Il ne sert qu’une fois.">
           <input id={`${id}-code`} data-typing-ignored value={code} maxLength={200} autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} data-autofocus />
         </FormField>
-        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
+        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître. Exemple : « Portable de Bo ».">
           <input id={`${id}-device`} value={device} maxLength={200} onChange={(e) => setDevice(e.target.value)} />
         </FormField>
-        <PlaceField purpose="join" place={place} onChange={setPlace} runner={runner} />
+        <PlaceField purpose="join" place={place} onChange={setPlace} onKind={setKind} runner={runner} />
       </form>
     </Modal>
   );
@@ -147,10 +165,11 @@ export function UseSheetDialog({ onClose }: { onClose: () => void }) {
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
+          <DialogNote sending={runner.busy ? 'Lecture en cours. Cela peut prendre quelques secondes.' : null} missing={null} />
+          <Button variant="primary" type="submit" form={id} disabled={!ready} aria-disabled={runner.busy}>
             Se servir de la feuille
           </Button>
-          <Button disabled={runner.busy} onClick={onClose}>
+          <Button aria-disabled={runner.busy} onClick={runner.busy ? stay : onClose}>
             Annuler
           </Button>
         </>
@@ -159,7 +178,7 @@ export function UseSheetDialog({ onClose }: { onClose: () => void }) {
       <form id={id} onSubmit={(e) => void submit(e)}>
         <p>Votre ordinateur est perdu, volé ou en panne : cette feuille fait entrer celui-ci à sa place. C’est celle de l’équipe, pas la clé de secours de l’Espace de travail.</p>
         <RecoveryWordsInput words={words} onChange={setWords} unknown={unknownWordsOf(runner.error)} disabled={runner.busy} />
-        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
+        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître. Exemple : « Portable de Bo ».">
           <input id={`${id}-device`} value={device} maxLength={200} onChange={(e) => setDevice(e.target.value)} />
         </FormField>
         <PlaceField purpose="back" place={place} onChange={setPlace} runner={runner} />
@@ -176,8 +195,9 @@ export function TeamStart({ removed }: { removed: Extract<TeamOverview, { kind: 
     <>
       {removed && (
         <div className="banner banner-warning" role="status">
-          <strong>Vous ne faites plus partie de l’équipe « {removed.teamName} ».</strong> Depuis le {formatDateTime(removed.removedAt)}, plus rien ne s’échange. Les projets déjà reçus restent
-          ici.
+          <strong>{removed.stays ? `Cet ordinateur ne fait plus partie de l’équipe « ${removed.teamName} ».` : `Vous ne faites plus partie de l’équipe « ${removed.teamName} ».`}</strong> Depuis le{' '}
+          {formatDateTime(removed.removedAt)}, plus rien ne s’échange. Les projets déjà reçus restent ici, avec ce que vous y avez écrit.
+          {removed.stays && !removed.toSettle && ' Vous y êtes toujours avec un autre ordinateur : lui peut donner un code pour faire revenir celui-ci.'}
           {removed.toSettle && ' Deux de vos ordinateurs se sont retirés l’un l’autre. Dites à un administrateur lequel est perdu, et attendez sa réponse avant de recommencer ici.'}
         </div>
       )}
@@ -205,6 +225,9 @@ export function TeamStart({ removed }: { removed: Extract<TeamOverview, { kind: 
   );
 }
 
+/** Pas encore d'équipe : l'état des échanges se lit quand même. */
+const JOINING = { id: 'joining' };
+
 export function TeamJoining({ joining }: { joining: Extract<TeamOverview, { kind: 'joining' }> }) {
   const runner = useTeamRunner();
   const refused = joining.refused !== null;
@@ -220,6 +243,12 @@ export function TeamJoining({ joining }: { joining: Extract<TeamOverview, { kind
     if (sure) await runner.run(() => call('team.cancelJoin'));
   };
   const team = joining.teamName === null ? 'l’équipe' : `l’équipe « ${joining.teamName} »`;
+  const exchange = useExchange(JOINING);
+  /** Rien n'est encore parti : la place ne répond pas. */
+  const stuck = joining.controlWord === null && exchange.data?.problem?.kind === 'unreachable' ? exchange.data.place?.kind ?? 'folder' : null;
+  const title = useRef<HTMLHeadingElement>(null);
+  // La fenêtre qui a fait la demande vient de se fermer : le clavier reprend ici.
+  useEffect(() => title.current?.focus(), []);
   return (
     <section className="card team-joining" data-testid="team-joining">
       <ErrorBanner error={runner.error} />
@@ -228,22 +257,32 @@ export function TeamJoining({ joining }: { joining: Extract<TeamOverview, { kind
       </p>
       {refused ? (
         <>
-          <h2>Vous n’êtes pas entré dans {team}</h2>
+          <h2 ref={title} tabIndex={-1}>
+            Vous n’êtes pas dans {team}
+          </h2>
           <p>{joining.refused}</p>
         </>
       ) : (
         <>
-          <h2>{joining.controlWord === null ? 'Demande envoyée' : 'Comparez ces mots avec la personne qui vous a invité'}</h2>
-          {joining.controlWord === null ? (
-            <p>{waitingText(joining)}</p>
+          <h2 ref={title} tabIndex={-1}>
+            {joining.controlWord !== null ? 'Comparez ces mots avec la personne qui vous a invité' : stuck ? 'Demande pas encore partie' : 'Demande envoyée'}
+          </h2>
+          {stuck ? (
+            <p>{stuck === 'server' ? 'Le serveur de l’équipe ne répond pas.' : 'Le dossier de l’équipe ne répond pas.'} Votre demande partira dès qu’il reviendra. Vous n’avez rien à refaire.</p>
+          ) : joining.controlWord === null ? (
+            <>
+              <p>{waitingText(joining)}</p>
+              {joining.waitingFor && <p>Trois mots s’afficheront ensuite ici. Vous les comparerez de vive voix.</p>}
+            </>
           ) : (
             <>
               <ControlWord word={joining.controlWord} />
-              <p>La personne qui vous a invité doit voir les mêmes mots. Comparez-les vous-même, de vive voix. S’ils sont différents, renoncez.</p>
+              <p>Lisez-les au téléphone à la personne qui vous a invité. S’ils sont les mêmes, attendez : elle vous fait entrer, et cette page change toute seule. S’ils sont différents, renoncez.</p>
             </>
           )}
         </>
       )}
+      {!refused && joining.memberName && <p>Dans l’équipe, votre nom sera « {joining.memberName} ». S’il ne convient pas, dites-le avant d’entrer.</p>}
       <p className="muted small">
         Demande faite {agoText(joining.askedAt)}, pour « {joining.deviceLabel} ».
       </p>

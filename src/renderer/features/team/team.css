@@ -82,6 +82,8 @@
 .team-place { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-1) 0; }
 .team-path { overflow-wrap: anywhere; font-weight: var(--weight-medium); }
 .team-code { margin: 0 0 var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-2); font-size: var(--size-title); font-weight: var(--weight-strong); text-align: center; overflow-wrap: anywhere; user-select: all; }
+.form-field > .hint + .banner { margin-top: var(--space-2); }
+.team-dialog-note { margin-right: auto; align-self: center; }
 .team-steps { display: grid; gap: var(--space-2); padding-left: 1.4rem; }
 .team-check { display: flex; align-items: flex-start; gap: var(--space-2); margin: var(--space-3) 0; }
 .team-check-hint { display: block; }

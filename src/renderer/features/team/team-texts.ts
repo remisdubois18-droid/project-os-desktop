@@ -69,6 +69,11 @@ const DAY = 24 * 60 * MINUTE;
 export const problemToAnnounce = (e: TeamExchangeView, now: number = Date.now()): boolean =>
   e.problem !== null && (e.problem.kind !== 'unreachable' || now - Date.parse(e.problem.since) >= DAY);
 
+/** Un membre ne connaît des autres que les projets qui lui sont ouverts aussi. */
+export function projectsText(team: Pick<TeamActiveView, 'admin'>, { me, projectCount: n }: Pick<TeamMemberView, 'me' | 'projectCount'>): string {
+  if (team.admin || me) return n === 0 ? 'Aucun projet partagé' : plural(n, 'projet partagé', 'projets partagés');
+  return n === 0 ? 'Aucun projet en commun avec vous' : `${plural(n, 'projet', 'projets')} en commun avec vous`;
+}
 /** Dernier signe d'une personne : celui de son ordinateur le plus récent. */
 export function lastSeenOf(m: TeamMemberView): string | null {
   return m.devices.reduce<string | null>((last, d) => (d.lastSeenAt !== null && (last === null || d.lastSeenAt > last) ? d.lastSeenAt : last), null);
@@ -192,6 +197,7 @@ export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'
 export function placeRefusal(check: TeamPlaceCheck, purpose: 'create' | 'join' | 'back' | 'move'): string | null {
   if (check.state === 'unusable') return check.message ?? 'Ce dossier ne convient pas.';
   if (check.state === 'team' && purpose === 'create') return 'Une équipe se sert déjà de ce dossier. Pour y entrer, demandez un code à l’un de ses administrateurs.';
+  if (check.isOther && purpose === 'move') return 'Une autre équipe échange à cet endroit. Choisissez celui de la vôtre.';
   if (check.state === 'empty' && purpose === 'move') return check.canRestart === true ? null : (check.message ?? 'L’équipe n’est pas dans ce dossier. Elle doit d’abord y être déplacée ou copiée en entier.');
   if (check.state === 'empty' && purpose === 'join') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec la personne qui vous a invité.';
   if (check.state === 'empty' && purpose === 'back') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec un collègue.';

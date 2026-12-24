@@ -1,5 +1,5 @@
 /** Où l'équipe échange : un dossier partagé, choisi puis essayé, ou l'adresse d'un petit serveur (D-541), essayée par le geste lui-même. */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { TeamExchangeView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
@@ -17,7 +17,7 @@ const KINDS: readonly { kind: PlaceKind; label: string; detail: string }[] = [
 ];
 const HINTS = {
   folder: {
-    create: 'Choisissez un dossier vide, que toute l’équipe peut ouvrir et modifier. Les échanges y sont chiffrés.',
+    create: 'Choisissez un dossier réservé à l’équipe, que chacun peut ouvrir et modifier. Les échanges y sont chiffrés.',
     join: 'C’est le dossier indiqué par la personne qui vous a invité.',
     back: 'C’est le dossier où l’équipe échange. Sa place est écrite sur la feuille ; si elle a changé, demandez-la à un collègue.',
     move: 'Si le dossier a changé d’emplacement, déplacez-le d’abord en entier. Choisissez-le ensuite ici. S’il est perdu, un administrateur choisit un dossier vide.',
@@ -35,13 +35,23 @@ const FROM_SERVER = {
   server: 'Collez la nouvelle adresse. Si le serveur est neuf, un administrateur passe le premier, avec l’adresse et son code.',
 } as const;
 type Purpose = keyof (typeof HINTS)['folder'];
+/** Ce qui manque encore, quand tout le reste est rempli. */
+export const placeMissing = (kind: PlaceKind): string => (kind === 'folder' ? 'Choisissez le dossier de l’équipe pour continuer.' : 'Collez l’adresse du serveur pour continuer.');
 
 function FolderChoice({ purpose, hint, folder, onChange, runner }: { purpose: Purpose; hint: string; folder: string | null; onChange: (place: PlaceChoice | null) => void; runner: Runner }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const choose = () =>
     runner.run(async () => {
-      const chosen = await call('shell.chooseDirectory', { title: 'Dossier partagé de l’équipe', purpose: 'teamFolder' });
+      let chosen: string | null;
+      try {
+        chosen = await call('shell.chooseDirectory', { title: 'Dossier partagé de l’équipe', purpose: 'teamFolder' });
+      } catch (e) {
+        // Refusé avant même d'être rendu (trop large) : sous le bouton, et le choix d'avant ne reste pas coché.
+        onChange(null);
+        setRefusal((e as Error).message);
+        return;
+      }
       if (chosen === null) return;
       onChange(null);
       setRefusal(null);
@@ -59,7 +69,7 @@ function FolderChoice({ purpose, hint, folder, onChange, runner }: { purpose: Pu
             <Sign kind="yes" /> {folder}
           </span>
         )}
-        <Button disabled={runner.busy} onClick={() => void choose()}>
+        <Button aria-disabled={runner.busy} onClick={() => void choose()}>
           {folder === null ? 'Choisir le dossier…' : 'Changer…'}
         </Button>
       </div>
@@ -72,9 +82,11 @@ function FolderChoice({ purpose, hint, folder, onChange, runner }: { purpose: Pu
   );
 }
 
-export function PlaceField({ purpose, now = 'folder', place, onChange, runner }: { purpose: Purpose; now?: PlaceKind; place: PlaceChoice | null; onChange: (place: PlaceChoice | null) => void; runner: Runner }) {
+export function PlaceField({ purpose, now = 'folder', place, onChange, onKind, runner }: { purpose: Purpose; now?: PlaceKind; place: PlaceChoice | null; onChange: (place: PlaceChoice | null) => void; onKind?: (kind: PlaceKind) => void; runner: Runner }) {
   const id = useId();
   const [kind, setKind] = useState<PlaceKind>(now);
+  /** Choix fait de l'autre côté : il revient si la personne change d'avis. */
+  const kept = useRef<Partial<Record<PlaceKind, PlaceChoice | null>>>({});
   const hint = purpose === 'move' && now === 'server' ? FROM_SERVER[kind] : HINTS[kind][purpose];
   return (
     <>
@@ -87,8 +99,10 @@ export function PlaceField({ purpose, now = 'folder', place, onChange, runner }:
               name={`${id}-kind`}
               checked={kind === k.kind}
               onChange={() => {
+                kept.current[kind] = place;
                 setKind(k.kind);
-                onChange(null);
+                onKind?.(k.kind);
+                onChange(kept.current[k.kind] ?? null);
                 runner.setError(null);
               }}
             />

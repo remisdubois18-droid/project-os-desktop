@@ -1,7 +1,7 @@
 /** Services « membres et clés » d'un Espace de travail ouvert (D-533) : ce que les lots voisins et les gestionnaires emploient. */
 import type { TeamActiveView, TeamOverview, TeamSheetView } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
-import { teamScopeKey } from '../../../../core/contracts/team';
+import { teamScopeKey, type TeamDevice } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
 import { TEAM_BASE_PROFILES } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
@@ -141,7 +141,8 @@ export function overviewOf(s: WorkspaceSession, ctx: ModuleContext): TeamOvervie
   if (!state || standing === 'waiting') return { kind: 'joining', teamName: self.name, deviceLabel: self.device_label, waitingFor: null, controlWord: null, askedAt: self.since, refused: null };
   if (standing === 'out') {
     const toSettle = activeAdmins(state).length > 0 && membership.rivals().flat().some((d) => d.id === self.device_id);
-    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }) };
+    const stays = state.listMembers().some((m) => m.id === self.member_id && !m.removed) && state.listComputers().some((d) => !d.removed && d.device.memberId === self.member_id);
+    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }), ...(stays && { stays }) };
   }
   return activeView(s, state, self.team_id, self.member_id, self.device_id, membership, entrance, sheets.views());
 }
@@ -154,6 +155,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const members = state.listMembers().filter((m) => !m.removed);
   const relink = membership.relink();
   const devices = state.listComputers().filter((d) => !d.removed).map((d) => d.device);
+  const labels = labelsOf(devices, addedAt);
   const admin = members.some((m) => m.id === memberId && m.admin);
   // Personne n'a la main sur les ordinateurs de qui a créé l'équipe.
   const founder = founderOf(membership);
@@ -178,7 +180,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         personId: m.personId,
         admin: m.admin,
         me: m.id === memberId,
-        devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label, here: d.id === deviceId && relink === null, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
+        devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: labels.get(d.id)!, here: d.id === deviceId && relink === null, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
         cutDevices: cut.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label })),
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
         sheet: admin ? (sheets.get(m.id) ?? null) : null,
@@ -197,6 +199,16 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label })) })) : [],
     returns: admin ? returnsIn(membership, state, new Date(Date.parse(s.clockNow()) - RETURN_SAID_MS).toISOString()) : [],
   };
+}
+/** Deux ordinateurs d'une même personne sous le même nom : le second arrivé, puis les suivants, portent un numéro. Leur nom, signé par eux, ne change pas. */
+function labelsOf(devices: readonly TeamDevice[], addedAt: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
+  const same = new Map<string, number>();
+  return new Map([...devices].sort((a, b) => (`${addedAt.get(a.id)} ${a.id}` < `${addedAt.get(b.id)} ${b.id}` ? -1 : 1)).map((d) => {
+    const at = `${d.memberId} ${d.label}`;
+    const n = (same.get(at) ?? 0) + 1;
+    same.set(at, n);
+    return [d.id, n === 1 ? d.label : `${d.label} (${n})`];
+  }));
 }
 /** Ordinateurs que des feuilles de secours ont fait entrer depuis cette date, et qui y sont encore. */
 function returnsIn(membership: Membership, state: TeamState, since: string): TeamActiveView['returns'] {

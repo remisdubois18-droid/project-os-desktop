@@ -94,6 +94,10 @@ export interface TeamLedger {
    * ou écriture de la base y passe par `local`.
    */
   prepare?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
+  /** Cet ordinateur échange désormais ailleurs : il le laisse écrit à cette place. */
+  leave?(transport: TeamTransport, signal: AbortSignal): Promise<void>;
+  /** Personne qui a laissé un tel mot à la place d'ici ; `null` : aucune. */
+  gone?(): string | null;
   /** Après un passage : contenus reçus à prendre, demandes d'entrée, instantanés, ménage (`housekeeping.ts`). Mêmes règles. */
   tend?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
 }

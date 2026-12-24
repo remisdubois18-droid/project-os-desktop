@@ -1,9 +1,10 @@
 /** Rubrique « Équipe » (D-536) : l'état des échanges d'abord, les demandes à répondre, puis les personnes, les projets et les profils. */
-import { useContext, useState } from 'react';
-import type { TeamActiveView, TeamExchangeView } from '../../../core/contracts/api/team';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
+import type { TeamActiveView, TeamExchangeView, TeamOverview } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { OtherActions } from '../../components/OtherActions';
+import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { AlonePart } from './AlonePart';
@@ -34,6 +35,7 @@ type PartKey = (typeof PARTS)[number]['key'] | 'review';
 type Place = TeamExchangeView['place'];
 
 function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
+  const id = useId();
   const runner = useTeamRunner();
   const [place, setPlace] = useState<PlaceChoice | null>(null);
   /** Changement fait, mais tout n'a pas suivi : à lire avant de fermer. */
@@ -72,7 +74,7 @@ function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" disabled={place === null || runner.busy} onClick={() => void move()}>
+          <Button variant="primary" type="submit" form={id} disabled={place === null || runner.busy}>
             Échanger à cet endroit
           </Button>
           <Button disabled={runner.busy} onClick={onClose}>
@@ -83,7 +85,15 @@ function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
     >
       <ErrorBanner error={runner.error} />
       <p>Chaque personne refait ce choix sur chacun de ses ordinateurs. D’ici là, les deux endroits ne se voient pas.</p>
-      <PlaceField purpose="move" now={now?.kind ?? 'folder'} place={place} onChange={setPlace} runner={runner} />
+      <form
+        id={id}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!runner.busy) void move();
+        }}
+      >
+        <PlaceField purpose="move" now={now?.kind ?? 'folder'} place={place} onChange={setPlace} runner={runner} />
+      </form>
       <p className="muted small" role="status">
         {moving ? 'Changement en cours. S’il y a beaucoup à reprendre, il peut durer plusieurs minutes.' : ''}
       </p>
@@ -94,10 +104,13 @@ function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
 const PLACE_LABELS = { folder: 'Dossier partagé de l’équipe', server: 'Serveur de l’équipe' } as const;
 const PLACE_NOTES = { folder: 'Les échanges y sont chiffrés. Ne changez pas son contenu à la main.', server: 'Les échanges y sont chiffrés : le serveur ne peut pas les lire.' } as const;
 
-function PlacePart({ place }: { place: Place }) {
+/** Pannes où la réponse est souvent d'indiquer un autre endroit : le geste se montre. */
+const ELSEWHERE_KINDS: readonly (string | undefined)[] = ['unreachable', 'otherTeam', 'other'];
+
+function PlacePart({ place, problem }: { place: Place; problem: TeamExchangeView['problem'] }) {
   const [moving, setMoving] = useState(false);
   return (
-    <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={place === null}>
+    <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={place === null || ELSEWHERE_KINDS.includes(problem?.kind)}>
       {place === null ? (
         <p>Cet ordinateur ne sait pas où l’équipe échange. Indiquez le dossier partagé ou le serveur.</p>
       ) : (
@@ -143,7 +156,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
         {part === 'profiles' && <ProfilesPart team={shown} />}
         {part === 'review' && <ReviewPart review={review} />}
       </Tabs>
-      {linked && exchange.data && <PlacePart place={place} />}
+      {linked && exchange.data && <PlacePart place={place} problem={exchange.data.problem} />}
     </>
   );
 }
@@ -152,10 +165,26 @@ export function TeamPage() {
   const q = useTeam();
   const team = q.data;
   const { error } = q;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const toast = useToast();
+  const before = useRef<TeamOverview['kind'] | null>(null);
+  const kind = team?.kind ?? null;
+  const teamName = team?.kind === 'active' ? team.name : null;
+  // L'écran d'avant disparaît avec le bouton qui avait le clavier : il reprend au titre.
+  useEffect(() => {
+    if (kind === null) return;
+    const from = before.current;
+    before.current = kind;
+    if (from === null || from === kind || kind !== 'active') return;
+    heading.current?.focus();
+    if (from === 'joining' || from === 'rescue') toast.success(`Vous êtes dans l’équipe « ${teamName} ». Les projets qu’on vous ouvre arriveront dans « Projets ».`);
+  }, [kind, teamName, toast]);
   return (
     <div className="page team-page">
       <header className="page-header">
-        <h1>{team?.kind === 'active' ? `${TEAM_SECTION_LABEL} « ${team.name} »` : TEAM_SECTION_LABEL}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {team?.kind === 'active' ? `${TEAM_SECTION_LABEL} « ${team.name} »` : TEAM_SECTION_LABEL}
+        </h1>
       </header>
       <ErrorBanner error={error} />
       {!team && !error && <Spinner />}
