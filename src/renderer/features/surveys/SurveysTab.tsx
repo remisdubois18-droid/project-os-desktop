@@ -30,7 +30,7 @@ import type { ProjectContext } from '../types';
 import { AnonymityNotice } from './AnonymityNotice';
 import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
 import { AnswerFileDialog, FilePanel } from './FileResponses';
-import { sendWithDuplicateChoice } from './duplicate';
+import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
 import {
   COPY_BALLOT_NOTE,
   NAMED_ENTRY_NOTE,
@@ -190,11 +190,14 @@ export function EntryForm({
   survey,
   onRecorded,
   start,
+  replaceNote,
 }: {
   survey: Survey;
   onRecorded: () => void;
   /** Facultatif (panneau d'une réunion) : nom proposé au départ. */
   start?: { name: string } | null;
+  /** Pourquoi remplacer une réponse déjà donnée sous ce nom n'est pas possible. */
+  replaceNote?: string | undefined;
 }) {
   const id = useId();
   const toast = useToast();
@@ -251,6 +254,7 @@ export function EntryForm({
         // Même nom déjà présent : choix explicite (remplacer, garder les deux, annuler) ; toute fermeture annule l'envoi.
         const sent = await sendWithDuplicateChoice((onDuplicate) =>
           call('survey.answer', { surveyId: survey.id, respondentName: name, answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }),
+          () => askDuplicateChoice(replaceNote),
         );
         if (sent === null) {
           // Envoi annulé : rien n'est enregistré, la saisie reste à l'écran.
@@ -515,7 +519,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
               {mayAnswer && (
                 <details className="survey-recopy">
                   <summary>Recopier un bulletin</summary>
-                  <EntryForm survey={survey} onRecorded={() => detail.reload()} />
+                  <EntryForm survey={survey} replaceNote={removeNote} onRecorded={() => detail.reload()} />
                 </details>
               )}
             </>
@@ -538,10 +542,10 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
           {mayAnswer && (
             <details className="survey-recopy" open>
               <summary>Saisir une réponse</summary>
-              <EntryForm survey={survey} onRecorded={() => detail.reload()} />
+              <EntryForm survey={survey} replaceNote={removeNote} onRecorded={() => detail.reload()} />
             </details>
           )}
-          {mayAnswer && <FilePanel survey={survey} />}
+          {mayAnswer && <FilePanel survey={survey} replaceNote={removeNote} />}
           <p className="survey-actions">
             <Button disabled={busy || !writable} onClick={() => void close()}>
               Clore le sondage

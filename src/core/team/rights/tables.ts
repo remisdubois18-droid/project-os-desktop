@@ -8,6 +8,7 @@
  * Tous les postes doivent rendre le même verdict sur le même lot, quel que soit l'ordre d'arrivée. Une règle ne lit donc que le lot lui-même
  * et des colonnes qui ne changent jamais après la création de la ligne (`FIXED_COLUMNS`).
  */
+import { runIdFor, type RunKind } from '../../domain/automation-steps';
 import { defaultListId } from '../../domain/checklist-lists';
 import type { TeamCellRight, TeamRubric } from '../profiles';
 
@@ -53,9 +54,9 @@ export interface ProjectTableRule {
   signer?: string;
   /**
    * Identifiant calculé, le même sur deux ordinateurs qui créent la même chose ; sans cela, la ligne porte la marque de l'ordinateur qui la crée.
-   * Une fonction : ce qu'il doit valoir d'après la colonne citée.
+   * Une fonction : ce qu'il doit valoir d'après les colonnes citées.
    */
-  derived?: true | { from: string; id: (value: string) => string };
+  derived?: true | { from: readonly string[]; id: (...values: string[]) => string };
   /** Une ligne déjà connue ne se recrée pas, même retirée depuis. Vaut aussi, sans l'écrire, pour `hides`, `frozen` et `addAnywhere`. */
   once?: true;
   /** Lignes citées à la création, qui doivent être du même projet : colonne → table. */
@@ -102,7 +103,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
   card_comments: { key: byId, place: at.item, remove: 'delete', own: true, once: true, parents: ofItem, signer: 'created_by' },
   card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem },
-  checklist_lists: { key: byId, derived: { from: 'item_id', id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
+  checklist_lists: { key: byId, derived: { from: ['item_id'], id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
   checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
   label_assignments: { key: ['item_id', 'label_id'], place: at.item, remove: 'edit', goesWith: { table: 'labels', column: 'label_id' }, parents: { ...ofItem, label_id: 'labels' } },
 
@@ -127,8 +128,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   rule_settings: { key: ['project_id'], place: at.pilotage, remove: 'edit' },
   // La carte porteuse d'une série change à chaque avance (D-279) : aucune colonne fixe ne dit la rubrique, une Modification quelque part suffit.
   automation_due_repeats: { key: ['series'], place: at.some, remove: 'delete', hides: ['archived_at'] },
-  automation_due_occurrences: { key: byId, place: at.some, remove: 'delete', parents: { card: 'items', next_card: 'items', series: 'automation_due_repeats' } },
-  automation_runs: { key: byId, derived: true, place: at.some, remove: 'delete' },
+  automation_due_occurrences: { key: byId, derived: { from: ['series', 'due_on'], id: (series, on) => runIdFor('due', series!, on!) }, place: at.some, remove: 'delete', parents: { card: 'items', next_card: 'items', series: 'automation_due_repeats' } },
+  automation_runs: { key: byId, derived: { from: ['source_kind', 'source_id', 'occurrence_on'], id: (kind, source, on) => runIdFor(kind as RunKind, source!, on!) }, place: at.some, remove: 'delete' },
   rule_runs: { key: byId, place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
   rule_fired: { key: ['rule', 'card', 'fire_key'], place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
 
@@ -229,6 +230,12 @@ export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Obje
   }),
   ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : [])])] as const),
 ]);
+
+/** Colonnes qui ne se réécrivent pas, ou pas avec la seule Modification : confirmer une ligne en choisit une autre. */
+export const isGuarded = (table: string, column: string): boolean => {
+  const rule = PROJECT_TABLE_RULES[table];
+  return rule !== undefined && (rule.signer === column || FIXED_COLUMNS[table]!.includes(column) || (rule.hides ?? []).includes(column) || (rule.ownerColumns ?? []).includes(column));
+};
 
 /** Tout ce qu'une règle demande au relevé : les colonnes fixes, et le nom porté par les lignes de jours de travail d'une personne. */
 export const FACT_COLUMNS: Readonly<Record<string, readonly string[]>> = {

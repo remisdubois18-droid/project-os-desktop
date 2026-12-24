@@ -9,7 +9,7 @@ import type { TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/ac
 import type { OpRef } from '../../../../core/team/merge';
 import { lotAuthor } from '../../../../core/team/rights/author';
 import { judgeLot, refusalMessage, type RightsFacts } from '../../../../core/team/rights/judge';
-import { TEAM_TABLE_RULES } from '../../../../core/team/rights/tables';
+import { isGuarded, TEAM_TABLE_RULES } from '../../../../core/team/rights/tables';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { JudgedLot, TeamChanges, TeamLaw } from '../changes/engine';
 import { isMadeBy } from '../changes/register';
@@ -51,6 +51,10 @@ class RightsLaw implements TeamLaw {
     if (!seens) return false;
     const verdict = this.here().state.judge(refOf(scope, ref, seens));
     return !verdict.ok && (verdict.reason === 'removed' || verdict.reason === 'forked');
+  }
+
+  guards(table: string, column: string): boolean {
+    return isGuarded(table, column);
   }
 
   /** Les lots dont l'auteur n'a plus, ou a de nouveau, les mêmes droits depuis ce lot de l'équipe. */
@@ -99,7 +103,7 @@ class RightsLaw implements TeamLaw {
       return births.get(id)!;
     };
     return {
-      made: (id) => isMadeBy(id, lot.deviceId) || ('by' in lot.scope && lot.scope.by === lot.deviceId),
+      made: (id) => isMadeBy(id, lot.deviceId),
       known: (table, key) => birth(table, key) !== null,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.

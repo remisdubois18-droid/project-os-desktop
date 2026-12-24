@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { teamScopeKey, type TeamAccess, type TeamAct, type TeamDevice, type TeamProjectScope, type TeamRow, type TeamScope } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
+import { formatHlc, parseHlc, tick } from '../../src/core/team/hlc';
+import { runDueRepeat, undoDueRun, type DueCall } from '../../src/renderer/features/projects/views/automation-due';
 import { TeamState, type TeamActOp } from '../../src/core/team/acts';
 import type { TeamProfileCells } from '../../src/core/team/profiles';
 import { TEAM_RUBRICS } from '../../src/core/team/profiles';
@@ -11,7 +13,9 @@ import { teamLawOf } from '../../src/backend/modules/team/rights/law';
 import { provideTeam } from '../../src/backend/modules/team/rights/port';
 import { sha256 } from '../../src/backend/util/hash';
 import { hasard } from '../helpers/hasard';
+import { lotOf } from '../helpers/lot-ecran';
 import { creer, echanger, effacer, fermerPostes, lire, memeEtat, modifier, postes, regles, supprimer, suivre, type Envoi, type Poste } from '../helpers/postes';
+import { context, publishWithOwner, VIEW } from './t11-exec-montage';
 
 afterEach(fermerPostes);
 
@@ -27,7 +31,7 @@ const idDe = (p: Poste): string => `${newId().slice(0, 24)}${idMark(p.deviceId)}
 const partout = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(TEAM_RUBRICS.map((r) => [r, right]));
 
 /** Ana ouvre l'équipe et partage un projet ; Bao a ces droits, Cleo tous en Modification. */
-async function equipe(cells: TeamProfileCells) {
+async function equipe(cells: TeamProfileCells, methode = async (_: Poste): Promise<string> => 'builtin.simple') {
   const liste = (await postes('Ana', 'Bao', 'Cleo')) as [Poste, Poste, Poste];
   const [a, b, c] = liste;
   for (const p of liste) {
@@ -36,7 +40,7 @@ async function equipe(cells: TeamProfileCells) {
   }
   a.changes.act([{ kind: 'open', name: 'Équipe', member: fiche(a, true), device: ordinateur(a) }]);
   a.changes.act([b, c].flatMap((p): TeamAct[] => [{ kind: 'member-add', member: fiche(p, false) }, { kind: 'device-add', device: ordinateur(p) }]));
-  const projet = (await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id;
+  const projet = (await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: await methode(a) })).id;
   const premiere = await creer(a, projet, 'Écrire le cahier des charges');
   const scope = a.changes.shareProject(projet) as TeamProjectScope;
   const donner = (p: Poste, droits: TeamProfileCells | 'none'): void => {
@@ -150,6 +154,103 @@ describe('droits entre plusieurs ordinateurs', () => {
     expect(a.s.projects.get(scope.id).methodKey).toBe('builtin.simple');
     expect(lire(a, id).title).toBe('Écrire le cahier des charges');
     expect(a.changes.received()[cle]).toEqual(c.changes.received()[cle]);
+  }, 60_000);
+
+  it('ne citer que le début d’un geste en deux morceaux n’évite pas d’être jugé de nouveau', async () => {
+    const { a, b, c, liste, scope, fiche: id, donner } = await equipe({});
+    donner(c, { documents: 'edit' });
+    a.changes.act([{ kind: 'access-set', project: scope, memberId: membre(b), access: { kind: 'owner' }, cut: {} }]);
+    echanger(liste);
+    const { version } = b.s.db.get<{ version: string }>("SELECT version FROM method_versions WHERE method_key = 'builtin.phases' ORDER BY rowid DESC")!;
+    b.s.tx(() => {
+      b.s.db.run("UPDATE projects SET method_key = 'builtin.phases', method_version = ? WHERE id = ?", version, scope.id);
+      b.s.db.run("UPDATE items SET title = 'Du même geste' WHERE id = ?", id);
+    });
+    const deBao = b.envoyer().flatMap((e): Envoi[] => {
+      if (e.header.scope.kind === 'team') return [e];
+      const debut = { ...e, op: { ...e.op, part: { n: 1, of: 2 }, rows: e.op.rows.filter((r) => r.table === 'projects') } };
+      const suite = { header: { ...e.header, seq: e.header.seq + 1, previous: e.sha256, stamp: formatHlc(tick(parseHlc(e.header.stamp), 0)), seen: {}, teamSeen: {} }, op: { ...e.op, id: newId(), part: { n: 2, of: 2 }, rows: e.op.rows.filter((r) => r.table !== 'projects') }, sha256: sha256(newId()) };
+      return [debut, suite];
+    });
+    c.recevoir(deBao);
+    await c.app.call('items.create', { projectId: scope.id, typeKey: 'livrable', title: 'Selon la nouvelle méthode' });
+    const debut = deBao.find((e) => e.op.part.of === 2)!;
+    const [vrai] = c.envoyer() as [Envoi];
+    const { [b.deviceId]: _tu, ...equipeCitee } = vrai.header.teamSeen;
+    const triche = { ...vrai, header: { ...vrai.header, seen: { ...vrai.header.seen, [b.deviceId]: { seq: debut.header.seq, sha256: debut.sha256 } }, teamSeen: equipeCitee } };
+    a.recevoir([...deBao, triche]);
+    expect(refus(a)).toEqual([]);
+    a.changes.act([{ kind: 'access-set', project: scope, memberId: membre(b), access: { kind: 'none' }, cut: { [teamScopeKey(scope)]: {} } }]);
+    expect(a.changes.register.op(teamScopeKey(scope), triche.header)!.state).toBe('refused');
+  }, 60_000);
+
+  it('après un lot antidaté, le suivant doit encore dépasser ce que son auteur avait cité', async () => {
+    const { a, b, c, fiche: id } = await equipe({ taches: 'edit' });
+    await modifier(b, id, { title: 'Premier' });
+    await modifier(b, id, { title: 'Second' });
+    const [un, deux] = b.envoyer() as [Envoi, Envoi];
+    await modifier(c, id, { title: 'De Cleo' });
+    const [deCleo] = c.envoyer() as [Envoi];
+    a.recevoir([deCleo, { ...un, header: { ...un.header, seen: { ...un.header.seen, [c.deviceId]: { seq: deCleo.header.seq, sha256: deCleo.sha256 } } } }, deux]);
+    expect(refus(a)).toEqual(['dated', 'dated']);
+  }, 60_000);
+
+  it('qui a partagé le projet puis n’en est plus responsable ne recrée pas la fiche d’un autre', async () => {
+    const { a, b, c, liste, projet, scope } = await equipe({ taches: 'edit', risques: 'edit' });
+    a.changes.act([{ kind: 'access-set', project: scope, memberId: membre(b), access: { kind: 'owner' }, cut: {} }]);
+    echanger(liste);
+    const deBao = await creer(b, projet, 'De Bao');
+    const { seq } = b.s.db.get<{ seq: number }>("SELECT seq FROM team_rows WHERE tbl = 'items' AND key = ?", JSON.stringify([deBao.id]))!;
+    const naissance = b.changes.register.rowsOf(teamScopeKey(scope), { deviceId: b.deviceId, seq }).find((r) => r.table === 'items')!;
+    const profileId = newId();
+    a.changes.act([{ kind: 'profile-set', profile: { id: profileId, name: 'Risques seulement', cells: { risques: 'edit' } }, cut: {} }]);
+    echanger(liste);
+    b.changes.act([{ kind: 'access-set', project: scope, memberId: membre(a), access: { kind: 'profile', profileId }, cut: {} }]);
+    echanger(liste);
+    const risque = (await a.app.call('items.create', { projectId: projet, typeKey: 'risque', title: 'D’Ana' })).id;
+    c.recevoir(a.envoyer());
+    expect(refus(c)).toEqual([]);
+    const faux = await fabriquer(a, risque, [{ ...naissance, cells: naissance.cells.map((x) => (x.column === 'type_key' ? { column: x.column, value: 'risque' } : x)) }]);
+    c.recevoir([{ ...faux, header: { ...faux.header, seen: {} } }]);
+    expect(refus(c)).toHaveLength(1);
+    expect(lire(c, deBao.id)).toMatchObject({ typeKey: 'action', title: 'De Bao' });
+  }, 60_000);
+
+  it('confirmer qu’une ligne reste passe partout', async () => {
+    const { a, b, liste, scope, fiche: id } = await equipe({ taches: 'delete' });
+    await b.app.call('comment.add', { itemId: id, text: 'Mot de Bao' });
+    b.changes.affirm('items', JSON.stringify([id]), ['']);
+    b.changes.affirm('card_comments', JSON.stringify([b.s.db.get<{ id: string }>('SELECT id FROM card_comments')!.id]), ['']);
+    echanger(liste);
+    a.changes.affirm('items', JSON.stringify([id]), ['']);
+    echanger(liste);
+    memeEtat(liste, scope);
+    expect(liste.flatMap(refus)).toEqual([]);
+  }, 60_000);
+
+  it('une tâche répétée avance, puis s’annule, chez qui n’a pas partagé le projet', async () => {
+    const { b, liste, projet, scope, fiche: id } = await equipe({ taches: 'edit', pilotage: 'edit' }, async (p) => {
+      await publishWithOwner(p.app, 'essai.libre');
+      return 'essai.libre';
+    });
+    const [colonne] = (await b.app.call('board.createColumns', { projectId: projet, viewKey: VIEW, columns: [{ label: 'À faire', rank: '00000001V' }] })).columns;
+    await modifier(b, id, { fields: { echeance: '2026-03-10' } });
+    await b.app.call('board.placeCard', { itemId: id, viewKey: VIEW, columnId: colonne!.id });
+    await b.app.call('automation.setDueRepeat', { projectId: projet, itemId: id, rule: { unit: 'month', every: 1, anchorDay: 10 } });
+    await b.app.call('board.setDone', { itemId: id, done: true });
+    const serie = (await b.app.call('automation.list', { projectId: projet })).dueRepeats[0]!;
+    const lot = await lotOf<DueCall>(b.app);
+    const ctx = await context(b.app, projet);
+    const fait = await lot((x) => runDueRepeat(x, { ctx, item: lire(b, id), series: serie.series, rule: { unit: serie.unit, every: serie.every, anchorDay: serie.anchorDay }, today: '2026-03-10', station: 'poste-essai' }));
+    expect(fait).toMatchObject({ status: 'done', archived: true, failures: [] });
+    echanger(liste);
+    memeEtat(liste, scope);
+    const state = await b.app.call('automation.list', { projectId: projet });
+    const apres = await context(b.app, projet);
+    expect((await lot((x) => undoDueRun(x, { ctx: apres, run: state.runs.find((r) => r.id === fait.run!.id)!, state }))).failure ?? null).toBeNull();
+    echanger(liste);
+    memeEtat(liste, scope);
+    expect(liste.flatMap(refus)).toEqual([]);
   }, 60_000);
 
   it('une proposition se refuse avec la Modification de sa rubrique', async () => {

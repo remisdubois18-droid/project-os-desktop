@@ -2,6 +2,7 @@
  * Registre des lots (D-532) : lecture et écriture des tables `team_*`, sans règle de réunion. Rien n'est gardé en mémoire d'une transaction à
  * l'autre, sauf des listes `seen` que leur numéro désigne pour toujours : une transaction annulée ne laisse donc aucune trace.
  */
+import { scryptSync } from 'node:crypto';
 import { teamScopeKey, type TeamAct, type TeamCell, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
@@ -305,7 +306,7 @@ export class Register {
 
   /**
    * Identifiants de naissance d'une ligne, et l'ordinateur qui l'a créée, parmi les lots que voyait l'auteur de `at`, refusés compris. D'abord une
-   * création de l'ordinateur dont l'identifiant porte la marque, ou de celui qui a partagé (`by`) ; sinon la première acceptée ; sinon la première.
+   * création de l'ordinateur dont l'identifiant porte la marque ; sinon de celui qui a partagé (`by`) ; sinon la première acceptée ; sinon la première.
    * Un lot mal formé ne crée rien.
    */
   birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen }, by: string | null): { row: Row; deviceId: string } | null {
@@ -319,13 +320,21 @@ export class Register {
       )
       .filter((r) => sawOp(at, { deviceId: r.device_id, seq: r.seq }));
     const own = keyValues(key).length === 1 ? String(keyValues(key)[0]) : '';
-    const first = all.find((r) => r.device_id === by || isMadeBy(own, r.device_id)) ?? all.find((r) => r.state === 'accepted') ?? all[0];
+    const first = all.find((r) => isMadeBy(own, r.device_id)) ?? all.find((r) => r.device_id === by) ?? all.find((r) => r.state === 'accepted') ?? all[0];
     return first ? { row: birthFacts(JSON.parse(first.cells) as TeamCell[]), deviceId: first.device_id } : null;
   }
 }
 
-/** Marque d'un ordinateur dans les identifiants qu'il fait (`setIdMaker`) : une empreinte, qu'un autre ordinateur ne peut pas viser. */
-export const idMark = (deviceId: string): string => sha256(`ordinateur ${deviceId}`).slice(0, 12);
+const marks = new Map<string, string>();
+/**
+ * Marque d'un ordinateur dans les identifiants qu'il fait (`setIdMaker`). Un ordinateur choisit son propre identifiant : le calcul, lent exprès,
+ * empêche d'en essayer assez pour tomber sur la marque d'un autre.
+ */
+export function idMark(deviceId: string): string {
+  let mark = marks.get(deviceId);
+  if (mark === undefined) marks.set(deviceId, (mark = scryptSync(deviceId, 'project-os/marque', 6, { N: 16_384, r: 8, p: 1 }).toString('hex')));
+  return mark;
+}
 export const isMadeBy = (id: string, deviceId: string): boolean => id.length === 36 && id.endsWith(idMark(deviceId));
 
 /** Aussi ce que les droits (D-535) lisent d'une ligne effacée : origine d'une proposition, cartes et règle d'une avance automatique. */

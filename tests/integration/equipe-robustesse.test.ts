@@ -138,6 +138,7 @@ describe('un verdict qui change', () => {
     let actif = false;
     return {
       judge: (lot) => (actif && lot.deviceId === auteur && refuse(lot.rows) ? 'coupure' : null),
+      guards: () => false,
       isOut: () => false,
       reopened: (lot) => {
         if (lot.acts.length > 0) actif = !actif;
