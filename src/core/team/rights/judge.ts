@@ -10,6 +10,7 @@ import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '
 import { teamScopeKey } from '../../contracts/team';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
+import { isErased } from './marks';
 import { hasSoundValues } from './values';
 import { ACTING_TABLES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, writtenWith } from './tables';
 
@@ -362,7 +363,7 @@ class ProjectJudge {
     const name = column ? valueOf(row, column) : null;
     // Une décision posée ou changée sans dire par qui resterait signée de son auteur d'avant.
     if (signs && !isGone(row) && typeof name !== 'string') return true;
-    return typeof name === 'string' && this.author.otherNames.has(memberNameKey(name));
+    return typeof name === 'string' && !isErased(name) && this.author.otherNames.has(memberNameKey(name));
   }
 
   /**
@@ -374,6 +375,8 @@ class ProjectJudge {
     const given = row.kind === 'insert' ? (valueOf(row, 'verdict') ?? null) !== null : row.cells.some((c) => VERDICT.has(c.column));
     const name = row.kind === 'insert' ? valueOf(row, 'reviewer_name') : this.shownTo(row)?.reviewer_name;
     if (!given || typeof name !== 'string') return false;
+    // Effacé depuis : ce n'était le nom d'aucun membre.
+    if (isErased(name)) return valueOf(row, 'inscribed') !== 1;
     const key = memberNameKey(name);
     return key !== memberNameKey(this.author.name) && (this.author.otherNames.has(key) || valueOf(row, 'inscribed') !== 1);
   }
@@ -555,7 +558,7 @@ class ProjectJudge {
 const VERDICT: ReadonlySet<string> = new Set(['verdict', 'reason', 'change_cause', 'source', 'inscribed', 'given_by_actor_id', 'given_at', 'given_as', 'received_on']);
 
 /** Colonnes d'un automatisme qui ne changent rien à ce qu'il fait. Toute autre se juge, sauf pour l'arrêter. */
-const LABELS: ReadonlySet<string> = new Set(['name', 'title', 'position', 'archived_by', 'updated_at', 'updated_by']);
+export const LABELS: ReadonlySet<string> = new Set(['name', 'title', 'position', 'archived_by', 'updated_at', 'updated_by']);
 
 /** Cette écriture nomme, range ou arrête l'automatisme, ou suit le nouveau nom d'une personne : elle ne lui fait rien faire de plus. */
 function isIdle(cell: TeamCell, before: SeenRow): boolean {
@@ -570,7 +573,7 @@ function isIdle(cell: TeamCell, before: SeenRow): boolean {
 }
 
 /** Les gestes sans le nom des personnes qu'ils citent. */
-function withoutPeople(text: TeamValue): string | null {
+export function withoutPeople(text: TeamValue): string | null {
   try {
     const read = (_: string, v: unknown): unknown => {
       const { kind, name } = (v ?? {}) as { kind?: unknown; name?: unknown };
@@ -583,7 +586,7 @@ function withoutPeople(text: TeamValue): string | null {
 }
 
 /** Gestes d'un automatisme, d'une règle ou d'un bouton. `types` : ce que change ou crée un automatisme ; un rappel n'écrit rien. `null` : illisible. */
-function workOf(text: string, column: string): { types: string[]; archives: boolean; template: string | null } | null {
+export function workOf(text: string, column: string): { types: string[]; archives: boolean; template: string | null } | null {
   try {
     const { typeKey, target, ...more } = JSON.parse(text) as { typeKey?: string; then?: unknown; steps?: unknown; target?: { template?: unknown } };
     const steps = column === 'steps' ? more.steps : more.then;

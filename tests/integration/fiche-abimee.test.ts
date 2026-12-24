@@ -1,4 +1,7 @@
 /** D-532 : une fiche abîmée dans la base ne ferme qu'elle ; ce qui fige ou écrit dans un fichier refuse de l'ignorer. */
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { creer, fermerPostes, postes, type Poste } from '../helpers/postes';
 afterEach(fermerPostes);
@@ -80,6 +83,24 @@ describe('ce qui se fige', () => {
   }, 90_000);
 });
 
+describe('ce qui s’écrit dans un fichier', () => {
+  it('ni budget, ni tableau de bord, ni registre incomplet sans le dire', async () => {
+    const [a] = (await postes('Ana')) as [Poste];
+    const projet = (await a.app.call('projects.create', { name: 'P', code: 'P', methodKey: 'builtin.phases' })).id;
+    const f = await creer(a, projet, 'Abîmée');
+    a.s.db.run("UPDATE items SET type_key = 'disparu' WHERE id = ?", f.id);
+    const dossier = mkdtempSync(join(tmpdir(), 'exports-'));
+    try {
+      const commun = { projectId: projet, today: '2026-12-24', format: 'xlsx' };
+      const exports: [string, object][] = [['finance.exportBudget', { projectId: projet, format: 'xlsx' }], ['documents.exportDashboard', { ...commun, sections: ['budget'] }], ['documents.exportRegister', { ...commun, register: 'risks' }]];
+      for (const [m, p] of exports) expect(await tente(() => a.app.call(m as never, { ...p, targetPath: join(dossier, 'e.xlsx') } as never)), m).toMatchObject({ code: 'WORKSPACE_INVALID' });
+      expect(readdirSync(dossier)).toEqual([]);
+    } finally {
+      rmSync(dossier, { recursive: true, force: true });
+    }
+  }, 90_000);
+});
+
 describe('réunions', () => {
   it('une réunion abîmée d’une série ne ferme pas les autres', async () => {
     const [a] = (await postes('Ana')) as [Poste];
@@ -91,5 +112,24 @@ describe('réunions', () => {
     const autre = a.s.db.get<{ id: string }>('SELECT meeting_id AS id FROM meeting_details WHERE meeting_id <> ? AND series_id IS NOT NULL', m1)!.id;
     a.s.db.run(`UPDATE items SET fields = '{"date_reunion":{"a":1}}' WHERE id = ?`, autre);
     for (const m of ['meetings.get', 'meetings.preparation']) expect(await tente(() => a.app.call(m as never, { meetingId: m1 } as never)), m).toHaveProperty('ok');
+  }, 90_000);
+});
+
+describe('une fiche abîmée se dit', () => {
+  it('avec sa référence, la raison, et si elle est encore dans les listes', async () => {
+    const [a] = (await postes('Ana')) as [Poste];
+    const projet = (await a.app.call('projects.create', { name: 'P', code: 'P', methodKey: 'builtin.simple' })).id;
+    const [champ, type, saine, jetee] = await Promise.all(['Champ', 'Type', 'Saine', 'Jetée'].map((t) => creer(a, projet, t)));
+    const dites = () => a.app.call('items.unreadable', { projectId: projet });
+    expect(await dites()).toEqual([]);
+    abimer(a, champ!.id);
+    a.s.db.run("UPDATE items SET type_key = 'disparu' WHERE id = ?", type!.id);
+    a.s.db.run("UPDATE items SET type_key = 'disparu', deleted_at = created_at WHERE id = ?", jetee!.id);
+    const vues = (await a.app.call('items.list', { projectId: projet })).map((i) => i.id);
+    expect(vues.sort()).toEqual([champ!.id, saine!.id].sort());
+    expect(await dites()).toEqual([
+      { id: champ!.id, ref: champ!.ref, title: 'Champ', reason: 'values', shown: true },
+      { id: type!.id, ref: type!.ref, title: 'Type', reason: 'type', shown: false },
+    ]);
   }, 90_000);
 });

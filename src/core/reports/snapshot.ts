@@ -122,7 +122,7 @@ export function frozenMeasures(m: ProgressMeasures): ReportFrozenMeasures {
   };
 }
 
-/** Cliché sans les éléments supprimés depuis (`readable` : identifiants rendus par `items.list`). */
+/** Cliché sans les éléments supprimés depuis (`readable` : identifiants des éléments hors corbeille). */
 export function readableSnapshot(snapshot: readonly ReportSnapshotItem[], readable: ReadonlySet<string>): ReportSnapshotItem[] {
   return snapshot.filter((s) => readable.has(s.id));
 }

@@ -50,6 +50,7 @@ import { staysInView, viewStartFields } from './views/use-view-condition';
 import { itemNames } from '../../../core/domain/fields';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
+import { UnreadableItems } from './UnreadableItems';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
@@ -112,6 +113,9 @@ export function ProjectPage({
     n.some((x) => x.projectId === projectId || x.entityKind === 'workspace');
   const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
+  // D-532 : dites en tête du projet et sur le tableau de bord imprimé ; une copie partielle ne les rend pas.
+  const whole = !!detail.data && !isCopy(detail.data.project);
+  const unreadable = useQuery(() => (whole ? call('items.unreadable', { projectId }) : Promise.resolve([])), [projectId, whole], concerns).data;
   useRecordRecent(projectId, !!detail.data?.project && !detail.data.project.deletedAt); // T9a : un projet ouvert remonte dans les récents
   // Projet quitté : sa copie, s'il a son dossier, part en fond (D-485). Un échec se lit sur sa Fiche.
   useEffect(() => () => void call('projectcopy.leave', { projectId }).catch(() => undefined), [projectId]);
@@ -159,6 +163,7 @@ export function ProjectPage({
             method: method ?? detail.data.method,
             boards: detail.data.boards,
             items: items.data,
+            ...(unreadable?.length ? { unreadable: unreadable.length } : {}),
             moduleData: detail.data.moduleData,
             // Contexte interne (autre fiche, création, onglet) : la saisie non enregistrée demande d'abord (UI-02).
             openItem: (id) => {
@@ -185,7 +190,7 @@ export function ProjectPage({
             ...generateDocumentEntry(generator, isCopy(detail.data.project), setDocRequest),
           }
         : null,
-    [detail.data, method, items.data, generator],
+    [detail.data, method, items.data, unreadable, generator],
   );
   // Contexte remis à l'onglet ouvert avec un paramètre d'ouverture (tranche l3-1b) ; les autres onglets reçoivent `ctx`, sans lui.
   const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);
@@ -449,6 +454,7 @@ export function ProjectPage({
           <strong>Consultation seule.</strong> {teamNote}
         </p>
       )}
+      {!copy && <UnreadableItems items={unreadable ?? []} />}
       {itemNotice && (
         <p className="muted small" role="status" data-testid="item-notice">
           {itemNotice}

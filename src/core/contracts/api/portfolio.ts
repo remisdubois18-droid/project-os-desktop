@@ -15,7 +15,7 @@
  *   de chaque méthode ; la capacité d'une personne est celle de sa fiche (D-328, `resources.setCapacity`), la même que dans chaque projet.
  */
 import { z } from 'zod';
-import type { Id, ProjectStatus, Timestamp } from '../entities';
+import type { Id, ProjectStatus, Timestamp, UnreadableCount } from '../entities';
 import type { StateCategory } from '../method';
 import type { WorkloadDays, WorkloadPeriod, WorkloadPeriodKind } from './finance';
 import { type ModuleApi } from './common';
@@ -161,6 +161,8 @@ export interface PortfolioOverview {
   excluded: { count: number; statuses: ProjectStatus[] };
   /** Règles générales (sélection des projets, non applicable, avancement…). */
   rules: string[];
+  /** Fiches qui ne se lisent pas (D-532), par projet : aucun nombre ne les compte ; absent s'il n'y en a pas. */
+  unreadable?: UnreadableCount[];
 }
 
 /* ------------------------------------------------------------------ Dépendances */
@@ -224,6 +226,8 @@ export interface DependencyOverview {
   edges: DependencyEdge[];
   conflictCount: number;
   rules: string[];
+  /** Fiches liées qui ne se lisent pas (D-532), par projet : leurs dépendances ne sont pas dans `edges` ; absent s'il n'y en a pas. */
+  unreadable?: UnreadableCount[];
 }
 
 /** Export du graphe des dépendances (`portfolio.exportDependenciesVsdx`). */
