@@ -81,6 +81,24 @@ describe('relecture : rien de perdu, rien d’écrasé', () => {
     expect(r.skipped.map((s) => s.ref)).toEqual([a.ref]);
     expect((await get(a)).parentId ?? null).toBeNull();
   });
+  it('un statut changé ailleurs n’est pas écrasé par la case restée ouverte', async () => {
+    const a = await make('A');
+    const label = (key: string | null | undefined) => def.workflows.flatMap((w) => w.states).find((s) => s.key === key)!.label;
+    const moved = await app.call('items.transition', { id: a.id, rev: a.rev, to: 'en_cours' });
+    const r = await changeStatus(atomic, def, [a], stateByLabel(def, label('terminee'), label(a.state)));
+    expect(r).toMatchObject({ changed: [], skipped: [{ why: 'a changé depuis' }] });
+    expect((await get(a)).state).toBe(moved.state);
+  });
+  it('« Annuler » : un ancien parent disparu ne retient pas les autres', async () => {
+    const [p, q, a, b] = [await make('P'), await make('Q'), await make('A'), await make('B')];
+    await app.call('items.setParent', { id: a.id, parentId: p.id });
+    const r = await changeParent(atomic, [a, b], q.id);
+    const old = await get(p);
+    await app.call('items.delete', { id: p.id, rev: old.rev });
+    const back = await undoGesture(atomic, r.undo!);
+    expect(back).toMatchObject({ restored: 1, skipped: [{ ref: a.ref }] });
+    expect((await get(b)).parentId ?? null).toBeNull();
+  });
   it('étiqueter 501 éléments passe en deux poses du même lot', async () => {
     const sizes: number[] = [];
     const call = (async (_m: string, p: { itemIds: string[] }) => (sizes.push(p.itemIds.length), { changedIds: p.itemIds })) as unknown as CallFn;

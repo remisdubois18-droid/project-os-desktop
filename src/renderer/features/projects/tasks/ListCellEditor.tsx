@@ -40,8 +40,10 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
   // Une seule écriture : Entrée ferme la case, ce qui la quitte aussi.
   const over = useRef(false);
   const byKeyboard = useRef(false);
+  const refused = useRef<FieldValue | undefined>(undefined);
   const [unreadable, setUnreadable] = useState(false);
   const people = usePeople();
+  const picks = column === 'state' || column === 'phase' || field?.type === 'enum' || (field?.type === 'person' && people !== null) || field?.type === 'boolean';
   const dirty = (draft ?? '') !== (start ?? '');
   const save = async (value: FieldValue, refocus: boolean): Promise<boolean> => {
     if (over.current) return true;
@@ -52,8 +54,12 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
     }
     over.current = true;
     const ok = (value ?? '') === (start ?? '') || (await onSave(item, { column, value, from: start }));
-    if (ok) onDone(refocus);
-    else over.current = false;
+    // Un choix refusé ne reste pas dans la case : il serait redemandé à chaque sortie. Un texte, lui, reste à corriger.
+    if (ok || picks) onDone(refocus);
+    else {
+      over.current = false;
+      refused.current = value;
+    }
     return ok;
   };
   const cancel = () => {
@@ -67,7 +73,6 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
     if (input instanceof HTMLInputElement && (input.type === 'text' || input.type === 'number' || input.type === 'url')) input.select();
   }, []);
 
-  const picks = column === 'state' || column === 'phase' || field?.type === 'enum' || (field?.type === 'person' && people !== null) || field?.type === 'boolean';
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (e.key === 'Escape') {
@@ -94,7 +99,7 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
       onBlur={(e) => {
         if (e.currentTarget.contains(e.relatedTarget)) return;
         // Un nom en cours d'ajout ne s'enregistre pas en partant.
-        if (!frame.current?.querySelector('[data-person-add]')) void save(draft, false);
+        if (!frame.current?.querySelector('[data-person-add]') && (refused.current === undefined || refused.current !== draft)) void save(draft, false);
       }}
     >
       <label className="sr-only" htmlFor={id}>

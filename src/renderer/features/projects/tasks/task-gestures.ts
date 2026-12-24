@@ -41,14 +41,15 @@ async function attempt<T>(skipped: Skipped[], ref: string, write: () => Promise<
   try {
     return await write();
   } catch (e) {
-    const { code, message, details } = e as { code?: string; message?: string; details?: { batch?: string } };
+    const { code, message, details } = e as { code?: string; message?: string; details?: { batch?: string; issues?: { message: string }[] } };
     if (!code || !ITEM_REFUSALS.has(code) || details?.batch) throw e;
-    skipped.push({ ref, why: message ?? 'refusé' });
+    skipped.push({ ref, why: details?.issues?.map((i) => i.message).join(' ') || (message ?? 'refusé') });
     return null;
   }
 }
 const NO_CHANGE = 'a déjà cette valeur';
 export const CHANGED_SINCE = 'a changé depuis';
+const IN_BIN = 'est dans la corbeille';
 
 /** Écrit `patchOf(élément)` sur chaque élément ; `null` ou une valeur déjà en place : l'élément n'est pas touché. */
 export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[], patchOf: (item: Item) => TaskPatch | { why: string }): Promise<GestureResult> {
@@ -58,7 +59,7 @@ export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[
     const rows: Extract<TaskUndo, { kind: 'values' }>['rows'] = [];
     for (const { id } of items) {
       const item = await call('items.get', { id });
-      const wanted = patchOf(item);
+      const wanted = item.deletedAt ? { why: IN_BIN } : patchOf(item);
       if ('why' in wanted) {
         skipped.push({ ref: item.ref, why: wanted.why });
         continue;
@@ -95,7 +96,7 @@ export interface NeedsComment {
 const reasonOf = (o: TransitionOption | undefined): string => (o ? o.reasons.join(' ') || 'conditions non remplies' : 'ce passage n’est pas prévu par la méthode');
 
 /** Statut choisi par son mot : deux types peuvent avoir le même mot avec des clés à eux. */
-export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition, items: readonly Item[], target: (item: Item, options: readonly TransitionOption[]) => string | null, comment?: string): Promise<GestureResult | NeedsComment> {
+export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition, items: readonly Item[], target: (item: Item, options: readonly TransitionOption[]) => string | { why: string } | null, comment?: string): Promise<GestureResult | NeedsComment> {
   const waiting: string[] = [];
   const stop = new Error('motif demandé');
   try {
@@ -106,7 +107,11 @@ export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition
       for (const { id } of items) {
         const item = await call('items.get', { id });
         const options = findWorkflow(def, item.typeKey) ? await call('items.availableTransitions', { id }) : [];
-        const to = target(item, options);
+        const to = item.deletedAt ? { why: IN_BIN } : target(item, options);
+        if (to !== null && typeof to === 'object') {
+          skipped.push({ ref: item.ref, why: to.why });
+          continue;
+        }
         if (to === null || to === item.state) {
           skipped.push({ ref: item.ref, why: to === null ? 'ce passage n’est pas prévu par la méthode' : NO_CHANGE });
           continue;
@@ -135,7 +140,14 @@ export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition
 }
 
 /** Clé du statut qui porte ce mot pour le type de l'élément ; `null` : ce type ne l'a pas. */
-export const stateByLabel = (def: MethodDefinition, label: string) => (item: Item): string | null => findWorkflow(def, item.typeKey)?.states.find((s) => s.label === label)?.key ?? null;
+export const stateByLabel =
+  (def: MethodDefinition, label: string, from?: string) =>
+  (item: Item): string | { why: string } | null => {
+    const flow = findWorkflow(def, item.typeKey);
+    // `from` : statut montré à l'ouverture de la case ; changé ailleurs entre-temps, il n'est pas écrasé.
+    if (from !== undefined && findState(flow, item.state)?.label !== from) return { why: CHANGED_SINCE };
+    return flow?.states.find((s) => s.label === label)?.key ?? null;
+  };
 
 /**
  * Statut atteint quand on coche (« terminé ») ou décoche une tâche. Coché : un passage permis vers un statut terminé, sinon le premier prévu
@@ -163,6 +175,10 @@ export async function changeParent(atomic: Atomic<CallFn>, items: readonly Item[
     const rows: Extract<TaskUndo, { kind: 'parent' }>['rows'] = [];
     for (const { id } of items) {
       const item = await call('items.get', { id });
+      if (item.deletedAt) {
+        skipped.push({ ref: item.ref, why: IN_BIN });
+        continue;
+      }
       if (id === parentId || (item.parentId ?? null) === parentId) {
         skipped.push({ ref: item.ref, why: id === parentId ? 'est le parent choisi' : NO_CHANGE });
         continue;
@@ -182,6 +198,10 @@ export async function deleteItems(atomic: Atomic<CallFn>, items: readonly Item[]
     const skipped: Skipped[] = [];
     for (const { id } of items) {
       const item = await call('items.get', { id });
+      if (item.deletedAt) {
+        skipped.push({ ref: item.ref, why: IN_BIN });
+        continue;
+      }
       const saved = await attempt(skipped, item.ref, () => call('items.delete', { id, rev: item.rev }));
       if (saved) changed.push(saved);
     }
@@ -213,30 +233,31 @@ export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promi
     for (const row of [...undo.rows].reverse()) {
       const item = await call('items.get', { id: row.id });
       const keep = (why: string) => void skipped.push({ ref: row.ref, why });
+      const put = async (write: () => Promise<Item>) => void ((await attempt(skipped, row.ref, write)) && restoredIds.push(item.id));
       if (undo.kind === 'deleted') {
         if (!item.deletedAt) keep('est déjà restauré');
-        else await call('items.restore', { id: item.id, rev: item.rev }).then(() => restoredIds.push(item.id));
+        else await put(() => call('items.restore', { id: item.id, rev: item.rev }));
         continue;
       }
       if (item.deletedAt) {
-        keep('est dans la corbeille');
+        keep(IN_BIN);
         continue;
       }
       if (undo.kind === 'values') {
         const { before, after } = row as (typeof undo.rows)[number];
         const intact = Object.entries(after.fields ?? {}).every(([k, v]) => same(item.fields[k], v)) && (after.phase === undefined || same(item.phase, after.phase));
         if (!intact) keep(CHANGED_SINCE);
-        else await call('items.update', { id: item.id, rev: item.rev, ...before }).then(() => restoredIds.push(item.id));
+        else await put(() => call('items.update', { id: item.id, rev: item.rev, ...before }));
       } else if (undo.kind === 'parent') {
         const { before, after } = row as (typeof undo.rows)[number];
         if ((item.parentId ?? null) !== after) keep(CHANGED_SINCE);
-        else await call('items.setParent', { id: item.id, parentId: before }).then(() => restoredIds.push(item.id));
+        else await put(() => call('items.setParent', { id: item.id, parentId: before }));
       } else {
         const { from, to } = row as (typeof undo.rows)[number];
         const back = item.state === to ? (await call('items.availableTransitions', { id: item.id })).find((o) => o.to === from) : undefined;
         if (item.state !== to) keep(CHANGED_SINCE);
         else if (!back?.allowed) keep(reasonOf(back));
-        else await call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }).then(() => restoredIds.push(item.id));
+        else await put(() => call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }));
       }
     }
     return { restored: restoredIds.length, skipped, restoredIds };
