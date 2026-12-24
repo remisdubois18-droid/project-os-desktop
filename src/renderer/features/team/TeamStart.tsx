@@ -60,11 +60,11 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <DialogNote sending={runner.busy ? 'Création en cours. Cela peut prendre quelques secondes.' : null} missing={named && place === null ? kind : null} />
-          <Button variant="primary" type="submit" form={id} disabled={!ready} aria-disabled={runner.busy}>
-            Créer l’équipe
-          </Button>
           <Button aria-disabled={runner.busy} onClick={runner.busy ? stay : close}>
             Annuler
+          </Button>
+          <Button variant="primary" type="submit" form={id} disabled={!ready} aria-disabled={runner.busy}>
+            Créer l’équipe
           </Button>
         </>
       }
@@ -115,11 +115,11 @@ export function JoinDialog({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <DialogNote sending={runner.busy ? 'Envoi en cours. Cela peut prendre quelques secondes.' : null} missing={named && place === null ? kind : null} />
-          <Button variant="primary" type="submit" form={id} disabled={!ready} aria-disabled={runner.busy}>
-            Demander à entrer
-          </Button>
           <Button aria-disabled={runner.busy} onClick={runner.busy ? stay : onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" type="submit" form={id} disabled={!ready} aria-disabled={runner.busy}>
+            Demander à entrer
           </Button>
         </>
       }
@@ -166,11 +166,11 @@ export function UseSheetDialog({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <DialogNote sending={runner.busy ? 'Lecture en cours. Cela peut prendre quelques secondes.' : null} missing={null} />
-          <Button variant="primary" type="submit" form={id} disabled={!ready} aria-disabled={runner.busy}>
-            Se servir de la feuille
-          </Button>
           <Button aria-disabled={runner.busy} onClick={runner.busy ? stay : onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" type="submit" form={id} disabled={!ready} aria-disabled={runner.busy}>
+            Se servir de la feuille
           </Button>
         </>
       }

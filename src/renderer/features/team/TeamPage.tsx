@@ -9,7 +9,7 @@ import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { AlonePart } from './AlonePart';
 import { ConflictsPart } from './ConflictsPart';
-import { ExchangeLine } from './ExchangeLine';
+import { ExchangeLine, moveLabel } from './ExchangeLine';
 import { MembersPart } from './MembersPart';
 import { PlaceField, type PlaceChoice } from './PlaceField';
 import { PlaceLine } from './PlaceLine';
@@ -74,11 +74,11 @@ function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={place === null || runner.busy}>
-            Échanger à cet endroit
-          </Button>
           <Button disabled={runner.busy} onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" disabled={place === null || runner.busy} onClick={() => void move()}>
+            Échanger à cet endroit
           </Button>
         </>
       }
@@ -107,22 +107,19 @@ const PLACE_NOTES = { folder: 'Personne d’autre que l’équipe ne peut lire c
 /** Pannes où la réponse est souvent d'indiquer un autre endroit : le geste se montre. */
 const ELSEWHERE_KINDS: readonly (string | undefined)[] = ['unreachable', 'otherTeam', 'other'];
 
-function PlacePart({ place, problem }: { place: Place; problem: TeamExchangeView['problem'] }) {
-  const [moving, setMoving] = useState(false);
+/** `isOffered` : la première ligne de la page propose déjà ce geste, la rubrique reste fermée. */
+function PlacePart({ place, problem, isOffered, onMove }: { place: Place; problem: TeamExchangeView['problem']; isOffered: boolean; onMove: () => void }) {
   return (
-    <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={place === null || ELSEWHERE_KINDS.includes(problem?.kind)}>
+    <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={!isOffered && (place === null || ELSEWHERE_KINDS.includes(problem?.kind))}>
       {place === null ? (
         <p>Cet ordinateur ne sait pas où l’équipe échange. Indiquez le dossier partagé ou le serveur.</p>
       ) : (
         <>
-          <div>
-            <PlaceLine place={place} />
-          </div>
+          <PlaceLine place={place} />
           <p className="muted small">{PLACE_NOTES[place.kind]}</p>
         </>
       )}
-      <Button onClick={() => setMoving(true)}>{place === null ? 'Indiquer l’endroit…' : 'Changer d’endroit…'}</Button>
-      {moving && <MoveDialog now={place} onClose={() => setMoving(false)} />}
+      <Button onClick={onMove}>{place === null ? 'Indiquer l’endroit…' : 'Changer d’endroit…'}</Button>
     </OtherActions>
   );
 }
@@ -132,6 +129,8 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
   const [part, setPart] = useState<PartKey>(nav && sectionAnchorOf(nav.route, TEAM_SECTION_KEY) === REVIEW_ANCHOR ? 'review' : 'members');
   const review = useReview();
   const exchange = useExchange(team);
+  const [moving, setMoving] = useState(false);
+  const move = () => setMoving(true);
   const place = exchange.data?.place ?? null;
   const toCheck = review.data?.total ?? 0;
   const linked = team.relink === null;
@@ -141,7 +140,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
     <>
       {linked ? (
         <>
-          <ExchangeLine exchange={exchange} />
+          <ExchangeLine exchange={exchange} onMove={team.admin ? move : undefined} />
           <AlonePart team={team} place={place} />
           <ConflictsPart team={team} />
           <RequestsPart team={team} />
@@ -156,7 +155,8 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
         {part === 'profiles' && <ProfilesPart team={shown} />}
         {part === 'review' && <ReviewPart review={review} />}
       </Tabs>
-      {linked && exchange.data && <PlacePart place={place} problem={exchange.data.problem} />}
+      {linked && exchange.data && <PlacePart place={place} problem={exchange.data.problem} isOffered={team.admin && moveLabel(exchange.data) !== null} onMove={move} />}
+      {moving && <MoveDialog now={place} onClose={() => setMoving(false)} />}
     </>
   );
 }

@@ -52,6 +52,13 @@ describe('RCI-01 — saisie de la fiche et version à jour', () => {
     expect(conflictOf(type, item({ note: 'x'.repeat(200) }), 'fields.note', 'b', phaseLabel).theirs).toBe(`« ${'x'.repeat(79)}… »`);
   });
 
+  it('deux longs textes qui commencent pareil : chacun se montre autour de leur différence', () => {
+    const debut = 'Contacter chaque fournisseur du portail, puis réunir leurs réponses dans un seul tableau partagé avec ';
+    const c = conflictOf(type, item({ note: `${debut}la direction.` }), 'fields.note', `${debut}les services.`, phaseLabel);
+    expect(c.theirs).toBe('« …tableau partagé avec la direction. »');
+    expect(c.mine).toBe('« …tableau partagé avec les services. »');
+  });
+
   it('même valeur une fois enregistrée : espaces de bord, vide et ordre des cases ne comptent pas', () => {
     expect(sameValue(type, 'title', ' Action ', 'Action')).toBe(true);
     expect(sameValue(type, 'fields.note', '', null)).toBe(true);
