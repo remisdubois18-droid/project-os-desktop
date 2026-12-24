@@ -166,7 +166,7 @@ BY_SERVICE.portfolio = ['portfolio.setScore'];
 // projet et enregistrer un arbitrage écrivent à l'historique du projet et passent par `assertLentConfirmed` (balayage statique de
 // `demand.ts`, essai réel : `demandes-programmes-arbitrages.test.ts`). Demandes et programmes sont des ressources de l'espace.
 BY_SERVICE.portfolio.push('portfolio.convertRequest', 'portfolio.classifyProject', 'portfolio.recordArbitration');
-for (const m of ['portfolio.createRequest', 'portfolio.updateRequest', 'portfolio.setRequestScore', 'portfolio.decideRequest', 'portfolio.reopenRequest'])
+for (const m of ['portfolio.createRequest', 'portfolio.updateRequest', 'portfolio.setRequestScore', 'portfolio.decideRequest', 'portfolio.reopenRequest', 'portfolio.startQualification'])
   EXCEPTIONS[m] = 'demande reçue avant tout projet (ressource de l’espace), pas une ligne de projet';
 for (const m of ['portfolio.saveProgram', 'portfolio.archiveProgram']) EXCEPTIONS[m] = 'programme du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
