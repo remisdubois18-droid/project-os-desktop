@@ -129,7 +129,7 @@ describe('lots', () => {
   });
 
   it('disque presque plein : refusé avant d’écrire', async () => {
-    STORE_RULES.freeBytes = Number.MAX_SAFE_INTEGER;
+    Object.assign(STORE_RULES, { freeBytes: Number.MAX_SAFE_INTEGER, lastBytes: Number.MAX_SAFE_INTEGER });
     await expect(ana.transport.append('team', 2, lots(2, 2, 'ana'), jamais)).rejects.toMatchObject({ reason: 'away', why: 'full' });
   });
 

@@ -7,6 +7,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import type { TeamCarried } from '../../../../core/contracts/api/team';
 import { TEAM_BLOB_KINDS, TeamTransportError, type TeamHead, type TeamTransport } from '../../../../core/contracts/team';
 import { isLotOf } from '../keys/envelope';
+import { isOneDevice } from './folder/causes';
 import type { TeamDoor } from './server/door';
 import { ServerTransport } from './server/transport';
 
@@ -19,30 +20,51 @@ export async function carryTeam(teamId: string, from: TeamTransport, to: TeamTra
     if (e instanceof TeamTransportError && e.reason === 'away') return 'nothing';
     throw e;
   }
-  let isWhole = true;
+  // Le dossier d'un ordinateur qui ne se lit pas ne figure pas dans la liste : l'équipe d'ici sait jusqu'où il est allé.
+  // Les derniers lots de celui-ci peuvent n'être pas encore partis : ils iront à la nouvelle place.
+  const [team, me] = [door.access(), door.identity()?.deviceId];
+  const isIn = (id: string): boolean => team?.devices.some((d) => d.id === id) ?? false;
+  const reached = new Map(heads.filter((h) => h.scope === 'team').map((h) => [h.deviceId, h.seq]));
+  let isWhole = Object.entries(team?.seen ?? {}).every(([id, seq]) => (id === me ? reached.has(id) : (reached.get(id) ?? 0) >= seq));
   heads.sort((a, b) => Number(b.scope === 'team') - Number(a.scope === 'team'));
   if (to instanceof ServerTransport && door.isAdmin()) {
     const there = new Map((await to.heads(signal)).map((h) => [`${h.deviceId} ${h.scope}`, h.seq]));
-    for (const head of heads) isWhole = (await carryLots(teamId, from, to, head, there.get(`${head.deviceId} ${head.scope}`) ?? null, door.signKeyOf(head.deviceId), signal)) && isWhole;
+    for (const head of heads) isWhole = (await carryLots(teamId, from, to, head, there.get(`${head.deviceId} ${head.scope}`) ?? null, { signKey: door.signKeyOf(head.deviceId), isIn: isIn(head.deviceId) }, signal)) && isWhole;
   }
   // Une demande d'entrée se retrouve par son code ; seul un administrateur porte celles des autres.
   const kinds = TEAM_BLOB_KINDS.filter((kind) => kind !== 'join' || door.isAdmin());
   for (const scope of new Set(['team', ...heads.map((h) => h.scope)])) {
     for (const kind of kinds) {
       const already = new Set((await to.listBlobs(scope, kind, signal)).map((b) => b.name));
-      for (const { name } of await from.listBlobs(scope, kind, signal)) {
-        const bytes = already.has(name) ? null : await from.getBlob({ scope, kind, name }, signal);
-        if (bytes !== null) await to.putBlob({ scope, kind, name }, bytes, signal);
+      const names = await unlessOneDevice(() => from.listBlobs(scope, kind, signal));
+      if (names === null) isWhole = false;
+      for (const { name } of names ?? []) {
+        if (already.has(name)) continue;
+        const bytes = await unlessOneDevice(() => from.getBlob({ scope, kind, name }, signal));
+        if (bytes === null) isWhole = false;
+        else await to.putBlob({ scope, kind, name }, bytes, signal);
       }
     }
   }
   return isWhole ? 'whole' : 'partly';
 }
 
+/** Ce qui ne touche que le dossier d'un ordinateur n'arrête pas les autres ; `null` : resté en arrière. */
+async function unlessOneDevice<T>(work: () => Promise<T>): Promise<T | null> {
+  try {
+    return await work();
+  } catch (e) {
+    if (isOneDevice(e)) return null;
+    throw e;
+  }
+}
+
 /** Vrai : rien n'est resté en arrière. */
-async function carryLots(teamId: string, from: TeamTransport, to: ServerTransport, { scope, deviceId, first, seq }: TeamHead, last: number | null, signKey: string | null, signal: AbortSignal): Promise<boolean> {
-  // Sans clé connue, le serveur ne pourrait rien contrôler. Un trou entre les deux places : l'auteur redéposera les siens.
-  if (signKey === null || (last !== null && first > last + 1)) return true;
+async function carryLots(teamId: string, from: TeamTransport, to: ServerTransport, { scope, deviceId, first, seq }: TeamHead, last: number | null, { signKey, isIn }: { signKey: string | null; isIn: boolean }, signal: AbortSignal): Promise<boolean> {
+  // Sans clé connue, le serveur ne pourrait rien contrôler.
+  if (signKey === null) return last !== null && last >= seq;
+  // Un trou entre les deux places : l'auteur redéposera les siens, s'il est encore de l'équipe.
+  if (last !== null && first > last + 1) return isIn;
   try {
     for (let next = Math.max(first, (last ?? 0) + 1); next <= seq; ) {
       const envelopes = await from.read({ scope, deviceId, from: next, to: seq }, signal);
@@ -57,7 +79,7 @@ async function carryLots(teamId: string, from: TeamTransport, to: ServerTranspor
     return true;
   } catch (e) {
     // Lots abîmés, mal formés ou retirés entre-temps d'un seul ordinateur : les autres passent.
-    if (e instanceof TeamTransportError ? e.reason === 'away' : !PosError.is(e) || e.code !== 'VALIDATION') throw e;
+    if (e instanceof TeamTransportError ? e.reason === 'away' && !isOneDevice(e) : !PosError.is(e) || e.code !== 'VALIDATION') throw e;
     return false;
   }
 }
