@@ -20,10 +20,10 @@
 .calendar-tail.is-cancelled { background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
 .calendar-items > li.is-lane-end > .calendar-chip { border-left-width: 0; border-radius: 0 6px 6px 0; }
 .calendar-items > li.is-lane-end > .calendar-chip:not(.is-blocked, .is-overdue, .closed) { background: var(--bar-planned); }
-/* Au bout d'une barre, la pastille tient sur une ligne : les autres barres de la semaine gardent leur hauteur. */
-.calendar-items > li.is-lane-end > .calendar-chip { display: flex; align-items: center; gap: 6px; height: 24px; min-height: 24px; white-space: nowrap; }
-.calendar-items > li.is-lane-end > .calendar-chip .ref { display: none; }
-.calendar-items > li.is-lane-end .calendar-chip-title { overflow: hidden; text-overflow: ellipsis; }
+/* Au bout d'une barre, la pastille tient sur une ligne, le lundi aussi : les autres barres de la semaine gardent leur hauteur. */
+.calendar-items > li.is-lane > .calendar-chip { display: flex; align-items: center; gap: 6px; height: 24px; min-height: 24px; white-space: nowrap; }
+.calendar-items > li.is-lane > .calendar-chip .ref { display: none; }
+.calendar-items > li.is-lane .calendar-chip-title { overflow: hidden; text-overflow: ellipsis; }
 /* Le titre est déjà écrit au début de la barre, sur la même semaine : il reste lu, pas répété à l'œil. Un blocage ou un retard le garde. */
 .calendar-items > li.is-lane-end > .calendar-chip:not(.is-blocked, .is-overdue) .calendar-chip-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 .calendar-items > li.calendar-gap { min-height: 24px; }
