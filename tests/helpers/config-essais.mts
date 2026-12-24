@@ -7,7 +7,7 @@ import { configDefaults, type ViteUserConfig } from 'vitest/config';
 import type { ProfilEssais } from './profil-essais.mjs';
 
 /** Fichiers d'essai de la suite (chemins relatifs à la racine) : la liste d'avant le profil, à l'identique. */
-export const INCLUDE: readonly string[] = ['tests/unit/**/*.test.ts', 'tests/unit-web/**/*.test.ts', 'tests/integration/**/*.test.ts'];
+export const INCLUDE: readonly string[] = ['tests/unit/**/*.test.ts', 'tests/unit-web/**/*.test.ts', 'tests/integration/**/*.test.ts', 'tests/equipe/**/*.test.ts'];
 
 /**
  * Essais du profil lui-même (`profil-essais.test.ts`) : hors de la suite, pour que la configuration hors Windows reste

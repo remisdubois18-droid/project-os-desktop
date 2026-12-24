@@ -171,7 +171,8 @@ export function quickInspect(
       looked.set(file.path, state);
     }
     if (state.kind !== 'file') problems.push({ ...file, problem: state.kind });
-    else if (file.size !== null && file.size !== state.st.size) problems.push({ ...file, problem: 'altered' });
+    // Dans le magasin, un contenu porte son empreinte : la taille qu'annonce la ligne ne le condamne pas, il est relu.
+    else if (file.size !== null && file.size !== state.st.size && (file.sha256 === null || !isInStore(state))) problems.push({ ...file, problem: 'altered' });
     else if (file.sha256 !== null && (opts.full || !verified.matches(mark, workspaceId, file, state.st))) toHash.push(file);
   }
   // Rien à relire : la mémoire du poste est tout de même ramenée aux fichiers encore cités (fichiers effacés oubliés).

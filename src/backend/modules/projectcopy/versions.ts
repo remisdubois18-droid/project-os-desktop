@@ -8,6 +8,7 @@
  *
  * Seul part du dossier un fichier que cette base y a inscrit et que plus rien n'y cite : ceux d'un autre poste restent.
  */
+import { unprovenIn } from '../../workspace/awaited-contents';
 import { createHash, createHmac } from 'node:crypto';
 import { open, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -82,9 +83,10 @@ const VERSIONS = 'SELECT v.id AS owner, v.sha256, v.size, v.relative_path AS rel
 function wantedOf(db: Db, projectId: string): Wanted[] {
   const versions = db.all<Wanted>(`${VERSIONS} ORDER BY v.created_at DESC, v.id DESC`, projectId);
   const ids = new Set(versions.map((v) => v.owner));
-  const originals = originalContents(db).flatMap(({ rel, sha256 }) => {
+  const isUnproven = unprovenIn(db);
+  const originals = originalContents(db).flatMap(({ rel, sha256, by }) => {
     const version = rel.split('/')[4] ?? '';
-    return ids.has(version) ? [{ owner: `original:${version}`, sha256, size: 0, rel }] : [];
+    return ids.has(version) && by !== null && !isUnproven({ sha256, by }) ? [{ owner: `original:${version}`, sha256, size: 0, rel }] : [];
   });
   // Un fichier mis de côté avant la dernière suppression définitive part avec les copies de sa suite.
   const aside = db.all<Wanted>(
@@ -92,7 +94,8 @@ function wantedOf(db: Db, projectId: string): Wanted[] {
        AND set_aside_at > COALESCE((SELECT MAX(set_aside_at) FROM ${ASIDE_TABLE} WHERE of_project = ?1 AND dropped > 0), '')`,
     projectId,
   );
-  return [...versions, ...originals, ...aside];
+  // Un contenu d'ici qu'un collègue cite sans l'avoir montré n'entre pas dans le dossier du projet (D-538).
+  return [...versions.filter((v) => !isUnproven({ sha256: v.sha256, by: { source: 'document_versions', owner: v.owner } })), ...originals, ...aside];
 }
 
 const rowsOf = (db: Db, folderId: string): Row[] => db.all<Row>(`SELECT owner, name, key_id, checked, gone_at FROM ${VERSIONS_TABLE} WHERE folder_id = ?`, folderId);

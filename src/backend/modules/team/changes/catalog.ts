@@ -5,7 +5,7 @@
  */
 import { writtenWith } from '../../../../core/team/rights/tables';
 import type { Db } from '../../../db/sqlite';
-import type { BackendModule, ProjectPath } from '../../types';
+import type { BackendModule, ProjectPath, ReceivedRows } from '../../types';
 import { classifyTables, orderByDependencies } from '../../projectfile/select';
 import { primaryKeyOf, readSchema, type ForeignKeyInfo } from '../../projectfile/schema-info';
 import { isStationHistory, stationDataOf } from '../../projectfile/station-data';
@@ -89,12 +89,12 @@ export const FROZEN = new Set([
   'method_versions',
 ]);
 const FROZEN_EXCEPT: Readonly<Record<string, readonly string[]>> = { method_versions: ['status', 'deprecated_at', 'deprecated_by', 'deprecation_reason'] };
-/** Copies d'état : figées aussi, mais chaque poste en retire les fiches effacées pour de bon (`scrubPurgedJson`). Un fichier rangé ne change pas de place. */
+/** Copies d'état : figées aussi, mais chaque poste en retire les fiches effacées pour de bon (`scrubPurgedJson`). Un fichier rangé ne change ni de place ni de contenu : le remplacer, c'est en joindre un autre. */
 export const FROZEN_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   project_migrations: ['snapshot'],
   document_details: ['working_path'],
-  card_files: ['relative_path'],
-  meeting_attachments: ['relative_path'],
+  card_files: ['relative_path', 'sha256', 'size'],
+  meeting_attachments: ['relative_path', 'sha256', 'size'],
 };
 const SCRUBBED: Readonly<Record<string, readonly string[]>> = { project_baselines: ['snapshot'], project_migrations: ['snapshot'], progress_reports: ['snapshot', 'annex', 'deck'] };
 
@@ -218,6 +218,8 @@ export interface ExchangedTable {
   file: { sha256: string; size: string } | null;
   revisionOf: { column: string; item: string } | null;
   eventNumber: string | null;
+  /** Ce que ce poste ajoute aux lignes reçues, et fait de celles qui viennent d'être écrites. */
+  received: ReceivedRows | null;
   /** La ligne part-elle ? Selon ses seules valeurs. */
   travels(row: Row): boolean;
 }
@@ -254,6 +256,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
   const schema = readSchema(db);
   const { classes } = classifyTables(modules, schema);
   const eventKinds = new Set(stationDataOf(modules).eventKinds);
+  const received = new Map(modules.flatMap((m) => Object.entries(m.replication?.received ?? {})));
   const declaredStation = modules.flatMap((m) => m.replication?.stationColumns ?? []);
   const names = [...schema.keys()].filter((n) => (classes.get(n)?.kind === 'carried' && !(n in KEPT_HERE)) || (TEAM_TABLES as readonly string[]).includes(n) || n in TIME_TABLES);
   const exchanged = new Set(names);
@@ -270,7 +273,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
     const info = schema.get(name)!;
     const cls = classes.get(name)!;
     const scope = cls.kind === 'carried' ? cls.scope : null;
-    const station = new Set([...(STATION[name] ?? []), ...declaredStation.filter((c) => c.table === name).map((c) => c.column)]);
+    const station = new Set([...(STATION[name] ?? []), ...Object.keys(received.get(name)?.own ?? {}), ...declaredStation.filter((c) => c.table === name).map((c) => c.column)]);
     const all = info.columns.map((c) => c.name);
     const revision = REVISION_OF[name] ?? null;
     const columns = all.filter((c) => c !== 'rev' && !station.has(c) && c !== revision?.column);
@@ -313,6 +316,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
       file: FILES[name] ?? null,
       revisionOf: revision,
       eventNumber: EVENT_NUMBER[name] ?? null,
+      received: received.get(name) ?? null,
       travels: travels(name),
     };
   }));
