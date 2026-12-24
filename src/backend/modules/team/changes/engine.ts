@@ -7,6 +7,7 @@ import { TEAM_LIMITS, teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, 
 import type { FieldValues } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { applyFormulas } from '../../../../core/domain/expressions';
+import { applyFieldPatch } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { budgetToolFields } from '../../../../core/finance/budget-outlook';
 import { newId, setIdMaker } from '../../../../core/domain/ids';
@@ -122,15 +123,7 @@ export class TeamChanges {
   ) {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
-    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), () => this.mine(), (method) => {
-      try {
-        return readerOf(s.methods.definition(method.key, method.version));
-      } catch (e) {
-        // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
-        if (PosError.is(e)) return NO_METHOD;
-        throw e;
-      }
-    }, (table, row, isMadeHere) => {
+    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), () => this.mine(), (method) => this.readFields(method), (table, row, isMadeHere) => {
       doubtReceived(s.db, table, row);
       catalog.byName.get(table)?.received?.written?.(s.db, row, isMadeHere);
     });
@@ -409,7 +402,47 @@ export class TeamChanges {
     const shared = new Set(scopes.flatMap((x) => x.project ?? []));
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
     const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), scopes.some((x) => x.key === TEAM) && !this.isAway());
-    if (captured.length > 0) this.writeAll(captured);
+    if (captured.length > 0) this.writeAll(this.followsTwin ? captured : captured.map((c) => this.withFormerlyComputed(c)));
+  }
+
+  /** Le projet ne fait que retrouver sa méthode sous un autre nom court. */
+  private followsTwin = false;
+  /**
+   * Le projet change de méthode, et un champ n'y est plus calculé : la valeur montrée devient une saisie. Elle part, car le registre ne tient que la
+   * dernière valeur écrite, pas celle que chaque ordinateur calculait.
+   */
+  private withFormerlyComputed(c: Captured): Captured {
+    const at = c.rows.find((r) => r.table === 'projects' && r.kind === 'update' && r.cells.some((x) => x.column === 'method_key' || x.column === 'method_version'));
+    if (!at) return c;
+    const id = String(at.key[0]);
+    const before = foldRow(this.catalog.byName.get('projects')!, this.register.writes(c.scope, 'projects', keyText(at.key)), this.register.text).values;
+    const now = this.s.db.get<Row>('SELECT * FROM projects WHERE id = ?', id)!;
+    const [old, next] = [before, now].map((p) => this.readFields({ key: String(p.method_key), version: String(p.method_version) })) as [FieldReader, FieldReader];
+    const rows = new Map(c.rows.map((r) => [`${r.table} ${keyText(r.key)}`, r]));
+    const lost = (type: string | null): string[] => {
+      const still = new Set(next.computed(type, {}, '').names);
+      return old.computed(type, {}, '').names.filter((n) => !still.has(n));
+    };
+    const add = (table: string, row: Row, names: readonly string[]): void => {
+      if (names.length === 0) return;
+      const place = `${table} ${keyText([String(row.id)])}`;
+      const known = rows.get(place);
+      if (known && known.kind !== 'update') return;
+      const cells = known?.cells ?? [];
+      // Toute la colonne part déjà.
+      if (cells.some((x) => x.column === 'fields' && x.key === undefined)) return;
+      const fields = JSON.parse(String(row.fields)) as Record<string, unknown>;
+      const more = names.filter((n) => !cells.some((x) => x.column === 'fields' && x.key === n)).map((key): TeamCell => ({ column: 'fields', key, value: fields[key] === undefined ? null : JSON.stringify(fields[key]) }));
+      if (more.length > 0) rows.set(place, { table, key: [String(row.id)], kind: 'update', cells: [...cells, ...more] });
+    };
+    add('projects', now, lost(null));
+    const byType = new Map<string, string[]>();
+    for (const row of this.s.db.all<Row>('SELECT id, type_key, fields FROM items WHERE project_id = ? ORDER BY id', id)) {
+      const type = String(row.type_key);
+      if (!byType.has(type)) byType.set(type, lost(type));
+      add('items', row, byType.get(type)!);
+    }
+    return { ...c, rows: [...rows.values()] };
   }
 
   /** Une fiche citée pour la première fois dans un projet partagé prend, avant de partir, l'identifiant que l'équipe lui donnerait partout ; son nom part avec le projet. */
@@ -432,6 +465,16 @@ export class TeamChanges {
     }
     // Rien de retiré ni de mis de côté : la base montre déjà ce que disent les écritures.
     if (places.length > 0) this.arranger.settle(places, false);
+  }
+
+  private readFields(method: { key: string; version: string }): FieldReader {
+    try {
+      return readerOf(this.s.methods.definition(method.key, method.version));
+    } catch (e) {
+      // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
+      if (PosError.is(e)) return NO_METHOD;
+      throw e;
+    }
   }
 
   /** Lignes mises de côté que ces changements peuvent rendre à la vue, ou modifier. */
@@ -772,11 +815,14 @@ export class TeamChanges {
       },
       locally: (fn) => this.locally(fn),
       share: (fn) => {
+        this.followsTwin = true;
         try {
           this.s.tx(fn);
         } catch (e) {
           // Un projet que la personne d'ici ne dirige pas : une autre s'en charge, et ses valeurs restent au registre.
           if (!PosError.is(e)) throw e;
+        } finally {
+          this.followsTwin = false;
         }
       },
     };
@@ -1128,7 +1174,12 @@ const readerOf = (definition: MethodDefinition): FieldReader => ({
   computed: (typeKey, values, title) => {
     const type = typeKey === null ? undefined : findType(definition, typeKey);
     const defs = typeKey === null ? definition.projectFields : [...(type?.fields ?? []), ...budgetToolFields(definition, typeKey)];
-    return { names: defs.flatMap((d) => (d.formula ? [d.key] : [])), values: applyFormulas(defs, values as FieldValues, title) };
+    const names = defs.flatMap((d) => (d.formula ? [d.key] : []));
+    const now = applyFormulas(defs, values as FieldValues, title);
+    // Deux dates justes chacune de son côté peuvent donner une durée hors de ses bornes : vide, elle laisse la fiche se lire et se corriger.
+    const wrong = new Set(applyFieldPatch(defs, {}, now).issues.map((i) => (i.path ?? '').slice('fields.'.length)));
+    for (const n of names) if (wrong.has(n)) delete now[n];
+    return { names, values: now };
   },
 });
 

@@ -321,7 +321,7 @@ describe('fiches aux très nombreuses valeurs inconnues', () => {
 });
 
 describe('même version de méthode publiée par deux membres', () => {
-  it.each([true, false])('la fiche se lit et ce qui manque est mis de côté, reçus en deux fois ou non (%s)', async (deux) => {
+  it.each([true, false])('la fiche se lit avec tous ses champs, reçus en deux fois ou non (%s)', async (deux) => {
     const liste = (await postes('Ana', 'Bao', 'Cleo')) as [Poste, Poste, Poste];
     const [a, b, c] = liste;
     // Cleo publie d'abord, hors ligne ; Ana ensuite, et son projet s'en sert.
@@ -345,7 +345,9 @@ describe('même version de méthode publiée par deux membres', () => {
     } else b.recevoir([...sienne, ...deAna]);
     expect(await b.app.call('items.get', { id: f.id })).toMatchObject({ title: 'F' });
     expect(JSON.stringify(b.s.methods.definition('essai.commune', '1.0.0'))).toContain('chez_cleo');
-    expect(miseDeCote(b, 'items')).toEqual([{ reason: 'invalid', hidden: 0 }]);
+    // Le projet d'Ana suit la sienne, sous un autre nom court (`twin-methods.ts`).
+    expect(lire(b, f.id).fields).toMatchObject({ chez_ana: 'valeur' });
+    expect(miseDeCote(b, 'items')).toEqual([]);
   }, 90_000);
 });
 
