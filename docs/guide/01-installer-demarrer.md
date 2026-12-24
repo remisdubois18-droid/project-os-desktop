@@ -89,7 +89,8 @@ personne d’autre ne le voit.
 - **Ajouter une tâche** : écrivez une phrase, puis Entrée. L’application reconnaît une date (« demain », « lundi », « le 12 janvier »,
   « dans 3 jours », « fin du mois ») et une durée (« 30 min », « 1h30 »). Elle reconnaît aussi un projet (`#` et son nom ou son
   code), un responsable (`@` et son nom) et `!haute`.
-- Ce qui est compris s’affiche sous la phrase. Un clic dessus laisse le mot dans le titre.
+- Ce qui est compris s’affiche sous la phrase. Un clic dessus laisse le mot dans le titre. Dans le doute (« lundi et mardi »,
+  « la réunion du 12 »), rien n’est deviné : les mots restent dans le titre.
 - Sans projet, c’est une **tâche personnelle**. Avec un projet, la tâche est créée dans le projet, à votre nom.
 - Le bouton « … » d’une ligne la place demain ou un autre jour, la monte, la descend ou la retire du plan. Vous pouvez aussi la
   faire glisser. La durée s’écrit au bout de la ligne ; le total est en haut.
