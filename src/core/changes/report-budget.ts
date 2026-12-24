@@ -21,8 +21,9 @@
 import type { FinanceConfigState } from '../contracts/api/finance';
 import type { FieldValue, FieldValues, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
-import { isEmpty } from '../domain/fields';
-import { stateCategory } from '../domain/method-model';
+import { isRequiredNow } from '../domain/field-rules';
+import { initialFieldValues, isEmpty } from '../domain/fields';
+import { findWorkflow, stateCategory } from '../domain/method-model';
 import type { ImpactValue } from './impacts';
 
 /** Raisons pour lesquelles rien n'est reporté au budget. */
@@ -54,7 +55,11 @@ export function budgetLineTypes(def: MethodDefinition, finance: FinanceConfigSta
     if (!cfg.plannedField) continue;
     const type = def.objectTypes.find((t) => t.key === cfg.typeKey);
     if (!type) continue;
-    const asked = type.fields.filter((f) => f.required === true && !f.formula && f.key !== cfg.plannedField);
+    const start = initialFieldValues(type.fields, {}).values;
+    const state = findWorkflow(def, type.key)?.initial ?? null;
+    const required = type.fields.filter((f) => isRequiredNow(f, type.fields, start, { state }));
+    // Une liste dépendante (D-595) se remplit après celle dont elle dépend : les deux sont demandées.
+    const asked = type.fields.filter((f) => (required.includes(f) || required.some((r) => r.optionsFrom === f.key)) && !f.formula && f.key !== cfg.plannedField);
     out.push({ typeKey: type.key, label: type.label, plannedField: cfg.plannedField, asked });
   }
   return out;

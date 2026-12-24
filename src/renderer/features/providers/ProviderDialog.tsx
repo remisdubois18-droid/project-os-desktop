@@ -3,6 +3,8 @@
  * capacités du modèle (déclarée ou mesurée, jamais supposée), clé dans le coffre du poste, test de connexion, coûts et
  * limites saisis. Aucun appel réseau sans clic sur « Tester la connexion ».
  */
+import { findProvider } from '../../../core/providers/catalog';
+import { defaultLimits } from '../../../core/providers/endpoint-settings';
 import { checkEndpoint } from '../../../core/providers/endpoint';
 import { ProcessingPlace } from '../../components/processing-place';
 import { useId, useRef, useState } from 'react';
@@ -58,6 +60,7 @@ export function ProviderDialog({
   onSaved: (c: ProviderConfig) => void;
 }) {
   const uid = useId();
+  const defaults = defaultLimits(findProvider(descriptor.id)!);
   const embedded = descriptor.transcriptionProtocol === 'local-sherpa';
   const [current, setCurrent] = useState<ProviderConfig | null>(config);
   const [label, setLabel] = useState(config?.label ?? descriptor.label);
@@ -240,10 +243,10 @@ export function ProviderDialog({
         {!embedded && (
           <>
             <div className="providers-row">
-              <FormField label="Délai maximal (secondes)" htmlFor={`${uid}-timeout`} hint="Par défaut : 60.">
+              <FormField label="Délai maximal (secondes)" htmlFor={`${uid}-timeout`} hint={`Par défaut : ${defaults.timeoutSeconds}.`}>
                 <input id={`${uid}-timeout`} type="number" min={1} max={600} value={timeoutSeconds} onChange={(e) => setTimeoutSeconds(e.target.value)} />
               </FormField>
-              <FormField label="Jetons produits au plus" htmlFor={`${uid}-tokens`} hint="Par défaut : 2048.">
+              <FormField label="Jetons produits au plus" htmlFor={`${uid}-tokens`} hint={`Par défaut : ${defaults.maxTokens}.`}>
                 <input id={`${uid}-tokens`} type="number" min={16} value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />
               </FormField>
             </div>

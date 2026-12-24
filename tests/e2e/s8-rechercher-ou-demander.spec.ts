@@ -89,7 +89,7 @@ test('S8 : rechercher ou demander, gestes trouvés sans IA et question passée �
     await appelPont(page, 'vault.create', { password: 'mot-de-passe-coffre-assistant-ia' });
     await appelPont(page, 'providers.create', { providerId: 'anthropic', label: 'Claude', baseUrl: server.base.anthropic });
     await rubrique(page, 'Assistant IA');
-    const setup = page.locator('[data-claude-setup]');
+    const setup = page.locator('[data-key-setup]');
     await setup.getByLabel('Clé API Anthropic').fill(KEY);
     await setup.getByRole('button', { name: 'Vérifier la clé' }).click();
     await expect(setup.locator('[data-claude-test="ok"]')).toBeVisible();

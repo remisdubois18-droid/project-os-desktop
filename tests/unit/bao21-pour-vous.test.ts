@@ -222,3 +222,11 @@ describe('« Pour vous » : horizon, ordre, marque « vu », poste seul', () => 
     expect(computeForYou([project([bare])], lucie, PEOPLE).lines).toEqual([]);
   });
 });
+
+describe('responsable rempli par un changement de statut (D-596)', () => {
+  it('compte comme une assignation', () => {
+    const start = created('i1', {});
+    const passage = ev({ entityKind: 'item', entityId: 'i1', action: 'transitioned', changes: [{ field: 'state', before: 'a_faire', after: 'en_cours' }, { field: 'fields.responsable', before: null, after: 'Lucie' }], data: { ref: 'A-i1' } });
+    expect(kinds(computeForYou([project([start, passage])], lucie, PEOPLE).lines)).toEqual(['assigned:i1']);
+  });
+});

@@ -6,6 +6,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import { PosError } from '../../src/core/contracts/errors';
 import type { CallFn } from '../../src/renderer/api/atomic';
 import { invertChanges, undoMove, untouchedSince, type DoneMove } from '../../src/renderer/features/projects/views/move-undo';
+import { methodeIncident } from '../fixtures/champs-sous-condition';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
 
@@ -83,6 +84,24 @@ describe('items.undoTransition', () => {
     other.mockRestore();
     session.db.run(`UPDATE projects SET status = 'archived' WHERE id = ?`, project.id);
     expect(await refusal(undo())).toBe('FORBIDDEN');
+  });
+});
+
+describe('items.undoTransition et les champs d’un passage (D-596)', () => {
+  it('les réponses et les mises à jour automatiques reviennent aussi ; une valeur changée depuis n’est jamais écrasée', async () => {
+    const { app } = await setup();
+    await app.call('methods.importDefinition', { definition: methodeIncident() });
+    const project = await app.call('projects.create', { name: 'Incidents', methodKey: 'essai.incidents' });
+    const item = (await app.call('items.create', { projectId: project.id, typeKey: 'incident', title: 'Écran noir', fields: { domaine: 'logiciel' } }))!;
+    const solve = (rev: number) => app.call('items.transition', { id: item.id, rev, to: 'resolu', fields: { solution: 'Version corrigée', cout: 10 } });
+    const done = await solve(item.rev);
+    expect(done.fields.cloture).toBeTruthy();
+    const back = await app.call('items.undoTransition', { id: item.id, rev: done.rev });
+    expect([back.state, back.fields]).toEqual([item.state, item.fields]);
+    const again = await solve(back.rev);
+    const edited = await app.call('items.update', { id: item.id, rev: again.rev, fields: { cout: 25 } });
+    expect(await refusal(app.call('items.undoTransition', { id: item.id, rev: edited.rev }))).toBe('CONFLICT');
+    expect(await app.call('items.get', { id: item.id })).toEqual(edited);
   });
 });
 

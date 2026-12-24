@@ -194,6 +194,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'providers.answers',
   'providers.askPreview',
   'providers.askRuns',
+  // D-582 : arrête la demande en cours, sans rien écrire (la trace vient de `providers.ask`).
+  'providers.cancelAsk',
   'providers.catalog',
   'providers.get',
   'providers.list',
@@ -201,6 +203,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'providers.localModelProgress',
   'providers.preview',
   'providers.runs',
+  'providers.usage',
   'recordings.audioData',
   'recordings.captures',
   'recordings.list',

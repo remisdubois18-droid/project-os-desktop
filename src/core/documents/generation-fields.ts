@@ -7,6 +7,7 @@ import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
 import { missingRequired, normalizeFieldValue } from '../domain/fields';
+import { dependentIssues } from '../domain/field-rules';
 
 /** Phrase sous un champ obligatoire resté vide. */
 export const REQUIRED_MESSAGE = 'Ce champ est obligatoire.';
@@ -33,7 +34,9 @@ export function usedDocFieldKeys(bindings: readonly { kind: string; source?: str
 export function generationFieldGroups(defs: readonly FieldDef[], usedKeys: Iterable<string>): GenerationFieldGroups {
   const used = new Set(usedKeys);
   const typed = defs.filter((d) => !d.formula);
-  return { main: typed.filter((d) => d.required === true || used.has(d.key)), others: typed.filter((d) => d.required !== true && !used.has(d.key)) };
+  // Obligatoire sous condition (D-595) : jamais dans le bloc replié, où il manquerait sans se voir.
+  const main = (d: FieldDef) => d.required === true || d.requiredWhen !== undefined || used.has(d.key);
+  return { main: typed.filter(main), others: typed.filter((d) => !main(d)) };
 }
 
 /** Valeurs de départ du formulaire : la valeur par défaut de la définition, rien d'autre. */
@@ -62,6 +65,7 @@ export function checkGenerationValues(defs: readonly FieldDef[], raw: Record<str
   }
   const invalid = new Set(issues.map((i) => i.path));
   for (const m of missingRequired(typed, values)) if (!invalid.has(m.path)) issues.push({ path: m.path, message: REQUIRED_MESSAGE });
+  issues.push(...dependentIssues(typed, values, typed.map((d) => d.key)));
   return { values, issues };
 }
 

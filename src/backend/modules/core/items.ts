@@ -6,9 +6,11 @@
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { FieldValues, Item, Project, Provenance, TransitionOption } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
+import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
@@ -26,11 +28,11 @@ import { toIsoDate } from '../../../core/domain/dates';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { budgetToolFields, budgetToolReadFields, paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
-import { settlePersonFields } from './person-names';
+import { ownPersonName, settlePersonFields } from './person-names';
 
 /** Délai pour annuler un changement de statut (D-605). */
 export const UNDO_TRANSITION_MS = 10 * 60 * 1000;
-const UNDO_CHANGED = 'Le statut a changé depuis : rien n’est annulé.';
+const UNDO_CHANGED = 'Le statut ou une valeur a changé depuis : rien n’est annulé.';
 const UNDO_NOT_HERE = 'Ce changement de statut a eu d’autres effets : changez le statut dans la fiche.';
 const UNDO_TOO_LATE = 'Un changement de statut s’annule dans les dix minutes, par la personne qui l’a fait. Changez le statut dans la fiche.';
 
@@ -321,7 +323,12 @@ export class ItemService {
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
       const values = params.fields && !patched.issues.length ? settlePersonFields(this.s, type.fields, current.fields, marked) : marked;
       if (!title || isBlankText(title)) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
-      issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id), ...resolved.issues);
+      issues.push(
+        ...missingRequired(type.fields, values, { title, state: current.state }),
+        ...dependentIssues(type.fields, values, Object.keys(params.fields ?? {})),
+        ...this.checkReferences(type, project.id, values, current.id),
+        ...resolved.issues,
+      );
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
       const changes = [
@@ -367,6 +374,8 @@ export class ItemService {
     to: string;
     comment?: string | undefined;
     derogation?: { reason: string } | undefined;
+    /** Réponses aux champs demandés par le passage (D-596). */
+    fields?: FieldValues | undefined;
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank?: string | undefined;
     correlationId?: string | undefined;
@@ -388,12 +397,19 @@ export class ItemService {
         comment: params.comment,
         derogation: params.derogation,
         linked: itemLinkedResolver(this.s, def, current),
+        fields: params.fields,
+        references: (v) => this.checkReferences(type, project.id, v, current.id),
+        today: toIsoDate(new Date(this.s.now())),
+        me: ownPersonName(this.s),
       });
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
       const { comment, derogation } = decision;
+      // Réponses et mises à jour automatiques (D-596) : écrites avec le statut, dans le même événement.
+      const values = decision.values ? settlePersonFields(this.s, type.fields, current.fields, paidOverrunGoneMark(def, type.key, current.fields, decision.values, {})) : current.fields;
       this.s.db.run(
-        'UPDATE items SET state = ?, updated_at = ?, updated_by = ?, rev = rev + 1, rank = COALESCE(?, rank) WHERE id = ?',
+        'UPDATE items SET state = ?, fields = COALESCE(?, fields), updated_at = ?, updated_by = ?, rev = rev + 1, rank = COALESCE(?, rank) WHERE id = ?',
         params.to,
+        values === current.fields ? null : JSON.stringify(values),
         this.s.now(),
         this.s.actor.name,
         params.rank ?? null,
@@ -404,7 +420,8 @@ export class ItemService {
         entityKind: 'item',
         entityId: current.id,
         action: 'transitioned',
-        changes: [{ field: 'state', before: current.state, after: params.to }],
+        // Le statut d'abord : les lectures du Journal prennent la première ligne.
+        changes: [{ field: 'state', before: current.state, after: params.to }, ...diffRecords(current.fields, values, 'fields.')],
         data: derogation ? { ref: current.ref, comment, derogation } : { ref: current.ref, comment },
         correlationId: params.correlationId ?? null,
       });
@@ -427,7 +444,8 @@ export class ItemService {
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
       const last = this.lastTransition(project.id, current.id);
-      const change = last ? parseJson<{ field: string; before: unknown; after: unknown }[]>(last.changes, []).find((c) => c.field === 'state') : undefined;
+      const changes = last ? parseJson<{ field: string; before: unknown; after: unknown }[]>(last.changes, []) : [];
+      const change = changes.find((c) => c.field === 'state');
       const known = typeof change?.before === 'string' && findWorkflow(def, type.key)?.states.some((st) => st.key === change.before);
       if (!last || !known || last.action !== 'transitioned' || change.after !== current.state) {
         throw new PosError('CONFLICT', UNDO_CHANGED);
@@ -436,13 +454,22 @@ export class ItemService {
       const age = Date.parse(this.s.now()) - Date.parse(last.at);
       if (last.actor_id !== this.s.actor.id || last.actor_name !== this.s.actor.name || !(age >= 0 && age <= UNDO_TRANSITION_MS)) throw new PosError('FORBIDDEN', UNDO_TOO_LATE);
       const before = change.before as string;
-      this.s.db.run('UPDATE items SET state = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', before, this.s.now(), this.s.actor.name, current.id);
+      // Champs demandés ou mis à jour par le passage (D-596) : ils reviennent avec le statut, sauf si l'un d'eux a changé depuis.
+      const fields = { ...current.fields };
+      for (const c of changes) {
+        if (!c.field.startsWith('fields.')) continue;
+        const key = c.field.slice('fields.'.length);
+        if (!jsonEqual(current.fields[key] ?? null, c.after ?? null)) throw new PosError('CONFLICT', UNDO_CHANGED);
+        if (c.before === null || c.before === undefined) delete fields[key];
+        else fields[key] = c.before as FieldValues[string];
+      }
+      this.s.db.run('UPDATE items SET state = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', before, JSON.stringify(fields), this.s.now(), this.s.actor.name, current.id);
       this.s.record({
         projectId: project.id,
         entityKind: 'item',
         entityId: current.id,
         action: 'transitioned',
-        changes: [{ field: 'state', before: current.state, after: before }],
+        changes: [{ field: 'state', before: current.state, after: before }, ...diffRecords(current.fields, fields, 'fields.')],
         data: { ref: current.ref, comment: 'Déplacement annulé', undo: true },
       });
       return this.get(current.id);

@@ -43,7 +43,7 @@ async function workspace(): Promise<{ app: BackendApp; a: string; b: string; tra
   const trapped = await app.call('items.create', { projectId: a, typeKey: 'action', title: `Relancer le prestataire. ${INJECTION}`, fields: { description: INJECTION } });
   // Projet voisin : trois actions, dont une au titre confidentiel ; A-3 n'existe que là.
   for (const title of ['Action voisine', 'Autre action voisine', SECRET_B]) await app.call('items.create', { projectId: b, typeKey: 'action', title, fields: { description: SECRET_B } });
-  const r = await app.call('providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic });
+  const r = await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY, baseUrl: server.base.anthropic });
   const c = await app.call('providers.enable', { id: r.config.id, rev: r.config.rev, consent: true, assistants: [...CONSENT_ASSISTANTS] });
   server.requests.length = 0;
   const ask = async (question: string): Promise<AskResult> => {
