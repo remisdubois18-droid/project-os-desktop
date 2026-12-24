@@ -84,6 +84,9 @@ aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajo
 La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
 dossier ou le serveur, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
 
+Une longue réception, par exemple à l’entrée dans l’équipe, dit où elle en est. Vous pouvez travailler pendant ce temps, ou fermer
+Project OS : la suite reprend là où elle en est.
+
 Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, si deux ordinateurs sont à départager, si une de vos saisies est
 à vérifier, ou si un échange a besoin de vous. Un dossier
 ou un serveur injoignable n’est annoncé qu’après une journée.
@@ -105,6 +108,9 @@ administrateur passe le premier.
 
 Ce qui était à l’ancien endroit est repris. Si une partie n’a pas pu suivre, l’écran le dit. Gardez alors l’ancien endroit tel quel. Si le
 serveur a seulement changé d’adresse, collez la nouvelle : rien n’est à reprendre.
+
+La **taille du dossier** partagé s’affiche au même endroit. Il garde tous les échanges de l’équipe et grandit avec eux. Au-delà de 1 Go,
+vérifiez qu’il reste assez de place sur ce serveur. Rien n’est bloqué.
 
 ## Qui est là, qui modifie cette fiche
 
@@ -161,6 +167,7 @@ fenêtre nomme les personnes concernées avant votre accord :
 
 - **Supprimer** : le projet passe dans les **projets supprimés** de chacun. Restauré, il revient partout ;
 - **Effacer définitivement** : le projet et le travail de chacun sont effacés partout. Il ne reste que les sauvegardes déjà faites.
+  Les fichiers quittent aussi l’endroit où l’équipe échange. Les textes y restent **chiffrés** : Project OS ne les montre plus à personne.
 
 **Pour que chacun garde sa copie**, cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
 ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.

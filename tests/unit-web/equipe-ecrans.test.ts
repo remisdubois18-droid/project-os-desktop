@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TeamExchangeView, TeamMemberView } from '../../src/core/contracts/api/team';
 import { TEAM_BASE_PROFILES, TEAM_EXAMPLE_PROFILES, TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
+import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, defaultDeviceLabel, exchangeSummary, isBigPlace, knownName, lastSeenOf, placeRefusal, placeSizeText, problemTitle, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -16,6 +16,19 @@ describe('état des échanges : une seule réponse', () => {
     expect(exchangeSummary(exchange({ toSend: 1 }), NOW).title).toBe('1 modification à envoyer');
     expect(exchangeSummary(exchange({ waiting: 3 }), NOW)).toMatchObject({ tone: 'busy', title: '3 modifications en attente' });
     expect(exchangeSummary(exchange({ lastOkAt: null }), NOW)).toMatchObject({ tone: 'busy', title: 'Premier échange à venir' });
+  });
+
+  it('une longue réception dit où elle en est, et que l’arrêter ne perd rien', () => {
+    const s = exchangeSummary(exchange({ running: true, incoming: { done: 1500, total: 8000 } }), NOW);
+    expect(s).toMatchObject({ tone: 'busy', title: 'Réception en cours : 18 %' });
+    expect(s.detail).toMatch(/^1\s500 modifications reçues sur 8\s000\. .*la suite reprendra là où elle en est\.$/);
+  });
+
+  it('la taille du dossier se lit, et n’alerte qu’au-delà d’un gigaoctet', () => {
+    expect(placeSizeText(exchange())).toBeNull();
+    expect(placeSizeText(exchange({ placeBytes: 5 * 1024 ** 2 }))).toBe('Taille du dossier : 5 Mo.');
+    expect(isBigPlace(exchange({ placeBytes: 1024 ** 3 }))).toBe(false);
+    expect(placeSizeText(exchange({ placeBytes: 1024 ** 3 + 1 }))).toContain('Rien n’est bloqué');
   });
 
   it('une panne passe avant tout, et dit que rien n’est perdu', () => {

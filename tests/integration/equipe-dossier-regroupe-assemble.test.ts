@@ -18,7 +18,7 @@ const reunir = async (o: Ordinateur): Promise<void> => {
 };
 
 it('soixante envois réunis : les autres continuent, un nouveau venu reçoit tout, et l’auteur relancé ne redépose rien', { timeout: 120_000 }, async () => {
-  GROUP_RULES.keepMs = 0;
+  GROUP_RULES.keepMs = -Infinity;
   const { bo, projet, fiche } = await projetPartage();
   for (let n = 1; n <= 60; n++) {
     await renomme(ana, fiche, `Titre ${n}`);
