@@ -5,10 +5,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { DECISION_OUTCOMES, DECISION_OUTCOME_LABELS, decisionCounts, decisionSources, filterDecisions, type DecisionCounts, type DecisionEntry, type DecisionOutcome, type DecisionRegister } from '../../../core/decisions';
-import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
-import { DecisionDetails, DecisionSigns } from './DecisionFollow';
+import { DecisionDetails, DecisionSigns, type DecisionProject } from './DecisionFollow';
 import { plural } from '../../components/text';
 import { Badge, FormField } from '../../components/ui';
 
@@ -33,7 +32,7 @@ export interface DecisionRegisterProps {
   actions?: ReactNode;
   /** D-572 : ouvre la fiche d'une décision ou d'une action citée ; `project` : projet modifiable, pour les gestes. */
   onOpenItem(id: string, entry: DecisionEntry): void;
-  project?: { id: string; method: MethodDefinition } | null;
+  project?: DecisionProject | null;
 }
 
 /** Chiffres de tête : seulement ce qui demande un geste. */

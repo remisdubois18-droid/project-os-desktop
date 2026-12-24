@@ -327,6 +327,8 @@ const INTEGRATED: Record<string, string> = {
   'automations.0003_card_repeats': 'd957d93174492edee2ca9445fdf3c63fd9b8f3b38ac002c3208d6ca8f3ea3dfd',
   // CAL-l (2026-11-09) : barrière de version des répétitions « jours de travail » ; un index, sans table ni colonne ; figée dès l'intégration (règle 11).
   'automations.0004_barriere_jours_travail': '3e16748554962b17117013dd681e7a7b3d098b8c1fd9b9610bdb3998131b91d7',
+  // D-564 (2026-12-24) : barrière de version des cadences « chaque année », « jours choisis », « 2e mardi du mois » ; un index, sans table ni colonne.
+  'automations.0005_cadences_fines': '58cd9be86482c3d7d5c0cbbb23fe0acc4d8e2069c4b50ebb3b457d5417c7d204',
   // T12a (2026-11-03) : règles automatiques du Kanban et leurs exécutions ; deux tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
   'rules.0001_init': '002f3de1fd31d4fc1264cdab1d441f7ab995c627dfeaa121ed7c9b335c5b745a',
   // T12b (2026-11-03) : plafond d'actions de règles par heure et par projet, réglable ; une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
@@ -382,6 +384,7 @@ const INTEGRATED: Record<string, string> = {
   'timesheets.0002_note': '13770bd0285e5bd2a4d1707ee1bec975dbc41666d90e496ab74b077422ec2778',
   // BAO-4 (relance D-264, R-c, 2026-11-20) : réglage de la validation des temps et visas, deux tables créées vides et deux déclencheurs (DDL seul).
   'timesheets.0003_visas': '32d62a652ff03b0a5295565a04e756ff1eab338ed19af59b6f1ccb3ecc421d2c',
+  'myday.0001_init': '9f7472fbbcb26c451f19e60d47c56393b6665f525d833205269902b6d6fdae86',
   // BAO-4 (relance 9, C1, 2026-11-22) : compte de l'auteur d'un visa ou d'un refus, une colonne ajoutée (`ALTER TABLE`, DDL seul).
   'timesheets.0004_visa_author': '310964e71fa75bcc7190f21021aa2a0035457c2e9e252d5d5ba43940e6799d21',
   // BAO-17 (2026-11-19, D-259) : critères de priorité de l'espace et notes par projet (DDL seul, aucune lecture).
@@ -490,6 +493,11 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0019_renvoi_outils': '5cd257fcb6667dcb9338f85ff2b6eaa6c02b27b5bd4478b271f38e6bdb4d76ad',
   // Équipe : registre des changements échangés (D-532).
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
+  // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.
+  'flows.0001_init': '1a54969d1abf043f46aa50e03220314407f782001969709ab2be21c56294c4c4',
+  // Rappels posés par la personne (D-602) : table nouvelle, aucune lecture.
+  'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
+  'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
 };

@@ -4,6 +4,7 @@
  * poste, jamais application fermée ; au rattrapage UNE seule carte est créée et les autres dates sont dites ; une répétition n'archive jamais ;
  * rien ne se crée sur un projet prêté sans confirmation, clos, archivé ou en pause.
  */
+import type { CARD_REPEAT_UNITS } from '../../../../core/domain/automation-repeat';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { MISSED_MAX, OPEN_MAX_CARDS_CREATED } from '../../../../core/domain/automation-limits';
@@ -42,7 +43,7 @@ export const REPEAT_UNIT_DAY = 'jours';
 export const REPEAT_UNIT_WORKDAY = 'jours de travail';
 export const REPEAT_UNIT_WEEK = 'semaines';
 export const REPEAT_UNIT_MONTH = 'mois';
-export const REPEAT_UNIT_LABEL: Record<RepeatUnit, string> = { day: REPEAT_UNIT_DAY, workday: REPEAT_UNIT_WORKDAY, week: REPEAT_UNIT_WEEK, month: REPEAT_UNIT_MONTH };
+export const REPEAT_UNIT_LABEL: Record<(typeof CARD_REPEAT_UNITS)[number], string> = { year: 'ans', day: REPEAT_UNIT_DAY, workday: REPEAT_UNIT_WORKDAY, week: REPEAT_UNIT_WEEK, month: REPEAT_UNIT_MONTH };
 export const REPEAT_MODE_HELP_WORKDAY = 'Cette répétition compte en jours de travail : pour compter en jours du calendrier, utilisez « Changer la façon de compter ». ';
 export const REPEAT_MODE_HELP_CALENDAR = 'Cette répétition compte en jours du calendrier : pour compter en jours de travail, utilisez « Changer la façon de compter ». ';
 export const REPEAT_MODE_BUTTON = 'Changer la façon de compter…';
@@ -89,9 +90,13 @@ export const everyText = (unit: RepeatUnit, every: number): string => {
     case 'workday':
       return every === 1 ? 'Chaque jour de travail' : `Tous les ${every} jours de travail`;
     case 'week':
+    case 'weekdays':
       return every === 1 ? 'Chaque semaine' : `Toutes les ${every} semaines`;
     case 'month':
+    case 'monthday':
       return every === 1 ? 'Chaque mois' : `Tous les ${every} mois`;
+    case 'year':
+      return every === 1 ? 'Chaque année' : `Tous les ${every} ans`;
   }
 };
 export const dueText = (offset: number | null): string => (offset === null ? REPEAT_DUE_NONE : offset === 0 ? `${REPEAT_DUE} : ${REPEAT_DUE_SAME.toLowerCase()}` : `${REPEAT_DUE} : ${plural(offset, 'jour de travail après', 'jours de travail après')}`);

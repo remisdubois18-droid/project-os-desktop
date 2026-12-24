@@ -14,7 +14,7 @@ export function shapeSearch(raw: SearchRawResult, params: { includeArchived?: bo
   const lines: (RankInput & { row: SearchRawRow })[] = [];
   for (const row of raw.rows) {
     if (row.state === 'archived' && params.includeArchived !== true) continue;
-    lines.push({ id: `${row.kind}:${row.id}`, updatedAt: row.updatedAt, projectName: row.projectName, title: row.title, fields: row.fields, row });
+    lines.push({ id: `${row.kind}:${row.id}`, updatedAt: row.updatedAt, projectName: row.projectName, title: row.title, fields: row.fields, due: row.facts?.due ?? null, row });
   }
   const { page, total, more } = cutPage(rankLines(lines, raw.wordCount, sort), offset, limit);
   const hits: SearchHit[] = page.map(({ line, snippet, snippetField }) => ({
@@ -31,6 +31,7 @@ export function shapeSearch(raw: SearchRawResult, params: { includeArchived?: bo
     snippet: snippetField === 'title' || snippetField === 'name' ? '' : snippet,
     snippetField,
     ...(line.row.parent ? { parent: line.row.parent } : {}),
+    ...(line.row.facts ? { facts: line.row.facts } : {}),
   }));
-  return { hits, total, more, capped: raw.capped === true && total > 0 };
+  return { hits, total, more, capped: raw.capped === true && total > 0, types: raw.types };
 }

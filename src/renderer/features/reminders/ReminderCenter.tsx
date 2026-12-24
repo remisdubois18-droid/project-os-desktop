@@ -36,6 +36,7 @@ import './reminders.css';
 import { cancelActivity, loadActivity, type ActivityLoad } from './activity-data';
 import { activityBadgeCount, activityNoticesRelevant, withActivityName } from './activity-model';
 import { ActivitySection } from './activity-section';
+import { PersonalSection, useDueReminders } from './PersonalSection';
 import type { ReactNode } from 'react';
 import { dayInWords } from '../../components/dates';
 
@@ -78,6 +79,7 @@ export function ReminderPanel({
   boardEnabled,
   onBoardEnabled,
   extra,
+  personal,
 }: {
   reminders: Reminders;
   today: string;
@@ -98,6 +100,8 @@ export function ReminderPanel({
   onBoardEnabled?: (enabled: boolean) => void;
   /** Emplacement facultatif (BAO-21, « Pour vous ») : rendu à une place fixe, après « Cartes du tableau », avant les réglages. */
   extra?: ReactNode;
+  /** Rappels posés par la personne (D-602), avant tout le reste. */
+  personal?: ReactNode;
 }) {
   const groups = centerGroups(reminders);
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
@@ -142,6 +146,7 @@ export function ReminderPanel({
           </Button>
         )}
       </div>
+      {personal}
       {missing.map((m) => (
         <div key={m} className="banner banner-info" role="status">
           {m}
@@ -412,7 +417,10 @@ export function ReminderCenter() {
   };
 
   const view = data ?? EMPTY_LOAD;
-  const total = view.reminders.total;
+  // Rappels posés par la personne (D-602) : ceux dont l'heure est venue comptent dans le nombre du bouton.
+  const personal = useDueReminders((route) => (route ? navigate(route) : setOpen(true)));
+  const personalSection = <PersonalSection reminders={personal} onOpen={(route) => { setOpen(false); navigate(route); }} />;
+  const total = view.reminders.total + personal.due.length;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
   const cases = useMemo(() => computeCaseReminders(view.caseProjects, view.today), [view.caseProjects, view.today]);
   const boardAll = board.total + cases.total;
@@ -425,7 +433,8 @@ export function ReminderCenter() {
       className="reminders"
       data-testid="reminder-center"
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && open) {
+        // Une fenêtre ouverte depuis le panneau se ferme elle-même : le panneau reste.
+        if (e.key === 'Escape' && open && !(e.target as Element).closest('[role="dialog"]')) {
           e.stopPropagation();
           close();
         }
@@ -482,10 +491,12 @@ export function ReminderCenter() {
                 navigate(route);
               }}
               extra={activitySection}
+              personal={personalSection}
             />
           ) : (
             !error && <div className="reminders-panel">Chargement…</div>
           )}
+          {!data && personalSection}
           {!data && activitySection}
           {!activity && activityError && <ErrorBanner error={activityError} />}
         </div>

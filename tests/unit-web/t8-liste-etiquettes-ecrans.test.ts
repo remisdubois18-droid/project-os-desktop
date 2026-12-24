@@ -27,7 +27,7 @@ describe('cellule « Étiquettes »', () => {
 describe('câblage de la Liste (sources)', () => {
   it('l’en-tête n’est pas un bouton de tri ; les colonnes de la méthode viennent toujours de la règle du noyau', () => {
     expect(listSource).toMatch(/<th scope="col">\{LIST_LABELS_HEADER\}<\/th>/);
-    expect(listSource).toContain('const columns = viewColumnKeys(def, view);');
+    expect(listSource).toContain('viewColumnKeys(def, view, chosen)');
     expect(listSource).toContain('viewRows(def, view, ctx.items, options, cells)');
   });
   it('la colonne n’existe pas en copie partielle', () => {

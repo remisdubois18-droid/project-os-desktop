@@ -16,6 +16,7 @@ import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
+import { hasItemRight } from '../../../../core/domain/project-writable';
 import type { ProjectContext } from '../../types';
 import { publishChanges, writeChanges } from './kanban-grid';
 import { KanbanPasteDialog } from './KanbanPasteDialog';
@@ -71,7 +72,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   const top = at === 'top';
   const toast = useToast();
   const def = ctx.method.definition;
-  const types = (group?.typeKeys ?? view.typeKeys).map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
+  const types = (group?.typeKeys ?? view.typeKeys).map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t && hasItemRight(ctx.project, def, t.key));
   const [openState, setOpenState] = useState(defaultOpen);
   const open = top ? openProp === true : openState;
   const setOpen = (value: boolean) => (top ? (value ? undefined : onClose?.()) : setOpenState(value));
@@ -111,7 +112,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     refocus.current = false;
     document.getElementById(openId)?.focus();
   });
-  if (readOnly) return null;
+  if (readOnly || types.length === 0) return null;
 
   const close = () => {
     if (!top) refocus.current = true;

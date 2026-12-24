@@ -5,12 +5,12 @@
 import { useMemo, useState } from 'react';
 import { answerDeliverable, answerState, type DeliverableAnswer } from '../../../core/deliverables/answer';
 import { resolveDeliverablesConfig, type DeliverableTypeConfig } from '../../../core/deliverables/config';
-import { deliverableConfigOf, canReserve, deliverableCounts, deliverableMove, deliverableRows, deliverableSteps, RESERVE_LINK_KIND, type DeliverableRow, type DeliverableStep } from '../../../core/deliverables/follow-up';
+import { deliverableConfigOf, reserveTypeKey, deliverableCounts, deliverableMove, deliverableRows, deliverableSteps, RESERVE_LINK_KIND, type DeliverableRow, type DeliverableStep } from '../../../core/deliverables/follow-up';
 import type { Item } from '../../../core/contracts/entities';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { toIsoDate } from '../../../core/domain/dates';
 import { typesWithTrait } from '../../../core/domain/method-model';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { hasItemRight, itemWritable, typesWritable } from '../../../core/domain/project-writable';
 import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { formatDate, formatDateTime } from '../../components/dates';
@@ -155,15 +155,17 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
   const today = toIsoDate(new Date());
   const rows = useMemo(() => deliverableRows(def, resolveDeliverablesConfig(def).config, ctx.items, links.data ?? [], today), [def, ctx.items, links.data, today]);
   const items = new Map(ctx.items.map((i) => [i.id, i]));
-  const writable = projectWritable(ctx.project);
-  const type = typesWithTrait(def, 'deliverable')[0];
+  const types = typesWithTrait(def, 'deliverable');
+  const writable = typesWritable(ctx.project, def, types.map((t) => t.key));
+  const type = types.find((t) => itemWritable(ctx.project, def, t.key));
   const shown = rows.filter((r) => (show === 'submitted' ? r.status === 'submitted' : show === 'late' ? r.late > 0 : show === 'reserves' ? r.reserves.some((x) => !x.done) : true));
   const create = writable && type && (
     <Button onClick={() => ctx.createItem(type.key)}>
       Créer un livrable
     </Button>
   );
-  const reservable = canReserve(def);
+  const reserveKey = reserveTypeKey(def);
+  const reservable = reserveKey !== null && hasItemRight(ctx.project, def, reserveKey);
   const gesture = ({ row, item, cfg, kind }: { row: DeliverableRow; item: Item; cfg: DeliverableTypeConfig; kind: DeliverableAnswer }) => {
     const move = deliverableMove(def, item, answerState(cfg, kind));
     if (move === 'none' || (kind === 'reserves' && !reservable)) return null;
@@ -259,7 +261,7 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
                       </td>
                       {writable && state.config && (
                         <td>
-                          {cfg && item && (
+                          {cfg && item && hasItemRight(ctx.project, def, item.typeKey) && (
                             <div className="deliverables-gestures">
                               {row.status === 'open' && gesture({ row, item, cfg, kind: 'submit' })}
                               {row.status === 'submitted' && (['accept', 'reserves', 'refuse'] as const).map((kind) => gesture({ row, item, cfg, kind }))}

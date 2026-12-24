@@ -214,7 +214,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
     { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
     { famille: 'Réunions et communication', onglets: ['Communications', 'Sondages'] },
     { famille: 'Documents', onglets: ['Documents', 'Schémas', 'Imports'] },
-    { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés'] },
+    { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Automatismes', 'Éléments supprimés'] },
   ]);
   await page.getByRole('button', { name: '+ Action' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Première action');

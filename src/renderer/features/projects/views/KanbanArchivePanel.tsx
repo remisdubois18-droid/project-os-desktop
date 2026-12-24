@@ -121,7 +121,10 @@ export interface ArchivePanelProps {
   /** Toutes les colonnes du tableau, archivées comprises : le nom d'une colonne archivée vient d'ici. */
   allColumns?: readonly ArchivePanelColumn[];
   onRestoreColumn?: (id: string) => Promise<void>;
-  items: readonly Pick<Item, 'id' | 'ref' | 'title'>[];
+  items: readonly Pick<Item, 'id' | 'ref' | 'title' | 'typeKey'>[];
+  /** Pourquoi restaurer une carte de ce type, ou une colonne, est grisé dans un projet partagé (D-535). */
+  restoreNote?: (typeKey: string) => string | null;
+  columnNote?: string | null;
   columns: readonly ArchivePanelColumn[];
   ready: boolean;
   failed: boolean;
@@ -133,7 +136,7 @@ export interface ArchivePanelProps {
   onClose: () => void;
 }
 
-export function ArchivePanel({ cards, archivedColumns = [], allColumns, onRestoreColumn, items, columns, ready, failed, readOnly, onRestore, limitNote, onClose }: ArchivePanelProps) {
+export function ArchivePanel({ cards, archivedColumns = [], allColumns, onRestoreColumn, items, columns, ready, failed, readOnly, restoreNote, columnNote = null, onRestore, limitNote, onClose }: ArchivePanelProps) {
   const toast = useToast();
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -223,7 +226,7 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, onRestor
                           <span className="small muted">{archivedBy(c.archivedBy, formatDateTime(c.archivedAt))}</span>
                         </div>
                         {!readOnly && onRestoreColumn && (
-                          <Button size="sm" onClick={() => void restoreColumn(c)} aria-label={restoreColumnName(label)} {...(busy === c.columnId ? { 'aria-busy': true } : {})} data-testid="archive-restore-column">
+                          <Button size="sm" title={columnNote ?? undefined} disabled={!!columnNote} onClick={() => void restoreColumn(c)} aria-label={restoreColumnName(label)} {...(busy === c.columnId ? { 'aria-busy': true } : {})} data-testid="archive-restore-column">
                             {RESTORE_BUTTON}
                           </Button>
                         )}
@@ -256,7 +259,7 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, onRestor
                       <span className="small muted">{archivedBy(c.archivedBy, formatDateTime(c.archivedAt))}</span>
                     </div>
                     {!readOnly && item && (
-                      <Button size="sm" onClick={() => void restore(c)} aria-label={restoreName(item.ref, item.title)} {...(busy === c.itemId ? { 'aria-busy': true } : {})} data-testid="archive-restore">
+                      <Button size="sm" title={restoreNote?.(item.typeKey) ?? undefined} disabled={!!restoreNote?.(item.typeKey)} onClick={() => void restore(c)} aria-label={restoreName(item.ref, item.title)} {...(busy === c.itemId ? { 'aria-busy': true } : {})} data-testid="archive-restore">
                         {RESTORE_BUTTON}
                       </Button>
                     )}

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SPACES } from '../../src/core/ui/spaces';
 import { nextCard, type CardBox } from '../../src/renderer/components/roving-cards';
-import { SHORTCUT_GROUPS } from '../../src/renderer/features/help/shortcuts-help';
+import { findShortcuts, SHORTCUT_GROUPS } from '../../src/renderer/features/help/shortcuts-help';
 import { keepMenuShown, menuShown, windowSize } from '../../src/renderer/shell/menu-fold';
 import { appShortcut, type ShortcutKey } from '../../src/renderer/shell/shortcuts';
 import { parseTextSize } from '../../src/renderer/shell/text-size';
@@ -69,9 +69,27 @@ describe('ERG-18 — raccourcis', () => {
     }
   });
 
+  it('D-601 : Ctrl + Maj + 1 à 8 pour les espaces du projet, Ctrl + / pour la liste, jamais avec AltGr', () => {
+    // Rangée du haut d'un clavier français avec Maj : « 1 » ; clavier américain : « ! ».
+    expect(appShortcut(touche({ key: '1', code: 'Digit1', shiftKey: true }))).toEqual({ kind: 'project-space', index: 0 });
+    expect(appShortcut(touche({ key: '*', code: 'Digit8', shiftKey: true }))).toEqual({ kind: 'project-space', index: 7 });
+    expect(appShortcut(touche({ key: '9', code: 'Digit9', shiftKey: true }))).toBeNull();
+    expect(appShortcut(touche({ key: '/', code: 'Period', shiftKey: true }))).toEqual({ kind: 'help' });
+    expect(appShortcut(touche({ key: '/', code: 'NumpadDivide' }))).toEqual({ kind: 'help' });
+    expect(appShortcut(touche({ key: '/', code: 'Slash', altKey: true }))).toBeNull();
+    expect(appShortcut(touche({ key: '/', code: 'Slash', ctrlKey: false }))).toBeNull();
+  });
+
+  it('D-601 : la fenêtre des raccourcis trouve une touche, un effet ou un groupe entier, sans tenir compte des accents', () => {
+    expect(findShortcuts('')).toHaveLength(SHORTCUT_GROUPS.length);
+    expect(findShortcuts('ctrl enregistrer').flatMap((g) => g.rows.map((r) => r.keys))).toEqual(['Ctrl + S']);
+    expect(findShortcuts('kanban').find((g) => g.title === 'Kanban')?.rows).toHaveLength(SHORTCUT_GROUPS.find((g) => g.title === 'Kanban')!.rows.length);
+    expect(findShortcuts('zzz')).toEqual([]);
+  });
+
   it('l’Aide cite chaque raccourci général, et les parties dans leur ordre', () => {
     const lignes = SHORTCUT_GROUPS[0]!.rows;
-    for (const t of ['Ctrl + K', 'Ctrl + N', 'Ctrl + S']) expect(lignes.map((l) => l.keys)).toContain(t);
+    for (const t of ['Ctrl + K', 'Ctrl + N', 'Ctrl + S', 'Ctrl + Maj + 1 à 8', 'Ctrl + /']) expect(lignes.map((l) => l.keys)).toContain(t);
     SPACES.forEach((s, i) => expect(lignes.find((l) => l.keys === `Ctrl + ${i + 1}`)?.does).toContain(`« ${s.label} »`));
     expect(SPACES).toHaveLength(5);
   });

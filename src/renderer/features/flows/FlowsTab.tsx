@@ -1,0 +1,219 @@
+/**
+ * Onglet « Automatismes » (D-603) : chaque automatisme se lit comme une phrase et s'arrête d'un clic ; en dessous, des modèles prêts à ajouter,
+ * puis ce qui vient de se passer. Les règles des cartes sans statut du Kanban restent dans le tableau (D-112).
+ */
+import { useId, useRef, useState } from 'react';
+import { FlowSpecSchema, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState } from '../../../core/contracts/api/flows';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { flowRecipes, flowSentence } from '../../../core/domain/flows';
+import { plural } from '../../../core/domain/text';
+import { call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { formatDateTime } from '../../components/dates';
+import { Sign } from '../../components/icons';
+import { ReadFailed } from '../../components/query-state';
+import { useToast } from '../../components/toast';
+import { Button, EmptyState, Spinner } from '../../components/ui';
+import type { ProjectContext } from '../types';
+import { newSpec } from './flow-draft';
+import { FlowEditor, type FlowDraft } from './FlowEditor';
+import './flows.css';
+
+const RUNS_SHOWN = 8;
+const RUN_WORDS: Record<FlowRun['status'], string> = { done: 'Fait', failed: 'Pas fait', capped: 'Limite atteinte' };
+
+/** Même contenu, quel que soit l'ordre des clés. */
+const shapeOf = (spec: FlowSpec): string => JSON.stringify(FlowSpecSchema.parse(spec));
+
+/** Automatisme ouvert dans la fenêtre : un nouveau (`flow` absent), ou celui de la liste. */
+interface Editing {
+  flow?: FlowRecord;
+  start: FlowDraft;
+}
+
+export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
+  const projectId = ctx.project.id;
+  const def = ctx.method.definition;
+  const writable = ctx.project.status === 'active' && ctx.project.handedBack === undefined;
+  const toast = useToast();
+  const id = useId();
+  const page = useRef<HTMLDivElement>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [allRuns, setAllRuns] = useState(false);
+  // Jamais de bouton désactivé pendant l'attente : il perdrait le focus du clavier. Un second geste est ignoré.
+  const busy = useRef(false);
+  const q = useQuery<FlowsState>(() => call('flow.list', { projectId }), [projectId], (notices) => notices.some((n) => n.projectId === projectId || n.entityId === projectId));
+
+  /** Rend la raison d'un refus, ou `null`. */
+  const attempt = async (run: () => Promise<unknown>): Promise<string | null> => {
+    busy.current = true;
+    try {
+      await run();
+      q.reload();
+      return null;
+    } catch (e) {
+      return toApiError(e).message;
+    } finally {
+      busy.current = false;
+    }
+  };
+  const act = async (run: () => Promise<unknown>, refusedTitle: string): Promise<boolean> => {
+    if (busy.current) return false;
+    const refused = await attempt(run);
+    if (refused) toast.error(refusedTitle, [refused]);
+    return refused === null;
+  };
+  const save = ({ flow }: Editing, d: FlowDraft) => attempt(() => call('flow.save', { projectId, ...(flow ? { id: flow.id, rev: flow.rev } : {}), name: d.name, spec: d.spec }));
+  const remove = async (f: FlowRecord) => {
+    if (!(await act(() => call('flow.remove', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être supprimé.'))) return;
+    // Sa ligne disparaît avec son bouton : le focus va au bouton de création.
+    page.current?.querySelector<HTMLElement>('[data-flow-new]')?.focus();
+    const undo = () => void act(() => call('flow.restore', { projectId, id: f.id }), 'L’automatisme n’a pas pu être remis.');
+    toast.success('Automatisme supprimé', { actions: [{ label: 'Annuler', run: undo }] });
+  };
+
+  const state = q.data;
+  if (!state) return q.failed ? <ReadFailed what="les automatismes" error={q.error!} onRetry={q.reload} /> : <Spinner />;
+  const firstType = def.objectTypes.find((t) => t.traits.includes('action')) ?? def.objectTypes[0];
+  const create = () => firstType && setEditing({ start: { name: '', spec: newSpec(firstType.key) } });
+  // Un modèle déjà ajouté tel quel n'est plus proposé.
+  const known = new Set(state.flows.map((f) => f.spec && shapeOf(f.spec)));
+  const recipes = writable ? flowRecipes(def).filter((r) => !known.has(shapeOf(r.spec))) : [];
+  const runs = allRuns ? state.runs : state.runs.slice(0, RUNS_SHOWN);
+
+  // Fenêtre hors de la page : les styles de la page ne l'atteignent pas.
+  return (
+    <>
+      <div className="flows-page" ref={page} data-testid="flows">
+        <div className="flows-head">
+          <p className="muted">Quand quelque chose arrive dans ce projet, l’application agit pour vous.</p>
+          {writable && (
+            <div className="flows-commands">
+              {state.flows.length > 0 && (
+                <Button onClick={() => void act(() => call('automation.setPaused', { projectId, paused: !state.paused }), 'La pause n’a pas pu être changée.')}>
+                  {state.paused ? 'Reprendre' : 'Tout mettre en pause'}
+                </Button>
+              )}
+              <Button variant="primary" data-flow-new="" onClick={create}>
+                Nouvel automatisme
+              </Button>
+            </div>
+          )}
+        </div>
+        {q.failed && <ReadFailed what="les automatismes" error={q.error!} onRetry={q.reload} stale />}
+        {!writable && <p className="muted">Ce projet se consulte seulement : ses automatismes n’agissent pas.</p>}
+        {writable && state.paused && (
+          <p className="flows-paused" role="status">
+            <Sign kind="paused" /> En pause : aucun automatisme n’agit dans ce projet, y compris ceux du Kanban.
+          </p>
+        )}
+
+        {state.flows.length === 0 ? (
+          <EmptyState title="Aucun automatisme">{writable ? 'Choisissez un modèle ci-dessous, ou composez le vôtre.' : null}</EmptyState>
+        ) : (
+          <ul className="flows-list">
+            {state.flows.map((f) => (
+              <FlowLine
+                key={f.id}
+                flow={f}
+                def={def}
+                writable={writable}
+                onToggle={() => void act(() => call('flow.setEnabled', { projectId, id: f.id, rev: f.rev, enabled: !f.enabled }), 'L’automatisme n’a pas pu être changé.')}
+                onEdit={() => f.spec && setEditing({ flow: f, start: { name: f.name, spec: f.spec } })}
+                onRemove={() => void remove(f)}
+              />
+            ))}
+          </ul>
+        )}
+
+        {recipes.length > 0 && (
+          <section aria-labelledby={`${id}-recipes`}>
+            <h2 id={`${id}-recipes`}>Modèles prêts</h2>
+            <ul className="flows-recipes">
+              {recipes.map((r) => (
+                <li key={r.key}>
+                  <button type="button" className="flow-recipe" onClick={() => setEditing({ start: { name: r.label, spec: r.spec } })}>
+                    {r.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {state.runs.length > 0 && (
+          <section aria-labelledby={`${id}-runs`}>
+            <h2 id={`${id}-runs`}>Ce qui s’est passé</h2>
+            <ul className="flows-runs">
+              {runs.map((r) => (
+                <li key={r.id} data-flow-run={r.status}>
+                  <Sign kind={r.status === 'done' ? 'yes' : 'warning'} />
+                  <span className="flow-run-text">
+                    <span className="sr-only">{RUN_WORDS[r.status]} : </span>
+                    {r.itemRef ? (
+                      <button type="button" className="link-button" onClick={() => ctx.openItem(r.itemId)}>
+                        {r.itemRef} {r.itemTitle}
+                      </button>
+                    ) : (
+                      'Élément effacé'
+                    )}
+                    <span className="muted"> par « {r.flowName} »</span>
+                    {r.detail && <span className="flow-run-why">{r.detail}</span>}
+                  </span>
+                  <time className="muted small" dateTime={r.at}>
+                    {formatDateTime(r.at)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+            {state.runs.length > RUNS_SHOWN && (
+              <Button size="sm" variant="ghost" onClick={() => setAllRuns((v) => !v)}>
+                {allRuns ? 'Montrer moins' : `Montrer les ${state.runs.length} dernières`}
+              </Button>
+            )}
+            <p className="small muted">
+              {plural(state.usedInHour, 'fois', 'fois')} depuis une heure, {state.capPerHour} au plus.
+            </p>
+          </section>
+        )}
+      </div>
+      {editing && <FlowEditor def={def} start={editing.start} isNew={!editing.flow} onSave={(d) => save(editing, d)} onClose={() => setEditing(null)} />}
+    </>
+  );
+}
+
+function FlowLine({ flow: f, def, writable, onToggle, onEdit, onRemove }: { flow: FlowRecord; def: MethodDefinition; writable: boolean; onToggle(): void; onEdit(): void; onRemove(): void }) {
+  const said = f.spec && flowSentence(f.spec, def);
+  const name = f.name || (said ? `Quand ${said.when}` : 'Automatisme illisible');
+  return (
+    <li className={f.enabled ? 'flow-row' : 'flow-row is-off'} data-flow={f.id}>
+      <input type="checkbox" role="switch" className="flow-switch" checked={f.enabled} disabled={!writable} aria-label={`Actif : ${name}`} onChange={onToggle} />
+      <div className="flow-body">
+        {f.name && <strong>{f.name}</strong>}
+        {said && (
+          <p className="flow-sentence">
+            Quand {said.when}
+            {said.only && `, si ${said.only}`}, alors {said.then.join(', puis ')}.
+          </p>
+        )}
+        {f.problem && (
+          <p className="flow-problem">
+            <Sign kind="warning" /> N’agit plus : {f.problem}
+          </p>
+        )}
+      </div>
+      {writable && (
+        <div className="flow-gestures">
+          {f.spec && (
+            <Button size="sm" aria-label={`Modifier : ${name}`} onClick={onEdit}>
+              Modifier
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" aria-label={`Supprimer : ${name}`} onClick={onRemove}>
+            Supprimer
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}

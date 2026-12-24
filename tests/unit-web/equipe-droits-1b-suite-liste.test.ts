@@ -20,6 +20,7 @@ vi.mock('../../src/renderer/features/projects/views/export-scope-publisher', () 
 vi.mock('../../src/renderer/features/projects/views/KanbanFilterBar', () => ({ KanbanFilterBar: ({ inline }: { inline?: unknown }) => inline ?? null }));
 vi.mock('../../src/renderer/features/projects/views/KanbanArchivePanel', () => ({ ArchiveMention: () => null }));
 
+const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { ListView } = await import('../../src/renderer/features/projects/views/ListView');
 
 const def = {
@@ -32,7 +33,7 @@ const def = {
 const item = (n: number) => ({ id: `i${n}`, projectId: 'p1', typeKey: 'action', ref: `A-${n}`, title: `Élément ${n}`, state: null, fields: {}, rank: `r${n}`, deletedAt: null, rev: 1 });
 const render = (count: number, copy = false): string => {
   const ctx = { project: { id: 'p1', name: 'Travaux', status: 'active', ...(copy ? { copy: true } : {}) }, method: { definition: def }, items: Array.from({ length: count }, (_, k) => item(k + 1)), openItem: () => undefined };
-  return renderToStaticMarkup(createElement(ListView, { view: def.views[0], ctx } as never));
+  return renderToStaticMarkup(createElement(ToastProvider, null, createElement(ListView, { view: def.views[0], ctx } as never)));
 };
 /** Texte du nombre, dans la barre d'outils de la liste. */
 const countOf = (html: string): string => /<span class="muted small"[^>]*data-testid="list-item-count"[^>]*>([^<]*)<\/span>/.exec(html)?.[1] ?? 'ABSENT';

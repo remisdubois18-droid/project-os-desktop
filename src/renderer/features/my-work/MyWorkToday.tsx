@@ -11,19 +11,23 @@ import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { weekdayOf } from '../../components/dates';
 import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
+import { ItemCheck, PostponeLate, RowMenu } from './ItemGestures';
 import { rowMeta, type MyWorkRow } from './data';
 
 /** Nombre de lignes montrées, les deux listes ensemble. */
 const SHOWN = 12;
 
+const NONE: ReadonlySet<string> = new Set();
+
 type Line = { kind: 'overdue' | 'week'; row: MyWorkRow };
 
 export function TodaySection({
   today,
-  overdue,
-  week,
+  overdue: allOverdue,
+  week: allWeek,
   hasBlocked = false,
   lateShown = true,
+  planned = NONE,
   mineTail,
   onOpen,
   onFull,
@@ -38,6 +42,8 @@ export function TodaySection({
   hasBlocked?: boolean;
   /** La famille des retards est affichée ; masquée, la phrase vide n'en dit rien. */
   lateShown?: boolean;
+  /** Éléments déjà dans le plan du jour, montré au-dessus : ils ne sont pas listés deux fois. */
+  planned?: ReadonlySet<string>;
   mineTail: string;
   onOpen: (projectId: string, itemId: string) => void;
   /** Ouvre la liste complète d'une famille. */
@@ -45,6 +51,9 @@ export function TodaySection({
   /** Suite de la partie (« À venir »). */
   children?: ReactNode;
 }) {
+  const overdue = allOverdue.filter(({ e }) => !planned.has(e.id));
+  const week = allWeek.filter(({ e }) => !planned.has(e.id));
+  const inPlan = allOverdue.length + allWeek.length - overdue.length - week.length;
   const byDate = (a: MyWorkRow, b: MyWorkRow) => (a.e.date ?? '').localeCompare(b.e.date ?? '');
   const free = [...week].sort(byDate);
   const dueToday = free.filter(({ e }) => e.date === today);
@@ -57,7 +66,8 @@ export function TodaySection({
   const moreOverdue = lateRows.length > SHOWN;
   const moreWeek = shownNow.length - Math.min(lateRows.length, SHOWN) + shownLater.length < free.length;
   const line = ({ kind, row }: Line) => (
-    <li key={row.e.id} className="cockpit-entry" data-item-ref={row.e.ref} data-today={kind}>
+    <li key={row.e.id} className={`cockpit-entry${row.p.def ? ' has-gestures' : ''}`} data-item-ref={row.e.ref} data-today={kind}>
+      {row.p.def && <ItemCheck projectId={row.p.project.id} def={row.p.def} itemId={row.e.id} checkable={row.p.checkable?.has(row.e.id) ?? false} name={row.e.ref} checked={false} />}
       <button type="button" className="link-button" onClick={() => onOpen(row.p.project.id, row.e.id)}>
         <span className="ref">{qualifiedRef(row.p.project, row.e.ref)}</span> {row.e.title}
       </button>
@@ -69,6 +79,7 @@ export function TodaySection({
       )}
       {kind === 'week' && row.e.date && <strong className="my-work-when">{row.e.date === today ? 'Aujourd’hui' : weekdayOf(row.e.date)}</strong>}
       <span className="small muted my-work-meta">{rowMeta(kind, row)}</span>
+      {today && <RowMenu row={row} today={today} />}
     </li>
   );
   const weekButton = moreWeek && (
@@ -84,6 +95,7 @@ export function TodaySection({
       <h2 id="my-work-today-title">
         À faire aujourd’hui
         <span className="cockpit-count">{now.length}</span>
+        {today && <PostponeLate rows={lateRows} today={today} />}
       </h2>
       {now.length === 0 ? (
         <p className="muted small">
@@ -115,6 +127,7 @@ export function TodaySection({
           </ul>
         </>
       )}
+      {inPlan > 0 && <p className="muted small">{plural(inPlan, 'autre élément est', 'autres éléments sont')} dans votre plan du jour.</p>}
       {children}
     </section>
   );

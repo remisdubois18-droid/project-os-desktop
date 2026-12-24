@@ -117,6 +117,7 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
   ['imports', 'documents'],
   ['assistants', 'fiche'],
   ['connectors', 'fiche'],
+  ['flows', 'fiche'],
   ['trash', 'fiche'],
 ];
 const MODULE_SPACE: ReadonlyMap<string, ProjectSpace> = new Map(MODULE_SPACES);
