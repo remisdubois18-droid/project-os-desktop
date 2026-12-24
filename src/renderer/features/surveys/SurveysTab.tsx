@@ -6,7 +6,7 @@
  * Un bulletin anonyme n'écrit aucun événement : l'écran recharge lui-même le nombre de bulletins après un dépôt.
  */
 import { useContext, useId, useRef, useState, type FormEvent } from 'react';
-import { surveyDefinition, type Survey, type SurveyExportContent, type SurveyExportFormat, type SurveyListEntry } from '../../../core/contracts/api/surveys';
+import { surveyDefinition, type Survey, type SurveyDefinition, type SurveyExportContent, type SurveyExportFormat, type SurveyListEntry } from '../../../core/contracts/api/surveys';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import {
   SURVEY_MIN_THRESHOLD,
@@ -23,6 +23,7 @@ import { projectWritable, teamRightNote } from '../../../core/domain/project-wri
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
@@ -42,7 +43,7 @@ import {
   URN_ELSEWHERE_NOTE,
   BACKUP_OPEN_NOTE,
 } from './messages';
-import { QuestionsEditor, type DraftValues } from './QuestionsEditor';
+import { DraftPanel } from './QuestionsEditor';
 import { SummaryView } from './SummaryView';
 import { openUrn } from './Urn';
 
@@ -404,6 +405,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [askCode, setAskCode] = useState(false);
+  const [typing, setTyping] = useState(false);
   const survey = detail.data ?? null;
   const writable = projectWritable(project, 'pilotage');
   const mayRemove = projectWritable(project, 'pilotage', 'delete');
@@ -425,21 +427,21 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
   };
 
   if (detail.loading && detail.data === undefined) return <Spinner />;
-  if (detail.error) return <ErrorBanner error={detail.error} />;
-  if (!survey) return <p className="small muted">Ce sondage n’a pas pu être lu.</p>;
+  // Une relecture en échec ne démonte pas la saisie en cours : elle se dit au-dessus.
+  if (!survey) return detail.error ? <ErrorBanner error={detail.error} /> : <p className="small muted">Ce sondage n’a pas pu être lu.</p>;
   const anonymous = survey.mode === 'anonymous';
-  const save = async (values: DraftValues): Promise<boolean> => {
-    const r = await run(() => call('survey.update', { id: survey.id, rev: survey.rev, questionnaire: values.questionnaire, mode: values.mode, threshold: values.threshold }));
-    if (r) toast.success('Brouillon enregistré');
-    return r !== null;
-  };
-  const open = async () => {
-    const message = anonymous
-      ? 'Une fois ouvert, le questionnaire, le mode et le seuil ne changent plus. Ce poste devient le poste de l’urne : les bulletins y restent jusqu’à la clôture. Un sondage anonyme clos ne se rouvre pas.'
-      : 'Une fois ouvert, le questionnaire et le mode ne changent plus.';
-    if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message, confirmLabel: 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: false }))) return;
-    // L'ouverture dit ce qu'elle fige (questionnaire, mode, seuil) : elle est refusée si le sondage a changé depuis.
-    await run(() => call('survey.open', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }));
+  // Une saisie non enregistrée reste à l'écran même si quelqu'un d'autre vient d'ouvrir ce brouillon.
+  const state = typing ? 'draft' : survey.state;
+  // La révision envoyée est celle d'où part la saisie : l'enregistrement est refusé si le brouillon a changé depuis.
+  const save = (base: Survey, values: SurveyDefinition) => run(() => call('survey.update', { id: base.id, rev: base.rev, questionnaire: values.questionnaire, mode: values.mode, threshold: values.threshold }));
+  // L'ouverture dit ce qu'elle fige (questionnaire, mode, seuil) : elle est refusée si le sondage a changé depuis.
+  const open = (survey: Survey) => run(() => call('survey.open', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }));
+  const keepAsNew = async (values: SurveyDefinition) => {
+    const r = await run(() => call('survey.create', { projectId: survey.projectId, ...values, ...(survey.meetingId ? { meetingId: survey.meetingId } : {}) }));
+    if (r) {
+      toast.success(`« ${r.title} » créé en brouillon`);
+      onSelect(r.id);
+    }
   };
   const close = async () => {
     const message = anonymous
@@ -478,27 +480,19 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
           <Badge tone={survey.state === 'open' ? 'success' : undefined}>{SURVEY_STATE_LABELS[survey.state]}</Badge> <Badge tone={anonymous ? 'info' : undefined}>{SURVEY_MODE_LABELS[survey.mode]}</Badge>
         </span>
       </header>
-      <ErrorBanner error={error} />
-      {survey.state === 'draft' && (
-        <>
-          <fieldset className="survey-draft" disabled={!writable} aria-label="Questionnaire">
-            <QuestionsEditor key={`${survey.id}-${survey.rev}`} survey={survey} busy={busy} onSave={save} />
-          </fieldset>
-          <p className="survey-actions">
-            <Button variant="primary" disabled={busy || !writable} onClick={() => void open()}>
-              Ouvrir le sondage
-            </Button>
-            <Button disabled={busy || !writable} onClick={() => void copy()}>
-              Copier
-            </Button>
-            <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => void remove()}>
-              Retirer
-            </Button>
-          </p>
-        </>
+      <ErrorBanner error={detail.error ?? error} />
+      {state === 'draft' && (
+        <DraftPanel survey={survey} writable={writable} busy={busy} onSave={save} onOpen={open} onKeepAsNew={keepAsNew} onTyping={setTyping}>
+          <Button disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void copy())}>
+            Copier
+          </Button>
+          <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => afterLeaveGuards(() => void remove())}>
+            Retirer
+          </Button>
+        </DraftPanel>
       )}
 
-      {survey.state === 'open' && anonymous && (
+      {state === 'open' && anonymous && (
         <section data-survey="urne-bloc">
           {survey.urn === 'here' ? (
             <>
@@ -534,7 +528,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
         </section>
       )}
 
-      {survey.state === 'open' && !anonymous && (
+      {state === 'open' && !anonymous && (
         <>
           <p data-survey="compteur">
             <strong>{survey.responses ?? 0}</strong> réponse{(survey.responses ?? 0) > 1 ? 's' : ''} reçue{(survey.responses ?? 0) > 1 ? 's' : ''}.
@@ -558,14 +552,14 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
         </>
       )}
 
-      {(survey.state === 'closed' || (survey.state === 'open' && !anonymous)) && (
+      {(state === 'closed' || (state === 'open' && !anonymous)) && (
         <section data-survey="resultats">
           <h4>Synthèse</h4>
           {results.data ? <SummaryView summary={results.data} /> : results.loading ? <Spinner /> : <p className="small muted">La synthèse n’a pas pu être lue.</p>}
         </section>
       )}
 
-      {survey.state === 'closed' && (
+      {state === 'closed' && (
         <>
           {!anonymous && <ResponsesList survey={survey} mayRemove={mayRemove} />}
           {results.data?.status === 'ok' && <ExportBar survey={survey} />}
@@ -612,7 +606,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
           <ul className="surveys-list" data-survey="liste">
             {surveys.map((s) => (
               <li key={s.id}>
-                <button type="button" className="surveys-item" aria-current={s.id === selectedId} onClick={() => setSelectedId(s.id)}>
+                <button type="button" className="surveys-item" aria-current={s.id === selectedId} onClick={() => s.id !== selectedId && afterLeaveGuards(() => setSelectedId(s.id))}>
                   <span>{s.title}</span>
                   <span className="small muted">
                     {SURVEY_STATE_LABELS[s.state]} · {SURVEY_MODE_LABELS[s.mode]}
@@ -622,7 +616,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
             ))}
           </ul>
         )}
-        <Button variant="primary" disabled={!projectWritable(ctx.project, 'pilotage')} onClick={() => setCreating(true)}>
+        <Button variant="primary" disabled={!projectWritable(ctx.project, 'pilotage')} onClick={() => afterLeaveGuards(() => setCreating(true))}>
           Nouveau sondage
         </Button>
         <p className="survey-actions">

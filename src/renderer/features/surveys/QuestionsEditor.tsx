@@ -3,9 +3,12 @@
  * questions. Il appelle les fonctions pures du noyau (`newQuestion`, `changeQuestionKind`, `generatedOptions`, et `move` du
  * Studio) ; l'éditeur de champs du Studio n'est pas importable d'un autre module d'interface. Le questionnaire est contrôlé
  * par `validateQuestionnaire` avant l'envoi, puis par le serveur.
+ *
+ * `DraftPanel` tient la saisie (`draft.ts`), l'enregistre et ouvre le sondage : c'est toujours le questionnaire qui est à l'écran
+ * qui s'ouvre. Une autre version enregistrée pendant la saisie n'efface rien : la personne choisit.
  */
-import { useId, useState } from 'react';
-import type { Survey } from '../../../core/contracts/api/surveys';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import type { Survey, SurveyDefinition } from '../../../core/contracts/api/surveys';
 import { move } from '../../../core/studio/editing';
 import {
   QUESTION_KINDS,
@@ -27,22 +30,13 @@ import {
   type SurveyMode,
   type SurveyQuestion,
 } from '../../../core/surveys';
-import { Button } from '../../components/ui';
+import { Button, formatDateTime } from '../../components/ui';
+import { askConfirm } from '../../components/confirm-dialog';
 import { useDirtyGuard } from '../../components/leave-guard';
+import { useToast } from '../../components/toast';
 import { AnonymityNotice } from './AnonymityNotice';
-import { THRESHOLD_HINT } from './messages';
-
-export interface DraftValues {
-  questionnaire: Questionnaire;
-  mode: SurveyMode;
-  threshold: number;
-}
-
-const draftOf = (s: Survey): DraftValues => ({
-  questionnaire: { title: s.title, intro: s.intro, info: s.info, questions: s.questions, ...(s.layout ? { layout: s.layout } : {}) },
-  mode: s.mode,
-  threshold: s.threshold,
-});
+import { changedParts, useSurveyDraft } from './draft';
+import { DRAFT_CHOICE_HINT, DRAFT_KEEP_AS_NEW, DRAFT_KEEP_MINE, DRAFT_OPENED_NOTE, DRAFT_TAKE_SAVED, THRESHOLD_HINT, openSurveyMessage } from './messages';
 
 function QuestionRow({ q, index, count, onChange, onMove, onRemove }: { q: SurveyQuestion; index: number; count: number; onChange: (q: SurveyQuestion) => void; onMove: (delta: number) => void; onRemove: () => void }) {
   const id = useId();
@@ -160,25 +154,11 @@ function QuestionRow({ q, index, count, onChange, onMove, onRemove }: { q: Surve
   );
 }
 
-export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy: boolean; onSave: (values: DraftValues) => Promise<boolean> }) {
+function QuestionsEditor({ values, onChange, problems, dirty, busy, onSave }: { values: SurveyDefinition; onChange: (next: (v: SurveyDefinition) => SurveyDefinition) => void; problems: readonly string[]; dirty: boolean; busy: boolean; onSave: () => void }) {
   const id = useId();
-  const [draft, setDraft] = useState<DraftValues>(() => draftOf(survey));
-  const [problems, setProblems] = useState<string[]>([]);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(survey));
-  const q = draft.questionnaire;
-  const setQ = (patch: Partial<Questionnaire>) => setDraft((d) => ({ ...d, questionnaire: { ...d.questionnaire, ...patch } }));
+  const q = values.questionnaire;
+  const setQ = (patch: Partial<Questionnaire>) => onChange((d) => ({ ...d, questionnaire: { ...d.questionnaire, ...patch } }));
   const setQuestions = (questions: SurveyQuestion[]) => setQ({ questions });
-
-  const save = async (): Promise<boolean> => {
-    const checked = validateQuestionnaire(draft.questionnaire);
-    if (!checked.ok) {
-      setProblems(checked.issues.map(questionnaireIssueText));
-      return false;
-    }
-    setProblems([]);
-    return onSave({ ...draft, questionnaire: checked.questionnaire });
-  };
-  useDirtyGuard(dirty, save, 'save');
 
   return (
     <form
@@ -186,7 +166,7 @@ export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy
       data-survey="editeur"
       onSubmit={(e) => {
         e.preventDefault();
-        void save();
+        onSave();
       }}
     >
       <div className="form-field">
@@ -207,7 +187,7 @@ export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy
       <div className="survey-edit-grid">
         <div className="form-field">
           <label htmlFor={`${id}-mode`}>Mode</label>
-          <select id={`${id}-mode`} value={draft.mode} onChange={(e) => setDraft((d) => ({ ...d, mode: e.target.value as SurveyMode }))}>
+          <select id={`${id}-mode`} value={values.mode} onChange={(e) => onChange((d) => ({ ...d, mode: e.target.value as SurveyMode }))}>
             {SURVEY_MODES.map((m) => (
               <option key={m} value={m}>
                 {SURVEY_MODE_LABELS[m]}
@@ -215,7 +195,7 @@ export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy
             ))}
           </select>
         </div>
-        {draft.mode === 'anonymous' && (
+        {values.mode === 'anonymous' && (
           <div className="form-field">
             <label htmlFor={`${id}-threshold`}>Seuil d’anonymat</label>
             <input
@@ -224,9 +204,9 @@ export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy
               min={SURVEY_MIN_THRESHOLD}
               max={SURVEY_MAX_THRESHOLD}
               step={1}
-              value={draft.threshold}
+              value={values.threshold}
               aria-describedby={`${id}-threshold-hint`}
-              onChange={(e) => setDraft((d) => ({ ...d, threshold: Math.max(SURVEY_MIN_THRESHOLD, Math.min(SURVEY_MAX_THRESHOLD, Math.floor(Number(e.target.value) || SURVEY_MIN_THRESHOLD))) }))}
+              onChange={(e) => onChange((d) => ({ ...d, threshold: Math.max(SURVEY_MIN_THRESHOLD, Math.min(SURVEY_MAX_THRESHOLD, Math.floor(Number(e.target.value) || SURVEY_MIN_THRESHOLD))) }))}
             />
             <div className="hint" id={`${id}-threshold-hint`}>
               {THRESHOLD_HINT}
@@ -234,7 +214,7 @@ export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy
           </div>
         )}
       </div>
-      {draft.mode === 'anonymous' && <AnonymityNotice />}
+      {values.mode === 'anonymous' && <AnonymityNotice />}
       <h4>Questions</h4>
       <ol className="survey-edit-list">
         {q.questions.map((question, i) => (
@@ -269,5 +249,102 @@ export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy
         {dirty && <span className="small muted">Modifications non enregistrées.</span>}
       </p>
     </form>
+  );
+}
+
+export function DraftPanel({
+  survey,
+  writable,
+  busy,
+  onSave,
+  onOpen,
+  onKeepAsNew,
+  onTyping,
+  children,
+}: {
+  survey: Survey;
+  writable: boolean;
+  busy: boolean;
+  /** Enregistre `values` à la place de `base` ; `null` : refusé, l'écran le dit. */
+  onSave: (base: Survey, values: SurveyDefinition) => Promise<Survey | null>;
+  onOpen: (survey: Survey) => Promise<unknown>;
+  onKeepAsNew: (values: SurveyDefinition) => Promise<unknown>;
+  /** Saisie non enregistrée, ou non : l'écran garde ce panneau même si le sondage cesse d'être un brouillon. */
+  onTyping: (typing: boolean) => void;
+  /** Autres gestes, à côté de « Ouvrir le sondage ». */
+  children: ReactNode;
+}) {
+  const toast = useToast();
+  const draft = useSurveyDraft(survey);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [opening, setOpening] = useState(false);
+  const { dirty, values, other } = draft;
+  const passed = survey.state !== 'draft';
+  const waiting = dirty && (passed || other !== null);
+
+  /** Saisie contrôlée ; `null` : à corriger, l'éditeur dit quoi. */
+  const checked = (): SurveyDefinition | null => {
+    const r = validateQuestionnaire(values.questionnaire);
+    setProblems(r.ok ? [] : r.issues.map(questionnaireIssueText));
+    return r.ok ? { ...values, questionnaire: r.questionnaire } : null;
+  };
+  const store = async (): Promise<Survey | null> => {
+    const ready = waiting ? null : checked();
+    return ready && draft.save(() => onSave(draft.base, ready));
+  };
+  const save = async (): Promise<boolean> => {
+    const saved = await store();
+    if (saved) toast.success('Brouillon enregistré');
+    return saved !== null;
+  };
+  useDirtyGuard(dirty, save, 'save');
+  useEffect(() => onTyping(dirty), [dirty]);
+
+  const open = async () => {
+    if (dirty && !checked()) return;
+    if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message: openSurveyMessage(values.mode, dirty), confirmLabel: 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: false }))) return;
+    setOpening(true);
+    const ready = dirty ? await store() : draft.base;
+    if (ready) await onOpen(ready);
+    setOpening(false);
+  };
+  const keepAsNew = async () => {
+    const ready = checked();
+    if (ready) await onKeepAsNew(ready);
+  };
+
+  return (
+    <>
+      {waiting && (
+        <div className="banner banner-warning" role="alert" data-survey="brouillon-change">
+          {passed ? (
+            <p>{DRAFT_OPENED_NOTE}</p>
+          ) : (
+            <p>
+              {survey.updatedBy} a enregistré ce brouillon le {formatDateTime(survey.updatedAt)}, pendant votre saisie. Ce qui a changé : {changedParts(draft.base, survey).join(', ')}. {DRAFT_CHOICE_HINT}
+            </p>
+          )}
+          <p className="survey-actions">
+            {passed ? (
+              <Button disabled={busy || !writable} onClick={() => void keepAsNew()}>
+                {DRAFT_KEEP_AS_NEW}
+              </Button>
+            ) : (
+              <Button onClick={draft.keepMine}>{DRAFT_KEEP_MINE}</Button>
+            )}
+            <Button onClick={draft.takeSaved}>{DRAFT_TAKE_SAVED}</Button>
+          </p>
+        </div>
+      )}
+      <fieldset className="survey-draft" disabled={!writable || opening} aria-label="Questionnaire">
+        <QuestionsEditor values={values} onChange={draft.change} problems={problems} dirty={dirty} busy={busy || waiting} onSave={() => void save()} />
+      </fieldset>
+      <p className="survey-actions">
+        <Button variant="primary" disabled={busy || opening || waiting || !writable} onClick={() => void open()}>
+          Ouvrir le sondage
+        </Button>
+        {children}
+      </p>
+    </>
   );
 }

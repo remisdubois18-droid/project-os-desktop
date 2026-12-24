@@ -1,0 +1,76 @@
+/**
+ * Saisie d'un brouillon de sondage (relecture des réunions, G-reunions-2 et G-reunions-8). La saisie garde la version
+ * enregistrée d'où elle part (`base`) : on enregistre et on ouvre ce qui est à l'écran, à la révision de cette version. Une autre
+ * version qui arrive prend sa place si rien n'est tapé ; sinon la saisie reste, et la personne choisit.
+ */
+import { useRef, useState } from 'react';
+import { surveyDefinition, type Survey, type SurveyDefinition } from '../../../core/contracts/api/surveys';
+
+export interface SurveyDraft {
+  /** Version enregistrée d'où part la saisie. */
+  base: Survey;
+  values: SurveyDefinition;
+  /** Dernière lecture déjà prise en compte ; `null` : la prochaine compte. */
+  seen: Survey | null;
+  /** Enregistrement en route : la version qui arrive est sans doute la nôtre, rien n'est demandé avant sa réponse. */
+  saving: boolean;
+}
+
+const same = (a: SurveyDefinition, b: SurveyDefinition): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+export const startDraft = (survey: Survey): SurveyDraft => ({ base: survey, values: surveyDefinition(survey), seen: survey, saving: false });
+
+export const draftDirty = (d: SurveyDraft): boolean => !same(d.values, surveyDefinition(d.base));
+
+/** Saisie après une nouvelle lecture du sondage. Rendue telle quelle si une autre version attend le choix de la personne. */
+export function followSurvey(d: SurveyDraft, survey: Survey): SurveyDraft {
+  if (survey === d.seen || d.saving) return d;
+  if (!draftDirty(d)) return startDraft(survey);
+  // La révision est un compteur, pas une version : le contenu seul dit s'il y a un choix à faire.
+  const arrived = surveyDefinition(survey);
+  return same(arrived, surveyDefinition(d.base)) || same(arrived, d.values) ? { ...d, base: survey, seen: survey } : d;
+}
+
+/** Ce que l'autre version change, en mots (« titre, questions »). */
+export function changedParts(base: Survey, other: Survey): string[] {
+  const parts = (s: Survey): [string, unknown][] => [
+    ['titre', s.title],
+    ['consigne', s.intro],
+    ['information sur l’usage des réponses', s.info],
+    ['mode', s.mode],
+    ['seuil d’anonymat', s.threshold],
+    ['questions', [s.questions, s.layout]],
+  ];
+  const before = parts(base);
+  return parts(other).flatMap(([name, value], i) => (JSON.stringify(value) === JSON.stringify(before[i]![1]) ? [] : [name]));
+}
+
+export function useSurveyDraft(survey: Survey) {
+  const [stored, setStored] = useState<SurveyDraft>(() => startDraft(survey));
+  const latest = useRef(survey);
+  latest.current = survey;
+  const draft = followSurvey(stored, survey);
+  const update = (change: (d: SurveyDraft) => SurveyDraft) => setStored((d) => change(followSurvey(d, latest.current)));
+  return {
+    base: draft.base,
+    values: draft.values,
+    dirty: draftDirty(draft),
+    /** Autre version enregistrée pendant la saisie, tant que la personne n'a pas choisi. */
+    other: draft.saving || draft.seen === survey ? null : survey,
+    change: (next: (v: SurveyDefinition) => SurveyDefinition) => update((d) => ({ ...d, values: next(d.values) })),
+    /** Garder la saisie : elle remplacera l'autre version au prochain enregistrement. */
+    keepMine: () => setStored((d) => ({ ...d, base: latest.current, seen: latest.current })),
+    /** Prendre la version enregistrée : la saisie est abandonnée. */
+    takeSaved: () => setStored(startDraft(latest.current)),
+    /** Enregistre par `send` ; ce qui est tapé pendant l'envoi reste à enregistrer. */
+    save: async (send: () => Promise<Survey | null>): Promise<Survey | null> => {
+      const sent = draft.values;
+      update((d) => ({ ...d, saving: true }));
+      const saved = await send();
+      setStored((d) =>
+        saved ? { base: saved, values: same(d.values, sent) ? surveyDefinition(saved) : d.values, seen: latest.current.rev > saved.rev ? null : latest.current, saving: false } : { ...d, saving: false },
+      );
+      return saved;
+    },
+  };
+}
