@@ -3,7 +3,7 @@
  * est rangé au registre, jugé à son tour, puis montré. Ne connaît ni le transport, ni les clés, ni les droits : `TeamLaw` les représente.
  */
 import { PosError } from '../../../../core/contracts/errors';
-import { teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
+import { TEAM_LIMITS, teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { newId, setIdMaker } from '../../../../core/domain/ids';
 import type { TeamActOp } from '../../../../core/team/acts';
 import { formatHlc, initialHlc, isAhead, parseHlc, receive, tick } from '../../../../core/team/hlc';
@@ -76,7 +76,10 @@ export interface AsideOp {
   files: TeamOp['files'];
 }
 /** Ce qu'un lot dit du geste, quand ce n'est pas celui en cours. */
-type WrittenAs = Partial<Pick<AsideOp, 'method' | 'at' | 'seen'>>;
+type WrittenAs = Partial<Pick<AsideOp, 'method' | 'at' | 'seen'>> & {
+  /** Listes incomplètes, dans un lot vide seulement. */
+  upTo?: { seen: TeamSeen; teamSeen: TeamSeen };
+};
 
 const TEAM = 'team';
 /** Lignes rangées par transaction à la réception : l'écran reste disponible entre deux. */
@@ -355,8 +358,14 @@ export class TeamChanges {
     const last = this.register.heads(scope).get(writer.deviceId) ?? NOBODY;
     const { [writer.deviceId]: _own, ...received } = this.register.received(scope);
     // Ce que ce poste a dit avoir reçu ne recule jamais, même s'il reprend un lot dans une autre version.
-    const seen = atLeast(as.seen ? Object.fromEntries(Object.entries(as.seen).filter(([id]) => id !== writer.deviceId)) : received, last.seen);
-    const teamSeen = scope === TEAM ? {} : atLeast(this.register.received(TEAM), last.teamSeen);
+    const seen = as.upTo?.seen ?? atLeast(as.seen ? Object.fromEntries(Object.entries(as.seen).filter(([id]) => id !== writer.deviceId)) : received, last.seen);
+    const teamSeen = scope === TEAM ? {} : as.upTo?.teamSeen ?? atLeast(this.register.received(TEAM), last.teamSeen);
+    // Un en-tête ne cite qu'un nombre borné d'ordinateurs : quand davantage ont avancé, des lots vides disent d'abord les premiers.
+    const [some, someTeam] = [firstNews(last.seen, seen), firstNews(last.teamSeen, teamSeen)];
+    if (as.upTo === undefined && (some !== seen || someTeam !== teamSeen)) {
+      this.write(scope, [], [], [], newId(), { method: as.method ?? 'team.catchUp', upTo: { seen: some, teamSeen: someTeam } });
+      return this.write(scope, rows, files, acts, gestureId, as);
+    }
     const before = last.seen;
     const refs: OpRef[] = [];
     let clock = parseHlc(writer.stamp);
@@ -585,6 +594,18 @@ export class TeamChanges {
       for (const c of JSON.parse(r.cells) as TeamCell[]) if ('large' in c && !this.register.hasText(c.large)) out.set(c.large, { scope: r.scope, deviceId: r.deviceId, seq: r.seq, sha256: c.large });
     }
     return [...out.values()];
+  }
+
+  /** Textes longs présents ici, cités par des lots d'autres ordinateurs déjà jugés. */
+  receivedTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
+    const out: { scope: string; deviceId: string; seq: number; sha256: string }[] = [];
+    for (const r of this.s.db.all<{ scope: string; deviceId: string; seq: number; cells: string }>(
+      "SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state <> 'waiting' AND r.device_id <> ? AND r.cells LIKE '%\"large\"%'",
+      this.register.writer()?.deviceId ?? '',
+    )) {
+      for (const c of JSON.parse(r.cells) as TeamCell[]) if ('large' in c && this.register.hasText(c.large)) out.push({ scope: r.scope, deviceId: r.deviceId, seq: r.seq, sha256: c.large });
+    }
+    return out;
   }
 
   /** Juge et montre une partie de ce qui attend, en une transaction ; vrai : il en reste peut-être. Sans effet pendant un geste en plusieurs étapes. */
@@ -916,6 +937,11 @@ export class TeamChanges {
 /** Ce que l'auteur d'un geste avait reçu dans une portée : la sienne, ou l'équipe. */
 const viewpoint = (scope: string, lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): OpRef & { seen: TeamSeen } => (scope === teamScopeKey(lot.scope) ? { ...lot.refs[0]!, seen: lot.seen } : { deviceId: '', seq: 0, seen: lot.teamSeen });
 const atLeast = (now: TeamSeen, before: TeamSeen): TeamSeen => ({ ...now, ...Object.fromEntries(Object.entries(before).filter(([deviceId, seq]) => seq > (now[deviceId] ?? 0))) });
+/** `before`, avancé d'autant d'ordinateurs que peut en citer un en-tête ; `now` lui-même si tout y tient. */
+function firstNews(before: TeamSeen, now: TeamSeen): TeamSeen {
+  const news = Object.entries(now).filter(([deviceId, seq]) => seq !== before[deviceId]);
+  return news.length <= TEAM_LIMITS.devices ? now : { ...before, ...Object.fromEntries(news.slice(0, TEAM_LIMITS.devices)) };
+}
 /** L'échec tient à ce que le lot contient, pas au disque ni à la base : réessayer tel quel ne servirait à rien. */
 const comesFromContent = (e: unknown): boolean => {
   const code = String((e as { code?: unknown }).code ?? '');

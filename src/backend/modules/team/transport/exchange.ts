@@ -39,6 +39,8 @@ export const EXCHANGE_TIMES = {
   signMs: 24 * 3600_000,
   /** La date du dernier échange est notée dans les réglages du poste au plus à ce rythme. */
   noteMs: 10 * 60_000,
+  /** Des envois attendent depuis plus longtemps, sans panne : l'écran le dit. */
+  heldMs: 60 * 60_000,
 };
 
 export interface ExchangeIdentity {
@@ -69,6 +71,11 @@ const STUCK: Problem = {
   kind: 'damaged',
   message: 'L’endroit où l’équipe échange a perdu des envois que cet ordinateur ne peut plus remettre. Demandez à la personne qui le gère de remettre une sauvegarde.',
 };
+const HELD_IN: Problem = { kind: 'other', message: 'Des envois de l’équipe attendent depuis plus d’une heure. Il manque une clé ou l’envoi d’un autre ordinateur. Prévenez un administrateur de l’équipe.' };
+const HELD_OUT: Problem = {
+  kind: 'other',
+  message: 'Des enregistrements faits ici attendent une clé de l’équipe depuis plus d’une heure. Ils partiront après le prochain échange d’un administrateur ou d’un responsable du projet.',
+};
 const BROKEN: Problem = { kind: 'other', message: 'Les échanges de l’équipe se sont arrêtés sur une erreur. Project OS réessaiera.' };
 
 const anyTransport: TransportMaker = (session, place, who) => transportTo(session, place, who, who.door);
@@ -94,6 +101,8 @@ export class TeamExchange {
   private signsAt = 0;
   private pass: Promise<void> | null = null;
   private problem: TeamExchangeView['problem'] = null;
+  /** Envois restés en attente, sans panne, et depuis quand ils ne diminuent plus. */
+  private waits: { n: number; at: number } | null = null;
   private failures = 0;
   private lastOkAt: string | null = null;
   private noted = 0;
@@ -145,6 +154,7 @@ export class TeamExchange {
     this.timers = {};
     this.again = false;
     this.signs = new Map();
+    this.waits = null;
     this.who = this.place = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = this.held = null;
     this.failures = this.unfinished = this.left = this.noted = this.signsAt = 0;
   }
@@ -296,13 +306,24 @@ export class TeamExchange {
       this.unfinished = done.unfinished ? this.unfinished + 1 : 0;
       this.left = whole ? this.toSend() : 0;
       if (done.problem === null) {
-        this.problem = null;
         this.lastOkAt = this.s.now();
         this.note(false);
+        const held = this.heldBack();
+        if (held) this.fail(held);
+        else this.problem = null;
       } else this.fail(done.problem);
       this.planNext(whole);
     });
     return this.pass;
+  }
+
+  private heldBack(): Problem | null {
+    const { toSend, waiting } = this.who!.ledger.counts();
+    const n = toSend + waiting;
+    if (n === 0) this.waits = null;
+    else if (this.waits === null || n < this.waits.n) this.waits = { n, at: performance.now() };
+    if (this.waits === null || performance.now() - this.waits.at < EXCHANGE_TIMES.heldMs) return null;
+    return waiting > 0 ? HELD_IN : HELD_OUT;
   }
 
   /** Panne : de plus en plus tard. Lecture ou portée restée en suspens : de même, mais plus tôt. Sinon, un passage de temps en temps, quoi qu'il arrive. */

@@ -7,12 +7,14 @@
 import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
+import { admittedDevices, type Admitted } from '../../../../core/team/devices';
+import { covers, seqsOf } from '../../../../core/team/merge';
 import type { SecretStore } from '../../../app/secrets';
 import { vaultLockedError } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { isDeviceCard, isSignedBy, teamProofs, type ReadEnvelope } from '../keys/envelope';
 import { readIdentity, vaultOutOfService, type DeviceIdentity, type IdentityState } from '../keys/identity';
-import { dueKeyTurns, Keyring, type KeyTurn, type ScopeKey } from '../keys/scope-keys';
+import { dueKeyTurns, Keyring, scopesOf, type KeyTurn, type ScopeKey } from '../keys/scope-keys';
 import { teamPort } from './ports';
 
 export interface TeamSelf {
@@ -31,8 +33,14 @@ export interface TeamSelf {
 
 /** Destinataires de clés dans un même lot (environ 230 octets chacun). Le reste part au passage suivant. */
 const WRAPS = 10_000;
+const TEAM = { kind: 'team' } as const;
+/** Empreinte provisoire d'un lot essayé à blanc. */
+const DRAFT = 'à venir';
 /** Retraits complétés d'un même lot. */
 const CUTS = 100;
+/** Un administrateur rend d'office sa part à un ordinateur qui l'a épuisée, tant que sa personne n'en a pas eu plus que cela. */
+const REFILL = 32;
+const NONE: Admitted = { shares: new Map(), spent: new Set() };
 
 interface Known {
   token: string;
@@ -51,13 +59,24 @@ const refusal = (acts: readonly TeamAct[]): PosError => {
   if (act?.kind === 'member-admin' || act?.kind === 'member-remove' || act?.kind === 'device-remove') {
     return new PosError('FORBIDDEN', 'Seul un administrateur nommé avant cette personne peut faire ce changement. Rien n’a changé.', { reason: 'teamRank' });
   }
+  if (act?.kind === 'device-add') {
+    return new PosError('FORBIDDEN', 'Trop d’ordinateurs ont été ajoutés à partir de celui-ci. Un administrateur de l’équipe peut en ajouter. Sinon, réessayez après son prochain échange. Rien n’a changé.', { reason: 'teamDevices' });
+  }
   return new PosError('FORBIDDEN', 'Votre place dans l’équipe ne permet pas ce geste. Rien n’a changé.', { reason: 'teamActs' });
 };
 
 export class Membership {
   private known: Known | null = null;
-  private ringOf: { ops: readonly TeamActOp[]; deviceId: string; ring: Keyring } | null = null;
+  private ringOf: { ops: readonly TeamActOp[]; mark: string; deviceId: string; ring: Keyring } | null = null;
+  /** Clés de signature vues dans l'équipe, et celles des seuls ordinateurs admis. */
   private readonly signKeys = new Map<string, string>();
+  private admitted: Admitted = NONE;
+  /** Lots écrits par un administrateur, d'après ce qu'il avait reçu. */
+  private readonly byAdmin = new Map<string, boolean>();
+  /** Lots déjà lus, par empreinte ; fiches déjà contrôlées ; remises de clé déjà essayées. */
+  private readonly parsed = new Map<string, TeamActOp>();
+  private readonly cards = new Map<string, boolean>();
+  private readonly tried = new Map<string, Buffer | null>();
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -77,16 +96,24 @@ export class Membership {
     const token = JSON.stringify([self?.team_id, self?.root, count.n, count.sha]);
     if (this.known?.token === token) return this.known;
     const ops = this.s.db
-      .all<{ device_id: string; seq: number; sha256: string; stamp: string; seen: string; acts: string }>('SELECT * FROM team_acts WHERE team_id = ? ORDER BY n', teamId)
-      .map((r): TeamActOp => ({ deviceId: r.device_id, seq: r.seq, sha256: r.sha256, stamp: r.stamp, seen: JSON.parse(r.seen), acts: JSON.parse(r.acts) }));
+      .all<{ n: number; sha256: string }>('SELECT n, sha256 FROM team_acts WHERE team_id = ? ORDER BY n', teamId)
+      .map(({ n, sha256 }): TeamActOp => {
+        const known = this.parsed.get(sha256);
+        if (known) return known;
+        const r = this.s.db.get<{ device_id: string; seq: number; stamp: string; seen: string; acts: string }>('SELECT * FROM team_acts WHERE team_id = ? AND n = ?', teamId, n)!;
+        const op: TeamActOp = { deviceId: r.device_id, seq: r.seq, sha256, stamp: r.stamp, seen: JSON.parse(r.seen), acts: JSON.parse(r.acts) };
+        this.parsed.set(sha256, op);
+        return op;
+      });
     this.signKeys.clear();
     if (self) {
       for (const act of ops.flatMap((op) => op.acts)) {
-        if ((act.kind === 'open' || act.kind === 'device-add') && isDeviceCard(self.team_id, act.device)) this.signKeys.set(act.device.id, act.device.signKey);
+        if ((act.kind === 'open' || act.kind === 'device-add') && this.isCard(self.team_id, act.device)) this.signKeys.set(act.device.id, act.device.signKey);
       }
     }
     // Sans le lot d'ouverture, aucune équipe : un ordinateur tout juste admis ne l'a pas encore reçu.
     const state = self && ops.some((op) => op.sha256 === self.root) ? this.stateOf(self, ops) : null;
+    this.admitted = self ? this.admittedIn(self, ops) : NONE;
     this.known = { token, ops, state };
     return this.known;
   }
@@ -97,7 +124,34 @@ export class Membership {
     return self && ops.some((op) => op.sha256 === self.root) ? this.stateOf(self, ops) : null;
   }
   private stateOf(self: Pick<TeamSelf, 'team_id' | 'root'>, ops: readonly TeamActOp[]): TeamState {
-    return new TeamState(ops, { teamId: self.team_id, root: self.root }, teamProofs(self.team_id, (id) => this.signKeys.get(id) ?? null));
+    const { shares } = this.admittedIn(self, ops);
+    const proofs = this.proofs(self.team_id);
+    return new TeamState(ops, { teamId: self.team_id, root: self.root }, { ...proofs, device: (device) => shares.has(device.id) && proofs.device(device) });
+  }
+  private isCard(teamId: string, device: TeamDevice): boolean {
+    const at = JSON.stringify([teamId, device.id, device.memberId, device.label, device.signKey, device.exchangeKey, device.proof]);
+    let known = this.cards.get(at);
+    if (known === undefined) this.cards.set(at, (known = isDeviceCard(teamId, device)));
+    return known;
+  }
+  private proofs(teamId: string): ReturnType<typeof teamProofs> {
+    return { ...teamProofs(teamId, (id) => this.signKeys.get(id) ?? null), device: (device) => this.isCard(teamId, device) };
+  }
+  private admittedIn(self: Pick<TeamSelf, 'team_id' | 'root'>, ops: readonly TeamActOp[]): Admitted {
+    const proofs = this.proofs(self.team_id);
+    const held = new Map(ops.map((o) => [`${o.deviceId} ${o.seq}`, o.sha256]));
+    return admittedDevices(ops, self.root, proofs.device, (op) => {
+      const past = { ...seqsOf(op.seen), [op.deviceId]: op.seq };
+      // Un essai à blanc n'a pas encore d'empreinte à lui. Après un double, la version tenue ici peut changer : elle compte dans la clé.
+      const id = op.sha256 === DRAFT ? null : JSON.stringify([self.root, op.sha256, Object.entries(past).map(([d, seq]) => held.get(`${d} ${seq}`) ?? '')]);
+      const known = id === null ? undefined : this.byAdmin.get(id);
+      if (known !== undefined) return known;
+      const before = ops.filter((o) => covers(past, { [o.deviceId]: o.seq }));
+      const verdict = before.some((o) => o.sha256 === self.root) ? new TeamState(before, { teamId: self.team_id, root: self.root }, proofs).judge({ deviceId: op.deviceId, seq: op.seq, scope: TEAM, teamSeen: past }) : null;
+      const admin = verdict?.ok === true && verdict.admin;
+      if (id !== null) this.byAdmin.set(id, admin);
+      return admin;
+    });
   }
 
   /** Équipe calculée ; `null` : pas d'équipe, ou ouverture pas encore reçue. */
@@ -188,14 +242,27 @@ export class Membership {
   ring(): Keyring {
     const { ops } = this.load();
     const identity = this.identity();
-    if (this.ringOf?.ops !== ops || this.ringOf.deviceId !== identity.deviceId) this.ringOf = { ops, deviceId: identity.deviceId, ring: this.freshRing(identity) };
+    const { mark } = teamPort(this.s, 'log').pending();
+    if (this.ringOf?.ops !== ops || this.ringOf.deviceId !== identity.deviceId || this.ringOf.mark !== mark) this.ringOf = { ops, mark, deviceId: identity.deviceId, ring: this.freshRing(identity) };
     return this.ringOf.ring;
   }
   private freshRing(identity: DeviceIdentity): Keyring {
-    const ring = new Keyring();
+    const ring = new Keyring(this.tried);
     ring.learn(identity, JSON.parse(this.self()?.welcome ?? '[]') as KeyTurn[]);
     ring.learn(identity, this.ops().flatMap((op) => op.acts));
+    // Une clé attend parfois dans un lot que retient celui qu'elle ouvrirait.
+    const { acts } = teamPort(this.s, 'log').pending();
+    for (let size = -1; size !== ring.size; ) {
+      size = ring.size;
+      ring.learn(identity, acts((keyId) => ring.get(TEAM, keyId)));
+    }
     return ring;
+  }
+
+  /** Cet ordinateur est inscrit, dans la limite de ce que chacun peut ajouter (`admittedDevices`) : ses lots se lisent. */
+  isAdmitted(deviceId: string): boolean {
+    this.load();
+    return this.admitted.shares.has(deviceId);
   }
 
   /**
@@ -207,7 +274,7 @@ export class Membership {
     if (!self || seal.header.teamId !== self.team_id) return 'bad';
     if (sha256 === self.root) return 'ok';
     this.load();
-    const key = this.signKeys.get(seal.header.deviceId);
+    const key = this.admitted.shares.has(seal.header.deviceId) ? this.signKeys.get(seal.header.deviceId) : undefined;
     return key === undefined ? 'unknown' : isSignedBy(seal, key) ? 'ok' : 'bad';
   }
 
@@ -251,7 +318,7 @@ export class Membership {
     if (this.s.inBatch || this.standing() !== 'in' || this.identityState().state !== 'ready') return false;
     return this.s.tx(() => {
       const removals = this.useful(this.missingCuts(this.state()!, 'removals'));
-      const acts = [...removals, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals)];
+      const acts = [...removals, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals), ...this.refills(this.state()!)];
       const plan = this.tryOut(acts);
       const due = this.turnsFor(plan);
       if (acts.length + due.turns.length === 0) return false;
@@ -267,15 +334,7 @@ export class Membership {
   private missingCuts(state: TeamState, what: 'removals' | 'accesses'): TeamAct[] {
     const devices = new Map(state.listDevices().map((d) => [d.device.id, d]));
     const shared = new Set(state.listProjects().map(teamScopeKey));
-    const log = teamPort(this.s, 'log');
-    // Une portée non suivie ici ne se cite pas : la dire vide effacerait le travail honnête. Qui la suit complétera.
-    const cutAt = (scopes: readonly TeamScope[], counts: (deviceId: string) => boolean): TeamCut =>
-      Object.fromEntries(
-        scopes.map(teamScopeKey).flatMap((scope) => {
-          const received = log.received(scope);
-          return received ? [[scope, Object.fromEntries(Object.entries(received).filter(([id]) => counts(id)))]] : [];
-        }),
-      );
+    const cutAt = (scopes: readonly TeamScope[], counts: (deviceId: string) => boolean): TeamCut => this.cutAt(scopes, counts);
     const open = state.openCuts();
     const mayComplete = this.mayComplete(state);
     const acts = new Map<string, TeamAct>();
@@ -299,6 +358,32 @@ export class Membership {
     return [...acts.values()].filter((act) => !('cut' in act) || Object.keys(act.cut).length > 0).slice(0, CUTS);
   }
 
+  /**
+   * Ordinateurs encore là qui n'en inscrivent plus : une base restaurée plusieurs fois les épuise, et rien ne partirait plus de la personne. L'inscription
+   * redite est refusée comme telle, mais rend une part (`admittedDevices`).
+   */
+  private refills(state: TeamState): TeamAct[] {
+    const me = this.self()!.member_id;
+    if (!state.listMembers().some((m) => m.id === me && m.admin && !m.removed)) return [];
+    const devices = state.listDevices();
+    const had = (memberId: string): number => devices.filter((d) => d.device.memberId === memberId).length;
+    return devices.filter(({ device, removed }) => !removed && this.admitted.spent.has(device.id) && had(device.memberId) <= REFILL).map(({ device }): TeamAct => ({ kind: 'device-add', device })).slice(0, CUTS);
+  }
+
+  /** Derniers lots reçus ici dans ces portées. Une portée non suivie ici ne se cite pas : la dire vide effacerait le travail honnête. Qui la suit complétera. */
+  private cutAt(scopes: readonly TeamScope[], counts: (deviceId: string) => boolean): TeamCut {
+    return Object.fromEntries(
+      scopes.map(teamScopeKey).flatMap((scope) => {
+        const received = teamPort(this.s, 'log').received(scope);
+        return received ? [[scope, Object.fromEntries(Object.entries(received).filter(([id]) => counts(id)))]] : [];
+      }),
+    );
+  }
+  /** Tout ce que cet ordinateur-ci a reçu de celui-là, projet par projet. */
+  receivedFrom(deviceId: string): TeamCut {
+    return this.cutAt(scopesOf(this.state()!).filter((scope) => scope.kind !== 'team'), (id) => id === deviceId);
+  }
+
   /** Parmi ces actes, ceux que les autres accepteraient et qui referment quelque chose : les autres reviendraient à chaque passage. */
   private useful(acts: readonly TeamAct[], after: readonly TeamAct[] = []): TeamAct[] {
     const count = (kept: readonly TeamAct[]): number => this.tryOut([...after, ...kept]).state.openCuts().length;
@@ -316,7 +401,7 @@ export class Membership {
   /** Le lot que ces actes donneraient, l'équipe qui en résulterait, et les places des actes refusés. Rien n'est écrit. */
   private tryOut(acts: readonly TeamAct[], opening = false): Plan {
     const self = this.self()!;
-    const op: TeamActOp = { deviceId: self.device_id, ...teamPort(this.s, 'log').draft(), sha256: 'à venir', acts };
+    const op: TeamActOp = { deviceId: self.device_id, ...teamPort(this.s, 'log').draft(), sha256: DRAFT, acts };
     const state = this.stateOf(opening ? { ...self, root: op.sha256 } : self, [...this.ops(), op]);
     return { op, state, refused: state.refusedActs.get(`${op.deviceId} ${op.seq}`) ?? [] };
   }
@@ -326,7 +411,7 @@ export class Membership {
     const ring = this.freshRing(identity);
     const turns: KeyTurn[] = [];
     let wraps = 0;
-    for (const turn of dueKeyTurns({ state, ops: [...this.ops(), op], ring, identity, memberId: this.self()!.member_id })) {
+    for (const turn of dueKeyTurns({ state, ops: [...this.ops(), op], ring, identity, memberId: this.self()!.member_id, closers: (scope) => teamPort(this.s, 'log').closers(teamScopeKey(scope)) })) {
       wraps += turn.for.length;
       if (turns.length > 0 && (op.acts.length + turns.length >= TEAM_LIMITS.acts || wraps > WRAPS)) break;
       turns.push(turn);
@@ -334,24 +419,56 @@ export class Membership {
     return { turns, ring };
   }
 
-  private write(method: string, { op }: Plan, { turns, ring }: { turns: readonly KeyTurn[]; ring: Keyring }): TeamActOp {
+  private write(method: string, { op, state }: Plan, { turns, ring }: { turns: readonly KeyTurn[]; ring: Keyring }): TeamActOp {
     const before = this.state();
     // Fermé avec la clé d'avant : qui est retiré par ce lot peut encore le lire, et l'apprendre. Le premier lot l'est avec la clé qu'il crée.
     const first = turns.find((t) => t.scope.kind === 'team');
     const drawn = first && ring.get(first.scope, first.keyId);
-    const key = before ? this.lastHeld(before, ring) : first && drawn ? { keyId: first.keyId, key: drawn } : null;
+    const key = before ? this.keyFor(before, state, op.acts, ring) : first && drawn ? { keyId: first.keyId, key: drawn } : null;
     if (!key) throw new PosError('CONFLICT', 'Les clés de l’équipe ne sont pas encore arrivées sur cet ordinateur. Réessayez après le prochain échange.', { reason: 'teamKeys' });
     const written = teamPort(this.s, 'log').write({ method, acts: [...op.acts, ...turns], memberId: this.self()!.member_id, identity: this.identity(), key });
     this.receive(written);
     return written;
   }
-  /** Clé de l'équipe pour un lot d'actes : la clé en service, sinon la plus récente tenue ici, le temps d'en remettre une neuve. */
-  private lastHeld(state: TeamState, ring: Keyring): ScopeKey | null {
-    const scope = { kind: 'team' } as const;
-    const current = ring.current(state, scope);
-    if (current) return current;
-    const keyId = state.keyIdsOf(scope).findLast((id) => ring.get(scope, id) !== null);
-    return keyId === undefined ? null : { keyId, key: ring.get(scope, keyId)! };
+  /**
+   * Clé de l'équipe pour un lot d'actes : la clé en service, sinon la plus récente tenue ici, le temps d'en remettre une neuve. Deux raisons d'en prendre une
+   * plus ancienne, que d'autres tiennent peut-être encore : ils n'y liraient que ces actes, et des clés fermées.
+   * - Ceux que ce lot écarte ou fait revenir doivent le lire. Un ordinateur qui revient n'a pas les clés tirées en son absence, et les reçoit ici.
+   * - Une clé tirée par quelqu'un que ce lot écarte n'est pas sûre : il a pu en remettre de fausses, et ceux qui les ont reçues doivent lire ce lot.
+   */
+  private keyFor(before: TeamState, after: TeamState, acts: readonly TeamAct[], ring: Keyring): ScopeKey | null {
+    const present = new Set(after.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
+    const concerned = [
+      ...before.listDevices().flatMap(({ device: { id }, removed }) => (removed && present.has(id) ? [id] : [])),
+      ...acts.flatMap((act) => (act.kind === 'device-remove' ? [act.deviceId] : [])),
+    ];
+    const isSafe = (keyId: string): boolean => present.has(before.drawerOf(TEAM, keyId) ?? '');
+    const isReadable = (keyId: string): boolean => concerned.every((id) => before.isHeldBy(TEAM, keyId, id));
+    const held = before.keyIdsOf(TEAM).filter((id) => ring.get(TEAM, id) !== null);
+    const current = ring.current(before, TEAM)?.keyId;
+    // La clé en service d'abord, puis les autres, de la plus récente à la plus ancienne.
+    const choice = [...(current === undefined ? [] : [current]), ...held.reverse()];
+    const keyId = choice.find((id) => isSafe(id) && isReadable(id)) ?? choice.find(isSafe) ?? choice[0];
+    return keyId === undefined ? null : { keyId, key: ring.get(TEAM, keyId)! };
+  }
+
+  /**
+   * Preuves de double qui attendent dans des lots que cet ordinateur ne peut pas juger, justement parce qu'il tient l'autre version : il les dépose à son tour,
+   * et l'attente se lève. `found` : preuves réunies autrement. Rend vrai si un lot a été écrit.
+   */
+  adoptProofs(found: readonly TeamAct[] = []): boolean {
+    if (this.s.inBatch || this.standing() !== 'in' || this.identityState().state !== 'ready') return false;
+    const ring = this.ring();
+    const forks = (acts: readonly TeamAct[]) => acts.flatMap((act) => (act.kind === 'device-forked' ? [act] : []));
+    const at = ({ first: { header } }: Extract<TeamAct, { kind: 'device-forked' }>): string => `${teamScopeKey(header.scope)} ${header.deviceId}`;
+    const pending = forks([...found, ...teamPort(this.s, 'log').pending().acts((keyId) => ring.get(TEAM, keyId))]);
+    if (pending.length === 0) return false;
+    const known = new Map<string, number>();
+    for (const act of forks(this.ops().flatMap((op) => op.acts))) known.set(at(act), Math.min(known.get(at(act)) ?? Infinity, act.first.header.seq));
+    const news = pending.filter((act) => act.first.header.seq < (known.get(at(act)) ?? Infinity) && this.tryOut([act]).refused.length === 0);
+    if (news.length === 0) return false;
+    this.s.tx(() => void this.commit('team.reportCopy', [...new Map(news.map((act) => [`${at(act)} ${act.first.header.seq}`, act])).values()].slice(0, CUTS)));
+    return true;
   }
 }
 
