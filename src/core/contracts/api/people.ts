@@ -9,7 +9,7 @@
  *   inscrite absorbée par la fusion n'est pas réinscrite) ;
  * - **aucun alias sans confirmation** : seul `people.merge` pose un alias, et il exige `confirmed: true`, posé par l'écran après la
  *   confirmation d'une personne ; l'alias garde qui a confirmé et quand. `people.add` et `people.rename` n'en posent jamais ;
- * - **une fusion ne déplace que l'écriture confirmée** : ni alias gardé ou absorbé, ni personne absorbée avec ses propres alias ;
+ * - **une fusion ne déplace que ce que la fenêtre cite** : l'écriture confirmée, et les autres écritures de la personne absorbée ; ni alias gardé, ni alias absorbé ;
  * - la liste n'écrit aucun événement au Journal ; dans une équipe, seules partent les fiches des membres et des personnes citées (D-539). Chaque méthode d'écriture rend la liste à jour.
  *
  * RES-PERS2 (suites de RES-PERS, D-255) :
@@ -86,9 +86,9 @@ export const peopleParams = {
    */
   'people.remove': z.strictObject({ id: idSchema }),
   /**
-   * Fusion **confirmée** : l'écriture `absorb` (nom saisi hors liste, ou nom d'une personne inscrite sans autre écriture, qui quitte
-   * alors la liste) devient un alias de la personne nommée `keep` (créée si `keep` n'est pas dans la liste). Seule
-   * cette écriture est déplacée : un alias en `keep` ou en `absorb`, une personne absorbée qui a ses propres alias sont refusés. `confirmed` doit valoir `true` : il dit qu'une personne a confirmé à l'écran ; sans lui, rien n'est écrit.
+   * Fusion **confirmée** : l'écriture `absorb` (nom saisi hors liste, ou nom d'une personne inscrite, qui quitte alors la liste avec ses
+   * autres écritures) devient un alias de la personne nommée `keep` (créée si `keep` n'est pas dans la liste). Un alias en `keep` ou en
+   * `absorb` est refusé. `confirmed` doit valoir `true` : il dit qu'une personne a confirmé à l'écran ; sans lui, rien n'est écrit.
    */
   'people.merge': z.strictObject({
     keep: name,

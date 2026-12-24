@@ -98,16 +98,16 @@ describe('validatePersonName', () => {
   });
 });
 
-describe('planMerge : ce qu’une fusion confirmée écrirait — une seule écriture déplacée', () => {
+describe('planMerge : ce qu’une fusion confirmée écrirait', () => {
   it('nom libre absorbé par une personne : un alias de plus', () => {
-    expect(planMerge(dir, 'Jean Martin', 'Martin Jean')).toEqual({ ok: true, keep: { id: 'p1', name: 'Jean Martin' }, create: false, alias: 'Martin Jean', removePersonId: null });
+    expect(planMerge(dir, 'Jean Martin', 'Martin Jean')).toEqual({ ok: true, keep: { id: 'p1', name: 'Jean Martin' }, create: false, alias: 'Martin Jean', follow: [], removePersonId: null });
   });
   it('deux noms libres : la personne gardée est créée, l’autre devient son alias', () => {
-    expect(planMerge(EMPTY_PEOPLE, ' Paul Roux ', 'P. Roux')).toEqual({ ok: true, keep: { id: null, name: 'Paul Roux' }, create: true, alias: 'P. Roux', removePersonId: null });
+    expect(planMerge(EMPTY_PEOPLE, ' Paul Roux ', 'P. Roux')).toEqual({ ok: true, keep: { id: null, name: 'Paul Roux' }, create: true, alias: 'P. Roux', follow: [], removePersonId: null });
   });
   it('personne inscrite sans autre écriture ni compte : absorbée seule, elle quitte la liste', () => {
     const two: PeopleDirectory = { people: [...dir.people, { id: 'p3', name: 'Martin Jean', aliases: [] }] };
-    expect(planMerge(two, 'Jean Martin', 'Martin Jean')).toEqual({ ok: true, keep: { id: 'p1', name: 'Jean Martin' }, create: false, alias: 'Martin Jean', removePersonId: 'p3' });
+    expect(planMerge(two, 'Jean Martin', 'Martin Jean')).toEqual({ ok: true, keep: { id: 'p1', name: 'Jean Martin' }, create: false, alias: 'Martin Jean', follow: [], removePersonId: 'p3' });
   });
   it('refuse un alias gardé ou absorbé : il désigne une autre personne que celle que la fenêtre cite', () => {
     const two: PeopleDirectory = { people: [...dir.people, { id: 'p3', name: 'Martin Jean', aliases: ['M. Jean'] }] };
@@ -118,13 +118,9 @@ describe('planMerge : ce qu’une fusion confirmée écrirait — une seule écr
     expect(planMerge(dir, 'Jean Martin', 'J. Martin')).toEqual({ ok: false, message: '« J. Martin » est déjà une autre écriture de « Jean Martin ».' });
     expect(planMerge(dir, 'J. Martin', 'Jean Martin')).toEqual({ ok: false, message: '« J. Martin » est déjà une autre écriture de « Jean Martin ».' });
   });
-  it('refuse d’absorber une personne qui a ses propres alias (ils suivraient sans être cités)', () => {
+  it('personne qui a ses propres alias (un renommage en laisse toujours un) : ils la suivent, et sont rendus pour être cités', () => {
     const two: PeopleDirectory = { people: [...dir.people, { id: 'p3', name: 'Martin Jean', aliases: ['M. Jean', 'Jean M.'] }] };
-    expect(planMerge(two, 'Jean Martin', 'Martin Jean')).toEqual({
-      ok: false,
-      message:
-        '« Martin Jean » a elle-même d’autres écritures (« M. Jean », « Jean M. ») : une fusion ne déplace qu’une écriture à la fois. Défaites d’abord ces fusions dans la liste des personnes, puis fusionnez chaque écriture avec « Jean Martin », une à une.',
-    });
+    expect(planMerge(two, 'Jean Martin', 'Martin Jean')).toEqual({ ok: true, keep: { id: 'p1', name: 'Jean Martin' }, create: false, alias: 'Martin Jean', follow: ['M. Jean', 'Jean M.'], removePersonId: 'p3' });
   });
   it('refuse : même écriture, nom vide', () => {
     expect(planMerge(dir, 'Jean Martin', ' Jean Martin ')).toMatchObject({ ok: false });
