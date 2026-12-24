@@ -13,8 +13,8 @@ import type { MyWork, ProjectWork } from './data';
 const SHOWN = 6;
 
 const blockedOf = (p: ProjectWork) => p.blocked?.length ?? 0;
-/** Un élément bloqué et en retard n'est compté que bloqué, comme en tête de l'écran. */
-const lateOf = (p: ProjectWork) => p.overdue.filter((e) => !p.blocked?.some((b) => b.id === e.id)).length;
+/** Un élément bloqué et en retard n'est compté que bloqué, comme en tête de l'écran ; une carte de tableau ne met pas son projet en retard (D-69). */
+const lateOf = (p: ProjectWork) => p.overdue.filter((e) => !p.blocked?.some((b) => b.id === e.id) && !p.cards?.has(e.id)).length;
 
 /** Projets par gravité : blocages, puis retards ; à égalité, l'ordre reçu. */
 export const projectsBySeverity = (w: MyWork): ProjectWork[] => [...w.projects].sort((a, b) => blockedOf(b) - blockedOf(a) || lateOf(b) - lateOf(a));

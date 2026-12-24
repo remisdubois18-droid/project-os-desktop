@@ -5,6 +5,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
+import { dueDate } from '../../../../core/domain/work-due';
 import { viewCellText } from '../../../../core/domain/view-table';
 import { Avatar } from '../../../components/Avatar';
 import { OverdueTag } from '../../../components/overdue';
@@ -47,7 +48,6 @@ export interface ListRowProps {
 export const ListRow = memo(function ListRow(p: ListRowProps) {
   const { item: i, def, columns, cells, links, lateColumn, labels, writable } = p;
   const type = findType(def, i.typeKey);
-  const due = type?.roles?.due ? i.fields[type.roles.due] : undefined;
   const plain = (c: string): ReactNode => {
     const field = type?.fields.find((f) => f.key === c);
     const text = links[c] ?? viewCellText(def, i, c, null);
@@ -105,7 +105,7 @@ export const ListRow = memo(function ListRow(p: ListRowProps) {
           ) : (
             cell(c)
           )}
-          {c === lateColumn && <> <OverdueTag compact due={typeof due === 'string' ? due : undefined} /></>}
+          {c === lateColumn && <> <OverdueTag compact due={dueDate(def, i) ?? undefined} /></>}
         </td>
       ))}
       {labels && <ListLabelsCell labels={labels} />}

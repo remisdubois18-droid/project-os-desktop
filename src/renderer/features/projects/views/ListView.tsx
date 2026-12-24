@@ -119,7 +119,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived }),
     [ownRows, rows, filter.narrowed, filter.byView, filter.archived],
   );
-  // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
+  // Retard : règle du noyau (R1), ou échéance passée d'une carte sans statuts (TL1) ; affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   const lateColumn = columns.includes('state') ? 'state' : 'title';
   // Colonne d'écran « Étiquettes » (T8) : après les colonnes de la méthode, jamais dans l'export ni dans le tri ; seulement si l'une
@@ -319,7 +319,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     columns={columns}
                     cells={Object.fromEntries(columns.filter((c) => isModuleColumn(c)).map((c) => [c, cells?.[c]?.[i.id]]))}
                     links={Object.fromEntries(linkColumns.map((c) => [c, viewCellText(def, i, c, null, names)]))}
-                    lateColumn={late.has(i.id) ? lateColumn : null}
+                    lateColumn={late.has(i.id) || filter.datePassed.has(i.id) ? lateColumn : null}
                     labels={showLabels ? labels.labelsOf(i.id) : null}
                     writable={writable}
                     selected={picked.has(i.id)}

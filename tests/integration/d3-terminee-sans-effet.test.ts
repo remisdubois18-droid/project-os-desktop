@@ -137,6 +137,11 @@ const READERS = [
   // dans le chargeur de l'écran des rappels ; le calcul du projet (cockpit, rappels du projet, portefeuille…) ne cite toujours jamais la marque
   // (l'essai suivant le prouve). Passage accordé par ORCH le 2026-10-30.
   'src/renderer/features/reminders/data.ts',
+  // Échéance d'une carte d'un tableau libre (`core/domain/work-due.ts`) : une carte cochée n'est plus un travail à faire pour la personne
+  // (« Mon travail », plan du jour, recherche filtrée, rappel personnel, automatismes). Lecture seule ; jamais un nombre du projet.
+  'src/backend/workspace/board-marks.ts',
+  'src/backend/modules/search/sources.ts',
+  'src/renderer/features/my-work/data.ts',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

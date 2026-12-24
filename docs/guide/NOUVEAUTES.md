@@ -130,6 +130,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   date, la durée et le projet, et vous montre ce qu’elle a compris. Sans projet, la tâche reste personnelle.
 - « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les
   retards se reportent en une fois.
+- Tableau libre : une carte datée se retrouve dans « Mon travail », dans votre plan du jour et dans la recherche par échéance.
+  Cochée « Terminé » ou archivée, elle n’est plus à faire, et son rappel de la veille s’arrête. Un automatisme peut la dater.
+  Une tâche reprise de Microsoft Planner y garde son échéance.
 - Temps passé : un minuteur se lance depuis la fiche d’une tâche ou le plan du jour, et se voit sur tous les écrans. Le temps
   s’ajoute aussi à la main dans la fiche, quand la méthode du projet suit la charge.
 - Une tâche peut revenir chaque année, certains jours de la semaine (le lundi et le jeudi) ou un jour précis du mois (le 2e

@@ -4,6 +4,7 @@ import type { FieldDef, MethodDefinition } from '../../../../core/contracts/meth
 import { addDays, isIsoDate } from '../../../../core/domain/dates';
 import { isShown } from '../../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { dueKey } from '../../../../core/domain/work-due';
 import { CHANGED_SINCE, type TaskPatch } from './task-gestures';
 
 /** Un long texte, un choix multiple ou un lien vers un autre élément demandent la place d'une fiche. */
@@ -49,10 +50,12 @@ export const cellPatch =
   };
 
 /** Champ qui tient un rôle (responsable, échéance) : chaque type a le sien. */
+export const roleKey = (def: MethodDefinition, typeKey: string, role: 'assignee' | 'due'): string | undefined => (role === 'due' ? dueKey(def, typeKey) : findType(def, typeKey)?.roles?.assignee);
+
 export const rolePatch =
   (def: MethodDefinition, role: 'assignee' | 'due', value: FieldValue) =>
   (item: Item): TaskPatch | { why: string } => {
-    const key = findType(def, item.typeKey)?.roles?.[role];
+    const key = roleKey(def, item.typeKey, role);
     return key && editableField(def, item, key) ? { fields: { [key]: value } } : NO_FIELD;
   };
 
@@ -60,7 +63,7 @@ export const rolePatch =
 export const shiftDue =
   (def: MethodDefinition, days: number) =>
   (item: Item): TaskPatch | { why: string } => {
-    const key = findType(def, item.typeKey)?.roles?.due;
+    const key = dueKey(def, item.typeKey);
     if (!key || !editableField(def, item, key)) return NO_FIELD;
     const due = item.fields[key];
     return isIsoDate(due) ? { fields: { [key]: addDays(due, days) } } : { why: 'n’a pas d’échéance' };

@@ -4,8 +4,10 @@
  */
 import { useRef, useState, type FormEvent } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { highPriority, quickType } from '../../../core/domain/day-plan';
 import { minutesText, parseQuickAdd, type QuickPart } from '../../../core/domain/quick-add';
+import { dueKey } from '../../../core/domain/work-due';
 import { call, toApiError } from '../../api/client';
 import { dayInWords } from '../../components/dates';
 import { Sign } from '../../components/icons';
@@ -17,6 +19,21 @@ import type { MyWork } from './data';
 
 const WORDS: Record<QuickPart['kind'], string> = { date: 'Échéance', project: 'Projet', person: 'Responsable', priority: 'Priorité', minutes: 'Durée' };
 const valueOf = (p: QuickPart): string => (p.kind === 'date' ? dayInWords(p.date) : p.kind === 'minutes' ? minutesText(p.minutes) : p.kind === 'priority' ? 'haute' : p.name);
+
+/** Champs de l'élément créé d'une phrase ; `missed` : ce que son type ne sait pas noter. Sans personne écrite, il est à `me`. */
+export function quickFields(def: MethodDefinition, type: ObjectTypeDef, read: { date: string | null; person: string | null; high: boolean }, me: string | undefined): { fields: Record<string, FieldValue>; missed: string[] } {
+  const fields: Record<string, FieldValue> = {};
+  const missed: string[] = [];
+  const put = (key: string | undefined, value: FieldValue, what: string) => (key ? void (fields[key] = value) : void missed.push(what));
+  if (read.date) put(dueKey(def, type.key), read.date, 'l’échéance');
+  if (read.person) put(type.roles?.assignee, read.person, 'le responsable');
+  else if (type.roles?.assignee && me) fields[type.roles.assignee] = me;
+  if (read.high) {
+    const high = highPriority(type);
+    put(high?.key, high?.value ?? null, 'la priorité');
+  }
+  return { fields, missed };
+}
 
 export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people: readonly string[]; today: string; onOpen: (projectId: string, itemId: string) => void }) {
   const toast = useToast();
@@ -42,18 +59,10 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
       return null;
     }
     const home = usable.find((p) => p.project.id === target.id);
-    const type = home?.def ? quickType(home.def) : null;
-    if (!home || !type) return `Une tâche de « ${target.name} » demande d’autres informations : créez-la dans le projet.`;
-    const missed: string[] = [];
-    const fields: Record<string, FieldValue> = {};
-    const put = (key: string | undefined, value: FieldValue, what: string) => (key ? void (fields[key] = value) : void missed.push(what));
-    if (date) put(type.roles?.due, date, 'l’échéance');
-    if (person) put(type.roles?.assignee, person, 'le responsable');
-    else if (type.roles?.assignee && work.me?.name) fields[type.roles.assignee] = work.me.name;
-    if (part('priority')) {
-      const high = highPriority(type);
-      put(high?.key, high?.value ?? null, 'la priorité');
-    }
+    const def = home?.def;
+    const type = def ? quickType(def) : null;
+    if (!home || !def || !type) return `Une tâche de « ${target.name} » demande d’autres informations : créez-la dans le projet.`;
+    const { fields, missed } = quickFields(def, type, { date, person, high: !!part('priority') }, work.me?.name);
     const item = await call('items.create', { projectId: home.project.id, typeKey: type.key, title: read.title, fields });
     publishCardCreated(home.project.id, item.id);
     const mine = person === null || person === work.me?.name;

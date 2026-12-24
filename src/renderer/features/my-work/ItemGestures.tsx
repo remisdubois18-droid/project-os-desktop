@@ -3,7 +3,8 @@ import { useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { addDays } from '../../../core/domain/dates';
-import { findType } from '../../../core/domain/method-model';
+import { cardHasDoneBox, doneAnnouncement } from '../../../core/domain/board-done';
+import { dueKey } from '../../../core/domain/work-due';
 import { call, toApiError } from '../../api/client';
 import { formatDayOf } from '../../components/dates';
 import { Sign } from '../../components/icons';
@@ -12,12 +13,21 @@ import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { useTaskGestures, type TaskGestures } from '../projects/tasks/use-task-gestures';
 import { writeMyDay } from '../projects/time/my-day-store';
+import { advanceDue } from '../projects/views/use-due-repeat';
 import type { MyWorkRow } from './data';
 import { DayDialog, nextMonday } from './DayDialogs';
 import '../projects/tasks/tasks.css';
 
+/** Carte sans statuts : sa case est le repère « Terminé » du tableau. Une échéance qui se répète avance, comme depuis le tableau. */
+export async function tickCard(projectId: string, def: MethodDefinition, item: Item, done: boolean, toast: Pick<ReturnType<typeof useToast>, 'success' | 'error'>): Promise<void> {
+  await call('board.setDone', { itemId: item.id, done });
+  const next = done ? await advanceDue({ projectId, def }, item.id, () => true) : null;
+  const undo = () => void call('board.setDone', { itemId: item.id, done: !done }).catch((e: unknown) => toast.error('Rien n’a été annulé', [toApiError(e).message]));
+  toast.success([doneAnnouncement(item.ref, done), next?.text].filter(Boolean).join(' '), next ? undefined : { actions: [{ label: 'Annuler', run: undo }] });
+}
+
 /** Case « terminée » d'un élément connu par son identifiant : il est relu au moment du geste. `onDone` : juste après l'avoir terminé. */
-export function ItemCheck({ projectId, def, itemId, checkable, name, checked, onDone }: { projectId: string; def: MethodDefinition; itemId: string; /** Faux : pas de statut « terminé », donc pas de case. */ checkable: boolean; name: string; checked: boolean; onDone?: () => Promise<unknown> }) {
+export function ItemCheck({ projectId, def, itemId, checkable, name, checked, onDone }: { projectId: string; def: MethodDefinition; itemId: string; /** Faux : rien à cocher, donc pas de case. */ checkable: boolean; name: string; checked: boolean; onDone?: () => Promise<unknown> }) {
   const gestures = useTaskGestures(projectId, def);
   const toast = useToast();
   if (!checkable) return <span className="task-check-none" />;
@@ -26,7 +36,10 @@ export function ItemCheck({ projectId, def, itemId, checkable, name, checked, on
     const line = box.closest('li');
     const near = [line?.nextElementSibling, line?.previousElementSibling].map((x) => x?.querySelector<HTMLElement>('.task-check')).find(Boolean) ?? line?.closest('section')?.querySelector<HTMLElement>('button, input') ?? null;
     try {
-      if (!(await gestures.check([await call('items.get', { id: itemId })], done)) || !done) return;
+      const item = await call('items.get', { id: itemId });
+      if (cardHasDoneBox(def, item.typeKey)) await tickCard(projectId, def, item, done, toast);
+      else if (!(await gestures.check([item], done))) return;
+      if (!done) return;
       await onDone?.();
       setTimeout(() => {
         if (!box.isConnected && document.activeElement === document.body) near?.focus();
@@ -51,7 +64,7 @@ export async function postpone(gestures: TaskGestures, rows: readonly MyWorkRow[
     items,
     (item) => {
       const def = defs.get(item.projectId);
-      const due = def ? findType(def, item.typeKey)?.roles?.due : undefined;
+      const due = def && dueKey(def, item.typeKey);
       return due ? { fields: { [due]: day } } : { why: 'n’a pas d’échéance à reporter' };
     },
     `échéance le ${formatDayOf(day)}`,

@@ -11,7 +11,7 @@ import { FieldInput } from '../../../components/FieldInput';
 import { MenuButton, type MenuEntry } from '../../../components/Menu';
 import { plural } from '../../../components/text';
 import { Button, FormField, Modal } from '../../../components/ui';
-import { fieldPatch, rolePatch, sharedFields, shiftDue } from './list-edit';
+import { fieldPatch, roleKey, rolePatch, sharedFields, shiftDue } from './list-edit';
 import type { TaskGestures } from './use-task-gestures';
 
 type Kind = 'state' | 'assignee' | 'due' | 'label' | 'field' | 'phase' | 'parent' | 'delete';
@@ -32,7 +32,7 @@ export function ListBulkBar(p: ListBulkBarProps) {
   const { def, items } = p;
   const [kind, setKind] = useState<Kind | null>(null);
   const types = [...new Set(items.map((i) => i.typeKey))].flatMap((k) => findType(def, k) ?? []);
-  const has = (role: 'assignee' | 'due') => types.some((t) => t.roles?.[role]);
+  const has = (role: 'assignee' | 'due') => types.some((t) => roleKey(def, t.key, role));
   const go = (k: Kind) => () => setKind(k);
   const more: MenuEntry[] = [
     ...(p.labels.length > 0 ? [{ key: 'label', label: 'Étiqueter…', onSelect: go('label') }] : []),
@@ -73,7 +73,7 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
   const [mode, setMode] = useState<'set' | 'shift' | 'remove'>('set');
   const [days, setDays] = useState('1');
   const fields = sharedFields(def, items);
-  const roles = (role: 'assignee' | 'due') => new Set(items.map((i) => findType(def, i.typeKey)?.roles?.[role]));
+  const roles = (role: 'assignee' | 'due') => new Set(items.map((i) => roleKey(def, i.typeKey, role)));
   const others = fields.filter((f) => !roles('assignee').has(f.key) && !roles('due').has(f.key));
   const [fieldKey, setFieldKey] = useState(others[0]?.key ?? '');
   const field = kind === 'field' ? others.find((f) => f.key === fieldKey) : kind === 'assignee' ? fields.find((f) => roles('assignee').has(f.key)) : kind === 'due' ? fields.find((f) => roles('due').has(f.key)) : undefined;

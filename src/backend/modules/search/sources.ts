@@ -30,6 +30,8 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'checklist_items', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'list_id', 'text', 'updated_at'] },
   { table: 'checklist_lists', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'title'] },
   { table: 'board_archived_cards', owner: 'boards', columns: ['item_id', 'project_id'] },
+  // Case « Terminé » d'une carte sans statuts : elle n'est plus à faire ni en retard (critères de la recherche).
+  { table: 'board_done', owner: 'boards', columns: ['item_id', 'project_id'] },
   { table: 'board_archived_columns', owner: 'boards', columns: ['column_id', 'project_id', 'view_key'] },
   { table: 'board_columns', owner: 'boards', columns: ['id', 'project_id', 'view_key'] },
   { table: 'board_placements', owner: 'boards', columns: ['item_id', 'view_key', 'project_id', 'column_id'] },
@@ -60,6 +62,8 @@ export const SQL = {
   agendaPoints: 'SELECT a.meeting_id AS meeting_id, a.title AS title, a.notes AS notes FROM meeting_agenda a JOIN items i ON i.id = a.meeting_id WHERE i.project_id = ?',
   /** Carte archivée une à une : l'archive est jointe à `items` avec le même projet (une ligne forgée d'un autre projet est ignorée). */
   archivedCards: 'SELECT a.item_id AS item_id FROM board_archived_cards a JOIN items i ON i.id = a.item_id AND i.project_id = a.project_id WHERE a.project_id = ?',
+  /** Cartes cochées « Terminé », jointes à `items` avec le même projet. */
+  doneCards: 'SELECT d.item_id AS item_id FROM board_done d JOIN items i ON i.id = d.item_id AND i.project_id = d.project_id WHERE d.project_id = ?',
   /** Cartes rangées dans une colonne archivée (colonne jointe : une ligne forgée n'est jamais comptée). */
   archivedColumnCards:
     'SELECT p.item_id AS item_id, p.view_key AS view_key FROM board_placements p ' +

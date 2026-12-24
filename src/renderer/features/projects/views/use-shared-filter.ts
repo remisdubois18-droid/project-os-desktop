@@ -198,6 +198,8 @@ export interface ViewFilter {
   hidden: number;
   /** Cartes archivées retirées de la vue (T4a) : ce n'est pas un filtre, « Effacer » ne les rend pas ; la mention les compte. */
   archived: number;
+  /** Cartes sans statuts dont l'échéance est passée (« Échéance dépassée » du tableau). */
+  datePassed: ReadonlySet<string>;
   /** Un critère de la personne est renseigné. */
   active: boolean;
   /** L'écran ne montre pas tout : filtre de la personne, ou condition de la vue (D-597). */
@@ -235,7 +237,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
   const archive = useArchiveState({ projectId: ctx.project.id, readOnly: true, copy });
   const unarchived = withoutArchived(items, archive.hidden);
   const condition = useViewCondition(ctx, view, unarchived);
-  const { env } = computeFilterContext({
+  const { env, datePassed } = computeFilterContext({
     def,
     items: unarchived,
     allItems: ctx.items,
@@ -258,6 +260,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
     hidden,
     // Toutes les cartes archivées de la vue, que la recherche de la Liste les retienne ou non : la mention dit ce que l'archive masque.
     archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => typeKeys.includes(i.typeKey) && archive.hidden.has(i.id)).length,
+    datePassed,
     active: shared.active,
     narrowed: shared.active || (condition.onlyIf !== undefined && condition.info!.hidden > 0),
     byView: !shared.active,
