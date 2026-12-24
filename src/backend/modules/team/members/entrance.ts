@@ -388,10 +388,11 @@ export class Entrance {
     if (entry.words === null) {
       const isDrawn = ({ nonce }: { nonce: string }): boolean => commitmentOf(nonce) === offer.commitment;
       // D'abord celui qui répond à notre demande : quelqu'un qui a le code pourrait recopier le tirage pour une autre.
-      const ours = await readEntry(transport, code, 'reveal', (found) => isDrawn(found) && found.request === digestOf(request), signal);
-      const reveal = ours ?? (await readEntry(transport, code, 'reveal', isDrawn, signal));
+      const isOurs = ({ request: digest }: { request: string }): boolean => digest === digestOf(request);
+      const reveal = (await readEntry(transport, code, 'reveal', (found) => isDrawn(found) && isOurs(found), signal)) ?? (await readEntry(transport, code, 'reveal', isDrawn, signal));
       if (reveal) {
-        if (!ours) return keep({ refused: TAKEN }, 'join_refused');
+        // La réponse à notre demande a pu arriver entre les deux lectures.
+        if (!isOurs(reveal)) return keep({ refused: TAKEN }, 'join_refused');
         await keep({ words: wordsOf(offer, request, reveal.nonce) }, 'join_words');
       }
     }
