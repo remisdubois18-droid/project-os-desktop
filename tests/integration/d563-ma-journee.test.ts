@@ -69,6 +69,28 @@ describe('D-563 — plan du jour', () => {
   });
 });
 
+describe('D-563 — carte d’un tableau libre', () => {
+  it('marquée « Terminé », elle est faite dans le plan ; décochée, elle ne l’est plus', async () => {
+    const board = await app.call('projects.create', { name: 'Idées', methodKey: 'builtin.board' });
+    const card = await app.call('items.create', { projectId: board.id, typeKey: 'carte', title: 'Choisir un lieu', fields: {} });
+    await app.call('myday.plan', { day: THU, targets: [{ kind: 'item', id: card.id }] });
+    const closed = async () => (await day()).entries.find((e) => e.id === card.id)?.item?.closed;
+    expect(await closed()).toBe(false);
+    for (const done of [true, true, false]) {
+      await app.call('board.setDone', { itemId: card.id, done });
+      expect(await closed()).toBe(done);
+    }
+  });
+
+  it('une marque restée d’avant ne vaut rien sur un élément qui suit des statuts', async () => {
+    const a = await action('Un');
+    await app.call('myday.plan', { day: THU, targets: [{ kind: 'item', id: a.id }] });
+    await expect(app.call('board.setDone', { itemId: a.id, done: true })).rejects.toThrow(/changeant de statut/);
+    app.requireSession().db.run('INSERT INTO board_done (item_id, project_id, created_at, created_by) VALUES (?, ?, ?, ?)', a.id, projectId, THU, 'Paul');
+    expect((await day()).entries[0]?.item?.closed).toBe(false);
+  });
+});
+
 describe('D-563 — tâches personnelles', () => {
   it('ajout, changement, fin, retour, suppression', async () => {
     const before = events();
