@@ -58,7 +58,12 @@ it.each(['rien', 'le projet'])('le retrait citait %s : redit par un administrate
   await tour(ana, cy, ana, cy);
   expect(projets(ana, cy)).toEqual([0, 0]);
 
+  // L'écran d'un administrateur propose de le rendre, et nomme le projet ; celui des autres n'en dit rien.
+  const rendre = async (o: Ordinateur) => (await o.equipe()).restorable.map((r) => [r.deviceId, r.projects.map((p) => p.name)]);
+  expect(await rendre(ana)).toEqual([[id(bo), ['Site']]]);
+  expect(await rendre(cy)).toEqual([]);
   await ana.call('team.removeDevice', { deviceId: id(bo) });
+  expect(await rendre(ana)).toEqual([]);
   await tour(ana, cy, ana, cy);
   expect(projets(ana, cy)).toEqual([1, 1]);
   await cree(ana, projet, 'Ajout d’Ana');
@@ -138,10 +143,17 @@ it.each([
   }
   await ana.call('team.removeDevice', { deviceId: id(bo) });
   for (let i = 0; i < 4; i++) await tour(ana, cy, bo2);
+  // Ce qui reste écarté l'est à raison : l'écran ne propose plus rien.
+  expect((await ana.equipe()).restorable).toEqual([]);
   for (const o of [ana, cy, bo2]) expect(await o.fiches(projet)).toEqual(fiches);
 }, 240_000);
 
-it.each(['admis après le retrait', 'éteint pendant ce temps'])('un administrateur %s ne rend rien d’ici et n’efface rien ; un autre, à jour, rend tout', async (cas) => {
+it.each([
+  ['admis après le retrait', 'un autre, à jour, rend tout'],
+  ['éteint pendant ce temps', 'un autre, à jour, rend tout'],
+  ['admis après le retrait', 'il répond que rien n’a été volé'],
+  ['éteint pendant ce temps', 'il répond que rien n’a été volé'],
+])('un administrateur %s ne rend rien d’office et n’efface rien ; %s', async (cas, issue) => {
   const { bo, bo2, cy, projet } = await partage();
   const dan = await ordinateur('Dan');
   if (cas !== 'admis après le retrait') await admet(ana, dan, true);
@@ -154,9 +166,46 @@ it.each(['admis après le retrait', 'éteint pendant ce temps'])('un administrat
   const avant = moi(dan).ops().length;
   await expect(dan.call('team.removeDevice', { deviceId: id(bo) })).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'teamBehind' } });
   expect(moi(dan).ops()).toHaveLength(avant);
-  await ana.call('team.removeDevice', { deviceId: id(bo) });
+  expect((await dan.equipe()).restorable).toMatchObject([{ deviceId: id(bo), late: true, projects: [{}] }]);
+  expect((await ana.equipe()).restorable).toMatchObject([{ deviceId: id(bo), late: false, projects: [{ name: 'Site' }] }]);
+  if (issue === 'un autre, à jour, rend tout') await ana.call('team.removeDevice', { deviceId: id(bo) });
+  else await dan.call('team.removeDevice', { deviceId: id(bo), notStolen: true });
   for (let i = 0; i < 3; i++) await tour(ana, dan, cy);
+  expect([(await ana.equipe()).restorable, (await dan.equipe()).restorable]).toEqual([[], []]);
   for (const o of [ana, cy]) expect(await o.fiches(projet)).toEqual(['De Bo', 'Ensuite']);
+}, 240_000);
+
+it.each([true, false])('seul administrateur, en retard : il répond que rien n’a été volé, et rend ce qu’il a reçu alors, pas la suite (partage connu du second : %s)', async (recu) => {
+  const { bo, bo2, cy, projet } = await partage({ recu });
+  await cree(bo, projet, 'Ensuite');
+  await envoie(bo);
+  await ecrit(bo2, [retire(bo)]);
+  await tour(ana, cy, ana, cy);
+  await expect(ana.call('team.removeDevice', { deviceId: id(bo) })).rejects.toMatchObject({ details: { reason: 'teamBehind' } });
+  await expect(bo2.call('team.removeDevice', { deviceId: id(bo), notStolen: true })).rejects.toBeDefined();
+  await ana.call('team.removeDevice', { deviceId: id(bo), notStolen: true });
+  await cree(bo, projet, 'Après la réponse');
+  await envoie(bo);
+  for (let i = 0; i < 4; i++) await tour(ana, cy, bo2);
+  for (const o of [ana, cy]) expect(await o.fiches(projet)).toEqual(['De Bo', 'Ensuite']);
+  // La réponse est dans l'acte signé, une seule fois : aucun poste ne la redit en complétant.
+  expect(moi(cy).ops().flatMap((op) => op.acts.filter((act) => act.kind === 'device-remove' && act.notStolen).map(() => op.deviceId))).toEqual([id(ana)]);
+  expect(etat(ana).listDevices().find((d) => d.device.id === id(bo))?.removed).toBeTruthy();
+}, 240_000);
+
+it('la même réponse vaut pour un ordinateur que la personne avait inscrit elle-même', async () => {
+  const { bo, bo2, cy, modification } = await partage({ recu: true });
+  const projet = (await bo2.call('projects.create', { name: 'Autre', code: 'AUTRE', methodKey: 'builtin.simple' })).id;
+  await bo2.call('team.shareProject', { projectId: projet, access: [ana, cy].map((o) => ({ memberId: qui(o), access: modification })) });
+  await tour(bo2, ana, cy, bo2, ana, cy);
+  await cree(bo2, projet, 'Ensuite');
+  await envoie(bo2);
+  await ecrit(bo, [retire(bo2)]);
+  await tour(ana, cy, ana, cy);
+  expect((await ana.equipe()).restorable).toMatchObject([{ deviceId: id(bo2), late: true }]);
+  await ana.call('team.removeDevice', { deviceId: id(bo2), notStolen: true });
+  for (let i = 0; i < 4; i++) await tour(ana, cy);
+  for (const o of [ana, cy]) expect(await o.fiches(projet)).toEqual(['Ensuite']);
 }, 240_000);
 
 it.each(['à jour', 'éteint'])('la personne part, l’administrateur était %s : le projet se ferme aux ordinateurs partis', async (cas) => {

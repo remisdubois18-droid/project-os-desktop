@@ -1,12 +1,13 @@
 /** D-532 : relevé des changements d'un poste, et application de ceux des autres. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEAM_LIMITS, teamScopeKey, type TeamCell } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
-import { formatHlc, parseHlc } from '../../src/core/team/hlc';
+import { formatHlc, MAX_AHEAD_MS, parseHlc } from '../../src/core/team/hlc';
 import type { TeamLaw } from '../../src/backend/modules/team/changes/engine';
 import { verifyEventChain } from '../../src/backend/workspace/event-chain';
 import { creer, echanger, effacer, etat, fermerPostes, lire, memeEtat, modifier, parent, partage, postes, regles, supprimer, type Envoi, type Poste } from '../helpers/postes';
 
+afterEach(() => vi.restoreAllMocks());
 afterEach(fermerPostes);
 
 const conflits = (p: Poste): { tbl: string; key: string; cell: string }[] => p.s.db.all('SELECT tbl, key, cell FROM team_conflicts ORDER BY tbl, key, cell');
@@ -230,6 +231,37 @@ describe('ce qui attend', () => {
     a!.changes.putText(long);
     while (a!.changes.advance());
     expect(lire(a!, fiche).title).toBe(long);
+  });
+
+  it.each([
+    ['quatre minutes', 4 * 60_000],
+    ['deux jours', 2 * 86_400_000],
+  ])('un lot daté %s trop tard : une fois reçu, la saisie suivante de l’autre ordinateur le remplace, sans désaccord', async (_nom, avance) => {
+    const { postes: [a, b], scope, fiche } = await partage('Ana', 'Bao');
+    const horloge = (p: Poste, ms: number) => vi.spyOn(p.s, 'clockNow').mockImplementation(() => new Date(Date.now() + ms).toISOString());
+    const chezAna = horloge(a!, avance);
+    await modifier(a!, fiche, { title: 'Daté en avance' });
+    const chezBao = horloge(b!, 0);
+    const lots = a!.envoyer();
+    b!.recevoir(lots);
+    const attend = avance > MAX_AHEAD_MS;
+    expect(attentes(b!)).toEqual(attend ? ['clock'] : []);
+    // Trop en avance, il attend son heure : deux jours passent, et Bao le reçoit.
+    if (attend) {
+      chezBao.mockRestore();
+      horloge(b!, avance);
+      while (b!.changes.advance());
+    }
+    expect(lire(b!, fiche).title).toBe('Daté en avance');
+    await modifier(b!, fiche, { title: 'Titre de Bao' });
+    chezAna.mockRestore();
+    horloge(a!, avance);
+    a!.recevoir(b!.envoyer());
+    for (const p of [a!, b!]) {
+      expect(lire(p, fiche).title).toBe('Titre de Bao');
+      expect(conflits(p)).toEqual([]);
+    }
+    memeEtat([a!, b!], scope);
   });
 
   it('deux versions sous le même numéro : celle que l’équipe garde remplace l’autre', async () => {

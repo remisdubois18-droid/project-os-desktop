@@ -159,8 +159,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     const self = this.membership.self();
     if (!self || !state) return null;
     if (this.scopesNow?.state !== state) {
-      const all = scopesOf(state);
       const checks = this.isIn() && state.listMembers().some((m) => m.id === self.member_id && m.admin && !m.removed);
+      // Un projet tombé avec un ordinateur retiré se contrôle encore chez un administrateur : lui seul peut le rendre, d'après ce qu'il a reçu.
+      const all = [...scopesOf(state), ...(checks ? state.fallenProjects().flatMap((x) => [x, timeScopeOf(x)]) : [])];
       this.scopesNow = { state, checks, all: new Map(all.map((x) => [teamScopeKey(x), x])), mine: new Set(all.filter((x) => state.readersOf(x).some((d) => d.id === self.device_id)).map(teamScopeKey)) };
     }
     const { all, mine, checks } = this.scopesNow;
@@ -246,6 +247,13 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   ownDigest(scope: string, seq: number): string | null {
     return this.changes.register.op(scope, { deviceId: this.deviceId(), seq })?.sha256 ?? null;
+  }
+
+  refusedFrom(deviceId: string, until: (scope: string) => number): TeamScope[] {
+    return this.s.db
+      .all<{ scope: string; descriptor: string; first: number }>("SELECT s.scope, s.descriptor, min(o.seq) AS first FROM team_ops o JOIN team_scopes s ON s.scope = o.scope WHERE o.device_id = ? AND o.state = 'refused' GROUP BY s.scope", deviceId)
+      .filter(({ scope, first }) => first <= until(scope))
+      .map((r) => JSON.parse(r.descriptor) as TeamScope);
   }
 
   waiting(): boolean {
@@ -624,7 +632,10 @@ export class TeamBook implements TeamLedger, TeamLog {
    */
   private readUpTo(scope: string, deviceId: string): number {
     const end = this.membership.state()?.lastCounted(scope, deviceId) ?? null;
-    return end === null ? Infinity : Math.max(end, this.proven.get(`${scope} ${deviceId}`) ?? 0);
+    if (end === null) return Infinity;
+    // Un administrateur lit aussi ce qui était déjà au dossier quand il a appris le retrait : il peut avoir à le rendre.
+    const before = this.roleIn(this.membership.state(), scope) !== null && this.scopesNow?.checks ? this.membership.lastInTime(deviceId)(scope) : 0;
+    return Math.max(end, before, this.proven.get(`${scope} ${deviceId}`) ?? 0);
   }
   /**
    * L'auteur de ce lot est écarté, et une autre personne a jugé ce même lot : l'attendre bloquerait tout ce qu'elle a écrit depuis. Tant que son auteur est
@@ -731,7 +742,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   private mayReplace(scope: string, deviceId: string, seq: number, path: readonly Link[]): boolean {
     const state = this.membership.state();
     if (!state?.isForkedAt(scope, { deviceId, seq })) return false;
-    const pin = state.wantedVersions(scopesOf(state).find((x) => teamScopeKey(x) === scope) ?? TEAM_SCOPE).find((w) => w.deviceId === deviceId);
+    const known = this.roleIn(state, scope) !== null ? this.scopesNow?.all.get(scope) : undefined;
+    const pin = state.wantedVersions(known ?? TEAM_SCOPE).find((w) => w.deviceId === deviceId);
     return !pin || path.some((l) => l.sha256 === pin.sha256);
   }
   private replaceFrom(scope: string, deviceId: string, first: number, lots: readonly Uint8Array[]): void {
@@ -1017,16 +1029,17 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   /**
-   * Redépose les textes longs que d'autres citent et que cet ordinateur a lus. Leur auteur a pu ne les remettre qu'à un seul poste, ou les retirer : les lots
+   * Redépose les textes longs cités et tenus ici, les siens compris. Leur auteur a pu ne les remettre qu'à un seul poste, ou les retirer : les lots
    * qui les citent, et ceux qui viennent après, attendraient sinon pour toujours chez les autres. Un texte effacé pour de bon n'est plus ici, et ne repart pas.
    */
   private async keepTexts(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
     if (performance.now() - this.textsAt < BOOK_TIMES.textsMs || !(await local(() => this.isIn() && this.identity() !== null))) return;
     const held = await local(() => {
       const texts = new Map<string, { scope: string; place: Parameters<typeof closeContent>[0]; key: Buffer }>();
-      for (const { scope, deviceId, seq, sha256 } of this.changes.receivedTexts()) {
+      for (const { scope, deviceId, seq, sha256 } of this.changes.citedTexts()) {
         const seal = this.role(scope) === 'read' ? this.chain.seal(scope, deviceId, seq) : null;
-        const header = seal === null ? null : (JSON.parse(seal) as ReadEnvelope['seal']).header;
+        const own = deviceId === this.deviceId() ? this.changes.envelopes(scope, seq, 1).find((e) => e.seq === seq) : undefined;
+        const header = seal !== null ? (JSON.parse(seal) as ReadEnvelope['seal']).header : (own && readEnvelope(Buffer.from(own.envelope, 'utf8'))?.envelope.header);
         const key = header && this.ring()?.get(header.scope, header.keyId);
         if (!header || !key) continue;
         const place = { teamId: header.teamId, scope: header.scope, sha256 };
