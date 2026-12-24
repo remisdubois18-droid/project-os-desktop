@@ -6,6 +6,7 @@
  *
  * Droit : V1 sans équipe (D-313), la seule personne du poste lit et écrit tout. Rien d'écrit si une valeur est refusée.
  */
+import { formatDateFr } from '../../../core/domain/dates';
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
@@ -321,9 +322,9 @@ export function teamDayLines(db: Db): string[] {
   const label = { closed: 'fermeture', worked: 'jour travaillé', holiday_off: 'férié retiré' } as const;
   return [
     ...(team && team.rhythm !== null ? [`rythme : ${words(team.rhythm)}`] : []),
-    ...rhythms.filter((r) => r.removed_at === null).map((r) => `rythme à partir du ${r.from_day} : ${words(r.rhythm)}`),
+    ...rhythms.filter((r) => r.removed_at === null).map((r) => `rythme à partir du ${formatDateFr(r.from_day)} : ${words(r.rhythm)}`),
     ...(team?.alsace_moselle === 1 ? ['jours fériés d’Alsace-Moselle'] : []),
-    ...days.filter((d) => d.removed_at === null).map((d) => `${label[d.kind]} ${rowText(d)}`),
+    ...days.filter((d) => d.removed_at === null).map((d) => `${label[d.kind]} ${rowText(d)}`.replace(/\d{4}-\d{2}-\d{2}/g, formatDateFr)),
   ];
 }
 
