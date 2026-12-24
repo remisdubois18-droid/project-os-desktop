@@ -167,6 +167,16 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     expect(log.find(([m]) => m === 'meetings.addAgendaPoint')?.[1]).toEqual({ meetingId: 'm1', itemId: 'd1' });
   });
 
+  it('dossier prérempli : le fichier d’une version est encore en chemin, ou n’arrivera plus ; jamais dit altéré', async () => {
+    const one = { frozen: { pendingDecisions: [], pieces: [{ id: 'x', ref: 'X', title: 'Note', version: 1 }] } } as unknown as ProgressReport;
+    const reasonOf = async (awaited: 'coming' | 'stopped') => {
+      const ask = fakeAsk({ 'documents.get': () => ({ item: { id: 'x' }, versions: [{ ...version('x', 1, '1'.repeat(64), false), awaited }] }) }, []);
+      return (await prep.prefillFromReport('m1', one, { agenda: [], attachments: [] }, ask as never)).skipped;
+    };
+    expect(await reasonOf('coming')).toEqual([{ title: 'Note', reason: 'le fichier de la version 1 n’est pas encore arrivé sur cet ordinateur' }]);
+    expect(await reasonOf('stopped')).toEqual([{ title: 'Note', reason: 'le fichier de la version 1 n’est jamais arrivé sur cet ordinateur' }]);
+  });
+
   it('dossier prérempli : document illisible pour le compte → dit, les autres pièces jointes quand même', async () => {
     const log: Array<[string, unknown]> = [];
     const ask = fakeAsk(

@@ -7,6 +7,8 @@ import type { FileRef } from '../../../core/contracts/capture';
 import { type AgendaOutcome, type AgendaPoint, type AgendaPurpose, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type MeetingRecoveryCopy, RECOVERY_KEY_PATTERN, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Proposal } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { ATTACHMENT_FILE_NAME, REFUSED_SENTENCES } from '../../../core/domain/team-files';
+import { awaitedRefusal } from '../../workspace/awaited-contents';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -22,7 +24,7 @@ import { readRefusal } from '../../util/temp-files';
 import { placeNow } from '../../workspace/integrity';
 import { withRealFile } from '../../workspace/kept-contents';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
-import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, safeFileName, toAgenda, toParticipant } from './service-support';
+import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, toAgenda, toParticipant } from './service-support';
 import { hasTeamRight } from '../../../core/domain/project-writable';
 import { MeetingMinutesInput } from './service-minutes-input';
 
@@ -632,7 +634,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     if (p.projectId !== c.project.id) {
       throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la réunion : pièce refusée.');
     }
-    const fileName = safeFileName(ref.fileName);
+    // Le nom gardé ici est celui qu'accepte l'arrivée chez un collègue (`attachmentRefusal`).
+    const fileName = ATTACHMENT_FILE_NAME.meetings(ref.fileName);
     // Identifiant de la ligne créé dans l'opération ; le chemin déclaré en découle, déterministe.
     const id = this.s.newEntityId();
     assertPathId(id, MEETING_PATH_ID_MESSAGE);
@@ -718,6 +721,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     if (current.file.state === 'inaccessible') {
       throw new PosError('CONFLICT', 'Un élément occupe le chemin de cette pièce jointe : rétablissement impossible sans l’écraser.');
     }
+    if (current.file.awaited) throw awaitedRefusal(`Le fichier de « ${row.file_name} »`, current.file.awaited);
+    if (current.file.refused) throw new PosError('CONFLICT', REFUSED_SENTENCES[current.file.refused]);
     const files = this.deps?.files ?? null;
     const present = files ? this.restorable(row) : false;
     if (!present || !files) {

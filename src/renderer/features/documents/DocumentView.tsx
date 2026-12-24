@@ -46,6 +46,7 @@ import { Sign } from '../../components/icons';
 import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
+import { AWAITED_LABELS, awaitedSentence } from '../../../core/domain/team-files';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -225,6 +226,13 @@ export function apartNotice(d: Pick<DocumentDetail, 'apart' | 'currentVersion'>)
   if (others.length === 0) return `La version ${first.version}, de ${first.createdBy}, a été faite en même temps que la version ${d.currentVersion}. La version en cours ne la reprend pas.`;
   const each = d.apart!.map((a) => `version ${a.version} (${a.createdBy})`).join(', ');
   return `Des versions ont été faites en même temps que la version ${d.currentVersion} : ${each}. La version en cours ne les reprend pas.`;
+}
+
+/** Garder la version en cours dit avoir vu les autres : impossible tant qu'un de ces fichiers est en chemin. `null` : possible. */
+export function keepWaits(d: Pick<DocumentDetail, 'apart' | 'versions'>): string | null {
+  const asked = new Set([d.versions.at(-1)?.id, ...(d.apart ?? []).map((a) => a.versionId)]);
+  const toCome = d.versions.find((v) => asked.has(v.id) && v.awaited === 'coming');
+  return toCome ? `Le fichier de la version ${toCome.version} est en chemin : vous pourrez choisir quand il sera arrivé sur cet ordinateur.` : null;
 }
 
 /** Version d'un document Word lisible dans Project OS (candidate à la comparaison et à la fusion, doc-h2). */
@@ -422,6 +430,9 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   // D-288 (Doc-G) : aussi une présentation (.pptx) ou un classeur (.xlsx) reçus, modifiés par réécriture ciblée.
   // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
   const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);
+  // D-538 : sans le fichier de la dernière version, seule une copie de travail modifiée ici s'ouvre encore.
+  const openRefusal = latest?.awaited && d.workingCopy !== 'modified' ? awaitedSentence(`Le fichier de la version ${latest.version}`, latest.awaited) : null;
+  const keepRefusal = keepWaits(d);
 
   const open = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
@@ -470,7 +481,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
         </div>
         <div className="documents-actions">
           {d.currentVersion !== null && (
-            <Button variant="primary" disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
+            <Button variant="primary" disabled={busy || openRefusal !== null} onClick={() => void open()} title={openRefusal ?? (writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined)}>
               {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Consulter'}
             </Button>
           )}
@@ -531,13 +542,19 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           {writable && (
             <Button
               size="sm"
-              disabled={busy}
-              title="Les autres versions restent dans la liste des versions."
+              disabled={busy || keepRefusal !== null}
+              title={keepRefusal ?? 'Les autres versions restent dans la liste des versions.'}
               onClick={() => void run(() => call('documents.keepCurrentVersion', { documentId, versionId: latest.id, seen: d.apart!.map((a) => a.versionId) }), `Version ${latest.version} gardée comme version en cours`)}
             >
               Garder la version {latest.version}
             </Button>
           )}
+          {writable && keepRefusal && <span className="small">{keepRefusal}</span>}
+        </div>
+      )}
+      {openRefusal && (
+        <div className="banner banner-info" role="status" data-testid="document-awaited">
+          {openRefusal}
         </div>
       )}
       {d.workingCopy === 'unreachable' && (
@@ -555,17 +572,22 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               <Button size="sm" disabled={busy} onClick={() => void findFile()}>
                 Retrouver le fichier…
               </Button>
-              <Button size="sm" disabled={busy} onClick={() => void run(() => call('documents.recreateWorkingCopy', { documentId }), 'Fichier recréé')}>
+              <Button size="sm" disabled={busy || openRefusal !== null} title={openRefusal ?? undefined} onClick={() => void run(() => call('documents.recreateWorkingCopy', { documentId }), 'Fichier recréé')}>
                 Le recréer depuis la version {d.currentVersion}
               </Button>
             </>
           )}
         </div>
       )}
-      {d.workingCopy === 'missing' && d.inProjectFolder !== true && d.currentVersion !== null && (
+      {d.workingCopy === 'missing' && d.inProjectFolder !== true && d.currentVersion !== null && !openRefusal && !d.workingCopyNeverMade && (
         <div className="banner banner-warning" role="status">
           La copie de travail a été supprimée du disque : elle sera recréée à partir de la version {d.currentVersion} à la prochaine ouverture.
         </div>
+      )}
+      {d.workingCopyNeverMade && writable && !openRefusal && (
+        <p className="documents-note small" role="note">
+          La copie de travail n’est pas encore sur cet ordinateur : elle sera faite à partir de la version {d.currentVersion} à l’ouverture.
+        </p>
       )}
       {d.awaitingReview ? (
         <div className="banner banner-warning" role="status" data-awaiting-review="true">
@@ -666,8 +688,8 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                       {v.awaited && (
                         <>
                           {' '}
-                          <Badge tone="info" title={v.awaited === 'coming' ? 'Le fichier viendra de l’équipe lors d’un prochain échange' : 'Le partage du projet s’est arrêté avant l’arrivée du fichier'}>
-                            {v.awaited === 'coming' ? 'fichier en chemin' : 'fichier jamais arrivé'}
+                          <Badge tone="info" title={awaitedSentence('Le fichier', v.awaited)}>
+                            {AWAITED_LABELS[v.awaited].toLowerCase()}
                           </Badge>
                         </>
                       )}

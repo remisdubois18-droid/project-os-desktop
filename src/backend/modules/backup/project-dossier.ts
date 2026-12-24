@@ -259,7 +259,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       let onServer = false;
       if (kept) before = null;
       // Son fichier n'est pas arrivé de l'équipe : le chemin que porte la ligne peut être celui d'un autre fichier, jamais lu (D-538).
-      else if (isUnproven(s.db, content)) before = 'missing';
+      else if (isUnproven(s.db, content)) before = 'awaited';
       else try {
         absolutePath = documentPath(s.db, workspaceDir, content);
         // Espace de travail restauré : le fichier est revenu dans l'Espace de travail, pas dans le dossier commun.
@@ -335,8 +335,10 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
             throw new PosError('WORKSPACE_INVALID', 'chemin hors du dossier des pièces jointes de l’élément');
           }
           // Pièce rangée dans le dossier de son projet (D-485) : lue dans le contenu gardé par l'Espace de travail.
-          const source = attachmentSource(s.db, workspaceDir, { rel: relativePath, sha256: String(r.sha256), by: { source: src.table, owner: String(r.id) } });
-          if (source.kept !== undefined) {
+          const content = { rel: relativePath, sha256: String(r.sha256), by: { source: src.table, owner: String(r.id) } } as const;
+          const source = attachmentSource(s.db, workspaceDir, content);
+          if (isUnproven(s.db, content)) before = 'awaited';
+          else if (source.kept !== undefined) {
             kept = source.kept;
             before = null;
           } else {
@@ -624,6 +626,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       versions: pieces.length,
       pieces: pieces.filter((p) => pieceCopied(p.state)).length,
       missing: count('missing'),
+      ...(count('awaited') > 0 ? { awaited: count('awaited') } : {}),
       altered: count('altered') + count('altered-copied'),
       unverified: count('unverified'),
       circuits: circuitRows.length,

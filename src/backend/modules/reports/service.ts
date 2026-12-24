@@ -68,6 +68,7 @@ import {
 import { buildDeckParts, type DeckMediaPart, type DeckPart } from '../../../core/presentations/deck-build';
 import { pointMilestones, type ReportDeckImage, type ReportDeckInput } from '../../../core/reports/deck';
 import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
+import { awaitedSentence } from '../../../core/domain/team-files';
 import type { BackendApp } from '../../app/backend-app';
 import type { PrintPort } from '../../app/print-gate';
 import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
@@ -697,6 +698,7 @@ export class ReportService {
     const detail = await this.app.call('documents.get', { documentId: e.documentId });
     const v = detail.versions.find((x) => x.id === e.versionId);
     if (!v) throw refuse('Cette version n’existe pas dans ce document : l’édition n’est pas rattachée. Rien n’a été enregistré.');
+    if (v.awaited) throw refuse(`${awaitedSentence('Le fichier de cette version', v.awaited)} L’édition n’est pas rattachée.`);
     if (!v.intact) throw refuse('Le fichier de cette version a disparu ou a été altéré : l’édition n’est pas rattachée. Rien n’a été enregistré.');
     return { documentId: e.documentId, versionId: v.id, version: v.version, fileName: v.fileName, sha256: v.sha256, size: v.size, at: v.createdAt };
   }

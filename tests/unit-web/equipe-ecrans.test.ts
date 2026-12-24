@@ -18,6 +18,18 @@ describe('état des échanges : une seule réponse', () => {
     expect(exchangeSummary(exchange({ lastOkAt: null }), NOW)).toMatchObject({ tone: 'busy', title: 'Premier échange à venir' });
   });
 
+  it('des fichiers restent : jamais « à jour » ; leur nombre, dans les deux sens, et d’où viendra celui que personne n’a envoyé', () => {
+    const files = (toSend: number, toReceive: number, expected: number, plus: Partial<TeamExchangeView> = {}) => exchangeSummary(exchange({ files: { toSend, toReceive, expected }, ...plus }), NOW);
+    expect(files(1, 0, 0)).toEqual({ tone: 'busy', title: '1 fichier à envoyer', detail: 'Un gros fichier voyage en plusieurs fois, sans rien à faire. Dernier échange il y a 5 minutes.' });
+    expect(files(0, 2, 0).title).toBe('2 fichiers à recevoir');
+    expect(files(2, 1, 1)).toMatchObject({ title: '2 fichiers à envoyer, 1 à recevoir', detail: expect.stringContaining('Aussi 1 fichier attendu d’un autre ordinateur.') });
+    expect(files(0, 0, 1)).toMatchObject({ tone: 'busy', title: '1 fichier attendu d’un autre ordinateur', detail: expect.stringContaining('demandez à la personne qui l’a ajouté') });
+    expect(files(0, 0, 2)).toMatchObject({ title: '2 fichiers attendus d’un autre ordinateur', detail: expect.stringContaining('ne les a encore envoyés') });
+    // Une modification à envoyer passe devant ; les fichiers se disent à la suite.
+    expect(files(1, 0, 0, { toSend: 3 })).toMatchObject({ title: '3 modifications à envoyer', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
+    expect(files(1, 0, 0, { running: true })).toMatchObject({ title: 'Échange en cours…', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
+  });
+
   it('une panne passe avant tout, et dit que rien n’est perdu', () => {
     const s = exchangeSummary(exchange({ running: true, toSend: 2, problem: problem('unreachable', ago(10)) }), NOW);
     expect(s).toEqual({ tone: 'problem', title: 'Dossier de l’équipe injoignable', detail: 'Le dossier ne répond pas. 2 modifications à envoyer, gardées ici en attendant. Dernier échange il y a 5 minutes.' });

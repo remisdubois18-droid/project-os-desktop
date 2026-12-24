@@ -162,6 +162,8 @@ export interface DocumentDetail extends DocumentSummary, WorkingCopyPlace {
    * est arrivée d'un autre poste depuis) : « Votre copie part de la version N ; la version M est arrivée. »
    */
   workingCopyBase?: { version: number; latestVersion: number };
+  /** D-538 : `missing` parce qu'aucune copie de travail n'a encore été faite sur cet ordinateur (document reçu), et non parce qu'elle a été supprimée. */
+  workingCopyNeverMade?: true;
 }
 
 export type DivergenceKind =
