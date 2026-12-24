@@ -43,12 +43,12 @@ import { formatCount } from '../../../core/imports/csv';
 import { checksumOf } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
 import { parseJson } from '../../util/json';
+import { meetingHoursOf } from '../../workspace/meeting-hours';
 import { requireRev } from '../core/errors';
 import { checkEndpoint, hostOf, originOf } from '../../../core/providers/endpoint';
 import { remotePut, remoteRestore } from './remote';
 import { backupFileName, DEFAULT_SHEET_NAME, encodeExchange, exchangeFormat, readBytes, readExchange, readExchangeBytes, renderWorkbook, truncatedSheetProblem, writeExchange, type ExchangeFile, type ExchangeFormat } from './files';
 import { plural } from '../../../core/domain/text';
-import { meetingHoursOfRow, type MeetingHours, type MeetingHoursColumns } from '../../../core/contracts/api/meetings';
 import { type Analysis, type ApplyIo, type ApplyParams, CONNECTOR_SYNC_ENTITY, type ConnectionRow, DeferredFailure, DryRun, EMPTY_COUNTS, INCOMING_MANUAL, type LinkRow, POLICY_WITHOUT_ACCOUNT, type RenderedSheet, RollbackSimulation, SOURCE_MANUAL, type Snapshot, type WriteAccount, calendarSheet, fileNameOf, formulaProblem, incomingCalendar, pathPart, publicRow, readIncomingCalendar, removedRowProblem, sameBytes, verdictCounts } from './service-support';
 import { ConnectorSettings } from './service-settings';
 
@@ -331,15 +331,7 @@ export class ConnectorService extends ConnectorSettings {
         items,
         phases: def.phases.length ? this.s.phases.overview(project.id).phases : [],
         previous,
-        // Mandat D-288, heures : heures des réunions (table du module réunions, lue en SQL, sans import inter-modules).
-        meetingHours: new Map(
-          this.s.db
-            .all<MeetingHoursColumns & { meeting_id: string }>('SELECT meeting_id, start_time, end_time, time_zone FROM meeting_details WHERE project_id = ? AND start_time IS NOT NULL', project.id)
-            .flatMap((r): [string, MeetingHours][] => {
-              const h = meetingHoursOfRow(r);
-              return h ? [[r.meeting_id, h]] : [];
-            }),
-        ),
+        meetingHours: meetingHoursOf(this.s.db, project.id),
       });
       const warnings: string[] = [];
       const changedOutside = !!(bytes && (lastApplied ? lastApplied.file_after !== fileSha : true));

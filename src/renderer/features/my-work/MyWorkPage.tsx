@@ -30,6 +30,7 @@ import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { RetentionLine } from '../../components/RetentionReminder';
 import { dayInWords } from '../../components/dates';
+import { MeetingTime } from '../../components/MeetingTime';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
@@ -81,7 +82,7 @@ import { BlockedSection } from './MyWorkBlocked';
 import { HANDED_TITLE, HandedOver, useHandedOver } from './MyWorkHanded';
 import { MyProjects } from './MyWorkProjects';
 import { TodaySection } from './MyWorkToday';
-import { weekOf, WeekStrip } from './MyWorkWeek';
+import { weekMeetings, weekOf, WeekStrip } from './MyWorkWeek';
 import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
 import './my-work-today.css';
@@ -322,7 +323,7 @@ export function MyWorkPage() {
       </TodaySection>
     ),
     'meetings-week': () => {
-      const rows = (w?.projects.flatMap((p) => p.meetings.map((m) => ({ p, m }))) ?? []).sort((a, b) => (a.m.date! < b.m.date! ? -1 : 1));
+      const rows = w ? weekMeetings(w) : [];
       return (
         <DashboardCard title="Réunions de la semaine" count={rows.length} testId="my-work-meetings">
           {rows.length === 0 ? (
@@ -340,6 +341,7 @@ export function MyWorkPage() {
                     className="link-button"
                     onClick={() => openMeeting(p.project.id, m.item.id)}
                   >
+                    <MeetingTime hours={m.hours} />
                     <span className="ref">{qualifiedRef(p.project, m.item.ref)}</span> {m.item.title}
                   </button>
                   {w?.today === m.date && <strong className="my-work-when">Aujourd’hui</strong>}

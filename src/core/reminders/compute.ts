@@ -5,6 +5,7 @@
  */
 import { withProjectCode } from '../domain/qualified-ref';
 import type { DependencyConflictKind, DependencyEdge } from '../contracts/api/portfolio';
+import type { MeetingHours } from '../contracts/api/meetings';
 import type { Item, Link, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { computeCockpit } from '../domain/cockpit';
@@ -12,6 +13,7 @@ import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
 import { dayNumber } from '../domain/dates';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
 import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
+import { compareMeetingStart } from '../meetings/order';
 import type { WorkCalendar } from '../domain/workdays';
 import { riskReviewDeadlines } from '../raid/review';
 import { decisionReviewDeadlines } from '../decisions/follow-up';
@@ -67,6 +69,8 @@ export interface ReminderProject {
   phases?: ReminderPhases | null;
   /** Liens de remplacement des décisions (D-572) ; absents : aucune décision n'est tenue pour remplacée. */
   links?: readonly Link[];
+  /** Heures des réunions, par identifiant ; absentes : les réunions d'un même jour se suivent par la référence. */
+  meetingHours?: ReadonlyMap<string, MeetingHours>;
   /** Copie partielle reçue (lecture seule) : jamais de rappel. */
   copy?: boolean;
   /**
@@ -94,6 +98,8 @@ export interface ReminderLine {
   phaseKey: string | null;
   /** Compte en jours de travail (CAL-e) ; absent : les jours du calendrier, seuls, sont connus. */
   work?: ReminderWork;
+  /** Heures d'une réunion ; absentes : journée entière, non lues, ou autre élément. */
+  hours?: MeetingHours;
 }
 
 export interface Reminders {
@@ -116,7 +122,7 @@ export function hasItemTrait(def: MethodDefinition, i: Pick<Item, 'typeKey'>, tr
 }
 
 /** Date d'un jalon ou d'une réunion : rôle « date », sinon « échéance », sinon « début » (une seule lecture, rappels et jalons à surveiller). */
-function plannedDateOf(def: MethodDefinition, i: Item): string | null {
+export function plannedDateOf(def: MethodDefinition, i: Item): string | null {
   return roleDate(findType(def, i.typeKey), i.fields, 'date', 'due', 'start');
 }
 
@@ -180,7 +186,11 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
       // 3. Réunions : aujourd'hui et demain.
       if (hasTrait(i, 'meeting')) {
         const date = plannedDateOf(def, i);
-        if (date !== null && dayNumber(date) >= base && afterOf(i, date) <= MEETING_DAYS) add('meetings', i, date);
+        if (date !== null && dayNumber(date) >= base && afterOf(i, date) <= MEETING_DAYS) {
+          add('meetings', i, date);
+          const hours = p.meetingHours?.get(i.id);
+          if (hours) lines.meetings.at(-1)!.hours = hours;
+        }
         continue;
       }
     }
@@ -227,6 +237,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
   }
 
   for (const key of REMINDER_GROUP_ORDER) lines[key].sort(byDateThenRef);
+  lines.meetings.sort(compareMeetingStart);
   const counts = Object.fromEntries(REMINDER_GROUP_ORDER.map((k) => [k, lines[k].length])) as Record<ReminderGroupKey, number>;
   return { groups: REMINDER_GROUP_ORDER.map((key) => ({ key, lines: lines[key] })), counts, total: REMINDER_GROUP_ORDER.reduce((n, k) => n + counts[k], 0) };
 }

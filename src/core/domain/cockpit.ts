@@ -3,9 +3,12 @@
  * configuration de la méthode (traits, rôles, catégories d'état, indicateur `blocked`). Aucun libellé
  * métier n'est interprété.
  */
+import type { MeetingHours } from '../contracts/api/meetings';
 import type { Item } from '../contracts/entities';
 import { viewShows, type ViewScope } from './view-start';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../contracts/method';
+import { compareMeetings, meetingIsOver } from '../meetings/order';
+import { toIsoDate } from './dates';
 import { findState, findType, findWorkflow, roleDate } from './method-model';
 import { evaluateRules } from './rules';
 import { OPEN_STATE_CATEGORIES } from './dashboard';
@@ -25,6 +28,15 @@ export interface CockpitEntry {
   /** Date utile à l'affichage (échéance, date de réunion…), AAAA-MM-JJ. */
   date: string | null;
   assignee: string | null;
+  /** Heures de la prochaine réunion, si elles sont données au calcul ; absentes : journée entière, ou autre élément. */
+  hours?: MeetingHours;
+}
+
+/** Ce que le calcul ne lit pas dans les éléments pour désigner la prochaine réunion : les heures par réunion, et l'instant présent. */
+export interface CockpitMeetings {
+  hours: ReadonlyMap<string, MeetingHours>;
+  /** Retire une réunion du jour déjà finie. Sans effet si `today` n'est pas le jour de cet instant (rapport daté d'un autre jour). */
+  now?: Date | undefined;
 }
 
 export interface TypeProgress {
@@ -202,9 +214,10 @@ export function progressOfType(typeKey: string, label: string, categories: reado
 
 /**
  * Tableau de bord d'un projet. Tranche l3-5 : `excluded` (éditions diffusées hors de la méthode) ne s'applique qu'à l'avancement ;
- * retards, blocages, décisions et alertes lisent tous les éléments.
+ * retards, blocages, décisions et alertes lisent tous les éléments. `meetings` ne change que la prochaine réunion ; sans lui, elle se
+ * lit au jour près.
  */
-export function computeCockpit(def: MethodDefinition, items: Item[], today: string, excluded: ReadonlySet<string> = NO_EXCLUSION): Cockpit {
+export function computeCockpit(def: MethodDefinition, items: Item[], today: string, excluded: ReadonlySet<string> = NO_EXCLUSION, meetings?: CockpitMeetings): Cockpit {
   const live = items.filter((i) => !i.deletedAt);
   const category = (i: Item): StateCategory | null => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
   const isOpen = (i: Item) => OPEN.includes(category(i));
@@ -237,8 +250,16 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     live
       .filter((i) => hasTrait(i, trait) && isOpen(i))
       .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'date', 'due', 'start')))
-      .filter((e) => e.date !== null && e.date >= today)
-      .sort(byDateThenRef)[0] ?? null;
+      .filter((e) => e.date !== null && e.date >= today);
+
+  const now = meetings?.now && toIsoDate(meetings.now) === today ? meetings.now : null;
+  const nextMeeting = upcoming('meeting')
+    .map((e): CockpitEntry => {
+      const hours = meetings?.hours.get(e.id);
+      return hours ? { ...e, hours } : e;
+    })
+    .filter((e) => !now || !meetingIsOver(e.date!, e.hours, now))
+    .sort(compareMeetings)[0];
 
   const warnings = live
     .filter((i) => isOpen(i))
@@ -259,8 +280,8 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     nextAction: openActions[0] ?? null,
     nextActionOnTime: openActions.find((a) => !overdue.some((o) => o.id === a.id)) ?? null,
     pendingDecisions,
-    nextMeeting: upcoming('meeting'),
-    nextMilestone: upcoming('milestone'),
+    nextMeeting: nextMeeting ?? null,
+    nextMilestone: upcoming('milestone').sort(byDateThenRef)[0] ?? null,
     noMilestoneType: !def.objectTypes.some((t) => t.traits.includes('milestone')),
     noMeetingType: !def.objectTypes.some((t) => t.traits.includes('meeting')),
   };

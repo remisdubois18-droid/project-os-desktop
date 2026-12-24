@@ -2,7 +2,7 @@
  * Ordre des réunions, le même sur tous les écrans : date, heure de début, puis référence. Une réunion sans heure occupe la
  * journée : elle passe avant celles du même jour qui en ont une. Une réunion sans date passe à la fin.
  */
-import type { MeetingHours } from '../contracts/api/meetings';
+import type { MeetingHours, MeetingSummary } from '../contracts/api/meetings';
 
 export interface MeetingMoment {
   date?: string | null | undefined;
@@ -21,6 +21,14 @@ export function compareMeetingStart(a: Omit<MeetingMoment, 'ref'>, b: Omit<Meeti
 export function compareMeetings(a: MeetingMoment, b: MeetingMoment): number {
   return compareMeetingStart(a, b) || a.ref.localeCompare(b.ref, 'fr', { numeric: true });
 }
+
+/** Même ordre, pour deux réunions telles que `meetings.list` les rend. */
+export function compareSummaries(a: Pick<MeetingSummary, 'date' | 'hours' | 'item'>, b: Pick<MeetingSummary, 'date' | 'hours' | 'item'>): number {
+  return compareMeetings({ date: a.date, hours: a.hours, ref: a.item.ref }, { date: b.date, hours: b.hours, ref: b.item.ref });
+}
+
+/** Fuseau du poste, celui qu'un écran ou un document ne nomme pas. */
+export const stationZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** Jour et heure (`AAAA-MM-JJ`, `HH:MM`) d'un instant dans un fuseau ; celui du poste si `timeZone` est absent ou inconnu. */
 export function clockIn(now: Date, timeZone?: string): { date: string; time: string } {

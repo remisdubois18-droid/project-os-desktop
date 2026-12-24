@@ -21,6 +21,7 @@ import { removeQuietly } from '../../util/files';
 import { readRefusal } from '../../util/temp-files';
 import { placeNow } from '../../workspace/integrity';
 import { withRealFile } from '../../workspace/kept-contents';
+import { meetingHoursOf } from '../../workspace/meeting-hours';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, safeFileName, toAgenda, toParticipant } from './service-support';
 import { hasTeamRight } from '../../../core/domain/project-writable';
@@ -68,6 +69,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         .map((p) => p.itemId)
         .filter((x): x is string => !!x),
       today: toIsoDate(new Date(this.s.now())),
+      meetingHours: meetingHoursOf(this.s.db, c.project.id),
     });
     return { ...prep, carry: this.pointsToCarry(c, prep) };
   }

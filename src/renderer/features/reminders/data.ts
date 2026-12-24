@@ -4,11 +4,12 @@
  * en échec est **dite**, jamais une liste vide trompeuse.
  * Le centre et le déclencheur de la notification de bureau partagent un seul chargement en cours (`loadRemindersShared`).
  */
+import type { MeetingHours } from '../../../core/contracts/api/meetings';
 import type { Link, PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
 import { decisionReviewDeadlines, SUPERSEDES_LINK_KIND } from '../../../core/decisions/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
-import { calendarOfPersons, computeReminders, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
+import { calendarOfPersons, computeReminders, hasItemTrait, plannedDateOf, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
 import { call } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { ensureLatest, loadGenerations, SupersededLoadError } from '../../api/load-generations';
@@ -97,10 +98,20 @@ export async function loadReminders(): Promise<RemindersLoad> {
           links = [];
         }
       }
+      // Heures des réunions, lues seulement si une réunion vient ; lecture en échec : les réunions restent, sans leur heure.
+      let meetingHours: ReadonlyMap<string, MeetingHours> = new Map();
+      if (items.some((i) => hasItemTrait(detail.method.definition, i, 'meeting') && (plannedDateOf(detail.method.definition, i) ?? '') >= today)) {
+        ensureLatest(isLatest);
+        try {
+          meetingHours = new Map(Object.entries(await call('meetings.hours', { projectId: summary.id })));
+        } catch {
+          // Heures non lues : l'ordre du jour près suffit, les rappels restent.
+        }
+      }
       // CAL-i : un projet tenu par un prêt se compte avec les jours portés (ou « jours non lus » : les lignes restent en jours du calendrier, avec la note).
       const own = carriedOf.has(summary.id) ? { calendarOf: carriedOf.get(summary.id) ?? null } : null;
       if (own) (own.calendarOf ? (skipped.carried ??= []) : (skipped.carriedUnread ??= [])).push(summary.name);
-      inputs.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, items, phases, links, ...(own ?? {}) });
+      inputs.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, items, phases, links, meetingHours, ...(own ?? {}) });
       // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée.
       // Lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
       let cards = boardCardItems(detail.method.definition, items);

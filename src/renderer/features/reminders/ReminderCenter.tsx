@@ -11,6 +11,7 @@ import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminder
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { MenuIcon } from '../../components/icons';
+import { MeetingTime } from '../../components/MeetingTime';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { BoardCardsSection } from './BoardCardsSection';
@@ -167,6 +168,7 @@ export function ReminderPanel({
             {g.lines.map((l) => (
               <li key={`${l.group}:${l.itemId ?? l.phaseKey}`}>
                 <button type="button" className="reminders-line" data-reminder-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
+                  <MeetingTime hours={l.hours} />
                   {l.ref && <span className="ref">{lineRef(l, l.ref)}</span>}
                   {l.title}
                   <span className="reminders-meta">{lineMeta(l)}</span>

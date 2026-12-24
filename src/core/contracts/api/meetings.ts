@@ -514,10 +514,16 @@ export function meetingHoursOfRow(row: MeetingHoursColumns | undefined): Meeting
 
 /** Mise en forme lisible, sans conversion : « 14 h 00 – 15 h 30 ». Le fuseau est nommé seulement s'il diffère de `stationZone`. */
 export function meetingHoursLabel(h: MeetingHours | null | undefined, stationZone?: string): string {
-  if (!h) return 'Journée entière';
-  const f = (t: string) => t.replace(':', ' h ');
-  return `${f(h.start)} – ${f(h.end)}${stationZone !== undefined && stationZone !== h.timeZone ? ` (fuseau ${h.timeZone})` : ''}`;
+  return h ? `${clockLabel(h.start)} – ${clockLabel(h.end)}${zoneLabel(h, stationZone)}` : 'Journée entière';
 }
+
+/** Heure de début seule, écrite devant un titre : « 14 h 00 ». Même règle de fuseau que `meetingHoursLabel`. */
+export function meetingStartLabel(h: MeetingHours, stationZone?: string): string {
+  return `${clockLabel(h.start)}${zoneLabel(h, stationZone)}`;
+}
+
+const clockLabel = (t: string) => t.replace(':', ' h ');
+const zoneLabel = (h: MeetingHours, stationZone?: string) => (stationZone !== undefined && stationZone !== h.timeZone ? ` (fuseau ${h.timeZone})` : '');
 
 /* ------------------------------------------------------------------ Notes privées (mandat D-288, r3-avant, RD-2g, D-299) */
 
@@ -670,6 +676,8 @@ export const meetingsParams = {
   'meetings.examples': noParams,
 
   'meetings.list': z.strictObject({ projectId: idSchema }),
+  /** Heures des réunions du projet, par identifiant, lues en une fois ; une réunion d'une journée entière n'y est pas. */
+  'meetings.hours': z.strictObject({ projectId: idSchema }),
   'meetings.get': z.strictObject({ meetingId: idSchema }),
   /** Planifie une réunion : crée l'objet réunion et ses compléments. */
   'meetings.schedule': z.strictObject({
@@ -960,6 +968,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.validateConfig': { issues: Issue[] };
   'meetings.examples': MeetingsConfig;
   'meetings.list': MeetingSummary[];
+  'meetings.hours': Record<string, MeetingHours>;
   'meetings.get': MeetingDetail;
   'meetings.schedule': MeetingDetail;
   'meetings.setMeetingType': MeetingDetail;

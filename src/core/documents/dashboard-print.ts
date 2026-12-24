@@ -7,6 +7,8 @@ import { riskLevelText } from '../risks/register';
 import type { DocumentSummary } from '../contracts/api/documents';
 import type { DashboardExportSection } from '../contracts/api/documents-exports';
 import type { BudgetSummary } from '../contracts/api/finance';
+import { meetingHoursLabel } from '../contracts/api/meetings';
+import { stationZone } from '../meetings/order';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
@@ -165,7 +167,7 @@ export interface DashboardPrintInput {
 const or = (v: string | null | undefined) => (v === null || v === undefined || v === '' ? NO_VALUE : v);
 const date = (v: string | null) => (v ? formatDateFr(v) : NO_VALUE);
 const ENTRY_COLUMNS = (dateLabel: string) => ['Réf.', 'Titre', 'Type', 'État', 'Responsable', dateLabel];
-const entryRow = (e: CockpitEntry) => [e.ref, e.title, e.typeLabel, or(e.stateLabel), or(e.assignee), date(e.date)];
+const entryRow = (e: CockpitEntry) => [e.ref, e.title, e.typeLabel, or(e.stateLabel), or(e.assignee), `${date(e.date)}${e.hours ? `, ${meetingHoursLabel(e.hours, stationZone())}` : ''}`];
 const entries = (heading: string, list: CockpitEntry[], dateLabel: string): PrintTable => ({ heading, columns: ENTRY_COLUMNS(dateLabel), rows: list.map(entryRow) });
 const counted = (label: string, n: number) => `${label} (${n})`;
 /** Tableau d'une seule phrase (encart sans objet pour la méthode, ou sans valeur). */

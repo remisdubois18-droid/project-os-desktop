@@ -3,12 +3,13 @@
  * Fonction pure : le backend fournit les objets, propositions et liens ; l'interface affiche.
  * Seules les catégories d'état, les traits et les rôles de champs sont utilisés (aucun libellé métier).
  */
-import type { Preparation, PreparationEntry, PreparationSection } from '../contracts/api/meetings';
+import type { MeetingHours, Preparation, PreparationEntry, PreparationSection } from '../contracts/api/meetings';
 import type { Item, Link, Proposal } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { addDays, formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate, roleField, roleValue, stateCategory } from '../domain/method-model';
+import { compareMeetingStart } from './order';
 
 /** Horizon « proche de l'échéance », en jours après la date de référence. */
 export const DUE_SOON_DAYS = 14;
@@ -26,6 +27,8 @@ export interface PreparationInput {
   agendaItemIds: Iterable<string>;
   /** Date du jour (AAAA-MM-JJ), utilisée si la réunion n'a pas de date. */
   today: string;
+  /** Heures des réunions du projet, par identifiant : elles départagent celles d'un même jour. */
+  meetingHours?: ReadonlyMap<string, MeetingHours>;
 }
 
 export function meetingDate(method: MethodDefinition, item: Item): string | null {
@@ -42,18 +45,20 @@ function isOpen(method: MethodDefinition, item: Item): boolean {
 }
 
 /**
- * Réunion précédente : dernière réunion non annulée, de date antérieure (ou même date et créée avant).
+ * Réunion précédente : dernière réunion non annulée placée avant celle-ci, par la date, l'heure de début, puis l'ordre de création.
  * Les réunions sans date ne sont pas prises en compte.
  */
-export function previousMeeting(method: MethodDefinition, meeting: Item, items: Item[]): Item | null {
-  const date = meetingDate(method, meeting);
-  if (!date) return null;
+export function previousMeeting(method: MethodDefinition, meeting: Item, items: Item[], hours?: ReadonlyMap<string, MeetingHours>): Item | null {
+  const placed = (i: Item) => ({ i, date: meetingDate(method, i), hours: hours?.get(i.id) });
+  const order = (a: ReturnType<typeof placed>, b: ReturnType<typeof placed>) => compareMeetingStart(a, b) || a.i.createdAt.localeCompare(b.i.createdAt);
+  const here = placed(meeting);
+  if (!here.date) return null;
   const before = items
     .filter((i) => i.id !== meeting.id && !i.deletedAt && isMeeting(method, i))
     .filter((i) => stateCategory(method, i.typeKey, i.state) !== 'cancelled')
-    .map((i) => ({ i, d: meetingDate(method, i) }))
-    .filter((x): x is { i: Item; d: string } => !!x.d && (x.d < date || (x.d === date && x.i.createdAt < meeting.createdAt)))
-    .sort((a, b) => (a.d === b.d ? a.i.createdAt.localeCompare(b.i.createdAt) : a.d.localeCompare(b.d)));
+    .map(placed)
+    .filter((x) => !!x.date && order(x, here) < 0)
+    .sort(order);
   return before.at(-1)?.i ?? null;
 }
 
@@ -122,7 +127,7 @@ export function buildPreparation(input: PreparationInput): Preparation {
     },
   ];
 
-  const prev = previousMeeting(method, meeting, input.items);
+  const prev = previousMeeting(method, meeting, input.items, input.meetingHours);
   if (prev) {
     const prevDate = meetingDate(method, prev)!;
     const producedIds = new Set(input.links.filter((l) => l.kind === 'produced_by' && l.toId === prev.id).map((l) => l.fromId));

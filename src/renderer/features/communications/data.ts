@@ -18,9 +18,11 @@ import { computeCockpit } from '../../../core/domain/cockpit';
 import { frozenCockpit, pointCommunicationContext } from '../../../core/reports';
 import { editionIdsOf, editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { toIsoDate } from '../../../core/domain/dates';
+import { typesWithTrait } from '../../../core/domain/method-model';
 import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useCockpitMeetings } from '../../api/meeting-hours';
 import { exceptProjectContent } from '../../api/refresh';
 import { loadCalendarsFor } from '../../api/workcal';
 import type { ProjectContext } from '../types';
@@ -184,9 +186,11 @@ export function useCommunicationContext(
     (n) => n.some((x) => x.projectId === projectId && x.entityKind === 'report'),
   );
   const editionKey = (editions.data ?? []).join('\n');
+  // Même prochaine réunion que le tableau de bord ; sur un point choisi, elle vient de ses valeurs figées : rien à lire.
+  const { meetings: clock } = useCockpitMeetings(projectId, !choosing && typesWithTrait(ctx.method.definition, 'meeting').length > 0);
   const cockpit = useMemo(
-    () => computeCockpit(ctx.method.definition, ctx.items, today, editionsOutOfProgress(ctx.method.definition, ctx.items, editionKey ? editionKey.split('\n') : [])),
-    [ctx.method.definition, ctx.items, today, editionKey],
+    () => computeCockpit(ctx.method.definition, ctx.items, today, editionsOutOfProgress(ctx.method.definition, ctx.items, editionKey ? editionKey.split('\n') : []), clock),
+    [ctx.method.definition, ctx.items, today, editionKey, clock],
   );
   // Pendant la lecture du point choisi : point vide (« à compléter »), jamais les valeurs du jour à sa place.
   const point: ChosenPoint | null = chosen ? chosen.point : null;

@@ -32,7 +32,10 @@ import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
 import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { typesWithTrait } from '../../../core/domain/method-model';
 import { useQuery } from '../../api/hooks';
+import { useCockpitMeetings } from '../../api/meeting-hours';
+import { MeetingTime } from '../../components/MeetingTime';
 import { READ_LOADING, ReadFailed } from '../../components/query-state';
 import './cockpit-detail.css';
 import { FriseAxis, FriseList, friseRows, useFriseWindow } from './DashboardFrise';
@@ -64,6 +67,7 @@ function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext
   return (
     <li className="cockpit-entry" data-item-ref={e.ref}>
       <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
+        <MeetingTime hours={e.hours} />
         <span className="ref">{e.ref}</span> {e.title}
       </button>
       <span className="small muted">
@@ -420,7 +424,10 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const reports = useQuery(() => (progressShown ? call('report.list', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, progressShown], concerns);
   const editionIds = reports.error ? '' : [...editionIdsOf(reports.data ?? [])].sort().join('\n');
   const excluded = useMemo(() => editionsOutOfProgress(ctx.method.definition, ctx.items, editionIds ? editionIds.split('\n') : []), [ctx.method.definition, ctx.items, editionIds]);
-  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded), [ctx.method.definition, ctx.items, today, excluded]);
+  // « Prochaine réunion » : heures lues à part (une lecture par projet), seulement si l'encart est montré.
+  const nextMeetingShown = (!composedIds || composedIds.includes('builtin:prochaine-reunion')) && typesWithTrait(ctx.method.definition, 'meeting').length > 0;
+  const { meetings, loading: hoursLoading } = useCockpitMeetings(ctx.project.id, nextMeetingShown);
+  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded, meetings), [ctx.method.definition, ctx.items, today, excluded, meetings]);
   // Frise : retards puis actions à venir, à la même échelle de temps.
   const blockedIds = useMemo(() => new Set(cockpit.blocked.map((e) => e.id)), [cockpit]);
   const lateRows = useMemo(() => friseRows(ctx, cockpit.overdue, blockedIds), [ctx, cockpit, blockedIds]);
@@ -548,6 +555,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       <DashboardCard title="Prochaine réunion" testId="prochaine-reunion" empty={!cockpit.noMeetingType && !cockpit.nextMeeting}>
         {cockpit.noMeetingType ? (
           <p className="muted small">La méthode du projet ne prévoit pas de réunions.</p>
+        ) : cockpit.nextMeeting && hoursLoading ? (
+          <p className="muted small">{READ_LOADING}</p>
         ) : cockpit.nextMeeting ? (
           <ul className="cockpit-list">
             <EntryLine e={cockpit.nextMeeting} ctx={ctx} />
