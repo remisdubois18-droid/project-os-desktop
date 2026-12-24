@@ -2,30 +2,18 @@
  * « À faire cette semaine » de « Mon travail » (UC-15, chantier MT-SEMAINE) : éléments non terminés dont l'échéance tombe dans la
  * fenêtre de la semaine de l'écran (aujourd'hui et les six jours suivants, jours civils — la même fenêtre que « Réunions de la
  * semaine »). Un élément déjà en retard (échéance avant aujourd'hui) n'y figure pas : la borne basse est aujourd'hui.
- * Réutilise `viewCardEntries` (éléments ouverts, date utile, tri) ; seuls les types qui portent un rôle « échéance » sont retenus,
- * pour ne pas confondre une date de réunion ou de début avec une échéance.
+ * Même règle que « En retard » et « À venir » du tableau de bord (`openDue`) : seul le rôle « échéance » compte, pour ne pas confondre
+ * une date de réunion ou de début avec une échéance.
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { viewCardEntries, type CockpitEntry } from './cockpit';
-import { findType, roleDate } from './method-model';
+import { openDue, viewCardEntries, type CockpitEntry } from './cockpit';
 
-/**
- * Éléments ouverts à échéance dans `[today, weekEnd]` (inclus), triés par échéance puis référence. `viewCardEntries` donne les
- * éléments ouverts triés, mais sa date d'affichage retombe sur le début quand l'échéance manque : la fenêtre est donc lue sur le
- * seul rôle « échéance » (comme « En retard », `computeCockpit`). Pour un élément retenu, la date d'affichage EST l'échéance (le
- * rôle « échéance » passe en premier), donc l'ordre reçu reste juste.
- */
+/** Éléments ouverts à échéance dans `[today, weekEnd]` (inclus), triés par échéance puis référence. */
 export function dueThisWeek(def: MethodDefinition, items: Item[], today: string, weekEnd: string): CockpitEntry[] {
   // Définition partielle (méthode réduite, double d'essai) : aucun type, donc rien à montrer, sans planter le chargement.
-  const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due).map((t) => t.key);
-  if (typeKeys.length === 0) return [];
-  const byId = new Map(items.map((i) => [i.id, i]));
-  return viewCardEntries(def, typeKeys, items, { limit: items.length }).entries.filter((e) => {
-    const item = byId.get(e.id);
-    const due = item ? roleDate(findType(def, item.typeKey), item.fields, 'due') : null;
-    return due !== null && due >= today && due <= weekEnd;
-  });
+  const decisions = new Set((def.objectTypes ?? []).filter((t) => t.traits.includes('decision')).map((t) => t.key)); // elles ont leur propre encart
+  return (def.objectTypes ?? []).length === 0 ? [] : openDue(def, items.filter((i) => !decisions.has(i.typeKey))).filter((e) => e.date >= today && e.date <= weekEnd);
 }
 
 /**
@@ -34,7 +22,7 @@ export function dueThisWeek(def: MethodDefinition, items: Item[], today: string,
  * référence). Mêmes types que « À faire cette semaine » : ce sont les éléments de travail datés par la méthode.
  */
 export function openWithDue(def: MethodDefinition, items: Item[]): CockpitEntry[] {
-  const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due).map((t) => t.key);
+  const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due && !t.traits.includes('decision')).map((t) => t.key); // les décisions ont leur propre encart
   if (typeKeys.length === 0) return [];
   return viewCardEntries(def, typeKeys, items, { limit: items.length }).entries;
 }

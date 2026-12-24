@@ -25,6 +25,8 @@ export interface RenderCell {
   /** `null` : valeur absente (marqueur visible, signalée au compte rendu). */
   text: string | null;
   label: string;
+  /** Nombre sans sa présentation (« 12,5 » pour « 12,5 % ») : une condition du modèle l'accepte aussi. */
+  bare?: string;
 }
 
 export interface RenderModel {

@@ -99,8 +99,9 @@ describe('étape E3 : « Météo du projet »', () => {
   it('place de l’encart : celle de la disposition (premier encart de module, rang 5)', () => {
     const h = doc(base).tables.map((t) => t.heading);
     // ERG-11 (audit du 21/12) : « À vérifier » et « Propositions à valider » passent avant les modules (deux encarts de plus devant).
-    expect(h.indexOf('Météo du projet')).toBe(9);
-    expect(h[10]?.startsWith('Risques principaux')).toBe(true);
+    // Constat coherence-8 : « À venir » s'ajoute après « En retard ».
+    expect(h.indexOf('Météo du projet')).toBe(10);
+    expect(h[11]?.startsWith('Risques principaux')).toBe(true);
   });
 });
 

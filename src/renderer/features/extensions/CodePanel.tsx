@@ -90,7 +90,7 @@ export function ScopeFields({
         </FormField>
       )}
       {value.kind === 'type' && (
-        <FormField label="Type d’objet" htmlFor={`${idPrefix}-type`} hint="Clé du type (ex. action).">
+        <FormField label="Type d’élément" htmlFor={`${idPrefix}-type`} hint="Clé du type (ex. action).">
           <input id={`${idPrefix}-type`} value={value.typeKey} onChange={(e) => onChange({ ...value, typeKey: e.target.value })} />
         </FormField>
       )}

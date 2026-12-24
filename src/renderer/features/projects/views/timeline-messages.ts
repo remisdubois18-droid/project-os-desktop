@@ -28,8 +28,7 @@ export const MANY_PEOPLE_NOTE = 'Un élément qui cite plusieurs personnes appar
 const COLUMNS_REASONS: Record<ColumnsUnavailable, string> = {
   none: 'Possible avec un tableau Kanban ; ce projet n’en a pas.',
   added: 'Les tableaux ajoutés à ce projet ne servent pas à regrouper.',
-  partial: 'Le tableau Kanban de ce projet ne montre pas tous les types d’éléments de cette vue.',
-  several: 'Ce projet a plusieurs tableaux : choisissez le regroupement dans le tableau.',
+  several: 'Possible avec un seul tableau Kanban ; ce projet en a plusieurs.',
   mixed: 'Les éléments de cette vue n’ont pas un tableau commun.',
 };
 export const columnsReason = (why: ColumnsUnavailable): string => COLUMNS_REASONS[why];

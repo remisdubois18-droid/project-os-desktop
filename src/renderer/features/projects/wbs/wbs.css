@@ -56,6 +56,16 @@
   display: inline-block;
   width: 1.5em;
 }
+.wbs-tree .wbs-first {
+  white-space: nowrap;
+}
+.wbs-tree thead th {
+  vertical-align: middle;
+}
+.wbs-keys-help {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
 .wbs-number {
   font-variant-numeric: tabular-nums;
   color: var(--text-2);

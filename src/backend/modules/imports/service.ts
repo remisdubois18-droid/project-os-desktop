@@ -25,15 +25,18 @@ import type { DocumentScan, ImportBatchDetail, ImportSettings, ImportTarget } fr
 import { IMPORT_APPLY_LIMITS } from '../../../core/contracts/api/imports';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
+import { isEmptyProgress, progressOf } from '../../../core/domain/actual-progress';
+import { jsonEqual } from '../../../core/domain/canonical';
 import { newId } from '../../../core/domain/ids';
-import { schedulingOf, type TaskScheduling } from '../../../core/domain/task-constraint';
+import { schedulingOf } from '../../../core/domain/task-constraint';
 import { plural } from '../../../core/domain/text';
 import { groupDocumentVersions, normalizeLabel, reportCsv, externalMatchNote } from '../../../core/imports';
+import { liveEvent } from '../../workspace/aside-events';
 import { keepContent } from '../../workspace/keep-content';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { parseJson } from '../../util/json';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
-import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, OUTCOME_OF_STATUS, type PreparedDatabase, type RowRecord, keyOfRow, planKeysOf, referenceOf, safeFileName, withLeftoverNotice } from './service-support';
+import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, OUTCOME_OF_STATUS, type PreparedDatabase, type RowRecord, keyOfRow, planKeysOf, referenceLabel, referenceOf, safeFileName, withLeftoverNotice } from './service-support';
 import { ImportSources } from './service-sources';
 import { linksText, writeImportLinks, type ImportLinksWritten } from './links';
 
@@ -332,8 +335,10 @@ export class ImportService extends ImportSources {
   }
 
   /**
-   * Annule un lot : objets créés supprimés (suppression logique), objets mis à jour remis à leurs valeurs d'avant. Appel
-   * direct : tout ou rien, les motifs sont listés.
+   * Annule un lot : objets créés supprimés (suppression logique), objets mis à jour remis à leurs valeurs d'avant (avancement réel et dates
+   * imposées compris), liens et référence du planning créés par le lot retirés. Ce que quelqu'un a changé depuis reste : un champ empêche
+   * l'annulation (`rowBlockers`) ; un avancement, une date imposée ou un lien, qui ne changent pas la révision, gardent leur valeur d'aujourd'hui.
+   * Appel direct : tout ou rien, les motifs sont listés.
    */
   revert(id: string, reason: string): ImportBatchDetail {
     // Un seul instant pour toutes les écritures de l'annulation (REP-IMP-3, K).
@@ -347,11 +352,15 @@ export class ImportService extends ImportSources {
       if (blockers.length) throw new PosError('CONFLICT', 'Ce lot ne peut pas être annulé.', blockers.map((message) => ({ message })));
       let deleted = 0;
       let restored = 0;
-      const datesBefore: { id: string; before: TaskScheduling; after: TaskScheduling }[] = [];
-      // D-424 : liens créés par le lot, retirés d'abord (ceux déjà retirés à la main sont passés).
+      const written: { id: string; before: BeforeSnapshot }[] = [];
+      const created = new Set(rows.flatMap((r) => (r.outcome === 'created' ? [r.item_id] : [])));
+      // D-424 : liens créés par le lot, retirés d'abord. Déjà retiré à la main : passé. Changé à la main : il reste, sauf si le lot a créé un de ses bouts.
       let unlinked = 0;
       for (const linkId of parseJson<ImportLinksWritten | null>(b.links ?? 'null', null)?.createdIds ?? []) {
-        if (!this.s.db.get('SELECT 1 FROM links WHERE id = ?', linkId)) continue;
+        const link = this.s.db.get<{ from_id: string; to_id: string }>('SELECT from_id, to_id FROM links WHERE id = ?', linkId);
+        if (!link) continue;
+        const changed = this.s.db.get(`SELECT 1 FROM events WHERE entity_id = ? AND action = 'updated' AND ${liveEvent(this.s.db, 'events')} LIMIT 1`, linkId) !== undefined;
+        if (changed && !created.has(link.from_id) && !created.has(link.to_id)) continue;
         this.s.links.delete(linkId);
         unlinked++;
       }
@@ -371,14 +380,23 @@ export class ImportService extends ImportSources {
             ...(Object.keys(before.fields).length ? { fields: before.fields } : {}),
             ...(before.phase !== current.phase ? { phase: before.phase } : {}),
           });
-          if (before.scheduling) datesBefore.push({ id: current.id, ...before.scheduling });
+          written.push({ id: current.id, before });
           restored++;
         }
       }
-      // D-559 : dates imposées d'avant, une fois les sous-tâches créées par le lot retirées ; changées à la main depuis, elles restent.
-      for (const d of datesBefore) {
-        if (JSON.stringify(schedulingOf(this.s.items.get(d.id))) === JSON.stringify(d.after)) this.s.items.setScheduling({ id: d.id, ...d.before, correlationId: id });
+      // Avancement réel et dates imposées (D-559) d'avant, une fois les sous-tâches créées par le lot retirées, de la dernière ligne à la première (deux
+      // lignes peuvent viser le même élément). Devenu parent depuis, un élément les calcule depuis ses sous-éléments : le noyau les refuserait.
+      for (const { id: itemId, before } of written.reverse()) {
+        const { scheduling, progress } = before;
+        if (!scheduling && !progress) continue;
+        const now = this.s.items.get(itemId);
+        const parent = this.s.db.get('SELECT 1 FROM items WHERE parent_id = ? AND deleted_at IS NULL LIMIT 1', itemId) !== undefined;
+        const constraintRefused = parent && !!scheduling?.before.constraint && !jsonEqual(scheduling.before.constraint, scheduling.after.constraint);
+        const progressRefused = parent && !!progress && !isEmptyProgress(progress.before);
+        if (scheduling && !constraintRefused && jsonEqual(schedulingOf(now), scheduling.after)) this.s.items.setScheduling({ id: itemId, ...scheduling.before, correlationId: id });
+        if (progress && !progressRefused && jsonEqual(progressOf(now), progress.after)) this.s.items.setProgress({ id: itemId, ...progress.before, correlationId: id });
       }
+      const reference = this.s.baselines.removeImported({ projectId: b.project_id, label: referenceLabel(b.file_name), capturedAt: b.created_at });
       this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, reason.trim(), id);
       this.s.record({
         projectId: b.project_id,
@@ -389,7 +407,7 @@ export class ImportService extends ImportSources {
           ref: 'Import',
           title: b.file_name,
           summary:
-            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')}${unlinked ? `, ${plural(unlinked, 'lien retiré', 'liens retirés')}` : ''} — motif : « ${reason.trim()} »`,
+            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')}${unlinked ? `, ${plural(unlinked, 'lien retiré', 'liens retirés')}` : ''}${reference ? `, référence n° ${reference.number} « ${reference.label} » retirée` : ''} — motif : « ${reason.trim()} »`,
           reason: reason.trim(),
         },
         correlationId: id,

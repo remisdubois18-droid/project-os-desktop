@@ -4,9 +4,10 @@
  *
  * Mois : le **jour d'ancrage** (1 à 31) est gardé, jamais dérivé du résultat précédent : le 31 janvier + 1 mois donne le 28 ou le 29 février,
  * puis le 31 mars. Une année suit la même règle (29 février). Jours et semaines : addition de jours entiers. Normaliser une règle deux fois donne la même règle (idempotence).
- * Ce fichier n'importe que le noyau (`dates`).
+ * Ce fichier n'importe que le noyau.
  */
 import { addDays, dayNumber, fromDayNumber, isIsoDate } from './dates';
+import { redateScheduling, type TaskScheduling } from './task-constraint';
 import { addWorkdays, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
 /**
@@ -223,6 +224,9 @@ export function advanceDates(rule: RepeatRule, due: string | null, start: string
   const gap = start !== null && isIsoDate(start) ? dayNumber(due) - dayNumber(start) : null;
   return { due: next, start: gap === null ? null : fromDayNumber(dayNumber(next) - gap), skipped };
 }
+
+/** Contrainte de date et date limite (D-555) de l'occurrence suivante : même écart avec l'échéance, en jours du calendrier, comme le début. */
+export const advanceScheduling = (s: TaskScheduling, due: string, next: string): TaskScheduling => redateScheduling(s, (iso) => addDays(iso, dayNumber(next) - dayNumber(due)));
 
 /** Jour du mois d'une date valide (1 à 31), ou `null`. */
 export const dayOfMonth = (iso: string | null): number | null => (iso !== null && isIsoDate(iso) ? Number(iso.slice(8, 10)) : null);

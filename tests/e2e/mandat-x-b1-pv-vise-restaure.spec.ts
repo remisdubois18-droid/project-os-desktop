@@ -55,7 +55,7 @@ async function openPv(page: Page, ref: string) {
 async function expectPvVise(page: Page, ref: string) {
   const doc = await openPv(page, ref);
   await expect(doc.locator('.documents-header')).toContainText('Version 2');
-  await doc.getByTestId('document-native').click();
+  await doc.getByRole('button', { name: 'Lire la version 2 dans Project OS' }).click();
   const editor = page.getByTestId('native-editor');
   await expect(editor.getByTestId('native-read')).toContainText('Décision : réception prononcée sans réserve');
   await page.keyboard.press('Escape');
@@ -119,7 +119,7 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       await openForm.getByTestId('visa-open-add').click();
       await openForm.getByTestId('visa-open-submit').click();
       await expect(visas.getByTestId('visa-notice')).toHaveText('Circuit de visa ouvert.');
-      await visas.getByRole('button', { name: 'Inscrire le visa reçu de Marie Martin' }).click();
+      await visas.getByRole('button', { name: 'Inscrire le visa reçu : Marie Martin' }).click();
       const visaForm = visas.getByTestId('visa-form');
       await visaForm.getByTestId('visa-verdict-favorable').check();
       await visaForm.getByLabel('Source du visa reçu').fill('courriel du 3 décembre');

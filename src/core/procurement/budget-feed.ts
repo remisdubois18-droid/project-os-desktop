@@ -79,7 +79,7 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     const parts = [
       `Commandé selon les pièces : ${plural(orders.length, 'commande non annulée liée', 'commandes non annulées liées')}`,
       `facturé selon les pièces : ${formatMoney(actual)} ${currency} (${plural(invoices.length, 'facture non annulée liée', 'factures non annulées liées')}), dont payé : ${paidText}`,
-      `champ lu : « ${[...e.labels].join(' / ')} »`,
+      `d’après ${[...e.labels].map((x) => `« ${x} »`).join(' et ')} des pièces`,
     ];
     if (e.empty) parts.push(`${plural(e.empty, 'pièce sans montant comptée', 'pièces sans montant comptées')} pour 0`);
     return { lineId, committed, actual, paid, paidUnknownCount: e.unknown, sources, explanation: `${parts.join(' ; ')}. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.` };

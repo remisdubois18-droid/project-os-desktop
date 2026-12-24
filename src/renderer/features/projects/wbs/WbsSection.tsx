@@ -11,16 +11,19 @@ import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { itemWritable } from '../../../../core/domain/project-writable';
 import { judgeParentMove } from '../../../../core/domain/wbs-tree';
 import { call, toApiError, withBatch } from '../../../api/client';
+import { undoNotSavedSentence } from '../../../api/atomic';
 import { useQuery } from '../../../api/hooks';
+import { refusalText } from '../../../api/refusal';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
 import { createDeletedItemsLoader } from '../deleted-items';
-import { ADD_CHILD, ADD_CHILD_LABEL, ADD_CHILD_TITLE, CHILDREN_LABEL, CHILDREN_NONE, deleteChildrenText, movedText, PARENT_LABEL, PARENT_NONE, SECTION_TITLE, UNDO } from './wbs-messages';
+import { ADD_CHILD, ADD_CHILD_LABEL, ADD_CHILD_TITLE, addedText, CHILDREN_LABEL, CHILDREN_NONE, deleteChildrenText, movedText, PARENT_LABEL, PARENT_GONE, PARENT_NONE, removedText, SECTION_TITLE, UNDO } from './wbs-messages';
 import { ancestorsIn, subtreeHeightIn, wbsIndex } from './wbs-model';
 import { undoParentMove, type ParentMove } from './wbs-undo';
+import { addChildren, NOTHING_ADDED, titlesPaste, undoAdded } from '../tasks/add-titles';
 import { TaskLine } from '../tasks/TaskLine';
 import { isChecked } from '../tasks/task-gestures';
-import { useTaskGestures } from '../tasks/use-task-gestures';
+import { skippedLine, useTaskGestures } from '../tasks/use-task-gestures';
 import { ProgressBar } from '../../../components/progress-bar';
 import './wbs.css';
 
@@ -55,6 +58,12 @@ export function deletedReloadKey(items: readonly Item[]): string {
     .join(' ');
 }
 
+/** Ce qui vient d'être fait dans la section, et de quoi le défaire. */
+export interface WbsLive {
+  text: string;
+  undo?: { move: ParentMove } | { added: Item[] };
+}
+
 export interface WbsSectionViewProps {
   item: Item;
   def: MethodDefinition;
@@ -64,22 +73,15 @@ export interface WbsSectionViewProps {
   /** Projet modifiable : choix du parent et ajout d'un sous-élément. */
   writable: boolean;
   busy: boolean;
-  live: { text: string; move: ParentMove | null } | null;
+  live: WbsLive | null;
   onParent(parentId: string | null): void;
   /** Rend vrai quand c'est créé : le champ se vide pour le suivant. */
-  onAdd(titles: string[]): Promise<boolean>;
+  onAdd(titles: readonly string[]): Promise<boolean>;
+  /** Collage refusé en entier : la raison. */
+  onRefuse(why: string): void;
   onOpen(id: string): void;
   onCheck(item: Item, done: boolean): void;
-  onUndo(m: ParentMove): void;
-}
-
-/** Une ligne collée, un sous-élément : puces et numéros retirés, lignes vides ignorées. Au plus 50 à la fois. */
-export function pastedTitles(text: string): string[] {
-  return text
-    .split(/\r?\n/)
-    .map((l) => l.replace(/^\s*(?:[-*•–]|\d+[.)]|\[[ xX]?\])\s+/, '').trim().slice(0, 500))
-    .filter(Boolean)
-    .slice(0, 50);
+  onUndo(undo: NonNullable<WbsLive['undo']>): Promise<void>;
 }
 
 /** Rendu sans état de la section (essais et fiche). */
@@ -87,15 +89,17 @@ export function WbsSectionView(p: WbsSectionViewProps) {
   const [title, setTitle] = useState('');
   const children = p.items.filter((i) => i.parentId === p.item.id && !i.deletedAt).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   const parent = p.item.parentId ? p.items.find((i) => i.id === p.item.parentId) : undefined;
+  const gone = p.item.parentId ? p.deleted?.find((i) => i.id === p.item.parentId) : undefined;
   const choices = useMemo(() => (p.writable ? parentChoices(p.item, p.items, p.deleted) : []), [p.writable, p.item, p.items, p.deleted]);
   // « Annulé » ne compte ni comme fait, ni comme à faire.
   const counted = children.filter((c) => stateCategory(p.def, c.typeKey, c.state) !== 'cancelled');
   const done = counted.filter((c) => isChecked(p.def, c)).length;
   const input = useRef<HTMLInputElement>(null);
-  const add = (titles: string[]) =>
+  const focusInput = () => void window.setTimeout(() => input.current?.focus(), 0);
+  const add = (titles: readonly string[]) =>
     void p.onAdd(titles).then((ok) => {
       if (ok) setTitle('');
-      window.setTimeout(() => input.current?.focus(), 0);
+      focusInput();
     });
   const selectId = `wbs-parent-${p.item.id}`;
   const addId = `wbs-add-${p.item.id}`;
@@ -107,10 +111,8 @@ export function WbsSectionView(p: WbsSectionViewProps) {
           <label htmlFor={selectId}>{PARENT_LABEL} </label>
           <select id={selectId} value={p.item.parentId ?? ''} disabled={p.busy} onChange={(e) => p.onParent(e.target.value === '' ? null : e.target.value)} data-testid="wbs-parent">
             <option value="">{PARENT_NONE}</option>
-            {parent && !choices.some((c) => c.id === parent.id) && (
-              <option value={parent.id}>
-                {parent.ref} « {parent.title} »
-              </option>
+            {p.item.parentId && !choices.some((c) => c.id === p.item.parentId) && (
+              <option value={p.item.parentId}>{parent ? `${parent.ref} « ${parent.title} »` : gone ? `${PARENT_GONE} : ${gone.ref} « ${gone.title} »` : PARENT_GONE}</option>
             )}
             {choices.map((c) => (
               <option key={c.id} value={c.id}>
@@ -121,7 +123,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
         </p>
       ) : (
         <p className="small" data-testid="wbs-parent-text">
-          {PARENT_LABEL} : {parent ? `${parent.ref} « ${parent.title} »` : p.item.parentId ? 'supprimé' : PARENT_NONE}
+          {PARENT_LABEL} : {parent ? `${parent.ref} « ${parent.title} »` : p.item.parentId ? PARENT_GONE : PARENT_NONE}
         </p>
       )}
       <p className="small task-lines-head">
@@ -161,10 +163,13 @@ export function WbsSectionView(p: WbsSectionViewProps) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onPaste={(e) => {
-              const lines = pastedTitles(e.clipboardData.getData('text'));
-              if (lines.length < 2 || title.trim()) return;
+              const read = titlesPaste(e);
+              if (!read) return;
               e.preventDefault();
-              add(lines);
+              // Le navigateur envoie encore le collage à un champ désactivé qui avait le curseur : un second collage créerait tout en double.
+              if (p.busy) p.onRefuse('Un ajout est en cours : collez de nouveau dans un instant.');
+              else if ('why' in read) p.onRefuse(read.why);
+              else add(read.lines);
             }}
             disabled={p.busy}
             data-testid="wbs-add-title"
@@ -176,8 +181,8 @@ export function WbsSectionView(p: WbsSectionViewProps) {
       )}
       <div className="wbs-live small" role="status" aria-live="polite" data-testid="wbs-section-live">
         {p.live && <span>{p.live.text}</span>}
-        {p.live?.move && (
-          <Button size="sm" variant="ghost" onClick={() => p.onUndo(p.live!.move!)}>
+        {p.live?.undo && (
+          <Button size="sm" variant="ghost" disabled={p.busy} onClick={() => void p.onUndo(p.live!.undo!).then(focusInput)}>
             {UNDO}
           </Button>
         )}
@@ -203,7 +208,7 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
   );
   const gestures = useTaskGestures(projectId, def);
   const [busy, setBusy] = useState(false);
-  const [live, setLive] = useState<{ text: string; move: ParentMove | null } | null>(null);
+  const [live, setLive] = useState<WbsLive | null>(null);
   if (!findType(def, item.typeKey) || item.copy) return null;
   const all = items.some((i) => i.id === item.id) ? items : [...items, item];
   const refOf = (id: string | null) => (id ? all.find((i) => i.id === id)?.ref ?? null : null);
@@ -212,34 +217,42 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
     const before = item.parentId ?? null;
     try {
       await call('items.setParent', { id: item.id, parentId });
-      setLive({ text: movedText(item.ref, refOf(parentId)), move: { itemId: item.id, ref: item.ref, before, after: parentId } });
+      setLive({ text: movedText(item.ref, refOf(parentId)), undo: { move: { itemId: item.id, ref: item.ref, before, after: parentId } } });
     } catch (e) {
-      setLive({ text: toApiError(e).message, move: null });
+      setLive({ text: toApiError(e).message });
     } finally {
       setBusy(false);
     }
   };
-  const onAdd = async (titles: string[]): Promise<boolean> => {
+  const onRefuse = (why: string) => setLive({ text: `${NOTHING_ADDED}. ${why}` });
+  const onAdd = async (titles: readonly string[]): Promise<boolean> => {
     setBusy(true);
     try {
-      // Même étape que son parent : le découpage d'une tâche ne la fait pas changer d'étape.
-      const made = await withBatch(async (inBatch) => {
-        const out: Item[] = [];
-        for (const title of titles) out.push(await inBatch('items.create', { projectId, typeKey: item.typeKey, title, parentId: item.id, phase: item.phase ?? null }));
-        return out;
-      });
-      setLive({ text: made.length === 1 ? `${made[0]!.ref} créé sous ${item.ref}.` : `${made.length} sous-éléments créés sous ${item.ref}.`, move: null });
+      const added = await addChildren(withBatch, item, titles);
+      setLive({ text: addedText(added.map((i) => i.ref), item.ref), undo: { added } });
       return true;
     } catch (e) {
-      setLive({ text: toApiError(e).message, move: null });
+      onRefuse(refusalText(toApiError(e)));
       return false;
     } finally {
       setBusy(false);
     }
   };
-  const onUndo = async (m: ParentMove) => {
-    const out = await undoParentMove(m, { get: (id) => call('items.get', { id }), setParent: (id, parentId) => call('items.setParent', { id, parentId }) });
-    setLive({ text: out.text, move: null });
+  const onUndo = async (undo: NonNullable<WbsLive['undo']>) => {
+    setBusy(true);
+    try {
+      if ('move' in undo) {
+        const out = await undoParentMove(undo.move, { get: (id) => call('items.get', { id }), setParent: (id, parentId) => call('items.setParent', { id, parentId }) });
+        setLive({ text: out.text });
+      } else {
+        const { removed, skipped } = await undoAdded(withBatch, undo.added);
+        setLive({ text: [removedText(removed), skippedLine(skipped)].filter(Boolean).join(' ') });
+      }
+    } catch (e) {
+      setLive({ text: undoNotSavedSentence(toApiError(e).message), undo });
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <>
@@ -253,9 +266,10 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
       live={live}
       onParent={(id) => void onParent(id)}
       onAdd={onAdd}
+      onRefuse={onRefuse}
       onCheck={(i, d) => void gestures.check([i], d)}
       onOpen={(id) => onOpenItem?.(id)}
-      onUndo={(m) => void onUndo(m)}
+      onUndo={onUndo}
     />
     {gestures.dialog}
     </>

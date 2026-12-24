@@ -82,6 +82,12 @@ export function BatchReport({ batch }: { batch: ImportBatchDetail }) {
           {plural(externalMatchCount(batch), 'ligne retrouvée', 'lignes retrouvées')} par le numéro de ticket de l’outil d’origine (titre modifié ou non).
         </p>
       )}
+      {batch.fileSha256 && (
+        <details className="small muted">
+          <summary>Détails techniques</summary>
+          Empreinte SHA-256 du fichier : <code>{batch.fileSha256.slice(0, 16)}…</code>
+        </details>
+      )}
       <div className="imports-actions">
         <Button onClick={() => void exportReport()}>Exporter le compte rendu…</Button>
       </div>
@@ -116,7 +122,6 @@ export function BatchEntry({ batch, writable }: { batch: ImportBatch; writable: 
               <Badge tone="muted">Annulé</Badge> le {formatDateTime(batch.revertedAt)} par {batch.revertedBy} — motif : « {batch.revertReason} »
             </div>
           )}
-          {batch.fileSha256 && <div className="small muted">Empreinte SHA-256 : {batch.fileSha256.slice(0, 16)}…</div>}
         </div>
         <div className="imports-batch-actions">
           <Button size="sm" onClick={() => void toggle()} aria-expanded={open}>
@@ -156,6 +161,35 @@ export function BatchEntry({ batch, writable }: { batch: ImportBatch; writable: 
   );
 }
 
+/** Ce que fait l'annulation d'un lot (`ImportService.revert`), une phrase simple à la fois. */
+export function revertText(batch: ImportBatch): string[] {
+  const { created, updated } = batch.counts;
+  const documents = batch.kind === 'documents';
+  const kept = batch.revertible.kept ?? [];
+  const out: string[] = [];
+  if (created > 0) {
+    const removed = documents
+      ? plural(created, 'document créé par ce lot sera supprimé avec ses versions', 'documents créés par ce lot seront supprimés avec leurs versions')
+      : plural(created, 'élément créé par ce lot sera supprimé', 'éléments créés par ce lot seront supprimés');
+    out.push(`${removed}. La rubrique « Éléments supprimés » de la Fiche projet permet de tout restaurer.`);
+  }
+  if (!documents) {
+    if (updated > 0) {
+      out.push(
+        kept.length > 0
+          ? `${plural(updated, 'élément mis à jour retrouvera ses autres valeurs d’avant l’import', 'éléments mis à jour retrouveront leurs autres valeurs d’avant l’import')}.`
+          : `${plural(updated, 'élément mis à jour retrouvera ses valeurs d’avant l’import', 'éléments mis à jour retrouveront leurs valeurs d’avant l’import')}, avancement et dates imposées compris.`,
+      );
+    }
+    out.push(
+      'Les liens entre tâches et la référence de planning créés par ce lot, s’il y en a, seront retirés.',
+      'Un avancement, une date imposée ou un lien que quelqu’un a changé depuis l’import reste tel quel.',
+      ...kept,
+    );
+  }
+  return [...out, 'L’annulation est tracée dans l’historique.'];
+}
+
 function RevertDialog({ batch, onClose, onDone }: { batch: ImportBatch; onClose: () => void; onDone: (d: ImportBatchDetail) => void }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
@@ -187,18 +221,9 @@ function RevertDialog({ batch, onClose, onDone }: { batch: ImportBatch; onClose:
         </>
       }
     >
-      {batch.kind === 'documents' ? (
-        <p>
-          {plural(batch.counts.created, 'document créé par ce lot sera supprimé avec ses versions', 'documents créés par ce lot seront supprimés avec leurs versions')} (suppression logique : ils
-          passent dans l’onglet Éléments supprimés, la trace reste dans l’historique). L’annulation est tracée dans l’historique.
-        </p>
-      ) : (
-        <p>
-          {plural(batch.counts.created, 'élément créé par ce lot sera supprimé', 'éléments créés par ce lot seront supprimés')} (suppression logique : la trace reste dans l’historique) ;{' '}
-          {plural(batch.counts.updated, 'élément mis à jour retrouvera ses valeurs d’avant l’import', 'éléments mis à jour retrouveront leurs valeurs d’avant l’import')}. L’annulation est
-          tracée dans l’historique.
-        </p>
-      )}
+      {revertText(batch).map((text) => (
+        <p key={text}>{text}</p>
+      ))}
       <ErrorBanner error={error} />
       <FormField label="Motif de l’annulation" htmlFor="imports-revert-reason" required>
         <textarea id="imports-revert-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={2000} />

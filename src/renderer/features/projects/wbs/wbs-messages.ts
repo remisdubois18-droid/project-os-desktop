@@ -1,4 +1,6 @@
 /** Textes de l'arbre du découpage (BAO-2, D-259) : un seul endroit, en français. */
+import { plural } from '../../../components/text';
+
 export const SWITCH_LABEL = 'Affichage de la liste';
 export const SWITCH_LIST = 'Liste';
 export const SWITCH_TREE = 'Arbre';
@@ -17,6 +19,8 @@ export const UNDO = 'Annuler';
 export const SECTION_TITLE = 'Découpage';
 export const PARENT_LABEL = 'Parent';
 export const PARENT_NONE = '(aucun : à la racine)';
+/** Le lien est gardé tant que le parent peut être restauré. */
+export const PARENT_GONE = 'parent supprimé';
 export const CHILDREN_LABEL = 'Sous-éléments';
 export const CHILDREN_NONE = 'Aucun sous-élément.';
 export const ADD_CHILD = 'Ajouter un sous-élément';
@@ -27,13 +31,16 @@ export const ADD_CHILD_TITLE = 'Titre du sous-élément';
 
 export const DETACHED_TEXT: Readonly<Record<string, string>> = {
   cycle: 'boucle reçue : rangé à la racine',
-  parent_deleted: 'parent supprimé',
+  parent_deleted: PARENT_GONE,
   parent_missing: 'parent introuvable',
   parent_outside: 'parent hors de cette vue',
 };
 
 export const movedText = (ref: string, parentRef: string | null): string =>
   parentRef ? `${ref} est maintenant sous ${parentRef}.` : `${ref} est maintenant à la racine.`;
+export const addedText = (refs: readonly string[], parentRef: string): string => (refs.length === 1 ? `${refs[0]} créé sous ${parentRef}.` : `${refs.length} sous-éléments créés sous ${parentRef}.`);
+/** Après « Annuler » d'un ajout. */
+export const removedText = (n: number): string => (n === 0 ? 'Rien n’a été annulé.' : `C’est annulé : ${plural(n, 'sous-élément mis', 'sous-éléments mis')} à la corbeille.`);
 export const undoneText = (ref: string): string => `Annulé : ${ref} est revenu à sa place.`;
 export const undoRefusedText = (ref: string, why: string): string => `Impossible d’annuler pour ${ref} : ${why}`;
 export const indentImpossible = 'Aucune ligne de même niveau au-dessus : impossible d’abaisser.';

@@ -56,7 +56,7 @@ export class CommentService {
 
   private row(id: string): Row {
     const row = this.s.db.get<Row>('SELECT * FROM card_comments WHERE id = ?', id);
-    if (!row) throw new PosError('NOT_FOUND', 'Ce commentaire n’existe plus : rouvrez la carte et recommencez.', { id });
+    if (!row) throw new PosError('NOT_FOUND', 'Ce commentaire n’existe plus : rouvrez la fiche et recommencez.', { id });
     return row;
   }
 

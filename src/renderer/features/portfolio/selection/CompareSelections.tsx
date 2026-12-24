@@ -1,7 +1,7 @@
 /** Essais côte à côte (D-576) : les résultats d'abord, puis qui est retenu dans chacun. Une ligne où les essais diffèrent est marquée. */
 import type { PortfolioSelection, SelectionCandidate } from '../../../../core/contracts/api/portfolio-selection';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
-import { scoreShare, selectionKey, solveSelection } from '../../../../core/portfolio/selection';
+import { lacking, scoreShare, selectionKey, solveSelection } from '../../../../core/portfolio/selection';
 import { Sign } from '../../../components/icons';
 
 export function CompareSelections({ selections, candidates }: { selections: readonly PortfolioSelection[]; candidates: readonly SelectionCandidate[] }) {
@@ -11,8 +11,8 @@ export function CompareSelections({ selections, candidates }: { selections: read
   });
   const measures: { label: string; cell: (r: (typeof results)[number]) => string }[] = [
     { label: 'Budget', cell: ({ s }) => (s.budget === null ? 'Sans limite' : `${formatMoney(s.budget)} ${s.currency}`) },
-    { label: 'Coût retenu', cell: ({ s, outcome: o }) => `${formatMoney(o.cost)} ${s.currency}${o.overBudget ? ' (dépassé)' : ''}` },
-    { label: 'Jours', cell: ({ s, outcome: o }) => `${formatAmount(o.loadDays)} j${s.loadDays === null ? '' : ` sur ${formatAmount(s.loadDays)}`}${o.overLoad ? ' (dépassé)' : ''}` },
+    { label: 'Coût retenu', cell: ({ s, outcome: o }) => `${formatMoney(o.cost)} ${s.currency}${lacking(o.keptWithoutCost, 'coût')}${o.overBudget ? ' (dépassé)' : ''}` },
+    { label: 'Jours', cell: ({ s, outcome: o }) => `${formatAmount(o.loadDays)} j${s.loadDays === null ? '' : lacking(o.keptWithoutLoad, 'charge')}${s.loadDays === null ? '' : ` sur ${formatAmount(s.loadDays)}`}${o.overLoad ? ' (dépassé)' : ''}` },
     { label: 'Retenus', cell: ({ outcome: o }) => `${o.kept} sur ${o.rows.length}` },
     {
       label: 'Part du score total',

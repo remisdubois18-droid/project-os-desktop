@@ -75,8 +75,8 @@ test('retrouver les visas attendus, faire viser la version suivante', async () =
   await shot(page, 'd610-ouvrir');
   await panel.getByRole('button', { name: 'Ouvrir le circuit' }).click();
   await expect(panel).toContainText('Alix : visa attendu');
-  await expect(panel).toContainText('Sacha : après le visa de Alix');
-  await expect(panel.getByRole('button', { name: /^Inscrire le visa reçu de/ })).toHaveCount(1);
+  await expect(panel).toContainText('Sacha : visa attendu après Alix');
+  await expect(panel.getByRole('button', { name: /^Inscrire le visa reçu : / })).toHaveCount(1);
   await shot(page, 'd610-tour');
   await app.close();
 });

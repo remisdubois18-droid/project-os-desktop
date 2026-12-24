@@ -62,7 +62,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../.
 import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
 import { isPresentationName } from '../../components/viewer/viewer-text';
 import { typesWithTrait } from '../../../core/domain/method-model';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import type { ProjectContext } from '../types';
 import { concernsReports, REPORT_SECTIONS, reportsWritable } from './data';
 import { DiffuseDialog } from './DiffuseDialog';
@@ -643,7 +643,7 @@ function DeckChoices({ projectId, draft, update, onClose }: { projectId: string;
   return (
     <div className="card report-deck-choices" data-testid="report-deck-choices" role="group" aria-label="Notes et images du diaporama">
       <h3>Notes et images du diaporama</h3>
-      <p className="small muted">Facultatif. Ces choix sont gardés avec le point (à la fermeture de ce panneau) ; ils servent à « Exporter le diaporama » et au diaporama de « Diffuser… » de ce point. Sans choix, le diaporama reste celui d’avant.</p>
+      <p className="small muted">Facultatif. Ces choix sont gardés avec le point (à la fermeture de ce panneau) ; ils servent à « Exporter le diaporama » et au diaporama de « Diffuser… » de ce point. Sans choix, le diaporama n’a ni notes ni images.</p>
       <fieldset>
         <legend>Notes de l’orateur</legend>
         <p className="small muted">Les notes voyagent avec le fichier diffusé ; elles ne sont pas montrées sur les diapositives.</p>
@@ -749,17 +749,17 @@ function DeckChoices({ projectId, draft, update, onClose }: { projectId: string;
   );
 }
 
-/**
- * Tranche b3-editeur : choix d'un point diffusé en diaporama, montrés en lecture seule (ceux de la diffusion). Le diaporama diffusé se
- * corrige dans « Documents », « Modifier dans Project OS ».
- */
-function FrozenDeckChoices({ draft, onClose }: { draft: DeckDraft; onClose(): void }) {
+/** Phrase d'un point diffusé en diaporama : ses choix sont ceux de la diffusion ; le diaporama diffusé se corrige dans « Documents ». */
+const DIFFUSED_DECK_NOTE = 'Ce point a été diffusé en diaporama : voici les choix de cette diffusion ; ils ne changent plus. Pour corriger le diaporama diffusé (ordre des diapositives, notes, texte), ouvrez-le dans « Documents », « Modifier dans Project OS ».';
+
+/** Choix du diaporama montrés en lecture seule, avec la raison (`note`) : point déjà diffusé en diaporama (tranche b3-editeur), ou projet qui ne se modifie pas. */
+function FrozenDeckChoices({ draft, note, onClose }: { draft: DeckDraft; note: string; onClose(): void }) {
   const notes = REPORT_DECK_SLIDE_KEYS.filter((k) => draft.notes[k]?.trim());
   return (
     <div className="card report-deck-choices" data-testid="report-deck-choices" data-deck-frozen="" role="group" aria-label="Notes et images du diaporama">
       <h3>Notes et images du diaporama</h3>
       <p className="small" role="note">
-        Ce point a été diffusé en diaporama : voici les choix de cette diffusion ; ils ne changent plus. Pour corriger le diaporama diffusé (ordre des diapositives, notes, texte), ouvrez-le dans « Documents », « Modifier dans Project OS ».
+        {note}
       </p>
       {notes.length === 0 ? (
         <p className="muted small">Aucune note de l’orateur.</p>
@@ -1052,8 +1052,8 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     )}
                   </div>
                   {deckOpen === r.id &&
-                    (frozenDecks[r.id] ? (
-                      <FrozenDeckChoices draft={decks[r.id] ?? EMPTY_DECK} onClose={() => setDeckOpen(null)} />
+                    (frozenDecks[r.id] || !writable ? (
+                      <FrozenDeckChoices draft={decks[r.id] ?? EMPTY_DECK} note={frozenDecks[r.id] ? DIFFUSED_DECK_NOTE : `${projectReadOnlyReason(ctx.project, 'pilotage') ?? ''} Voici les choix gardés avec ce point.`.trim()} onClose={() => setDeckOpen(null)} />
                     ) : (
                       <DeckChoices projectId={projectId} draft={decks[r.id] ?? EMPTY_DECK} update={(change) => setDecks((prev) => ({ ...prev, [r.id]: change(prev[r.id] ?? EMPTY_DECK) }))} onClose={() => void toggleDeck(r)} />
                     ))}

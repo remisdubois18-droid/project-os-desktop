@@ -72,7 +72,7 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
   await choisirFichier(dialog, list, 'open');
   const plan = dialog.locator('[data-merge-plan]');
   await expect(plan).toContainText('20 lignes lues dans « destinataires.xlsx » (feuille « Destinataires »), pour le modèle « Courrier » v1.');
-  await expect(plan.locator('[data-merge-matches]')).toContainText('Colonne « Code postal » → emplacement {{Code_postal}}');
+  await expect(plan.locator('[data-merge-matches]')).toContainText('Colonne « Code postal » → champ à remplir {{Code_postal}}');
   await expect(plan.locator('[data-merge-ignored]')).toContainText('Téléphone');
   await expect(dialog.getByLabel('Titre de chaque document')).toHaveValue('0');
   await shot(page, 'd345-01-liste-lue');

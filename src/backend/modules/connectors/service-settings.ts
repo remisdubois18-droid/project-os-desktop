@@ -24,6 +24,7 @@ import { keyTokenPartsProblem, packKeyToken } from '../../../core/connectors/key
 import { packSessionKey, sessionKeyPartsProblem } from '../../../core/connectors/session-key';
 import type { OAuthBrowser } from './oauth-browser';
 import { twoWayAgendaAt } from './agenda/places';
+import { ofTrashedProject } from './trashed';
 import { remoteProbe, remoteProblems } from './remote';
 import { DEFAULT_SHEET_NAME, EXCHANGE_FORMAT_MESSAGE, exchangeFormat, readExchange } from './files';
 import { plural } from '../../../core/domain/text';
@@ -222,7 +223,8 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       if (remote.kind === 'caldav' && kind !== 'calendar') issues.push('Une connexion CalDAV porte un agenda, pas un tableur d’échange.');
       if (remote.kind === 'caldav' && !connectorActivatable('caldav')) issues.push('Le connecteur CalDAV n’est pas encore testé : il ne peut pas être utilisé.');
       // D-586 : un agenda sortant retire les événements qu'il ne connaît pas ; il ne partage pas un agenda relié dans les deux sens.
-      if (remote.kind === 'caldav' && twoWayAgendaAt(this.s.db, remote.url)) issues.push('Cet agenda est déjà relié dans les deux sens : retirez d’abord cette liaison, ou choisissez un autre agenda.');
+      const held = remote.kind === 'caldav' ? twoWayAgendaAt(this.s.db, remote.url) : null;
+      if (held) issues.push(`Cet agenda est déjà relié dans les deux sens par la liaison « ${held.label} »${ofTrashedProject(this.s, held.project_id)} : retirez-la d’abord, ou choisissez un autre agenda.`);
       if (!source && kind === 'spreadsheet' && 'spreadsheet' in cfg && exchangeFormat(filePath) === 'xlsx' && !cfg.spreadsheet.sheet) {
         issues.push('Classeur distant : nommez la feuille synchronisée (elle ne peut pas être lue avant la première analyse).');
       }
@@ -245,7 +247,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     if (kind === 'calendar' && remote?.kind !== 'caldav' && ext !== '.ics') issues.push('L’agenda est un fichier iCalendar (extension .ics).');
     if (!remote && !kept && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’Espace de travail (celui-ci est géré par Project OS).');
     const same = this.s.db
-      .all<{ id: string; label: string; file_path: string; transport: string; remote: string | null }>('SELECT id, label, file_path, transport, remote FROM connector_connections WHERE archived_at IS NULL')
+      .all<{ id: string; project_id: string; label: string; file_path: string; transport: string; remote: string | null }>('SELECT id, project_id, label, file_path, transport, remote FROM connector_connections WHERE archived_at IS NULL')
       // Même fichier : chacun « dans » l'autre, selon la règle commune (chemin réel, casse sous Windows) ; même adresse
       // distante. Source (CF1a) : la **même** source seulement (même adresse de base, même genre, même descripteur et mêmes valeurs).
       .find((c) => {
@@ -257,7 +259,10 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
         if (!source && !isSourceKind(other?.kind)) return true;
         return other?.kind === remote.kind && jsonEqual(other?.source ?? null, remote.source ?? null);
       });
-    if (same) issues.push(source ? `Cette source est déjà lue par la connexion « ${same.label} » : une source n’appartient qu’à une connexion.` : `Ce fichier est déjà utilisé par la connexion « ${same.label} » : un fichier n’appartient qu’à une connexion.`);
+    if (same) {
+      const by = `par la connexion « ${same.label} »${ofTrashedProject(this.s, same.project_id)}`;
+      issues.push(source ? `Cette source est déjà lue ${by} : une source n’appartient qu’à une connexion.` : `Ce fichier est déjà utilisé ${by} : un fichier n’appartient qu’à une connexion.`);
+    }
     if (kind === 'spreadsheet') {
       if (!('spreadsheet' in cfg)) issues.push('Décrivez les correspondances du tableur d’échange.');
       else {

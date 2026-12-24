@@ -107,7 +107,7 @@ describe('BAO-2 — section « Découpage »', () => {
   const items = [p, e, pe, o];
   const view = (writable: boolean, item = p) =>
     renderToStaticMarkup(
-      createElement(WbsSectionView, { item, def: simpleMethod, items, writable, busy: false, live: null, onParent: () => undefined, onAdd: async () => true, onCheck: () => undefined, onOpen: () => undefined, onUndo: () => undefined }),
+      createElement(WbsSectionView, { item, def: simpleMethod, items, writable, busy: false, live: null, onParent: () => undefined, onAdd: async () => true, onRefuse: () => undefined, onCheck: () => undefined, onOpen: () => undefined, onUndo: async () => undefined }),
     );
 
   it('choix du parent : ni lui-même, ni ses descendants', () => {

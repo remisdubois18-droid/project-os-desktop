@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { reportDefinitionSchema, type ReportDefinition, type ReportReading, type ReportWidget } from '../../src/core/contracts/api/portfolio-reports';
 import { reportPrintDocument } from '../../src/core/documents/report-print';
 import { emptyReport, REPORT_TEMPLATES } from '../../src/core/portfolio/report-templates';
-import { OTHERS_KEY, reportRows, runReport, widgetTitle, type ReportFact } from '../../src/core/portfolio/reporting';
+import { filterLabel, OTHERS_KEY, reportRows, runReport, widgetTitle, type ReportFact, type ReportLookup } from '../../src/core/portfolio/reporting';
 
 const k = (key: string, label = key) => ({ key, label });
 const item = (id: string, over: Partial<ReportFact> = {}, dims: ReportFact['dims'] = {}): ReportFact => ({
@@ -82,8 +82,9 @@ describe('ce qui est laissé de côté est dit', () => {
     expect(r.notes).toEqual(['Dates très éloignées : les années vides ne sont pas montrées.']);
   });
   it('filtre d’un cadre sans titre, filtre de page inconnu du cadre : à l’écran comme dans le fichier', () => {
-    const own = w({ filters: [{ dim: 'category', keys: ['todo', 'perdu'] }] });
-    expect(one([item('1')], own).notes).toEqual(['Seulement : À faire, Valeur absente.']);
+    const own = w({ filters: [{ dim: 'category', keys: ['todo', 'done'] }] });
+    // « Terminé » existe toujours : aucun élément n'y est, ce n'est pas une valeur absente.
+    expect(one([item('1')], own).notes).toEqual(['Seulement : À faire, Terminé.']);
     expect(one([item('1')], { ...own, title: 'Mon titre' }).notes).toEqual([]);
     const definition = { ...def(w({ kind: 'number', source: 'requests', group: null, measures: ['count'] }), w({ kind: 'table', measures: ['count', 'late'] })), includeClosed: true, filters: [{ dim: 'project' as const, keys: ['P1'] }] };
     const run = runReport([item('1', { late: 1 }, { person: k('Ana') }), item('2')], definition, []);
@@ -92,6 +93,31 @@ describe('ce qui est laissé de côté est dit', () => {
     expect(doc.subtitle).toContain('Projet : Portail ; Projets clôturés et archivés compris');
     expect(doc.tables![0]!.rows[0]![2]).toBe('Non filtré par : projet.');
     expect(doc.tables![1]!.rows.at(-1)).toEqual(['Ensemble', '2', '1']);
+  });
+});
+
+describe('valeur filtrée qui ne compte plus rien (relecture de la version 2)', () => {
+  const lookup: ReportLookup = (dim, key) => (dim === 'project' ? { label: 'Paie (clôturé)', why: 'closed' } : key === 'En pause' ? { label: key, why: null } : null);
+  it('le projet clôturé est nommé, avec la raison, sur la page et dans le cadre', () => {
+    const d = { ...def(w({ kind: 'number', group: null, title: 'Mes actions', filters: [{ dim: 'project', keys: ['P9'] }] })), filters: [{ dim: 'project' as const, keys: ['P9', 'P1'] }] };
+    const run = runReport([item('1')], d, [], lookup);
+    expect(run.filterNames).toEqual([{ dim: 'project', key: 'P9', label: 'Paie (clôturé)', why: 'closed' }]);
+    expect(['P9', 'P1'].map((key) => filterLabel(run, 'project', key))).toEqual(['Paie (clôturé)', 'Portail']);
+    expect(run.widgets[0]!.notes).toEqual(['Filtre à revoir : Paie (clôturé).']);
+  });
+  it('statut disparu dit ; statut prévu mais sans élément, statut de demande : rien à redire', () => {
+    const state = (source: 'items' | 'requests', key: string) => runReport([item('1', {}, { state: k('À faire') })], def(w({ kind: 'number', group: null, source, title: 'T', filters: [{ dim: 'state', keys: [key] }] })), [], lookup).widgets[0]!.notes;
+    expect([state('items', 'En cours'), state('items', 'En pause'), state('requests', 'rejected')]).toEqual([['Filtre à revoir : Valeur absente.'], [], []]);
+  });
+});
+
+describe('ce que la méthode ne suit pas n’est pas zéro', () => {
+  it('ni 0 bloqué, ni 0 en retard : pas de valeur, et le cadre le dit', () => {
+    const facts = [{ ...project('A', null), late: 2 }, { ...project('B', null), late: null, blocked: null }];
+    const r = one(facts, w({ source: 'projects', group: 'project', measures: ['blocked', 'late'] }));
+    expect(table(r)).toEqual([['A', 0, 2], ['B', null, null]]);
+    expect([r.totals, r.notes]).toEqual([[0, 2], ['Blocages non suivis par la méthode : 1 projet.', 'Retards non suivis par la méthode : 1 projet.']]);
+    expect(one([], w({ kind: 'number', group: null, measures: ['late'] })).totals).toEqual([0]);
   });
 });
 

@@ -154,15 +154,17 @@ test('menu d’une carte : modifier, déplacer, couverture ; colonne colorée ; 
   await expect(carte(page, 'Dessiner les pages')).toBeVisible();
   expect((await relire(2)).fields.priorite).toBe('haute');
 
-  // Une modification faite pendant la saisie est refusée, jamais effacée.
+  // Le même champ changé ailleurs pendant la saisie : la fenêtre dit sa nouvelle valeur, rien n'est effacé sans que la personne le voie.
   await menuDe(page, 'Dessiner les pages', 'edit');
   fenetre = page.getByRole('dialog');
   await fenetre.getByLabel('Titre').fill('Autre titre');
+  await fenetre.getByLabel('Échéance').fill(jour(15));
   const avant = await relire(2);
   await appelPont(page, 'items.update', { id: avant.id, rev: avant.rev, fields: { echeance: jour(12) } });
   await expect(carte(page, 'Dessiner les pages')).toContainText(String(Number(jour(12).slice(8))));
   await fenetre.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(fenetre.getByRole('alert')).toBeVisible();
+  await expect(fenetre.getByRole('alert')).toContainText('« Échéance » a changé pendant votre saisie');
+  await expect(carte(page, 'Dessiner les pages')).toBeVisible();
   expect((await relire(2)).fields.echeance).toBe(jour(12));
   await page.keyboard.press('Escape');
 
@@ -289,6 +291,42 @@ test('annuler un déplacement : bouton de l’annonce, puis Ctrl + Z ; une carte
   await page.keyboard.press('Control+z');
   await expect(page.locator('.toast', { hasText: 'rien n’est annulé' })).toBeVisible();
   await expect(dansColonne('Terminée')).toBeVisible();
+
+  // Colonnes par priorité : l'annonce cite le groupe où la carte revient, pas une colonne absente de l'écran.
+  const fenetre = await affichage(page);
+  await fenetre.getByTestId('kanban-display-columns').selectOption({ label: 'Priorité' });
+  await fenetre.getByRole('button', { name: 'Fermer' }).last().click();
+  const autre = 'Reprendre l’annuaire';
+  await carte(page, autre).dragTo(carte(page, 'Planifier la communication'));
+  await expect.poll(async () => (await relire(4)).fields.priorite).toBe('basse');
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await relire(4)).fields.priorite).toBe('haute');
+  await expect(page.locator('.toast', { hasText: 'est revenue dans « Haute »' })).toBeVisible();
+  await app.close();
+});
+
+test('Ctrl + Z défait un tri ; colonne « Bloquée » archivée : une carte bloquée ensuite reste sur le tableau', async () => {
+  const s = sandbox();
+  const { app, page, cartes, relire } = await tableau(s);
+  const colonne = (nom: string): Locator => page.locator('.kanban-col', { has: page.getByTestId('kanban-col-title').getByText(nom, { exact: true }) });
+  const refs = () => colonne('À faire').locator('.kanban-card').evaluateAll((l) => l.map((c) => (c as unknown as { dataset: { itemId?: string } }).dataset.itemId ?? ''));
+  const avant = await refs();
+  expect(avant).toHaveLength(4);
+  await chooseColumnEntry(page, 'À faire', 'Trier…');
+  await page.getByRole('radio', { name: 'Par titre' }).click();
+  await page.getByTestId('kanban-sort-submit').click();
+  await expect.poll(refs).not.toEqual(avant);
+  await page.keyboard.press('Control+z');
+  await expect.poll(refs).toEqual(avant);
+  await expect(page.getByTestId('kanban-sort-bar')).toHaveCount(0);
+
+  await chooseColumnEntry(page, 'Bloquée', 'Archiver la colonne');
+  await expect(colonne('Bloquée')).toHaveCount(0);
+  const encours = await relire(0);
+  await appelPont(page, 'items.transition', { id: cartes[0]!.id, rev: encours.rev, to: 'bloquee', comment: 'Attend un accord' });
+  await expect.poll(async () => (await relire(0)).state).toBe('bloquee');
+  await expect(carte(page, 'Rédiger le cahier des charges')).toBeVisible();
+  await expect(page.locator('.kanban-card')).toHaveCount(5);
   await app.close();
 });
 

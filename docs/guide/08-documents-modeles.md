@@ -36,10 +36,21 @@ rangé avec les autres documents : elle s’ouvre sans Project OS.
   s’ajoutent sous le tableau.
 - **Plan.** Les titres de la page sont listés à gauche ; un clic y mène.
 - **Annuler** et **Rétablir** valent pour toute la page, tableaux compris.
-- **Coller.** Un texte venu d’ailleurs est collé sans sa mise en forme ; ses listes et ses tableaux sont reconnus.
+- **Coller.** Un texte venu d’ailleurs est collé sans sa mise en forme ; ses listes, ses cases (« ☐ », « ☑ », « ☒ ») et ses tableaux
+  sont reconnus.
+- **Copier un passage verrouillé.** Son texte entier est copié. Dans un tableau, les cellules restent séparées. Collé dans une autre page, il
+  arrive en texte simple, et l’écran le dit.
 
 **Enregistrer comme version N** garde la page. Les versions d’avant ne changent pas. Une image dans une ligne de
 texte, flottante ou rognée se change dans l’éditeur du poste.
+
+**Ctrl + S** enregistre une version et vous laisse écrire. Une fois tout enregistré, **Terminer** montre la page en lecture.
+
+**Si l’application s’arrête pendant que vous écrivez.** Votre texte est gardé toutes les cinq secondes environ, dans
+l’Espace de travail protégé. À la réouverture, un message cite le document. Ouvrez-le, puis choisissez **Reprendre ce
+texte** ou **Supprimer…**. Le texte repris n’est pas encore enregistré : relisez-le, puis enregistrez une version. Vous
+seul le voyez. Un document lourd, avec beaucoup d’images, est gardé toutes les vingt secondes. Il en va de même pour une
+présentation, un classeur, un tableau blanc ou un schéma.
 
 ## Ajouter un document
 
@@ -141,7 +152,8 @@ C’est un modèle **sans méthode** : il ne lit que la réunion et sa version p
    fichier Word (`.docx`) ou ODT (`.odt`) avec des champs `{{nom}}`. Les variantes à macros (`.docm`…) et les autres formats
    sont refusés pour cet usage. **Ajouter le modèle neutre de compte rendu** donne un modèle prêt à adapter. Les modèles de compte rendu figurent dans la
    liste unique des modèles, marqués **Compte rendu**.
-2. Sur la fiche du modèle, **Utiliser comme modèle de compte rendu de réunion** (le modèle neutre est déjà reconnu), puis
+2. Sur la fiche du modèle, **Utiliser comme modèle de compte rendu de réunion** (le modèle neutre est déjà reconnu). Dans
+   **Réunion d’exemple**, choisissez une réunion : ses champs et chaque section de son compte rendu s’ajoutent aux données à choisir. Puis
    reliez chaque champ à une donnée de la liste : référence, objet, date, statut et type de la réunion, champs de la
    réunion (hors champs de type référence), participants, sections, version, date de publication, auteur et motif de la
    version publiée, nom et code du projet. Toute autre donnée est refusée à la publication, et ces données sont refusées
@@ -251,14 +263,16 @@ la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écr
 l’étape en cours et relié au document (section **Éléments reliés** des deux fiches) ; s’il existe déjà un livrable ouvert du
 même nom, c’est lui qui est relié. Passer le document à **Terminé** valide le livrable, avec une trace qui nomme le document :
 le prérequis du jalon (« au moins un livrable validé ») est rempli sans rien ressaisir. Un livrable relié à plusieurs documents
-attend qu’ils soient tous terminés ; un document rouvert ne rouvre pas le livrable.
+attend qu’ils soient tous terminés ; un document rouvert ne rouvre pas le livrable. La rubrique et les statuts portent les noms de
+votre méthode (« Produits », « Exigences », « Validé »…). Rien n’est créé dans un **carnet de produit** (Scrum, Agile itératif,
+Hybride) : il sert au travail à planifier, pas aux documents.
 
 **Dossier d'exploitation.** « Créer ce livrable » propose aussi le **dossier d'exploitation**, à remettre au support :
 service remis, contacts, exploitation courante, réserves suivies avec, sur la ligne de chaque réserve, l'action qui la
 lève, son responsable et son échéance, pièces à remettre. Ce qui n'a pas de donnée dans le projet est « à rédiger ».
 Une fois le dossier complété et enregistré, remettez-le au support, puis inscrivez son accusé comme **visa reçu daté**
 sur la version remise : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » avec la personne du
-support comme relecteur, puis « Inscrire le visa reçu de … », avec la date du visa reçu (jamais dans le futur) et sa
+support comme relecteur, puis « Inscrire le visa reçu : … », avec la date du visa reçu (jamais dans le futur) et sa
 source.
 
 Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
@@ -526,7 +540,9 @@ Le message final dit ce que le format ne reprend pas, par exemple une image, un 
 Dans l’autre sens, **Écrire une page**, puis **Partir d’un fichier…** reprend un fichier de Notion, de Confluence ou d’un autre
 outil : Markdown (`.md`), texte (`.txt`), page web (`.html`) ou OpenDocument (`.odt`). Les titres, listes, cases, tableaux, liens et
 couleurs simples sont repris. Les images ne le sont pas : leur description les remplace. L’écran dit ce qui n’est pas repris. Le
-fichier de départ n’est pas modifié.
+fichier de départ n’est pas modifié. Il pèse 2 Mio au plus, ou 20 Mio pour un fichier OpenDocument. Un fichier vide ou sans texte est refusé.
+Dans un fichier OpenDocument enregistré par LibreOffice, un titre, une citation, un encadré ou du code mis en forme à la main est aussi reconnu.
+Deux listes numérotées qui se suivent n’en font qu’une dans la page : ses numéros continuent, et l’écran le dit.
 
 ## Visas d'un document
 
@@ -567,8 +583,12 @@ du précédent. **Monter** change l’ordre avant l’ouverture. Un visa défavo
 **Nouvelle version, mêmes relecteurs.** Quand le document a changé, **Faire viser la version 3 par les mêmes relecteurs** ouvre un
 circuit sur la nouvelle version. L’ancien est clos en même temps : ses visas restent lisibles, aucun n’est repris.
 
-**Visas attendus.** Dans la liste des documents, une ligne dit « Visas : 1 sur 3, pour le 12/01/2027 ». Elle passe en jaune une fois la
-date souhaitée passée. Le choix **Visas attendus**, dans **Statut**, ne montre que ces documents.
+**Visas attendus.** Dans la liste des documents, une ligne dit « Visas : 1 sur 3, pour le 12/01/2027 ». Elle compte aussi les réserves et
+les avis défavorables (« Visas : 1 sur 3, 1 défavorable »). Elle passe en jaune après la date souhaitée, ou dès un avis défavorable.
+Le choix **Visas attendus**, dans **Statut**, ne montre que ces documents.
+
+**Projet clos ou document supprimé.** L’encart reste lisible, sans aucun bouton, et dit pourquoi. C’est pareil pour un projet archivé ou
+rendu. La liste garde « Visas : 1 sur 3 », sans parler de retard. Un document archivé n’est plus dit en retard non plus.
 
 **Avis de nature différente (avis SSI, visa métier…).** La nature d’un avis est le **rôle du projet** de la personne
 qui le donne : la méthode déclare un rôle par nature d’avis (par exemple « RSSI » et « Référent métier ») et peut
@@ -799,7 +819,8 @@ reste tel quel. L’ancien contenu est alors mis de côté dans l’Espace de tr
   demandé à l’accueil).
 - Les **droits** sur les fichiers sont ceux du partage de l’entreprise : ProjectOS n’empêche pas l’Explorateur de lire ou de
   modifier le dossier.
-- Avec des chemins réseau Windows (`\\serveur\partage`), la casse et les chemins longs demandent de l’attention. Importer un
+- Avec un chemin réseau Windows (`\\serveur\partage`), essayez d’abord avec un dossier vide, puis **Contrôler le dossier**. La casse et
+  les chemins longs demandent de l’attention. Importer un
   fichier choisi sur un serveur qui se coupe peut encore faire attendre Project OS.
 - Poste neuf : quand la sauvegarde restaurée range les documents dans
   le dossier partagé de l’entreprise, l’écran **demande ce dossier sur ce poste** (choix du dossier, contrôle : joignable
@@ -825,6 +846,7 @@ des notes). « Diffuser » est pour l’instant le bouton « Exporter une
 copie… » de la ligne de la version, sur la page du document (par exemple « Exporter une copie (.xlsx)… ») : une copie à
 l’identique de la version, à l’emplacement choisi, sans envoi par messagerie. Dans un document Word, les commentaires et les
 révisions sont listés en lecture seule (auteur, date, texte) et les passages qui en portent sont montrés verrouillés avec leur
-motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran fait foi.
+motif ; ils ne sont ni acceptés ni refusés dans Project OS. Avant de diffuser un fichier produit ici, ouvrez-le une fois dans Word,
+Excel ou LibreOffice. Cet écran fait foi.
 
 ![Formats pris en charge](images/l02-formats.webp)

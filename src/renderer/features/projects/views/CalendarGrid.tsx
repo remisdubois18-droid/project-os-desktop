@@ -5,11 +5,12 @@
 import { useMemo, type ReactNode, type Ref } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { dayLanes, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
+import { calendarPlace, dayLanes, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
 import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from '../../../../core/domain/calendar-weeks';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import type { DayMark } from '../../../../core/domain/day-marks';
 import { stateCategory } from '../../../../core/domain/method-model';
+import type { ShownSpans } from '../../../../core/domain/wbs-rollup';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { Sign } from '../../../components/icons';
@@ -17,7 +18,7 @@ import { LateWords } from '../../../components/overdue';
 import { Button } from '../../../components/ui';
 import type { CalendarMove } from '../calendar-move/use-calendar-move';
 import { MilestoneWord } from '../milestones/MilestoneWord';
-import { DayAbsences, SpanTail, type CalendarEntry } from './CalendarParts';
+import { DayAbsences, SpanTail, fixedChipProps, type CalendarEntry } from './CalendarParts';
 import {
   DAY_NAMES, MODE_GROUP, MODE_LIST, MODE_MONTH, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, OFF_DAY, PREVIOUS_MONTH, PREVIOUS_WEEK, TODAY_BUTTON, moreName, moreText, weekHeader,
 } from './calendar-messages';
@@ -38,8 +39,15 @@ export interface PlacedEntry extends CalendarEntry {
   id: string;
 }
 
-/** Entrée d'un élément à la date que la vue montre (rôle date, sinon échéance) ; un élément de plusieurs jours commence plus tôt (D-557). `null` : sans date. */
-export function placeEntry(def: MethodDefinition, item: Item): PlacedEntry | null {
+/**
+ * Entrée d'un élément à la date que la vue montre (rôle date, sinon échéance) ; un élément de plusieurs jours commence plus tôt (D-557). `null` : sans
+ * date. Avec `spans` (le calendrier d'un projet, qui connaît l'arbre) : un parent a les dates de ses sous-éléments, un seul début suffit (`calendarPlace`).
+ */
+export function placeEntry(def: MethodDefinition, item: Item, spans?: ShownSpans): PlacedEntry | null {
+  if (spans) {
+    const place = calendarPlace(def, item, spans);
+    return place && { id: item.id, item, start: place.start, end: place.day, person: assigneeOf(def, item) };
+  }
   const end = dateOf(def, item, 'date', 'due');
   if (!end) return null;
   const span = planningSpan(def, item);
@@ -48,10 +56,15 @@ export function placeEntry(def: MethodDefinition, item: Item): PlacedEntry | nul
 /** Éléments d'un jour : ceux qui y finissent, puis ceux qui le traversent. */
 export const entriesOfDay = (entries: readonly PlacedEntry[], iso: string): PlacedEntry[] => [...entries.filter((e) => e.end === iso), ...entries.filter((e) => e.start <= iso && iso < e.end)];
 
+/** Mois affiché : sa clé (« AAAA-MM ») et son nom (« mars 2027 »). */
+export function shownMonth(anchor: string): { key: string; name: string } {
+  const { y, m } = monthOf(anchor);
+  return { key: `${y}-${String(m + 1).padStart(2, '0')}`, name: `${MONTH_NAMES[m]} ${y}` };
+}
+
 /** Mode « Liste » : jours du mois affiché où un élément finit, dans l'ordre. */
 export function listDays(entries: readonly PlacedEntry[], anchor: string): { iso: string; entries: PlacedEntry[] }[] {
-  const { y, m } = monthOf(anchor);
-  const month = `${y}-${String(m + 1).padStart(2, '0')}`;
+  const month = shownMonth(anchor).key;
   const days = new Map<string, PlacedEntry[]>();
   for (const e of entries) if (e.end.slice(0, 7) === month) days.set(e.end, [...(days.get(e.end) ?? []), e]);
   return [...days].sort(([a], [b]) => (a < b ? -1 : 1)).map(([iso, list]) => ({ iso, entries: list }));
@@ -99,10 +112,9 @@ export function CalendarModes({ display: { mode, anchor }, onDisplay, current }:
 
 /** Mois ou semaine affichés, annoncés à chaque changement. */
 export function CalendarTitle({ display: { mode, anchor }, today }: Omit<NavProps, 'onDisplay'>) {
-  const { y, m } = monthOf(anchor ?? today);
   return (
     <h2 className="calendar-title" aria-live="polite">
-      {mode === 'week' ? weekTitle(anchor ?? today) : `${MONTH_NAMES[m]} ${y}`}
+      {mode === 'week' ? weekTitle(anchor ?? today) : shownMonth(anchor ?? today).name}
     </h2>
   );
 }
@@ -126,6 +138,8 @@ export interface CalendarGridProps {
   /** Jour non travaillé, férié, absences ; rien si les jours ne sont pas lus. */
   markOf: (iso: string) => DayMark | undefined;
   move: Pick<CalendarMove, 'cellProps' | 'chipProps'>;
+  /** Pourquoi la date de cette pastille ne se change pas ici, dit quand on essaie ; `null` : elle se change. */
+  fixed?: { why: (item: Item) => string | null; say: (why: string) => void };
   /** Couleur du trait à gauche d'un élément ; absente : la couleur principale. */
   colorOf?: (item: Item) => string;
   /** Marque devant le titre, à la place de la référence, qui reste lue (le projet, quand la grille en mélange plusieurs). */
@@ -136,7 +150,7 @@ export interface CalendarGridProps {
   onMore: (iso: string) => void;
 }
 
-export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocked, markOf, move, colorOf, markBefore, add, onOpen, onMore }: CalendarGridProps) {
+export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocked, markOf, move, fixed, colorOf, markBefore, add, onOpen, onMore }: CalendarGridProps) {
   const month = monthOf(anchor);
   const week = weekOf(anchor);
   const byDate = useMemo(() => {
@@ -187,15 +201,17 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
             const before = markBefore?.(i);
             if (entry.end !== iso) return <SpanTail key={i.id} entry={entry} def={def} color={colorOf?.(i)} before={before} first={entry.start === iso} titled={entry.start === iso || iso === monday ? tailDays(iso, monday, entry.end) : 0} onOpen={() => onOpen(i)} />;
             const cat = stateCategory(def, i.typeKey, i.state);
+            const why = fixed?.why(i) ?? null;
             // Bout d'une barre : le titre est déjà écrit au début. Sans ligne libre, il n'y a pas de barre et la pastille dit tout.
             return (
-              <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} className={lanes.laneOf.has(i.id) && iso !== monday ? 'is-lane-end' : undefined}>
+              <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} className={lanes.laneOf.has(i.id) ? `is-lane${iso === monday ? '' : ' is-lane-end'}` : undefined}>
                 <button
                   type="button"
                   className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}
                   style={{ borderLeftColor: colorOf?.(i) }}
                   onClick={() => onOpen(i)}
                   {...move.chipProps(i)}
+                  {...(why === null ? {} : fixedChipProps(() => fixed!.say(why)))}
                   title={`${i.ref} — ${i.title}${blocked.has(i.id) ? ` (${blocked.get(i.id)!.toLowerCase()})` : ''}${late.has(i.id) ? ' (en retard)' : ''}`}
                 >
                   {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}

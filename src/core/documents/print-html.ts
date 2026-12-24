@@ -12,6 +12,7 @@
 import { PosError } from '../contracts/errors';
 import type { MspdiProject } from '../imports/mspdi';
 import { escapeXml } from './xml';
+import { FIT_STYLE, fitCell, fitTable, PLAIN_FIT, PRINT_WIDTH, tableTag } from './print-fit';
 // SCHEMAS (ajout) : la figure d'un schéma est dessinée ici, par l'écrivain du noyau, depuis un modèle revalidé.
 import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '../diagrams';
 // BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
@@ -31,6 +32,8 @@ export interface PrintTable {
   heading?: string;
   columns: string[];
   rows: string[][];
+  /** Rangs des colonnes non imprimées, faute de place et de contenu ; le classeur les garde. */
+  skip?: number[];
 }
 
 /** Document imprimable : titre, sous-titre, tables, mention de production (texte déjà formé par l'appelant). */
@@ -203,16 +206,16 @@ export const PRINT_CSP_IMAGES = "default-src 'none'; style-src 'unsafe-inline'; 
 const STYLE = (orientation: 'portrait' | 'landscape') => `
 @page { size: A4 ${orientation}; margin: 14mm 12mm; }
 * { box-sizing: border-box; }
-body { font-family: "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 9.5pt; color: #111; margin: 0; }
+body { font-family: "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 9.5pt; color: #111; margin: 0; overflow-wrap: break-word; }
 h1 { font-size: 15pt; margin: 0 0 2mm; }
 h2 { font-size: 11.5pt; margin: 6mm 0 2mm; break-after: avoid; }
 p.sub { margin: 0 0 4mm; color: #444; }
 table { width: 100%; border-collapse: collapse; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
-th, td { border: 0.5pt solid #999; padding: 1.2mm 1.6mm; text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+th, td { border: 0.5pt solid #999; padding: 1.2mm 1.6mm; text-align: left; vertical-align: top; white-space: pre-wrap; }
 th { background: #e6e9ef; font-weight: 600; }
-p.empty { color: #444; font-style: italic; }
+${FIT_STYLE}p.empty { color: #444; font-style: italic; }
 footer { margin-top: 6mm; color: #555; font-size: 8pt; }
 `;
 
@@ -232,12 +235,13 @@ export function printHtml(doc: PrintDocument): string {
   if (cells > PRINT_HTML_LIMITS.maxCells) {
     throw new PosError('VALIDATION', `Impression impossible : ${cells.toLocaleString('fr-FR')} cellules, au-delà de ${PRINT_HTML_LIMITS.maxCells.toLocaleString('fr-FR')}. Réduisez le contenu, puis recommencez.`, { cells, maxCells: PRINT_HTML_LIMITS.maxCells });
   }
-  const cell = (text: string) => {
+  const checked = (text: string) => {
     if (text.length > PRINT_HTML_LIMITS.maxCellChars) {
       throw new PosError('VALIDATION', `Impression impossible : une cellule dépasse ${PRINT_HTML_LIMITS.maxCellChars.toLocaleString('fr-FR')} caractères.`, { maxCellChars: PRINT_HTML_LIMITS.maxCellChars });
     }
-    return escapeXml(text);
+    return text;
   };
+  const cell = (text: string) => escapeXml(checked(text));
   // Document construit par morceaux avec un compteur d'octets cumulé (MC86-L-2) : refus nommé dès que la borne est
   // dépassée, avant toute chaîne géante (jamais une `RangeError` du moteur JavaScript).
   const parts: string[] = [];
@@ -252,6 +256,21 @@ export function printHtml(doc: PrintDocument): string {
   };
   // Orientation en liste blanche à l'exécution (MC86-L-4) : une valeur hors type n'entre jamais dans la feuille de style.
   const orientation = doc.orientation === 'portrait' ? 'portrait' : 'landscape';
+  /* Écrit cellule par cellule (MC88-L-1) : une table large dépasse la borne au fil des cellules, jamais par une ligne entière. */
+  const pushTable = (columns: readonly string[], rows: readonly (readonly string[])[], style = '') => {
+    // Un tableau trop gros est refusé plus bas : inutile de le mesurer avant.
+    const chars = rows.reduce((n, r) => r.reduce((m, c) => m + c.length, n), 0);
+    const fit = chars > PRINT_HTML_LIMITS.maxBytes ? PLAIN_FIT : fitTable(columns, rows, PRINT_WIDTH[orientation]);
+    push(`${tableTag(fit, style)}<thead><tr>`);
+    for (const c of columns) push(fitCell('th', checked(c), fit));
+    push('</tr></thead><tbody>');
+    for (const r of rows) {
+      push('<tr>');
+      for (let i = 0; i < columns.length; i++) push(fitCell('td', checked(r[i] ?? ''), fit));
+      push('</tr>');
+    }
+    push('</tbody></table>');
+  };
   push(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">`);
   // TB-7 : rang du morceau de la politique, remplacé avant le pied si une figure porte une image.
   const cspPart = parts.length;
@@ -276,15 +295,7 @@ export function printHtml(doc: PrintDocument): string {
     } else if (b.kind === 'divider') {
       push(b.page ? '<div style="break-after: page;"></div>' : '<hr style="border: 0; border-top: 0.5pt solid #999; margin: 3mm 0;">');
     } else if (b.kind === 'table') {
-      push('<table style="margin: 0 0 3mm;"><thead><tr>');
-      for (const c of b.columns) push(`<th>${cell(String(c))}</th>`);
-      push('</tr></thead><tbody>');
-      for (const r of b.rows) {
-        push('<tr>');
-        for (let i = 0; i < b.columns.length; i++) push(`<td>${cell(String(r[i] ?? ''))}</td>`);
-        push('</tr>');
-      }
-      push('</tbody></table>');
+      pushTable(b.columns.map(String), b.rows.map((r) => r.map((c) => String(c ?? ''))), 'margin: 0 0 3mm;');
     } else throw new PosError('VALIDATION', 'Impression impossible : bloc de corps inconnu. Rien n’a été imprimé.');
   }
   for (const t of doc.tables) {
@@ -293,17 +304,8 @@ export function printHtml(doc: PrintDocument): string {
       push('<p class="empty">Aucune ligne.</p>');
       continue;
     }
-    // Cellule par cellule (MC88-L-1) : une table large dépasse la borne au fil des cellules, jamais par une ligne
-    // entière assemblée d'un coup.
-    push('<table><thead><tr>');
-    for (const c of t.columns) push(`<th>${cell(c)}</th>`);
-    push('</tr></thead><tbody>');
-    for (const r of t.rows) {
-      push('<tr>');
-      for (let i = 0; i < t.columns.length; i++) push(`<td>${cell(r[i] ?? '')}</td>`);
-      push('</tr>');
-    }
-    push('</tbody></table>');
+    const kept = t.columns.flatMap((_, i) => (t.skip?.includes(i) ? [] : [i]));
+    pushTable(kept.map((i) => t.columns[i]!), t.skip ? t.rows.map((r) => kept.map((i) => r[i] ?? '')) : t.rows);
   }
   // SCHEMAS (ajout) : figures après les tables. Rien n'est écrit pour un document sans figure.
   // Un `figures` qui n'est pas un tableau est refusé, jamais ignoré (l'appelant croirait sa figure imprimée).
@@ -324,11 +326,7 @@ export function printHtml(doc: PrintDocument): string {
         const drawn = chartSvg(chart, { title: figure.heading !== undefined ? String(figure.heading) : chart.title });
         push(`<div style="break-inside: avoid; margin: 2mm 0 4mm; text-align: center;">${drawn.svg.replace('<svg ', '<svg style="max-width: 100%; height: auto;" ')}</div>`);
         const equivalent = chartTable(chart);
-        push('<table><thead><tr>');
-        for (const c of equivalent.columns) push(`<th>${cell(c)}</th>`);
-        push('</tr></thead><tbody>');
-        for (const r of equivalent.rows) push(`<tr>${r.map((c) => `<td>${cell(c)}</td>`).join('')}</tr>`);
-        push('</tbody></table>');
+        pushTable(equivalent.columns, equivalent.rows);
         continue;
       }
       const unknown = typeof figure === 'object' && figure !== null ? Object.keys(figure).filter((k) => k !== 'heading' && k !== 'model') : [''];

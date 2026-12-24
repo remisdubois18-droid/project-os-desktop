@@ -38,7 +38,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await rubrique(page, 'Mes jours de travail');
   await expect(page.getByRole('heading', { name: 'Mes jours de travail', exact: true })).toBeVisible();
-  await expect(page.getByTestId('workdays-only-recorded')).toContainText('seules les règles d’échéance du tableau comptent ces jours');
+  await expect(page.getByTestId('workdays-only-recorded')).toContainText('Ces jours comptent pour ce dont vous êtes responsable');
   // Espace individuel : pas de phrase de copie à l'équipe, et aucun motif demandé.
   await expect(page.getByTestId('workdays-copy-note')).toHaveCount(0);
   await expect(page.getByText(/motif/i).filter({ hasNot: page.getByText('Aucun motif n’est demandé.') })).toHaveCount(0);

@@ -14,7 +14,9 @@ import { toCsv } from '../../../core/domain/csv';
 import { toIsoDate } from '../../../core/domain/dates';
 import { groupList, weekEndOf } from '../../../core/domain/list-display';
 import { isModuleColumn } from '../../../core/domain/view-columns';
+import { rollsDates } from '../../../core/domain/view-role-columns';
 import { DEFAULT_VIEW_TABLE_OPTIONS, viewColumnKeys, viewTable } from '../../../core/domain/view-table';
+import { shownSpans, spanTypeKeys } from '../../../core/domain/wbs-rollup';
 import { MAX_CELL_CHARS } from '../../../core/spreadsheets/ods';
 import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { printedBy, printHtml, viewPrintDocument } from '../../../core/documents/print-html';
@@ -78,11 +80,15 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const items = shown ? listed.filter((i) => shown.has(i.id)) : listed;
   if (shown && items.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à exporter.');
   // Valeurs des colonnes calculées affichées, et de la colonne de tri si elle est calculée.
-  const keys = [...new Set([...viewColumnKeys(def, view, options.columns), options.sort.key].filter(isModuleColumn))];
+  const columns = viewColumnKeys(def, view, options.columns);
+  const keys = [...new Set([...columns, options.sort.key].filter(isModuleColumn))];
   const cells: ModuleColumnValues = {};
   for (let i = 0; i < keys.length; i += COLUMN_BATCH) {
     Object.assign(cells, await ctx.app.call('projects.columnValues', { projectId: p.projectId, keys: keys.slice(i, i + COLUMN_BATCH) }));
   }
+  // Dates d'un élément qui a des sous-éléments : tout l'arbre est lu, même si seul le parent est exporté.
+  const spanTypes = spanTypeKeys(def, view);
+  const spans = rollsDates(view, columns) ? shownSpans(def, await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: [...spanTypes] }), spanTypes) : undefined;
   // Regroupement de l'écran : même ordre de lignes, chaque élément une seule fois (il peut porter deux étiquettes).
   const by = options.groupBy ?? 'none';
   const tags = by === 'label' ? await ctx.app.call('label.get', { projectId: p.projectId }) : null;
@@ -92,7 +98,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const table = viewTable(def, view, items, options, cells, (sorted) => {
     const groups = groupList({ def, view, items: sorted, by, today, weekEnd: weekEndOf(today), labels: tags?.labels ?? [], labelsOf });
     return groups ? [...new Set(groups.flatMap((g) => g.items))] : sorted;
-  });
+  }, spans);
   const header = table.columns.map((c) => c.label);
   let rows = table.rows.map((r) => r.cells);
   checkExportCells(rows.length, header.length, exportViewLimits.maxCells);

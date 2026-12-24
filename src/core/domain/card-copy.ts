@@ -15,6 +15,11 @@ export interface CopyList {
   entries: string[];
 }
 
+/** Liste d'un projet dupliqué (BAO-18) : responsable et échéance de chaque case, dans l'ordre de `entries`. La copie d'une carte (T5) ne les prend pas. */
+export interface DetailedCopyList extends CopyList {
+  details?: readonly { assignee: string | null; dueOn: string | null }[];
+}
+
 export interface CopyRecipe {
   typeKey: string;
   /** Le titre de la carte d'origine, **tel quel** (aucun préfixe, aucune coupe, aucun nettoyage). */

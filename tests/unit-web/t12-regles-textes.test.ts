@@ -10,7 +10,7 @@ describe('T12a : phrases de la fenêtre', () => {
   it('le titre, l’entrée et les états, exacts', () => {
     expect(m.RULES_TITLE).toBe('Règles des cartes sans statut');
     expect(m.RULES_ENTRY).toBe('Règles des cartes sans statut…');
-    expect(m.RULE_STATE).toEqual({ active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Archivée' });
+    expect(m.RULE_STATE).toEqual({ active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Archivée', idle: 'Sans effet ici' });
     expect(m.PAUSE_ON).toBe('Mettre les automatismes en pause');
     expect(m.PAUSE_OFF).toBe('Reprendre les automatismes');
   });

@@ -3,7 +3,7 @@
  * « Renvoyer vers <outil>… » (`WritebackEntry`). Le panneau (`WritebackPanel`) montre l'un des trois : les réglages, l'aperçu
  * ancien → nouveau ligne par ligne, ou le résultat. Rien ne part sans « Envoyer » sur l'aperçu montré.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type MutableRefObject } from 'react';
 import type { ConnectorWriteback, WritebackChange, WritebackChoices, WritebackLine, WritebackOptions, WritebackOutcome, WritebackPreparation, WritebackResult, WritebackSend } from '../../../core/contracts/api/connectors-renvoi';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { plural } from '../../components/text';
@@ -50,7 +50,8 @@ export function WritebackEntry({ connectionId, onOpen }: { connectionId: string;
   );
 }
 
-export function WritebackPanel({ connectionId, onClose }: { connectionId: string; onClose: () => void }) {
+/** `sending` : vrai pendant un envoi, pour que l'écran qui l'ouvre ne le ferme pas avant le résultat. */
+export function WritebackPanel({ connectionId, sending, onClose }: { connectionId: string; sending: MutableRefObject<boolean>; onClose: () => void }) {
   const uid = useId();
   const [state, setState] = useState<ConnectorWriteback | null>(null);
   const [settings, setSettings] = useState(false);
@@ -100,6 +101,7 @@ export function WritebackPanel({ connectionId, onClose }: { connectionId: string
 
   const send = async () => {
     if (!preview) return;
+    sending.current = true;
     setBusy('send');
     setError(null);
     try {
@@ -109,6 +111,7 @@ export function WritebackPanel({ connectionId, onClose }: { connectionId: string
     } catch (e) {
       setError(toApiError(e));
     }
+    sending.current = false;
     setBusy(null);
   };
   const resolve = (itemId: string, target: string, choice: 'send' | 'keep') => void run({ ...choices, conflicts: { ...choices.conflicts, [itemId]: { ...choices.conflicts?.[itemId], [target]: choice } } });

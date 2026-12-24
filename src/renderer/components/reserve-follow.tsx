@@ -35,11 +35,11 @@ import {
   hasUnfollowed,
   latestDecision,
   MAX_RESERVE_LINES,
-  norm,
   RESERVES_DECISION_LABEL,
   reserveFollowDraft,
   type FollowedReserve,
 } from '../../core/quality/reserve-follow';
+import { norm } from '../../core/quality/reserve-lines';
 import { atomicWhy, call, toApiError, withBatch, type Atomic } from '../api/client';
 import { plural } from './text';
 import { Button, Modal } from './ui';
@@ -547,7 +547,7 @@ export function ReserveFollowView(p: FollowViewProps) {
         {p.dropped > 0 && (
           <p className="small" data-reserve-follow="au-dela">
             {plural(p.dropped, 'ligne de plus n’est pas proposée', 'lignes de plus ne sont pas proposées')} ({MAX_RESERVE_LINES} au plus) : elles restent dans
-            le texte de la décision ; modifiez une ligne ci-dessus pour en reprendre une.
+            le texte de la décision et seront proposées ensuite, une fois celles-ci suivies.
           </p>
         )}
         {p.actionTypes.length > 1 && (

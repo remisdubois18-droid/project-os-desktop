@@ -8,17 +8,19 @@
  *   loin ne bouge pas ; quand la tâche recule, rien n'avance ; avancer reste un geste volontaire ;
  * - les liens suivis partent d'un élément qui a bougé (la tâche du geste, puis chaque successeur repoussé) ; chaque lien est contrôlé par les règles de
  *   `link-timing.ts` (type, décalage, calendrier du lien), les mêmes que le chemin critique ;
+ * - parent (`bars`) : sa barre suit ses sous-éléments déplacés, et ses propres liens partent d'elle ; il n'est jamais déplacé, et c'est dit quand un lien
+ *   vers sa fin n'est plus tenu ;
  * - parcours dans l'ordre des liens ; un successeur atteint par plusieurs liens prend le plus grand repoussement ;
  * - repoussement = le plus petit nombre k de jours de travail **du successeur** (sa personne responsable, sinon l'équipe) qui rend l'écart du lien
- *   positif ou nul ; début et fin sont repoussés ensemble de k jours de travail (sa durée en jours de travail est gardée) ; un jalon bouge d'un bloc ;
- * - jamais déplacés, et dits : élément terminé ou annulé (seulement si le lien le demanderait ; ses propres successeurs suivent ses dates réelles),
+ *   positif ou nul ; son début avance de k jours de travail et sa durée en jours de travail est gardée (`shifted`) ; un jalon bouge d'un bloc ;
+ * - jamais déplacés, et dits : élément commencé (comme le recalcul), terminé ou annulé (seulement si le lien le demanderait),
  *   sans dates, hors de la vue, dans un autre projet ; un repoussement qui sortirait de 2000 à 2999 ;
  * - plus de `SHIFT_MAX` éléments à repousser : aucun plan (« trop d'éléments ») ; dépendances en boucle atteintes : refus, aucun plan ;
  * - jours de l'équipe non lus : aucun repoussement (jamais de repli sur les jours du calendrier).
  */
 import type { StateCategory } from '../contracts/method';
 import { isIsoDate } from './dates';
-import { effectiveTiming, linkCalendar, linkGap, shiftWorkdays, type DependencyType, type TimedTask } from './link-timing';
+import { effectiveTiming, linkCalendar, linkGap, shifted, type DependencyType, type TimedTask } from './link-timing';
 import { constraintBreach, isCeiling, type TaskConstraint } from './task-constraint';
 import type { WorkCalendar } from './workdays';
 
@@ -35,6 +37,8 @@ export interface ShiftTask {
   end: string | null;
   milestone: boolean;
   category: StateCategory | null;
+  /** Un début réel est noté : la tâche est commencée, même si son statut ne le dit pas. */
+  started?: boolean;
   /** Jours de la ligne (personne responsable, sinon équipe) ; `null` : ceux de l'équipe (`ShiftInput.calendar`). */
   calendar: WorkCalendar | null;
   /** Repli sur l'équipe faute de lire les jours de la personne : la mention de la ligne, rendue avec le repoussement. */
@@ -62,12 +66,17 @@ export interface ShiftInput {
   calendar: WorkCalendar | null;
   /** Éléments du projet (pour dire « hors de la vue » plutôt que « autre projet ») ; absent : tout lien non externe vers un inconnu est « hors de la vue ». */
   projectItemIds?: ReadonlySet<string>;
-  /** Lien ajouté ou changé dans le Gantt : seul ce lien est suivi depuis la tâche `moved` (ses autres liens ne sont pas rouverts). */
-  via?: { pred: string; succ: string };
+  /**
+   * Lien ajouté ou changé dans le Gantt : seul ce lien est suivi depuis la tâche `moved` (ses autres liens ne sont pas rouverts). Plusieurs suivantes :
+   * un lien posé sur un parent vaut pour ses sous-éléments.
+   */
+  via?: { succs: ReadonlySet<string> };
+  /** Parents et leurs sous-éléments sans enfant (`shiftTree`) : la barre d'un parent va du premier début à la dernière fin de ceux qui ont des dates. */
+  bars?: ReadonlyMap<string, readonly string[]>;
   max?: number;
 }
 
-export type KeptReason = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range' | 'constraint';
+export type KeptReason = 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range' | 'constraint';
 
 export interface ShiftStep {
   id: string;
@@ -95,17 +104,6 @@ const ordered = (t: ShiftTask): TimedTask | null => {
   return { start: t.milestone ? end : start, end, milestone: t.milestone };
 };
 
-/** Dates de `t` repoussées de `k` jours de travail de `cal` (jalon : d'un bloc, à sa date) ; `null` hors bornes. Aide commune (CH-12) : aussi appelée par le report d'une demande de changement (`core/changes/report-plan.ts`). */
-export function shifted(cal: WorkCalendar, t: TimedTask, k: number): TimedTask | null {
-  if (t.milestone) {
-    const d = shiftWorkdays(cal, t.end, k);
-    return d === null ? null : { start: d, end: d, milestone: true };
-  }
-  const start = shiftWorkdays(cal, t.start, k);
-  const end = shiftWorkdays(cal, t.end, k);
-  return start === null || end === null ? null : { start, end, milestone: false };
-}
-
 export function planSuccessorShift(a: ShiftInput): ShiftPlan {
   if (a.calendar === null) return { status: 'no_calendar' };
   const team = a.calendar;
@@ -123,43 +121,62 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
   const movedTask = byId.get(a.moved.id);
   const movedDates = ordered({ id: a.moved.id, start: a.moved.start, end: a.moved.end, milestone: movedTask?.milestone ?? false, category: null, calendar: null });
   if (!movedDates) return { status: 'ok', shifts: [], kept: [] };
+
+  // Barre d'un parent : du premier début à la dernière fin de ses sous-éléments ; sans sous-élément daté, ses propres dates.
+  const bars = a.bars ?? new Map<string, readonly string[]>();
+  const barOf = (id: string): TimedTask | null => {
+    const below = (bars.get(id) ?? []).flatMap((x) => dates.get(x) ?? []);
+    if (below.length === 0) return dates.get(id) ?? null;
+    return { start: below.reduce((m, x) => (x.start < m ? x.start : m), below[0]!.start), end: below.reduce((m, x) => (x.end > m ? x.end : m), below[0]!.end), milestone: false };
+  };
+  for (const id of bars.keys()) {
+    const bar = barOf(id);
+    if (bar) dates.set(id, bar);
+  }
   dates.set(a.moved.id, movedDates);
 
   const out = new Map<string, ShiftLink[]>();
-  for (const l of a.links) out.set(l.pred, [...(out.get(l.pred) ?? []), l]);
+  for (const l of a.links) (out.get(l.pred) ?? out.set(l.pred, []).get(l.pred)!).push(l);
+  // Du sous-élément vers ses parents qui ont des liens : leur barre se recompte après lui. Un lien ajouté (`via`) n'en rouvre aucun autre.
+  const up = new Map<string, string[]>();
+  for (const [p, below] of bars) if (out.has(p)) for (const id of below) if (id !== a.moved.id || !a.via) (up.get(id) ?? up.set(id, []).get(id)!).push(p);
 
   const kept: { id: string; reason: KeptReason }[] = [];
   const keep = (id: string, reason: KeptReason) => {
     if (!kept.some((k) => k.id === id)) kept.push({ id, reason });
   };
-  /** Un successeur qui peut être repoussé : dans la vue, daté, ni terminé ni annulé. */
+  /** Même règle que le recalcul (`reschedule.ts`) : ce qui est commencé, terminé ou annulé ne bouge pas. */
+  const heldBy = (t: ShiftTask): 'started' | 'done' | 'cancelled' | null =>
+    t.category === 'done' || t.category === 'cancelled' ? t.category : t.category === 'active' || t.started ? 'started' : null;
+  /** Un successeur qui peut être repoussé : dans la vue, daté, ni commencé, ni terminé, ni annulé. */
   const movable = (id: string): boolean => {
     const t = byId.get(id);
-    return !!t && dates.has(id) && t.category !== 'done' && t.category !== 'cancelled';
+    return !!t && dates.has(id) && !bars.has(id) && heldBy(t) === null;
   };
+  /** Ce qui se recompte après `id` : ses suivantes déplaçables et la barre de ses parents. */
+  const nextOf = (id: string): string[] => [...(out.get(id) ?? []).filter((l) => !l.external && movable(l.succ)).map((l) => l.succ), ...(up.get(id) ?? [])];
 
   // Éléments atteignables depuis la tâche du geste par des successeurs déplaçables ; dépendances en boucle : refus.
   const reach = new Set<string>([a.moved.id]);
   const stack = [a.moved.id];
   while (stack.length > 0) {
     const id = stack.pop()!;
-    for (const l of out.get(id) ?? []) {
-      if (l.external || !movable(l.succ) || reach.has(l.succ)) continue;
-      reach.add(l.succ);
-      stack.push(l.succ);
+    for (const x of nextOf(id)) {
+      if (reach.has(x)) continue;
+      reach.add(x);
+      stack.push(x);
     }
   }
   const indeg = new Map<string, number>([...reach].map((id) => [id, 0]));
-  for (const id of reach) for (const l of out.get(id) ?? []) if (!l.external && reach.has(l.succ)) indeg.set(l.succ, indeg.get(l.succ)! + 1);
+  for (const id of reach) for (const x of nextOf(id)) indeg.set(x, indeg.get(x)! + 1);
   const queue = [...reach].filter((id) => indeg.get(id) === 0);
   const topo: string[] = [];
   while (queue.length > 0) {
     const id = queue.shift()!;
     topo.push(id);
-    for (const l of out.get(id) ?? []) {
-      if (l.external || !reach.has(l.succ)) continue;
-      indeg.set(l.succ, indeg.get(l.succ)! - 1);
-      if (indeg.get(l.succ) === 0) queue.push(l.succ);
+    for (const x of nextOf(id)) {
+      indeg.set(x, indeg.get(x)! - 1);
+      if (indeg.get(x) === 0) queue.push(x);
     }
   }
   if (topo.length < reach.size || !topo.includes(a.moved.id)) {
@@ -172,8 +189,13 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
   const changed = new Set<string>([a.moved.id]);
   const need = new Map<string, number>();
   const shifts: ShiftStep[] = [];
+  const ontoBars: { l: ShiftLink; p: TimedTask }[] = [];
   for (const id of topo) {
-    if (id !== a.moved.id) {
+    if (id !== a.moved.id && bars.has(id)) {
+      const [was, now] = [dates.get(id), barOf(id)];
+      if (now) dates.set(id, now);
+      if (now && (was?.start !== now.start || was.end !== now.end)) changed.add(id);
+    } else if (id !== a.moved.id) {
       const k = need.get(id) ?? 0;
       if (k > 0) {
         const next = shifted(calOf(id), dates.get(id)!, k);
@@ -190,10 +212,14 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
     if (!changed.has(id)) continue;
     const p = dates.get(id)!;
     const via = a.via;
-    for (const l of (out.get(id) ?? []).filter((x) => !via || id !== a.moved.id || x.succ === via.succ)) {
+    for (const l of (out.get(id) ?? []).filter((x) => !via || id !== a.moved.id || via.succs.has(x.succ))) {
       const timing = effectiveTiming({ type: l.type, lag: l.lag });
       if (l.external) {
         keep(l.succ, 'other_project');
+        continue;
+      }
+      if (bars.has(l.succ)) {
+        ontoBars.push({ l, p });
         continue;
       }
       const target = byId.get(l.succ);
@@ -212,8 +238,9 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
         continue;
       }
       if (gap >= 0) continue;
-      if (target.category === 'done' || target.category === 'cancelled') {
-        keep(l.succ, target.category);
+      const held = heldBy(target);
+      if (held !== null) {
+        keep(l.succ, held);
         continue;
       }
       // Le plus petit k (jours de travail du successeur) qui rend l'écart positif ou nul : départ à −écart, puis ajusté (l'écart croît avec k).
@@ -236,6 +263,12 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
       }
       need.set(l.succ, Math.max(need.get(l.succ) ?? 0, k));
     }
+  }
+  // Liens vers la fin d'un parent : contrôlés sur sa barre une fois tout déplacé ; il ne bouge pas, c'est dit.
+  for (const { l, p } of ontoBars) {
+    const bar = dates.get(l.succ);
+    const gap = bar ? edgeGap(effectiveTiming({ type: l.type, lag: l.lag }), calOf(l.pred), calOf(l.succ), p, bar) : null;
+    if (gap !== null && gap < 0) keep(l.succ, 'parent');
   }
   return { status: 'ok', shifts, kept };
 }

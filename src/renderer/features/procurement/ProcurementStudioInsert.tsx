@@ -20,7 +20,7 @@ const CONTRACT_FIELDS: { key: keyof ProcurementContractTypeConfig; label: string
   { key: 'initialAmountField', label: 'Montant initial', types: ['number'], required: true },
   { key: 'ceilingField', label: 'Plafond', types: ['number'] },
   { key: 'numberField', label: 'Numéro', types: ['text'] },
-  { key: 'supplierField', label: 'Titulaire', types: ['reference', 'text'] },
+  { key: 'supplierField', label: 'Fournisseur', types: ['reference', 'text'] },
   { key: 'noticeDaysField', label: 'Préavis (jours)', types: ['number'] },
   { key: 'procedureField', label: 'Procédure', types: ['enum'] },
 ];
@@ -63,7 +63,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
 
   return (
     <details className="packs-insert" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} data-testid="procurement-studio">
-      <summary>Marchés et achats (bloc « modules.procurement »)</summary>
+      <summary>Marchés et achats</summary>
       {open && (
         <div className="studio-panel">
           {block === undefined ? (

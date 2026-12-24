@@ -3,6 +3,7 @@
  * tableau, fenêtre du choix, refus, commentaire et exception justifiée d'un dépôt. Français clair, sans jargon interne (ni « workflow »,
  * « transition », « rang », « clé », « identifiant »…), pluriels par `plural`, jamais « (s) ».
  */
+import { cutColumnName } from '../../../../core/domain/board';
 import { plural } from '../../../components/text';
 /** Libellés communs à la fiche et au tableau (N5) : une seule source, `status-texts.ts`. */
 export { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from '../status-texts';
@@ -54,11 +55,16 @@ export const statusMoved = (ref: string, stateLabel: string, position: number, t
   `${ref} passe à « ${stateLabel} » ; position ${position} sur ${total} dans « ${column} ».`;
 /** Un automatisme a fait suivre un autre statut au même instant (D-603). */
 export const statusRelayed = (ref: string, stateLabel: string): string => `${ref} passe à « ${stateLabel} », par un automatisme.`;
+/** Carte modifiée ailleurs pendant que la personne écrivait son commentaire : elle vient d'être relue. */
+export const CARD_CHANGED_CONFIRM = 'La carte a changé pendant votre saisie. Vérifiez-la, puis confirmez de nouveau.';
 export const statusFailed = (ref: string, reason: string, column: string): string => `${ref} n’a pas changé de statut : ${reason} La carte reste dans « ${column} ».`;
 export const statusNotPlaced = (ref: string, stateLabel: string, reason: string): string =>
   `${ref} passe à « ${stateLabel} » ; statut changé, mais la carte n’a pas pu être rangée : ${reason}`;
 
 /* --------------------------------------------------------------------------------------- Gestes groupés en « Oui » (D-66) */
-/** Cartes rangées par un geste groupé dans une colonne-statut d'un autre statut : elles gardent leur statut et restent dans sa colonne. */
+/** Cartes rangées par un geste groupé dans une colonne-statut d'un autre statut : elles gardent leur statut et paraissent dans sa colonne. */
 export const groupedKept = (n: number, column: string): string =>
-  `${plural(n, 'carte rangée', 'cartes rangées')} dans « ${column} » ; ${n > 1 ? 'elles gardent leur statut et restent dans la colonne de leur statut' : 'elle garde son statut et reste dans la colonne de son statut'}.`;
+  `${plural(n, 'carte garde son statut', 'cartes gardent leur statut')} : ${n > 1 ? 'elles s’affichent dans la colonne de leur statut' : 'elle s’affiche dans la colonne de son statut'}, pas dans « ${column} ».`;
+/** La même chose, avant d'écrire : dans la fenêtre qui choisit la colonne d'arrivée. */
+export const groupedWillKeep = (n: number, column: string): string =>
+  `${plural(n, 'carte a un autre statut que', 'cartes ont un autre statut que')} « ${cutColumnName(column)} » : ${n > 1 ? 'elles seront dans la colonne de leur statut' : 'elle sera dans la colonne de son statut'}. Pour changer un statut, glissez la carte.`;

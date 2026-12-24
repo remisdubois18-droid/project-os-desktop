@@ -192,6 +192,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Colonnes du tableau Kanban (D1B) : le détail est dans le résumé (`data.summary`).
   'board.columnAdded': 'Colonne ajoutée',
   'board.columnsAdded': 'Colonnes ajoutées',
+  'board.methodFollowed': 'Colonnes mises à jour avec la version de la méthode',
+  'board.methodFollowUndone': 'Colonnes remises comme avant le changement de version',
   'board.columnRenamed': 'Colonne renommée',
   'board.columnMoved': 'Colonne déplacée',
   'board.columnRemoved': 'Colonne retirée',

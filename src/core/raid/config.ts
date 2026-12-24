@@ -48,6 +48,7 @@ export const RaidDecisionConfigSchema = z.strictObject({
   /** Champ texte du « pourquoi » de la décision. */
   reasonField: keySchema.optional(),
   /** D-572 : date avant laquelle la décision doit être prise ; dépassée, une décision ouverte est « en retard ». */
+  /** Ancienne désignation de la date limite : le rôle « échéance » du type la porte (`decisionDue`), lu par tous les écrans. */
   dueField: keySchema.optional(),
   /** D-572 : date à laquelle une décision prise doit être relue. */
   reviewField: keySchema.optional(),
@@ -168,10 +169,10 @@ export function crossCheckRaidConfig(config: RaidConfig, def: MethodDefinition):
     if (cfg.lastReviewField && cfg.lastReviewField === cfg.nextReviewField) {
       issues.push({ path: `${p}.lastReviewField`, message: 'La dernière revue et la prochaine revue doivent être deux champs distincts.' });
     }
-    const rp = checkField(type, cfg.residualProbabilityField, ['enum'], `${p}.residualProbabilityField`, 'Probabilité résiduelle', issues);
-    const ri = checkField(type, cfg.residualImpactField, ['enum'], `${p}.residualImpactField`, 'Impact résiduel', issues);
+    const rp = checkField(type, cfg.residualProbabilityField, ['enum'], `${p}.residualProbabilityField`, 'Probabilité après traitement', issues);
+    const ri = checkField(type, cfg.residualImpactField, ['enum'], `${p}.residualImpactField`, 'Impact après traitement', issues);
     if (!!cfg.residualProbabilityField !== !!cfg.residualImpactField) {
-      issues.push({ path: `${p}.${cfg.residualProbabilityField ? 'residualImpactField' : 'residualProbabilityField'}`, message: 'La probabilité et l’impact résiduels se règlent ensemble.' });
+      issues.push({ path: `${p}.${cfg.residualProbabilityField ? 'residualImpactField' : 'residualProbabilityField'}`, message: 'La probabilité et l’impact après traitement se règlent ensemble.' });
     }
     if (riskCfg) {
       for (const [res, raw, path, role] of [

@@ -83,6 +83,7 @@ export function frDates(dates: readonly string[]): string {
   return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}`;
 }
 
+/** « Chaque semaine », « Tous les 2 mois ». */
 export const everyText = (unit: RepeatUnit, every: number): string => {
   switch (unit) {
     case 'day':

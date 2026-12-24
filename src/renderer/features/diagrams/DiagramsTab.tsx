@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { takeOpenRequest } from '../../components/diagram/open-request';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
-import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
+import { Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DiagramEditor } from './DiagramEditor';
 import { editorExtras } from './extras';
@@ -64,7 +64,6 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
                   {d.typeLabel}
                   {d.currentVersion !== null ? ` · version ${d.currentVersion}` : ''} · modifié le {formatDateTime(d.updatedAt)}
                 </span>
-                {d.archived && <Badge tone="muted">Archivé</Badge>}
               </button>
             </li>
           ))}

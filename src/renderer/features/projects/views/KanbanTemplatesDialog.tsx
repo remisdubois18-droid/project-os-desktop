@@ -18,12 +18,7 @@ import { runTemplateCard, type CopyCall } from './card-copy-run';
 import { KanbanFromTemplateDialog, type FromTemplateOutcome } from './KanbanFromTemplateDialog';
 import type { TemplatesState } from './use-templates-state';
 import {
-  fromTemplateDone,
-  fromTemplateEntriesFailed,
-  fromTemplateFailed,
-  fromTemplateHidden,
-  fromTemplateMissingLabels,
-  fromTemplatePlaceFailed,
+  fromTemplateSentences,
   TEMPLATE_ARCHIVE,
   TEMPLATE_HELP,
   TEMPLATE_NO_EDIT,
@@ -193,27 +188,13 @@ export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId
       (c) => runTemplateCard(
         c,
         projectId,
-        { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries },
+        { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries, leftFields: t.leftFields },
         title,
         { viewKey: view.key, columnId: info.first ? null : open.columnKey, labelId: boardLabelOf(view) },
       ),
       (res) => !!res.item && res.failures.every((f) => f.stage === 'place'),
     );
-    const sentences: string[] = [];
-    if (!r.item || rolledBack) {
-      sentences.push(fromTemplateFailed((r.failures.find((f) => f.stage !== 'place') ?? r.failures[0])?.message ?? 'échec inattendu'));
-      return { sentences, created: false };
-    }
-    sentences.push(fromTemplateDone(r.item.ref));
-    const place = r.failures.find((f) => f.stage === 'place');
-    if (place) sentences.push(fromTemplatePlaceFailed(info.label, place.message));
-    if (r.missingLabels.length > 0) sentences.push(fromTemplateMissingLabels(r.missingLabels));
-    const labelsFailed = r.failures.find((f) => f.stage === 'labels');
-    if (labelsFailed) sentences.push(fromTemplateFailed(labelsFailed.message));
-    const entriesFailed = r.failures.find((f) => f.stage === 'entries');
-    if (entriesFailed) sentences.push(fromTemplateEntriesFailed(r.entriesDone, r.entriesTotal, entriesFailed.message));
-    if (hiddenByFilter(r.item)) sentences.push(fromTemplateHidden(r.item.ref));
-    return { sentences, created: true };
+    return fromTemplateSentences(r, { rolledBack, column: info.label, hidden: !!r.item && hiddenByFilter(r.item) });
   };
   return <KanbanFromTemplateDialog columnLabel={info.label} templates={usable} typeLabel={typeLabel} hasSteps={hasSteps} limitNote={info.limitNote} create={create} onClose={onClose} />;
 }

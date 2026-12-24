@@ -79,7 +79,7 @@ test('copier la colonne avec ses cartes : les cartes sont copiées une par une d
   const dialog = await openCopy(page, todo);
   await dialog.getByRole('radio', { name: 'La colonne avec ses cartes' }).click();
   await expect(dialog.getByRole('radio', { name: 'La colonne avec ses cartes' })).toBeChecked();
-  await expect(dialog.getByTestId('kanban-copy-cards-help')).toContainText('une par une');
+  await expect(dialog.getByTestId('kanban-copy-cards-help')).toContainText('Tout ou rien');
   await expect(dialog.getByText('Les cartes archivées ne sont pas copiées.')).toBeVisible();
   await dialog.getByTestId('kanban-copy-submit').click();
   await expect(dialog).toBeHidden();

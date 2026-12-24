@@ -287,9 +287,8 @@ describe('trace (h), compteurs (i)', () => {
     expect((await app.call('cardfile.counts', { projectId: alpha.id })).counts).toEqual({ [a1.id]: 2, [a2.id]: 1 });
   });
   it('le genre « card_file » s’écrit « Pièce jointe » dans l’historique et le Journal', () => {
-    const history = readFileSync(new URL('../../src/renderer/features/projects/history-text.ts', import.meta.url), 'utf8');
-    expect(history).toMatch(/MODULE_KIND_LABELS[^=]*=\s*\{[\s\S]*?\bcard_file:\s*'Pièce jointe'/);
-    const page = readFileSync(new URL('../../src/renderer/features/history/JournalPage.tsx', import.meta.url), 'utf8');
+    // Une seule table pour l'historique d'un projet et le Journal.
+    const page = readFileSync(new URL('../../src/core/journal/kind-labels.ts', import.meta.url), 'utf8');
     expect(page).toMatch(/KIND_LABELS[^=]*=\s*\{[\s\S]*?\bcard_file:\s*'Pièce jointe'/);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Textes de « Copier la colonne » (T6c, UC-16, UC-37) : une seule source, en français clair. « Seulement la colonne » est proposé d'abord ;
  * « La colonne avec ses cartes » suit **exactement** les règles de la copie d'une carte décidées par T5 (jamais une règle à part : contenu copié,
- * bornes, une par une, pas d'« Annuler »). Un nom de colonne cité est coupé par `cutColumnName` (idempotent).
+ * bornes, tout ou rien (D-351), pas d'« Annuler »). Un nom de colonne cité est coupé par `cutColumnName` (idempotent).
  */
 import { cutColumnName } from '../../../../core/domain/board';
 import { COPY_MAX_CARDS } from '../../../../core/domain/board-selection';
@@ -22,7 +22,7 @@ export const COPY_ARCHIVED_STAY = 'Les cartes archivées ne sont pas copiées.';
 export const COPY_CONDITION_IGNORED = 'La condition de la vue est ignorée : toutes les cartes de la colonne sont copiées.';
 export const COPY_FILTER_IGNORED = 'Le filtre est ignoré : toutes les cartes de la colonne sont copiées.';
 /** Dite seulement quand « avec ses cartes » est choisi : ce que T5 décide pour la copie d'une carte, ni plus ni moins. */
-export const COPY_CARDS_HELP = `Les cartes sont copiées une par une, dans l’ordre de la colonne, comme avec « Copier l’élément » (au plus ${COPY_MAX_CARDS} cartes). Si une copie échoue, les cartes déjà copiées restent. Cette copie ne s’annule pas d’un geste. ${COPY_HELP}`;
+export const COPY_CARDS_HELP = `Les cartes sont copiées dans l’ordre de la colonne, comme avec « Copier l’élément » (au plus ${COPY_MAX_CARDS} cartes). Tout ou rien : si une carte est refusée, rien n’est créé, pas même la colonne. Cette copie ne s’annule pas d’un geste. ${COPY_HELP}`;
 
 export const columnCopied = (source: string, copy: string): string => `Colonne « ${cutColumnName(source)} » copiée : « ${cutColumnName(copy)} ».`;
 export const columnCopyFailed = (reason: string): string => `La colonne n’a pas été copiée : ${reason}`;

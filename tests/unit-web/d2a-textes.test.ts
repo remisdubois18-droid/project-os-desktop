@@ -73,9 +73,9 @@ describe('étiquettes : textes de l’écran', () => {
     expect(L.LABEL_EDIT).toBe('Modifier');
     expect(L.LABEL_REMOVE).toBe('Retirer l’étiquette…');
   });
-  it('pluriels par `plural` : « 1 carte », « 3 cartes »', () => {
-    expect(L.removeAsk('Urgent', 1)).toContain('1 carte ');
-    expect(L.removeAsk('Urgent', 3)).toContain('3 cartes');
+  it('pluriels par `plural` : « 1 élément », « 3 éléments »', () => {
+    expect(L.removeAsk('Urgent', 1)).toContain('1 élément ');
+    expect(L.removeAsk('Urgent', 3)).toContain('3 éléments');
     expect(L.removeAsk('Urgent', 3)).not.toMatch(/\(s\)/);
   });
   it('aucune copie locale de `plural` dans le fichier de messages', async () => {

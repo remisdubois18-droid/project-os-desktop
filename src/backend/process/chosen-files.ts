@@ -60,6 +60,8 @@ const WAYS: Readonly<Record<string, PathWay>> = {
   'backup.exportProjectDossier.destination': 'own',
   'backup.verifyProjectDossier.path': 'own',
   'backup.verifyProjectDossier.destination': 'own',
+  'backup.openEncryptedExport.path': 'own',
+  'backup.openEncryptedExport.destination': 'own',
   'backup.replaceDamagedFile.source': 'own',
   'connectors.inspect.filePath': 'probe',
   'connectors.create.filePath': 'probe',

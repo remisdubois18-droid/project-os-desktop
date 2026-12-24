@@ -11,7 +11,7 @@
 import type { FieldValues } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { advanceDates, advanceWorkdayDates, dueKeyOf, startKeyOf, type RepeatRule } from './automation-dates';
-import { DUE_DAYS_UNREAD, type DueDaysOf, type DueDaysResult } from './automation-steps';
+import { DUE_DAYS_UNREAD, holdsDue, type DueDaysOf, type DueDaysResult, type RunStatus } from './automation-steps';
 import { templateAssigneeOf } from './automation-repeat';
 import { isIsoDate } from './dates';
 import { findType, findWorkflow } from './method-model';
@@ -106,17 +106,17 @@ export function nextActionFields(fields: FieldValues, plan: { due: string; dueKe
 }
 
 /**
- * « Créer l'action suivante » est-il proposé à l'ouverture de la fiche (action terminée ailleurs : autre écran, autre poste, import) ? Seulement si la série
- * est en service sur **cette** action, l'action est à un statut terminé avec une échéance valide, et cette échéance n'a jamais avancé (aucune occurrence,
- * même annulée : la clé série + échéance refuserait de toute façon une seconde avance). Les droits et la pause du projet se lisent à part.
+ * « Créer l'action suivante » est-il proposé dans la fiche ? Seulement si la série est en service sur **cette** action, terminée, avec une échéance
+ * valide, et qu'aucune avance ne la tient (`holdsDue`, la règle du service) : action terminée hors des écrans qui avancent, ou action suivante annulée.
+ * Les droits et la pause du projet se lisent à part.
  */
 export function offerNextAction(a: {
   def: MethodDefinition;
   item: { id: string; typeKey: string; state: string | null; fields: FieldValues; deletedAt: string | null };
   repeat: { series: string; cardId: string; paused: boolean; archivedAt: string | null } | null;
-  occurrences: readonly { series: string; cardId: string; dueOn: string }[];
-  /** Exécutions récentes (`automation.list`) : une échéance déjà réclamée (même sans occurrence : création échouée, « Laisser », autre poste en cours) n'est plus proposée. */
-  runs?: readonly { sourceKind: string; sourceId: string; occurrenceOn: string }[];
+  /** Occurrences et exécutions récentes (`automation.list`). */
+  occurrences: readonly { id: string; series: string; cardId: string; dueOn: string; undone: boolean }[];
+  runs: readonly { id: string; sourceKind: string; sourceId: string; cardId: string | null; occurrenceOn: string; status: RunStatus }[];
 }): boolean {
   const { def, item, repeat } = a;
   if (!repeat || repeat.archivedAt !== null || repeat.paused || repeat.cardId !== item.id || item.deletedAt) return false;
@@ -124,6 +124,6 @@ export function offerNextAction(a: {
   const dueKey = dueKeyOf(findType(def, item.typeKey));
   const due = dueKey ? item.fields[dueKey] : undefined;
   if (typeof due !== 'string' || !isIsoDate(due)) return false;
-  if ((a.runs ?? []).some((r) => r.sourceKind === 'due' && r.sourceId === repeat.series && r.occurrenceOn === due)) return false;
-  return !a.occurrences.some((o) => o.series === repeat.series && o.cardId === item.id && o.dueOn === due);
+  if (a.occurrences.some((o) => o.series === repeat.series && o.cardId === item.id && o.dueOn === due && !o.undone)) return false;
+  return !a.runs.some((r) => r.sourceKind === 'due' && r.sourceId === repeat.series && r.occurrenceOn === due && holdsDue(r, item.id, a.occurrences.some((o) => o.id === r.id)));
 }

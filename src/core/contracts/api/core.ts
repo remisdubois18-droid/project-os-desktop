@@ -657,9 +657,10 @@ export const coreParams = {
   }),
   /**
    * Annule le dernier changement de statut d'un élément (D-605) : la personne qui l'a fait, sur ce poste, dans les dix minutes. Le statut
-   * d'avant revient sans repasser par les conditions de la méthode ; le Journal garde les deux passages.
+   * d'avant revient sans repasser par les conditions de la méthode ; le Journal garde les deux passages. `to` : statut auquel le geste
+   * veut revenir ; un autre passage a eu lieu entre-temps : refusé (`CONFLICT`), rien n'est écrit.
    */
-  'items.undoTransition': z.strictObject({ id: idSchema, rev: revSchema }),
+  'items.undoTransition': z.strictObject({ id: idSchema, rev: revSchema, to: methodLocalKey.optional() }),
   /** Change la place d'une carte sans toucher à son contenu (D1A) : ni `rev`, ni dates, ni auteur ; rang identique : rien d'écrit. */
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
   /** Change le parent d'un élément (BAO-2) : ni `rev`, ni dates, ni auteur, comme `items.reorder` ; `null` : à la racine. */
@@ -770,6 +771,8 @@ export const coreParams = {
        * entrantes, EC-14) ; lus depuis l'événement unique du projet aval, qui garde son `projectId`.
        */
       includeIncomingLinks: z.boolean().optional(),
+      /** Seulement les changements de statut faits par exception justifiée ; filtrés dans la requête, avant la borne `limit`. */
+      derogations: z.literal(true).optional(),
     })
     .optional(),
 } as const;
