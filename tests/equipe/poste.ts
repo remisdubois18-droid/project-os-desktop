@@ -15,7 +15,7 @@ import type { PosError } from '../../src/core/contracts/errors';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import '../helpers/backend';
 import { etat, horsEquipe } from '../helpers/etat-equipe';
-import { geste, GESTES_DE_TEMPS, GESTES_DU_PROJET } from '../helpers/gestes-equipe';
+import { geste, GESTES_DE_FICHIERS, GESTES_DE_TEMPS, GESTES_DU_PROJET } from '../helpers/gestes-equipe';
 import { hasard, type Hasard } from '../helpers/hasard';
 import { armer, conduire, etapes, surveillerBase, surveillerDisque } from './mort';
 
@@ -89,7 +89,7 @@ const ORDRES: Record<string, (a: never) => unknown> = {
     return vue;
   },
   async gestes(a: { projet: string; combien: number }) {
-    for (let i = 0; i < a.combien; i++) await geste(poste(), tirage, a.projet, [...GESTES_DU_PROJET, ...GESTES_DE_TEMPS]);
+    for (let i = 0; i < a.combien; i++) await geste(poste(), tirage, a.projet, [...GESTES_DU_PROJET, ...GESTES_DE_TEMPS, ...GESTES_DE_FICHIERS]);
   },
   /** Contenu de chaque version de document et de chaque fichier joint, lu comme l'écran le lit ; ou la raison pour laquelle il ne se lit pas. */
   async fichiers(a: { projet: string }) {
