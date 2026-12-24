@@ -5,14 +5,14 @@
 import { PosError } from '../../../../core/contracts/errors';
 import { teamScopeKey, type TeamAct, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { BUILTIN_METHODS } from '../../../../core/methods/builtin';
-import type { TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/acts';
-import { sawOp, type OpRef } from '../../../../core/team/merge';
+import type { TeamActOp, TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/acts';
+import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { lotAuthor } from '../../../../core/team/rights/author';
 import { judgeLot, refusalMessage, type MethodFacts, type RightsFacts } from '../../../../core/team/rights/judge';
 import { isGuarded, TEAM_TABLE_RULES } from '../../../../core/team/rights/tables';
 import type { WorkspaceSession } from '../../../workspace/session';
-import type { JudgedLot, TeamChanges, TeamLaw } from '../changes/engine';
-import { foldRow } from '../changes/fold';
+import { viewpoint, type JudgedLot, type Reopened, type TeamChanges, type TeamLaw } from '../changes/engine';
+import { foldRow, type Write } from '../changes/fold';
 import { isMadeBy, keyText } from '../changes/register';
 import { teamChangesOf } from '../changes/service';
 import { teamHere, type TeamHere } from './port';
@@ -61,17 +61,28 @@ class RightsLaw implements TeamLaw {
     return isGuarded(table, column);
   }
 
+  mayBear(scope: TeamScope, ref: OpRef): boolean {
+    const seens = this.changes.register.seensOf(teamScopeKey(scope), ref);
+    const verdict = seens && this.here().state.judge(refOf(scope, ref, seens));
+    return !!verdict && (verdict.ok || !['unknown', 'removed', 'forked'].includes(verdict.reason));
+  }
+
   /** Les lots dont l'auteur n'a plus, ou a de nouveau, les mêmes droits depuis ce lot de l'équipe. */
-  reopened(lot: JudgedLot): { scope: string; deviceId: string; from: number }[] {
+  reopened(lot: JudgedLot): Reopened[] {
     // Rien n'a pu être jugé avant l'ouverture de l'équipe.
-    if (lot.acts[0]?.kind === 'open' || lot.acts.every((act) => HARMLESS.has(act.kind))) return [];
+    if (lot.acts.length === 0 || lot.acts[0]!.kind === 'open') return [];
+    // Un acte sans effet vient avant ce qui en dépend, sauf d'un ordinateur en double : ses lots ne s'attendent plus.
+    const isLate = lot.refs.at(-1)!.seq >= (this.here().state.forkedFrom(TEAM, lot.deviceId) ?? Infinity);
+    if (!isLate && lot.acts.every((act) => HARMLESS.has(act.kind))) return [];
+    const isLot = new Set(lot.refs.map((r) => `${r.deviceId} ${r.seq}`));
+    return this.between(this.changes.teamOps().filter((op) => !isLot.has(`${op.deviceId} ${op.seq}`)));
+  }
+  between(ops: readonly TeamActOp[]): Reopened[] {
     const { register } = this.changes;
     const here = this.here();
-    const ops = this.changes.teamOps();
-    const isLot = new Set(lot.refs.map((r) => `${r.deviceId} ${r.seq}`));
-    const after = here.stateOf(ops);
-    const before = here.stateOf(ops.filter((op) => !isLot.has(`${op.deviceId} ${op.seq}`)));
-    const out: { scope: string; deviceId: string; from: number }[] = [];
+    const after = here.stateOf(this.changes.teamOps());
+    const before = here.stateOf(ops);
+    const out: Reopened[] = [];
     for (const { key, scope } of register.scopes()) {
       for (const [deviceId, { seq: last }] of register.heads(key)) {
         for (let seq = 1; seq <= last; seq++) {
@@ -117,8 +128,7 @@ class RightsLaw implements TeamLaw {
       seen: (table, key) => {
         const row = changes.seenBy(scope, table, key, lot);
         if (row) return row;
-        const at = { ...lot.refs[0]!, seen: lot.seen };
-        return changes.register.writes(scope, table, keyText(key)).some((w) => w.kind === 'insert' && sawOp(at, w)) ? 'gone' : null;
+        return changes.register.writes(scope, table, keyText(key)).some((w) => w.kind === 'insert' && knewOp(viewpoint(scope, lot), w)) ? 'gone' : null;
       },
       itemType: (id) => {
         const type = birth('items', [id])?.row.type_key;
@@ -146,17 +156,17 @@ class RightsLaw implements TeamLaw {
     // Un lot qui tait un lot de l'équipe dont dépend ce choix ne se rejugerait pas avec lui : il n'a pas de méthode connue.
     if (!seens || Object.entries(seens.teamSeen).some(([deviceId, seq]) => (lot.teamSeen[deviceId] ?? 0) < seq)) return null;
     // La sienne d'abord : une autre, datée d'avant, a pu lui arriver entre-temps.
-    const own = register.writes(TEAM, 'method_versions', id).find((w) => w.kind === 'insert' && w.deviceId === chosen.deviceId && w.seq <= (seens.teamSeen[w.deviceId] ?? 0));
+    const own = register.writes(TEAM, 'method_versions', id).find((w) => w.kind === 'insert' && w.deviceId === chosen.deviceId && w.stamp < chosen.stamp && w.seq <= (seens.teamSeen[w.deviceId] ?? 0));
     const cell = own?.cells.find((c) => c.column === 'definition');
-    const definition = cell ? ('large' in cell ? register.text(cell.large) : cell.value) : this.changes.seenBy(TEAM, 'method_versions', [key, version], { scope: lot.scope, refs: [chosen], ...seens })?.definition;
+    const definition = cell ? ('large' in cell ? register.text(cell.large) : cell.value) : this.changes.seenBy(TEAM, 'method_versions', [key, version], { scope: lot.scope, refs: [chosen], stamp: chosen.stamp, ...seens })?.definition;
     return typeof definition === 'string' ? this.factsOf(definition) : null;
   }
 
   /** Le lot qui a donné à cette colonne, dans la portée du geste, la valeur que son auteur voyait ; `null` : il n'en voyait pas. */
-  private setBy(lot: JudgedLot, table: string, key: string, column: string): OpRef | null {
+  private setBy(lot: JudgedLot, table: string, key: string, column: string): Write | null {
     const { register, catalog } = this.changes;
-    const at = { ...lot.refs[0]!, seen: lot.seen };
-    const writes = register.writes(teamScopeKey(lot.scope), table, key).filter((w) => sawOp(at, w));
+    const at = viewpoint(teamScopeKey(lot.scope), lot);
+    const writes = register.writes(teamScopeKey(lot.scope), table, key).filter((w) => knewOp(at, w));
     const stamp = foldRow(catalog.byName.get(table)!, writes, register.text).since.get(column);
     return writes.find((w) => w.stamp === stamp) ?? null;
   }
