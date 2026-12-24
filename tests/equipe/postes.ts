@@ -84,8 +84,8 @@ class Processus {
 
 export interface Etat {
   partage: Record<string, Record<string, string[]>>;
-  /** `null` chez qui n'administre pas l'équipe. */
-  portefeuille: Record<string, string[]> | null;
+  /** Ce que seuls les administrateurs de l'équipe s'échangent : vide chez les autres. */
+  entreAdministrateurs: Record<string, Record<string, string[]>>;
   /** Lignes à échanger que l'équipe ne connaît pas. */
   horsEquipe: string[];
   refuses: unknown[];
@@ -122,6 +122,7 @@ export class Poste {
   call = <T = any>(methode: string, params?: object): Promise<T> => this.demander<T>('appeler', { methode, params });
   passage = (): Promise<TeamExchangeView> => this.demander('echange');
   gestes = (projet: string, combien: number): Promise<void> => this.demander('gestes', { projet, combien });
+  fichiers = (projet: string): Promise<Record<string, string>> => this.demander('fichiers', { projet });
   armer = (etape: number | null): Promise<void> => this.demander('armer', { etape });
   etapes = (): Promise<number> => this.demander('etapes');
   etat = (): Promise<Etat> => this.demander('etat');
@@ -138,6 +139,14 @@ export class Poste {
     return vue;
   }
   titres = async (projectId: string): Promise<string[]> => (await this.call<{ title: string }[]>('items.list', { projectId })).map((i) => i.title).sort();
+  /** Un fichier au contenu `texte`, joint à cette fiche ou importé comme document. */
+  private depose(texte: string): string {
+    const chemin = join(this.equipe.racine, `${texte}.txt`);
+    writeFileSync(chemin, texte);
+    return chemin;
+  }
+  joint = (itemId: string, texte: string): Promise<unknown> => this.call('cardfile.add', { itemId, sourcePath: this.depose(texte) });
+  importe = (projectId: string, title: string): Promise<{ item: { id: string } }> => this.call('documents.importFile', { projectId, typeKey: 'document', title, sourcePath: this.depose(title) });
   cree = (projectId: string, title: string): Promise<{ id: string; rev: number }> => this.call('items.create', { projectId, typeKey: 'action', title });
 
   async tue(): Promise<void> {
@@ -162,6 +171,16 @@ export interface Dehors {
 const ouvertes = new Set<Equipe>();
 /** Après chaque essai : retire toute équipe encore là, même quand l'essai s'est arrêté pendant sa mise en place. */
 export const retirerEquipes = async (): Promise<void> => void (await Promise.all([...ouvertes].map((e) => e.retire())));
+
+/** Le contenu d'un fichier vu dans une liste ; rien s'il a disparu depuis, comme un fichier provisoire renommé entre-temps par un poste qui travaille. */
+function siEncoreLa(chemin: string): Buffer {
+  try {
+    return readFileSync(chemin);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT' && chemin.endsWith(TEMP_SUFFIX)) return Buffer.alloc(0);
+    throw e;
+  }
+}
 
 /** L'endroit où l'équipe échange, et ses ordinateurs. Tout tient dans `racine`. */
 export class Equipe {
@@ -233,16 +252,7 @@ export class Equipe {
   /** Tout ce qui a été écrit à l'endroit des échanges : noms et contenus. */
   ecrits(): Buffer {
     const fichiers = readdirSync(this.partage, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
-    // Un ordinateur qui écrit encore a pu renommer son fichier provisoire depuis la liste : son contenu est sous l'autre nom.
-    const lu = (f: string): Buffer => {
-      try {
-        return readFileSync(f);
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT' && f.endsWith(TEMP_SUFFIX)) return Buffer.alloc(0);
-        throw e;
-      }
-    };
-    return Buffer.concat(fichiers.flatMap((f) => [Buffer.from(`${f.slice(this.partage.length)}\n`), lu(f)]));
+    return Buffer.concat(fichiers.flatMap((f) => [Buffer.from(`${f.slice(this.partage.length)}\n`), siEncoreLa(f)]));
   }
   /** Copie de cet état, prête à servir ; tous les processus doivent être arrêtés. */
   copie(): Equipe {
@@ -317,10 +327,11 @@ export async function memeEtat(...postes: Poste[]): Promise<Etat> {
     const { nom } = postes[i]!;
     expect({ horsEquipe: e.horsEquipe, refuses: e.refuses, attentes: e.attentes, liens: e.liens, sain: e.sain }, nom).toEqual({ horsEquipe: [], refuses: [], attentes: [], liens: [], sain: [{ integrity_check: 'ok' }] });
     expect(e.partage, nom).toEqual(etats[0]!.partage);
+    const premier = etats.find((x) => Object.keys(x.entreAdministrateurs).length > 0);
+    if (Object.keys(e.entreAdministrateurs).length > 0) expect(e.entreAdministrateurs, nom).toEqual(premier!.entreAdministrateurs);
     expect(await postes[i]!.call('team.exchange'), nom).toMatchObject({ toSend: 0, waiting: 0, problem: null });
   }
-  const tenus = etats.flatMap((e) => (e.portefeuille ? [e.portefeuille] : []));
-  for (const p of tenus) expect(p).toEqual(tenus[0]);
-  for (const [i, p] of postes.entries()) expect(etats[i]!.portefeuille !== null, p.nom).toBe((await p.equipeVue()).members.some((m) => m.me && m.admin));
+  // Qui administre l'équipe tient le portefeuille, personne d'autre (D-543).
+  for (const [i, p] of postes.entries()) expect(Object.keys(etats[i]!.entreAdministrateurs).length > 0, p.nom).toBe((await p.equipeVue()).members.some((m) => m.me && m.admin));
   return etats[0]!;
 }

@@ -104,9 +104,9 @@ export class ServerClient {
       const abort = (): void => stop(signal.reason);
       // Tout octet qui passe, dans un sens ou dans l'autre, relance l'attente.
       let timer = setTimeout(() => stop(new TeamServerAway('unreachable')), silenceMs + SERVER_TIMES.connectMs);
-      const alive = (): void => {
+      const alive = (moreMs = 0): void => {
         clearTimeout(timer);
-        timer = setTimeout(() => stop(new TeamServerAway('unreachable')), silenceMs);
+        timer = setTimeout(() => stop(new TeamServerAway('unreachable')), silenceMs + moreMs);
       };
       const req = request(new URL(`/v${TEAM_SERVER_VERSION}/${path}`, this.address.origin), {
         method, agent: this.agent, headers: { ...headers, ...(body === undefined ? {} : { 'content-length': String(Buffer.byteLength(body)) }) },
@@ -140,7 +140,7 @@ export class ServerClient {
     });
   }
   /** Par morceaux : un gros envoi qui avance n'est pas un serveur muet. */
-  private async pour(req: ReturnType<typeof request>, body: Uint8Array | string, alive: () => void): Promise<void> {
+  private async pour(req: ReturnType<typeof request>, body: Uint8Array | string, alive: (moreMs?: number) => void): Promise<void> {
     const bytes = typeof body === 'string' ? Buffer.from(body) : body;
     for (let at = 0; at < bytes.length && !req.destroyed; at += 256 * 1024) {
       if (!req.write(bytes.subarray(at, at + 256 * 1024))) await new Promise<void>((next) => {
@@ -152,7 +152,10 @@ export class ServerClient {
       });
       alive();
     }
-    if (!req.destroyed) req.end();
+    if (req.destroyed) return;
+    // Le système en garde encore à envoyer, jusqu'à 4 Mo, et cela ne se voit pas d'ici : le temps qu'il lui faut sur une ligne lente.
+    alive(Math.min(bytes.length, 4 * 1024 * 1024) / 16);
+    req.end();
   }
 
   async json<T>(method: string, path: string, shape: z.ZodType<T>, ask: Ask & { value?: unknown }): Promise<T> {
@@ -193,7 +196,8 @@ function refusalOf(status: number, body: Buffer): Error {
     const { reason, last } = serverRefusalSchema.parse(JSON.parse(body.toString('utf8')));
     return new ServerRefused(reason, last);
   } catch {
-    return new TeamServerAway([429, 502, 503, 504].includes(status) ? 'unreachable' : 'notServer');
+    if (status === 413) return new TeamServerAway('relay');
+    return new TeamServerAway([408, 429, 502, 503, 504].includes(status) ? 'unreachable' : 'notServer');
   }
 }
 /** Seules les pannes du réseau sont traduites ; un arrêt demandé garde sa raison. */
