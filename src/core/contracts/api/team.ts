@@ -12,30 +12,32 @@ import { teamAccessSchema } from '../team';
 import { idSchema, noParams, type ModuleApi } from './common';
 
 const name = z.string().trim().min(1).max(200);
+/**
+ * Dossier partagé de l'équipe, choisi dans la fenêtre du système (`purpose: 'teamFolder'`, voir `path-access.ts`). Le petit serveur ajoutera
+ * son propre paramètre avec son lot (D-541).
+ */
 const folderPath = z.string().min(1).max(4096);
-
-/** Par où passent les échanges. Le petit serveur s'ajoute avec son lot (D-541). */
-const teamPlaceSchema = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('folder'), folderPath })]);
-export type TeamPlaceInput = z.infer<typeof teamPlaceSchema>;
 
 export const teamParams = {
   /* ---- Membres et ordinateurs : lot « membres et clés » (D-533) */
   /** L'équipe de cet Espace de travail, telle que cet ordinateur la connaît. Lecture locale : ne touche jamais au réseau. */
   'team.overview': noParams,
-  'team.create': z.strictObject({ name, memberName: name, personId: idSchema.nullable(), deviceLabel: name, place: teamPlaceSchema }),
+  /** Aussi permis après un retrait (`removed`) : l'ancienne équipe est alors oubliée ici, les projets reçus restent. */
+  'team.create': z.strictObject({ name, memberName: name, personId: idSchema.nullable(), deviceLabel: name, folderPath }),
   /** Code à usage unique, valable sept jours. `memberId` : un ordinateur de plus pour une personne déjà membre. */
   'team.invite': z.strictObject({ who: z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('new'), name, personId: idSchema.nullable(), admin: z.boolean() }),
     z.strictObject({ kind: z.literal('member'), memberId: idSchema }),
   ]) }),
   'team.cancelInvitation': z.strictObject({ invitationId: idSchema }),
-  /** Demande d'entrée avec un code reçu. L'Espace de travail ne doit pas déjà avoir une équipe. */
-  'team.join': z.strictObject({ code: z.string().trim().min(1).max(200), deviceLabel: name, place: teamPlaceSchema }),
+  /** Demande d'entrée avec un code reçu. Refusée si l'Espace de travail a déjà une équipe ; permise après un retrait. */
+  'team.join': z.strictObject({ code: z.string().trim().min(1).max(200), deviceLabel: name, folderPath }),
   /** Renonce à une demande d'entrée en attente ou refusée. */
   'team.cancelJoin': noParams,
   /** Réponse d'un administrateur, après avoir comparé le mot de contrôle. */
   'team.answerRequest': z.strictObject({ requestId: idSchema, accept: z.boolean() }),
   'team.setAdmin': z.strictObject({ memberId: idSchema, admin: z.boolean() }),
+  /** Par un administrateur ; ou par la personne elle-même, qui quitte l'équipe. Refusé pour le dernier administrateur. */
   'team.removeMember': z.strictObject({ memberId: idSchema }),
   'team.removeDevice': z.strictObject({ deviceId: idSchema }),
 
@@ -55,13 +57,13 @@ export const teamParams = {
 
   /* ---- Échanges : lot « dossier partagé » (D-534), puis « petit serveur » (D-541) */
   /** Ce dossier peut-il servir à une équipe, et y en a-t-il déjà une ? Bornée dans le temps. */
-  'team.checkPlace': z.strictObject({ place: teamPlaceSchema }),
+  'team.checkPlace': z.strictObject({ folderPath }),
   /** Où en sont les échanges. Lecture locale du dernier passage : ne touche jamais au réseau. */
   'team.exchange': noParams,
   /** « Échanger maintenant » : attend la fin du passage, bornée dans le temps. Une panne se lit dans `problem`, jamais en erreur. */
   'team.exchangeNow': noParams,
   /** Le dossier a changé de place : même équipe, vérifiée avant d'être adoptée. */
-  'team.movePlace': z.strictObject({ place: teamPlaceSchema }),
+  'team.movePlace': z.strictObject({ folderPath }),
 };
 
 export interface TeamDeviceView {
