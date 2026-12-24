@@ -36,7 +36,7 @@ const mineEditOf = (mine: NativeMergeMine[]) => (i: number, from: number | null)
   const f = from === null ? {} : { from };
   if (b.kind === 'field') return { kind: 'field', label: b.label, text: b.text, ...f };
   if (b.kind === 'table') return { kind: 'table', columns: b.columns, rows: b.rows.map((r, n) => ({ cells: r.cells, ...(from !== null && mine[i]!.rowsFrom?.[n] != null ? { from: mine[i]!.rowsFrom![n]! } : {}) })), ...f };
-  if (b.kind === 'locked') throw new Error('un passage verrouillé ne vient jamais du brouillon');
+  if (b.kind === 'locked' || b.kind === 'divider') throw new Error('un passage verrouillé ne vient jamais du brouillon');
   return { kind: b.kind, text: b.text, ...f };
 };
 

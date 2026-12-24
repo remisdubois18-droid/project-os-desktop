@@ -29,9 +29,7 @@ describe('doc-h2 — demande d’un bloc de la version reprise, par le passage d
     const result = nativeMergeEdits(plan.merge, {}, savedMergeEdit(v2, plan.mine));
     if (!('edits' in result)) throw new Error('aucun choix attendu');
     expect(result.edits[0]).toEqual({ kind: 'keep', from: 0 });
-    expect(result.edits[1]).toMatchObject({ kind: 'text', marks: true, from: 1 });
-    expect((result.edits[1] as { text: string }).text).toMatch(/Important.*: relu/);
-    expect((result.edits[1] as { text: string }).text).not.toBe('Important : relu');
+    expect(result.edits[1]).toEqual({ kind: 'text', text: 'Important : relu', spans: [{ kind: 'strong', text: 'Important' }, { kind: 'text', text: ' : relu' }], from: 1 });
     expect(result.edits[2]).toEqual({ kind: 'table', from: 2, columns: ['Réf.', 'Intitulé'], rows: [{ cells: ['R1', 'Bulletin corrigé'], from: 0 }, { cells: ['R2', 'Export à vérifier'], from: 1 }, { cells: ['R3', 'Virement en retard'] }] });
     expect(result.edits[3]).toEqual({ kind: 'keep', from: 3 });
   });

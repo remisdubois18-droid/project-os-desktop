@@ -10,19 +10,24 @@ import { visaDecisionEntry } from '../../../core/decisions';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createDocReviewHandlers(ctx: ModuleContext): Handlers<keyof DocReviewsApi & string> {
+  /** Version et nature de l'élément : lues par l'API des documents. */
+  const detailOf = (documentId: string) => ctx.app.call('documents.get', { documentId });
   const c = () => ctx.requireSession().service('docreviews', (s) => new DocReviewService(s));
   return {
     'docReview.list': (p) => c().list(p.documentId),
     'docReview.open': async (p) => {
       const service = c();
-      // Version et nature de l'élément : lues par l'API des documents.
-      const detail = await ctx.app.call('documents.get', { documentId: p.documentId });
-      return service.open(p, detail);
+      return service.open(p, await detailOf(p.documentId));
     },
     'docReview.changeVisa': (p) => c().changeVisa(p),
     'docReview.inscribeVisa': (p) => c().inscribeVisa(p),
     'docReview.close': (p) => c().close(p.circuitId),
     'docReview.withdraw': (p) => c().withdraw(p.circuitId),
+    'docReview.renew': async (p) => {
+      const service = c();
+      return service.renew(p, await detailOf(service.documentOf(p.circuitId)));
+    },
+    'docReview.pending': (p) => c().pending(p.projectId),
   };
 }
 

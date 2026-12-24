@@ -663,6 +663,15 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
+- Documents : « Écrire une page » ouvre une page neuve dans l’application, vide ou avec un point de départ. Titres, listes, cases à
+  cocher, encadrés et tableaux s’ajoutent en tapant « / ». Les blocs se déplacent à la souris. La page est un vrai fichier Word.
+- Documents : rangez-les dans des dossiers, en les glissant ou depuis leur page. La liste se trie et se filtre par statut.
+  Un document montre aussi ceux auxquels il est lié.
+- Tableau blanc : des sections qui emportent leur contenu, le choix de plusieurs éléments à aligner, grouper ou dupliquer, une
+  note par ligne de texte, des votes et un minuteur. Les notes choisies deviennent des tâches en un geste.
+- Une page s’enregistre aussi en OpenDocument, page web, Markdown ou texte, et peut partir d’un fichier Markdown ou texte.
+- Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
+- Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
 - Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
 - Studio, statuts : un changement de statut peut demander des champs (« Solution » pour terminer). Il peut aussi en remplir seul,

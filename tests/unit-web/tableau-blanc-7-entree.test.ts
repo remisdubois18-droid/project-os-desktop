@@ -365,7 +365,7 @@ describe('TB-7 — éditeur du tableau blanc : gestes sur une image', () => {
     expect(has(ed.tree, 'data-plan-node', 'i1')).toBe(true);
     canvas(ed.tree).onSelect!(null);
     ed.step();
-    (find(ed.tree, 'data-plan-node', 'i1').props.onClick as () => void)();
+    (find(ed.tree, 'data-plan-node', 'i1').props.onClick as (e: object) => void)({});
     ed.step();
     expect(canvas(ed.tree).selectedId).toBe('i1');
     // Décrire.
