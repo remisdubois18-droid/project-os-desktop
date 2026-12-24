@@ -185,7 +185,7 @@ describe('avancement repris à l’import (assignProgress)', () => {
     const rows = [row('unchanged', 'x')];
     assignProgress(rows, table([['a', '60', 'Non', '2027-01-04', '', '', '']]), () => current, TODAY);
     expect(rows[0]).toMatchObject({ status: 'update', decision: 'update', progress: { percentComplete: 60 } });
-    expect(rows[0]!.changes).toEqual([{ label: 'Avancement', before: '20 %, début réel 2027-01-04', after: '60 %, début réel 2027-01-04' }]);
+    expect(rows[0]!.changes).toEqual([{ label: 'Avancement', before: '20 %, début réel 04/01/2027', after: '60 %, début réel 04/01/2027' }]);
     const same = [row('unchanged', 'x')];
     assignProgress(same, table([['a', '20', 'Non', '2027-01-04', '', '', '']]), () => current, TODAY);
     expect(same[0]).toMatchObject({ status: 'unchanged', changes: [] });
