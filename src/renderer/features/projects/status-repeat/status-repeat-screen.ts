@@ -3,25 +3,18 @@
  * (`undoStatusRepeat`). Appelé seulement par le geste d'une personne : un statut terminé choisi dans la fiche (canal `status-events.ts`) ou le bouton
  * « Créer l'action suivante ». Rien ne tourne seul : pas de minuterie, rien application fermée, rien pour ce qu'un autre poste reçoit.
  */
-import type { AutomationState, RunRecord } from '../../../../core/contracts/api/automations';
+import type { AutomationState } from '../../../../core/contracts/api/automations';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { call, toApiError } from '../../../api/client';
+import { call, toApiError, type CallFn } from '../../../api/client';
 import { LENT_REASON, readButtonContext } from '../views/automation-run';
 import { dueLentRefused } from '../views/automation-due-messages';
 import { loadDueDays, STATION } from '../views/use-automations';
 import { readScreenScope } from '../views/use-current-person';
-import { runStatusRepeat, undoStatusRepeat, type StatusCall } from './status-repeat-run';
-import { STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_UNDONE, statusCreated, statusPartial, statusRefused } from './status-repeat-messages';
+import { runStatusRepeat, undoStatusRepeat, type StatusCall, type StatusUndoInfo, type StatusUndoResult } from './status-repeat-run';
+import { nextTrashed, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, statusCreated, statusPartial, statusRefused, statusReused, statusUndone } from './status-repeat-messages';
 import { inOneLot } from '../views/one-lot';
-
-/** Ce qu'il faut pour annuler tout de suite : l'exécution, l'action suivante et sa version au moment de la création. */
-export interface StatusUndoInfo {
-  run: RunRecord;
-  nextId: string;
-  nextRev: number | null;
-}
 
 export interface StatusNote {
   text: string;
@@ -51,7 +44,8 @@ export async function advanceStatus(cur: { projectId: string; def: MethodDefinit
     if (!stillHere()) return null;
     if (!out.started) return { text: statusRefused(out.refusal ?? 'la création n’a pas pu démarrer.'), undo: null };
     if (out.failures.some((f) => f.reason === LENT_REASON)) return { text: dueLentRefused, undo: null };
-    const undo = out.run && out.next ? { run: out.run, nextId: out.next.id, nextRev: out.nextRev } : null;
+    const undo = out.run && out.next ? { run: out.run, nextId: out.next.id, nextRef: out.next.ref, nextRev: out.nextRev } : null;
+    if (out.reused && out.next) return { text: statusReused(out.next.ref), undo };
     if (out.status === 'done' && out.next) return { text: statusCreated(out.next.ref, out.nextDue!, out.skipped, out.parentDropped), undo };
     return { text: statusPartial(out.next?.ref ?? null, out.failures[0]?.message ?? 'une étape a échoué.', out.parentDropped), undo };
   } catch (e) {
@@ -59,13 +53,34 @@ export async function advanceStatus(cur: { projectId: string; def: MethodDefinit
   }
 }
 
-/** « Annuler » juste après la création. Rend la phrase à dire. */
+const readState = async (c: StatusCall, projectId: string) => (await c('automation.list', { projectId })) as AutomationState;
+const undoNext = (c: StatusCall, projectId: string, { run, nextId, nextRev }: StatusUndoInfo, state: AutomationState): Promise<StatusUndoResult> => undoStatusRepeat(c, { projectId, run, nextId, nextRev, state });
+
+/** « Annuler » l'action suivante seulement. Rend la phrase à dire. */
 export async function undoStatus(projectId: string, info: StatusUndoInfo): Promise<string> {
   try {
-    const state = (await call('automation.list', { projectId })) as AutomationState;
-    const out = await inOneLot((c) => undoStatusRepeat(c, { projectId, run: info.run, nextId: info.nextId, nextRev: info.nextRev, state }));
-    return out.ok ? STATUS_UNDONE : (out.why ?? STATUS_UNDONE);
+    return statusUndone(await inOneLot(async (c) => undoNext(c, projectId, info, await readState(c, projectId))));
   } catch (e) {
     return toApiError(e).message;
   }
+}
+
+/**
+ * Annule, **dans le lot du geste qu'on défait** (liste, Kanban), les actions suivantes qu'il avait fait créer : le statut et la répétition reviennent
+ * ensemble ou pas du tout. Rend les phrases à ajouter à celle du geste.
+ */
+export async function undoWithGesture(inBatch: CallFn, projectId: string, made: readonly (StatusUndoInfo | null)[]): Promise<string[]> {
+  const infos = made.filter((x) => x !== null);
+  if (infos.length === 0) return [];
+  const c = inBatch as unknown as StatusCall;
+  // Une seule lecture : chaque action a sa propre série, l'annulation de l'une ne change pas l'état des autres.
+  const state = await readState(c, projectId);
+  const trashed: string[] = [];
+  const kept = new Set<string>();
+  for (const info of infos) {
+    const out = await undoNext(c, projectId, info, state);
+    if (out.trashed) trashed.push(info.nextRef);
+    else if (out.why) kept.add(out.why);
+  }
+  return [nextTrashed(trashed), ...kept].filter(Boolean);
 }
