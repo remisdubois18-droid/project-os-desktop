@@ -178,7 +178,7 @@ describe('Compte Google', () => {
     sim.valid.clear();
     sim.refreshFails = 'invalid_grant';
     await expect(app.call('connectors.googleCalendars', { id: a.id })).rejects.toThrow(/Reconnexion nécessaire/);
-    expect(notices).toEqual([{ entityKind: 'google_account', entityId: a.id, projectId: null, action: 'reconnect' }]);
+    expect(notices).toEqual([{ entityKind: 'google_account', entityId: a.id, projectId: null, action: 'updated' }]);
     expect(journal()).toEqual(before);
   });
 

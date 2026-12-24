@@ -370,7 +370,7 @@ export class GoogleAccountService {
    */
   private announceReconnect(id: string): void {
     try {
-      this.s.tx(() => this.s.notify({ entityKind: GOOGLE_ENTITY, entityId: id, projectId: null, action: 'reconnect' }));
+      this.s.tx(() => this.s.notify({ entityKind: GOOGLE_ENTITY, entityId: id, projectId: null, action: 'updated' }));
     } catch {
       /* espace fermé ou illisible : l'écran relira l'état à sa prochaine ouverture */
     }

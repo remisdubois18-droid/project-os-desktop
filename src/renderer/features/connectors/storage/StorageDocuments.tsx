@@ -139,7 +139,7 @@ export function StorageDocuments({ source, title, hint }: { source: Source; titl
       const target = await call('shell.chooseSaveTarget', { title: 'Reprendre le fichier sur ce poste', defaultPath: format ? `${e.name}.${format}` : e.name });
       if (!target) return;
       const got = await call('connectors.storageFetch', { ...source, placeId, itemId: e.id, ...(format ? { format } : {}), targetPath: target.path, ...(target.replaceConfirmed ? { overwrite: true } : {}) });
-      setNotice(`« ${got.fileName} » enregistré sur ce poste (${got.filePath}). Pour l’ajouter à un projet : « Documents », puis « Importer ».`);
+      setNotice(`« ${got.fileName} » enregistré sur ce poste (${got.filePath}). Pour l’ajouter à un projet : « Documents », puis « Ajouter un document… ».`);
     });
   return (
     <fieldset className="connectors-fieldset" data-storage-documents={source.kind}>
