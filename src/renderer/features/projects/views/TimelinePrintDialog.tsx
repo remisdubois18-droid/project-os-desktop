@@ -67,7 +67,7 @@ export function TimelinePrintDialog({ project, view, snapshot: given, onClose }:
       }
     >
       <p className="muted">{TIMELINE_PRINT_INTRO}</p>
-      <p data-testid="timeline-print-headline">{timelinePrintHeadline(dated, snapshot.unplannedIds.length, snapshot.level, snapshot.groupBy)}</p>
+      <p data-testid="timeline-print-headline">{timelinePrintHeadline(dated, snapshot.unplannedIds.length, snapshot.level, snapshot.groupBy, snapshot.groupField)}</p>
       {snapshot.notDrawn > 0 && <p data-testid="timeline-print-not-drawn">{timelinePrintNotDrawn(snapshot.notDrawn)}</p>}
       <ul className="small muted" data-testid="timeline-print-promises">
         {TIMELINE_PRINT_PROMISES.map((p) => (

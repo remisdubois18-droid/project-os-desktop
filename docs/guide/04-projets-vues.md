@@ -1113,9 +1113,9 @@ Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le pr
 Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par
 mois ». Quand la durée à montrer est très longue, les échelles trop fines sont inactives et le disent. La date qui se
 trouve au bord gauche y reste quand vous changez d'échelle. « Regrouper par » : « Aucun regroupement », « Responsable
-», « Étiquette », « Colonne ». Chaque groupe porte un titre avec son nombre d'éléments (« Responsable : Marie · 4
+», « Étiquette », « Colonne », et chaque champ « Plusieurs personnes » de la méthode. Chaque groupe porte un titre avec son nombre d'éléments (« Responsable : Marie · 4
 éléments ») ; « Sans responsable », « Sans étiquette » ou « Dans aucune colonne » viennent en dernier ; un groupe sans
-élément n'existe pas. Un élément qui porte plusieurs étiquettes apparaît dans chacun de ses groupes ; l'export et le
+élément n'existe pas. Un élément qui porte plusieurs étiquettes, ou cite plusieurs personnes, apparaît dans chacun de ses groupes ; l'export et le
 nombre d'éléments de la vue le comptent une seule fois. « Colonne » n'est proposé que si le projet a un seul tableau
 pour ces éléments ; sinon l'entrée est inactive et dit pourquoi. « Non planifiés » reste une liste unique en bas.
 **Jours non travaillés.** À l'échelle « Par jour » (celle d'« Automatique » pour une durée courte), l'**en-tête** et
@@ -1516,6 +1516,9 @@ Pour retirer un projet de vos listes, ouvrez sa **Fiche projet** et descendez à
 bouton **Supprimer le projet…** (nommé avec le projet) ouvre une fenêtre qui rappelle ce qui disparaît et ce qui reste ;
 elle s’ouvre sur **Annuler**, et **Échap** la ferme sans rien faire. Un projet actif, clôturé ou archivé peut être
 supprimé : il garde son statut, et le retrouve quand vous le restaurez.
+
+**Projet partagé avec votre équipe.** La suppression et l’effacement valent chez tout le monde. La fenêtre nomme les personnes et propose
+d’arrêter d’abord le partage, pour que chacun garde sa copie ([chapitre 17](17-equipe.md#supprimer-un-projet-partagé)).
 
 **Ce qui disparaît.** Le projet n’apparaît plus dans la page « Projets » (rubriques « Actifs », « Clôturés »,
 « Archivés » et « Tous »), le menu des projets, « Mon travail », les rappels, le portefeuille, les réunions, la liste

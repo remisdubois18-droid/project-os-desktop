@@ -19,6 +19,8 @@ const KNOWN: Known[] = [
   [`Serveur « ${host} » injoignable (ENOTFOUND) : vérifiez l’adresse et le réseau. Rien n’a été modifié.`, 'connection', false],
   [`Serveur « ${host} » injoignable (ECONNRESET) : vérifiez l’adresse et le réseau. Rien n’a été modifié.`, 'connection', true],
   [`Serveur « ${host} » injoignable : vérifiez l’adresse et le réseau. Rien n’a été modifié.`, 'connection', null],
+  // Certificat refusé (D-617) : réessayer n'y change rien.
+  [`Serveur « ${host} » : certificat du serveur non reconnu (UNABLE_TO_VERIFY_LEAF_SIGNATURE). Voyez avec votre service informatique. Rien n’a été envoyé ni modifié.`, 'connection', false],
   ['Écriture du fichier distant : erreur du serveur (503). Réessayez plus tard ; rien n’a été modifié.', 'connection', true],
   ['Lecture du fichier distant : erreur du serveur (500). Réessayez plus tard ; rien n’a été modifié.', 'connection', true],
   [`Lecture de la source « ${host} » : erreur de l’outil (502). Réessayez plus tard ; rien n’est conclu ni écrit.`, 'connection', true],
