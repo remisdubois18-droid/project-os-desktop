@@ -1,14 +1,15 @@
 /**
  * Gestes sur un dossier d'équipe (D-534 ; disposition : `modules/team/transport/folder/layout.ts`). Un ordinateur n'écrit que dans son propre
- * sous-dossier. Chaque geste contrôle d'abord que le dossier est bien celui de l'équipe : un lecteur débranché, dont il ne reste que le point de
- * montage vide, n'est jamais pris pour un dossier où tout aurait disparu, ni rempli à la place du vrai. Aucun lien n'est suivi.
+ * sous-dossier, sauf pour remettre les lots qu'un autre y avait (D-546). Chaque geste contrôle d'abord que le dossier est bien celui de l'équipe :
+ * un lecteur débranché, dont il ne reste que le point de montage vide, n'est jamais pris pour un dossier où tout aurait disparu, ni rempli à la
+ * place du vrai. Aucun lien n'est suivi.
  */
 import { lstat, mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { teamFolderRefusal } from '../modules/team/transport/folder/causes';
 import { FOLDER_LIMITS, HEAD_FILE, isDeviceId, MAX_DEVICES, markerText, parseMarker, PULSE_FILE, RECEIVED_FILE, TEAM_DIR, TEAM_MARKER, type SheetKind } from '../modules/team/transport/folder/layout';
-import { removeTemporary, sweepLeftovers, temporaryFor } from '../util/temp-files';
+import { removeTemporary, sweepLeftovers, TEMP_SUFFIX, temporaryFor } from '../util/temp-files';
 import { contentOf, copyToNew, stampOf } from './files-io';
 import { folderPresence } from './folder-probe';
 import { codeOf, isAbsent, lstatOrNull, readSmall } from './marker';
@@ -77,6 +78,14 @@ async function requireSame(at: TeamSub): Promise<void> {
   if (!(await reach(at, false))) throw teamFolderRefusal('notAFolder', pathOf(at));
 }
 
+/** Ce que le système pose de lui-même, et ce que laisse une création arrêtée en route : le dossier reste vide pour la personne. */
+const SYSTEM_NAMES = new Set(['.ds_store', 'thumbs.db', 'desktop.ini', 'lost+found', '$recycle.bin', 'system volume information']);
+async function isBare(folder: string): Promise<boolean> {
+  const others = (await readdir(folder)).filter((name) => !SYSTEM_NAMES.has(name.toLowerCase()) && !name.endsWith(TEMP_SUFFIX));
+  if (others.length !== 1 || others[0] !== TEAM_DIR) return others.length === 0;
+  return (await readdir(join(folder, TEAM_DIR))).every((name) => name === TEAM_MARKER || name.endsWith(TEMP_SUFFIX));
+}
+
 /**
  * Donne à `temp` son nom dans le dossier de l'équipe. Windows refuse avec le même code (`EPERM`) un fichier tenu par un autre programme, un fichier
  * en lecture seule et un manque de droit. Ici, le provisoire vient d'être écrit dans ce dossier : le droit d'écrire est là, c'est donc un fichier qui est
@@ -97,14 +106,15 @@ async function nameOwn(place: typeof renameOver, temp: string, target: string): 
 }
 
 /**
- * Regarde un dossier choisi : de quelle équipe est-il ? `create` : en fait celui de cette équipe s'il n'est à aucune.
+ * Regarde un dossier choisi : de quelle équipe est-il ? `create` : en fait celui de cette équipe s'il n'est à aucune. `isBare` : à aucune, et rien d'autre
+ * n'y est rangé.
  */
-export async function openTeamFolder({ folder, create }: { folder: string; create: string | null }, tick: Tick): Promise<{ teamId: string | null }> {
+export async function openTeamFolder({ folder, create }: { folder: string; create: string | null }, tick: Tick): Promise<{ teamId: string | null; isBare: boolean }> {
   if ((await folderPresence(folder)) !== null) throw teamFolderRefusal(await absence(folder));
   tick.alive();
   const found = await teamOf(folder);
   tick.alive();
-  if (create === null) return { teamId: found };
+  if (create === null) return { teamId: found, isBare: found === null && (await isBare(folder)) };
   if (found !== null && found !== create) throw teamFolderRefusal('otherTeam');
   if (found === null) {
     const dir = join(folder, TEAM_DIR);
@@ -126,7 +136,7 @@ export async function openTeamFolder({ folder, create }: { folder: string; creat
     tick.alive();
     await requireTeam({ folder, teamId: create });
   }
-  return { teamId: create };
+  return { teamId: create, isBare: false };
 }
 
 export interface Sheet {
@@ -280,14 +290,19 @@ const ifUnfit = (e: unknown): null => {
 
 /**
  * Retire des fichiers du dossier de cet ordinateur, dans l'ordre donné. Le premier qui est tenu arrête le geste : il ne reste ainsi jamais de
- * trou entre deux suites de lots. Rend le nombre de fichiers qui ne sont plus là.
+ * trou entre deux suites de lots. Rend le nombre de fichiers qui ne sont plus là. `under` : fichier qui contient tout ce qui part ; s'il n'est plus là, ou plus
+ * le même (serveur remis à une sauvegarde), rien d'autre ne part.
  */
-export async function dropTeamFiles({ names, ...at }: TeamSub & { names: readonly string[] }, tick: Tick): Promise<number> {
+export async function dropTeamFiles({ names, under, ...at }: TeamSub & { names: readonly string[]; under?: { name: string; size: number; at: number } }, tick: Tick): Promise<number> {
   await requireTeam(at);
   if (!(await reach(at, false))) return names.length;
   let gone = 0;
   for (const name of names) {
     tick.alive();
+    if (under !== undefined) {
+      const st = await lstatOrNull(join(pathOf(at), under.name));
+      if (!st?.isFile() || st.size !== under.size || st.mtimeMs !== under.at) return gone;
+    }
     try {
       await unlink(join(pathOf(at), name));
     } catch (e) {
@@ -298,6 +313,44 @@ export async function dropTeamFiles({ names, ...at }: TeamSub & { names: readonl
   }
   return gone;
 }
+
+/** Taille et date de fichiers de cet ordinateur ; `null` : absent. Un dossier ou un lien à cette place a une taille sans fin : il ne sera jamais réuni. */
+export async function sizeTeamFiles({ names, ...at }: TeamSub & { names: readonly string[] }, tick: Tick): Promise<({ size: number; at: number } | null)[]> {
+  await requireTeam(at);
+  if (!(await reach(at, false))) return names.map(() => null);
+  const out: ({ size: number; at: number } | null)[] = names.map(() => null);
+  await sideBySide([...names.entries()], async ([i, name]) => {
+    tick.alive();
+    const st = await lstatOrNull(join(pathOf(at), name));
+    if (st !== null) out[i] = { size: st.isFile() ? st.size : Number.MAX_SAFE_INTEGER, at: st.mtimeMs };
+  });
+  return out;
+}
+
+/** Octets de tout ce qu'un ordinateur a déposé ; ce qui part ou se refuse pendant la mesure ne compte pas. */
+export async function weighTeamDevice(at: TeamSub, tick: Tick): Promise<number> {
+  await requireTeam(at);
+  if (!(await reach(at, false))) return 0;
+  let total = 0;
+  const dirs = [pathOf(at)];
+  for (let dir = dirs.pop(); dir !== undefined; dir = dirs.pop()) {
+    const path = dir;
+    tick.alive();
+    const entries = await readdir(path, { withFileTypes: true }).catch(ifAway);
+    // Un lien n'est ni un dossier ni un fichier : il n'est pas suivi.
+    dirs.push(...entries.filter((x) => x.isDirectory()).map((x) => join(path, x.name)));
+    await sideBySide(entries.filter((x) => x.isFile()), async ({ name }) => {
+      tick.alive();
+      const st = await lstat(join(path, name)).catch(ifAway);
+      if ('size' in st) total += st.size;
+    });
+  }
+  return total;
+}
+const ifAway = (e: unknown): never[] => {
+  if (isAbsent(e) || ['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) return [];
+  throw e;
+};
 
 /** Fichiers d'un même sous-dossier chez tous les ordinateurs, avec leur taille ; `name` : celui-là seulement. */
 export async function findTeamFiles({ prefer, sub, name, ...place }: TeamPlace & { prefer: readonly string[]; sub: readonly string[]; name: string | null }, tick: Tick): Promise<{ deviceId: string; name: string; size: number }[]> {

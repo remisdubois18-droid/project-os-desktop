@@ -198,6 +198,16 @@ export const changesMigrations: Migration[] = [
     },
   },
   {
+    id: 'team.0205_pace',
+    description: 'Mode équipe : un échange ne relit plus tout l’historique',
+    up(db) {
+      db.exec(`
+        CREATE INDEX team_ops_open ON team_ops (scope, device_id, seq) WHERE sha256 IS NULL;
+        CREATE INDEX team_links_keys ON team_links (scope, json_extract(seal, '$.header.keyId'));
+      `);
+    },
+  },
+  {
     id: 'team.0206_purged_rows',
     description: 'Mode équipe : un effacement définitif dit aussi de quelle table vient la ligne effacée',
     up(db) {

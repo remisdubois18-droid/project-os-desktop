@@ -148,7 +148,9 @@ export function ProjectAccess({ team, project, onApart }: { team: TeamActiveView
   const runner = useTeamRunner();
   const [sharing, setSharing] = useState(false);
   const { error } = q;
-  const view: TeamProjectView | undefined = q.data?.projectId === project.id ? q.data : undefined;
+  const read: TeamProjectView | undefined = q.data?.projectId === project.id ? q.data : undefined;
+  // Ordinateur à relier : aucun accès ne se change d'ici.
+  const view = read && team.relink !== null ? { ...read, canManage: false, canNameOwners: false } : read;
   // Rangées à l'ouverture, qui a un accès d'abord ; une ligne ne bouge plus ensuite, même quand son accès change.
   const [opened, setOpened] = useState<{ projectId: string; ids: ReadonlySet<string> } | null>(null);
   if (view?.shared && opened?.projectId !== project.id) setOpened({ projectId: project.id, ids: new Set(view.access.filter((a) => a.access.kind !== 'none').map((a) => a.memberId)) });

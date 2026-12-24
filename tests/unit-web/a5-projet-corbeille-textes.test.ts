@@ -116,6 +116,8 @@ describe('projet partagé', () => {
       for (const r of [reach(['Bo']), reach(null), reach([], true)]) expect(bad(text(r, g)), text(r, g)).toBe(false);
       expect(T.sharingStopped(g)).toContain('Chacun garde sa copie');
     }
+    expect(T.ERASE_KEEPS_LOTS).toContain('y restent, chiffrés');
+    expect(bad(T.ERASE_KEEPS_LOTS)).toBe(false);
     expect(T.projectDeletedMessage('Alpha', true)).toContain('ici et partout où il est partagé');
     expect(T.projectPurgedMessage('Alpha', undefined, true)).toContain('ici et partout où il était partagé');
     expect(T.projectRestoredMessage('Alpha', true)).toContain('et partout où il est partagé');

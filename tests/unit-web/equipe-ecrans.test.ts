@@ -10,7 +10,7 @@ import { ToastProvider } from '../../src/renderer/components/toast';
 import { MemberProjects } from '../../src/renderer/features/team/MemberProjects';
 import { moveLabel } from '../../src/renderer/features/team/ExchangeLine';
 import { sameProfileName, withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChangesQuestion, accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, canChangeAccess, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, lateRestoreText, ofPerson, ownersText, placeRefusal, problemTitle, problemToAnnounce, profileLines, restoreText, rightsLines, sharedWithText, sortMembers } from '../../src/renderer/features/team/team-texts';
+import { accessChangesQuestion, accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, canChangeAccess, carriedNote, closeQuestion, defaultDeviceLabel, exchangeSummary, isBigPlace, keepOutQuestion, knownName, lastSeenOf, lateRestoreText, ofPerson, ownersText, placeRefusal, placeSizeText, problemTitle, problemToAnnounce, profileLines, relinkText, restartQuestion, restoreText, rightsLines, sharedWithText, sortMembers, waitingText } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -35,6 +35,19 @@ describe('état des échanges : une seule réponse', () => {
     // Une modification à envoyer passe devant ; les fichiers se disent à la suite.
     expect(files(1, 0, 0, { toSend: 3 })).toMatchObject({ title: '3 modifications à envoyer', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
     expect(files(1, 0, 0, { running: true })).toMatchObject({ title: 'Échange en cours…', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
+  });
+
+  it('une longue réception dit où elle en est, et que l’arrêter ne perd rien', () => {
+    const s = exchangeSummary(exchange({ running: true, incoming: { done: 1500, total: 8000 } }), NOW);
+    expect(s).toMatchObject({ tone: 'busy', title: 'Réception en cours…' });
+    expect(s.detail).toMatch(/^1\s500 modifications reçues, 6\s500 encore à recevoir\. .*la suite reprendra là où elle en est\.$/);
+  });
+
+  it('la taille du dossier se lit, et n’alerte qu’au-delà d’un gigaoctet', () => {
+    expect(placeSizeText(exchange())).toBeNull();
+    expect(placeSizeText(exchange({ placeBytes: 5 * 1024 ** 2 }))).toBe('Taille du dossier : 5 Mo.');
+    expect(isBigPlace(exchange({ placeBytes: 1024 ** 3 }))).toBe(false);
+    expect(placeSizeText(exchange({ placeBytes: 1024 ** 3 + 1 }))).toContain('Rien n’est bloqué');
   });
 
   it('une panne passe avant tout, et dit que rien n’est perdu', () => {
@@ -82,7 +95,36 @@ describe('état des échanges : une seule réponse', () => {
 });
 
 describe('personnes et ordinateurs', () => {
-  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, me, projectCount: 0, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
+  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, founder: false, senior: false, me, projectCount: 0, cutDevices: [], sheet: null, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
+
+  it('ordinateur à relier : le travail continue, et la page dit qui peut donner un code', () => {
+    const moi = { ...member('Ana', true, [null]), admin: true };
+    const autre = { ...member('Bruno', false, [null]), admin: true };
+    const avec = relinkText({ relink: 'missing', members: [moi, autre] });
+    expect([avec.title, avec.lines[0]]).toEqual(['Cet ordinateur n’est pas relié à l’équipe', expect.stringContaining('Vous pouvez continuer à travailler')]);
+    expect(avec.lines[1]).toMatch(/^Demandez un code à un administrateur/);
+    // Un administrateur parti de l'équipe ne peut plus donner de code.
+    expect(relinkText({ relink: 'missing', members: [moi, { ...autre, devices: [] }] }).lines[1]).toMatch(/^Un autre de vos ordinateurs peut donner un code/);
+    expect(relinkText({ relink: 'damaged', members: [moi] }).title).toBe('Cet ordinateur n’est plus relié à l’équipe');
+  });
+
+  it('en attendant les mots, la page nomme l’ordinateur à ouvrir', () => {
+    const waitingFor = { name: 'Ana', deviceLabel: 'Portable', me: false };
+    expect(waitingText({ teamName: 'Projets', waitingFor })).toBe('Nous attendons l’ordinateur « Portable » d’Ana. Project OS doit y être ouvert.');
+    expect(waitingText({ teamName: 'Projets', waitingFor: { ...waitingFor, name: 'Bruno' } })).toContain('« Portable » de Bruno.');
+    expect(waitingText({ teamName: 'Projets', waitingFor: { ...waitingFor, me: true } })).toBe('Nous attendons votre ordinateur « Portable ». Project OS doit y être ouvert.');
+    expect(waitingText({ teamName: null, waitingFor: null })).toMatch(/^La réponse pour l’équipe s’affichera ici\./);
+  });
+
+  it('fermer l’équipe, ou garder sa copie à part : la question dit ce qui reste et ce qui ne servira plus', () => {
+    const seul = { name: 'Projets', invitations: [], requests: [] };
+    const invitation = { id: '1', name: 'Bruno', forMemberId: null, admin: false, createdAt: ago(0), expiresAt: ago(0) };
+    const { place } = exchange();
+    expect(closeQuestion(seul, null, 0)).toMatchObject({ title: 'Fermer l’équipe « Projets » ?', message: 'Vos projets restent ici, et vous pouvez toujours les modifier. Ils ne sont plus partagés.' });
+    expect(closeQuestion({ ...seul, invitations: [invitation] }, place, 2).message).toMatch(/Les codes déjà donnés ne serviront plus\. Ce qui attend dans « À vérifier » disparaît aussi\. Le dossier de l’équipe garde les anciens envois : vous pourrez le supprimer\.$/);
+    expect(closeQuestion(seul, { kind: 'server', address: 'https://serveur-equipe:8743/' }, 0).message).toMatch(/Le serveur de l’équipe garde les anciens envois\.$/);
+    expect([keepOutQuestion(0).message, keepOutQuestion(1).message].map((m) => m.includes('À vérifier'))).toEqual([false, true]);
+  });
 
   it('vous d’abord, puis par nom ; le dernier signe est celui de l’ordinateur le plus récent', () => {
     expect(sortMembers([member('Zoé'), member('Élodie'), member('Hugo', true), member('Eric')]).map((m) => m.name)).toEqual(['Hugo', 'Élodie', 'Eric', 'Zoé']);
@@ -144,12 +186,22 @@ describe('droits et accès', () => {
     ]);
   });
 
+  it('faire repartir l’équipe : la question dit quand le faire, et qui doit ensuite choisir ce dossier', () => {
+    const [ailleurs, surPlace] = [restartQuestion(false).message, restartQuestion(true).message];
+    for (const texte of [ailleurs, surPlace]) expect(texte).toMatch(/seulement si le sien est perdu ou vidé.*Un seul administrateur/s);
+    expect(ailleurs).toMatch(/choisira ensuite ce même dossier.*nouveau code/s);
+    expect(surPlace).toContain('n’ont rien à faire');
+    expect(surPlace).not.toContain('nouveau code');
+  });
+
   it('dossier choisi : ce qui convient dépend du geste', () => {
     const at = (state: 'empty' | 'team' | 'unusable') => (['create', 'join', 'move'] as const).map((purpose) => placeRefusal({ state, message: state === 'unusable' ? 'Lecture seule.' : null }, purpose) === null);
     expect(at('empty')).toEqual([true, false, false]);
     expect(at('team')).toEqual([false, true, true]);
     expect(at('unusable')).toEqual([false, false, false]);
     expect(placeRefusal({ state: 'unusable', message: 'Lecture seule.' }, 'move')).toBe('Lecture seule.');
+    expect(placeRefusal({ state: 'empty', message: null, canRestart: true }, 'move')).toBeNull();
+    expect(placeRefusal({ state: 'empty', message: 'Demandez à un administrateur.', canRestart: false }, 'move')).toBe('Demandez à un administrateur.');
   });
 });
 
@@ -211,10 +263,10 @@ describe('plusieurs projets pour une personne', () => {
   });
 
   describe('la fenêtre « Ses projets… »', () => {
-    const nadia: TeamMemberView = { id: 'nadia', name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: 'd', label: 'Poste', here: false, addedAt: ago(0), lastSeenAt: null }] };
+    const nadia: TeamMemberView = { id: 'nadia', name: 'Nadia Leroy', personId: null, admin: false, founder: false, senior: false, me: false, projectCount: 0, devices: [{ id: 'd', label: 'Poste', here: false, addedAt: ago(0), lastSeenAt: null }], cutDevices: [], sheet: null };
     const shared = (name: string, access: TeamAccess, plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({ id: name, name, here: true, ownerNames: ['Ana'], holderIds: [], ownerIds: ['ana'], memberCount: 1, canManage: true, canNameOwners: true, access: [{ memberId: 'nadia', access }], ...plus });
     const shown = (projects: TeamSharedProjectView[], plus: Partial<TeamActiveView> = {}, member = nadia): string => {
-      const team: TeamActiveView = { kind: 'active', id: 't', name: 'Équipe', admin: true, members: [member], profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }], projects, invitations: [], requests: [], conflicts: [], restorable: [], ...plus };
+      const team: TeamActiveView = { kind: 'active', id: 't', name: 'Équipe', admin: true, members: [member], profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }], projects, invitations: [], requests: [], conflicts: [], disputes: [], restorable: [], relink: null, closable: false, alone: false, returns: [], ...plus };
       return renderToStaticMarkup(createElement(ToastProvider, null, createElement(MemberProjects, { team, member, onClose: () => undefined })));
     };
     const rows = (html: string) => [...html.matchAll(/data-access="([^"]*)"/g)].map((m) => m[1]);

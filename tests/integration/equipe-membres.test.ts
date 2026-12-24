@@ -54,8 +54,12 @@ describe('entrer', () => {
     expect((await ana.view()).members.map((m) => m.name)).toEqual(['Ana', 'Bo']);
     expect(keyOf(bo)).toBe(keyOf(ana));
     await passAll([ana, bo]);
-    expect(place.blobs.size).toBeLessThanOrEqual(1);
-    expect(ana.session.db.all('SELECT * FROM team_invitations')).toEqual([]);
+    // Ne reste que le mot qui dit ce code fini, jusqu'à la date où il l'aurait été.
+    expect(place.blobs.size).toBeLessThanOrEqual(2);
+    expect(ana.session.db.all('SELECT status, placed, request, answer FROM team_invitations')).toEqual([{ status: 'closed', placed: 'end', request: null, answer: null }]);
+    ana.session.db.run("UPDATE team_invitations SET expires_at = '2026-01-01T00:00:00.000Z'");
+    await ana.pass();
+    expect([ana.session.db.all('SELECT * FROM team_invitations'), place.blobs.size]).toEqual([[], 0]);
   });
   it('rien de lisible dans le dossier : ni nom, ni code', async () => {
     const bo = await post('bo');
@@ -74,8 +78,19 @@ describe('entrer', () => {
     await ana.pass();
     await ana.call('team.cancelInvitation', { invitationId: invitation.id });
     await ana.pass();
-    await expect(bo.call('team.join', { code, deviceLabel: 'F', folderPath: at })).rejects.toThrow(/Aucune invitation/);
+    await expect(bo.call('team.join', { code, deviceLabel: 'F', folderPath: at })).rejects.toThrow(/l’invitation a été annulée/);
     expect([await bo.call('team.overview'), bo.store.keys()]).toEqual([{ kind: 'none' }, []]);
+  });
+  it('pendant l’attente, la demande dit quel ordinateur doit être ouvert, et de qui', async () => {
+    const [bo, ana2] = [await post('bo'), await post('ana2')];
+    const { label } = (await ana.view()).members[0]!.devices[0]!;
+    for (const [who, asker, me] of [[newcomer('Bo'), bo, false], [{ kind: 'member' as const, memberId: ana.members.membership.self()!.member_id }, ana2, true]] as const) {
+      const { code } = await ana.call('team.invite', { who });
+      await ana.pass();
+      expect(await asker.call('team.join', { code, deviceLabel: 'F', folderPath: at })).toMatchObject({ kind: 'joining', waitingFor: { name: 'Ana', deviceLabel: label, me } });
+      const offer = openEntry(code, 'offer', place.blobs.get(blob(code, 'offer'))!)!;
+      expect(openEntry(code, 'offer', sealEntry(code, 'offer', { ...offer, byName: 'A'.repeat(201) }))).toBeNull();
+    }
   });
   it('une demande refusée se dit, puis s’oublie', async () => {
     const bo = await post('bo');
@@ -257,17 +272,14 @@ describe('administrer', () => {
     const me = (await ana.view()).members[0]!;
     await expect(ana.call('team.removeMember', { memberId: me.id })).rejects.toThrow(/dernier administrateur/);
     await expect(ana.call('team.setAdmin', { memberId: me.id, admin: false })).rejects.toThrow(/dernier administrateur/);
-    await expect(ana.call('team.removeDevice', { deviceId: me.devices[0]!.id })).rejects.toThrow(/a créé l’équipe/);
+    await expect(ana.call('team.removeDevice', { deviceId: me.devices[0]!.id })).rejects.toThrow(/dernier administrateur/);
   });
-  it('un second administrateur ne retire pas la créatrice ; un membre quitte l’équipe, puis peut en rejoindre une', async () => {
+  it('un membre quitte l’équipe, puis peut en rejoindre une', async () => {
     const [bo, cy] = [await post('bo'), await post('cy')];
     await admit(ana, bo, newcomer('Bo', true));
     await admit(bo, cy, newcomer('Cy'));
     await passAll([ana, bo, cy]);
     const members = (await bo.view()).members;
-    const anaId = members.find((m) => m.name === 'Ana')!.id;
-    await expect(bo.call('team.removeMember', { memberId: anaId })).rejects.toThrow(/nommé avant/);
-    await expect(ana.call('team.removeMember', { memberId: anaId })).rejects.toThrow(/a créé l’équipe/);
     const cyId = members.find((m) => m.name === 'Cy')!.id;
     expect(await cy.call('team.removeMember', { memberId: cyId })).toMatchObject({ kind: 'removed' });
     const old = keyOf(ana);

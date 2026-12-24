@@ -22,7 +22,7 @@ export function teamDoor(session: WorkspaceSession, ctx: ModuleContext, who: { t
   const self = () => {
     if (who === null || session.isClosed || session.inBatch) return null;
     const found = membership.self();
-    return found?.team_id === who.teamId && found.device_id === who.deviceId ? found : null;
+    return found?.team_id === who.teamId && (membership.sheetInUse() ?? found.device_id) === who.deviceId ? found : null;
   };
   const state = () => (self() !== null && membership.standing() === 'in' ? membership.state() : null);
   return {

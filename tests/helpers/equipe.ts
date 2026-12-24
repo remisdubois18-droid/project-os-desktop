@@ -93,6 +93,9 @@ class TestLog implements TeamLog {
     this.db.run('DELETE FROM essai_moi');
     this.db.run('INSERT INTO essai_moi VALUES (?, ?)', teamId, deviceId);
   }
+  end(): void {
+    this.db.exec('DELETE FROM essai_lots; DELETE FROM essai_moi');
+  }
   lastSeq(deviceId: string): number {
     return this.db.get<{ n: number | null }>(`SELECT max(seq) AS n FROM essai_lots WHERE scope = 'team' AND device_id = ?`, deviceId)?.n ?? 0;
   }
@@ -102,6 +105,9 @@ class TestLog implements TeamLog {
     const latest = this.db.get<{ s: string | null }>('SELECT max(stamp) AS s FROM essai_lots')?.s;
     const wall = Math.max(Date.now(), latest ? parseHlc(latest).wall + 1 : 0);
     return { seq: this.lastSeq(deviceId) + 1, stamp: formatHlc({ wall, counter: 0, node: deviceId }), seen };
+  }
+  takeBack(at: { teamId: string; deviceId: string }): void {
+    this.begin(at);
   }
   write({ method, acts, memberId, identity, key }: Parameters<TeamLog['write']>[0]) {
     const { seq, stamp, seen } = this.draft();
@@ -228,15 +234,17 @@ export class TestPost {
         return place.transport(deviceId);
       },
       unfinished: () => null,
+      firstLots: async () => new Map<string, Uint8Array | null>(),
       adopt: () => {
         place.teamId ??= this.members.membership.self()!.team_id;
       },
       forget: () => undefined,
       soon: () => undefined,
+      aside: async (work) => void (await work(place.transport(this.members.membership.self()!.device_id), AbortSignal.timeout(5_000)).catch(() => undefined)),
       lastSeenAt: () => null,
     };
     // Ce registre réduit n'échange aucune fiche.
-    attachTeamPorts(this.session, { log: this.log, places, cards: { cardOf: (_name, personId) => personId, share: () => undefined } });
+    attachTeamPorts(this.session, { log: this.log, places, cards: { cardOf: (_name, personId) => personId, share: () => undefined, rename: () => undefined } });
     return this;
   }
   get session(): WorkspaceSession {

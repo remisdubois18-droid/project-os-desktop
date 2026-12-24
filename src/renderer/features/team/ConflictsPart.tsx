@@ -3,6 +3,7 @@ import type { TeamActiveView, TeamDeviceConflictView } from '../../../core/contr
 import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Button, ErrorBanner } from '../../components/ui';
+import { conflictText } from './sheet-texts';
 import { ofPerson } from './team-texts';
 import { useTeamRunner } from './use-team';
 
@@ -25,7 +26,7 @@ export function ConflictsPart({ team }: { team: TeamActiveView }) {
         <article key={c.memberId} className="card team-request" data-conflict={c.memberName}>
           <div>
             <h2>Quel ordinateur {ofPerson(c.memberName)} est perdu ou volé ?</h2>
-            <p className="muted small">Ces ordinateurs se sont retirés l’un l’autre de l’équipe. Aucun n’échange plus avant votre réponse.</p>
+            <p className="muted small">{conflictText(c)}</p>
           </div>
           <div className="team-request-actions">
             {c.devices.map((d) => (

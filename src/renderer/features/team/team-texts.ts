@@ -1,14 +1,16 @@
 /** Textes et petites règles des écrans de l'équipe (D-536) : fonctions pures, essayées à part. */
-import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamFilesLeft, TeamMemberView, TeamPlaceCheck, TeamProblemKind, TeamProjectRules, TeamSharedProjectView } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamFilesLeft, TeamMemberView, TeamOverview, TeamPlaceCheck, TeamProblemKind, TeamProjectRules, TeamSharedProjectView } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
 import type { ConfirmRequest } from '../../components/confirm-dialog';
+import { formatSize } from '../../../core/domain/text';
 import { ofPerson, plural } from '../../components/text';
 import { formatDateTime } from '../../components/dates';
 import type { PresentPerson } from './presence-store';
 
 export const TEAM_SECTION_KEY = 'team';
 export const TEAM_SECTION_LABEL = 'Équipe';
+export const ADMIN_CAN = 'Un administrateur peut inviter, retirer une personne et changer les profils.';
 /** À dire à chaque retrait : les droits n'effacent pas ce qui est déjà arrivé. */
 export const KEEPS_RECEIVED = 'Ce qui a déjà été reçu reste sur ses ordinateurs.';
 
@@ -86,6 +88,12 @@ export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): 
     const kept = e.toSend > 0 ? ` ${records(e.toSend)} à envoyer, ${e.toSend > 1 ? 'gardées' : 'gardée'} ici en attendant.` : '';
     return { tone: 'problem', title: problemTitle(e.problem.kind, e.place), detail: `${e.problem.message}${kept} ${last}` };
   }
+  if (e.running && e.incoming)
+    return {
+      tone: 'busy',
+      title: 'Réception en cours…',
+      detail: `${e.incoming.done.toLocaleString('fr-FR')} modifications reçues, ${(e.incoming.total - e.incoming.done).toLocaleString('fr-FR')} encore à recevoir. Vous pouvez travailler, ou fermer Project OS : la suite reprendra là où elle en est.`,
+    };
   const files = e.files ? filesLine(e.files) : null;
   const also = files ? `${files.title}. ` : '';
   if (e.running) return { tone: 'busy', title: 'Échange en cours…', detail: `${also}${last}` };
@@ -96,11 +104,25 @@ export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): 
   return { tone: 'ok', title: 'Tout est à jour', detail: last };
 }
 
+/** Au-delà, la page conseille de vérifier la place qui reste sur le serveur. */
+const BIG_PLACE_BYTES = 1024 ** 3;
+export const isBigPlace = (e: TeamExchangeView): boolean => (e.placeBytes ?? 0) > BIG_PLACE_BYTES;
+export function placeSizeText(e: TeamExchangeView): string | null {
+  if (e.placeBytes === undefined) return null;
+  const size = `Taille du dossier : ${formatSize(e.placeBytes)}.`;
+  return isBigPlace(e) ? `${size} Rien n’est bloqué, mais vérifiez qu’il reste assez de place sur ce serveur. Le dossier garde tous les échanges de l’équipe et grandit avec eux.` : size;
+}
+
 const DAY = 24 * 60 * MINUTE;
 /** Hors du bureau, une place injoignable est ordinaire : le bandeau n'en parle qu'après un jour. Le reste demande un geste. */
 export const problemToAnnounce = (e: TeamExchangeView, now: number = Date.now()): boolean =>
   e.problem !== null && (e.problem.kind !== 'unreachable' || now - Date.parse(e.problem.since) >= DAY);
 
+/** Un membre ne connaît des autres que les projets qui lui sont ouverts aussi. */
+export function projectsText(team: Pick<TeamActiveView, 'admin'>, { me, projectCount: n }: Pick<TeamMemberView, 'me' | 'projectCount'>): string {
+  if (team.admin || me) return n === 0 ? 'Aucun projet partagé' : plural(n, 'projet partagé', 'projets partagés');
+  return n === 0 ? 'Aucun projet en commun avec vous' : `${plural(n, 'projet', 'projets')} en commun avec vous`;
+}
 /** Dernier signe d'une personne : celui de son ordinateur le plus récent. */
 export function lastSeenOf(m: TeamMemberView): string | null {
   return m.devices.reduce<string | null>((last, d) => (d.lastSeenAt !== null && (last === null || d.lastSeenAt > last) ? d.lastSeenAt : last), null);
@@ -112,6 +134,47 @@ export const hasLeft = (team: TeamActiveView, m: TeamMemberView): boolean => m.d
 
 export const sortMembers = (members: readonly TeamMemberView[]): TeamMemberView[] =>
   [...members].sort((a, b) => Number(b.me) - Number(a.me) || a.name.localeCompare(b.name, 'fr'));
+
+/** Ce que lit la personne dont l'ordinateur reste à relier. Les phrases suivantes disent qui peut donner un code. */
+export function relinkText(team: Pick<TeamActiveView, 'relink' | 'members'>): { title: string; lines: string[] } {
+  const others = team.members.some((m) => !m.me && m.admin && m.devices.length > 0);
+  return {
+    title: team.relink === 'damaged' ? 'Cet ordinateur n’est plus relié à l’équipe' : 'Cet ordinateur n’est pas relié à l’équipe',
+    lines: [
+      'Plus rien ne s’échange avec l’équipe. Vous pouvez continuer à travailler : vos modifications partiront une fois l’ordinateur relié.',
+      others
+        ? 'Demandez un code à un administrateur. Il ouvre les gestes de votre ligne et choisit « Ajouter un ordinateur… ». Un autre de vos ordinateurs peut aussi donner ce code.'
+        : 'Un autre de vos ordinateurs peut donner un code : ouvrez-y les gestes de votre ligne et choisissez « Ajouter un ordinateur… ». Si vous n’en avez plus aucun, servez-vous de votre feuille de secours. Sans elle, gardez cette copie hors de l’équipe.',
+    ],
+  };
+}
+
+/** Ordinateur sorti par un autre ordinateur de la même personne : ce qu'un administrateur rend en le retirant à son tour. */
+export const cutQuestion = (person: string, device: string): ConfirmRequest => ({
+  title: `Retirer « ${device} » pour de bon ?`,
+  message: `Il ne reviendra plus. Ce qu’il avait envoyé avant sa sortie est rendu à l’équipe, même ce que l’autre ordinateur ${ofPerson(person)} avait écarté. S’il a été volé, voyez d’abord avec cette personne.`,
+  confirmLabel: 'Retirer pour de bon',
+  cancelLabel: 'Annuler',
+});
+
+const REVIEW_GOES = ' Ce qui attend dans « À vérifier » disparaît aussi.';
+/** Fermer une équipe où il n'y a plus que cet ordinateur : ce qui reste, ce qui ne servira plus, et ce que devient l'endroit des échanges. `toCheck` : saisies à vérifier. */
+export function closeQuestion(team: Pick<TeamActiveView, 'name' | 'invitations' | 'requests'>, place: TeamExchangeView['place'], toCheck: number): ConfirmRequest {
+  const kept = { folder: ' Le dossier de l’équipe garde les anciens envois : vous pourrez le supprimer.', server: ' Le serveur de l’équipe garde les anciens envois.' };
+  return {
+    title: `Fermer l’équipe « ${team.name} » ?`,
+    message: `Vos projets restent ici, et vous pouvez toujours les modifier. Ils ne sont plus partagés.${team.invitations.length + team.requests.length > 0 ? ' Les codes déjà donnés ne serviront plus.' : ''}${toCheck > 0 ? REVIEW_GOES : ''}${place ? kept[place.kind] : ''}`,
+    confirmLabel: 'Fermer l’équipe',
+    cancelLabel: 'Garder l’équipe',
+  };
+}
+/** Ordinateur à relier : sortir sa copie de l'équipe, au lieu de la relier. */
+export const keepOutQuestion = (toCheck: number): ConfirmRequest => ({
+  title: 'Garder cette copie hors de l’équipe ?',
+  message: `Les projets partagés de cet ordinateur deviennent vos propres copies. Elles ne se mettront plus à jour avec l’équipe, même si vous y revenez plus tard.${toCheck > 0 ? REVIEW_GOES : ''} Pour retrouver les échanges, annulez, puis demandez un code.`,
+  confirmLabel: 'Garder hors de l’équipe',
+  cancelLabel: 'Annuler',
+});
 
 const listed = (rubrics: readonly TeamRubric[]): string => rubrics.map((r) => TEAM_RUBRIC_LABELS[r]).join(', ');
 
@@ -232,13 +295,28 @@ export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'
   accessChoices(team).find((c) => c.value === accessKey(a))?.label ?? 'Profil inconnu ici';
 
 /** Ce que le dossier choisi permet, pour créer une équipe ou pour y entrer ; `null` : rien à dire, on peut continuer. */
-export function placeRefusal(check: TeamPlaceCheck, purpose: 'create' | 'join' | 'move'): string | null {
+export function placeRefusal(check: TeamPlaceCheck, purpose: 'create' | 'join' | 'back' | 'move'): string | null {
   if (check.state === 'unusable') return check.message ?? 'Ce dossier ne convient pas.';
   if (check.state === 'team' && purpose === 'create') return 'Une équipe se sert déjà de ce dossier. Pour y entrer, demandez un code à l’un de ses administrateurs.';
-  if (check.state === 'empty' && purpose === 'move') return 'L’équipe n’est pas dans ce dossier. Elle doit d’abord y être déplacée ou copiée en entier.';
+  if (check.isOther && purpose === 'move') return 'Une autre équipe échange à cet endroit. Choisissez celui de la vôtre.';
+  if (check.state === 'empty' && purpose === 'move') return check.canRestart === true ? null : (check.message ?? 'L’équipe n’est pas dans ce dossier. Elle doit d’abord y être déplacée ou copiée en entier.');
   if (check.state === 'empty' && purpose === 'join') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec la personne qui vous a invité.';
+  if (check.state === 'empty' && purpose === 'back') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec un collègue.';
   return null;
 }
+
+/** Avant de faire repartir l'équipe dans un dossier vide (D-546). `isSame` : celui où elle échangeait, vidé sur place. */
+export const restartQuestion = (isSame: boolean): ConfirmRequest => ({
+  title: 'Faire repartir l’équipe dans ce dossier ?',
+  message: [
+    'L’équipe n’est pas dans ce dossier. Continuez seulement si le sien est perdu ou vidé. S’il existe encore, branchez son lecteur, ou copiez-le ici en entier.',
+    `Chaque ordinateur remettra ici ce qu’il a envoyé et ce qu’il a reçu des autres. ${isSame ? 'Les autres personnes n’ont rien à faire.' : 'Chaque personne choisira ensuite ce même dossier.'}`,
+    `Un seul administrateur le fait : dans deux dossiers différents, l’équipe serait coupée en deux.${isSame ? '' : ' Une demande d’entrée en cours sera à refaire, avec un nouveau code.'}`,
+  ].join('\n\n'),
+  confirmLabel: 'Faire repartir l’équipe ici',
+  cancelLabel: 'Annuler',
+  danger: false,
+});
 
 /** À lire après un changement de place incomplet ; `null` : tout a suivi. */
 export function carriedNote(carried: TeamCarried): string | null {
@@ -253,6 +331,13 @@ export { ofPerson };
 export function defaultDeviceLabel(person: string): string {
   const name = person.trim();
   return name === '' ? '' : `Ordinateur ${ofPerson(name)}`;
+}
+
+/** Demande envoyée, mots pas encore reçus : quel ordinateur doit être ouvert pour que la réponse vienne. */
+export function waitingText({ waitingFor, teamName }: Pick<Extract<TeamOverview, { kind: 'joining' }>, 'waitingFor' | 'teamName'>): string {
+  if (!waitingFor) return `La réponse pour ${teamName === null ? 'l’équipe' : `l’équipe « ${teamName} »`} s’affichera ici. Project OS doit être ouvert chez la personne qui vous a invité, sur l’ordinateur où elle a créé le code.`;
+  const { name, deviceLabel, me } = waitingFor;
+  return `Nous attendons ${me ? `votre ordinateur « ${deviceLabel} »` : `l’ordinateur « ${deviceLabel} » ${ofPerson(name)}`}. Project OS doit y être ouvert.`;
 }
 
 /** Nom posé par l'application tant que la personne n'a pas dit le sien : jamais proposé à une équipe. */

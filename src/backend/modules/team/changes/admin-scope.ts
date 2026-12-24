@@ -6,7 +6,7 @@
 import type { TeamCell, TeamRow } from '../../../../core/contracts/team';
 import { detailWithoutProjects, rowWithoutProjects } from '../../../../core/portfolio/shared-rows';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
-import { memberNameKey } from '../../../../core/team/rights/judge';
+import { memberNameKey } from '../../../../core/team/names';
 import type { Db } from '../../../db/sqlite';
 import { isMadeBy, type ProjectOwners, type Register } from './register';
 

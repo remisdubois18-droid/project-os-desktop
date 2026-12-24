@@ -169,9 +169,10 @@ export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pe
     if (!readers.some((d) => d.id === deviceId)) return [];
     const at = teamScopeKey(scope);
     const owners = new Map<string, boolean>();
+    const leads = (id: string): boolean => (scope.kind === 'project' || scope.kind === 'time') && state.accessOf({ ...scope, kind: 'project' }, id).kind === 'owner';
     const owns = (id: string | undefined): boolean => {
       if (id === undefined) return false;
-      const known = owners.get(id) ?? (admins.has(id) || ((scope.kind === 'project' || scope.kind === 'time') && state.accessOf({ ...scope, kind: 'project' }, id).kind === 'owner'));
+      const known = owners.get(id) ?? (admins.has(id) || leads(id));
       owners.set(id, known);
       return known;
     };
@@ -183,7 +184,10 @@ export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pe
       for (const w of act.for) has.add(w.deviceId);
       given.set(act.keyId, has);
     }
-    return [{ scope, at, readers, owns, given, known: new Set(state.keyIdsOf(scope)) }];
+    // Pendant un litige (D-545), la clé d'un projet tirée comme administrateur par une personne en cause serait refusée partout : elle en tirerait une à
+    // chaque passage. Celles de l'équipe comptent toujours : quand les seuls administrateurs sont en cause, personne d'autre ne peut les tirer.
+    const draws = (scope.kind === 'project' || scope.kind === 'time') && state.isSuspended(memberId, deviceId) ? leads(memberId) : owns(memberId);
+    return [{ scope, at, readers, owns, draws, given, known: new Set(state.keyIdsOf(scope)) }];
   });
   type Duty = (typeof duties)[number];
   const hand = function* ({ scope, readers, given }: Duty, keyId: string, may: (d: TeamDevice) => boolean): Generator<KeyTurn> {
@@ -192,10 +196,10 @@ export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pe
   };
 
   // L'appelant s'arrête quand son lot est plein : les clés neuves partent d'abord, celles que l'équipe ne reconnaît pas en dernier.
-  for (const { scope, readers, owns } of duties) {
+  for (const { scope, readers, draws } of duties) {
     const usable = state.usableKeyId(scope);
     const isFalse = usable !== null && state.isHeldBy(scope, usable, deviceId) && !ring.get(scope, usable);
-    if (!owns(memberId) || (usable !== null && !isFalse)) continue;
+    if (!draws || (usable !== null && !isFalse)) continue;
     const next = drawScopeKey();
     ring.hold(scope, next);
     // Lui d'abord : c'est à cela qu'une clé neuve se reconnaît.

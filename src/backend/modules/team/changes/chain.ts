@@ -15,6 +15,21 @@ export interface ClosedLot extends Link {
   envelope: string;
 }
 
+/**
+ * Valeurs différentes d'une portée, dans l'ordre, en sautant de l'une à l'autre dans l'index : un `DISTINCT` ou un `GROUP BY` relirait tout l'historique, à
+ * chaque passage.
+ */
+function distinct(db: Db, table: 'team_links' | 'team_ops', value: 'device_id' | "json_extract(seal, '$.header.keyId')", scope: string): string[] {
+  return db
+    .all<{ v: string }>(
+      `WITH RECURSIVE found (v) AS (SELECT min(${value}) FROM ${table} WHERE scope = ?1
+       UNION ALL SELECT (SELECT min(${value}) FROM ${table} WHERE scope = ?1 AND ${value} > found.v) FROM found WHERE found.v IS NOT NULL)
+       SELECT v FROM found WHERE v IS NOT NULL`,
+      scope,
+    )
+    .map((r) => r.v);
+}
+
 export class Chain {
   /** Change quand des lots sont retirés : ce qui en a été lu est à relire. */
   drops = 0;
@@ -44,13 +59,15 @@ export class Chain {
   /** Derniers lots de tous dans une portée, ceux d'ici compris une fois fermés. */
   heads(scope: string): TeamHeads {
     const heads: TeamHeads = {};
-    const rows = this.db.all<Link & { d: string }>(
-      `SELECT d, max(seq) AS seq, sha256 FROM (SELECT device_id AS d, seq, sha256 FROM team_links WHERE scope = ?1
-       UNION ALL SELECT device_id, seq, sha256 FROM team_ops WHERE scope = ?1 AND sha256 IS NOT NULL) GROUP BY d`,
-      scope,
-    );
-    for (const { d, seq, sha256 } of rows) heads[d] = { seq, sha256 };
+    for (const d of new Set([...distinct(this.db, 'team_links', 'device_id', scope), ...distinct(this.db, 'team_ops', 'device_id', scope)].sort())) {
+      const last = this.last(scope, d);
+      if (last) heads[d] = last;
+    }
     return heads;
+  }
+  /** Clés qui ont fermé les lots de cette portée. */
+  keys(scope: string): string[] {
+    return distinct(this.db, 'team_links', "json_extract(seal, '$.header.keyId')", scope);
   }
 
   add(scope: string, { envelope, seal, sha256 }: ReadEnvelope, bytes: Uint8Array | null): void {
@@ -61,26 +78,39 @@ export class Chain {
     return this.db.get<{ seal: string }>('SELECT seal FROM team_links WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq)?.seal ?? null;
   }
 
+  /** Ce qui est gardé des lots d'un ordinateur, le sien compris, à partir de ce numéro : l'enveloppe entière (`isWhole`), ou son seul scellé. */
+  kept(scope: string, deviceId: string, from: number, limit: number): (Link & { text: string; isWhole: 0 | 1 })[] {
+    return this.db.all(
+      `SELECT seq, sha256, coalesce(envelope, seal) AS text, envelope IS NOT NULL AS isWhole FROM team_links WHERE scope = ?1 AND device_id = ?2 AND seq >= ?3
+       UNION ALL SELECT seq, sha256, envelope, json_extract(envelope, '$.data') <> '' FROM team_ops WHERE scope = ?1 AND device_id = ?2 AND seq >= ?3 AND envelope IS NOT NULL
+       ORDER BY seq LIMIT ?4`,
+      scope,
+      deviceId,
+      from,
+      limit,
+    );
+  }
+
   /** En-têtes des lots d'un ordinateur, entre deux numéros. */
   headers(scope: string, deviceId: string, from: number, to: number): TeamHeader[] {
     return this.db.all<{ seal: string }>('SELECT seal FROM team_links WHERE scope = ? AND device_id = ? AND seq BETWEEN ? AND ? ORDER BY seq', scope, deviceId, from, to).map((l) => (JSON.parse(l.seal) as ReadEnvelope['seal']).header);
   }
   /** Lots pas encore ouverts, dans l'ordre de leur ordinateur. */
   closed(scope: string, deviceId: string, limit: number): ClosedLot[] {
-    return this.db.all('SELECT device_id AS deviceId, seq, sha256, envelope FROM team_links WHERE scope = ? AND device_id = ? AND envelope IS NOT NULL ORDER BY seq LIMIT ?', scope, deviceId, limit);
+    return this.db.all('SELECT device_id AS deviceId, seq, sha256, envelope FROM team_links INDEXED BY team_links_closed WHERE scope = ? AND device_id = ? AND envelope IS NOT NULL ORDER BY seq LIMIT ?', scope, deviceId, limit);
   }
   closedDevices(scope: string): string[] {
-    return this.db.all<{ d: string }>('SELECT DISTINCT device_id AS d FROM team_links WHERE scope = ? AND envelope IS NOT NULL ORDER BY device_id', scope).map((r) => r.d);
+    return this.db.all<{ d: string }>('SELECT DISTINCT device_id AS d FROM team_links INDEXED BY team_links_closed WHERE scope = ? AND envelope IS NOT NULL ORDER BY device_id', scope).map((r) => r.d);
   }
   /** Clés des lots pas encore ouverts, et ces lots, quel que soit leur nombre : la clé des premiers est parfois dans les derniers. */
   closedKeys(scope: string): string[] {
-    return this.db.all<{ k: string }>("SELECT DISTINCT json_extract(seal, '$.header.keyId') AS k FROM team_links WHERE scope = ? AND envelope IS NOT NULL ORDER BY k", scope).map((r) => r.k);
+    return this.db.all<{ k: string }>("SELECT DISTINCT json_extract(seal, '$.header.keyId') AS k FROM team_links INDEXED BY team_links_closed WHERE scope = ? AND envelope IS NOT NULL ORDER BY k", scope).map((r) => r.k);
   }
   closedWith(scope: string, keyId: string): Link[] {
-    return this.db.all("SELECT rowid, seq, sha256 FROM team_links WHERE scope = ? AND envelope IS NOT NULL AND json_extract(seal, '$.header.keyId') = ? ORDER BY rowid", scope, keyId);
+    return this.db.all("SELECT rowid, seq, sha256 FROM team_links INDEXED BY team_links_closed WHERE scope = ? AND envelope IS NOT NULL AND json_extract(seal, '$.header.keyId') = ? ORDER BY rowid", scope, keyId);
   }
   envelope(scope: string, sha256: string): string | null {
-    return this.db.get<{ envelope: string | null }>('SELECT envelope FROM team_links WHERE scope = ? AND sha256 = ? AND envelope IS NOT NULL', scope, sha256)?.envelope ?? null;
+    return this.db.get<{ envelope: string | null }>('SELECT envelope FROM team_links INDEXED BY team_links_closed WHERE scope = ? AND sha256 = ? AND envelope IS NOT NULL', scope, sha256)?.envelope ?? null;
   }
   /** Lots fermés de chaque ordinateur, sans ceux d'une portée qui n'est plus partagée ici, ni de `lost` : plus rien ne les ouvrira. */
   countClosed(lost: string): { scope: string; deviceId: string; n: number }[] {
