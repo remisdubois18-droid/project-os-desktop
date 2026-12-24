@@ -74,6 +74,25 @@ describe('la même information, saisie en même temps', () => {
     }
   }, 60_000);
 
+  it('garder une date recalcule la durée, même si elle n’était pas en désaccord', async () => {
+    const { bo, fiche } = await projetPartage();
+    await champ(ana, fiche, { debut: '2027-01-04', echeance: '2027-01-08' });
+    await tour(ana, bo);
+    await champ(ana, fiche, { echeance: '2027-01-15' });
+    await new Promise((f) => setTimeout(f, 20));
+    await champ(bo, fiche, { debut: '2027-01-05', echeance: '2027-01-09' });
+    await tour(ana, bo, ana);
+    const vue = await seule(ana);
+    await ana.call('team.settleReview', { id: vue.id, mark: vue.mark, choice: { kind: 'shown' } });
+    await tour(ana, bo);
+    for (const o of [ana, bo]) {
+      const { fields } = await lire(o, fiche);
+      expect([fields.debut, fields.echeance]).toEqual(['2027-01-05', '2027-01-09']);
+      expect(Object.values(fields)).toContain(5);
+      expect((await revoir(o)).total).toBe(0);
+    }
+  }, 60_000);
+
   it('un choix fait sur une liste dépassée est refusé, et ne change rien', async () => {
     const { bo, fiche } = await projetPartage();
     await renomme(ana, fiche, 'Titre d’Ana');
@@ -147,8 +166,10 @@ describe('retirée ici, modifiée là', () => {
     expect((await revoir(ana)).total).toBe(0);
   }, 60_000);
 
-  it('supprimer quand même : elle part partout', async () => {
+  it('supprimer quand même : elle part partout, et son auteur l’apprend même après « C’est vu »', async () => {
     const { bo, projet } = await gardee();
+    const rassure = await seule(ana);
+    await ana.call('team.readReview', { entries: [{ id: rassure.id, mark: rassure.mark }] });
     const vue = await seule(bo);
     await bo.call('team.settleReview', { id: vue.id, mark: vue.mark, choice: { kind: 'delete' } });
     await tour(bo, ana);
@@ -171,9 +192,20 @@ describe('ajoutée ici, supprimée là', () => {
     await bo.call('items.delete', { id: fiche, rev: (await lire(bo, fiche)).rev });
     await tour(ana, bo, ana);
     const vue = await seule(ana);
-    expect(vue).toMatchObject({ kind: 'removed', actions: ['seen'], message: 'Bo a supprimé cet élément pendant que vous y ajoutiez un commentaire. Il est dans la corbeille du projet, avec votre ajout.' });
+    expect(vue).toMatchObject({ kind: 'removed', actions: ['seen'], message: 'Bo a supprimé cet élément pendant que vous y travailliez. Il est dans la corbeille du projet, avec votre commentaire.' });
     expect((await revoir(bo)).total).toBe(0);
     await ana.call('team.readReview', { entries: [{ id: vue.id, mark: vue.mark }] });
+    expect((await revoir(ana)).total).toBe(0);
+  }, 60_000);
+
+  it('un commentaire repris par son auteur ne fait aucun avis', async () => {
+    const { bo, projet, fiche } = await projetPartage();
+    await acces(bo, projet, 'Suppression');
+    await tour(ana, bo);
+    const { comments } = await ana.call('comment.add', { itemId: fiche, text: 'Vu ce matin' });
+    await ana.call('comment.remove', { id: comments[0]!.id });
+    await bo.call('items.delete', { id: fiche, rev: (await lire(bo, fiche)).rev });
+    await tour(ana, bo, ana);
     expect((await revoir(ana)).total).toBe(0);
   }, 60_000);
 
@@ -232,6 +264,38 @@ describe('saisie refusée après coup', () => {
     for (const o of [ana, bo]) expect(await o.fiches(projet)).toEqual(['Nouvelle de Bo', 'Titre de Bo']);
     expect((await revoir(ana)).total).toBe(0);
     expect((await revoir(bo)).total).toBe(0);
+  }, 60_000);
+});
+
+describe('la raison d’un refus suit l’accès d’aujourd’hui', () => {
+  async function suppressionRefusee() {
+    const { bo, projet, fiche } = await projetPartage();
+    await acces(bo, projet, 'Suppression');
+    await tour(ana, bo);
+    await acces(bo, projet, 'Lecture');
+    await ana.echange();
+    await bo.call('items.delete', { id: fiche, rev: (await lire(bo, fiche)).rev });
+    await tour(bo, ana, bo);
+    return { bo, projet };
+  }
+  it('une suppression ne se propose pas à qui peut seulement modifier', async () => {
+    const { bo, projet } = await suppressionRefusee();
+    await acces(bo, projet, 'Modification');
+    await tour(ana, bo);
+    expect(await seule(bo)).toMatchObject({ actions: ['seen'], message: expect.stringContaining('Demandez l’accès') });
+    await acces(bo, projet, 'Suppression');
+    await tour(ana, bo);
+    expect(await seule(bo)).toMatchObject({ actions: ['again', 'seen'], message: expect.stringContaining('Vous avez de nouveau l’accès') });
+  }, 60_000);
+  it('projet clôturé entre-temps : c’est ce que dit la carte', async () => {
+    const { bo, projet } = await suppressionRefusee();
+    await acces(bo, projet, 'Suppression');
+    const p = (await ana.call('projects.get', { id: projet })).project;
+    await ana.call('projects.close', { id: projet, rev: p.rev, kind: 'approved', comment: 'Arrêt du projet' });
+    await tour(ana, bo);
+    const vue = await seule(bo);
+    expect(vue.message).toMatch(/clôturé/);
+    expect(vue.message).not.toMatch(/Demandez l’accès|de nouveau l’accès/);
   }, 60_000);
 });
 

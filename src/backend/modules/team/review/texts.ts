@@ -5,7 +5,6 @@ import { formatDateFr } from '../../../../core/domain/dates';
 import { applyFormulas } from '../../../../core/domain/expressions';
 import { displayValue } from '../../../../core/domain/fields';
 import { isFormattedNumber } from '../../../../core/domain/number-format';
-import { formatAmount } from '../../../../core/finance/format';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
@@ -92,14 +91,15 @@ export class ReviewTexts {
     return column === 'fields' && key !== null && this.fieldDef(table, project, row, key)?.formula !== undefined;
   }
 
-  /** Cette valeur calculée n'est plus celle que donnent les autres champs. */
-  isStale(table: string, project: Project | null, row: Row, cell: string): boolean {
-    const { key } = splitCell(cell);
+  /** Cette valeur calculée n'est plus celle que donnent les autres champs. Sans `cell` : une au moins. */
+  isStale(table: string, project: Project | null, row: Row, cell: string | null): boolean {
+    const key = cell === null ? null : splitCell(cell).key;
     const method = this.method(project);
     const fields = table === 'projects' ? method?.projectFields : method && findType(method, String(row.type_key))?.fields;
-    if (key === null || !fields) return true;
+    if (!fields || (cell !== null && key === null)) return cell !== null;
     const values = JSON.parse(String(row.fields ?? '{}')) as Record<string, FieldValue>;
-    return !jsonEqual(applyFormulas(fields, values, String(row.title ?? row.name ?? ''))[key] ?? null, values[key] ?? null);
+    const right = applyFormulas(fields, values, String(row.title ?? row.name ?? ''));
+    return (key === null ? fields.flatMap((f) => (f.formula ? [f.key] : [])) : [key]).some((k) => !jsonEqual(right[k] ?? null, values[k] ?? null));
   }
 
   label(table: string, project: Project | null, row: Row, cell: string): string {
@@ -128,7 +128,7 @@ export class ReviewTexts {
     if (typeof value === 'object' && !Array.isArray(value)) return detailed(value, against);
     if (def?.type === 'reference') return this.cited(String(value));
     if (def?.type === 'longtext') return this.plain(String(value), against === null ? null : String(against));
-    if (typeof value === 'number' && !(def && isFormattedNumber(def))) return formatAmount(value);
+    if (typeof value === 'number' && !(def && isFormattedNumber(def))) return plainNumber(value);
     return shorten(displayValue(def, value as FieldValue), VALUE_MAX);
   }
   /** Ligne citée : son nom, jamais son identifiant. */
@@ -148,6 +148,12 @@ export class ReviewTexts {
     if (held !== null) return detailed(held, parsed(against));
     return excerpt(renderPlain(value).trim(), typeof against === 'string' ? renderPlain(against).trim() : '');
   }
+}
+
+/** Tous ses chiffres : deux valeurs différentes ne se lisent jamais pareil. Les milliers se séparent à partir de 10 000 ; une année reste entière. */
+function plainNumber(n: number): string {
+  const [int, dec] = String(n).split('.') as [string, string?];
+  return `${/^-?\d{5,}$/.test(int) ? int.replace(/\B(?=(\d{3})+$)/g, '\u00a0') : int}${dec ? `,${dec}` : ''}`;
 }
 
 /** Contenu JSON d'une case, ou `null` si c'est un texte ordinaire. */
