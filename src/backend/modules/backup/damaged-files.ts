@@ -17,9 +17,9 @@ import type { Db } from '../../db/sqlite';
 import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
 import { makeWritable, removeQuietly, requireConfinedPath, TEMP_SUFFIX } from '../../util/files';
 import { presentSync } from '../../util/temp-files';
-import { keptDocument, STORED_TABLES } from '../../workspace/document-contents';
+import { STORED_TABLES } from '../../workspace/document-contents';
 import { keptContentsOf } from '../../workspace/kept-contents';
-import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, setDamagedFiles, requiredFiles, writeDeclaredLost, type FileProblem, type FileProblemKind } from '../../workspace/integrity';
+import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, keptFile, setDamagedFiles, requiredFiles, writeDeclaredLost, type FileProblem, type FileProblemKind } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { openArchiveSource, readManifestEntry } from './archive';
 
@@ -83,7 +83,7 @@ function labelOf(db: Db, p: FileProblem): Label {
 const current = (db: Db): readonly FileProblem[] =>
   documentsFolderOf(db) === null ? damagedFilesOf(db) : damagedFilesOf(db).filter((p) => !p.path.startsWith(DOCUMENTS_FILES_PREFIX) || inStore(db, p));
 /** Document que l'Espace de travail garde dans son magasin (D-500), même abîmé. */
-const inStore = (db: Db, p: FileProblem): boolean => p.sha256 !== null && p.table.startsWith('document_') && keptDocument(db, { rel: p.path, sha256: p.sha256 }) !== null;
+const inStore = (db: Db, p: FileProblem): boolean => p.sha256 !== null && p.table.startsWith('document_') && keptFile(db, p) !== null;
 
 /** Versions immuables (documents, modèles) en lecture seule ; les autres pièces restent modifiables pour pouvoir être retirées (Windows). */
 const modeOf = (table: string): number => (table === 'document_versions' || table === 'document_template_versions' ? 0o444 : 0o644);

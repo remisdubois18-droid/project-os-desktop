@@ -509,7 +509,7 @@ export class ProjectTakeOver {
     let left = 0;
     for (const { path, origin, sha256 } of returningVersions(db, projectId)) {
       // Dans le magasin (D-500) : le projet a son dossier, ses versions n'ont rien à faire dans le dossier commun.
-      if (keptDocument(db, { rel: origin, sha256 }) !== null) {
+      if (keptDocument(db, { rel: origin, sha256, by: null }) !== null) {
         forgetFileAside(db, path);
         continue;
       }
