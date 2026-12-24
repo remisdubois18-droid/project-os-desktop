@@ -143,6 +143,8 @@ Pour changer une date :
 Chaque projet a sa partie, avec ses éléments rangés par date de début. Un clic sur le titre du projet le replie. Il dit alors combien
 d’éléments sont bloqués ou en retard.
 
+![Le planning commun, une partie par projet](images/img-toutes-planning.webp)
+
 **Affichage** règle l’échelle : par jour, par semaine ou par mois. Vous pouvez aussi y **Montrer les éléments terminés**, cachés au départ.
 
 Ce planning se lit seulement. Pour changer une date, ouvrez la fiche ou passez au **Calendrier**.
