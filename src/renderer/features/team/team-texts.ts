@@ -1,5 +1,5 @@
 /** Textes et petites règles des écrans de l'équipe (D-536) : fonctions pures, essayées à part. */
-import type { TeamActiveView, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
 import type { ConfirmRequest } from '../../components/confirm-dialog';
@@ -39,7 +39,14 @@ const PROBLEM_TITLES: Readonly<Record<TeamProblemKind, string>> = {
   damaged: 'Un envoi est illisible',
   other: 'Échange impossible',
 };
-export const problemTitle = (kind: TeamProblemKind): string => PROBLEM_TITLES[kind];
+/** Les mêmes pannes, quand l'équipe échange par un petit serveur (D-541). */
+const SERVER_PROBLEM_TITLES: Readonly<Partial<Record<TeamProblemKind, string>>> = {
+  unreachable: 'Serveur de l’équipe injoignable',
+  readOnly: 'Le serveur de l’équipe refuse les envois de cet ordinateur',
+  full: 'Serveur de l’équipe plein',
+  otherTeam: 'Ce serveur est celui d’une autre équipe',
+};
+export const problemTitle = (kind: TeamProblemKind, place: TeamExchangeView['place']): string => (place?.kind === 'server' ? SERVER_PROBLEM_TITLES[kind] : undefined) ?? PROBLEM_TITLES[kind];
 
 const records = (n: number): string => plural(n, 'modification', 'modifications');
 
@@ -47,7 +54,7 @@ export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): 
   const last = e.lastOkAt === null ? 'Aucun échange réussi pour le moment.' : `Dernier échange ${agoText(e.lastOkAt, now)}.`;
   if (e.problem) {
     const kept = e.toSend > 0 ? ` ${records(e.toSend)} à envoyer, ${e.toSend > 1 ? 'gardées' : 'gardée'} ici en attendant.` : '';
-    return { tone: 'problem', title: problemTitle(e.problem.kind), detail: `${e.problem.message}${kept} ${last}` };
+    return { tone: 'problem', title: problemTitle(e.problem.kind, e.place), detail: `${e.problem.message}${kept} ${last}` };
   }
   if (e.running) return { tone: 'busy', title: 'Échange en cours…', detail: last };
   if (e.toSend > 0) return { tone: 'busy', title: `${records(e.toSend)} à envoyer`, detail: last };
@@ -57,7 +64,7 @@ export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): 
 }
 
 const DAY = 24 * 60 * MINUTE;
-/** Hors du bureau, un dossier injoignable est ordinaire : le bandeau n'en parle qu'après un jour. Le reste demande un geste. */
+/** Hors du bureau, une place injoignable est ordinaire : le bandeau n'en parle qu'après un jour. Le reste demande un geste. */
 export const problemToAnnounce = (e: TeamExchangeView, now: number = Date.now()): boolean =>
   e.problem !== null && (e.problem.kind !== 'unreachable' || now - Date.parse(e.problem.since) >= DAY);
 
@@ -143,9 +150,16 @@ export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'
 export function placeRefusal(check: TeamPlaceCheck, purpose: 'create' | 'join' | 'move'): string | null {
   if (check.state === 'unusable') return check.message ?? 'Ce dossier ne convient pas.';
   if (check.state === 'team' && purpose === 'create') return 'Une équipe se sert déjà de ce dossier. Pour y entrer, demandez un code à l’un de ses administrateurs.';
-  if (check.state === 'empty' && purpose === 'move') return 'L’équipe n’est pas dans ce dossier. Déplacez-y d’abord le dossier entier.';
+  if (check.state === 'empty' && purpose === 'move') return 'L’équipe n’est pas dans ce dossier. Elle doit d’abord y être déplacée ou copiée en entier.';
   if (check.state === 'empty' && purpose === 'join') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec la personne qui vous a invité.';
   return null;
+}
+
+/** À lire après un changement de place incomplet ; `null` : tout a suivi. */
+export function carriedNote(carried: TeamCarried): string | null {
+  if (carried === 'whole') return null;
+  if (carried === 'nothing') return 'L’ancien endroit n’a pas pu être lu : rien n’en a été repris. Gardez-le tel quel. S’il répond de nouveau, revenez-y, puis refaites ce changement.';
+  return 'À l’ancien endroit, des envois étaient abîmés ou mal signés. Ils n’ont pas été repris. Gardez l’ancien endroit tel quel. Chaque ordinateur renverra ce qu’il peut quand il aura changé à son tour.';
 }
 
 /** « Ordinateur de Camille », « Ordinateur d’Inès » (le h, muet ou non, garde « de »). */

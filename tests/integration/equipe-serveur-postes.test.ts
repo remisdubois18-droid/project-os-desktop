@@ -238,6 +238,16 @@ describe('changement de place', () => {
     }
   });
 
+  it('le même serveur change d’adresse : rien ne manque, donc aucune alerte', async () => {
+    await ana.demenage({ serverAddress: await serveur.adresseNeuve() });
+    await serveur.arrete();
+    serveur.port = 0;
+    await serveur.demarre();
+    expect(serveur.adresse()).not.toBe(place);
+    expect(await ana.demenage({ serverAddress: serveur.adresse() })).toMatchObject({ place: { kind: 'server', address: serveur.adresse() }, problem: null, carried: 'whole' });
+    expect(await ana.transport().getBlob(piece, jamais)).not.toBeNull();
+  });
+
   it('du serveur à un dossier exporté', async () => {
     await ana.demenage({ serverAddress: await serveur.adresseNeuve() });
     await bo.demenage({ serverAddress: place });

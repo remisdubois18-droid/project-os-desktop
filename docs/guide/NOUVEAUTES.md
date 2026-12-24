@@ -12,8 +12,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Vie d’équipe : la page « Équipe » dit qui est là, et une fiche dit qui l’a ouverte ou la modifie. « Mon travail » montre ce que
   vos collègues vous ont confié. Une notification signale une mention. Vous pouvez masquer votre présence.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
-  ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé. Vous choisissez les projets
-  partagés et ce que chaque personne peut y faire. Les fichiers joints ne sont pas encore envoyés aux collègues.
+  ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
+  projets partagés et ce que chaque personne peut y faire. Les fichiers joints ne sont pas encore envoyés aux collègues.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
@@ -740,8 +740,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Une page s’enregistre aussi en OpenDocument, page web, Markdown ou texte, et peut partir d’un fichier Markdown ou texte.
 - Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
 - Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
-- Équipe (en construction) : une nouvelle rubrique du Portefeuille montre les personnes, les projets partagés et l’état des échanges. Les
-  échanges entre ordinateurs ne fonctionnent pas encore.
+- Équipe : le petit serveur s’installe sur une machine de votre choix et ne peut rien lire de vos projets. On passe du dossier au
+  serveur, ou l’inverse, par « Changer d’endroit… ».
 - Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
 - Studio, statuts : un changement de statut peut demander des champs (« Solution » pour terminer). Il peut aussi en remplir seul,
