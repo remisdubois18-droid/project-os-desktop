@@ -14,6 +14,7 @@ import { findType } from '../../../../core/domain/method-model';
 import { isProjectTrashed, projectWriteRefusal } from '../../../../core/domain/project-trash';
 import { sawOp, type OpRef } from '../../../../core/team/merge';
 import { projectRight, type ProjectRight } from '../../../../core/team/rights/judge';
+import { isErased } from '../../../../core/team/rights/marks';
 import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../../../../core/team/profiles';
 import { rubricOfTraits } from '../../../../core/team/rights/rubrics';
 import { PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
@@ -186,7 +187,8 @@ export class TeamReview {
     return c ? { value: this.valueOf(c) } : null;
   }
   private valueOf(c: TeamCell): Value {
-    return 'large' in c ? this.changes.register.text(c.large) : c.value;
+    // La marque d'un contenu effacé ne se montre pas.
+    return 'large' in c ? this.changes.register.text(c.large) : isErased(c.value) ? null : c.value;
   }
   private who(v: TeamReviewValue): string {
     return v.mine ? 'vous' : (v.memberName ?? 'une personne de l’équipe');

@@ -170,6 +170,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'items.availableTransitions',
   'items.get',
   'items.list',
+  'items.unreadable',
   'label.get',
   'links.list',
   'mailsend.phrase',
