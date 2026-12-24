@@ -44,8 +44,14 @@ function PersonRow({
   busy,
   run,
   capacities,
+  member,
+  knownMe,
 }: {
   p: PersonRecord;
+  /** Fiche d'un membre de l'équipe : elle reste dans la liste, et « moi » ne se choisit pas. `rename` : un administrateur la renomme. */
+  member: { rename: boolean } | null;
+  /** L'équipe sait déjà qui vous êtes : « C'est moi » serait refusé. */
+  knownMe: boolean;
   /** D-328 : capacités de la personne ; `null` : illisibles. */
   capacities: readonly PersonCapacity[] | null;
   busy: boolean;
@@ -83,6 +89,14 @@ function PersonRow({
         {renaming === null ? (
           <>
             {p.name}
+            {member && (
+              <>
+                {' '}
+                <span className="badge" title="Cette personne est dans votre équipe.">
+                  Équipe
+                </span>
+              </>
+            )}
             {p.me && (
               <>
                 {' '}
@@ -138,17 +152,21 @@ function PersonRow({
       </td>
       <td>
         <div className="people-actions">
-          <Button size="sm" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
-            Renommer
-          </Button>
-          {!p.me && (
+          {(!member || member.rename) && (
+            <Button size="sm" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
+              Renommer
+            </Button>
+          )}
+          {!p.me && !knownMe && (
             <Button size="sm" disabled={busy} onClick={() => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`)}>
               C’est moi<span className="sr-only"> : {p.name}</span>
             </Button>
           )}
-          <Button size="sm" disabled={busy} onClick={() => void remove()} aria-label={`Retirer ${p.name} de la liste`}>
-            Retirer
-          </Button>
+          {!member && (
+            <Button size="sm" disabled={busy} onClick={() => void remove()} aria-label={`Retirer ${p.name} de la liste`}>
+              Retirer
+            </Button>
+          )}
           {/* FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule. */}
           <Button size="sm" disabled={busy} onClick={() => setEverything(true)} data-people="tout">
             Tout ce qui la concerne<span className="sr-only"> : {p.name}</span>
@@ -188,6 +206,9 @@ export function PeopleList() {
   // D-328 : la capacité unique de chaque personne.
   const caps = useQuery(() => call('resources.capacities', undefined), [], capacityChanged);
   usePeopleChanged(caps.reload);
+  // Illisible, ou sans équipe : la liste garde tous ses gestes, et la partie locale tranche.
+  const team = useQuery(() => call('team.overview'), [], (n) => n.some((x) => x.entityKind === 'team' || x.entityKind === 'workspace')).data;
+  const memberOf = (id: string) => (team?.kind === 'active' && team.members.some((m) => m.personId === id) ? { rename: team.members.some((m) => m.me && m.admin) } : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [name, setName] = useState('');
@@ -274,6 +295,8 @@ export function PeopleList() {
                       <PersonRow
                         key={p.id}
                         p={p}
+                        member={memberOf(p.id)}
+                        knownMe={team?.kind === 'active' && team.members.some((m) => m.me && m.personId !== null)}
                         busy={busy}
                         run={run}
                         capacities={caps.data ? caps.data.filter((c) => c.personId === p.id) : null}

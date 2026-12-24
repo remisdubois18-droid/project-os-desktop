@@ -301,7 +301,7 @@ export function AutomationsDialog({ ui, onClose, editorBoard, canManage = ui.wri
                 </ul>
               </>
             )}
-            <AutomationRepeatsPanel ui={ui} editorBoard={editorBoard} />
+            <AutomationRepeatsPanel ui={ui} canManage={canManage} editorBoard={editorBoard} />
             <h3>{RUNS_TITLE}</h3>
             {st.runs.length === 0 ? <p className="muted">{RUNS_NONE}</p> : null}
             <ul className="automation-list" data-testid="automation-runs">
