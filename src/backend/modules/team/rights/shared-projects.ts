@@ -1,11 +1,12 @@
 /** Les projets partagés que voit la personne de cet ordinateur, et où en est la copie d'ici (D-548). */
 import type { TeamSharedProjectView } from '../../../../core/contracts/api/team';
 import { teamScopeKey, type TeamAccess, type TeamAct, type TeamProjectScope } from '../../../../core/contracts/team';
-import type { TeamState } from '../../../../core/team/acts';
+import type { TeamActOp, TeamState } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { teamChangesOf } from '../changes/service';
 import { instantOf } from '../members/membership';
 import { isTeamAdmin, managedScope, namesOwners, presentMembers } from './gate';
+import { holdersOf, waitsForKey } from './holders';
 
 export interface SharedProject {
   view: TeamSharedProjectView;
@@ -32,7 +33,7 @@ function unnamed(s: WorkspaceSession, state: TeamState, scope: TeamProjectScope)
 export const isErased = (s: WorkspaceSession, scope: TeamProjectScope): boolean =>
   s.db.get('SELECT 1 AS x FROM team_purged WHERE id = ?1 AND scope = ?2 AND NOT EXISTS (SELECT 1 FROM projects WHERE id = ?1)', scope.id, teamScopeKey(scope)) !== undefined;
 
-export function sharedProjects(s: WorkspaceSession, state: TeamState, memberId: string): SharedProject[] {
+export function sharedProjects(s: WorkspaceSession, state: TeamState, ops: readonly TeamActOp[], memberId: string): SharedProject[] {
   const me = { state, memberId };
   const { register } = teamChangesOf(s);
   const members = state.listMembers().filter((m) => !m.removed);
@@ -61,6 +62,8 @@ export function sharedProjects(s: WorkspaceSession, state: TeamState, memberId: 
             ...(notice && { notice }),
             ownerNames: owners.map((m) => m.name).sort(byName),
             ownerIds: owners.map((m) => m.id),
+            holderIds: holdersOf(state, ops, scope),
+            ...(waitsForKey(state, scope) && { held: true as const }),
             canNameOwners: namesOwners(me, scope),
             memberCount: inside.length,
           },

@@ -10,7 +10,8 @@ import { useTeamRunner } from './use-team';
 
 const SIGNS = { ok: 'yes', busy: 'late', problem: 'warning' } as const;
 
-export function ExchangeLine({ exchange: q }: { exchange: QueryState<TeamExchangeView | null> }) {
+/** `held` : ce qui retient des modifications d'ici, à dire seulement s'il y en a à envoyer. */
+export function ExchangeLine({ exchange: q, held = null }: { exchange: QueryState<TeamExchangeView | null>; held?: string | null }) {
   const runner = useTeamRunner();
   /** Lu à voix haute seulement après « Échanger maintenant » : l'état change sinon à chaque minute. */
   const [told, setTold] = useState('');
@@ -29,6 +30,7 @@ export function ExchangeLine({ exchange: q }: { exchange: QueryState<TeamExchang
         <div>
           <strong>{s.title}</strong>
           <span>{s.detail}</span>
+          {held !== null && q.data.toSend > 0 && q.data.problem === null && <span>{held}</span>}
         </div>
         <Button aria-disabled={runner.busy} onClick={() => void exchangeNow()}>
           Échanger maintenant

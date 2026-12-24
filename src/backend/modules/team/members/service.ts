@@ -143,7 +143,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const devices = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
   const admin = members.some((m) => m.id === memberId && m.admin);
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr');
-  const projects = sharedProjects(s, state, memberId);
+  const projects = sharedProjects(s, state, membership.ops(), memberId);
   const accesses = state.listProjects().filter((p) => !isErased(s, p) && (admin || state.accessOf(p, memberId).kind !== 'none')).flatMap((p) => members.map((m) => state.accessOf(p, m.id)));
   return {
     kind: 'active',
