@@ -284,6 +284,10 @@ export class WorkspaceManager {
         const provider = this.opts.modules.find((m) => m.teamRightsOf);
         return provider ? provider.teamRightsOf!.bind(provider) : null;
       })(),
+      teamNamesOf: (() => {
+        const provider = this.opts.modules.find((m) => m.teamNamesOf);
+        return provider ? provider.teamNamesOf!.bind(provider) : null;
+      })(),
       itemTransitionHooks: new Map(this.opts.modules.flatMap((m) => (m.afterItemTransition ? [[m.id, m.afterItemTransition.bind(m)] as const] : []))),
       itemHooks: {
         created: this.opts.modules.flatMap((m) => (m.afterItemCreate ? [m.afterItemCreate.bind(m)] : [])),

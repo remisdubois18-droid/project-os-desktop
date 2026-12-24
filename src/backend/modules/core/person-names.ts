@@ -14,7 +14,7 @@ import type { FieldValues } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
-import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage } from '../../../core/people/fields';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage, type ProjectFilter } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { closeNames } from '../../../core/people';
 import { parseJson } from '../../util/json';
@@ -112,7 +112,7 @@ export class PersonNames implements PersonNamesPort {
    * rendue, en lecture seule, n'est pas réécrite). Un événement
    * « modifié » par élément ou projet changé, relié par `correlationId`. Rend le nombre d'éléments et de projets réécrits.
    */
-  replace(from: string, to: string, correlationId: string): PersonUsage {
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): PersonUsage {
     if (!this.s.db.inTransaction) throw new Error('PersonNames.replace doit être appelée dans une transaction.');
     const out: PersonUsage = { items: 0, projects: 0 };
     const now = this.s.now();
@@ -121,7 +121,7 @@ export class PersonNames implements PersonNamesPort {
       const current = parseJson<FieldValues>(project.fields, {});
       const next = replacePersonValues(projectDefs, current, from, to);
       // Copie rendue (F3D) : lecture seule, instantané de ce qui a été rendu ; elle garde le nom de l'époque.
-      if (this.s.handedBack(project.id)) continue;
+      if (this.s.handedBack(project.id) || within?.(project.id) === false) continue;
       const touched = items.filter(({ row, defs }) => replacePersonValues(defs, parseJson<FieldValues>(row.fields, {}), from, to) !== null);
       // Projet donné à un autre poste (F3B) : la réécriture demande la même confirmation que toute écriture.
       if (next || touched.length) this.s.projects.assertLentConfirmed({ id: project.id });
@@ -193,12 +193,12 @@ export class RoleNames implements PersonNameHolder {
     return n;
   }
 
-  replace(from: string, to: string, correlationId: string): number {
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
     let n = 0;
     for (const p of this.projects()) {
       const plan = RoleNames.rewrite(p.roles, from, to);
       // Copie rendue (F3D) : lecture seule, elle garde le nom de l'époque.
-      if (!plan || this.s.handedBack(p.id)) continue;
+      if (!plan || this.s.handedBack(p.id) || within?.(p.id) === false) continue;
       this.s.projects.assertLentConfirmed({ id: p.id });
       this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', JSON.stringify(plan.next), p.id);
       this.s.record({

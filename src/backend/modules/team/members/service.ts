@@ -12,7 +12,7 @@ import { deviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity } from '../keys/identity';
 import { Entrance } from './entrance';
 import { instantOf, Membership } from './membership';
-import { lastSeenAt, teamPort } from './ports';
+import { lastSeenAt, teamCards, teamPort } from './ports';
 import { forgetOnceKept } from './quiet';
 import { Renewal } from './renewal';
 
@@ -45,10 +45,13 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
       entrance.leaveBehind();
       s.db.run(`INSERT INTO team_self (id, status, team_id, name, root, member_id, device_id, device_label, since) VALUES (1, 'active', ?, ?, '', ?, ?, ?, ?)`, teamId, p.name, memberId, identity.deviceId, p.deviceLabel, s.now());
       entrance.begin({ teamId, deviceId: identity.deviceId });
+      const cards = teamCards(s);
+      const personId = cards ? cards.cardOf(p.memberName, p.personId) : p.personId;
       membership.open('team.create', [
-        { kind: 'open', name: p.name, member: { id: memberId, name: p.memberName, personId: p.personId, admin: true }, device: deviceCard(identity, memberId, p.deviceLabel) },
+        { kind: 'open', name: p.name, member: { id: memberId, name: p.memberName, personId, admin: true }, device: deviceCard(identity, memberId, p.deviceLabel) },
         ...TEAM_BASE_PROFILES.map(({ name, cells }) => ({ kind: 'profile-set' as const, profile: { id: newId(), name, cells }, cut: {} })),
       ]);
+      if (personId !== null) cards?.share(personId);
       places.adopt(p.folderPath);
       entrance.tell('create', { name: p.name });
     });
