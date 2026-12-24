@@ -37,12 +37,13 @@ export function settlePersonFields(s: WorkspaceSession, defs: readonly FieldDef[
 }
 
 /**
- * Changement de version (D-613) : les noms d'un champ devenu « personne » ou « plusieurs personnes » entrent dans la liste des personnes.
+ * Changement de version (D-613) : les noms d'un champ de texte devenu « personne » ou « plusieurs personnes » entrent dans la liste des
+ * personnes. Un autre genre de champ ne porte pas de nom : une date ne devient jamais une personne.
  * Un nom voisin devient une fiche au lieu d'arrêter le changement ; la fusion la propose ensuite.
  */
 export function settleMigratedPersons(s: WorkspaceSession, from: readonly FieldDef[], to: readonly FieldDef[], values: FieldValues): FieldValues {
-  const were = new Set(from.filter(isPersonField).map((d) => d.key));
-  const defs = to.filter((d) => isPersonField(d) && !were.has(d.key));
+  const texts = new Set(from.filter((d) => d.type === 'text' || d.type === 'longtext').map((d) => d.key));
+  const defs = to.filter((d) => isPersonField(d) && texts.has(d.key));
   if (!defs.length) return values;
   const registry = registryOf(s);
   const plan = settlePersonValues(defs, {}, values, registry.directory(), { lenient: true });
